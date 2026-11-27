@@ -1,0 +1,1785 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+% \iffalse
+%%% From File: ltfloat.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltfloat.dtx}[2026-10-01 v1.2j LaTeX Kernel (Floats)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltfloat.dtx}
+\title{\filename}
+\date{\filedate}
+ \author{%
+  Johannes Braams\and
+  David Carlisle\and
+  Alan Jeffrey\and
+  Leslie Lamport\and
+  Frank Mittelbach\and
+  Chris Rowley\and
+  Rainer Sch\"opf}
+
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \section{浮动体}
+%
+%  不同类型的浮动体由一个 \meta{类型} 名标识，
+%  它就是该类浮动体对应的计数器名。例如，图的类型为
+%  `figure'，表的类型为 `table'。每个 \meta{类型} 都关联一个正的
+%  \meta{类型编号}，它是 2 的幂。例如，\\
+%  图的类型编号可为 1，表为 2，程序为 4，等等。
+%
+%
+%
+%  浮动体可放置的位置由一个 \meta{位置说明符} 指定，它是可能位置的列表，
+%  每个位置用一个字母表示，如下：
+%
+%    \begin{center}
+%    \begin{tabular}{l@{ : }l@{ --- }l}
+%     h & here   & 在文本当前位置。\\
+%     t & top    & 在文本页顶部。\\
+%     b & bottom & 在文本页底部。\\
+%     p & page   & 在单独的浮动体页上
+%    \end{tabular}
+%    \end{center}
+%  此外，可与这些字母配合使用 `!'，表示本浮动体忽略当前的
+%  浮动体定位参数取值。（对 `p'，即浮动体页定位，无影响。）
+%
+%
+%  例如，`pht' 表示浮动体可出现在三个位置中的任意一个：
+%  浮动体页、此处或顶部。
+%
+% \MaybeStop{}
+%
+%
+% \changes{v1.0a}{1994/03/04}{初始版本，从 latex.dtx 拆分而来}
+% \changes{v1.0b}{1994/03/28}{进一步从 ltherest.dtx 拆分而来}
+% \changes{v1.0e}{1994/04/25}{改动警告信息}
+% \changes{v1.0e}{1994/04/25}{移除过时的跟踪代码}
+% \changes{v1.0f}{1994/05/03}
+%     {(CAR) 添加 \cs{@largefloatcheck}}
+% \changes{v1.0f}{1994/05/03}{移除 \cs{@ifnextchar} 参数中
+% 不必要的花括号}
+% \changes{v1.0i}{1994/05/22}{使用新的警告命令}
+% \changes{v1.1e}{1994/11/17}
+%         {\cs{@tempa} 改为 \cs{reserved@a}}
+% \changes{v1.1g}{1994/12/10}{临时重新插入若干 temp}
+% \changes{v1.1n}{1995/11/28}{文档修正}
+% \changes{v1.1s}{1997/06/16}{文档修正}
+%
+% \subsection{浮动体环境}
+%    \begin{macrocode}
+%<*2ekernel>
+\message{floats,}
+%    \end{macrocode}
+% \begin{oldcomments}
+%
+% 浮动体在页面上可出现的位置及可出现的数量，
+% 由以下浮动体定位参数指定。这些数值以类似计数器的方式命名，
+% 以便用户可用通常的计数器设置命令来设置它们。
+%
+%
+%  \c@topnumber      ：一列顶部允许的浮动体数量。
+%  \topfraction      ：一列中可用于浮动体的比例。
+%  \c@dbltopnumber, \dbltopfraction
+%                    ：同上，但用于双栏浮动体。
+%  \c@bottomnumber, \bottomfraction
+%                    ：同上，但用于页面底部。
+%  \c@totalnumber    ：单列中允许的浮动体数量，
+%                          包括文内浮动体。
+%  \textfraction     ：一列中必须为正文的最小比例。
+%  \floatpagefraction：浮动体页必须占据页面的最小比例。
+%
+%  \dblfloatpagefraction
+%                    ：同上，但用于双栏浮动体。
+%
+% 文档样式必须定义以下内容。
+%
+%    \fps@TYPE   ：类型为 TYPE 的浮动体的默认位置说明符。
+%
+%
+%    \ftype@TYPE ：类型为 TYPE 的浮动体的类型编号。
+%
+%    \ext@TYPE   ：文件扩展名，指示存放类型为 TYPE 的浮动体内容列表的文件。
+%                  例如，\ext@figure = 'lof'。
+%
+%
+%    \fnum@TYPE ：用于为标题生成图号的宏。例如，\fnum@TYPE == Figure \thefigure。
+%
+%
+%    \@makecaption{NUM}{TEXT} ：
+%              用于生成标题的宏，其中 NUM 是 \fnum@... 产生的值，
+%              TEXT 是标题文本。它可以假定自己处于合适宽度的 \parbox 中。
+%
+%
+% \@float{TYPE}[PLACEMENT] ：本宏为类型 TYPE 的单栏浮动体开启一个浮动体环境，
+% PLACEMENT 为位置说明符。PLACEMENT 的默认值由 \fps@TYPE 定义。
+% 该环境由 \end@float 结束。
+% 例如，\figure == \@float{figure}，\endfigure == \end@float。
+%
+%
+%  \@float{TYPE}[PLACEMENT] ==
+%   BEGIN
+%     if hmode then \@bsphack
+%                   \@floatpenalty := -10002
+%              else \@floatpenalty := -10003
+%     fi
+%     \@captype ==L TYPE
+%     \@dblflset
+%     \@fps     ==L PLACEMENT
+%     \@onelevel@sanitize \@fps
+%     add default PLACEMENT if at most ! in PLACEMENT == \@fpsadddefault
+%     if inner
+%       then LaTeX Error: 'Not in outer paragraph mode.'
+%            \@floatpenalty := 0
+%       else if \@freelist nonempty
+%              then \@currbox  :=L head of \@freelist
+%                   \@freelist :=G tail of \@freelist
+%                   \count\@currbox :=G 32*\ftype@TYPE +
+%                                          bits determined by PLACEMENT
+%              else \@floatpenalty := 0
+%                   LaTeX Error: 'Too many unprocessed floats'
+%            fi
+%     fi
+%     \@currbox :=G   \color@vbox
+%                       \normalcolor
+%                         \vbox{
+%                          %% 87 年 12 月 15 日--
+%                          %% 移除 \boxmaxdepth :=L 0pt
+%                          %% 那曾把盒子 0 的深度设为 0，因为它把事情搞糟了。
+%                          %% 改为在末尾添加 \vskip0pt
+%                               \hsize = \columnwidth
+%                               \@parboxrestore
+%                               \@floatboxreset
+%   END
+%
+%  \caption ==
+%    BEGIN
+%     \refstepcounter{\@captype}
+%     \@dblarg{\@caption{\@captype}}
+%    END
+%
+% 在下面的定义中，\par 从 \addcontentsline 之后移到之前，
+% 因为 \write 可能在标题上方的段落中
+% 多加一个空行。（87 年 6 月 12 日改动）
+%
+%
+%  \@caption{TYPE}[STEXT]{TEXT} ==
+%   BEGIN
+%     \par
+%     \addcontentsline{\ext@TYPE}{TYPE}{\numberline{\theTYPE}{STEXT}}
+%     \begingroup
+%       \@parboxrestore
+%       \@normalsize
+%       \@makecaption{\fnum@TYPE}{TEXT}
+%       \par
+%     \endgroup
+%   END
+%
+%
+%  \@dblfloat{TYPE}[PLACEMENT] ：为类型 TYPE 的双栏浮动体开启浮动体环境的宏，
+% PLACEMENT 为位置说明符。PLACEMENT 的默认值为 'tp'。
+% 该环境由 \end@dblfloat 结束。
+% 例如，\figure* == \@dblfloat{figure}，
+%           \endfigure* == \end@dblfloat。
+%
+%
+%  \@dblfloat{TYPE}[PLACEMENT] ==
+%     与 \@float{TYPE}[PLACEMENT] 相同，只是 \hsize 和 \linewidth
+%     设为 \textwidth。
+% \end{oldcomments}
+%
+% \begin{macro}{\@floatpenalty}
+%    \begin{macrocode}
+\newcount\@floatpenalty
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\caption}
+%
+%    在浮动体之外，它被设为一条错误信息，因为那里没有定义 captype；
+%    某些类可能需要改动它。
+%
+% \changes{v1.1u}{1999/04/19}
+%    {使 caption 在浮动体之外成为错误：latex/2815}
+%    \begin{macrocode}
+\def\caption{%
+   \ifx\@captype\@undefined
+     \@latex@error{\noexpand\caption outside float}\@ehd
+     \expandafter\@gobble
+   \else
+     \refstepcounter\@captype
+     \expandafter\@firstofone
+   \fi
+   {\@dblarg{\@caption\@captype}}%
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@caption}
+% \changes{v1.0b}{1994/03/28}
+%     {使用 \cs{normalsize} 而非 \cs{@normalsize}}
+% \changes{v1.1r}{1996/12/06}
+%     {必要时调用 \cs{@setminpage}。latex/2318}
+%    \begin{macrocode}
+\long\def\@caption#1[#2]#3{%
+  \par
+  \addcontentsline{\csname ext@#1\endcsname}{#1}%
+    {\protect\numberline{\csname the#1\endcsname}{\ignorespaces #2}}%
+  \begingroup
+%    \end{macrocode}
+%
+% 此时段落设置参数被归一化，但 |\@parboxrestore| 会重置 |\everypar|，
+% 这在此处并不正确，因此必要时调用 |\@setminipage|。
+%
+%
+% 与 minipage 一样，浮动体机制在执行用户提供的文本之前把标志 |@minipage| 设为真。
+% 许多 \LaTeX 构造会检测该标志，为真时不添加垂直间距。
+% 其意图是模拟 \TeX 的“页顶”行为。
+% 该标志必须在第一段开始时设为假。这通过重定义 |\everypar| 实现，
+% 但调用 |\@parboxrestore| 会移除该重定义，因此必要时重新插入。
+% 若该标志已为假，则 |\caption| 不是浮动体中的第一个条目，
+% 因而某个其他段落已激活了特殊的 |\everypar|。此时无需进一步动作。
+%
+%
+%
+%
+%    \begin{macrocode}
+    \@parboxrestore
+    \if@minipage
+      \@setminipage
+    \fi
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+    \normalsize
+    \@makecaption{\csname fnum@#1\endcsname}{\ignorespaces #3}\par
+  \endgroup}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@float}
+% \begin{macro}{\@dblflset}
+% \changes{v1.1a}{1994/10/31}{添加宏}
+% \changes{v1.1g}{1994/12/10}{临时移除宏}
+% \changes{v1.1a}{1994/10/31}
+%    {对参数解析、局部变量设置等做了重大改动；
+%    双栏与单栏情形合并；间距权宜代码移动}
+% \changes{v1.1c}{1994/11/05}
+%         {添加与旧版 \cs{@xfloat} 的兼容性。}
+% \changes{v1.1g}{1994/12/10}{临时恢复旧版本}
+%
+%    \begin{macrocode}
+\def\@float#1{%
+  \@ifnextchar[%
+    {\@xfloat{#1}}%
+    {\edef\reserved@a{\noexpand\@xfloat{#1}[\csname fps@#1\endcsname]}%
+     \reserved@a}}
+%    \end{macrocode}
+%
+% \end{macro}
+% \end{macro}
+%
+%  \begin{macro}{\@dblfloat}
+% \changes{v1.1a}{1994/10/31}
+%     {自双栏与单栏情形合并后的重大改动}
+% \changes{v1.1g}{1994/12/10}{临时恢复旧版本}
+%
+%    \begin{macrocode}
+\def\@dblfloat{%
+  \if@twocolumn\let\reserved@a\@dbflt\else\let\reserved@a\@float\fi
+  \reserved@a}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\fps@dbl}
+% \changes{v1.1a}{1994/10/31}{添加宏}
+% \changes{v1.1g}{1994/12/10}{临时移除宏}
+%  注意，所有双栏浮动体的默认 fps 为 `tp'。
+%  \end{macro}
+%
+%  \begin{macro}{\@setfps}
+% \changes{v1.1a}{1994/10/31}{添加宏}
+% \changes{v1.1c}{1994/11/05}
+%         {添加与旧版 \cs{@xfloat} 的兼容性。}
+% \changes{v1.1g}{1994/12/10}{临时移除宏}
+%    它设置 fps，通过补加默认值来处理错误情形。
+%
+%
+%  \end{macro}
+%
+%  \begin{macro}{\@xfloat}
+% \changes{LaTeX2e}{1993/12/05}{命令改动}
+% \changes{LaTeX2e}{1994/01/21}{补上遗漏的百分号字符。}
+% \changes{v1.1a}{1994/10/31}
+%     {重大改动：移除局部变量设置、间距权宜代码等；
+%     双栏与单栏情形合并}
+% \changes{v1.1c}{1994/11/05}
+%         {添加与旧版 \cs{@xfloat} 的兼容性：不过那些代价高昂地提供的
+%         参数现在被完全忽略}
+%
+% \changes{v1.1f}{1994/11/21}
+%     {在 4、8 后补回遗漏的百分号：它们不是数字。}
+% \changes{v1.1g}{1994/12/10}{临时恢复旧版本}
+% \changes{v1.1g}{1994/12/10}{临时添加净化处理}
+%     这里第一部分设置 count 寄存器，其中保存浮动体类型与 fps 的全部信息。
+%
+%
+%    此处假定默认说明符已不含活动字符。
+%
+%
+%    把默认值存为数字而非符号串或许更好。
+%
+%
+% \changes{v1.1p}{1996/10/24}{添加 \cs{@nodocument} 以捕获导言中的浮动体}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>                 {\@xfloat}{Check float options}%
+%<*2ekernel|latexrelease>
+\def\@xfloat #1[#2]{%
+  \@nodocument
+  \def \@captype {#1}%
+   \def \@fps {#2}%
+   \@onelevel@sanitize \@fps
+   \def \reserved@b {!}%
+   \ifx \reserved@b \@fps
+     \@fpsadddefault
+   \else
+     \ifx \@fps \@empty
+       \@fpsadddefault
+     \fi
+   \fi
+   \ifhmode
+     \@bsphack
+     \@floatpenalty -\@Mii
+   \else
+     \@floatpenalty-\@Miii
+   \fi
+  \ifinner
+     \@parmoderr\@floatpenalty\z@
+  \else
+    \@next\@currbox\@freelist
+      {%
+       \@tempcnta \sixt@@n
+       \expandafter \@tfor \expandafter \reserved@a
+         \expandafter :\expandafter =\@fps
+         \do
+%    \end{macrocode}
+% \changes{v1.2b}{2015/01/11}{检查选项是否合法（latexrelease）}
+% 改动开始：使用嵌套 if 结构，以一个错误结束。
+%    \begin{macrocode}
+          {%
+           \if \reserved@a h%
+             \ifodd \@tempcnta
+             \else
+               \advance \@tempcnta \@ne
+             \fi
+           \else\if \reserved@a t%
+             \@setfpsbit \tw@
+           \else\if \reserved@a b%
+             \@setfpsbit 4%
+           \else\if \reserved@a p%
+             \@setfpsbit 8%
+           \else\if \reserved@a !%
+             \ifnum \@tempcnta>15
+               \advance\@tempcnta -\sixt@@n\relax
+             \fi
+           \else
+             \@latex@error{Unknown float option `\reserved@a'}%
+             {Option `\reserved@a' ignored and `p' used.}%
+             \@setfpsbit 8%
+           \fi\fi\fi\fi\fi
+           }%
+%    \end{macrocode}
+% 改动结束
+%    \begin{macrocode}
+       \@tempcntb \csname ftype@\@captype \endcsname
+       \multiply \@tempcntb \@xxxii
+       \advance \@tempcnta \@tempcntb
+       \global \count\@currbox \@tempcnta
+       }%
+    \@fltovf
+  \fi
+%    \end{macrocode}
+%    其余部分设置排版浮动体所用的盒子及排版环境。
+%    额外这个盒子是必要的，可避免浮动体顶部常被加入的多余间距。
+%
+%
+%
+%    它以一个钩子结束；不确定这有多大用，但目前处理双栏浮动体时需要它。
+%
+% \task{CAR?}{整理钩子}
+% \changes{v1.0a}{1994/03/07}
+%     {(DPC) 为颜色添加额外分组}
+% \changes{v1.0c}{1994/03/14}
+%     {(DPC) 使用 \cs{color@begingroup}}
+% \changes{v1.0g}{1994/05/13}
+%     {(DPC) 使用 \cs{normalcolor}}
+% \changes{v1.1a}{1994/10/31}
+%     {(DPC/CAR) 添加额外盒子，以从垂直模式移除颜色重置}
+% \changes{v1.1a}{1994/10/31}{添加重置钩子}
+% \changes{v1.1c}{1994/11/05}
+%         {使用新的 \cs{color@hbox} 概念。}
+% \changes{v1.1f}{1994/11/21}
+%         {改为 \cs{color@vbox}，使大型浮动体
+%          在底部溢出}
+% \changes{v1.1f}{1994/11/21}{使用 \cs{@setnobreak}}
+% \changes{v1.1f}{1994/11/21}{添加 \cs{@setminipage}}
+% \changes{v1.1f}{1994/11/21}{添加字号与字体的重置}
+% \changes{v1.1m}{1995/05/25}{(CAR) 把重置移到钩子}
+%    \begin{macrocode}
+  \global \setbox\@currbox
+    \color@vbox
+      \normalcolor
+      \vbox \bgroup
+        \hsize\columnwidth
+        \@parboxrestore
+        \@floatboxreset
+}%
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@xfloat}{Check float options}%
+%<latexrelease>\def\@xfloat #1[#2]{%
+%<latexrelease>  \@nodocument
+%<latexrelease>  \def \@captype {#1}%
+%<latexrelease>   \def \@fps {#2}%
+%<latexrelease>   \@onelevel@sanitize \@fps
+%<latexrelease>   \def \reserved@b {!}%
+%<latexrelease>   \ifx \reserved@b \@fps
+%<latexrelease>     \@fpsadddefault
+%<latexrelease>   \else
+%<latexrelease>     \ifx \@fps \@empty
+%<latexrelease>       \@fpsadddefault
+%<latexrelease>     \fi
+%<latexrelease>   \fi
+%<latexrelease>   \ifhmode
+%<latexrelease>     \@bsphack
+%<latexrelease>     \@floatpenalty -\@Mii
+%<latexrelease>   \else
+%<latexrelease>     \@floatpenalty-\@Miii
+%<latexrelease>   \fi
+%<latexrelease>  \ifinner
+%<latexrelease>     \@parmoderr\@floatpenalty\z@
+%<latexrelease>  \else
+%<latexrelease>    \@next\@currbox\@freelist
+%<latexrelease>      {%
+%<latexrelease>       \@tempcnta \sixt@@n
+%<latexrelease>       \expandafter \@tfor \expandafter \reserved@a
+%<latexrelease>         \expandafter :\expandafter =\@fps
+%<latexrelease>         \do
+%<latexrelease>          {%
+%<latexrelease>           \if \reserved@a h%
+%<latexrelease>             \ifodd \@tempcnta
+%<latexrelease>             \else
+%<latexrelease>               \advance \@tempcnta \@ne
+%<latexrelease>             \fi
+%<latexrelease>           \fi
+%<latexrelease>           \if \reserved@a t%
+%<latexrelease>             \@setfpsbit \tw@
+%<latexrelease>           \fi
+%<latexrelease>           \if \reserved@a b%
+%<latexrelease>             \@setfpsbit 4%
+%<latexrelease>           \fi
+%<latexrelease>           \if \reserved@a p%
+%<latexrelease>             \@setfpsbit 8%
+%<latexrelease>           \fi
+%<latexrelease>           \if \reserved@a !%
+%<latexrelease>             \ifnum \@tempcnta>15
+%<latexrelease>               \advance\@tempcnta -\sixt@@n\relax
+%<latexrelease>             \fi
+%<latexrelease>           \fi
+%<latexrelease>           }%
+%<latexrelease>       \@tempcntb \csname ftype@\@captype \endcsname
+%<latexrelease>       \multiply \@tempcntb \@xxxii
+%<latexrelease>       \advance \@tempcnta \@tempcntb
+%<latexrelease>       \global \count\@currbox \@tempcnta
+%<latexrelease>       }%
+%<latexrelease>    \@fltovf
+%<latexrelease>  \fi
+%<latexrelease>  \global \setbox\@currbox
+%<latexrelease>    \color@vbox
+%<latexrelease>      \normalcolor
+%<latexrelease>      \vbox \bgroup
+%<latexrelease>        \hsize\columnwidth
+%<latexrelease>        \@parboxrestore
+%<latexrelease>        \@floatboxreset
+%<latexrelease>}%
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@floatboxreset}
+% \changes{v1.1a}{1994/10/31}{添加宏}
+%
+% 允许这些通常为全局的标志在此通过 |\@parboxrestore| 局部设置的理由，
+% 最初由 Donald Arseneau 阐述，后由 Chris Rowley 扩展。
+% 这是因为这些标志只由章节命令全局设为真，而章节命令绝不应出现在
+% 边注或浮动体中，实际上也不应出现在任何分组中；而它们只在
+% 已确定为真时才被全局设为假。
+%
+%
+%
+% 若有人不认同此理由，则两个标志都应像 |\@setnobreak| 那样处理；
+% 否则本命令将是冗余的。
+%
+% \changes{v1.1p}{1996/10/24}
+%     {添加标志的局部设置：危险！！}
+%    \begin{macrocode}
+\def \@floatboxreset {%
+        \reset@font
+        \normalsize
+        \@setminipage
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@setnobreak}
+% \changes{v1.1f}{1994/11/21}{添加宏}
+% \changes{v1.1n}{1996/07/26}{移除 \cs{@minipage...} 前不必要的 \cs{global}}
+%
+%    \begin{macrocode}
+\def \@setnobreak{%
+  \if@nobreak
+    \let\outer@nobreak\@nobreaktrue
+    \@nobreakfalse
+  \fi
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@setminipage}
+% \changes{v1.1f}{1994/11/21}{添加宏}
+% \changes{v1.1n}{1996/07/26}{移除 \cs{@minipage...} 前不必要的 \cs{global}}
+%
+%    \begin{macrocode}
+\def \@setminipage{%
+  \@minipagetrue
+  \everypar{\@minipagefalse\everypar{}}%
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\end@float}
+% \changes{v1.0f}{1994/05/03}
+%     {(CAR) 添加 \cs{@largefloatcheck}}
+% \changes{v1.1n}{1995/10/25}{(CAR) 统一双栏与单栏版本的代码}
+%
+%    \begin{macrocode}
+\def\end@float{%
+  \@endfloatbox
+  \ifnum\@floatpenalty <\z@
+%    \end{macrocode}
+% 我们确保绝不超过 |\textheight|，否则浮动体永远不会被排版（91/03/15 FMi）。
+%
+%    \begin{macrocode}
+    \@largefloatcheck
+    \@cons\@currlist\@currbox
+    \ifnum\@floatpenalty <-\@Mii
+      \penalty -\@Miv
+%    \end{macrocode}
+% 87 年 5 月 26 日添加保存并恢复 |\prevdepth|，以防止在垂直模式下
+% 多出垂直间距。
+%    \begin{macrocode}
+      \@tempdima\prevdepth
+      \vbox{}%
+      \prevdepth\@tempdima
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+      \penalty\@floatpenalty
+%    \end{macrocode}
+% \changes{LaTeX2.09}{1992/03/18}
+%         {(RmS) 把 \cs{@esphack} 改为 \cs{@Esphack}}
+%    \begin{macrocode}
+    \else
+      \vadjust{\penalty -\@Miv \vbox{}\penalty\@floatpenalty}\@Esphack
+    \fi
+  \fi
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\end@dblfloat}
+% \changes{v1.0f}{1994/05/03}{添加 \cs{@largefloatcheck}}
+% \changes{v1.1n}{1995/10/25}{(CAR) 统一双栏与单栏版本的代码}
+%
+% \changes{v1.2b}{2015/01/11}{双栏中的浮动体顺序（latexrelease）}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>                 {\end@dblfloat}{float order in 2-column}%
+%<*2ekernel|latexrelease>
+\def\end@dblfloat{%
+  \if@twocolumn
+    \@endfloatbox
+    \ifnum\@floatpenalty <\z@
+      \@largefloatcheck
+%    \end{macrocode}
+%
+%  强制设置双栏浮动体盒子的深度。
+%    \begin{macrocode}
+      \global\dp\@currbox1sp %
+%    \end{macrocode}
+%    以下本质上是 |\end@float|，只是少了开头的 |\@endfloatbox|。
+%
+% \changes{v1.2b}{2000/09/24}{FMi：使用输出例程推迟浮动体}
+%
+% \changes{v1.2b}{2014/04/27}{内联代码，以便与那些钩入 \cs{end@float} 且
+%   不了解算法改动的宏包在一定程度上共存}
+%
+%    \begin{macrocode}
+      \@cons\@currlist\@currbox
+      \ifnum\@floatpenalty <-\@Mii
+        \penalty -\@Miv
+        \@tempdima\prevdepth
+        \vbox{}%
+        \prevdepth\@tempdima
+        \penalty\@floatpenalty
+      \else
+        \vadjust{\penalty -\@Miv \vbox{}\penalty\@floatpenalty}\@Esphack
+      \fi
+%    \end{macrocode}
+% \changes{v1.2b}{2014/06/10}{补上遗漏的 \cs{fi}}
+%    \begin{macrocode}
+    \fi
+  \else
+    \end@float
+  \fi
+}%
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\end@dblfloat}{float order in 2-column}%
+%<latexrelease>\def\end@dblfloat{%
+%<latexrelease>\if@twocolumn
+%<latexrelease>  \@endfloatbox
+%<latexrelease>  \ifnum\@floatpenalty <\z@
+%    \end{macrocode}
+% 我们确保绝不超过 |\textheight|，否则浮动体永远不会被排版（91/03/15 FMi）。
+%
+%    \begin{macrocode}
+%<latexrelease>    \@largefloatcheck
+%<latexrelease>    \@cons\@dbldeferlist\@currbox
+%<latexrelease>  \fi
+%    \end{macrocode}
+% RmS 92/03/18 把 |\@esphack| 改为 |\@Esphack|。
+%    \begin{macrocode}
+%<latexrelease>    \ifnum \@floatpenalty =-\@Mii \@Esphack\fi
+%<latexrelease>\else
+%<latexrelease>  \end@float
+%<latexrelease>\fi
+%<latexrelease>}%
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@endfloatbox}
+% \changes{v1.1n}{1995/10/25}{(CAR) 添加宏：统一双栏与单栏版本的代码}
+%
+%    本宏并非钩子；它旨在帮助维护本代码的完整性，
+%    该代码被使用两次，而且如所见经常改动。
+%
+%    \begin{macrocode}
+\def \@endfloatbox{%
+      \par\vskip\z@skip      %% \par\vskip\z@ added 15 Dec 87
+%    \end{macrocode}
+% \changes{v1.0a}
+%     {1994/03/07}{(DPC) 为颜色添加额外分组}
+% \changes{v1.0c}{1994/03/14}
+%     {(DPC) 使用 \cs{color@endgroup}}
+% \changes{v1.0h}{1994/05/20}{恢复 @nobreak 开关的外层值。}
+% \changes{v1.1a}{1994/10/31}
+%     {(DPC/CAR) 添加额外盒子，以从垂直模式移除颜色重置}
+% \changes{v1.1c}{1994/11/05}
+%         {使用新的 \cs{color@hbox} 概念。}
+% \changes{v1.1f}{1994/11/21}{修正 \cs{outer@nobreak} 的位置}
+% \changes{v1.1f}{1994/11/21}{添加 minipage 标志的重置}
+% \changes{v1.1n}{1996/07/26}{移除 \cs{@minipage...} 前不必要的 \cs{global}}
+%
+%    \begin{macrocode}
+      \@minipagefalse
+      \outer@nobreak
+    \egroup                  %% end of vbox
+  \color@endbox
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\outer@nobreak}
+% \changes{v1.0h}{1994/05/20}{添加宏：默认不做任何事。}
+%    \begin{macrocode}
+\let\outer@nobreak\@empty
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%  \begin{macro}{\@largefloatcheck}
+% \changes{v1.0e}{1994/04/25}{添加命令}
+%
+%    它计算浮动体超出页面尺寸多少，并在警告信息中给出。
+%
+%
+%    \begin{macrocode}
+\def \@largefloatcheck{%
+  \ifdim \ht\@currbox>\textheight
+    \@tempdima -\textheight
+    \advance \@tempdima \ht\@currbox
+%    \end{macrocode}
+% \changes{v1.0e}{1994/04/25}{改动警告信息以提供更多信息}
+%
+%    \begin{macrocode}
+    \@latex@warning {Float too large for page by \the\@tempdima}%
+    \ht\@currbox \textheight
+  \fi
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@dbflt}
+%  \begin{macro}{\@xdblfloat}
+% \changes{v1.1a}{1994/10/31}
+%     {移除宏：\cs{@dbflt}、\cs{@xdblfloat}}
+% \changes{v1.1g}{1994/12/10}{临时重新插入宏}
+%
+%
+%    \begin{macrocode}
+\def\@dbflt#1{\@ifnextchar[{\@xdblfloat{#1}}{\@xdblfloat{#1}[tp]}}
+\def\@xdblfloat#1[#2]{%
+  \@xfloat{#1}[#2]\hsize\textwidth\linewidth\textwidth}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%
+% 93/12/16 移至 ltoutput
+%    \begin{macrocode}
+%\newcount\c@topnumber
+%\newcount\c@dbltopnumber
+%\newcount\c@bottomnumber
+%\newcount\c@totalnumber
+%    \end{macrocode}
+%
+%  \begin{macro}{\@floatplacement}
+% 对 |\@floatplacement| 的分析：
+%
+% 每当设置了 |\@colht| 时都应调用它。
+%    \begin{macrocode}
+\def\@floatplacement{\global\@topnum\c@topnumber
+    % Textpage bit, global:
+   \global\@toproom \topfraction\@colht
+   \global\@botnum  \c@bottomnumber
+   \global\@botroom \bottomfraction\@colht
+   \global\@colnum  \c@totalnumber
+    % Floatpage bit, local:
+   \@fpmin   \floatpagefraction\@colht}
+%</2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@dblfloatplacement}
+% \changes{LaTeX2e}{1993/12/05}{命令改动}
+%
+%     它只应在分组内调用。现改为在 |\@addtodblcol| 中提供额外检查，
+%     这在处理 BANG 浮动体时需要。
+%
+%
+% \changes{v1.2b}{2015/01/11}{双栏中的浮动体顺序（latexrelease）}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>          {\@dblfloatplacement}{float order in 2-column}%
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+% 制作双栏浮动体区域时，寻找深度为 1sp 的浮动体。
+%
+%    \begin{macrocode}
+\def\@dblfloatplacement{\global\@dbltopnum\c@dbltopnumber
+   \global\@dbltoproom \dbltopfraction\@colht
+   \@textmin \@colht
+   \advance \@textmin -\@dbltoproom
+   \@fpmin \dblfloatpagefraction\textheight
+   \@fptop \@dblfptop
+   \@fpsep \@dblfpsep
+   \@fpbot \@dblfpbot
+%    \end{macrocode}
+%    |\f@depth| 在 |\@testwrongwidth| 中用于查找单栏或双栏浮动体。
+% 值为 |1sp| 表示后者。由于此处的设置，|\@dblfloatplacment| 需要在分组内调用，
+% 这是一个值得怀疑的设计。
+%
+%    \begin{macrocode}
+   \def\f@depth{1sp}}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>          {\@dblfloatplacement}{float order in 2-column}%
+%<latexrelease>\def \@dblfloatplacement {%
+%    \end{macrocode}
+%    文本页位：全局，但也可以不是。
+%    \begin{macrocode}
+%<latexrelease>  \global \@dbltopnum \c@dbltopnumber
+%<latexrelease>  \global \@dbltoproom \dbltopfraction\@colht
+%    \end{macrocode}
+%   这个新位使用 |\@textmin| 局部存放列中额外空间的量。
+%
+%    \begin{macrocode}
+%<latexrelease>  \@textmin \@colht
+%<latexrelease>  \advance \@textmin -\@dbltoproom
+%    \end{macrocode}
+%    浮动体位：必须是局部的。
+%    \begin{macrocode}
+%<latexrelease>  \@fpmin \dblfloatpagefraction\textheight
+%<latexrelease>  \@fptop \@dblfptop
+%<latexrelease>  \@fpsep \@dblfpsep
+%<latexrelease>  \@fpbot \@dblfpbot
+%<latexrelease>}%
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{oldcomments}
+%   边注：
+%
+%   边注使用与浮动体相同的机制与 \output 例程通信。
+%   边注与浮动体的区别在于它使用负的位置说明符。
+%   命令 \marginpar[LTEXT]{RTEXT} 在一个 parbox 中生成边注，
+%   左侧用 LTEXT，右侧用 RTEXT。
+%  （默认 RTEXT = LTEXT。）它使用以下参数。
+%
+%
+%   \marginparwidth ：边注宽度。
+%   \marginparsep   ：边注与正文之间的距离。
+%        页面版式据此决定如何把边注移入页边。
+%        例如，\@leftmarginskip ==
+%        \hskip -\marginparwidth \hskip -\marginparsep 。
+%   \marginparpush ：\marginpar 之间的最小垂直间距。
+%
+%  若 @mparswitch = true，边注通常放在页面外侧；
+%  若 @mparswitch = false，则放在右侧。
+%  命令 \reversemarginpar 反转放置侧。\normalmarginpar 撤销 \reversemarginpar。
+%  这些命令对双栏输出无效。
+%
+%
+%  意外之处：若两个边注出现在同一行文本上，
+%  第二个可能出现在下一页的某个奇怪位置。
+%
+%
+%
+%  \marginpar [LTEXT]{RTEXT} ==
+%   BEGIN
+%     if hmode then \@bsphack
+%                   \@floatpenalty := -10002
+%              else \@floatpenalty := -10003
+%     fi
+%     if inner
+%       then LaTeX Error: 'Not in outer paragraph mode.'
+%            \@floatpenalty := 0
+%       else if \@freelist has two elements:
+%              then get \@marbox, \@currbox  from \@freelist
+%                   \count\@marbox :=G -1
+%              else \@floatpenalty := 0
+%                   LaTeX Error: 'Too many unprocessed floats'
+%                   \@currbox, \@marbox := \@tempboxa    %%use \def
+%            fi
+%     fi
+%     if optional argument
+%       then %% \@xmpar ==
+%            \@savemarbox\@marbox{LTEXT}
+%            \@savemarbox\@currbox{RTEXT}
+%       else %% \@ympar ==
+%            \@savemarbox\@marbox{RTEXT}
+%            \box\@currbox :=G \box\@marbox
+%    fi
+%    \@xympar
+%   END
+%
+% \reversemarginpar == BEGIN \@mparbottom   :=G 0
+%                            @reversemargin :=G true
+%                      END
+%
+% \normalmarginpar  == BEGIN \@mparbottom   :=G 0
+%                            @reversemargin :=G false
+%                      END
+%
+% \end{oldcomments}
+%
+% \begin{macro}{\marginpar}
+%    \begin{macrocode}
+\def\marginpar{%
+  \ifhmode
+    \@bsphack
+    \@floatpenalty -\@Mii
+  \else
+    \@floatpenalty-\@Miii
+  \fi
+  \ifinner
+    \@parmoderr
+    \@floatpenalty\z@
+  \else
+    \@next\@currbox\@freelist{}{}%
+    \@next\@marbox\@freelist{\global\count\@marbox\m@ne}%
+       {\@floatpenalty\z@
+        \@fltovf\def\@currbox{\@tempboxa}\def\@marbox{\@tempboxa}}%
+  \fi
+  \@ifnextchar [\@xmpar\@ympar}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xmpar}
+%    \begin{macrocode}
+\long\def\@xmpar[#1]#2{%
+  \@savemarbox\@marbox{#1}%
+  \@savemarbox\@currbox{#2}%
+  \@xympar}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@ympar}
+%    \begin{macrocode}
+\long\def\@ympar#1{%
+  \@savemarbox\@marbox{#1}%
+  \global\setbox\@currbox\copy\@marbox
+  \@xympar}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@savemarbox}
+% \changes{v1.0b}{1994/03/12}
+%     {(DPC) 为颜色添加额外分组}
+% \changes{v1.0c}{1994/03/14}
+%     {(DPC) 使用 \cs{color@begingroup}}
+% \changes{v1.0d}{1994/04/18}
+%     {(DPC) 移除颜色支持}
+% \changes{v1.1a}{1994/10/31}
+%     {(DPC/CAR) 为颜色额外添加盒子}
+% \changes{v1.1c}{1994/11/05}
+%         {使用新的 \cs{color@hbox} 概念。}
+% \changes{v1.1f}{1994/11/21}{改为 \cs{color@vbox}}
+% \changes{v1.1f}{1994/11/21}{使用 \cs{@setnobreak} 等}
+% \changes{v1.1f}{1994/11/21}{添加 \cs{@setminipage} 等}
+% \changes{v1.1f}{1994/11/21}{添加字号与字体的重置}
+% \changes{v1.1m}{1995/05/25}{(CAR) 把重置移到钩子}
+% \changes{v1.1n}{1996/07/26}{移除 \cs{@minipage...} 前不必要的 \cs{global}}
+%
+% \changes{v1.2e}{2021/02/03}{以 \cs{par} 显式结束（gh/489）}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2021/06/01}%
+%<latexrelease>                 {\@savemarbox}{Explicit par for marginpar}%
+\long\def \@savemarbox #1#2{%
+  \global\setbox #1%
+    \color@vbox
+      \vtop{%
+        \hsize\marginparwidth
+        \@parboxrestore
+        \@marginparreset
+        #2\par
+        \@minipagefalse
+        \outer@nobreak
+        }%
+    \color@endbox
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@savemarbox}{Explicit par for marginpar}%
+%<latexrelease>
+%<latexrelease>\long\def \@savemarbox #1#2{%
+%<latexrelease>  \global\setbox #1%
+%<latexrelease>    \color@vbox
+%<latexrelease>      \vtop{%
+%<latexrelease>        \hsize\marginparwidth
+%<latexrelease>        \@parboxrestore
+%<latexrelease>        \@marginparreset
+%<latexrelease>        #2%
+%<latexrelease>        \@minipagefalse
+%<latexrelease>        \outer@nobreak
+%<latexrelease>        }%
+%<latexrelease>    \color@endbox
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@marginparreset}
+% \changes{v1.1f}{1994/11/21}{添加宏}
+%
+% 允许这些通常为全局的标志在此通过 |\@parboxrestore| 局部设置的理由，
+%
+% 这是因为这些标志只由章节命令全局设为真，而章节命令绝不应出现在
+% 边注或浮动体中，实际上也不应出现在任何分组中；而它们只在
+% 已确定为真时才被全局设为假。
+%
+%
+%
+% 若有人不认同此理由，则两个标志都应像 |\@setnobreak| 那样处理；
+% 否则本命令将是冗余的。
+%
+% \changes{v1.1p}{1996/10/24}
+%     {添加标志的局部设置：危险！！}
+%    \begin{macrocode}
+\def \@marginparreset {%
+        \reset@font
+        \normalsize
+%        \let\if@nobreak\iffalse
+%        \let\if@noskipsec\iffalse
+%        \@setnobreak
+        \@setminipage
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\@xympar}
+%    \begin{macrocode}
+%    \end{macrocode}
+% \changes{LaTeX2.09}{1992/03/18}
+%     {(RmS) 添加 \cs{global}\cs{@ignorefalse}}
+% \changes{v1.0b}{1994/03/12}
+%     {(DPC) 为颜色额外添加分组}
+% \changes{1.0c}{1994/03/14}
+%     {(DPC) 使用 \cs{color@begingroup}}
+% \changes{v1.1a}{1994/10/31}
+%     {(DPC/CAR) 因浮动体需要而额外添加盒子}
+% \changes{v1.1c}{1994/11/05}
+%         {使用新的 \cs{color@hbox} 概念。}
+% \changes{v1.1f}{1994/11/21}{改为 \cs{color@vbox}}
+%     在此处设置盒子仅仅是因为代码
+%     使用了 \cs{end@float}；它将是空的并被丢弃。
+% \changes{v1.1o}{1996/08/02}{移除 \cs{@ignore...} 之前的 \cs{global}}
+%    \begin{macrocode}
+\def \@xympar{%
+  \ifnum\@floatpenalty <\z@\@cons\@currlist\@marbox\fi
+  \setbox\@tempboxa
+    \color@vbox
+      \vbox \bgroup
+  \end@float
+  \@ignorefalse
+  \@esphack
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\reversemarginpar}
+% \begin{macro}{\normalmarginpar}
+%    \begin{macrocode}
+\def\reversemarginpar{\global\@mparbottom\z@ \@reversemargintrue}
+\def\normalmarginpar{\global\@mparbottom\z@ \@reversemarginfalse}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+\message{footnotes,}
+%    \end{macrocode}
+%
+% \subsection{脚注}
+%
+% \begin{oldcomments}
+%
+%   \footnote{NOTE}       ：用户插入脚注的命令。
+%
+%   \footnote[NUM]{NOTE}：用户插入编号为 NUM 的脚注的命令，
+%                       NUM 为数字——1、2 等。
+%                       例如，若脚注在页内编号为 *、** 等，
+%                       则 \footnote[2]{...} 产生脚注 '**'。
+%                       本命令不步进脚注计数器。
+%
+%
+%   \footnotemark[NUM]：只在正文中产生脚注标记、不产生脚注的命令。
+%                        不带参数时，它在生成标记前步进脚注计数器。
+%
+%
+%
+%   \footnotetext[NUM]{TEXT}：产生脚注但不产生标记的命令。
+%   \footnote 等价于 \footnotemark \footnotetext。
+%
+%
+%   与 PLAIN 一样，脚注使用 \insert\footins，以及以下参数：
+%
+%
+%   \footnotesize   ：脚注用的字号改变命令。
+%
+%   \footnotesep    ：放在每个脚注开头的 strut 的高度。
+%
+%   \skip\footins   ：正文与脚注之间的间距。分隔脚注与正文的线
+% 出现在此间距中。该间距位于第一个脚注开头那个高度为
+% \footnotesep 的 strut 之上。
+%
+%
+%   \footnoterule   ：画分隔脚注与正文的线的宏。它在一个 \skip\footins
+% 的 \vspace 之后立即执行。它应不占垂直空间——即应做一个负 skip
+% 来补偿它所占据的任何正间距。（见 PLAIN.TEX。）
+%
+%
+%
+%
+%   \interfootnotelinepenalty ：脚注的行间惩罚。
+%
+%   \thefootnote ：在通常的 LaTeX 样式下产生脚注编号。
+%                  若脚注要在页内编号，则文档样式文件必须包含一个 \@addtoreset
+%                  命令，使脚注计数器在页计数器步进时重置。
+% 不过这不是个好主意，因为计数器不一定总能及时重置，
+% 无法保证一页上的第一个脚注是编号为一的脚注。
+%
+%
+%
+%
+%   \@thefnmark ：保存当前脚注的标记——例如 \dag 或 '1' 或 'a'。
+%
+%
+%   \@mpfnnumber ：为 \footnote 和 \footnotemark 命令生成编号的宏。
+%                  它在 minipage 环境之外 == \thefootnote，
+% 但在 minipage 内可被改动，以生成 \footnote 的编号。
+%
+%
+%
+%   \@makefnmark ：根据 \@thefnmark 生成脚注标记的宏。
+%  默认定义曾是 \hbox{$^\@thefnmark$}。
+%
+%
+%                 现在它被替换为 \textsuperscript{\@thefnmark}。
+%
+%
+%   \@makefntext{NOTE} ：
+%        必须产生实际脚注，以 \@thefnmark 作为脚注标记，NOTE 作为文本。
+%        它在 effectively 处于一个 \parbox 中、\hsize = \columnwidth 时被调用。
+%        例如，它可以像下面这样简单：
+%             $^{\@thefnmark}$  NOTE
+%
+%
+% 在 minipage 环境中，\footnote 和 \footnotetext 被重定义，使得：
+%    (a) 它们使用计数器 mpfootnote；
+%    (b) 它们产生的脚注放在 minipage 底部。
+% 这一切换通过令 \@mpfn == footnote 或 mpfootnote、
+% \thempfn == \thefootnote 或 \thempfootnote，
+% 并在 minipage 内把 \@footnotetext 重定义为 \@mpfootnotetext 来实现。
+%
+%
+% \footnote{NOTE}  ==
+%  BEGIN
+%    \stepcounter{\@mpfn}
+%    begingroup
+%       \protect == \noexpand
+%       \@thefnmark :=G eval (\thempfn)
+%    endgroup
+%    \@footnotemark
+%    \@footnotetext{NOTE}
+%  END
+%
+% \footnote[NUM]{NOTE} ==
+%  BEGIN
+%    begingroup
+%       \protect == \noexpand
+%       counter \@mpfn :=L NUM
+%       \@thefnmark :=G eval (\thempfn)
+%    endgroup
+%    \@footnotemark
+%    \@footnotetext{NOTE}
+%  END
+%
+% \footnotemark      ==
+%  BEGIN \stepcounter{footnote}
+%        begingroup
+%           \protect == \noexpand
+%           \@thefnmark :=G eval(\thefootnote)
+%        endgroup
+%        \@footnotemark
+%  END
+%
+% \footnotemark[NUM] ==
+%   BEGIN
+%       begingroup
+%         footnote counter :=L NUM
+%         \protect == \noexpand
+%        \@thefnmark :=G eval(\thefootnote)
+%       endgroup
+%       \@footnotemark
+%   END
+%
+% \@footnotemark ==
+%   BEGIN
+%    \leavevmode
+%    IF hmode THEN \@x@sf := \the\spacefactor FI
+%    \@makefnmark          % put number in main text
+%    IF hmode THEN \spacefactor := \@x@sf FI
+%   END
+%
+% \footnotetext      ==
+%    BEGIN begingroup \protect == \noexpand
+%                     \@thefnmark :=G eval (\thempfn)
+%          endgroup
+%          \@footnotetext
+%    END
+%
+% \footnotetext[NUM] ==
+%    BEGIN begingroup  counter \@mpfn :=L NUM
+%                      \protect == \noexpand
+%                      \@thefnmark :=G eval (\thempfn)
+%          endgroup
+%          \@footnotetext
+%    END
+%
+% \end{oldcomments}
+%
+%
+% \changes{v1.1l}{1995/05/24}{把 \cs{footins} 和 \cs{footnoterule} 的定义
+%                   从 ltplain 移来。}
+%
+% \begin{macro}{\footins}
+% \LaTeX 对脚注确实使用与 PLAIN 相同的 insert。
+%    \begin{macrocode}
+\newinsert\footins
+%    \end{macrocode}
+%
+% \LaTeX 把这些初始化留给 |\footins| insert。
+%
+%    \begin{macrocode}
+\skip\footins=\bigskipamount % space added when footnote is present
+\count\footins=1000 % footnote magnification factor (1 to 1)
+\dimen\footins=8in % maximum footnotes per page
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\footnoterule}
+% \LaTeX 保留 PLAIN \TeX 的 |\footnoterule| 作为默认。
+%
+%    \begin{macrocode}
+\def\footnoterule{\kern-3\p@
+  \hrule \@width 2in \kern 2.6\p@} % the \hrule is .4pt high
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\thefootnote}
+% \changes{v1.1i}{1995/05/16}{精简了部分代码。}
+%    \begin{macrocode}
+\@definecounter{footnote}
+\def\thefootnote{\@arabic\c@footnote}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\thempfootnote}
+% \changes{v1.1j}{1995/05/18}{添加 \cs{itshape}。}
+% \changes{v1.1v}{2002/10/01}{在 \cs{itshape} 外加花括号，
+%    以使字体改变局部生效（pr/3460）。}
+%    minipage 中脚注计数器的默认显示方式是使用斜体字母。
+%    我们用 |\itshape| 而非 |\textit|，因为后者会加上斜体校正。
+%
+%    \begin{macrocode}
+\@definecounter{mpfootnote}
+\def\thempfootnote{{\itshape\@alph\c@mpfootnote}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@makefnmark}
+% \changes{v1.1i}{1995/05/16}{现在使用 \cs{textsuperscript}。}
+% \changes{v1.1j}{1995/05/18}{添加 \cs{normalfont}。}
+% \changes{v1.1k}{1995/05/20}{把 \cs{normalfont} 移到 \cs{textsuperscript}}
+%
+% \changes{v1.1k}{1995/05/20}{把 \cs{normalfont} 移回，并使用 \cs{@textsuperscript}}
+%
+%    默认定义。
+%    \begin{macrocode}
+%\def\@makefnmark{\hbox{$^{\@thefnmark}\m@th$}}
+\def\@makefnmark{\hbox{\@textsuperscript{\normalfont\@thefnmark}}}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\textsuperscript}
+% \changes{v1.1i}{1995/05/16}{添加命令。/pr1503}
+% \changes{v1.1k}{1995/05/20}{使用 \cs{normalfont}。}
+% \changes{v1.1l}{1995/05/24}{使用 \cs{@textsuperscript}}
+%    本命令以当前正文字体提供上标字符。其实现可能改变！！！
+%
+%    \begin{macrocode}
+\DeclareRobustCommand*\textsuperscript[1]{%
+  \@textsuperscript{\selectfont#1}}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@textsuperscript}
+% \changes{v1.1l}{1995/05/24}{添加命令。}
+% \changes{v1.1n}{1995/12/05}{为 latex/1984 使用 \cs{ensuremath}。}
+% \changes{v1.1m}{1995/12/07}
+%      {为 latex/1984 把 \cs{m@th} 移出 \cs{ensuremath}。}
+% \changes{v1.2h}{2026-02-15}
+%      {弃用伪数学}
+% \changes{v1.2j}{2026-10-01}{把 \cs{check@mathfonts} 移入分组}
+%  \begin{macro}{\textsuperscript@offset}
+% \changes{v1.2h}{2026-02-15}{添加命令}
+%  \begin{macro}{\textsuperscript@space}
+% \changes{v1.2h}{2026-02-15}{添加命令}
+%    本命令不应直接使用，但可用于定义其他命令 |\textsuperscript|、|\@makefnmark|。
+%   |#1| 应总是以一个字体选择命令开头，以激活字号开关。
+%   在文本模式下用经典尺寸做一切，意味着使用数学模式的设置；
+%   为允许用户偏离这些设置，我们使用一层间接。注意，脚本间距
+%   不用 kern 施加，以保持跟踪输出与以前基于数学的方法尽可能相似。
+%   |\textsuperscript@offset| 那个相当复杂的默认值之所以如此，是为了得到
+%   与其数学模式前身相同的结果。而 |\textsuperscript@space| 之所以需要，
+%   是因为在数学模式中，|\scriptspace| 不在断行处丢弃
+% （它是盒子调整）。Lua\TeX{} 对各参数有相当易懂的名字，
+% 无论数学使用经典字体还是 OpenType 字体，这些名字都正确，
+% 因此若可用我们就用它们设置。
+%
+%
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\@textsuperscript}{real text superscript}%
+%<*2ekernel|latexrelease>
+\protected\def\@textsuperscript#1%
+  {%
+    \leavevmode
+    \begingroup
+      \check@mathfonts
+      \sbox\z@{\fontsize\sf@size\sf@size#1}%
+      \raise\dimexpr\textsuperscript@offset\relax\box\z@
+      \textsuperscript@space
+    \endgroup
+  }
+\ifdefined\directlua
+  \def\textsuperscript@offset{%
+    \ifdim\Umathsupshiftup\textstyle<\dimexpr\dp\z@+\Umathsupbottommin\textstyle\relax
+      \dp\z@+\Umathsupbottommin\textstyle
+    \else
+      \Umathsupshiftup\textstyle
+    \fi
+  }
+\else
+  \def\textsuperscript@offset{%
+    \ifdim\fontdimen14\textfont\tw@<\dimexpr\dp\z@+0.25\fontdimen5\textfont\tw@\relax
+      \dp\z@+0.25\fontdimen5\textfont\tw@
+    \else
+      \fontdimen14\textfont\tw@
+    \fi
+  }
+\fi
+\def\textsuperscript@space{\nobreak\hskip\scriptspace\kern\z@}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@textsuperscript}{real text superscript}%
+%<latexrelease>\def\@textsuperscript#1{%
+%<latexrelease>  {\m@th\ensuremath{^{\mbox{\fontsize\sf@size\sf@size#1}}}}}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@textsuperscript}{real text superscript}%
+%<latexrelease>
+%<latexrelease>\def\@textsuperscript#1{%
+%<latexrelease>  {\m@th\ensuremath{^{\mbox{\fontsize\sf@size\z@#1}}}}}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%
+%
+%
+%
+%  \begin{macro}{\textsubscript}
+% \changes{v1.2a}{2014/12/30}{添加命令（latexrelease）}
+% \changes{v1.2d}{2020/04/09}{设置非零基线（gh/249）}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>                 {\textsubscript}{\textsubscript}%
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\DeclareRobustCommand*\textsubscript[1]{%
+  \@textsubscript{\selectfont#1}}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\textsubscript}{\textsubscript}%
+%<latexrelease>\let\textsubscript\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\@textsubscript}
+% \changes{v1.2a}{2014/12/30}{添加命令（latexrelease）}
+% \changes{v1.2d}{2020/04/09}{设置非零基线（gh/249）}
+% \changes{v1.2h}{2026-02-15}
+%      {弃用伪数学}
+% \changes{v1.2j}{2026-10-01}{把 \cs{check@mathfonts} 移入分组}
+%  \begin{macro}{\textsubscript@offset}
+% \changes{v1.2h}{2026-02-15}{添加命令}
+% \changes{v1.2i}{2026-05-13}{修正大 x-height 时的偏移值}
+%  \begin{macro}{\textsubscript@space}
+% \changes{v1.2h}{2026-02-15}{添加命令}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\@textsubscript}{real text subscript}%
+%<*2ekernel|latexrelease>
+\protected\def\@textsubscript#1%
+  {%
+    \leavevmode
+    \begingroup
+      \check@mathfonts
+      \sbox\z@{\fontsize\sf@size\sf@size#1}%
+      \lower\dimexpr\textsubscript@offset\relax\box\z@
+      \textsubscript@space
+    \endgroup
+  }
+\ifdefined\directlua
+  \def\textsubscript@offset{%
+    \ifdim\Umathsubshiftdown\textstyle<\dimexpr\ht\z@-\Umathsubtopmax\textstyle\relax
+      \ht\z@-\Umathsubtopmax\textstyle
+    \else
+      \Umathsubshiftdown\textstyle
+    \fi
+  }
+\else
+  \def\textsubscript@offset{%
+    \ifdim\fontdimen16\textfont\tw@<\dimexpr\ht\z@-0.8\fontdimen5\textfont\tw@\relax
+      \ht\z@-0.8\fontdimen5\textfont\tw@
+    \else
+      \fontdimen16\textfont\tw@
+    \fi
+  }
+\fi
+\def\textsubscript@space{\nobreak\hskip\scriptspace\kern\z@}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@textsubscript}{real text subscript}%
+%<latexrelease>\def\@textsubscript#1{%
+%<latexrelease>  {\m@th\ensuremath{_{\mbox{\fontsize\sf@size\sf@size#1}}}}}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>                 {\@textsubscript}{real text subscript}%
+%<latexrelease>
+%<latexrelease>\def\@textsubscript#1{%
+%<latexrelease>  {\m@th\ensuremath{_{\mbox{\fontsize\sf@size\z@#1}}}}}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@textsubscript}{real text subscript}%
+%<latexrelease>\let\@textsubscript\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}{\footnotesep}
+%    \begin{macrocode}
+\newdimen\footnotesep
+%    \end{macrocode}
+%
+% \end{macro}
+%
+% \begin{macro}{\footnote}
+% \changes{LaTeX2.09}{1991/11/01}
+%         {(RmS) 在 \cs{footnote}、\cs{footnotemark} 和 \cs{footnotetext} 中
+%           添加 \cs{let}\cs{protect}\cs{noexpand}，因为使用了 \cs{xdef}}
+%
+% \changes{LaTeX2.09}{1991/11/22}
+%         {(RmS) 在 \cs{footnote}、\cs{footnotemark} 和 \cs{footnotetext} 中
+%             添加 \cs{let}\cs{protect}\cs{noexpand}}
+%               以及 \cs{@xfootnotetext}
+% \changes{LaTeX2.09}{1992/11/26}
+%         {(RmS) 全部改为
+%             `def`protect\string{`noexpand`protect`noexpand\string}}
+% \changes{v1.1b}{1994/11/26}
+%         {(ASAJ) 添加 \cs{protected@xdef}。}
+%
+%    \begin{macrocode}
+\def\footnote{\@ifnextchar[\@xfootnote{\stepcounter\@mpfn
+     \protected@xdef\@thefnmark{\thempfn}%
+     \@footnotemark\@footnotetext}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xfootnote}
+%    \begin{macrocode}
+\def\@xfootnote[#1]{%
+   \begingroup
+     \csname c@\@mpfn\endcsname #1\relax
+     \unrestored@protected@xdef\@thefnmark{\thempfn}%
+   \endgroup
+   \@footnotemark\@footnotetext}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@footnotetext}
+% \changes{LaTeX2.09}{1991/09/29}
+%     {(RmS) 添加 \cs{reset@font}}
+% \changes{LaTeX2.09}{1992/11/26}
+%     {(RmS) 添加对 \cs{edef} 的保护}
+% \changes{v1.0a}{1994/03/07}
+%     {(DPC) 为颜色添加额外分组}
+% \changes{v1.0c}{1994/03/14}
+%     {(DPC) 使用 \cs{color@begingroup}，添加 \cs{endgraf}}
+% \changes{v1.0d}{1994/04/18}
+%     {(DPC) 移除颜色支持}
+% \changes{v1.0g}{1994/05/13}
+%     {(DPC) 添加新式颜色支持：\cs{normalcolor}}
+% \changes{v1.0g}{1994/05/13}
+%     {(DPC) 使用 \cs{@finalstrut}}
+% \changes{v1.1a}{1994/10/31}
+%     {(DPC/CAR) 把颜色设置移到输出例程}
+% \changes{v1.1b}{1994/11/04}
+%     {(ASAJ) 添加 \cs{protected@edef}。}
+% \changes{v1.1c}{1994/11/05}
+%         {移除 \cs{normalcolor}（再次）}
+% \changes{v1.1t}{1997/11/19}
+%         {又遗漏百分号}
+% \changes{v1.2e}{2021/02/10}{在脚注文本末尾显式运行 \cs{par}，
+%      为段落钩子做准备}
+% \changes{v1.2g}{2021/10/14}
+%         {显式设置 \cs{@currentcounter}（gh/687）}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2021/11/15}%
+%<latexrelease>                 {\@footnotetext}{footnotetext tagging}%
+\long\def\@footnotetext#1{\insert\footins{%
+    \reset@font\footnotesize
+    \interlinepenalty\interfootnotelinepenalty
+    \splittopskip\footnotesep
+    \splitmaxdepth \dp\strutbox \floatingpenalty \@MM
+    \hsize\columnwidth \@parboxrestore
+    \def\@currentcounter{footnote}%
+    \protected@edef\@currentlabel{%
+       \csname p@footnote\endcsname\@thefnmark
+    }%
+    \color@begingroup
+      \@makefntext{%
+        \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
+    \par
+    \color@endgroup}}%
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2021/06/01}%
+%<latexrelease>                 {\@footnotetext}{footnotetext tagging}%
+%<latexrelease>\long\def\@footnotetext#1{\insert\footins{%
+%<latexrelease>    \reset@font\footnotesize
+%<latexrelease>    \interlinepenalty\interfootnotelinepenalty
+%<latexrelease>    \splittopskip\footnotesep
+%<latexrelease>    \splitmaxdepth \dp\strutbox \floatingpenalty \@MM
+%<latexrelease>    \hsize\columnwidth \@parboxrestore
+%<latexrelease>    \protected@edef\@currentlabel{%
+%<latexrelease>       \csname p@footnote\endcsname\@thefnmark
+%<latexrelease>    }%
+%<latexrelease>    \color@begingroup
+%<latexrelease>      \@makefntext{%
+%<latexrelease>        \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
+%<latexrelease>    \par
+%<latexrelease>    \color@endgroup}}%
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@footnotetext}{footnotetext tagging}%
+%<latexrelease>
+%<latexrelease>\long\def\@footnotetext#1{\insert\footins{%
+%<latexrelease>    \reset@font\footnotesize
+%<latexrelease>    \interlinepenalty\interfootnotelinepenalty
+%<latexrelease>    \splittopskip\footnotesep
+%<latexrelease>    \splitmaxdepth \dp\strutbox \floatingpenalty \@MM
+%<latexrelease>    \hsize\columnwidth \@parboxrestore
+%<latexrelease>    \protected@edef\@currentlabel{%
+%<latexrelease>       \csname p@footnote\endcsname\@thefnmark
+%<latexrelease>    }%
+%<latexrelease>    \color@begingroup
+%<latexrelease>      \@makefntext{%
+%<latexrelease>        \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
+%<latexrelease>    \color@endgroup}}%
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\footnotemark}
+% \changes{v1.1b}{1994/11/04}{向 \cs{footnotemark} 添加 \cs{protected@xdef}。}
+%
+%    \begin{macrocode}
+\def\footnotemark{%
+   \@ifnextchar[\@xfootnotemark
+     {\stepcounter{footnote}%
+      \protected@xdef\@thefnmark{\thefootnote}%
+      \@footnotemark}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xfootnotemark}
+%    \begin{macrocode}
+\def\@xfootnotemark[#1]{%
+   \begingroup
+      \c@footnote #1\relax
+      \unrestored@protected@xdef\@thefnmark{\thefootnote}%
+   \endgroup
+   \@footnotemark}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@footnotemark}
+% \changes{v1.1h}{1995/05/12}
+%         {添加 \cs{nobreak} 以允许断词。latex/1605}
+%    \begin{macrocode}
+\def\@footnotemark{%
+  \leavevmode
+  \ifhmode\edef\@x@sf{\the\spacefactor}\nobreak\fi
+  \@makefnmark
+  \ifhmode\spacefactor\@x@sf\fi
+  \relax}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\footnotetext}
+%    \begin{macrocode}
+\def\footnotetext{%
+     \@ifnextchar [\@xfootnotenext
+       {\protected@xdef\@thefnmark{\thempfn}%
+    \@footnotetext}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xfootnotenext}
+%    \begin{macrocode}
+\def\@xfootnotenext[#1]{%
+  \begingroup
+     \csname c@\@mpfn\endcsname #1\relax
+     \unrestored@protected@xdef\@thefnmark{\thempfn}%
+  \endgroup
+  \@footnotetext}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\thempfn}
+% \begin{macro}{\@mpfn}
+%    \begin{macrocode}
+\def\@mpfn{footnote}
+\def\thempfn{\thefootnote}
+%    \end{macrocode}
+%
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\footref}
+%    本命令生成一个脚注标记。其值通过引用别处放在 \cs{footnote} 中的
+%    \cs{label} 产生（可以是正文 galley 中或某个 minipage 中的）。
+%
+% \changes{v1.2f}{2021/02/16}{添加 \cs{footref}}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2021/06/01}%
+%<latexrelease>                 {\footref}{Add footref}%
+\def\footref#1{%
+  \begingroup
+    \unrestored@protected@xdef\@thefnmark{\ref{#1}}%
+  \endgroup
+  \@footnotemark
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    我们在回滚时不移除它，以便过去提供它的宏包
+% 在回滚情形下无需改变其行为。
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\footref}{Add footref}%
+%<latexrelease>
+%<latexrelease>  % \let\footref\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}
+%
+% \Finale
+%

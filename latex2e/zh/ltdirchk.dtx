@@ -1,0 +1,1031 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+%
+% \iffalse
+%%% From File: ltdirchk.dtx
+%
+%<*unstripped>
+\ifx\documentclass\undefined\let\next\relax\else\def\next{%
+%</unstripped>
+%<*driver>
+% \fi
+% \fi
+\ProvidesFile{ltdirchk.dtx}
+             [2026-06-01 v1.3b LaTeX Kernel (System Dependent Parts)]
+% \iffalse
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltdirchk.dtx}
+\title{\filename\thanks{%
+ this document also includes the source for
+ texsys.cfg and ltxcheck.tex}}
+\author{David Carlisle}
+\date{\filedate}
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+%<*unstripped>
+}\fi\next
+%</unstripped>
+% \fi
+%
+% \changes{v0.2j}{1994/02/25}
+%         {不再需要 drv 文件}
+% \changes{v0.2k}{1994/03/01}
+%         {添加 unstripped 模块，
+%          以便 dircheck.dtx 可与 initex 一起使用}
+% \changes{v1.0a}{1994/03/08}
+%         {将 driver 模块重组为``新式''}
+% \changes{v1.0b}{1994/03/12}
+%         {由 dircheck.dtx 更改名称}
+% \changes{v1.0b}{1994/03/12}
+%         {对 ltxcheck 中的 typeout 做小幅修改}
+% \changes{v1.0d}{1994/03/28}
+%         {改进文档}
+% \changes{v1.0i}{1994/11/03}
+%         {若 latex.ltx 未与干净的 initex 一起使用则产生错误}
+% \changes{v1.0j}{1994/11/17}
+%         {将 \cs{@tempa} 改为 \cs{reserved@a}}
+% \changes{v1.0r}{1996/06/13}
+%         {文档改进，主要来自 internal/2174}
+% \changes{v1.0v}{1997/06/16}
+%         {文档改进，主要来自 internal/2520}
+% \changes{v1.0w}{1998/08/17}{(RmS) 文档改进。}
+%
+%
+% \section{\LaTeX\ 系统相关的初始化}
+%
+% \changes{v0.2g}{1994/01/21}
+%         {改进文档，重组 docstrip 模块}
+%
+% 本文件实现对初始化中各种系统相关部分的半自动判定。实际的定义
+% 可放入文件 |texsys.cfg|。因此，对于此处测试无法给出可接受设置的
+% 操作系统，可以手工编写一个 |texsys.cfg|。
+% 
+% 
+%
+% 必须定义的宏有：
+%
+% \DescribeMacro{\@currdir}
+% |\@currdir|\meta{filename}\meta{space} 若可能，应展开为一种能唯一
+% 指向``当前目录''的文件名形式。（展开结果也应以一个空格结尾。）在 UNIX
+% 上，它是 |\def\@currdir{./}|。对于更特殊的操作系统，你可能希望把
+% |\@currdir| 做成一个以 |.| 和/或 \meta{space} 作为定界符的带参数宏。
+% 若操作系统没有目录结构的概念，该宏应定义为空。
+% 
+% 
+%
+%
+% \DescribeMacro{\input@path}
+% 若原语 |\openin| 与原语 |\input| 搜索相同的目录，那么就可以（用
+% |\ifeof|）在试图输入文件之前判断该文件是否存在。对于这类系统，
+% |\input@path| 应保持未定义。
+% 
+%
+% 若 |\openin| 不``跟随'' |\input|，则必须把 |\input@path| 定义为搜索
+% 输入文件时所用的目录列表。每个目录的格式与 |\@currdir| 相同，通常
+% 只需一个前缀，但它也可以是一个以空格定界参数的宏。也就是说，若
+% \meta{dir} 是输入路径中的一项，
+% \TeX\ 将尝试加载下列内容的展开：
+% 
+%   \meta{dir}\meta{filename}\meta{space}
+%
+% 因此，\meta{dir} 要么应定义为以空格定界参数的宏，要么应直接展开为
+% 一个目录名（含末尾的目录分隔符），以便与 \meta{filename} 拼接。
+% 这意味着对于类 UNIX 语法，每个 \meta{dir} 都应以斜杠 |/| 结尾。
+% 
+% 
+%
+% |\input@path| 应展开为这类目录的列表，每项放在一个 |{}| 组中。
+% 
+%
+% \begin{sloppypar}
+% \DescribeMacro{\filename@parse}
+% 在形如 |\filename@parse{|\meta{filename}|}| 的调用之后，三个宏
+% |\filename@area|、|\filename@base| 和 |\filename@ext| 应分别被定义为
+% ``区域''（即目录）、主名和扩展名。若 \meta{filename} 中未指定扩展名，
+% |\filename@ext| 应被 |\let| 为 |\relax|（以便可用
+% |\@ifundefined{filename@ext}| 来测试此情形，并可能代入一个默认扩展名）。
+% 
+% 
+% \end{sloppypar}
+%
+% 通常无需在 |texsys.cfg| 中定义此宏，因为自动测试能提供适用于 UNIX、
+% VMS 和 Macintosh 语法的解析器，以及一个可覆盖许多其他情形的基础解析器。
+% 但某些操作系统可能需要``手工制作''的解析器，那时应在该文件中定义它。
+% 
+% 
+%
+% UNIX 解析器对大多数 MSDOS \TeX\ 版本同样适用。
+% 目前若不使用 UNIX、VMS 或 Macintosh 解析器，
+% |\filename@parse| 被定义为总是返回空区域，并在名称中
+% 第一个出现的``|.|''处把参数拆成主名和扩展名。其他格式的解析器
+% 可在 |texsys.cfg| 中定义，那时将优先于默认定义使用它们。
+% 
+% 
+% 
+%
+% \DescribeMacro{\@TeXversion}
+% \changes{v1.0f}{1994/05/23}{为 \cs{@TeXversion} 补文档}
+% |\@TeXversion| 现在由本文件中的初始化测试自动设置。你无需在
+% |texsys.cfg| 中设置它，但以下文档保留以供参考。\LaTeX\ 并不
+% 精确设置此变量，自动测试会把它设为：\\
+%  |2|，对于任何满足 $v < 3.0$ 的版本 $v$\\
+%  |3|，对于任何满足 $3.0 \leq v \leq 3.14$ 的版本 $v$\\
+%  其他情形为 \meta{undefined}。\\
+% 
+% 但这些值已足够准确，使 \LaTeX\ 能对这些旧 \TeX{} 采取
+% 适当的处理。
+%
+% 若你的 \TeX\ 早于 3.141 版，则应定义
+% |\@TeXversion|（用 |\def|）为版本号。若你不
+% 这样做\footnote
+%       {实际上，若你的 \TeX\ 非常老、是~2 版，\LaTeX\ 可以
+%       检测到这一点；若它未在 \texttt{cfg} 文件中设置，
+%       则把 \cs{@TeXversion} 设为~2。}
+% ，\LaTeX\ 将不会去规避旧 \TeX\ 版本中的 bug，因而
+% 错误信息会以非常奇怪的格式出现，用 |^^J|
+% 代替换行：
+% \begingroup
+%  ^^A FMi next line doesn't work with hacked class
+%  ^^A\catcode`\==\active \def=#1#2{}\hfuzz\maxdimen
+%\begin{verbatim}
+%! LaTeX Error: \rubbish undefined.^^J^^JSee the LaTeX manual or LaTeX=
+% Companion
+% for explanation.^^JType  H <return>  for immediate help.
+% ...
+%
+%l.3 \renewcommand{\rubbish}
+%                           {}
+%?
+%\end{verbatim}
+% \endgroup\noindent
+% 但若你在 \texttt{texsys.cfg} 中放入 |\def\@TeXversion{3.14}|，
+% 则会使用下列格式：
+%\begin{verbatim}
+%! LaTeX Error: \rubbish undefined.
+%
+%See the LaTeX manual or LaTeX Companion for explanation.
+%Type  H <return>  for immediate help.
+%! .
+% ...
+%
+%l.3 \renewcommand{\rubbish}
+%                           {}
+%?
+%\end{verbatim}
+% 注意这里多出一行 |! .|，它在使用当前版本
+% \TeX\ 默认设置的错误信息中不会出现，但我们希望
+% 这不会引起任何混淆。
+%
+% \MaybeStop{}
+%
+% \section{初始化}
+% 由于本文件在非常早的阶段被读取，一些通常被认为属于格式的定义
+% 必须在此处给出。
+%
+% 这类定义大多会在后面``正确的''位置重复出现，通常（但不总是）
+% 采用不同的实现。为了在你查看文件
+% \texttt{latex.ltx}（已剥去注释）时更容易发现这一点，我们
+% 添加了一些相应的注释行，使它们能在 \texttt{docstrip} 的剥离
+% 过程中保留下来。
+% 
+% \changes{v1.3a}{2021/12/11}{向 latex.ltx 中加入注释行，以
+%     标明那些稍后会被覆盖的临时定义（gh/725）}
+%    \begin{macrocode}
+%<*dircheck>
+%% ---- START temporary definitions for bootstrapping; later overwritten ----
+%</dircheck>
+%    \end{macrocode}
+%
+% \subsection{INITEX}
+% \changes{v0.2i}{1994/01/25}
+%         {防止在 \cs{@@input} 和 \cs{@@end} 上死循环。}
+%    \begin{macrocode}
+%<*dircheck>
+%<*initex>
+%<initex>\ifnum\catcode`\{=1
+%<initex>  \errmessage
+%<initex>  {LaTeX must be made using an initex with no format preloaded}
+%<initex>\fi
+\catcode`\{=1
+\catcode`\}=2
+%    \end{macrocode}
+% \changes{v1.1}{2015/01/03}{使用 Lua\TeX{} 时启用额外原语}
+% \changes{v1.2}{2015/08/23}{不使用 luatex 前缀}
+% \changes{v1.2a}{2015/10/02}{允许回退掉无前缀名称}
+%    若正在使用 Lua\TeX{}，则必须激活扩展及其他新原语：
+%    这一步尽早完成。旧版本的 Lua\TeX{} 不会隐藏原语，
+%    因此无需做版本检查——在需要采取行动的情形下，
+%    版本号本身就不存在！
+%    
+%    \begin{macrocode}
+\ifx\directlua\undefined
+\else
+  \ifx\luatexversion\undefined
+%    \end{macrocode}
+% 以原生名称启用 e-TeX/pdfTeX/Umath 原语
+%    \begin{macrocode}
+    \directlua{tex.enableprimitives("",%
+                 tex.extraprimitives('etex', 'pdftex', 'umath'))}
+%    \end{macrocode}
+%
+% 在当前格式中，以无前缀名称启用原语。
+% 若指定较旧的格式，\textsf{latexrelease} 守卫允许把这些原语
+% 定义为带 |\luatex| 前缀。
+%
+% 回滚格式时，为了提高与外部宏包的兼容性，这些无前缀形式
+% \emph{不会}被取消定义。
+% 
+%    \begin{macrocode}
+%</initex>
+%</dircheck>
+%<*initex,latexrelease>
+%<latexrelease>\ifx\directlua\undefined\else
+%<latexrelease>\IncludeInRelease{2015/10/01}{\luatexluafunction}
+%<latexrelease>                             {LuaTeX (prefixed names)}%
+    \directlua{tex.enableprimitives("",%
+                 tex.extraprimitives("omega", "aleph", "luatex"))}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}{\luatexluafunction}
+%<latexrelease>                             {LuaTeX (prefixed names)}%
+%<latexrelease>\directlua{
+%<latexrelease>  tex.enableprimitives(
+%<latexrelease>    "luatex",
+%<latexrelease>    tex.extraprimitives("core","omega", "aleph", "luatex")
+%<latexrelease>  )
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\fi
+%</initex,latexrelease>
+%<*dircheck>
+%<*initex>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+  \fi
+\fi
+%    \end{macrocode}
+%
+% \changes{v1.2b}{2016/10/15}{要求 e\TeX{}}
+% 现在可以对 e\TeX{} 做检测。
+%    \begin{macrocode}
+%<initex>\ifx\eTeXversion\undefined
+%<initex>  \errmessage
+%<initex>    {LaTeX requires e-TeX}
+%<initex>  \expandafter\endinput
+%<initex>\fi
+%    \end{macrocode}
+%
+% \changes{v1.3b}{2024/11/02}{把制表字符加入 \cs{dospecials}}
+% 这段插曲结束，回到格式的基础设置。
+%    \begin{macrocode}
+\catcode`\#=6
+\catcode`\^=7
+\chardef\active=13
+\catcode`\@=11
+\countdef\count@=255
+\let\bgroup={ \let\egroup=}
+\ifx\@@input\@undefined\let\@@input\input\fi
+\ifx\@@end\@undefined\let\@@end\end\fi
+\chardef\@inputcheck0
+\chardef\sixt@@n=16
+\newlinechar`\^^J
+\def\typeout{\immediate\write17}
+\def\dospecials{\do\ \do\\\do\{\do\}\do\$\do\&%
+  \do\#\do\^\do\_\do\%\do\~\do\^^I}
+\def\@makeother#1{\catcode`#1=12\relax}
+\def\space{ }
+\def\@tempswafalse{\let\if@tempswa\iffalse}
+\def\@tempswatrue{\let\if@tempswa\iftrue}
+\let\if@tempswa\iffalse
+\def\loop#1\repeat{\def\iterate{#1\relax\expandafter\iterate\fi}%
+  \iterate \let\iterate\relax}
+\let\repeat\fi
+%</initex>
+%    \end{macrocode}
+%
+% \subsection{2e 的一些片段}
+%    \begin{macrocode}
+%<*2ekernel>
+\def\two@digits#1{\ifnum#1<10 0\fi\number#1}
+\long\def\@firstoftwo#1#2{#1}
+\long\def\@secondoftwo#1#2{#2}
+%    \end{macrocode}
+% \changes{v1.0e}{1994/05/11}
+%         {添加 fd 文件中所用的 \cs{ProvidesFile}。}
+% \changes{v1.0l}{1995/10/17}
+%         {修改 \cs{ProvidesFile} 的 initex 版本}
+% \changes{v1.0n}{1995/11/01}
+%         {把 \cs{@addtofilelist} 初始化为 \cs{@gobble}}
+% 这是供 initex 使用的 |\ProvidesFile| 的一个特殊版本。
+% \changes{v1.0x}{2001/05/25}{显式把
+%                              \cs{endlinechar} 的 catcode 设为 10（pr/3334）}
+% \changes{v1.0y}{2001/06/04}{但仅当它是一个字符时（pr/3334）}
+%    \begin{macrocode}
+\def\ProvidesFile#1{%
+  \begingroup
+    \catcode`\ 10 %
+    \ifnum \endlinechar<256 %
+      \ifnum \endlinechar>\m@ne
+        \catcode\endlinechar 10 %
+      \fi
+    \fi
+    \@makeother\/%
+    \@ifnextchar[{\@providesfile{#1}}{\@providesfile{#1}[]}}
+\def\@providesfile#1[#2]{%
+    \wlog{File: #1 #2}%
+    \@addtofilelist{ #2}%
+    \endgroup}
+\long\def\@addtofilelist#1{}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@empty{}
+\catcode`\%=12
+\def\@percentchar{%}
+\catcode`\%=14
+\let\@currdir\@undefined
+\let\input@path\@undefined
+\let\filename@parse\@undefined
+%    \end{macrocode}
+% \begin{macro}{\strip@prefix}
+% \changes{v0.2a}{1993/12/13}
+%         {修改，名称由 \cs{stripmeaning} 改来。}
+% \changes{v0.2e}{1994/01/19}
+%         {名称由 \cs{strip@meaning} 改来，以与 NFSS 一致。}
+%    \begin{macrocode}
+\def\strip@prefix#1>{}
+%</2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \section{texsys.cfg}
+% 如上所述，描述文件名处理所需的任何站点相关定义，都必须写入
+% 文件 |texsys.cfg|。若 |\openin| 找不到 |texsys.cfg|，
+% 我们就写出一个默认版本。该默认版本只含注释，因此那种情况下
+% 我们实际上并不输入该文件。希望后面的自动测试能
+% 正确定义所需的宏。
+% 
+%
+% 下面这段精巧的代码检查 |texsys.cfg| 是否存在。若不存在，
+% 则把本文件中 START 与 END 之间的全部文本逐字复制到新文件
+% |texsys.cfg|。若找到 |texsys.cfg|，则直接输入它。这一步仅在
+% 本文件以未剥离方式使用时执行。
+% 
+%    \begin{macrocode}
+%<*docstrip>
+\openin15=texsys.cfg
+\ifeof15
+\typeout{** Writing a default texsys.cfg}
+\immediate\openout15=texsys.cfg
+\begingroup
+\catcode`\^^M\active%
+\let^^M\par%
+\def\reserved@a#1^^M{%
+ \def\reserved@b{#1}%
+ \ifx\reserved@b\reserved@c\endgroup\else%
+     \immediate\write15{#1}%
+     \expandafter\reserved@a\fi}%
+\def\reserved@d#1START^^M{\let\do\@makeother\dospecials\reserved@a}%
+\catcode`\%=12
+\def\reserved@c{%END}
+\reserved@d
+%    \end{macrocode}
+%START
+% \subsection{texsys.cfg}
+%
+% 本文件包含以下四个宏的站点相关定义：\\
+% |\@currdir|、|\input@path|、|\filename@parse| 和 |\@TeXversion|。
+%
+% 随发行版分发时它只含注释；但由于 |ltdirchk.dtx| 中内置的自动测试，
+% 这个``空''文件在许多系统上都能工作。你\emph{可以}编辑本文件，
+% 为你的系统添加这些宏的合适定义。
+% 
+%
+%
+% 必须定义的宏有：
+%
+% \DescribeMacro{\@currdir}
+% |\@currdir|\meta{filename}\meta{space} 若可能，应展开为一种能唯一
+% 指向``当前目录''的文件名形式。（展开结果也应以一个空格结尾。）在 UNIX
+% 上，它是 |\def\@currdir{./}|。对于更特殊的操作系统，你可能希望把
+% |\@currdir| 做成一个以 |.| 和/或 \meta{space} 作为定界符的带参数宏。
+% 若操作系统没有目录结构的概念，该宏应定义为空。
+% 
+% 
+%
+%
+% \DescribeMacro{\input@path}
+% 若原语 |\openin| 与原语 |\input| 搜索相同的目录，那么就可以（用
+% |\ifeof|）在试图输入文件之前判断该文件是否存在。对于这类系统，
+% |\input@path| 应保持未定义。
+% 
+%
+% 若 |\openin| 不``跟随'' |\input|，则必须把 |\input@path| 定义为搜索
+% 输入文件时所用的目录列表。每个目录的格式与 |\@currdir| 相同，通常
+% 只需一个前缀，但它也可以是一个以空格定界参数的宏。也就是说，若
+% \meta{dir} 是输入路径中的一项，
+% \TeX  将尝试加载下列内容的展开：
+% 
+%
+%   \meta{dir}\meta{filename}\meta{space}
+%
+% 因此，\meta{dir} 要么应定义为以空格定界参数的宏，要么应直接展开为
+% 一个目录名（含末尾的目录分隔符），以便与 \meta{filename} 拼接。
+% 这意味着对于类 UNIX 语法，每个 \meta{dir} 都应以斜杠 |/| 结尾。
+% 此规则的一个例外是：输入路径应\emph{始终}包含空目录 |{}|，
+% 因为这样才能使用``完整路径名''，并搜索``当前目录''。
+% 
+% 
+% 
+%
+% |\input@path| 应展开为这类目录的列表，每项放在一个 |{}| 组中。
+% 
+%
+%
+% \begin{sloppypar}
+% \DescribeMacro{\filename@parse}
+% 在形如 |\filename@parse{|\meta{filename}|}| 的调用之后，三个宏
+% |\filename@area|、|\filename@base|、|\filename@ext| 应分别被定义为
+% ``区域''（即目录）、主名和扩展名。若 \meta{filename} 中未指定扩展名，
+% |\filename@ext| 应被 |\let| 为 |\relax|（以便可用
+% |\@ifundefined{filename@ext}| 来测试此情形，并可能代入一个默认扩展名）。
+% 
+% 
+% \end{sloppypar}
+%
+% 通常无需在 |texsys.cfg| 中定义此宏，因为自动测试能提供适用于
+% UNIX 和 VMS 语法的解析器，以及一个可覆盖许多其他情形的基础解析器。
+% 但某些操作系统可能需要``手工制作''的解析器，
+% 那时应在该文件中定义它。
+% 
+%
+% UNIX 解析器对大多数 MSDOS \TeX\ 版本同样适用。
+% 目前若不使用 UNIX 或 VMS 解析器，|\filename@parse| 被定义为
+% 总是返回空区域，并在名称中第一个出现的``|.|''处把参数
+% 拆成主名和扩展名。其他格式的解析器可在 |texsys.cfg| 中定义，
+% 那时将优先于默认定义使用它们。
+% 
+% 
+%
+%
+% \DescribeMacro{\@TeXversion}
+% 你无需在 |texsys.cfg| 中设置此宏。\LaTeX\ 会自动测试并设置它。
+% 参见 \texttt{ltdirchk.dtx} 开头一节中的注释。
+% 
+%
+%
+% 以下各节给出一些定义示例，它们可能在各种系统上有效。
+% 这些示例目前大多未经测试，因为我只能接触少数几个系统，
+% 而这些系统都因自动测试有效而不需要本文件。
+% 所有代码都被注释掉了。
+%
+% \subsection{UNIX（web2c）}
+% 该实现使 |\openin| 和 |\input| 在相同位置查找。可接受的设置由
+% |ltdirchk.dtx| 给出，因此本文件可以为空。下面的定义仅供参考。
+% 
+% 
+%    \begin{macrocode}
+%\def\@currdir{./}
+%\let\input@path\@undefined
+%    \end{macrocode}
+%
+% \subsection{UNIX（其他）}
+% 显然，某些商业 UNIX 实现中 |\openin| 和 |\input| 的路径不同。
+% 对这类系统，可以使用如下定义（请换成你站点所用的目录）：
+% 注意目录名应以 |/| 结尾。
+% 
+%    \begin{macrocode}
+% \def\@currdir{./}
+% \def\input@path{%
+%   {/usr/local/lib/tex/inputs/distrib/}%
+%   {/usr/local/lib/tex/inputs/contrib/}%
+%   {/usr/local/lib/tex/inputs/local/}%
+% }
+%    \end{macrocode}
+%
+% \subsection{MSDOS（emtex）}
+% 该实现使 |\openin| 和 |\input| 在相同位置查找。可接受的设置由
+% |ltdirchk.dtx| 给出，因此本文件可以为空。下面的定义仅供参考。
+% 
+% 
+%    \begin{macrocode}
+% \def\@currdir{./}
+% \let\input@path\@undefined
+%    \end{macrocode}
+%
+% \subsection{MSDOS（其他）}
+% 某些 PC 实现中 |\openin| 和 |\input| 的路径不同。
+% 对这类系统，可以使用如下定义（请换成你站点所用的目录）：
+% 注意目录名应以 |/| 结尾。这里假定该实现使用 UNIX 风格的 |/|
+% 作为目录分隔符。
+% 
+% 
+%    \begin{macrocode}
+% \def\@currdir{./}
+% \def\input@path{%
+%   {c:/tex/inputs/distrib/}%
+%   {c:/tex/inputs/contrib/}%
+%   {c:/tex/inputs/local/}%
+% }
+%    \end{macrocode}
+%
+% \subsection{VMS（DECUS \TeX，PD VMS 3.6）}
+% 该实现使 |\openin| 和 |\input| 在相同位置查找。可接受的设置由
+% |ltdirchk.dtx| 给出，因此本文件可以为空。下面的定义仅供参考。
+% 
+% 
+%    \begin{macrocode}
+% \def\@currdir{[]}
+% \let\input@path\@undefined
+%    \end{macrocode}
+%
+% \subsection{VMS（???）}
+% 某些 VMS 实现中 |\openin| 和 |\input| 的路径不同。
+% 对这类系统，可以使用如下定义：
+% 
+%    \begin{macrocode}
+% \def\@currdir{[]}
+% \def\input@path{%
+%   {tex_inputs:}%
+%   {SOMEDISK:[SOME.TEX.DIRECTORY]}%
+% }
+%    \end{macrocode}
+%
+% \subsection{MACINTOSH（OzTeX 1.6）}
+% 该实现使 |\openin| 和 |\input| 在相同位置查找。可接受的设置由
+% |ltdirchk.dtx| 给出，因此本文件可以为空。下面的定义仅供参考。
+% 
+% 
+%    \begin{macrocode}
+% \def\@currdir{:}
+% \let\input@path\@undefined
+%    \end{macrocode}
+%
+% \subsection{MACINTOSH（其他）}
+% 某些 Macintosh 实现中 |\openin| 和 |\input| 的路径不同。
+% 对这类系统，可以使用如下定义（请换成你机器上所用的文件夹）：
+% 注意目录名应以 |:| 结尾，并且{\em 不能\/}含有空格。
+% 
+% 
+%    \begin{macrocode}
+% \def\@currdir{:}
+% \def\input@path{%
+%   {Hard-Disk:Applications:TeX:TeX-inputs:}%
+%   {Hard-Disk:Applications:TeX:My-inputs:}%
+% }
+%    \end{macrocode}
+%
+% \subsection{虚构示例}
+%  这个示例针对一种文件名形如 |<area>name| 的操作系统。
+%  为了与宏集最大程度兼容，你希望把 |name.ext| 映射为
+%  |<ext>name|，并把 |<area>name.ext| 映射为 |<area.ext>name|。
+%  |\input| 会自动做这种映射，但 |\openin| 不会，
+%  而且它与 |\input| 查找的位置也不同。
+%  |<>name| 是所期望的``当前目录''语法。
+%  
+%
+% 下列代码或许可行：
+%    \begin{macrocode}
+% \def\@dir#1#2 {%
+%   \@d@r{#1}#2..\@nil}
+% \def\@d@r#1#2.#3.#4\@nil{%
+%   <\ifx\@dir#1\@dir\else#1\ifx\@dir#3\@dir\else.\fi\fi#3>#2 }
+%
+% \def\@currdir{\@dir{}}
+% \def\input@path{%
+%   {\@dir{area.one}}%
+%   {\@dir{area.two}}%
+% }
+%    \end{macrocode}
+%END
+%    \begin{macrocode}
+\immediate\closeout15
+%    \end{macrocode}
+% 若 |texsys.cfg| 确实存在，则输入它。
+%    \begin{macrocode}
+\else
+\typeout{** Using the existing texsys.cfg}
+\closein15
+\input texsys.cfg
+\fi
+%</docstrip>
+%    \end{macrocode}
+%
+% 若正在使用本文件的剥离版本（在 latex2e.ltx 中），
+% 则 texsys.cfg 应该已在那里，直接输入它即可。
+%    \begin{macrocode}
+%<dircheck>\input texsys.cfg
+%    \end{macrocode}
+%
+% \changes{v0.2f}{1994/01/20}
+%         {移除 \cs{@copytexsys} 和 texsys.new 文件}
+%
+% \section{设置 \texttt{\cs{@currdir}}}
+%
+% \begin{macro}{\@currdir}
+% \begin{macro}{\IfFileExists}
+% \changes{v0.2e}{1994/01/19}
+%         {名称由 \cs{test} 改来}
+% 这是 |\IfFileExists| 的一个本地定义。它试图重新定位
+% |texsys.aux|。若成功，就说明 |\@currdir| 的语法已确定。
+% 若所有测试都失败，则 |\@currdir| 会被设为 |\@empty|，
+% 而 |ltxcheck| 在检查格式时会就此给出警告。
+%    \begin{macrocode}
+\begingroup
+\count@\time
+\divide\count@ 60
+\count2=-\count@
+\multiply\count2 60
+\advance\count2 \time
+%    \end{macrocode}
+%
+% \begin{macro}{\today}
+% 当前的日期与时间戳。
+% \changes{v0.2g}{1994/01/21}
+%         {名称由 \cs{stamp} 改来，以节省内存}
+%    \begin{macrocode}
+\edef\today{%
+  \the\year/\two@digits{\the\month}/\two@digits{\the\day}:%
+    \two@digits{\the\count@}:\two@digits{\the\count2}}
+%    \end{macrocode}
+% \end{macro}
+%
+% 创建文件 |texsys.aux|（希望它位于当前目录），
+% 然后再次尝试定位它。
+%    \begin{macrocode}
+\immediate\openout15=texsys.aux
+\immediate\write15{\today^^J}
+\immediate\closeout15 %
+%    \end{macrocode}
+%
+% |#1| 是要尝试的文件，|#2| 是成功时的动作，|#3| 是
+% 失败时的动作。注意：这个定义稍后还会被覆盖！
+%    \begin{macrocode}
+\def\IfFileExists#1#2#3{%
+  \openin\@inputcheck#1 %
+  \ifeof\@inputcheck
+     #3\relax
+  \else
+    \read\@inputcheck to \reserved@a
+    \ifx\reserved@a\today
+      \typeout{#1 found}#2\relax
+    \else
+      \typeout{BAD: old file \reserved@a (should be \today)}%
+      #3\relax
+    \fi
+  \fi
+  \closein\@inputcheck}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\endlinechar=-1
+%    \end{macrocode}
+%
+% 若 |\@currdir| 尚未在 |texsys.cfg| 中预定义，则测试
+% UNIX、VMS 以及 Oz-\TeX-Mac. 语法。
+% \changes{v0.2h}{1994/01/24}
+%         {一旦找到 texsys.aux 就停止测试}
+%    \begin{macrocode}
+\ifx\@currdir\@undefined
+  \IfFileExists{./texsys.aux}{\gdef\@currdir{./}}%
+    {\IfFileExists{[]texsys.aux}{\gdef\@currdir{[]}}%
+      {\IfFileExists{:texsys.aux}{\gdef\@currdir{:}}{}}}
+%    \end{macrocode}
+% 若此时它仍未定义，说明上面所有测试都失败了。早期版本会在这一步
+% 交互式提示用户给出定义，但在安装过程的这一时刻，似乎无法可靠地
+% 从用户那里获得信息。本版本生成的格式不与用户交互。之后若格式
+% 不适用于该系统，可以编辑 |texsys.cfg| 并重新生成格式。
+% 
+% 
+% 
+% \changes{v0.2a}{1993/12/13}
+%         {移除关于当前目录语法的交互式提示}
+% \changes{v0.2f}{1994/01/20}
+%         {移除 \cs{@copytexsys}}
+% \changes{v1.0u}{1996/12/06}
+%         {从各种消息中移除 ***，以适配 GNU Make。
+%         internal/2338}
+%    \begin{macrocode}
+  \ifx\@currdir\@undefined
+    \global\let\@currdir\@empty
+    \typeout{^^J^^J%
+      !! No syntax for the current directory could be found^^J%
+      }%
+  \fi
+%    \end{macrocode}
+% 否则，|\@currdir| 是在 |texsys.cfg| 中定义的。这时要检查所指定的
+% 语法在本系统上是否有效。（以防整套 \LaTeX\ 系统是从别的系统复制来的。）
+% 若测试失败，就放弃。安装者应删除或改正出问题的 |texsys.cfg|，
+% 然后重试。
+% 
+%    \begin{macrocode}
+\else
+  \IfFileExists{\@currdir texsys.aux}{}{%
+    \edef\reserved@a{\errhelp{%
+      texsys.cfg specifies the current directory syntax to be^^J%
+      \meaning\@currdir^^J%
+      but this does not work on this system.^^J%
+      Remove texsys.cfg and restart.}}\reserved@a
+    \errmessage{Bad texsys.cfg file: \noexpand\@currdir}\@@end}
+%    \end{macrocode}
+% |texsys.cfg| 中 |\@currdir| 的版本看起来没问题。
+%    \begin{macrocode}
+\fi
+%    \end{macrocode}
+% \changes{v0.2d}{1994/01/14}
+%         {关闭 texsys.aux 输出流}
+%    \begin{macrocode}
+\immediate\closeout15 %
+\endgroup
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\typeout{^^J^^J%
+         \noexpand\@currdir set to:
+           \expandafter\strip@prefix\meaning\@currdir.^^J%
+         }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+% \changes{v0.2a}{1993/12/13}
+%         {在``docstrip''这一遍中，不检查 openin 路径}
+%
+% 若本文件以未剥离方式使用，就到此停止。
+%    \begin{macrocode}
+%<*docstrip>
+\relax\endinput
+%</docstrip>
+%    \end{macrocode}
+%
+% \section{设置 \texttt{\cs{input@path}}}
+%
+% 本文件的早期版本曾试图自动测试是否需要 |\input@path|，并在必要时
+% 交互式提示输入路径。但发现这样做并不可靠：不能指望首次安装
+% \LaTeXe\ 的人有足够的信息来正确回答这些提示。现在已省略交互。
+% 格式生成后，安装者可以尝试用 \LaTeXe\ 运行测试文档 |ltxcheck.tex|。
+% 它会检查诸多事项，其中包括是否需要编辑 |texsys.cfg| 并重新生成格式。
+% 
+% 
+% 
+% 
+%
+% \begin{macro}{\input@path}
+% 现在设置 |\input@path|。
+%
+% |\input@path| 要么未定义，要么是一个如引言中所述的目录列表。
+% 
+% \changes{v0.2e}{1994/01/19}
+%         {不再检查路径中是否含空组}
+%    \begin{macrocode}
+  \typeout{^^J%
+    Assuming \noexpand\openin and \noexpand\input^^J%
+    \ifx\input@path\@undefined
+%    \end{macrocode}
+% |\input@path| 尚未预定义。
+%    \begin{macrocode}
+      have the same search path.^^J%
+    \else
+%    \end{macrocode}
+% |\input@path| 已在 |texsys.cfg| 中定义。
+%    \begin{macrocode}
+      have different  search paths.^^J%
+      LaTeX will use the path specified by \noexpand\input@path:^^J%
+    \fi
+    }
+%    \end{macrocode}
+% \end{macro}
+%
+% \section{文件名解析}
+%
+% \begin{macro}{\filename@parse}
+% 把文件名拆成各个组成部分。
+% \changes{v0.2g}{1994/01/21}
+%         {小幅修改，并添加 Mac 版本（:）}
+%    \begin{macrocode}
+\ifx\filename@parse\@undefined
+  \def\reserved@a{./}\ifx\@currdir\reserved@a
+%    \end{macrocode}
+% |\filename@parse| 未在 |texsys.cfg| 中指定，但 |\@currdir|
+% 看起来像 UNIX\ldots
+%    \begin{macrocode}
+    \typeout{^^JDefining UNIX/DOS style filename parser.^^J}
+    \def\filename@parse#1{%
+      \let\filename@area\@empty
+      \expandafter\filename@path#1/\\}
+%    \end{macrocode}
+%
+% 查找最后一个 |/|。
+%    \begin{macrocode}
+    \def\filename@path#1/#2\\{%
+      \ifx\\#2\\%
+         \def\reserved@a{\filename@simple#1.\\}%
+      \else
+         \edef\filename@area{\filename@area#1/}%
+         \def\reserved@a{\filename@path#2\\}%
+      \fi
+      \reserved@a}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+  \else\def\reserved@a{[]}\ifx\@currdir\reserved@a
+%    \end{macrocode}
+% |\filename@parse| 未在 |texsys.cfg| 中指定，但 |\@currdir|
+% 看起来像 VMS\ldots
+%    \begin{macrocode}
+    \typeout{^^JDefining VMS style filename parser.^^J}
+    \def\filename@parse#1{%
+      \let\filename@area\@empty
+      \expandafter\filename@path#1]\\}
+%    \end{macrocode}
+%
+% 查找最后一个 |]|。
+%    \begin{macrocode}
+    \def\filename@path#1]#2\\{%
+      \ifx\\#2\\%
+         \def\reserved@a{\filename@simple#1.\\}%
+      \else
+         \edef\filename@area{\filename@area#1]}%
+         \def\reserved@a{\filename@path#2\\}%
+      \fi
+      \reserved@a}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+  \else\def\reserved@a{:}\ifx\@currdir\reserved@a
+%    \end{macrocode}
+% |\filename@parse| 未在 |texsys.cfg| 中指定，但 |\@currdir|
+% 看起来像 Macintosh\ldots
+%    \begin{macrocode}
+    \typeout{^^JDefining Mac style filename parser.^^J}
+    \def\filename@parse#1{%
+      \let\filename@area\@empty
+      \expandafter\filename@path#1:\\}
+%    \end{macrocode}
+%
+% 查找最后一个 |:|。
+% \changes{v1.0g}{1994/05/25}
+%         {Mac 解析器曾把 : 误写成 "（笔误）}
+%    \begin{macrocode}
+    \def\filename@path#1:#2\\{%
+      \ifx\\#2\\%
+         \def\reserved@a{\filename@simple#1.\\}%
+      \else
+         \edef\filename@area{\filename@area#1:}%
+         \def\reserved@a{\filename@path#2\\}%
+      \fi
+      \reserved@a}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+  \else
+%    \end{macrocode}
+% |\filename@parse| 未在 |texsys.cfg| 中指定。
+% 因此只做一个简单解析器，总是把 |\filename@area| 设为空。
+% 
+%    \begin{macrocode}
+    \typeout{^^JDefining generic filename parser.^^J}
+    \def\filename@parse#1{%
+      \let\filename@area\@empty
+      \expandafter\filename@simple#1.\\}
+  \fi\fi\fi
+%    \end{macrocode}
+%
+% |\filename@simple| 被以上三个版本共用。
+% 最后把扩展名拆出来。
+% \changes{v1.3a}{2019/11/01}
+%         {取最后一个 . 而非第一个}
+%    \begin{macrocode}
+%</dircheck>
+%<*dircheck,latexrelease>
+%<latexrelease>\IncludeInRelease{2019/10/01}{\filename@simple}
+%<latexrelease>                             {Final dot for extension}%
+\def\filename@simple#1.#2\\{%
+  \ifx\\#2\\%
+    \let\filename@ext\relax
+    \edef\filename@base{#1}%
+  \else
+    \filename@dots{#1}#2\\%
+  \fi}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\filename@dots#1#2.#3\\{%
+  \ifx\\#3\\%
+    \def\filename@ext{#2}%
+    \edef\filename@base{#1}%
+  \else
+    \filename@dots{#1.#2}#3\\%
+  \fi}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}{\filename@simple}
+%<latexrelease>                             {Final dot for extension}%
+%<latexrelease>  \def\filename@simple#1.#2\\{%
+%<latexrelease>    \ifx\\#2\\%
+%<latexrelease>       \let\filename@ext\relax
+%<latexrelease>    \else
+%<latexrelease>       \edef\filename@ext{\filename@dot#2\\}%
+%<latexrelease>    \fi
+%<latexrelease>    \edef\filename@base{#1}}
+%<latexrelease>\EndIncludeInRelease
+%</dircheck,latexrelease>
+%<*dircheck>
+%    \end{macrocode}
+%
+% 去掉前面添加的末尾点。
+%    \begin{macrocode}
+  \def\filename@dot#1.\\{#1}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\else
+%    \end{macrocode}
+% 否则，|\filename@parse| 是在 |texsys.cfg| 中指定的。
+%    \begin{macrocode}
+  \typeout{^^J^^J%
+    \noexpand\filename@parse was defined in texsys.cfg:^^J%
+    \expandafter\strip@prefix\meaning\filename@parse.^^J%
+    }
+\fi
+%    \end{macrocode}
+% \end{macro}
+%
+% \section{\TeX\ 版本}
+%
+% \begin{macro}{\@TeXversion}
+% 早于 3.141 的 \TeX\ 版本需要设置 |\@TeXversion|。借助 Bernd Raichle
+% 提出的一个技巧，这一点可以自动判定。实际上它并不总能得到正确的
+% 版本号，例如 \TeX3.14 会被识别为 \TeX3；但 \LaTeX\
+% 只需照顾早于 3 的 \TeX，以及介于 3 与 3.14 之间的 \TeX。
+% 
+% 
+% \changes{v1.0h}{1994/10/11}
+%         {检测 TeX3.14}
+%    \begin{macrocode}
+\ifx\@TeXversion\@undefined
+  \ifx\@undefined\inputlineno
+    \def\@TeXversion{2}
+  \else
+   {\catcode`\^^J=\active
+     \def\reserved@a#1#2\@@{\if#1\string^3\fi}
+     \edef\reserved@a{\expandafter\reserved@a\string^^J\@@}
+     \ifx\reserved@a\@empty\else\gdef\@TeXversion{3}\fi}
+  \fi
+\fi
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%% ---- END temporary definitions for bootstrapping ----
+%</dircheck>
+%    \end{macrocode}
+%
+% \section{ltxcheck.tex}
+% 格式生成之后，并把 article.cls 与其他文件一起移到 |install.txt|
+% 中指定的``标准输入目录''后，可以通过运行文件 |ltxcheck.tex|
+% 来检查格式。
+% 
+% \changes{v0.2f}{1994/01/20}
+%         {修改 ltxcheck 的全部内容}
+% \changes{v1.0h}{1994/10/11}
+%         {再次修改 ltxcheck 的全部内容}
+% \changes{v1.0t}{1996/09/25}
+%         {把 ltxcheck 移到单独的文件}
+%
+%
+%
+% \Finale
+%

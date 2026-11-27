@@ -1,0 +1,2409 @@
+% \iffalse meta-comment
+%
+%% File: ltmarks.dtx
+%% Copyright (C) 2022-2026
+%% Frank Mittelbach, The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+%
+%%% From File: ltmarks.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltmarks.dtx}
+             [2026-06-26 v1.1f LaTeX Kernel (Marks)]
+% \iffalse
+%
+\documentclass{l3in2edoc}
+\GetFileInfo{ltmarks.dtx}
+
+\EnableCrossrefs
+\CodelineIndex
+\begin{document}
+  \DocInput{ltmarks.dtx}
+\end{document}
+%</driver>
+%
+% \fi
+%
+% \providecommand\hook[1]{\texttt{#1}}
+% \providecommand\env[1]{\texttt{#1}}
+%
+%
+%
+% \title{标记机制\thanks{本文件版本为
+%    \fileversion，日期 \filedate, \copyright\ \LaTeX\
+%    项目。}}
+% \author{^^A
+%  Frank Mittelbach, \LaTeX{} Project\thanks
+%    {^^A
+%      E-mail:
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \maketitle
+%
+%
+% \begin{abstract}
+%    标记用于把页面内容的信息传达给输出例程。例如，为了构造页眉，
+%    输出例程需要知道某页上出现了哪些章节名，这些信息通过标记系统传给它。
+% 然而标记也可用于其他目的。本模块为独立类别的标记提供了一个通用机制。
+%
+%
+%
+%
+% \end{abstract}
+%
+% \tableofcontents
+%
+% ^^A \begin{documentation}
+%
+% \section{引言}
+%
+%    \TeX{} 引擎提供了一个底层标记机制，用于把当前页面内容的信息传达给
+%    异步运行的输出例程。它通过在源文档中放置 \cs{mark} 命令来工作。
+%    当当前页面的内容被装配到盒子 255 中时，\TeX{} 扫描这些标记并设置
+%    命令 \cs{topmark}、\cs{firstmark} 和 \cs{botmark}。
+%    \cs{firstmark} 接收盒子 255 中看到的第一个 \cs{mark} 的内容，
+%    \cs{botmark} 接收看到的最后一个标记的内容。
+%    \cs{topmark} 保存上一页看到的最后一个标记的内容，更确切地说，是
+%    上一页 \cs{botmark} 的值。若当前页没有标记，则三者都取为
+%    上一页的 \cs{botmark}。
+%
+%
+%
+%
+%
+%    这个机制对简单格式（如 plain \TeX）很有效，它们的输出例程只在生成页面时被调用。
+% 但在 \LaTeX{}（及其他更复杂格式）中会失效，因为这里输出例程有时在不生成页面时被调用，
+% 例如遇到浮动体并把它放到某个浮动区时。
+% 在那种情况下输出例程被调用，决定浮动体放置位置，改变装配文本内容的目标
+%（若浮动体加到顶部或底部区），然后继续收集文本内容。
+%
+%
+%
+%
+%
+%    结果 \cs{botmark} 被更新，于是当那一页最终装盒时，\cs{topmark} 不再反映下一页顶部的情形。
+%
+%
+%
+%    \LaTeX{} 的另一个问题是它想使用多个\enquote{独立}标记，而在 \TeX{} 的早期实现中
+% 只有一个 \cs{mark} 命令可用。
+% 为此 \LaTeX{} 实现了自己的标记机制，其中标记总是含两个部分，各有自己的接口：
+% \cs{markboth} 和 \cs{markright} 用于设置标记，\cs{leftmark} 和 \cs{rightmark} 用于取回。
+%
+%
+%
+%
+%    然而这个扩展机制（虽然支持章/节标记等情形）远非通用。
+% 页面顶部的标记情形（即 \cs{topmark}）仍然不可用，
+% 而且所提供的两个标记并不真正相互独立，因为 \cs{markboth}（顾名思义）总是同时设置两者。
+%
+%
+%
+%
+%    新机制克服了这两个问题：
+%
+%    \begin{itemize}
+%    \item
+%      它提供任意多个、完全独立的命名标记，可分配并自此使用。
+%
+%    \item
+%      它为每个这样的标记提供分别取回其 top、first、bottom 值的访问。
+%
+%    \item
+%      此外，该机制还被扩展，以访问不同\enquote{区域}中的标记，这些区域可能不只是整页。
+%
+%    \end{itemize}
+%
+%
+% \section{设计级与代码级接口}
+%
+%    这些接口主要面向宏包开发者，但（在适当小心下）也可在文档导言中使用，
+% 例如用 \pkg{fancyhdr} 设置特殊页眉时。
+% 因此它们既以 CamelCase 命令形式提供，也以 L3 编程层命令形式提供。
+% 两者在下面一起说明。
+%
+%
+%
+% \begin{function}{\NewMarkClass,\mark_new_class:n}
+%   \begin{syntax}
+%     \cs{NewMarkClass} \Arg{class}
+%     \cs{mark_new_class:n} \Arg{class}
+%   \end{syntax}
+%   声明一个新的 \meta{类别} 标记，由 \LaTeX{} 跟踪。每个 \meta{类别} 必须在使用前声明。
+%
+%
+%   标记类别只能在导言中（即正文开始之前）声明。
+% \end{function}
+%
+% \begin{function}{\InsertMark,\mark_insert:nn}
+%   \begin{syntax}
+%     \cs{InsertMark} \Arg{class} \Arg{text}
+%     \cs{mark_insert:nn} \Arg{class} \Arg{text}
+%   \end{syntax}
+%   为 \meta{类别} 向当前 galley 添加一个标记，内容为 \meta{文本}。
+%
+%
+%   在不能放置浮动体的地方它无效，例如盒子内或脚注内的标记绝不会出现在任何地方。
+%
+%
+%   若在垂直模式中使用，它遵守 \LaTeX{} 内部的 \texttt{@nobreak} 开关，
+% 即在标题后使用时不引入断点。若在水平模式中使用，它不处理间距
+%（不像 \cs{index} 或 \cs{label} 那样），因此它应附着到正在排版的内容上。
+%
+%
+%
+% \end{function}
+%
+% \begin{variable}{insertmark}
+%   \begin{syntax}
+%     \cs{AddToHook} \texttt{\{insertmark\}} \Arg{code}
+%   \end{syntax}
+%  插入标记时，标记内容可能需要一些特殊处理，
+% 例如默认情况下 \cs{label}、\cs{index} 和 \cs{glossary} 此时不展开
+%（而只在标记内容实际被使用时才展开）。
+% 为允许宏包扩充或改动此设置，这里有一个公共钩子 \hook{insertmark} 在此时执行。
+% 它在一个分组中运行，因此对命令的局部修改只作用于 \cs{InsertMark} 或 \cs{mark_insert:nn} 的 \meta{文本} 参数。
+%
+%
+%
+% \end{variable}
+%
+% \begin{function}[EXP]{\TopMark, \FirstMark, \LastMark,
+%      \mark_use_top:nn,\mark_use_first:nn,\mark_use_last:nn,}
+%   \begin{syntax}
+%     \cs{TopMark}   \oarg{region} \Arg{class}
+%     \cs{FirstMark} \oarg{region} \Arg{class}
+%     \cs{LastMark}  \oarg{region} \Arg{class}
+%     \cs{mark_use_top:nn}   \Arg{region} \Arg{class}
+%     \cs{mark_use_first:nn} \Arg{region} \Arg{class}
+%     \cs{mark_use_last:nn}  \Arg{region} \Arg{class}
+%   \end{syntax}
+%   这些函数展开为给定 \meta{类别} 在指定 \meta{区域} 中相应的标记 \meta{文本}。
+% 设计级命令中的默认 \meta{区域} 是 \texttt{page}。
+% 注意 L3 层命令没有可选参数，即两个参数都必须提供。
+%
+%
+%   \begin{texnote}
+%     结果在 \tn{unexpanded} 原语（\cs{exp_not:n}）内返回，
+% 这意味着当 \meta{文本} 出现在 \texttt{x} 型或 \texttt{e} 型参数展开中时不会进一步展开。
+%
+%
+%   \end{texnote}
+%
+%   \enquote{first} 与 \enquote{last} 标记分别是当前区域/页面中最先和最后看到的标记。
+% \enquote{top} 标记是在更早区域中看到的该 \meta{类别} 的最后一个标记，
+% 即在区域最顶部将为\enquote{当前}的那个 \meta{文本}。
+%
+%
+%
+%   \noindent\llap{\bfseries Important!\qquad}\indent
+%   这些命令只在输出例程内有意义，在其他地方其结果（虽非随机）不可预测，
+% 因为 \LaTeX{} 把文本内容切分成页面的方式。
+% 但有一个例外：若用 \pkg{multicol} 宏包产生多栏，
+% 可在环境刚结束后直接从区域 \texttt{first-column}、\texttt{last-column}、
+% \texttt{mcol-1}、\texttt{mcol-2}、… 取回标记值。
+% 例如当 \env{multicols} 被用于一个盒子内时，这会有用。
+%
+%
+%
+%
+% \end{function}
+%
+%
+%
+%   目前，\meta{区域} 可为以下之一：
+%   \texttt{page},
+%   \texttt{previous-page},
+%   \texttt{column},
+%   \texttt{previous-column},
+%   \texttt{first-column},
+%   \texttt{last-column}, and
+%   \texttt{mcol-1}（\env{multicols} 中的第一栏）、
+%   \texttt{mcol-2}（\env{multicols} 中的第二栏），
+% 直至
+%   \texttt{mcol-20}（\env{multicols} 中的第二十栏）。
+% 关于这些区域如何行为以及如何使用，见 section~\ref{sec:regions}。
+%
+%
+%
+% \begin{function}[EXP]{\IfMarksEqualTF,\IfMarksEqualT,\IfMarksEqualF,\mark_if_eq:nnnnTF,\mark_if_eq:nnnnnnTF}
+%   \begin{syntax}
+%     \cs{IfMarksEqualTF}    \oarg{region} \Arg{class} \Arg{pos_1} \Arg{pos_2} \Arg{true} \Arg{false}
+%     \cs{mark_if_eq:nnnnTF} \Arg{region} \Arg{class} \Arg{pos_1} \Arg{pos_2} \Arg{true} \Arg{false}
+%     \cs{mark_if_eq:nnnnnnTF} \Arg{region_1} \Arg{class_1} \Arg{pos_1}
+%  \verb=                    = \Arg{region_2} \Arg{class_2} \Arg{pos_2} \Arg{true} \Arg{false}
+%   \end{syntax}
+%   这些条件命令让你比较两个标记的内容并据结果行事。
+% 这些命令在需要时可在展开上下文中工作。
+%
+% \end{function}
+%
+%    用标记编程时，常常需要询问诸如：标记是否出现在上一页、
+% 当前页是否有多个标记等等。
+% 上面的测试可构造各种典型测试情形，下面给出三个例子。
+%
+%
+%
+%
+%    前两个条件命令只覆盖常见情形。两个标记都取自同一 \meta{区域}（默认 \texttt{page}），
+% 且必须属于同一 \meta{类别}。脚注：若使用了未声明的标记类别，
+% 测试返回 \emph{true}（而非报错）。
+% \meta{pos\textsubscript{\itshape i}} 参数可为 \texttt{top}、\texttt{first} 或 \texttt{last}。
+%
+%
+%
+%
+%    要注意，比较不是针对标记的文本内容，而是看它们是否源自同一条 \cs{InsertMark} 命令
+%（或 L3 层版本 \cs{mark_insert:nn}）。
+%
+%
+%
+%    若想跨不同区域或跨不同类别比较标记，则只能用 L3 编程层提供的通用测试，
+% 或手工进行，即取回标记然后自己比较值。
+% 脚注：若比较两个未声明的标记类别，结果总是 \emph{true}；
+% 若使用一个已声明和一个未声明的标记类别，结果总是 \emph{false}。
+%
+%
+%
+%
+% \subsection{条件命令的用例}
+%
+%   然而基本版本足以应对以下典型用例：
+%   \begin{description}
+%   \item[测试当前页上类别 \texttt{myclass} 的标记至多一个：]
+%
+%
+%      若一个区域中第一个和最后一个标记相同，则要么完全没有标记，要么至多一个。
+% 要在当前页上做此测试：
+%
+%\begin{verbatim}
+%  \NewMarkClass{myclass}
+%  \IfMarksEqualTF{myclass}{first}{last}
+%                 { <zero or one mark> }{ <two or more marks> }
+%\end{verbatim}
+%
+%   \item[测试上一页中类别 \texttt{myclass} 没有标记：]
+%
+%
+%      若 top 标记与 first 标记相同，则该区域完全没有标记。
+% 若想对上一页做此测试：
+%
+%\begin{verbatim}
+%  \IfMarksEqualTF[previous-page]{myclass}{top}{first}
+%                 { <no marks> }{ <at least one mark> }
+%\end{verbatim}
+%      比较 \texttt{top} 与 \texttt{last} 会得到相同结果。
+%
+%
+%   \item[测试零个、一个或多于一个：]
+%
+%      组合上面两个测试，可测试零个、一个或多于一个标记。
+%
+%\begin{verbatim}
+%  \IfMarksEqualTF{myclass}{top}{first}
+%                 { <no marks> }
+%                 {\IfMarksEqualTF{myclass}{first}{last}
+%                   { <exactly one mark> }{ <more than one mark> }}
+%\end{verbatim}
+%
+% \end{description}
+%
+% 若你更常需要其中某个测试（或为可读性想给它单独一条命令），则可考虑定义：
+%
+%\begin{verbatim}
+%  \providecommand\IfNoMarkTF[2][page]{\IfMarksEqualTF[#1]{#2}{first}{last}}
+%\end{verbatim}
+%
+%
+%
+% \subsection{理解区域}
+% \label{sec:regions}
+%
+%   若一页刚结束，则区域 \texttt{page} 指当前页，而 \texttt{previous-page} 顾名思义指当前页之前的那一页。
+% 这意味着你能访问当前页以及前一页的标记信息（只要你在输出例程内），
+% 而无需事先显式保存该信息。
+% \texttt{page} 区域是最常查询的区域，因此像 \cs{FirstMark} 这样的命令默认使用该区域。
+%
+%
+%
+%
+%
+%
+%   在单栏文档中，\texttt{column} 与 \texttt{page} 区域相同；
+% 但在双栏文档中（若不是由 \env{multicols} 产生），\texttt{column} 指刚结束的当前栏，
+% \text{previous-column} 指先前结束的那一栏。
+% 页眉代码（在标准 \LaTeX{} 中）只在两栏都装配好后求值，
+% 换句话说，在那种情况下 \texttt{previous-column} 指左栏，\texttt{column} 指右栏。
+% 不过为使其更易用，这两个区域还有别名：\texttt{first-column} 和 \texttt{last-column}。
+% 脚注：该区域称为\enquote{last-column}而非\enquote{second-column}，
+% 是预期将来把机制扩展到多栏时，first 和 last 仍然有意义。
+% 没有 \texttt{previous-first-column} 和 \texttt{previous-last-column} 区域来访问上一页的相应栏。
+%
+%
+%
+%
+%
+%
+%
+%
+%
+%   注意你只能向后看已处理过的区域。例如在 \texttt{twoside} 文档中，
+% 结束一个右页（奇数页、正面）时，你可访问相对左页（背面）的数据；
+% 但若结束左页，则不能整合即将到来的右页的数据。
+% 若要实现这种情形，则需临时保存左页而不最终定稿它，
+% 处理右页内容，待两页都就绪后，附上页眉页脚并一次输出两页。
+% 脚注：截至目前该情形（尚）未被官方支持，但可用 shipout 钩子保存左页，
+% 然后在下一次 shipout 时用钩子把两页连同页眉页脚一起输出。
+%
+%
+%
+%
+%
+%
+%
+%
+%   若允许按 \pkg{multicol} 宏包所支持的方式多栏，情形就变得相当复杂。
+% 此时你要输出的单页上可能有数量不定的\enquote{栏}。
+% 即使不是这样，一个 \env{multicols} 也可能从页面中间开始或结束；
+% 无论哪种情况，区域 \texttt{column} 和 \texttt{previous-column} 都变得相当无意义，
+% 因此不应使用它们。脚注：它们会返回某些东西，因为在输出例程内它们表示 \env{multicols} 的最后两栏，
+% 但那显然用处不大。
+% 取而代之，算法提供 \texttt{mcol-1}、\texttt{mcol-2}、\texttt{mcol-3} 等来表示
+% 当前待输出页上 \env{multicols} 中的各栏。
+% 若当前页上有多于一个 \env{multicols}，则输出例程内只能访问最后一个的各栏。
+%
+%
+%
+%
+%
+%
+%
+%
+%   这些规定开箱即用地覆盖了若干版面和用例，但显然不是全部。
+% 不过更多情形可通过在处理过程中保存标记信息来支持。
+% 完整算法如下：
+%
+%   \begin{itemize}
+%   \item
+
+%      \texttt{column} 区域正被正在构建的\enquote{当前栏}使用（随所有栏推进，
+% \texttt{previous-column} 尾随其后，以正确处理 top 标记）。
+%
+%
+%
+%   \item
+
+%      当 \env{multicols} 开始时，\texttt{column} 区域被清空，
+% 即从那时起看起来好像此前没有任何标记。
+% 这将确保第一栏中的 top 标记总是空的。
+%
+%
+%   \item
+%
+%      若 \env{multicols} 延伸到当前页之外，则指定给当前页的内容被分成各栏。
+% \texttt{column} 区域依次表示每一栏。
+%
+%
+
+%   \begin{itemize}
+%   \item
+%
+%       首先我们把 \texttt{column} 的当前数据复制到 \texttt{previous-column}。
+% 然后把当前栏的标记数据放入 \texttt{column} 区域。然后把 \texttt{column} 别名到 \texttt{mcol-1}。
+%
+%
+%
+%   \item 对 \env{multicols} 环境的所有栏重复这些步骤。
+%
+%
+%   \item 最后，该页的第一栏和最后一栏还分别作为 \texttt{first-column} 和 \texttt{last-column} 提供。
+%
+%
+%   \end{itemize}
+%
+%   \item
+%      任何一栏内的所有标记也在 \texttt{page} 区域中可用。
+% 因此，若你对整页上某特定类别的 top、first 或 last 标记感兴趣，
+% 只需在 \texttt{page} 区域查询它。
+%
+%
+%   \item
+%       若 \env{multicols} 跨多页继续，则上面的算法对每页重复，只是 \texttt{column} 区域不再清空。
+% 这意味着下一页第一栏的 top 标记将是上一页最后一栏的最后一个标记。
+%
+%
+%
+%
+%   \item
+%      当 \env{multicols} 结束时，当前页的剩余内容被平衡，以产生高度大致相等的各栏。
+%
+%
+%   \item
+%       平衡时再次使用 \texttt{column} 和 \texttt{previous-column}，
+%       while this balancing happens and \texttt{mcol-1},
+%       \texttt{mcol-2}, etc., are used to represent the column
+%
+%
+%
+%   \item
+%       然后平衡后的各栏集被送回页面（因为可能还有空间放更多内容）。
+% 此外，该内容内的所有标记被重新插入，使它们在 \texttt{page} 区域中可用。
+%
+%
+%
+%   \item 作为副作用，可在 \env{multicols} 刚结束后直接查询标记类别，而无需在输出例程内。
+% 这样可查询的区域是 \texttt{mcol-1}、\texttt{mcol-2} 等（至多到 multicol 的栏数），
+% 以及 \texttt{first-column} 和 \text{last-column}。
+%
+%
+%
+%
+%   \end{itemize}
+%
+%
+%
+% \subsection{调试标记代码}
+%
+%
+% \begin{function}{\DebugMarksOn,\DebugMarksOff,
+%                  \mark_debug_on:,\mark_debug_off:}
+%   \begin{syntax}
+%     \cs{DebugMarksOn} \ldots\ \cs{DebugMarksOff}
+%   \end{syntax}
+%
+%    打开或关闭标记代码调试的命令。调试输出相当粗糙，目前并不真正面向常规使用。
+%
+%
+%
+% \end{function}
+%
+%
+%
+% \section{应用示例}
+%
+% 若想弄清楚某个位置是否发生了断点，例如标题是否出现在页顶，可这样做：
+%
+%
+%\begin{verbatim}
+% \newcounter{breakcounter}
+% \NewMarkClass{break}
+% \newcommand\markedbreak[1]{\stepcounter{breakcounter}%
+%                            \InsertMark{break}{\arabic{breakcounter}%
+%                            \penalty #1\relax
+%                            \InsertMark{break}{-\arabic{breakcounter}}
+%\end{verbatim}
+% 要测试断点是否被采用，可测试 \verb=\TopMark{break}= 为正（采用）、
+% 负（未采用）或零（此前从未有任何被标记的断点）。
+% 绝对值可用来记录是哪个断点（需再做些编码）。
+%
+%
+%
+%
+% \emph{待补充更多应用示例}
+%
+%
+%
+% \section{旧版 \LaTeXe{} 接口}
+%
+%  这里说明 \LaTeXe{} 自九十年代初以来提供的接口以及一些小扩展。
+%
+%
+% \subsection{旧版设计级与文档级接口}
+%
+% \begin{function}{\markboth, \markright}
+%   \begin{syntax}
+%     \cs{markboth}  \Arg{left} \Arg{right}
+%     \cs{markright} \Arg{right}
+%   \end{syntax}
+% \LaTeXe{} 使用两个不完全独立的标记。
+% 一个是 \cs{markboth} 第一个参数生成的\enquote{左}标记，
+% 另一个是 \cs{markboth} 第二个参数或 \cs{markright} 唯一参数生成的\enquote{右}标记。
+% 命令 \cs{markboth} 和 \cs{markright} 又由 \cs{chaptermark} 或 \cs{sectionmark} 等标题命令调用，
+% 其行为由文档类控制。
+%
+%
+%
+% 例如在 \cls{article} 类中强制 \texttt{twoside} 时，
+% \cs{sectionmark} 会发出第二参数为空的 \cs{markboth}，
+% 而 \cs{subsectionmark} 会发出 \cs{markright}。
+% 结果左标记含章标题，右标记含节标题。
+%
+%
+% 但注意，在单面文档中标准行为是只使用 \cs{markright}，
+% 即只有右标记而没有左标记！
+%
+% \end{function}
+%
+% \begin{function}[EXP]{\leftmark, \rightmark}
+%   \begin{syntax}
+%     \cs{leftmark}
+%     \cs{rightmark}
+%   \end{syntax}
+%   这些函数从当前页返回相应标记值，且像以前一样工作，
+% 即 \cs{leftmark} 取得页面上最后一个（！）左标记，
+% \cs{rightmark} 取得第一个（！）右标记。
+%
+%
+%   换言之，若你想在即将翻页时显示当前的节标题，
+% 并在当前页显示第一个小节标题（若无则显示上一页最后一个），它们工作得还不错。
+% 用此接口无法显示其他组合。
+%
+%
+%
+%   这些命令完全可展开，因为它们在 \LaTeX{} 中一直如此定义。
+% 然而这当然只在它们返回的标记内容本身可展开、且不含任何脆弱材料时成立。
+% 鉴于不能对任意内容保证这一点，这样使用它们的程序员应使用 \cs{protected@edef}
+% 而\emph{不}用 \cs{edef}，以尽可能避免意外；
+% 或使用新接口（\cs{TopMark}、\cs{FirstMark} 和 \cs{LastMark}），
+% 它们在 \cs{exp_not:n} 中返回 \meta{文本}，以防止不受控的展开。
+%
+%
+%
+%
+% \end{function}
+%
+%
+% \subsection{Legacy interface extensions}
+%
+%   新实现添加了三个标记类别：\texttt{2e-left}、\texttt{2e-right} 和 \texttt{2e-right-nonempty}，
+% 并对 \cs{markboth} 和 \cs{markright} 稍作修补，使它们也更新这些新标记类别，
+% 从而新类别能与现有文档类配合。
+%
+%
+%
+%   因此可用 \verb=\LastMark{2e-left}= 和 \verb=\FirstMark{2e-right}= 代替 \cs{leftmark} 和 \cs{rightmark}。
+% 但更重要的是，你可用其他取回命令从这些标记得到不同状态值，
+% 例如 \verb=\LastMark{2e-right}= 会返回页面上最后一个小节
+%（而不是 \cs{rightmark} 返回的第一个）。
+%
+%
+%
+%
+%   \texttt{2e-right} 与 \texttt{2e-right-nonempty} 的区别在于后者只在标记内容非空时更新。
+% 因此 \verb=\markboth{title}{}=（由 \cs{sectionmark} 发出）设置一个含 \texttt{title} 的 \texttt{2e-left} 标记，
+% 和一个含空串的 \texttt{2e-right} 标记，但不添加 \texttt{2e-right-nonempty} 标记。
+%
+%
+%
+%
+%
+%   因此，若一页开头有一个节，而你请求 \verb=\FirstMark{2e-right}=，
+% 即使该页有小节，你也会得到空串。
+% 而 \texttt{2e-right-nonempty} 则会给出该页上第一个或最后一个小节。
+% 当然，没那么简单。若没有小节，它会告诉你更早一页的最后一个小节。
+% 因此我们需要比较工具：例如若 top 与 first 相同，你就知道该值是假的。
+% 即合适的实现如下：
+%
+%
+%
+%\begin{verbatim}
+% \IfMarksEqualTF{2e-right-nonempty}{top}{first}
+%                { <appropriate action if there was no real mark> }
+%                {\FirstMark{2e-right-nonempty}}
+%\end{verbatim}
+%
+%
+%
+% \section{机制说明}
+%
+% 与原生 \TeX 不同，\eTeX{} 扩展了标记系统以允许多个独立标记。
+% 然而它没有解决 \cs{topmark} 问题，这意味着 \LaTeX{} 仍需几乎独立于 \TeX{} 管理标记。
+% 原因是 \LaTeX{} 用于处理浮动体（及相关结构）的更复杂输出例程
+% 意味着 \tn{topmark(s)} 仍然不可靠。
+% 每次输出例程被启动时，\TeX{} 把 \tn{botmark} 移到 \tn{topmark}，
+% 而虽然 \eTeX{} 把这扩展到多个寄存器，基本概念仍相同。
+% 这意味着标记状态需由 \LaTeX{} 自己跟踪。
+% 本宏包的早期实现只用 \TeX{} 的 \tn{botmark} 来确保与输出例程正确交互
+%（这是在 \eTeX{} 机制尚不可用之前）。
+% 然而除了 \LaTeX3 的一个原型实现外，本宏包从未公开。
+%
+%
+%
+%
+%
+%
+% 新实现现在使用 \eTeX{} 的标记，因为它们有一些优点：
+% 有了它们，我们可把标记文本留在 galley 内，只在最终输出一页
+% 或为下一页保存一栏时，才在输出例程中提取标记。
+% 这意味着我们不必维护一个全局数据结构来与 galley 中的信息标记保持同步，
+% 而可依赖一切都在一处，从而（例如内容重排）操作会带着标记一起走，
+% 无需更新脆弱的链接。
+%
+%
+%
+
+% 为允许完全独立的标记，我们采用以下过程：
+%
+% \begin{itemize}
+%   \item
+%
+%     对每种标记我们分配一个标记类别，使输出例程中 \TeX{} 能为每个类别独立计算
+% 当前的 top、first 和 bottom 标记。
+% 为此我们用 \cs{newmarks}，即每类一个 marks 寄存器。
+%
+%
+%
+%   \item
+%
+%     如前所述，不输出页面而启动输出例程意味着 \TeX{} 的 top 标记会出错，
+% 因此不可能直接依赖 \TeX{} 的做法。
+% 我们改为在一些全局变量中跟踪真正的标记（针对最后一页或更一般地最后一个区域）。
+%
+%
+%
+%   \item
+%
+%     这些变量在输出例程中的指定位置更新，即我们做真正输出处理时更新，
+% 而做内部日常维护的特殊输出例程时不更新。
+%
+%
+%   \item
+%
+%     我们用来得到正确更新变量的技巧如下：
+% 含新标记的内容（例如待输出的页）被存入一个盒子。
+% 然后我们用 \TeX{} 原语盒子拆分函数，拆出尽可能大的量
+%（若不出大错应是整个盒子）。
+% 虽然这看起来毫无意义，但它有一个重要副作用：
+% \TeX{} 会为它拆出的内容中每个标记类设置 first 和 bottom 标记。
+% 这样我们就从盒中内容得到了 first 和 last 标记（若有）。
+%
+%
+%
+%
+%   \item
+%
+%     top 标记就是上一页或上一区域的最后一个标记。
+% 若盒中没有 first 或 bottom 标记，则新的 top 标记也成为该类新的 first 和 last 标记。
+%
+%
+%
+%   \item
+%
+%     该标记数据随后存入全局 token 表，供输出例程期间使用；
+% 旧命令如 \cs{leftmark} 或新命令如 \cs{TopMark} 简单访问这些 token 表中存储的数据。
+%
+%
+%  \end{itemize}
+% 简而言之就是这些。当然还有一些细节要处理——它们在实现各节中讨论。
+%
+%
+%
+%
+%
+% \section{供 \pkg{multicol} 等宏包使用的公共接口}
+%
+% 本节中的函数是公共的，供宏包使用。
+% 但必须非常小心，例如 \cs{mark_update_structure_from_material:nn} 更新全局标记结构，
+% 因此只能在这种更新有意义的地方使用，例如特殊输出例程中。
+% 在别处改动标记结构会破坏整个机制，查询标记会返回不正确的数据。
+%
+%
+%
+%
+% \begin{function}{\mark_update_structure_from_material:nn}
+%   \begin{syntax}
+%     \cs{mark_update_structure_from_material:nn} \Arg{region} \Arg{material with marks}
+%   \end{syntax}
+%   辅助函数，检查第二个参数内的标记，
+% 并据此给第一个参数给出的 \meta{区域} 赋新的标记值。
+% 为此它先把标记结构从 \meta{区域} 复制到 \texttt{previous-}\meta{区域}，
+% 然后取该区域当前的所有 last 标记值作为新的 top 标记值。
+% 最后根据第二个参数中发现的内容，为所有标记类赋新的 first 和 last 值。
+%
+%
+%
+%
+%   因此，\meta{区域} 的允许值为 \texttt{page} 和 \texttt{column}，
+% 因为只有它们有 \texttt{previous-...} 对应物。
+%
+%
+%   另一个要记住的重要方面是：标记只有出现在顶层时才被识别。
+% 例如若想处理存于盒子中的内容，需把它解盒（用 \cs{unvcopy} 等）后放入第二个参数。
+%
+%
+% \end{function}
+%
+%
+%
+% \begin{function}{\mark_copy_structure:nn}
+%   \begin{syntax}
+%     \cs{mark_copy_structure:nn} \Arg{alias} \Arg{source}
+%   \end{syntax}
+%   辅助函数，把 \meta{源} 区域中的所有标记值复制到 \meta{别名}，即使结构相同。
+% 用于在 \cs{mark_update_structure_from_material:nn} 内更新 \texttt{previous-...} 结构，
+% 以及在内部命令 \cs{__mark_update_singlecol_structures:} 或
+% \cs{__mark__update_dblcol_structures:} 内更新 \texttt{first-column} 和 \texttt{last-column} 结构。
+%
+%
+%
+% \end{function}
+%
+%
+%
+% \begin{function}{\mark_set_structure_to_err:n}
+%   \begin{syntax}
+%     \cs{mark_set_structure_to_err:n} \Arg{region}
+%   \end{syntax}
+%   辅助函数，把 \meta{区域} 中的所有标记值设为空。
+% 目前在使用它会有问题/错误的时候（即我们刚处理完双栏文档的第一栏时）用于 \texttt{last-column}。
+%
+%
+% \end{function}
+%
+%
+%
+% \begin{function}{\mark_clear_structure:n}
+%   \begin{syntax}
+%     \cs{mark_clear_structure:n} \Arg{region}
+%   \end{syntax}
+%   辅助函数，把 \meta{区域} 中的所有标记值设为空。
+% 目前在 multicol 环境开始时用于 \texttt{column}；
+% 这是因为若第一栏的 top 标记返回更早一个 multicol（可能早很久，中间隔着内容）的最后一个标记，
+% 就不合理了。
+%
+%
+% \end{function}
+%
+%
+% \begin{function}{\mark_get_marks_for_reinsertion:nNN}
+%   \begin{syntax}
+%     \cs{mark_get_marks_for_reinsertion:nNN} \Arg{source}
+%           \qquad \meta{token-list-var for collecting first marks}
+%           \qquad \meta{token-list-var for collecting last marks}
+%   \end{syntax}
+%   辅助函数，用于提取否则会丢失的标记，例如它们藏在盒子内时。
+% 本辅助函数不更新标记结构，因此也可在输出例程之外使用。
+%
+%
+%
+%    它收集 \meta{源} 内的所有顶层标记，然后向两个 token 表各加入合适的 \cs{mark_insert:nn} 命令。
+% 这些 token 表随后可在正确位置执行以重新插入标记，例如直接在盒子之后。
+% 例如，\pkg{multicol} 在把一个短的平衡后 \env{multicols} 送回 galley 排版时会使用它。
+% 脚注：不过大概不会早于 2025。
+%
+%
+%
+%
+%    若 \meta{源} 由单个竖直盒子（可能后面跟一些粘滞，但别无他物）组成，
+% 则解包该盒子并从其内容收集顶层标记。
+% 然而若它不是竖直盒子或有其他数据，则不解包任何东西，
+% 你必须自己解包才能得到里面的标记。
+%
+%
+%
+%    很可能只需一个 token 表来返回 \cs{mark_insert:nn} 语句。
+% 若是这样，本命令可能改为只取两个参数。
+%
+% \end{function}
+%
+%
+% \section{供 \LaTeX{} 标准输出例程使用的内部函数}
+%
+% 本节中的函数与输出例程绑定，用于 \LaTeXe{} 接口，
+% 也许将来还会用于 \LaTeX 新输出例程内。
+% 它们（尚）不面向通用使用，因此设为内部，即使我们已在 \pkg{multicol} 中使用它们。
+% 内部意味着代码中（及文档中）的 \verb|@@| 会被自动替换，
+% 因此我们必须给它一个合适的值。
+%
+%
+%
+%
+%    \begin{macrocode}
+%<@@=mark>
+%    \end{macrocode}
+%
+% \begin{function}{\@@_update_singlecol_structures:}
+%   \begin{syntax}
+%     \cs{@@_update_singlecol_structures:}
+%   \end{syntax}
+%   当我们做单栏版面时的 \LaTeXe{} 集成函数。
+% 它假定页面内容已存入 \cs{@outputbox}，并处理该盒内的标记。
+% 它作为 \cs{@opcol} 的一部分被调用。
+%
+% \end{function}
+%
+%
+% \begin{function}{\@@_update_dblcol_structures:}
+%   \begin{syntax}
+%     \cs{@@_update_singlecol_structures:}
+%   \end{syntax}
+%   当我们做双栏文档时使用的 \LaTeXe{} 集成函数。
+% 它假定页面内容已存入 \cs{@outputbox}，并处理该盒内的标记。
+% 然后根据 \cs{if@firstcolumn} 开关的状态做不同的后处理。
+% 若在第二栏，它还须更新页面标记；否则只更新栏标记。
+% 它也作为 \cs{@opcol} 的一部分被调用。
+%
+%
+% \end{function}
+%
+%
+% ^^A \end{documentation}
+%
+%
+%
+%
+%
+% \StopEventually{\setlength\IndexMin{200pt}  \PrintIndex  }
+%
+%
+% \section{实现}
+%
+%
+%
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\NewModuleRelease{2022/06/01}{ltmarks}
+%<latexrelease>                 {Marks~handling}
+%    \end{macrocode}
+%
+% \changes{v1.1f}{2026-03-12}{在 expl3 代码中从 \texttt{x} 型切换到 \texttt{e} 型
+% 展开}
+%
+% \subsection{分配新的标记类别}
+%
+%
+% \begin{variable}{\g_@@_classes_seq}
+%    一个列表，保存所有已声明的标记类别。
+%    \begin{macrocode}
+\seq_new:N \g_@@_classes_seq
+%    \end{macrocode}
+% \end{variable}
+%
+%
+%
+%
+% \begin{macro}{\mark_new_class:n,\@@_new_class:nn}
+%    
+%    一个标记类别通过初始化若干数据结构来创建。
+% 首先，我们取得一个寄存器编号来指代该标记类别。
+% 然后新标记类别被加入 \cs{g_@@_classes_seq} 序列，以便容易地遍历所有类别。
+% 最后声明若干顶层全局 token 表，保存各版本的标记供访问。
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \mark_new_class:n #1
+{
+  \seq_if_in:NnTF \g_@@_classes_seq {#1}
+      {
+        \msg_error:nnn { mark } { class-already-defined }
+          {#1}
+      }
+      { \@@_new_class:nn {#1} }
+}
+%    \end{macrocode}
+%    这只在导言中可用。
+% \changes{v1.0c}{2022/05/06}{错误的命令被设为 \cs{@onlypreamble}}
+%    \begin{macrocode}
+\@onlypreamble \mark_new_class:n
+%    \end{macrocode}
+%    内部命令执行必要的分配。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_new_class:nn #1
+{
+%<*trace>
+  \@@_debug:n { \iow_term:e { Marks:~new~mark:~#1~\msg_line_context: } }
+%</trace>
+%    \end{macrocode}
+%    目前使用 \LaTeXe{} 接口，因为 L3 编程层还没有标记接口。
+%
+%    \begin{macrocode}
+  \exp_args:Nc \newmarks {c_@@_class_ #1 _mark}
+%    \end{macrocode}
+%    在序列中记住新类别。
+%    \begin{macrocode}
+  \seq_gput_right:Nn \g_@@_classes_seq {#1}
+%    \end{macrocode}
+%    \begin{macrocode}
+  \@@_init_region:nn {page}{#1}
+%    \end{macrocode}
+%    对 \texttt{page} 区域，我们还跟踪 \texttt{previous-page}。
+%
+%    \begin{macrocode}
+  \@@_init_region:nn {previous-page}{#1}
+%    \end{macrocode}
+%    对 \texttt{column} 和 \texttt{previous-column} 同理。
+%    \begin{macrocode}
+  \@@_init_region:nn {column}{#1}
+  \@@_init_region:nn {previous-column}{#1}
+%    \end{macrocode}
+%    但对栏，我们还为别名区域 \texttt{first-column} 和 \texttt{last-column} 分配 token 表。
+%
+%    \begin{macrocode}
+  \@@_init_region:nn {first-column}{#1}
+  \@@_init_region:nn {last-column}{#1}
+%    \end{macrocode}
+%    为支持 \pkg{multicol} 宏包产生的多栏，我们预分配二十个别名区域
+%（因为这是 \pkg{multicol} 支持的最大栏数）。
+% 它们通过把当前 \texttt{column} 复制到相应 \texttt{mcol-...} 来填充。
+%
+%    \begin{macrocode}
+%fmi  \@@_init_region:nn {mcol}{#1}
+%fmi  \@@_init_region:nn {previous-mcol}{#1}
+  \@@_init_region:nn {mcol-1}{#1}
+  \@@_init_region:nn {mcol-2}{#1}
+  \@@_init_region:nn {mcol-3}{#1}
+  \@@_init_region:nn {mcol-4}{#1}
+  \@@_init_region:nn {mcol-5}{#1}
+  \@@_init_region:nn {mcol-6}{#1}
+  \@@_init_region:nn {mcol-7}{#1}
+  \@@_init_region:nn {mcol-8}{#1}
+  \@@_init_region:nn {mcol-9}{#1}
+  \@@_init_region:nn {mcol-10}{#1}
+  \@@_init_region:nn {mcol-11}{#1}
+  \@@_init_region:nn {mcol-12}{#1}
+  \@@_init_region:nn {mcol-13}{#1}
+  \@@_init_region:nn {mcol-14}{#1}
+  \@@_init_region:nn {mcol-15}{#1}
+  \@@_init_region:nn {mcol-16}{#1}
+  \@@_init_region:nn {mcol-17}{#1}
+  \@@_init_region:nn {mcol-18}{#1}
+  \@@_init_region:nn {mcol-19}{#1}
+  \@@_init_region:nn {mcol-20}{#1}
+%    \end{macrocode}
+%    我们还必须初始化 \pkg{multicol} 中使用的 \texttt{saved-column} 区域。
+% 或许我们应有一个 \cs{NewMarkRegion}，以便其他宏包能添加更多区域。
+% 但先等等，看看是否真有新区域的用例，再把接口更通用化。
+%
+%
+% \changes{v1.1d}{2025/06/19}{还初始化 saved-column 区域（SX chat）}
+%    \begin{macrocode}
+  \@@_init_region:nn {saved-column}{#1}
+}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%  \begin{macro}{\@@_init_region:nn,\c_@@_empty_tl}
+% \changes{v1.1b}{2024/12/03}{修正不一致的局部/全局赋值（gh/1574）}
+%
+%    对每个类别（\texttt{\#2}）和区域（\texttt{\#1}），我们需要三个 token 表：
+% 分别用于 top、first、last。要返回的默认值是\enquote{空}。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_init_region:nn #1 #2 {
+  \tl_new:c { g_@@_#1_top_   #2 _tl }
+  \tl_new:c { g_@@_#1_first_ #2 _tl }
+  \tl_new:c { g_@@_#1_last_  #2 _tl }
+  \tl_gset_eq:cN  { g_@@_#1_top_   #2 _tl } \c_@@_empty_tl
+  \tl_gset_eq:cN  { g_@@_#1_first_ #2 _tl } \c_@@_empty_tl
+  \tl_gset_eq:cN  { g_@@_#1_last_  #2 _tl } \c_@@_empty_tl
+}
+%    \end{macrocode}
+%
+%    所有标记都有一个数字形式的标识脚注：有少数情形使用特殊标识串，
+% 例如 \texttt{2.09-compat}.，
+% 每次插入标记时递增；因此初始空值也应有这样一个数字，
+% 以便数据提取统一。
+%
+%
+% \changes{v1.0g}{2024/05/31}{用一个 id 初始化所有标记，新建类别时使用
+%    \texttt{0}（gh/1359）}
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_empty_tl { \@@_value:nn{0}{} }  
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \subsection{Updating mark structures}
+%
+%
+%  \begin{macro}{\l_@@_box,\l_@@_ii_box,\g_@@_tmp_tl,\g_@@_new_top_tl}
+%    某些操作需要两个临时私有盒子和两个私有全局 token 表。
+%
+%    \begin{macrocode}
+\box_new:N \l_@@_box
+\box_new:N \l_@@_ii_box
+\tl_new:N  \g_@@_tmp_tl
+\tl_new:N  \g_@@_new_top_tl
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\@@_extract_and_handle_marks:nn}
+% \changes{v1.0e}{2024/01/29}{添加宏}
+%    
+%    这是从某些竖直内容中提取并处理标记的主宏。
+% 它由 \cs{mark_update_structure_from_material:nn} 使用（用于根据发现的标记更新某区域的标记结构），
+% 也由 \cs{mark_get_marks_for_reinsertion:nNN} 使用（用于从某些内容提取标记，
+% 并准备稍后重新插入，例如从作为盒子放入主 galley 的盒子中取出）。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_extract_and_handle_marks:nn #1#2 {
+%    \end{macrocode}
+%    本宏期望第一个参数是处理所提取标记的代码，
+% 第二个参数是竖直内容（未装盒或只由单个竖直盒子组成）。
+% 它从 \verb/#2/ 提取顶层标记信息，存为拆分标记，然后调用 \verb/#1/ 利用该信息。
+%
+%
+%
+%  
+%    若它在内容中发现强制断点，就移除它然后不带它重新尝试。
+%
+%
+%    我们从一个分组开始，以使大部分改动局部化。
+%    \begin{macrocode}
+    \group_begin:
+%    \end{macrocode}
+%    
+%    从 \verb=#2= 的内容中取出 first 和 last 标记的做法是：
+% 把内容放入盒子，然后做一次尽可能大的拆分操作（希望得到全部内容）。
+% 脚注：对从主 galley 切出的正常栏内容，我们应总是一次得到全部内容；
+% 但在某些情形下，例如含若干 \cs{columnbreak} 的 \pkg{multicols} 环境中，
+% 单次拆分操作不够。因此这是我们需要处理的情况。
+% 因为这一动作只用于取得标记值，我们不想要 underfull 盒子警告，
+% 因此（局部）关闭它们。
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+      \dim_set_eq:NN \tex_splitmaxdepth:D \c_max_dim
+      \int_set_eq:NN \tex_vbadness:D      \c_max_int
+      \dim_set_eq:NN \tex_vfuzz:D         \c_max_dim
+%    \end{macrocode}
+%    
+%    还有一个复杂情况：若内容含无限收缩粘滞，则 \tn{vsplit} 操作会因底层错误而退缩。
+% 我们这里主要关心的页面或栏若直接从 galley 切出，就不会有这种无限收缩；
+% 然而 \tn{enlargethispage} 的使用确实会在最底部加一些（并把整页自己包进一个盒子，
+% 因此若我们保持那样，则 a) 我们得到此错误，b) 我们看不到任何标记，因为它们藏在下一层）。
+%
+%
+%
+%
+%
+%      
+%    另一个可能的问题是：宏包或用户代码把零散的 \tn{vbox} 直接放入主 galley
+%（例子是以这种方式附着边注的 \pkg{marginnote}）。
+% 若这种盒子最终成为页面上最后一项，我们不应解包它们。
+%
+%
+%
+%    所有这些问题都需处理，这在 \cs{@@_prepare_and_extract:nn} 中完成。
+%
+%
+%    \begin{macrocode}
+      \@@_prepare_and_extract:nn {#1} {#2}
+%    \end{macrocode}
+%    一旦所有标记类都处理完，数据结构被更新，我们就可关闭分组，
+% 这撤销我们的局部改动，只保留全局改动。
+%
+%    \begin{macrocode}
+    \group_end:
+  }
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_prepare_and_extract:nn}
+%
+%    本宏做脏活。它没有直接并入 \cs{@@_extract_and_handle_marks:nn}，
+% 因为若发现强制断点，我们可能要递归调用它。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_prepare_and_extract:nn #1#2 {
+%    \end{macrocode}
+%
+%    为处理 \cs{enlargethispage} 情形，我们做一次 \tn{unskip}，
+% 去掉内容最末尾的粘滞，并检查此时最后一项是否是 \tn{vbox}；
+% 若是也解包它，但只在某些条件下，见下。
+% 所有这些都临时在一个分组中做，只是为了取出标记，
+% 因此不影响最终页面生成。
+%
+%
+%    \begin{macrocode}
+  \vbox_set:Nn \l_@@_box
+    {
+      #2
+      \tex_unskip:D
+      \box_set_to_last:N \l_@@_box
+%    \end{macrocode}
+%    从当前列表移除最后一个盒子后（若有），我们检查竖直列表现在是否为空。
+% 若非空，则最后那个盒子肯定不是来自 \tn{enlargethispage}，
+% 因此我们可以也应该不去动它。
+% 否则我们检查这个最后盒子是否是 \tn{vbox}。
+%
+% \changes{v1.0d}{2022/06/01}{扩展检测盒中标记的逻辑
+%    （gh/836）}
+%    \begin{macrocode}
+      \int_compare:nNnT \tex_lastnodetype:D < 0
+        {
+          \box_if_vertical:NT \l_@@_box
+%    \end{macrocode}
+%    若是，我们解包该盒子。
+%    \begin{macrocode}
+            { \vbox_unpack:N \l_@@_box }
+        }
+%    \end{macrocode}
+%    若它不是 vbox，则要么是 hbox，要么没有盒子。
+% 鉴于我们只关心标记，那种情况下不必把它放回去。
+%
+%    \begin{macrocode}
+    }
+%    \end{macrocode}
+%    我们现在准备好 \cs{vsplit} 盒子以取得标记。
+% 若盒子含无限负粘滞，\TeX{} 会报错抱怨它，但会正确找到拆分标记。
+% 鉴于我们无法阻止该错误，我们对用户隐藏它并确保 \TeX{} 不停止。
+% 错误信息仍显示在日志中，但即使这也尽可能被缓解——
+% 所用技巧见 \cs{@@_vbox_set_split_to_maxdimen:NN} 的定义。
+%
+%
+%
+%    \begin{macrocode}
+    \@@_vbox_set_split_to_maxdimen:NN \l_@@_ii_box \l_@@_box 
+%    \end{macrocode}
+%    拆分后我们检查 \cs{l_@@_box} 中是否还有东西。
+% 若没有，则上面的拆分已设置了一些拆分标记，我们可用来完成提取：
+%
+%    \begin{macrocode}
+    \box_if_empty:NTF \l_@@_box
+      { #1 }
+%    \end{macrocode}
+%    若拆分后还有剩余，则意味着内容中有某个强制断点。
+% 我们通过合并两个盒子的内容并重新开始来去掉它。
+%
+%    \begin{macrocode}
+      {
+%<*trace>
+        \@@_debug:n { \iow_term:e
+          { Marks:~ mark~ extraction~needs~ recursion~
+            \msg_line_context: } }
+%</trace>
+        \@@_prepare_and_extract:nn {#1}
+           { \vbox_unpack:N \l_@@_ii_box
+             \vbox_unpack:N \l_@@_box    }
+      }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_vbox_set_split_to_maxdimen:NN}
+%
+%    拆分一个盒子以取得其标记，即使因盒中无限负粘滞而产生错误信息也不暂停。
+% 若有这种错误，我们确保它只出现在日志中而不出现在终端上。
+%
+%
+%
+%    对于知道 \cs{ignoreprimitiveerror} 原语的较新 \TeX{} 引擎，
+% 我们可把此错误变成警告（只需把该原语设为 1）。
+%
+%    \begin{macrocode}
+\if_cs_exist:N \tex_ignoreprimitiveerror:D
+%    \end{macrocode}
+%    
+% \changes{v1.1e}{2025/08/11}{若可用则使用 \cs{ignoreprimitiveerror}（gh/1750）}
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_vbox_set_split_to_maxdimen:NN #1#2 {
+  \tl_set:Ne \l_@@_saved_parameters_tl
+     { \tex_ignoreprimitiveerror:D
+       \int_use:N \tex_ignoreprimitiveerror:D
+       \scan_stop:
+     }
+  \tex_ignoreprimitiveerror:D 1 \scan_stop:
+  \vbox_set_split_to_ht:NNn #1 #2 { \c_max_dim }
+  \l_@@_saved_parameters_tl
+}
+%    \end{macrocode}
+%    对于较旧的 \TeX{} 引擎，我们不得不利用下面 David 的技巧，
+% 使错误（相当）无害并防止 \TeX{} 停止。
+% 但当然上面的解法更好，因为用局部改变交互模式跳过错误，
+% 仍意味着 \TeX{} 认为运行中有错误，因此返回码不再是 0
+%（那可能影响想据此测试的工作流）。
+%
+%
+%    \begin{macrocode}
+\else:
+%    \end{macrocode}
+%
+%    DPC 的漂亮底层技巧在 \texttt{.log} 中记录粘滞收缩错误无害。
+%
+%
+%    我们把 \cs{c_max_dim} 伪装成一个样子奇怪的 csname，
+% 那样若发生错误，它会作为错误信息显示的一部分出现。
+% 该 csname 构成错误显示的一部分，因此你看到的类似：
+%
+%\begin{verbatim}
+%   ! Infinite glue shrinkage found in box being split.
+%   <argument> Infinite shrink error above ignored ! 
+%   l. ...  }
+%\end{verbatim}
+%    希望这能让读者明白该错误无害，应被 \texttt{.log} 读者忽略。
+%
+%    \begin{macrocode}
+\cs_set_eq:cN {Infinite~shrink~error~above~ignored~!}\c_max_dim
+%    \end{macrocode}
+%
+%    下面 \cs{@@_vbox_set_split_to_maxdimen:NN} 的整个定义会被完全展开，
+% 因此我们必须用很多 \cs{exp_not:N} 命令在必要时防止展开。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npe \@@_vbox_set_split_to_maxdimen:NN #1#2 {
+%    \end{macrocode}
+%    我们先保存当前的交互和转义字符设置。
+%    \begin{macrocode}
+  \tl_set:Ne \exp_not:N \l_@@_saved_parameters_tl
+     {
+       \tex_interactionmode:D
+          \exp_not:N \int_use:N \tex_interactionmode:D \scan_stop:
+       \tex_escapechar:D
+          \exp_not:N \int_use:N \tex_escapechar:D \scan_stop:
+     }
+%    \end{macrocode}
+%    然后我们改动它们，使错误信息中不打印转义字符
+%（这解释了 \verb/Infinite shrink .../ 前面缺的反斜杠），
+% 并把交互设为 \cs{nonstopmode}，使错误（若有）只进入 \texttt{.log} 文件，
+% \TeX{} 不在那一点停止。
+%
+%    \begin{macrocode}
+  \tex_escapechar:D     -1 \scan_stop:
+  \tex_interactionmode:D 0 \scan_stop:
+%    \end{macrocode}
+%    然后我们把盒子拆到 \cs{c_max_dim} 以取得标记。
+% 这可能产生我们担心的错误，即盒子含无限负粘滞时。
+% 然而 \TeX{} 把这粘滞变成有限并继续，这意味着我们得到拆分标记，
+% 而那才是我们真正关心的。
+%
+%    \begin{macrocode}
+  \tex_setbox:D #1 \tex_vsplit:D #2 to
+%    \end{macrocode}
+%    \cs{use:n} 可能看似无意义，某种程度上确实如此，
+% 但我们需要它，以便在有错误时，把我们伪装的 \cs{c_max_dim} 正确显示为错误信息的一部分。
+% 没有它，显示只会出现我们想让它显示的一部分（试试看）。
+%
+%
+%    \begin{macrocode}
+      \exp_not:N \use:n {
+        \use:c{Infinite~shrink~error~above~ignored~!}
+      }
+%    \end{macrocode}
+%    最后，我们把转义字符和交互模式改回原来的值：
+%
+%    \begin{macrocode}
+  \exp_not:N \l_@@_saved_parameters_tl
+}
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+\fi:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\l_@@_saved_parameters_tl}
+%    用于重置转义字符和交互模式的临时变量。
+%
+%    \begin{macrocode}
+\tl_new:N \l_@@_saved_parameters_tl
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\mark_update_structure_from_material:nn}
+%
+% \changes{v1.0e}{2024/01/29}{宏改名}
+%
+%    本函数更新一个区域的标记结构。第一个参数是要更新的区域，
+% 第二个参数接收保存标记的内容。
+% 我们从该内容为所有类别提取 first 和 last 标记（若有）以做赋值。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \mark_update_structure_from_material:nn #1#2 {
+  \@@_extract_and_handle_marks:nn
+%    \end{macrocode}
+%    
+%    一旦标记可提取，我们就从拆分标记更新结构（代码见 \cs{@@_update_structure_from_splitmarks:n}）。
+%
+%    \begin{macrocode}
+     { \@@_update_structure_from_splitmarks:n {#1} }
+     { #2 }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\@@_update_structure_from_splitmarks:n}
+%    本宏在我们做了 \cs{tex_vsplit:D} 操作、标记数据在拆分标记中后调用。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_update_structure_from_splitmarks:n #1 {
+%    \end{macrocode}
+%    
+%    我们做的第一件事是把当前区域结构复制到 \texttt{previous-...}；
+% 这使当前结构保持不动，以便我们逐类更新（这是必要的）。
+%
+%    \begin{macrocode}
+  \mark_copy_structure:nn { previous-#1 } {#1}
+%    \end{macrocode}
+%    此动作之后，我们可通过 \cs{tex_splitfirstmarks:D} 和 \cs{tex_splitbotmarks:D} 取得各类的 first 和 last 标记。
+% 于是我们遍历 \cs{g_@@_classes_seq} 中存储的所有类别。
+%
+%
+%    \begin{macrocode}
+  \seq_map_inline:Nn \g_@@_classes_seq
+            {
+%    \end{macrocode}
+%    第一个动作：从前一区域取得 last 标记，即 \verb=previous-#1=。
+% 但因为它也仍在 \verb=#1= 内，此时我们用它构造名字，因为这稍微快一点。
+% 鉴于我们在各种赋值中需要此值，我们把它存起来，
+% 以避免不必要的进一步 csname 生成。
+%
+%
+%    \begin{macrocode}
+              \tl_gset_eq:Nc \g_@@_new_top_tl { g_@@_#1_last_##1_tl }
+%    \end{macrocode}
+%    这首先成为当前类别的新 top 标记。
+%    \begin{macrocode}
+              \tl_gset_eq:cN { g_@@_#1_top_##1_tl } \g_@@_new_top_tl
+%    \end{macrocode}
+%    下一个动作是从所给内容取得新的 last 标记。
+%
+%    \begin{macrocode}
+              \tl_gset:No \g_@@_tmp_tl
+                { \tex_splitbotmarks:D \use:c { c_@@_class_##1_mark } }
+%    \end{macrocode}
+%    若此标记不存在，则 first 标记显然也不存在，于是两者都成为前一区域的 last 标记。
+% 这里要小心：像 \verb=\mark_insert:nn{foo}{}= 这样的命令添加一个\enquote{空}标记，
+% 不应与完全没有标记相混淆。
+% 但我们内容中没有标记会导致 \cs{g_@@_tmp_tl} 完全为空。
+% 这就是为什么我们必须确保 \cs{mark_insert:nn} 的\enquote{空}
+% 只在排版时看似为空，却通不过下一个测试（怎么做见下）。
+%
+%
+%
+%    \begin{macrocode}
+              \tl_if_empty:NTF \g_@@_tmp_tl
+                {
+                  \tl_gset_eq:cN { g_@@_#1_last_ ##1_tl }
+                    \g_@@_new_top_tl
+                  \tl_gset_eq:cN { g_@@_#1_first_##1_tl }
+                    \g_@@_new_top_tl
+                }
+%    \end{macrocode}
+%    若非空，即若它有真实值，则我们用此值作为新的 last 标记。
+%
+%    \begin{macrocode}
+                {
+                  \tl_gset_eq:cN { g_@@_#1_last_##1_tl } \g_@@_tmp_tl
+%    \end{macrocode}
+%    因为我们有一个 last 标记，我们也有一个 first 标记（可能相同也可能不同），
+% 于是我们取出它并赋给相应的 token 表。
+% 这解释了为什么我们先检查 last 标记，因为若没有它，处理更快。
+%
+%
+%    \begin{macrocode}
+                  \tl_gset:co { g_@@_#1_first_##1_tl }
+                    {
+                      \tex_splitfirstmarks:D
+                        \use:c { c_@@_class_##1_mark }
+                    }
+                }
+            }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\mark_get_marks_for_reinsertion:nNN}
+%
+%    本函数从第一个参数的内容中提取标记，但它不更新任何标记结构。
+% 相反，它把标记收集在作为第二、第三参数给出的 token 表中，
+% 使得只需执行这些 token 表即可重新插入标记。
+% 脚注：只要把 first 标记放前面、last 标记放最后，
+% 把一切收集在单个 token 表中大概就够了。
+% 但为额外灵活，我目前用 2 个 token 表。
+% 当真正明确这从不需要时，这可能改变。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \mark_get_marks_for_reinsertion:nNN #1#2#3 {
+%    \end{macrocode}
+%    首先我们清空临时 token 表，因为我们还没看到任何标记。
+%    \begin{macrocode}
+  \tl_gclear:N \g_@@_first_marks_tl
+  \tl_gclear:N \g_@@_last_marks_tl
+%    \end{macrocode}
+%    然后我们提取所有顶层标记，从而用合适的 \cs{mark_insert:nn} 调用填充这些 token 表。
+%
+%    \begin{macrocode}
+  \@@_extract_and_handle_marks:nn
+%    \end{macrocode}
+%    第一个参数保存用于填充 token 表的代码，第二个保存应从中提取所有标记的内容。
+%
+%    \begin{macrocode}
+     \@@_get_from_splitmarks:
+     { #1 }
+%    \end{macrocode}
+%    
+%    最后，我们把更新过（或未更新）的临时 token 表复制到调用本函数时给出的两个表。
+% 按惯例，\enquote{get} 操作在局部变量中返回值，
+% 而 \cs{@@_extract_and_handle_marks:nn} 在一个分组中运行，
+% 因此我们必须用全局临时变量来收集。
+%
+%
+%    \begin{macrocode}
+  \tl_set_eq:NN #2 \g_@@_first_marks_tl
+  \tl_set_eq:NN #3 \g_@@_last_marks_tl
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_get_from_splitmarks:}
+%    本函数在我们做了一次 \cs{vsplit} 以更新拆分标记后调用。
+% 它遍历所有标记类别，查明该类是否有标记，
+% 若有则更新用于收集的全局 token 表。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn  \@@_get_from_splitmarks:  {
+  \seq_map_inline:Nn \g_@@_classes_seq
+            {
+%    \end{macrocode}
+%    首先我们从所给内容取得当前类别的 last 标记。
+%
+%    \begin{macrocode}
+              \tl_gset:No \g_@@_tmp_tl
+                { \tex_splitbotmarks:D \use:c { c_@@_class_##1_mark } }
+%    \end{macrocode}
+%    
+%    若此标记不存在，则 first 标记显然也不存在，于是我们什么也不做
+%（除了发出一些调试信息）。
+%
+
+%    这里要小心：像 \verb=\mark_insert:nn{foo}{}= 这样的命令添加一个\enquote{空}标记，
+% 我们不应与完全没有标记的情形相混淆。
+%
+%
+%
+%    当完全没有标记时，我们得到一个真正空的 \cs{g_@@_tmp_tl}。
+% 这就是为什么我们必须确保用 \cs{mark_insert:nn} 生成的\enquote{空}标记
+% 只在排版时看似为空，却通不过下一个测试（怎么做见下）。
+%
+%
+%    \begin{macrocode}
+              \tl_if_empty:NTF \g_@@_tmp_tl
+                {
+%<*trace>
+                  \@@_debug:n { \iow_term:e { Marks:~no~ marks~
+                      for~ class~ '##1'~\msg_line_context: } }
+%</trace>
+                }
+%    \end{macrocode}
+%    
+%    若非空，即若它有真实值，则我们用此值作为新的 last 标记。
+% 这意味着我们把一条合适的 \cs{mark_insert:nn} 语句放入 \cs{g_@@_last_marks_tl}。
+%
+%
+%    \begin{macrocode}
+                {
+%<*trace>
+                  \@@_debug:n { \iow_term:e { Marks:~ extract~ last~
+%    \end{macrocode}
+%    \cs{g_@@_tmp_tl} 中的标记内容可能含任意代码，
+% 若在写入时展开可能反应不佳。
+% 因此我们最好避免那种展开，否则打开调试时可能产生虚假错误。
+%
+% \changes{v1.1c}{2025/01/10}{调试时不展开标记内容}
+%    \begin{macrocode}
+                       mark~ for~ class~ '##1'~ =~ \exp_not:o \g_@@_tmp_tl } }
+%</trace>
+                  \tl_gput_right:Ne \g_@@_last_marks_tl
+                     { \mark_insert:nn {##1} { \@@_drop_id:o { \g_@@_tmp_tl } } }
+%    \end{macrocode}
+%    因为我们有一个 last 标记，我们也有一个 first 标记（可能相同也可能不同），
+% 于是我们取出它并加入 \cs{g_@@_first_marks_tl} token 表。
+% 这解释了为什么我们先检查 last 标记，因为若没有它，处理更快。
+%
+%
+%    \begin{macrocode}
+%<*trace>
+                  \@@_debug:n { \iow_term:e {
+                      Marks:~ extract~ first~ mark~ for~ class~ '##1'~ =~
+%    \end{macrocode}
+%    同样不对标记内容做展开。
+%    \begin{macrocode}
+                      \exp_not:o {
+                        \tex_splitfirstmarks:D
+                        \use:c { c_@@_class_##1_mark }
+                      }
+                  } }
+%</trace>
+                  \tl_gput_right:Ne \g_@@_first_marks_tl
+                     { \mark_insert:nn {##1}
+                       {
+%    \end{macrocode}
+%    我们最好从返回值中去掉 id，否则重新插入时它们会在标记中累积。
+%
+%    \begin{macrocode}
+                          \@@_drop_id:o {
+                            \tex_splitfirstmarks:D
+                            \use:c { c_@@_class_##1_mark }
+                          }
+                       }
+                     }
+                }
+            }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\g_@@_first_marks_tl,\g_@@_last_marks_tl}
+%    这是上面代码中使用的两个全局临时变量。
+%    \begin{macrocode}
+\tl_new:N  \g_@@_first_marks_tl
+\tl_new:N  \g_@@_last_marks_tl
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\mark_copy_structure:nn}
+%    本函数把一个区域的结构复制到另一个，
+% 例如上面从 \texttt{page} 到 \texttt{previous-page}，
+% 或后来从 \texttt{column} 到 \texttt{first-column} 等。
+% \changes{v1.1a}{2024/11/09}{宏改名}
+%    \begin{macrocode}
+\cs_new_protected:Npn \mark_copy_structure:nn #1#2 {
+%    \end{macrocode}
+%    这需要简单地遍历所有标记类别，把 token 表从一个名字复制到下一个。
+%
+%    \begin{macrocode}
+  \seq_map_inline:Nn \g_@@_classes_seq
+    {
+      \tl_gset_eq:cc { g_@@_ #1 _top_   ##1 _tl }
+                     { g_@@_ #2 _top_   ##1 _tl }
+      \tl_gset_eq:cc { g_@@_ #1 _first_ ##1 _tl }
+                     { g_@@_ #2 _first_ ##1 _tl }
+      \tl_gset_eq:cc { g_@@_ #1 _last_  ##1 _tl }
+                     { g_@@_ #2 _last_  ##1 _tl }
+    }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\mark_clear_structure:n}
+%    本函数把一个区域的结构重置回初始状态，
+% 使所有类别被查询时都返回空值。
+% \changes{v1.1a}{2024/11/09}{}
+%    \begin{macrocode}
+\cs_new_protected:Npn \mark_clear_structure:n #1 {
+%    \end{macrocode}
+%    这需要简单地遍历所有标记类别。
+%    \begin{macrocode}
+  \seq_map_inline:Nn \g_@@_classes_seq
+    {
+      \tl_gset_eq:cN { g_@@_ #1 _top_   ##1 _tl }
+                     \c_@@_empty_tl
+      \tl_gset_eq:cN { g_@@_ #1 _first_ ##1 _tl }
+                     \c_@@_empty_tl
+      \tl_gset_eq:cN { g_@@_ #1 _last_  ##1 _tl }
+                     \c_@@_empty_tl
+    }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\mark_set_structure_to_err:n,\@@_error:n}
+%    一个小变体是把一条固定错误信息装为值。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \mark_set_structure_to_err:n #1 {
+  \seq_map_inline:Nn \g_@@_classes_seq
+      {
+        \tl_gset:ce { g_@@_ #1 _top_   ##1 _tl } { \@@_value:nn{?}{\@@_error:nn {#1}{?} }}
+        \tl_gset:ce { g_@@_ #1 _first_ ##1 _tl } { \@@_value:nn{?}{\@@_error:nn {#1}{?} }}
+        \tl_gset:ce { g_@@_ #1 _last_  ##1 _tl } { \@@_value:nn{?}{\@@_error:nn {#1}{?} }}
+      }
+}
+%    \end{macrocode}
+%    鉴于它只在一处使用，我们本可把参数硬编码，那样稍紧凑些，
+% 但谁知道呢，也许我们将来在别处又有理由使用这个错误命令，
+% 因此目前保留参数。
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_error:nn #1#2 {
+  \msg_error:nnnn { mark } { invalid-use } {#1} {#2}
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+% \subsection{放置与取回标记}
+%
+%
+%
+%  \begin{macro}{\mark_insert:nn}
+%    本函数在当前点为某个 \meta{类别} 放置一个标记。
+%    \begin{macrocode}
+\cs_new_protected:Npn \mark_insert:nn #1#2
+{
+  \seq_if_in:NnTF \g_@@_classes_seq {#1}
+      {
+%    \end{macrocode}
+%    我们需要把求值后的参数传入标记，但健壮命令不应展开，
+% 包括用 \LaTeXe{} 的 \cs{protect} 方式保护的命令。
+% 我们还禁用 \cs{label} 等。
+% 脚注：直接从 \texttt{latex.ltx} 复制，但这真的对吗？
+% 至少页眉中的 label 若被设置多次就没什么意义！也许需要在 2e 内核中看看。
+%
+%
+%
+%    此时代码最终应得到一个公共（及内核）钩子，而不是一组硬编码设置。
+%
+%    \begin{macrocode}
+        \group_begin:
+%    \end{macrocode}
+%    在分组内我们改动一些命令，例如 \cs{label} 或 \cs{index}，使其在此时做正确的事。
+% 这在内核钩子 \cs{@kernel@before@insertmark} 中完成，
+% 随后是公共钩子 \hook{insertmark}，宏包可用它按需扩充或改动该设置。
+%
+%
+%    \begin{macrocode}
+          \@kernel@before@insertmark
+          \hook_use:n { insertmark }
+          \unrestored@protected@xdef \g_@@_tmp_tl
+               {
+%    \end{macrocode}
+%    为确保标记唯一，我们在标记内容开头插入一个隐藏序列标记，其中含标记的序号。
+%
+%
+% \changes{v1.0f}{2024/05/30}{用序列标记使所有标记在相邻区域上
+%    唯一（gh/1359）}
+%    \begin{macrocode}
+                 \@@_value:nn{ \int_use:N\g_@@_int }{#2}
+               }
+%<*trace>
+          \@@_debug:n{ \iow_term:e { Marks:~ set~#1~<-~
+              '\tl_to_str:V \g_@@_tmp_tl' ~ \msg_line_context: } }
+%</trace>
+          \tex_marks:D \use:c { c_@@_class_ #1 _mark }
+            {
+%    \end{macrocode}
+%    这是避免真正空标记的技巧：若上面处理的结果为空，
+% 我们加一个最终会变空、但不立即变空的东西；
+% 否则我们只放入 \cs{g_@@_tmp_tl}。
+%
+%    \begin{macrocode}
+% This is no longer needed with 1.0f
+%              \tl_if_empty:NTF \g_@@_tmp_tl
+%                { \exp_not:n { \prg_do_nothing: } }
+%                { \exp_not:o { \g_@@_tmp_tl } }
+              \exp_not:o { \g_@@_tmp_tl }
+            }
+        \group_end:
+%    \end{macrocode}
+%    标记引入一个可能的断点，而在 \LaTeX{} 中某些情形下垂直模式不应发生这种情况。
+% 这可能需要一些检查并可能清理\ldots。
+%
+%    \begin{macrocode}
+        \if@nobreak\ifvmode\nobreak\fi\fi
+      }
+%    \end{macrocode}
+%    若标记类别未知，则报错。
+%    \begin{macrocode}
+      {
+        \msg_error:nne { mark } { unknown-class }
+          { \tl_to_str:n {#1} }
+      }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_value:nn}
+%    每个由 \cs{mark_insert:nn} 添加的标记中都放入一个隐藏标记。
+% 它不会出现在输出中，但其参数（一个递增的计数器值）使所有标记唯一，
+% 这样\enquote{相等}测试就不会被两个标记文本相同的不同标记所欺骗。
+%
+%
+% \changes{v1.0f}{2024/05/30}{用序列标记使所有标记在相邻区域上
+%    唯一（gh/1359）}
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_value:nn #1#2 { #2 }
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{macro}[int]{\@kernel@before@insertmark}
+% \begin{macro}{insertmark}
+%    默认情况下，插入标记时 \cs{label}、\cs{index} 和 \cs{glossary} 什么也不做。
+%
+%    \begin{macrocode}
+\int_new:N \g_@@_int
+\cs_new:Npn \@kernel@before@insertmark {
+          \cs_set_eq:NN \label    \scan_stop:
+          \cs_set_eq:NN \index    \scan_stop:
+          \cs_set_eq:NN \glossary \scan_stop:
+%    \end{macrocode}
+%    我们计数每个标记，并据此在标记文本前放一个隐藏标记。
+% 为确保不溢出（极不可能但也说不准），我们每 100000 个标记重启一次。
+% 因此若有人在单页上放超过那个数量的标记，你可构造一个该方法失败的情形。
+%
+%
+% \changes{v1.0f}{2024/05/30}{用序列标记使所有标记在相邻区域上
+%    唯一（gh/1359）}
+%    \begin{macrocode}
+          \int_compare:nNnTF \g_@@_int < {99999}
+              { \int_gincr:N \g_@@_int }
+              { \int_gzero:N \g_@@_int }
+                
+}
+%    \end{macrocode}
+%    用于扩充该设置的公共钩子。
+%    \begin{macrocode}
+\hook_new:n {insertmark}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\mark_use_top:nn, \mark_use_first:nn, \mark_use_last:nn}
+%
+%    要取回 first、last 或 top 区域标记，我们抓取存于相应 token 表变量中的值，
+% 并传回其内容。
+% 这些函数只应在输出例程中、且只在 \cs{mark_update_structure_from_material:nn} 起作用之后使用，
+% 否则其值会错。
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \mark_use_first:nn #1#2 { \@@_use_check:nnn { g_@@_#1_first_#2_tl } {#1} {#2} }
+\cs_new:Npn \mark_use_last:nn #1#2 { \@@_use_check:nnn { g_@@_#1_last_#2_tl } {#1} {#2} }
+\cs_new:Npn \mark_use_top:nn #1#2 { \@@_use_check:nnn { g_@@_#1_top_#2_tl } {#1} {#2} }
+%    \end{macrocode}
+%
+%    若用于未知类别或区域，这些命令会产生错误。
+% 若这发生在可展开上下文中，则错误生成被延迟
+%（例如用于 \cs{section} 时），到代码最终在排版中使用时才发生，
+% 例如目录或页眉中。
+% 若用于 \cs{typeout}，你只会看到类似 \verb=\__mark_error:n{page}= 的东西。
+% 这不太好，但大概比底层错误强，我猜；
+% 而且我不想用可展开错误，因为这种错误信息有大小限制。
+%
+%
+%
+% \changes{v1.1a}{2024/11/09}{}
+%    \begin{macrocode}
+\cs_new:Npn \@@_use_check:nnn #1#2#3 {
+  \tl_if_eq:cNTF {#1} \relax
+     { \@@_error:nn {#2} {#3} }
+     { \@@_drop_id:v {#1} }
+}     
+%    \end{macrocode}
+%    
+%    每个标记都以一个 id 开头，虽然该 id 不打印，但取回标记时最好去掉它，
+% 使下游对数据的处理不必对付它。
+%
+% \changes{v1.0g}{2024/05/31}{返回标记值时去掉 id（gh/1359）}
+%    这就是 \cs{exp_not:o} 所做的。
+%    \begin{macrocode}
+\cs_new:Npn \@@_drop_id:n #1 { \exp_not:o { #1 } }
+\cs_generate_variant:Nn \@@_drop_id:n { o, v }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%
+% \subsection{Comparing mark values}
+%
+%
+%
+%  \begin{macro}[TF,EXP]{\mark_if_eq:nnnn,\mark_if_eq:nnnnnn}
+%    测试在给定区域（\verb=#1=）中、给定类别（\verb=#2=）下，
+% 位置 \verb=#3= 和 \verb=#4=（top、first 或 last）的标记是否相同。
+%
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \mark_if_eq:nnnn #1#2#3#4 { T , F , TF }
+{
+  \tl_if_eq:ccTF { g_@@_ #1 _#3_ #2 _tl }
+                 { g_@@_ #1 _#4_ #2 _tl }
+                 \prg_return_true:
+                 \prg_return_false:
+}
+%    \end{macrocode}
+%    完全通用的测试（带 \meta{区域}、\meta{类别}、\meta{位置} 两个三元组）如下：
+%
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \mark_if_eq:nnnnnn #1#2#3#4#5#6 { T , F , TF }
+{
+  \tl_if_eq:ccTF { g_@@_ #1 _#3_ #2 _tl }
+                 { g_@@_ #4 _#6_ #5 _tl }
+                 \prg_return_true:
+                 \prg_return_false:
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+% \subsection{消息}
+%
+%    标记错误是 \LaTeX{} 内核错误：
+% \changes{v1.0d}{2022/06/01}{标记为内核错误}
+%    \begin{macrocode}
+\prop_gput:Nnn \g_msg_module_type_prop { mark } { LaTeX }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\msg_new:nnnn { mark } { class-already-defined }
+  { Mark~class~'#1'~already~defined }
+  {
+    \c__msg_coding_error_text_tl
+    LaTeX~was~asked~to~define~a~new~mark~class~called~'#1':~
+    this~mark~class~already~exists.
+    \c__msg_return_text_tl
+  }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\msg_new:nnnn { mark } { unknown-class }
+  { Unknown~mark~class~'#1'. }
+  {
+    \c__msg_coding_error_text_tl
+    LaTeX~was~asked~to~manipulate~a~mark~of~class~'#1',~
+    but~this~class~of~marks~does~not~exist.
+  }
+%    \end{macrocode}
+%
+%    下一个错误在标记类别未知时也可能发生，因此或许应分成两个不同错误。
+%
+%    \begin{macrocode}
+\msg_new:nnnn { mark } { invalid-use }
+  { Mark~region~'#1'~not~usable~or~class~'#2'~unknown }
+  {
+    \c__msg_coding_error_text_tl
+    The~region~'#1'~is~either~not~known~or~data~for~it~
+    still~needs~to~be~assembled,~e.g.,~last-column~
+    while~building~the~first-column.~
+    Also~possible:~the~class~name~'#2'~is~misspelled.
+    \c__msg_return_text_tl
+  }
+%    \end{macrocode}
+%
+%
+%
+%
+%
+% \subsection{调试标记结构}
+%
+%  本节中的代码和命令并非最终版，还需更多实验来看哪种跟踪信息在实践中有用。
+% 目前跟踪主要面向代码测试，而非应用测试。
+%
+%
+%
+% 一旦我们积累了经验，这些命令及跟踪行为将来很可能会改变。
+%
+%
+%
+%  \begin{macro}{\g_@@_debug_bool}
+%    保存当前调试状态。
+%    \begin{macrocode}
+\bool_new:N \g_@@_debug_bool
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\mark_debug_on:,\mark_debug_off:}
+%  \begin{macro}{\@@_debug:n}
+%  \begin{macro}{\@@_debug_gset:}
+%    通过重定义 \cs{@@_debug:n} 来打开和关闭调试。
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_debug:n \use_none:n
+\cs_new_protected:Npn \mark_debug_on:
+  {
+    \bool_gset_true:N \g_@@_debug_bool
+    \@@_debug_gset:
+  }
+\cs_new_protected:Npn \mark_debug_off:
+  {
+    \bool_gset_false:N \g_@@_debug_bool
+    \@@_debug_gset:
+  }
+\cs_new_protected:Npn \@@_debug_gset:
+  {
+    \cs_gset_protected:Npe \@@_debug:n ##1
+      { \bool_if:NT \g_@@_debug_bool {##1} }
+  }
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\DebugMarksOn,\DebugMarksOff}
+%    用于调试的 CamelCase 命令。
+%    \begin{macrocode}
+\cs_new_eq:NN \DebugMarksOn   \mark_debug_on:
+\cs_new_eq:NN \DebugMarksOff  \mark_debug_off:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\@@_class_status:nnn}
+%    显示一个标记类别（\verb=#2=）跨所有区域的标记值。
+%
+%
+%    第一个参数给出一些 \meta{信息}，帮助识别命令在何处被调用；
+% 第二个是类别，第三个保存我们应显示的 \texttt{mcol-...} 数量：
+% 在 \env{multicols} 环境内这将是 \cs{col@number}，
+% 在 \LaTeX{} 正常输出例程中则是 \texttt{0}。
+%
+% \changes{v1.1a}{2024/11/09}{添加第三个参数}
+%    \begin{macrocode}
+%<*trace>
+\cs_new_protected:Npn \@@_class_status:nnn #1#2#3 {
+   \typeout{ Marks:~#2~ #1:}
+   \@@_region_status:nnn  {#2}{ page~ (previous) }  { previous-page }
+   \@@_region_status:nnn  {#2}{ page~ (current)~ }  { page }
+   \@@_region_status:nnn  {#2}{ column~ (previous) }{ previous-column }
+   \@@_region_status:nnn  {#2}{ column~ (current)~ }{ column }
+   \@@_region_status:nnn  {#2}{ column~ (first) }   { first-column }
+   \@@_region_status:nnn  {#2}{ column~ (last)~ }   { last-column }
+%    \end{macrocode}
+%    然后通过显示 \texttt{mcol-...} 区域的一个子集来收尾：
+% 标准 \LaTeX{} 输出例程中无（\texttt{0}），\env{multicols} 环境内为 \cs{col@number}。
+%
+%    \begin{macrocode}
+   \int_step_inline:nn {#3}
+     {
+       \@@_region_status:nnn  {#2}{ column~ (##1)~ }   { mcol-##1 }
+     }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_region_status:nnn}
+%    
+%    显示一个区域的 top、first 和 last 标记，除非它们都不存在或都为空。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_region_status:nnn #1#2#3 {
+  \group_begin:
+  \cs_set:Npn \@@_value:nn ##1##2{ \exp_not:n{ {##1} ~ ##2 } }
+  \tl_if_exist:cT  { g_@@_#3_last_ #1 _tl }   
+     {
+       \tl_if_eq:cNF { g_@@_#3_last_ #1 _tl } \c_@@_empty_tl
+          {
+            \typeout{\@spaces #2 =
+               ~|~ \use:c { g_@@_#3_top_ #1 _tl }    ~|~ 
+                   \use:c { g_@@_#3_first_ #1 _tl }  ~|~
+                   \use:c { g_@@_#3_last_ #1 _tl }   ~|
+            }
+          }
+     }
+ \group_end:
+} 
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_status:nn}
+%    显示所有标记类别值跨所有区域的快照。
+% 第一个参数是标识输出的字符串，第二个参数是要显示的 \texttt{mcol-...} 区域数量。
+% 在 \env{multicols} 环境之外，这通常设为 0。
+%
+% \changes{v1.1a}{2024/11/09}{添加第二个参数}
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_status:nn #1#2
+  {
+    \seq_map_inline:Nn \g_@@_classes_seq
+      { \@@_class_status:nnn {#1} {##1} {#2} }
+  }
+%</trace>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\ShowMarksAt}
+% \changes{v1.0e}{2024/01/29}{添加宏}
+%    调试辅助，显示所有已知标记结构的快照。
+% 第一个参数是一个文本字符串，显示它以帮助识别快照是何时做的。
+% 可选的第二个参数决定显示多少个 \texttt{mcol-...} 区域（默认 4）。
+%
+%
+%
+%    它可能不会保持这样（或完全保留），这就是为什么它尚未作为官方命令文档化。
+%
+%    \begin{macrocode}
+\NewDocumentCommand \ShowMarksAt {m O{4} } {
+%<*trace>
+     \@@_debug:n { \@@_status:nn {#1}{#2} }
+%</trace>
+}         
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \subsection{设计者级接口}
+%
+%
+% \begin{macro}{\NewMarkClass,\InsertMark}
+%    这两条与 L3 编程层命令相同。
+%    \begin{macrocode}
+\cs_new_eq:NN  \NewMarkClass \mark_new_class:n
+\@onlypreamble \NewMarkClass
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \InsertMark  \mark_insert:nn
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}[EXP]{\TopMark, \FirstMark, \LastMark}
+%    以下命令取一个可选参数，默认 page。
+% 不检查区域是否实际有效。若无效则简单返回空。
+%
+%    \begin{macrocode}
+\NewExpandableDocumentCommand \FirstMark { O{page} m }
+                    { \mark_use_first:nn {#1}{#2} }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\NewExpandableDocumentCommand \LastMark { O{page} m }
+                    { \mark_use_last:nn {#1}{#2} }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\NewExpandableDocumentCommand \TopMark { O{page} m }
+                    { \mark_use_top:nn {#1}{#2} }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%  \begin{macro}[EXP]{\IfMarksEqualTF,\IfMarksEqualT,\IfMarksEqualF}
+%  \changes{v1.0h}{2024/10/21}{定义 \cs{IfMarksEqualT}、\cs{IfMarksEqualF}}
+%    我们只为带一个（可选）区域和一个类别的情形提供 CamelCase 命令。
+% 可以想也为带若干可选参数的一般情形提供一个版本，
+% 但那种用例很可能罕见，因此尚未做。
+%
+%    \begin{macrocode}
+\NewExpandableDocumentCommand \IfMarksEqualTF {O{page}mmm} {
+  \mark_if_eq:nnnnTF {#1}{#2}{#3}{#4}
+}
+\NewExpandableDocumentCommand \IfMarksEqualT {O{page}mmm} {
+  \mark_if_eq:nnnnT {#1}{#2}{#3}{#4}
+}
+\NewExpandableDocumentCommand \IfMarksEqualF {O{page}mmm} {
+  \mark_if_eq:nnnnF {#1}{#2}{#3}{#4}
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+% \section{\LaTeXe{} 集成}
+%
+% \subsection{核心 \LaTeXe{} 集成}
+%
+%  \begin{macro}{\@@_update_singlecol_structures:}
+%    若我们正在生产单栏文档，本命令更新标记结构。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_update_singlecol_structures: {
+%    \end{macrocode}
+%    首先我们更新 \texttt{page} 区域（它也更新 \texttt{previous-page}）。
+%
+%
+%    \cs{@outputbox} 在 \LaTeX{} 中通常是 \cs{vbox}，但我们不能视为当然
+%（有个 \pkg{amsmath} 测试文档把它改成 \cs{hbox} 专门坑我），
+% 因此我们现在解包时稍小心。
+%
+%    \begin{macrocode}
+  \box_if_vertical:NTF \@outputbox
+      {
+        \mark_update_structure_from_material:nn {page}
+           { \vbox_unpack:N  \@outputbox }
+      }
+      {
+        \mark_update_structure_from_material:nn {page}
+           { \hbox_unpack:N  \@outputbox }
+      }
+%    \end{macrocode}
+%    然后我们为别名提供必要的更新。
+%    \begin{macrocode}
+  \mark_copy_structure:nn {previous-column}{previous-page}
+  \mark_copy_structure:nn {column}{page}
+  \mark_copy_structure:nn {first-column}{page}
+  \mark_copy_structure:nn {last-column}{page}
+%<*trace>
+% move this into status itself?
+     \@@_debug:n
+         {
+           \@@_status:nn
+                { in~ OR~ (
+                  \legacy_if:nTF {@twoside}
+                         { twoside-
+                           \int_if_odd:nTF \c@page
+                               { odd }{ even }
+                         }
+                         { oneside }
+                         )
+                }
+                {0}
+         }
+%</trace>
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@@_update_dblcol_structures:}
+%    若我们做双栏页，本命令处理更新。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_update_dblcol_structures: {
+%    \end{macrocode}
+%    首先我们用 \cs{@outputbox} 中装配的内容更新 \texttt{column} 和 \texttt{previous-column} 区域。
+%
+%    \begin{macrocode}
+  \box_if_vertical:NTF \@outputbox
+      {
+        \mark_update_structure_from_material:nn {column}
+           { \vbox_unpack:N  \@outputbox }
+      }
+      {
+        \mark_update_structure_from_material:nn {column}
+           { \hbox_unpack:N  \@outputbox }
+      }
+%    \end{macrocode}
+%    我们如何更新别名区域取决于 \cs{@opcol} 是被调用来处理第一栏，还是生成完成的页面。
+%
+%
+%    \begin{macrocode}
+  \legacy_if:nTF {@firstcolumn}
+    {
+%    \end{macrocode}
+%    若我们在处理第一栏，则 \texttt{column} 就是我们的 \texttt{first-column}，
+% 还没有 \texttt{last-column}，因此我们把它们设为错误。
+%
+%    \begin{macrocode}
+      \mark_copy_structure:nn {first-column}{column}
+      \mark_set_structure_to_err:n {last-column}
+    }
+    {
+%    \end{macrocode}
+%    若我们生成完成的页面，则 \texttt{first-column} 与新的 \texttt{previous-column} 相同。
+% 然而细想结构应已正确（因为上次被设为 \texttt{column}，现在它就是 \texttt{previous-column}），
+% 因此无需更新。
+%
+%
+%    \begin{macrocode}
+%     \mark_copy_structure:nn {first-column}{previous-column}
+%    \end{macrocode}
+%    然而我们现在有一个真正的 \texttt{last-column}，因此我们赋值它。
+%    \begin{macrocode}
+      \mark_copy_structure:nn {last-column}{column}
+%    \end{macrocode}
+%    现在剩下要做的是更新 \texttt{page} 和 \texttt{previous-page} 区域。
+% 为此我们必须把 \texttt{page} 中的设置复制到 \texttt{previous-page}，
+% 然后更新 \texttt{page}，使 top 和 first 标记取自 \texttt{first-column} 区域，
+% last 标记取自 \texttt{last-column} 区域。
+% 所有这些必须对所有标记类做，因此我们遍历我们的序列。
+%
+%
+%
+%    注意，若我们以合适方式安排复制语句，只需一个循环。
+%
+%    \begin{macrocode}
+      \seq_map_inline:Nn \g_@@_classes_seq
+        {
+%    \end{macrocode}
+%    \texttt{previous-page} 更新须在 \texttt{page} 区域更新之前，
+% 否则要复制的值已被覆盖。
+%
+%
+%    \begin{macrocode}
+          \tl_gset_eq:cc { g_@@_previous-page_top_   ##1 _tl }
+                         { g_@@_page_top_            ##1 _tl }
+          \tl_gset_eq:cc { g_@@_previous-page_first_ ##1 _tl }
+                         { g_@@_page_first_          ##1 _tl }
+          \tl_gset_eq:cc { g_@@_previous-page_last_  ##1 _tl }
+                         { g_@@_page_last_           ##1 _tl }
+%    \end{macrocode}
+%    要更新 \texttt{top}，我们只需复制 \texttt{first-column} 中的内容：
+%
+%    \begin{macrocode}
+          \tl_gset_eq:cc { g_@@_page_top_           ##1 _tl }
+                         { g_@@_first-column_top_   ##1 _tl }
+             
+%    \end{macrocode}
+%    更新 \texttt{page} 区域的 \texttt{first} 标记更复杂。
+% 我们首先得查明第一栏中是否有任何标记
+%（这可通过比较该区域的 \texttt{top} 和 \texttt{first} 标记来做）。
+%
+% \changes{v1.0f}{2024/05/30}{修正第一栏无标记时页面
+%    区域 first 标记的逻辑（gh/1359）}
+%    \begin{macrocode}
+          \tl_if_eq:ccTF { g__@@_first-column_top_   ##1 _tl }
+                         { g__@@_first-column_first_ ##1 _tl }
+             {
+%    \end{macrocode}
+%    若第一栏没有标记，我们复制最后一栏的 first 标记。
+% 若那也不含标记，我们仍得到正确结果，因为 first 标记此时等于 top 标记。
+%
+%    \begin{macrocode}
+               \tl_gset_eq:cc { g_@@_page_first_        ##1 _tl }
+                              { g_@@_last-column_first_ ##1 _tl }
+             }
+             {
+%    \end{macrocode}
+%    另一方面，若第一栏有标记，我们就从该栏复制 \texttt{first} 标记。
+%
+%    \begin{macrocode}
+               \tl_gset_eq:cc { g_@@_page_first_         ##1 _tl }
+                              { g_@@_first-column_first_ ##1 _tl }
+             }
+%    \end{macrocode}
+%    页面 \texttt{last} 标记的逻辑又很简单，我们只需复制最后一栏中 \texttt{last} 标记的值。
+% 若那一栏不含任何标记，则 \texttt{last} 中的值会自动与第一栏的 \texttt{last} 相同。
+%
+%
+%
+%    \begin{macrocode}
+          \tl_gset_eq:cc { g_@@_page_last_        ##1 _tl }
+                         { g_@@_last-column_last_ ##1 _tl }
+        }
+    }
+%<*trace>
+     \@@_debug:n
+         {
+           \@@_status:nn
+              { in~ OR~ (
+                \legacy_if:nTF {@twoside}
+                       { twoside-
+                         \int_if_odd:nTF \c@page
+                             { odd }{ even }
+                       }
+                       { oneside }
+                       \space
+                       \legacy_if:nTF {@firstcolumn}
+                              { first~ }{ second~ }
+                              column )
+              }
+              {0}
+         }
+%</trace>
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+% \subsection{其他 \LaTeXe{} 输出例程}
+%
+%  本节将（按需）覆盖对改动 \LaTeX{} 输出例程的宏包的支持。
+% 对 \pkg{multicol} 的支持（目前）直接在该宏包中处理。
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+
+
+%  \begin{macro}[int]{\@expl@@@mark@update@singlecol@structures@@}
+%    \begin{macrocode}
+\cs_new_eq:NN  \@expl@@@mark@update@singlecol@structures@@
+               \__mark_update_singlecol_structures:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%    
+%  \begin{macro}[int]{\@expl@@@mark@update@dblcol@structures@@}
+%    \begin{macrocode}
+\cs_new_eq:NN  \@expl@@@mark@update@dblcol@structures@@
+               \__mark_update_dblcol_structures:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+% \subsection{Rollback information}
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}{ltmarks}%
+%<latexrelease>                 {Undo~Marks~handling}
+%<latexrelease>
+%    \end{macrocode}
+%    即使我们回滚，也保留这些接口命令，以防它们被不回滚的宏包使用。
+% 这不太可能有多大好处，但我们也没什么可做的，
+% 但至少它们不会给出未知 csname 错误。
+%
+%    \begin{macrocode}
+%<latexrelease>\DeclareRobustCommand \NewMarkClass[1]{}
+%<latexrelease>\DeclareRobustCommand \InsertMark[2]{}
+%<latexrelease>\RenewExpandableDocumentCommand \FirstMark { O{} m } { }
+%<latexrelease>\RenewExpandableDocumentCommand \LastMark { O{} m } { }
+%<latexrelease>\RenewExpandableDocumentCommand \TopMark { O{} m } { }
+%<latexrelease>\RenewExpandableDocumentCommand \IfMarksEqualTF { O{} mmm }{ }
+%<latexrelease>
+%    \end{macrocode}
+%    这里同理，这避免了输出例程中额外的回滚代码。
+%    \begin{macrocode}
+%<latexrelease>\let \@expl@@@mark@update@singlecol@structures@@ \relax
+%<latexrelease>\let \@expl@@@mark@update@dblcol@structures@@ \relax
+%<latexrelease>
+%<latexrelease>
+%<latexrelease>\EndModuleRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%    \end{macrocode}
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    重置模块前缀：
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+%
+%
+%
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\endinput
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%

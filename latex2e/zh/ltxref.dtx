@@ -1,0 +1,705 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%%% From File: ltxref.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltxref.dtx}
+             [2026/01/07 v1.1w LaTeX Kernel (Cross Referencing)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltxref.dtx}
+\title{\filename}
+\date{\filedate}
+ \author{%
+  Johannes Braams\and
+  David Carlisle\and
+  Alan Jeffrey\and
+  Leslie Lamport\and
+  Frank Mittelbach\and
+  Chris Rowley\and
+  Rainer Sch\"opf}
+
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+% \changes{v1.0c}{1994/03/29}
+%     {由 ltmiscen 和 ltherest 的部分内容创建文件 ltcntlen。}
+% \changes{v1.1a}{1994/05/19}
+%     {从 ltcntlen 中抽出文件 ltxref。}
+% \changes{v1.1b}{1994/05/21}{使用新的警告命令}
+% \changes{v1.1c}{1994/05/25}{修改文档}
+% \changes{v1.1p}{2022/04/12}{为 ref 命令添加星号变体}
+%
+% \section{交叉引用}
+%  用户书写 |\label|\marg{foo} 来定义以下
+%  交叉引用：
+%
+%   |\ref|*\marg{foo}：当前环境中最近一次递增的可引用
+%             计数器的值。（章、节、定理、脚注和枚举计数器，
+%             以及用 \cs{refstepcounter} 步进的其他计数器
+%             都是可引用的。）
+%
+%
+%   |\pageref|*\marg{foo}：|\label{foo}| 命令出现处的页码。
+%             其中 foo 可以是任意字符串，只要不包含
+%             `|\|'、`|{|' 或 `|}|'。
+%
+%  注意：|\label| 命令的作用域由环境界定，因此\\
+%  |\begin{theorem} \label{foo} ... \end{theorem} \label{bar}|\\
+%  定义 |\ref{foo}| 为定理编号，而 |\ref{bar}| 为
+%  当前节号。
+%
+%
+%  注意：|\label| 在间距方面处理得当——即在其两侧
+%  都留空格等价于只在一侧留空格。
+%
+%
+%  注意：提供了星号版本 |\ref*| 和 |\pageref*|，
+%  以与 \pkg{hyperref} 的用法对齐。若没有 \pkg{hyperref}
+%  （或其他使用星号形式的宏包），星号会被直接忽略。
+%
+%  注意：从 2023-06-01 起，|\label| 还会存储
+%  |\@currentlabelname| 的当前值，它通常应包含（经过清理的）标题。
+%  （|\nameref| 引用命令由 \pkg{nameref} 宏包提供。）
+%  |\label| 还存储 |\@currentHref|，若设置则应指向链接的目标点名。
+%  该值由 \pkg{hyperref} 设置和使用。与其他值不同，
+%  |\@currentHref| 应全局设置。第五个值
+%  |\@kernel@reserved@label@data| 保留给内核，以便将来扩展交叉引用
+%  系统。
+%    
+%
+% \MaybeStop{}
+%
+% \subsection{交叉引用}
+%
+% \begin{oldcomments}
+%    \begin{macrocode}
+%<*2ekernel>
+\message{x-ref,}
+%    \end{macrocode}
+%
+%  其实现如下。一个可引用计数器 CNT 由命令
+%  \refstepcounter{CNT} 递增，该命令设置
+%  \@currentlabel == {CNT}{eval(\p@cnt\theCNT)}。命令
+%  \label{FOO} 随后在文件 \@auxout 上写入：
+%        \newlabel{FOO}{{eval(\@currentlabel)}{eval(\thepage)}%
+%           {eval(\@currentlabelname)}{eval(\@currentHref)}{eval(\@kernel@reserved@label@data)}}
+%
+%  \ref{FOO} ==
+%    BEGIN
+%      if \r@foo undefined
+%        then  @refundefined := G T
+%              ??
+%              Warning: 'reference foo on page ... undefined'
+%        else  \@car \eval(\r@FOO)\@nil
+%      fi
+%    END
+%
+%  \pageref{foo} =
+%    BEGIN
+%      if \r@foo undefined
+%        then  @refundefined := G T
+%              ??
+%              Warning: 'reference foo on page ... undefined'
+%        else  \@cdr \eval(\r@FOO)\@nil
+%      fi
+%    END
+%
+% \end{oldcomments}
+%
+% \DescribeMacro\labelformat
+% 通过 |\ref| 的引用默认产生与相应 |\label| 命令关联的数据
+%（通常是一个编号）；任何额外的格式都必须由用户提供。
+% 例如，若对公式的引用总是要排成
+% ``equation (\textit{number})''，就必须编写
+% ``\verb=equation (\ref{=\textit{key}\verb=})=''. 借助 |\labelformat|，
+% 可以自动生成这类装饰，而不必求助于底层代码。
+% 该命令取两个参数：第一个是计数器名，
+% 第二个是被引用时的表示形式。这意味着要成功使用，
+% 必须知道用于生成标签的计数器名，不过在实践中这不应成问题。
+% 当前计数器编号作为参数被取出。
+% 已引用。这意味着要成功使用，必须知道用于生成标签的计数器名称，
+% 但实际上这应该不成问题。当前计数器编号作为参数获取。
+% practice this should not pose a problem. The current counter number
+% is picked up as an argument.
+% 下面是两个例子：
+%\begin{verbatim}
+%  \labelformat{section}{section~#1}
+%  \labelformat{equation}{equation~(#1)}}
+%\end{verbatim}
+%
+% \DescribeMacro\Ref
+% 使用 |\labelformat| 的一个副作用是：根据所定义的格式，
+% 可能无法在句子开头使用 |\ref|（若其替换文本以小写字母开头）。
+% 为克服这一问题，我们引入命令 |\Ref|，其行为与
+% |\ref| 相同，只是把生成字符串的第一个 token 转为大写。
+%
+% |\ref|，但它将生成的字符串的第一个令牌大写。
+% of the generated string.
+%
+
+% 要让 |\Ref| 正常工作，|\labelformat| 第二个参数中的第一个
+% token 必须是简单的 \textsc{ascii} 或 UTF-8 字母，否则大写化会失败，
+% 甚至产生错误信息。若此处确实需要更复杂的内容
+%（例如一个不是以 UTF-8 字符书写的重音字母），就必须用花括号
+% 显式括起需要大写的部分。例如，在匈牙利语中引用图时，
+% 你可能想写成 |\labelformat{figure}{{\'a}bra~\thefigure}| 或使用
+% |\labelformat{figure}{ábra~\thefigure}|，后者可避免花括号问题。
+% 例如，对于匈牙利语中的图形引用，你可能想写
+% |\labelformat{figure}{{'a}bra~\thefigure}| 或使用
+% |\labelformat{figure}{ábra~\thefigure}|，这避免了大括号
+% problem.
+%
+%
+%  \begin{macro}{\G@refundefinedtrue}
+% \changes{v1.1i}{1995/12/07}{（反向）从 \cs{G@refundefined} 重命名}
+%  \begin{macro}{\@refundefined}
+% \changes{v1.1h}{1995/10/24}{替换 refundefined 开关}
+%    这并没有节省命名空间（因为 \cs{G@refundefinedfalse}
+%    从未被需要），但它确实使这类单向开关的实现
+%    更加一致。由于该改动出现多次，这里用额外的宏来完成。
+%    使用了更改，因为此更改出现多次。
+%
+%    \textbf{注意}：尽管名字如此，|\G@refundefinedtrue| 并
+%    \emph{不}对应一个 |\if| 命令，也没有配对的\ldots|false|。
+%    更自然的名字本应是 |\G@refundefined|（查改动日志即可发现），
+%    但遗憾的是这样的改动会破坏任何定义了模仿 |\ref| 定义的
+%    |\ref|-类命令、并调用 |\G@refundefinedtrue| 的宏包。
+%    检查 \TeX\ 档案发现有多个这样的宏包，因此该命令被命名为
+%    \ldots|true|，这样 |\ref| 的定义无需修改，
+%    这些宏包也能照常工作。
+%    命令被命名为 \ldots|true|，以便 |\ref| 的定义
+%    不需要更改，且宏包无需修改即可工作。
+%    change.
+%    \begin{macrocode}
+% \newif\ifG@refundefined
+% \def\G@refundefinedtrue{\global\let\ifG@refundefined\iftrue}
+% \def\G@refundefinedfalse{\global\let\ifG@refundefined\iffalse}
+\def\G@refundefinedtrue{%
+  \gdef\@refundefined{%
+    \@latex@warning@no@line{There were undefined references}}}
+\let\@refundefined\relax
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%    \begin{macrocode}
+%    \end{macrocode}
+%  \begin{macro}{\ref}
+% \changes{LaTeX2e}{1993/12/11}{宏重新实现}
+% \changes{LaTeX2e}{2022/04/12}{宏重新实现，添加星号版本}
+%  \begin{macro}{\pageref}
+% \changes{LaTeX2e}{1993/12/11}{宏重新实现}
+% \changes{LaTeX2e}{2022/04/12}{宏重新实现，添加星号版本}
+%  \begin{macro}{\@setref}
+% \changes{LaTeX2e}{1993/12/11}{添加宏}
+% \changes{v1.1h}{1995/10/24}{重命名 refundefined 开关}
+% \changes{v1.1i}{1995/12/07}{恢复 refundefined 开关}
+%    引用一个 |\label|。
+% RmS 91/10/25：按 Bernd Raichle 的建议添加了若干额外的 |\reset@font|，
+%               as suggested by Bernd Raichle
+%
+% RmS 92/08/14：将 |\ref| 和 |\pageref| 改为健壮
+%
+% RmS 93/09/08：添加 refundefined 开关的设置。
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2023/06/01}%
+%<latexrelease>                 {\@kernel@sref}{store five arguments}%
+\def\@setref#1#2#3{%
+  \ifx#1\relax
+   \protect\G@refundefinedtrue
+   \nfss@text{\reset@font\bfseries ??}%
+   \@latex@warning{Reference `#3' on page \thepage \space
+             undefined}%
+  \else
+   \expandafter#2#1\@empty\@empty\@empty\null
+  \fi}
+%    \end{macrocode}
+%    \begin{macrocode}
+\long\def\@firstoffive#1#2#3#4#5{#1}
+\long\def\@secondoffive#1#2#3#4#5{#2}
+\def\@kernel@sref#1{\expandafter\@setref\csname r@#1\endcsname\@firstoffive{#1}}
+\def\@kernel@spageref#1{\expandafter\@setref\csname r@#1\endcsname
+                 \@secondoffive{#1}}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2022/06/01}%
+%<latexrelease>                 {\@kernel@sref}{store five arguments}%
+%<latexrelease>\def\@setref#1#2#3{%
+%<latexrelease>  \ifx#1\relax
+%<latexrelease>   \protect\G@refundefinedtrue
+%<latexrelease>   \nfss@text{\reset@font\bfseries ??}%
+%<latexrelease>   \@latex@warning{Reference `#3' on page \thepage \space
+%<latexrelease>             undefined}%
+%<latexrelease>  \else
+%<latexrelease>   \expandafter#2#1\null
+%<latexrelease>  \fi}
+%<latexrelease>\let\@firstoffive\undefined
+%<latexrelease>\let\@secondoffive\undefined
+%<latexrelease>\def\@kernel@sref#1{\expandafter\@setref\csname r@#1\endcsname\@firstoftwo{#1}}
+%<latexrelease>\def\@kernel@spageref#1{\expandafter\@setref\csname r@#1\endcsname
+%<latexrelease>                 \@secondoftwo{#1}}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@kernel@sref}{store five arguments}%
+%<latexrelease>\def\@setref#1#2#3{%
+%<latexrelease>  \ifx#1\relax
+%<latexrelease>   \protect\G@refundefinedtrue
+%<latexrelease>   \nfss@text{\reset@font\bfseries ??}%
+%<latexrelease>   \@latex@warning{Reference `#3' on page \thepage \space
+%<latexrelease>             undefined}%
+%<latexrelease>  \else
+%<latexrelease>   \expandafter#2#1\null
+%<latexrelease>  \fi}
+%<latexrelease>\let\@firstoffive\undefined
+%<latexrelease>\let\@secondoffive\undefined
+%<latexrelease>\let\@kernel@sref\undefined
+%<latexrelease>\let\@kernel@spageref\undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2022/06/01}%
+%<latexrelease>                 {\ref}{Add starred reference commands}%
+%    \end{macrocode}
+%    \begin{macrocode}
+\let\@kernel@ref\@kernel@sref
+\let\@kernel@pageref\@kernel@spageref
+\NewDocumentCommand\ref{s}
+   {\IfBooleanTF{#1}{\@kernel@sref}{\@kernel@ref}}
+\NewDocumentCommand\pageref{s}
+   {\IfBooleanTF{#1}{\@kernel@spageref}{\@kernel@pageref}}
+%    \end{macrocode}
+% 由于这些命令现在是受保护的，我们还需要可展开的版本，
+% 供 \cs{ifthenelse} 中使用：
+%    \begin{macrocode}
+\def\@kernel@pageref@exp#1{\csname cs_if_exist:cTF\endcsname
+   {r@#1}{\csname tl_item:cn\endcsname{r@#1}{2}}{0}}
+\def\@kernel@ref@exp#1{\csname cs_if_exist:cTF\endcsname
+   {r@#1}{\csname tl_item:cn\endcsname{r@#1}{1}}{0}}
+%    \end{macrocode}
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\ref}{Add starred reference commands}%
+%<latexrelease>\def\ref#1{\expandafter\@setref\csname r@#1\endcsname\@firstoftwo{#1}}
+%<latexrelease>\def\pageref#1{\expandafter\@setref\csname r@#1\endcsname
+%<latexrelease>                                   \@secondoftwo{#1}}
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\newlabel}
+% \changes{v1.1b}{1994/05/21}{使用新的警告命令}
+% \changes{v1.1e}{1995/04/24}{为 /1388 将其设为 \cs{@onlypreamble}。}
+% \changes{v1.1e}{1995/06/19}
+%      {使用 \cs{@newl@bel} 与 \cs{bibcite} 共享代码}
+% \changes{v1.1g}{1995/07/14}
+%   {移除 \cs{@onlypreamble}，使其在新的 \cs{enddocument} 中仍有定义}
+%    该命令会被写入 \texttt{.aux} 文件，以在两次运行之间
+%    传递标签信息。
+%  \begin{macro}{\@newl@bel}
+%    |\newlabel| 和 |\bibcite| 的内部形式。注意，该宏
+%    在一个组内完成工作。这样它所需的局部赋值
+%    不会堆积在保存栈上。这可避免带大量标签的大型文档
+%    耗尽保存栈。
+%    stack.
+% \changes{v1.1h}{1995/10/24}{将 multiplelabels 开关替换为
+%    内联代码}
+% \changes{v1.1k}{2001/02/16}{增加一层额外的组（PR3250），jlb}
+%    \begin{macrocode}
+\def\@newl@bel#1#2#3{{%
+  \@ifundefined{#1@#2}%
+    \relax
+    {\gdef \@multiplelabels {%
+       \@latex@warning@no@line{There were multiply-defined labels}}%
+     \@latex@warning@no@line{Label `#2' multiply defined}}%
+  \global\@namedef{#1@#2}{#3}}}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\newlabel{\@newl@bel r}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\@onlypreamble\@newl@bel
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%  \begin{macro}{\if@multiplelabels}
+% \changes{v1.1h}{1995/10/24}{移除宏}
+%  \begin{macro}{\@multiplelabels}
+% \changes{v1.1h}{1995/10/24}{移除 multiplelabels 开关}
+%    它被重定义为：若至少有一个标签被定义多次，
+%    则发出警告。由 |\enddocument| 命令执行。
+%    command.
+%    \begin{macrocode}
+\let \@multiplelabels \relax
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%  \begin{macro}{\label}
+% \changes{v1.1d}{1994/11/04}{(ASAJ) 添加 \cs{protected@write}}
+% \changes{v1.1d}{1994/11/04}{(ASAJ) 添加 \cs{protected@edef}}
+% \changes{v1.1q}{2023/05/12}{(UFi) 扩展为存储五个参数}
+% \changes{v1.1q}{2023/05/12}{(UFi) 添加带参数的钩子}
+% \changes{v1.1v}{2025/11/10}{(UFi) 写入 aux 时禁用命令，gh1841}
+%    命令 |\label| 和 |\refstepcounter| 已被修改，
+%    以使 |\protect|'ed 命令正常工作。例如，
+%\begin{verbatim}
+%   \def\thechapter{\protect\foo{\arabic{chapter}.\roman{section}}}
+%\end{verbatim}
+%    会使 |\label{bar}| 命令定义 |\ref{bar}| 展开为类似
+%    |\foo{4.d}| 的内容。改动于 1988 年 7 月 20 日。
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\label}{disable commands while writing}%
+\def\label#1{\@bsphack
+  \begingroup
+  \UseHookWithArguments{label}{1}{#1}%
+  \protected@write\@auxout{%
+%    \end{macrocode}
+% \cs{@currentlabelname} 可能包含 \cs{label} 命令，这会导致循环（gh1841）。
+% 我们禁用那些在写入 \cs{addtocontents} 时同样被禁用的命令。
+%    \begin{macrocode}
+    \let\label\@gobble@om
+    \let\index\@gobble@som
+    \let\glossary\@gobble@om}%
+         {\string\newlabel{#1}{{\@currentlabel}{\thepage}%
+          {\@currentlabelname}{\@currentHref}{\@kernel@reserved@label@data}}}%
+  \endgroup        
+  \@esphack}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2023/06/01}%
+%<latexrelease>                 {\label}{store five label arguments}%
+\providecommand\@currentlabelname{}
+\providecommand\@currentHref{}
+\providecommand\@kernel@reserved@label@data{}
+\NewHookWithArguments{label}{1}
+%<latexrelease>\def\label#1{\@bsphack
+%<latexrelease>  \begingroup
+%<latexrelease>  \UseHookWithArguments{label}{1}{#1}%
+%<latexrelease>  \protected@write\@auxout{}%
+%<latexrelease>         {\string\newlabel{#1}{{\@currentlabel}{\thepage}%
+%<latexrelease>          {\@currentlabelname}{\@currentHref}{\@kernel@reserved@label@data}}}%
+%<latexrelease>  \endgroup        
+%<latexrelease>  \@esphack}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\label}{store five label arguments}%
+%<latexrelease>\def\label#1{\@bsphack
+%<latexrelease>  \protected@write\@auxout{}%
+%<latexrelease>         {\string\newlabel{#1}{{\@currentlabel}{\thepage}}}%
+%<latexrelease>  \@esphack}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\refstepcounter}
+%     步进计数器，并允许标签指向其当前值。
+%  \changes{v1.1n}{2020/05/05}{在 \cs{@currentcounter} 中记录计数器名}
+%  \changes{v1.1o}{2020/08/23}{添加 \cs{@currentcounter} 的默认定义}
+%  \changes{v1.1r}{2024/09/20}{同时设置 \@currentHref}
+%  \changes{v1.1r}{2024/09/20}{提供内核副本 \@kernel@refstepcounter}
+%  \changes{v1.1r}{2024/09/20}{添加套接字}
+%  \changes{v1.1t}{2025/01/22}{防止 * 导致无限循环}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2024/11/01}%
+%<latexrelease>                 {\refstepcounter}{set theHcounter representation}%
+%    \end{macrocode}
+% \begin{socketdecl}{refstepcounter}
+% 该套接字以整段代码为参数。
+% 默认内核插件为恒等。通过修改插件，
+% hyperref 可以添加一个条件，例如在 PDF 上下文中
+% 抑制处理。
+%    \begin{macrocode}
+\NewSocket{refstepcounter}{1}
+%    \end{macrocode}
+% \end{socketdecl}
+% \begin{socketdecl}{refstepcounter/target}
+% 该套接字取一个参数，即计数器名，至少应从中设置
+% 目标点名 |\@currentHref|。在 hyperref 中它还会设置实际目标。
+% 用套接字来做这件事，是为了避免目标点名
+% 被多次设置为（可能）不同的名字。
+% 不被多次设置为（可能）不同的名称。
+% 该套接字不在 |\@kernel@refstepcounter| 中使用。
+% 标记代码需要目标点名，因此它被添加在该套接字之后。
+% 此套接字。
+%    \begin{macrocode}
+\NewSocket{refstepcounter/target}{1}
+%    \end{macrocode}
+% \end{socketdecl}
+% \begin{plugdecl}{kernel (refstepcounter/target)}
+%    \begin{macrocode}
+\NewSocketPlug{refstepcounter/target}{kernel}
+ {\xdef\@currentHref {#1.\csname theH#1\endcsname}}%
+\AssignSocketPlug{refstepcounter/target}{kernel} 
+%    \end{macrocode}
+% \end{plugdecl}
+%
+%    
+%  \begin{macro}{\@currentcounter}
+%    \cs{@currentcounter} 的默认定义。
+%    \begin{macrocode}
+\def\@currentcounter{}
+%    \end{macrocode}
+%  \end{macro}
+%    
+%  \begin{macro}{\ltx@star@counter}
+%    \changes{v1.1t}{2025/01/22}{添加宏}
+%    为检测 \cs{refstepcounter} 的参数而保存 |*|。
+%    它是作为热修复的一部分实现的，因此出现在
+%    2024/11 回滚中。
+%    \begin{macrocode}
+\def\ltx@star@counter{*}
+%    \end{macrocode}
+% \end{macro}
+%
+%    
+%    \begin{macrocode}
+\def\refstepcounter#1{%
+  \UseSocket{refstepcounter}{%
+    \stepcounter{#1}%
+    \edef\reserved@a{#1}%
+    \ifx\reserved@a\ltx@star@counter\else
+      \let\@currentcounter\reserved@a
+    \fi
+    \protected@edef\@currentlabel
+%    \end{macrocode}
+%    通过先生成第二个 csname，|\p@...| 命令可以把它作为参数取出，
+%    这对于更复杂的排版安排可能有帮助。
+%    排版安排。
+%
+%    这里的技巧是确保 |\csname the#1\endcsname| 在
+%    |\p@...| 被进一步展开之前变成单个 token。这样，
+%    若 |\p@...| 命令是一个带一个参数的宏，它就会接收到
+%    |\the...|。而用原来的内核代码（即没有 |\expandafter|），
+%    它反而会取到 |\csname|，这将是灾难性的。
+%    disastrous.
+%
+%    使用 |\expandafter| 而不是用花括号界定参数更好，
+%    因为假设 |\p@...| 命令不是带一个参数的宏，
+%    花括号会保留下来，并阻止 |\the...| 生成的字形
+%    与周围字形之间本可能出现的字距调整。
+%
+%  \changes{v1.1l}{2019/08/22}{允许 \cs{p@...} 带一个参数}
+%    \begin{macrocode}
+       {\csname p@#1\expandafter\endcsname\csname the#1\endcsname}%
+     \UseSocket{refstepcounter/target}{#1}%         
+     \UseTaggingSocket{recordtarget}%
+   }%    
+}
+%    \end{macrocode}
+% \begin{macro}{\@kernel@refstepcounter}
+% 这是 \cs{refstepcounter} 的一个版本，它不设置也不使用目标。
+% targets.
+%    \begin{macrocode}
+\def\@kernel@refstepcounter#1{%
+  \UseSocket{refstepcounter}{%
+    \stepcounter{#1}%
+    \edef\reserved@a{#1}%
+    \ifx\reserved@a\ltx@star@counter\else
+      \let\@currentcounter\reserved@a
+    \fi
+    \protected@edef\@currentlabel
+       {\csname p@#1\expandafter\endcsname\csname the#1\endcsname}}}%
+%    \end{macrocode}
+% \end{macro}
+%    \begin{macrocode}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2022/06/01}%
+%<latexrelease>                 {\refstepcounter}{set theHcounter representation}%
+%<latexrelease>\def\refstepcounter#1{\stepcounter{#1}%
+%<latexrelease>    \edef\@currentcounter{#1}%
+%<latexrelease>    \protected@edef\@currentlabel
+%<latexrelease>      {\csname p@#1\expandafter\endcsname\csname the#1\endcsname}%
+%<latexrelease>}
+%<latexrelease>\let\@kernel@refstepcounter\refstepcounter
+%<latexrelease>\let\ltx@star@counter\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\refstepcounter}{Add starred version}%
+%<latexrelease>\def\@currentcounter{}
+%<latexrelease>\def\refstepcounter#1{\stepcounter{#1}%
+%<latexrelease>    \edef\@currentcounter{#1}%
+%<latexrelease>    \protected@edef\@currentlabel
+%<latexrelease>       {\csname p@#1\expandafter\endcsname\csname the#1\endcsname}%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\refstepcounter}{Support for \labelformat}%
+%<latexrelease>\let\@currentcounter\@undefined
+%<latexrelease>\def\refstepcounter#1{\stepcounter{#1}%
+%<latexrelease>    \protected@edef\@currentlabel
+%<latexrelease>      {\csname p@#1\expandafter\endcsname\csname the#1\endcsname}%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\refstepcounter}{Original from 2.09}%
+%<latexrelease>\def\refstepcounter#1{\stepcounter{#1}%
+%<latexrelease>    \protected@edef\@currentlabel
+%<latexrelease>       {\csname p@#1\endcsname\csname the#1\endcsname}%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%  \end{macro}
+%
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2022/06/01}%
+%<latexrelease>                 {\Ref}{Add starred version}%
+%    \end{macrocode}
+%  \begin{macro}{\labelformat}
+%    为某个计数器设置 |\p@...| 宏的捷径。它会把计数器表示
+%    作为参数取出，以便对其进行特殊格式化。
+%    特殊格式化。
+%  \changes{v1.1l}{2019/08/22}{命令从 \texttt{varioref.sty} 移来}
+%    \begin{macrocode}
+\def\labelformat#1{\expandafter\def\csname p@#1\endcsname##1}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\Ref}
+%    该宏展开 |\ref| 的结果，然后把第一个 token 转为大写。
+%    仅当标签是通过 |\labelformat| 生成、且开头含有小写字母时才有用。
+%    若标签以复杂结构开头（例如通过命令给出的重音字母，
+%    例如用 \verb=\"a= 而不是 UTF-8 字符 ä），就必须把
+%    需要大写的所有内容用花括号组括起来，
+%     类似 ä 的 UTF-8 字符）必须将周围的一切
+%    这要在 |\labelformat| 的定义中做。\footnote{这种做法有一个问题：
+%    花括号会保留在正常的 \texttt{\textbackslash ref} 中，可能破坏字距。
+%    也许将来需要重做。}
+%  \changes{v1.1l}{2019/08/22}{命令从 \texttt{varioref.sty} 移来}
+%  \changes{v1.1p}{2022/04/12}{宏重新实现，添加星号版本}%
+%    \begin{macrocode}
+%  \changes{v1.1s}{2024/12/10}{Replace \cs{@tempa} with \cs{reserved@a} (gh/1579)}
+\def\@kernel@Ref#1{\protected@edef\reserved@a{\@kernel@ref{#1}}%
+       \expandafter\MakeUppercase\reserved@a}
+\def\@kernel@sRef#1{\protected@edef\reserved@a{\@kernel@sref{#1}}%
+       \expandafter\MakeUppercase\reserved@a}
+\NewDocumentCommand\Ref{s}
+   {\IfBooleanTF{#1}{\@kernel@sRef}{\@kernel@Ref}}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \changes{v1.1m}{2019/09/16}{正确回退 \cs{p@...} 的改动}
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\Ref}{Add starred version}%
+%<latexrelease>\def\labelformat#1{\expandafter\def\csname p@#1\endcsname##1}
+%<latexrelease>\DeclareRobustCommand\Ref[1]{\protected@edef\reserved@a{\ref{#1}}%
+%<latexrelease>   \expandafter\MakeUppercase\reserved@a}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\Ref}{Add \labelformat and \Ref}%
+%<latexrelease>\def\labelformat#1{\expandafter\def\csname p@#1\endcsname##1}
+%<latexrelease>\DeclareRobustCommand\Ref[1]{\protected@edef\reserved@a{\ref{#1}}%
+%<latexrelease>   \expandafter\MakeUppercase\reserved@a}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\Ref}{Add \labelformat and \Ref}%
+%<latexrelease>
+%<latexrelease>\let\labelformat\@undefined
+%<latexrelease>\let\Ref\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%
+%
+%
+%
+%
+%
+%  \begin{macro}{\@currentlabel}
+%    对于出现在任何环境之前的 |\label| 命令的默认值。
+%    \begin{macrocode}
+\def\@currentlabel{}
+%    \end{macrocode}
+%  \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}
+%
+%
+% \Finale
+%

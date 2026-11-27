@@ -1,0 +1,741 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 2021-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%%% From File: ltkeys.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltkeys.dtx}
+             [2026-06-02 v1.0s LaTeX Kernel (Keyval options)]
+% \iffalse
+\documentclass{l3in2edoc}
+\GetFileInfo{ltkeys.dtx}
+\title{\filename}
+\date{\filedate}
+\author{%
+  \LaTeX{} Team}
+
+\begin{document}
+ \maketitle
+ \DocInput{ltkeys.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \section{创建与使用键值选项}
+%
+% 与任何键值输入一样，将键值对用作宏包或
+% 文档类选项分为两步：创建键选项，以及设置（使用）它们。
+% 以这种方式创建的选项\emph{可以}在宏包加载之后
+% 作为通用键值设置来使用：这取决于底层
+% 代码的性质。
+%
+% \begin{function}{\DeclareKeys}
+%   \begin{syntax}
+%     \cs{DeclareKeys} \oarg{family} \marg{declarations}
+%   \end{syntax}
+%   从逗号分隔的 \meta{declarations} 列表创建一系列选项。
+%   \meta{family} 是这些键的命名空间；若未给出，则使用当前
+%   文档类或宏包的基本名。
+%   \meta{declarations}（逗号分隔列表）中的每一项
+%   都是一个键值对，其中 \meta{key} 带有一个
+%   或多个 \meta{properties}。下文描述少量“基本”
+%   \meta{properties}。由 \pkg{l3keys} 提供的全部属性
+%   也可使用，以实现更强大的处理。
+%   完整细节见 \texttt{interface3}。
+%   
+%   此处提供的基本属性有
+%   \begin{itemize}
+%    \item \texttt{.code} --- 执行任意代码
+%     \item \texttt{.if} --- 设置一个 \TeX{} \cs{if...} 开关
+%     \item \texttt{.ifnot} --- 设置一个取反的 \TeX{} \cs{if...} 开关
+%     \item \texttt{.pass-to-packages} --- 对文档类选项，它指定
+%       该选项是否应被视为“全局”（由各宏包从全局列表中读取）；
+%       对宏包选项，此属性无效。
+%     \item \texttt{.store} --- 把值存入一个宏
+%     \item \texttt{.usage} -- 定义该选项是否只能在
+%       加载时（\texttt{load}）、导言中（\texttt{preamble}）给出，
+%       还是对范围无限制（\texttt{general}）。
+%   \end{itemize}
+%   \meta{key} 中位于 \meta{property} 之前的部分是 \meta{name}，
+%   \meta{value} 与 \meta{property} 共同决定
+%   该选项的行为。
+%
+%   例如，给定
+%   \begin{verbatim}
+%     \DeclareKeys[mypkg]
+%       {
+%         draft.if          = @mypkg@draft      ,
+%         draft.usage       = preamble          ,
+%         name.store        = \@mypkg@name      ,
+%         name.usage        = load              ,
+%         second-name.store = \@mypkg@other@name
+%       }
+%   \end{verbatim}
+%   将创建三个选项。选项 \texttt{draft} 可在导言中任意位置给出，
+%   并会设置一个名为 \cs{if@mypkg@draft} 的开关。
+%   选项 \texttt{name} 只能在宏包加载时给出，并会
+%   把所给的值存入 \cs{@mypkg@name}。最后，选项
+%   \texttt{second-name} 可在任意位置给出，并会把值存入
+%   \cs{@mypkg@other@name}。
+%
+%   在使用 \cs{ProcessKeyOptions}\emph{之前}创建的键
+%   充当宏包选项。
+% \end{function}
+%
+% \begin{function}{\DeclareUnknownKeyHandler}
+%   \begin{syntax}
+%     \cs{DeclareUnknownKeyHandler} \oarg{family} \marg{code}
+%   \end{syntax}
+%   函数 \cs{DeclareUnknownKeyHandler} 可用于定义
+%   遇到未定义键时的行为。\meta{code}
+%   会收到未知键名作为 |#1|，收到值作为 |#2|。
+%   随后可酌情处理，例如转发
+%   给另一个宏包。
+% \end{function}
+%
+% \begin{function}{\ProcessKeyOptions}
+%   \begin{syntax}
+%     \cs{ProcessKeyOptions} \oarg{families}
+%   \end{syntax}
+%   \cs{ProcessKeyOptions} 函数用于检查当前选项列表，
+%   核对为 \meta{families}（逗号分隔列表）定义的键。
+%   在宏包中调用此函数时，会同时检查全局（文档类）选项和局部（宏包）选项。
+%   当 \meta{families} 列表中有多个 \meta{family} 时，按
+%   \meta{families} 的顺序依次处理。
+%   一个 \meta{family} 中已知的每个键都会被送去处理，因此
+%   在多个 \meta{family} 中定义的键会被处理多次；
+%   若代码路径相同，则最终结果由 \meta{families} 列表中
+%   的最后一项决定。
+% \end{function}
+%
+% \begin{function}{\SetKeys}
+%   \begin{syntax}
+%     \cs{SetKeys} \oarg{family} \Arg{keyvals}
+%   \end{syntax}
+%   为 \meta{family} 设置（应用）显式给出的 \meta{keyvals} 列表：
+%   若未给出后者，则使用 \cs{@currname} 的值。
+%   此命令可在宏包内部、使用 \cs{ProcessKeyOptions} 之前或之后
+%   用于设置选项。
+% \end{function}
+%
+% \StopEventually{}
+%
+% \subsection{\pkg{ltkeys} 的实现}
+%
+%    \begin{macrocode}
+%<@@=keys>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*2ekernel>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+% \changes{v1.0r}{2026-03-12}{在 expl3 代码中从 \texttt{x} 型展开切换为 \texttt{e}-型
+%   展开}
+%
+% \subsection{键属性}
+%
+% \begin{macro}{.code, .if, .ifnot, .store, .usage}
+% \changes{v1.0b}{2022/02/05}
+%         {在 \texttt{ltkeys} 中创建属性}
+% \changes{v1.0c}{2022/02/07}
+%         {修正 \texttt{.code} 属性}
+% \changes{v1.0i}{2022/06/22}
+%         {添加 \texttt{.notif} 属性}
+%    \begin{macrocode}
+\group_begin:
+  \cs_set_protected:Npn \@@_tmp:nn #1#2
+    {
+      \quark_if_recursion_tail_stop:n {#1}
+      \cs_new_eq:cc
+        { \c_@@_props_root_str . #2 }
+        { \c_@@_props_root_str . #1 }
+      \@@_tmp:nn
+    }
+  \@@_tmp:nn
+    { code:n }          { code }
+    { legacy_if_set:n } { if }
+    { legacy_if_set_inverse:n } { ifnot }
+    { tl_set:N }        { store }
+    { usage:n }         { usage }
+    { \q_recursion_tail } { }
+    \q_recursion_stop
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{.pass-to-packages}
+% \changes{v1.0n}{2024/06/19}{新键属性}
+% \begin{macro}{\@@_scope:n}
+% \changes{v1.0n}{2024/06/19}{新函数}
+% \begin{macro}{\@@_scope:N}
+% \changes{v1.0n}{2024/06/19}{新函数}
+% \changes{v1.0o}{2024/06/20}{确保只存储键名}
+%   用于强制选项为全局：由于此属性（独有地）带有
+%   一个\emph{可选}值，需要做一些额外处理。
+%    \begin{macrocode}
+\cs_new_protected:cpn { \c_@@_props_root_str .pass-to-packages }
+  {
+    \bool_if:NTF \l_@@_no_value_bool
+      { \@@_scope:n { true } }
+      { \@@_scope:n }
+  }
+\cs_new_protected:Npn \@@_scope:n #1
+  {
+    \str_case:nnF {#1}
+      {
+        { true }
+          { \@@_scope:N \clist_put_right:NV }
+        { false }
+          { \@@_scope:N \clist_remove_all:NV }
+      }
+      {
+        \msg_error:nnnn { keys }
+          { choice-unknown }
+          { .pass-to-packages }
+          {#1}
+      }
+  }
+\cs_new_protected:Npn \@@_scope:N #1
+  {
+    \exp_after:wN \@@_find_key_module:wNN
+      \l_keys_path_str \s_@@_stop
+        \l_keys_key_tl \l_keys_key_str
+    #1 \l_@@_forced_global_clist \l_keys_key_str
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{主要机制}
+% 
+%  \changes{v1.0r}{2026-03-13}{整理变体}
+% 
+%    \begin{macrocode}
+\cs_generate_variant:Nn \clist_if_in:NnT { Ne }
+\cs_generate_variant:Nn \clist_if_in:NnTF { Ne }
+%    \end{macrocode}
+%
+% \begin{macro}{\l_@@_class_only_clist}
+% \changes{v1.0n}{2024/06/19}{新变量}
+%   用于跟踪仅限文档类的选项。
+%    \begin{macrocode}
+\clist_new:N \l_@@_class_only_clist
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\l_@@_forced_global_clist}
+% \changes{v1.0n}{2024/06/19}{新变量}
+%   用于强制选项为全局。
+%    \begin{macrocode}
+\clist_new:N \l_@@_forced_global_clist
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\l_@@_options_clist}
+%   所有选项共用一个列表，在处理之前
+%   先把它们收集进该列表。
+%    \begin{macrocode}
+\clist_new:N \l_@@_options_clist
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\l_@@_local_clist}
+% \changes{v1.0q}{2025/06/25}{新变量}
+%   在适当情况下保存局部选项：否则为空。这是必需的，因为
+%   此处的 \LaTeXe{} 设置可能等于 \cs{scan_stop:}，而这通常
+%   不受支持。
+%    \begin{macrocode}
+\clist_new:N \l_@@_local_clist
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\l_@@_options_loading_bool}
+%   用于指示当前处于加载阶段：控制
+%   警告的结果。
+%    \begin{macrocode}
+\bool_new:N \l_@@_options_loading_bool
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_options:n}
+% \changes{v1.0f}{2022/03/18}{简化为始终覆盖全局选项}
+% \begin{macro}{\@@_options_aux:n}
+% \changes{v1.0b}{2022/01/15}
+%         {在宏包结束钩子中清空选项列表}
+% \changes{v1.0l}{2022/10/20}
+%         {在 \pkg{ltkeys} 中定义键选项处理程序}
+% \changes{v1.0i}{2022/07/05}{支持 \cs{CurrentOption}}
+% \changes{v1.0p}{2025/01/15}{仅在第一遍处理全局选项}
+% \changes{v1.0q}{2025/06/25}{为支持多 family 而修订}
+%   主函数调用若干函数，把全局和局部选项
+%   收集到 \cs{l_@@_options_clist} 中，然后再调用
+%   底层函数真正执行处理。为了在选项未知时
+%   给出合适的信息，若当前 family 尚不存在
+%   特殊的 \texttt{unknown} 键，则将其设置，
+%   并在之后按需清理。为了让 \LaTeXe{} 层知道
+%   此机制已启用，并处理键 family 与文件名不匹配的
+%   情况，我们在所有情况下都存储该 family。
+%   全局选项只在宏包第一次加载时才被考虑：
+%   这通过 |opt@handler@\@currname.\@currext| 跟踪，
+%   因为它在键值处理首次应用后
+%   即被定义。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options:n #1
+  { \@@_options_expand_module:Nn \@@_options_aux:n {#1} }
+\cs_new_protected:Npn \@@_options_aux:n #1
+  {
+    \@@_options_local:
+    \clist_map_inline:nn {#1}
+      {
+        \clist_clear:N \l_@@_options_clist
+        \cs_if_exist:cF { opt@handler@ \@currname . \@currext }
+          { \@@_options_global:n {##1} }
+        \@@_options_local:n {##1}
+        \bool_set_true:N \l_@@_options_loading_bool
+        \clist_map_variable:NNn \l_@@_options_clist \CurrentOption
+          { \keys_set:nV {##1} \CurrentOption }
+        \bool_set_false:N \l_@@_options_loading_bool
+        \@@_options_loaded:n {##1}
+      }
+    \clist_if_empty:NF \l_@@_unused_clist
+      {
+        \clist_map_inline:Nn \l_@@_unused_clist
+          {
+            \msg_error:nnee { keys } { option-unknown }
+              {##1} { \@currname }
+          }
+      }
+    \cs_if_exist:cF { opt@handler@ \@currname . \@currext }
+      {
+        \cs_gset_protected:cpn { opt@handler@ \@currname . \@currext }
+          { \ProcessKeyOptions [ {#1} ] }
+      }
+    \AtEndOfPackage { \cs_set_eq:NN \@unprocessedoptions \scan_stop: }
+  }
+%    \end{macrocode}
+% \changes{v1.0j}{2022/07/23}
+%         {在信息中输出“公开的”宏包名}
+%    \begin{macrocode}
+\msg_new:nnnn { keys } { option-unknown }
+  { Unknown~option~'#1'~for~package~#2. }
+  {
+    LaTeX~has~been~asked~to~set~an~option~called~'#1'~
+    but~the~package~"\msg_module_name:n {#2}"~has~not~created~an~option~with~this~name.
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_options_global:n}
+% \changes{v1.0f}{2022/03/18}{简化为始终覆盖全局选项}
+% \changes{v1.0h}{2022/06/20}{使用原始选项数据}
+%   全局（文档类）选项对 \LaTeXe{} 宏包和文档类
+%   的处理方式不同。因此本函数本质上是对当前
+%   文件类型的检查。需要这个初始测试，因为
+%   \LaTeXe{} 允许变量等于 \cs{scan_stop:}，而这在
+%   \pkg{expl3} 代码中通常是禁止的。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options_global:n #1
+  {
+    \cs_if_eq:NNF \@raw@classoptionslist \scan_stop:
+      {
+        \cs_if_eq:NNTF \@currext \@clsextension
+          { \@@_options_class:n {#1} }
+          { \@@_options_package:n {#1} }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_options_class:n}
+% \changes{v1.0g}{2022/06/16}{更好地处理选项移除}
+% \changes{v1.0h}{2022/06/19}{进一步处理选项移除}
+% \changes{v1.0h}{2022/06/20}{使用原始选项数据}
+% \changes{v1.0m}{2024/01/13}{去除键名两端空格}
+% \changes{v1.0n}{2024/06/19}{重构函数}
+% \begin{macro}{\@@_options_class:nnn}
+% \changes{v1.0h}{2022/06/20}{新函数}
+% \changes{v1.0i}{2022/07/05}{修正原始文档类选项存储的命名}
+% \changes{v1.0l}{2022/10/22}{修正对未用选项列表的处理}
+% \changes{v1.0n}{2024/06/19}{重构函数}
+% \changes{v1.0n}{2024/06/19}{跟踪文档类使用的选项}
+% \begin{macro}{\@@_options_class:nn}
+% \changes{v1.0n}{2024/06/19}{新函数}
+%   对文档类，每个选项（去掉 |=| 之后的内容）
+%   都会检查其是否作为某个键存在。若找到，
+%   则把该选项加入合并列表以供处理。另一方面，
+%   未用选项则存入 \cs{@unusedoptionlist}。本代码的
+%   更早版本只检查一次 \texttt{unknown} 键，找到即跳过循环：
+%   但那样会使更复杂情况的处理更困难，因此我们
+%   宁愿承受性能损失。文档类使用的选项会被跟踪，
+%   但万能的 \texttt{unknown} 被排除在外（因而对键检测
+%   不使用惰性求值）。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options_class:n #1
+  {
+    \cs_if_free:cF { @raw@opt@ \@currname . \@currext }
+      {
+        \clist_map_inline:cn { @raw@opt@ \@currname . \@currext }
+          {
+            \exp_args:Ne \@@_options_class:nnn
+              { \tl_trim_spaces:e { \@@_remove_equals:n {##1} } }
+                {##1} {#1}
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_options_class:nnn #1#2#3
+  {
+    \keys_if_exist:nnTF {#3} {#1}
+      {
+        \@@_options_class:nn {#1} {#2}
+        \clist_put_right:Ne \l_@@_class_only_clist { \tl_to_str:n {#1} }
+      }
+      {
+        \keys_if_exist:nnTF {#3} { unknown }
+          { \@@_options_class:nn {#1} {#2} }
+          {
+            \clist_if_in:NnF \@unusedoptionlist {#1}
+              { \clist_put_right:Nn \@unusedoptionlist {#1} }
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_options_class:nn #1#2
+  {
+    \clist_remove_all:Nn \@unusedoptionlist {#1}
+    \clist_put_right:Nn \l_@@_options_clist {#2}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_options_package:n}
+% \changes{v1.0g}{2022/06/16}{更好地处理选项移除}
+% \changes{v1.0h}{2022/06/19}{进一步处理选项移除}
+% \changes{v1.0h}{2022/06/20}{使用原始选项数据}
+% \changes{v1.0m}{2024/01/13}{去除键名两端空格}
+% \begin{macro}{\@@_options_package:nnn}
+% \changes{v1.0h}{2022/06/19}{新函数}
+% \changes{v1.0n}{2024/06/19}{跳过传给宏包的选项}
+% \begin{macro}{\@@_options_package:nn}
+% \changes{v1.0n}{2024/06/19}{新函数}
+%   处理宏包时，对全局选项的任务与文档类
+%   略有不同。检查相同，但此处若选项不适用
+%   则无事可做。每个有效选项还需
+%   从 \cs{@unusedoptionlist} 中移除。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options_package:n #1
+  {
+    \clist_map_inline:Nn \@raw@classoptionslist
+      {
+        \exp_args:Ne \@@_options_package:nnn
+          { \tl_trim_spaces:e { \@@_remove_equals:n {##1} } }
+          {##1} {#1}
+      }
+  }
+%    \end{macrocode}
+%   此处的强制全局测试需使用 \cs{tl_to_str:n}，因为数据来自键名，
+%   而键名总是字符串。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options_package:nnn #1#2#3
+  {
+    \keys_if_exist:nnT {#3} {#1}
+      {
+        \clist_if_in:NeTF \l_@@_class_only_clist { \tl_to_str:n {#1} }
+          {
+            \clist_if_in:NeT \l_@@_forced_global_clist { \tl_to_str:n {#1} }
+              { \@@_options_package:nn {#1} {#2} }
+          }
+          { \@@_options_package:nn {#1} {#2} }
+      }
+   }
+\cs_new_protected:Npn \@@_options_package:nn #1#2
+  {
+    \clist_put_right:Nn \l_@@_options_clist {#2}
+    \clist_remove_all:Nn \@unusedoptionlist {#1}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_options_local:}
+% \changes{v1.0h}{2022/06/20}{使用原始选项数据}
+% \changes{v1.0q}{2025/06/25}{为支持多 family 而修订}
+%   若找到局部选项，则把它们加入处理列表。
+%   \LaTeXe{} 把每个文件的选项存于一个宏中，该宏可能存在也可能不存在，
+%   因此需使用 \cs{cs_if_exist:c}。为跟踪未用选项，
+%   我们只需保存选项名，因此需要一个映射。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options_local:
+  {
+    \clist_clear:N \l_@@_local_clist
+    \cs_if_eq:NNF \@currext \@clsextension
+      {
+        \cs_if_exist:cT { @raw@opt@ \@currname . \@currext }
+          {
+            \clist_set_eq:Nc \l_@@_local_clist
+              { @raw@opt@ \@currname . \@currext }
+          }
+      }
+    \clist_map_inline:Nn \l_@@_local_clist
+      {
+        \clist_put_right:Ne \l_@@_unused_clist
+          { \tl_trim_spaces:e { \@@_remove_equals:n {##1} } }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_options_local:n}
+% \changes{v1.0q}{2025/06/25}{新函数}
+% \begin{macro}{\@@_options_local:nnn}
+% \changes{v1.0q}{2025/06/25}{新函数}
+%   用于宏包选项的代码的简化版本：
+%   我们把已知的选项堆叠起来，除非该 family 支持未知键，
+%   那时则把所有选项都收进来。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options_local:n #1
+  {
+    \keys_if_exist:nnTF {#1} { unknown }
+      {
+        \clist_put_right:NV \l_@@_options_clist \l_@@_local_clist
+        \clist_clear:N \l_@@_unused_clist
+      }
+      {
+        \clist_map_inline:Nn \l_@@_local_clist
+          {
+            \exp_args:Ne \@@_options_local:nnn
+              { \tl_trim_spaces:e { \@@_remove_equals:n {##1} } }
+              {##1} {#1}
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_options_local:nnn #1#2#3
+  {
+    \keys_if_exist:nnT {#3} {#1}
+      {
+        \clist_put_right:Nn \l_@@_options_clist {#2}
+        \clist_remove_all:Nn \l_@@_unused_clist {#1}
+      }
+   }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_remove_equals:n}
+% \begin{macro}[EXP]{\@@_remove_equals:w}
+%   顾名思义，这是一个简单函数，用于从输入中
+%   删除等号。整个操作包在一个 \texttt{n} 型函数中，
+%   以保证总有等号可用。
+%    \begin{macrocode}
+\cs_new:Npn \@@_remove_equals:n #1
+  { \@@_remove_equals:w #1 = \s_@@_stop }
+\cs_new:Npn \@@_remove_equals:w #1 = #2 \s_@@_stop { \exp_not:n {#1} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{文档接口}
+%
+% \begin{macro}{\@@_options_expand_module:Nn}
+% \changes{v1.0e}{2022/02/21}
+%         {更快的模块展开方式}
+% \begin{macro}{\@@_options_expand_module:nN}
+%   为了处理模块参数中的活动字符，同时又要展开该参数，
+%   我们结合使用 \texttt{c} 型和 \texttt{f} 型展开。
+%   这之所以可行，是因为活动 UTF-8 字节的定义中
+%   含有 \cs{ifincsname} 测试。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options_expand_module:Nn #1#2
+  {
+    \cs:w @@_options_expand_module:nN \use:e { \cs_end: {#2} } #1
+  }
+\cs_new_protected:Npn \@@_options_expand_module:nN #1#2
+  { #2 {#1} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\DeclareKeys}
+% \changes{v1.0c}{2022/02/15}{展开模块参数}
+% \changes{v1.0d}{2022/02/16}{允许模块参数中出现活动字符}
+%   定义键选项相当直接：我们有一个中间函数，
+%   以容纳可能的设置步骤。
+%    \begin{macrocode}
+\NewDocumentCommand \DeclareKeys { O { \@currname } +m }
+  { \@@_options_expand_module:Nn \keys_define:nn {#1} {#2} }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\DeclareUnknownKeyHandler}
+% \changes{v1.0c}{2022/02/15}{添加 \cs{DeclareUnknownKeysHandler}}
+% \changes{v1.0d}{2022/02/16}{允许模块参数中出现活动字符}
+% \changes{v1.0d}{2022/02/16}
+%   {将 \cs{DeclareUnknownKeysHandler} 重命名为 \cs{DeclareUnknownKeyHandler}}
+%% \changes{v1.0s}{2026-06-02}{修正井号翻倍}
+%    \begin{macrocode}
+\NewDocumentCommand \DeclareUnknownKeyHandler { O { \@currname } +m }
+  {
+    \cs_set_protected:cpn { @@_unknown_handler_ #1 :nn } ##1##2 {#2}
+    \@@_options_expand_module:Nn \keys_define:ne {#1}
+      {
+        unknown .code:n = 
+          \exp_not:N \exp_args:NV
+            \exp_not:c { @@_unknown_handler_ #1 :nn }
+            \exp_not:N \l_keys_key_str {##1}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\ProcessKeyOptions}
+% \changes{v1.0c}{2022/02/15}{展开模块参数}
+% \changes{v1.0d}{2022/02/16}{允许模块参数中出现活动字符}
+% \changes{v1.0f}{2022/03/18}{移除 \cs{ProcessKeyPackageOptions}}
+%   此处需要处理来自 \pkg{l3keys2e} 的旧接口：
+%   它带有一个必填参数。我们可以用前瞻来处理它，
+%   再利用该信息判断宏包选项处理是否已为新的
+%   冲突处理方式做好设置。
+%    \begin{macrocode}
+\NewDocumentCommand \ProcessKeyOptions { O { \@currname } }
+  { \@@_options:n {#1} }
+\@onlypreamble \ProcessKeyOptions
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{选项使用范围}
+%
+% \begin{macro}{\@@_options_loaded:n}
+% \begin{macro}{\@@_options_loaded:nn}
+% \changes{v1.0l}{2022/10/20}{修正某信息的一个参数}
+%   指示宏包的加载时选项已处理完毕：
+%   此后，通过警告或错误使它们
+%   不再可用。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_options_loaded:n #1
+  {
+    \prop_get:NnNT \l_keys_usage_load_prop {#1} \l_@@_tmpa_tl
+      {
+        \clist_map_inline:Nn \l_@@_tmpa_tl
+          {
+            \keys_define:nn {#1}
+              {
+                ##1 .code:n =
+                  \@@_options_loaded:nn {#1} {##1}
+              }
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_options_loaded:nn #1#2
+  {
+    \bool_if:NTF \l_@@_options_loading_bool
+      { \msg_warning:nnnn { keys } { load-option-ignored } }
+      { \msg_error:nnnn { keys } { load-only } }
+        {#1} {#2}
+  }
+%    \end{macrocode}
+% \changes{v1.0j}{2022/07/23}
+%         {在信息中输出“公开的”宏包名}
+%    \begin{macrocode}
+\msg_new:nnn { keys } { load-option-ignored }
+  {
+    Package~"\msg_module_name:n {#1}"~has~already~been~loaded:~
+    ignoring~load-time~option~"#2".
+  }
+%    \end{macrocode}
+% \changes{v1.0j}{2022/07/23}
+%         {在信息中输出“公开的”宏包名}
+% \changes{v1.0k}{2022/08/21}
+%         {修正错误信息}
+%    \begin{macrocode}
+\msg_new:nnnn { keys } { load-only }
+  {
+    Key~"#2"~may~only~be~used~during~loading~of~package~
+    "\msg_module_name:n {#1}".
+  }
+  {
+    LaTeX~was~asked~to~set~a~key~called~"#2",~but~this~is~only~allowed~
+    in~the~optional~argument~when~loading~package~"\msg_module_name:n{#1}".
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%  一次性禁用所有导言选项。
+%    \begin{macrocode}
+\tl_gput_left:Nn \@kernel@after@begindocument
+  {
+    \prop_map_inline:Nn \l_keys_usage_preamble_prop
+      {
+        \clist_map_inline:nn {#2}
+          {
+            \keys_define:nn {#1}
+              {
+                ##1 .code:n =
+                  \msg_error:nnn { keys } { preamble-only } {##1}
+              }
+          }
+      }
+  }
+\msg_new:nnnn { keys } { preamble-only }
+  { Key~"#1"~may~only~be~used~in~the~preamble. }
+  {
+    LaTeX~was~asked~to~set~a~key~called~"#1",~but~this~is~only~allowed~
+    before~\begin{document}.~You~will~need~to~set~the~key~earlier.
+  }
+%    \end{macrocode}
+%
+% \subsection{通用键设置}
+%
+% \begin{macro}{\SetKeys}
+% \changes{v1.0c}{2022/02/15}{展开模块参数}
+% \changes{v1.0d}{2022/02/16}{允许模块参数中出现活动字符}
+%   一个简单的包装。
+%    \begin{macrocode}
+\NewDocumentCommand \SetKeys { O { \@currname } +m }
+  { \@@_options_expand_module:Nn \keys_set:nn {#1} {#2} }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}

@@ -1,0 +1,2231 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 2015-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+%<2ekernel>%%% From File: ltluatex.dtx
+%<plain>\ifx\newluafunction\undefined\else\expandafter\endinput\fi
+%<tex>\ifx
+%<tex>  \ProvidesFile\undefined\begingroup\def\ProvidesFile
+%<tex>  #1#2[#3]{\endgroup\immediate\write-1{File: #1 #3}}
+%<tex>\fi
+%<*dtx>
+\ProvidesFile{ltluatex.dtx}
+%</dtx>
+%<plain>\ProvidesFile{ltluatex.tex}
+%<*plain>
+% \fi
+% \ProvidesFile{ltluatex.dtx}
+[2026-09-16 v1.2g
+% LaTeX Kernel (LuaTeX support)^^A
+%\iffalse
+%<plain>   LuaTeX support for plain TeX (core)%
+%\fi
+]
+% \iffalse
+%</plain>  
+%<*tex>
+\edef\etatcatcode{\the\catcode`\@}
+\catcode`\@=11
+%</tex>
+%<*driver>
+\documentclass{ltxdoc}
+
+\providecommand\InternalDetectionOff{}
+\providecommand\InternalDetectionOn{}
+
+\GetFileInfo{ltluatex.dtx}
+\begin{document}
+\title{\filename\\(Lua\TeX{}-specific support)}
+\author{David Carlisle and Joseph Wright\footnote{Significant portions
+  of the code here are adapted/simplified from the packages \textsf{luatex} and
+  \textsf{luatexbase} written by Heiko Oberdiek, \'{E}lie Roux,
+  Manuel P\'{e}gouri\'{e}-Gonnar and Philipp Gesang.}}
+\date{\filedate}
+\maketitle
+\setcounter{tocdepth}{2}
+\tableofcontents
+\DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \section{概述}
+%
+% Lua\TeX{} 向 \TeX{} 添加了若干引擎专属函数。其中一些需要在内核中完成设置，或需要相关支持函数。
+% 本文件在内核级为 Lua\TeX{} 提供\emph{基本}支持，
+% 另作为一个可加载文件，可与 plain \TeX{} 和 \LaTeX{} 一同使用。
+%
+%
+%
+% 本文件同时含 \TeX{} 代码（作为格式的一部分存储）和 Lua 代码（在每次作业开始时加载）。
+% 在 Lua 代码中，内核使用命名空间 |luatexbase|。
+%
+%
+% 这里用以下 |\count| 寄存器做寄存器分配：
+% \begin{itemize}
+%  \item[\texttt{\string\e@alloc@attribute@count}] 属性（默认~258）
+%  \item[\texttt{\string\e@alloc@ccodetable@count}] 类别码表
+%    （默认~259）
+%  \item[\texttt{\string\e@alloc@luafunction@count}] Lua 函数
+%    （默认~260）
+%  \item[\texttt{\string\e@alloc@whatsit@count}] 用户 whatsit（默认~261）
+%  \item[\texttt{\string\e@alloc@bytecode@count}] Lua 字节码（默认~262）
+%  \item[\texttt{\string\e@alloc@luachunk@count}] Lua chunk（默认~263）
+% \end{itemize}
+%（|\count 256| 用于 |\newmarks| 分配，|\count 257| 用于
+% Xe\TeX{} 的 |\newXeTeXintercharclass|，代码定义于
+% \texttt{ltfinal.dtx}）。
+%
+% 对于 2015 年及以后的任何 \LaTeXe{} 内核，这些寄存器都在内核预留的扩展区域块中
+%（2015 年之前的 \LaTeXe{} 内核不为扩展分配区提供任何功能）。
+%
+%
+%
+% \section{\TeX{} 核心功能}
+%
+% 这里定义的命令是为将来可能纳入 \LaTeX{} 格式而定义的，
+% 但也抽取到 |ltluatex.tex| 文件，可与旧版 \LaTeX\ 格式及 plain \TeX 一同使用。
+%
+%
+%
+% \noindent
+% \DescribeMacro{\newattribute}
+% |\newattribute{|\meta{attribute}|}|\\
+% 定义一个命名 \cs{attribute}，从~$1$ 开始编号
+%（\emph{即}~|\attribute0| 从不定义）。属性初始被引擎设为标记值 |-"7FFFFFFF|（`unset'）。
+%
+%
+% \noindent
+% \DescribeMacro{\newcatcodetable}
+% |\newcatcodetable{|\meta{catcodetable}|}|\\
+% 定义一个命名 \cs{catcodetable}，从~$1$ 开始编号（|\catcodetable0| 从不分配）。
+% 新的类别码表将填入 Ini\TeX{} 所赋的那些值（如 Lua\TeX{} 手册所述）。
+%
+%
+%
+% \noindent
+% \DescribeMacro{\newluafunction}
+% |\newluafunction{|\meta{function}|}|\\
+% 定义一个命名 \cs{luafunction}，从~$1$ 开始编号。（Lua 从 $1$ 开始索引表，故 |\luafunction0| 不可用）。
+%
+%
+% \noindent
+% \DescribeMacro{\newluacmd}
+% |\newluadef{|\meta{function}|}|\\
+% 类似 \cs{newluafunction}，但用 \cs{luadef} 定义该命令，而非仅分配一个整数。
+%
+%
+% \noindent
+% \DescribeMacro{\newprotectedluacmd}
+% |\newluadef{|\meta{function}|}|\\
+% 类似 \cs{newluacmd}，但所定义的命令不可展开。
+%
+% \noindent
+% \DescribeMacro{\newwhatsit}
+% |\newwhatsit{|\meta{whatsit}|}|\\
+% 定义一个自定义 \cs{whatsit}，从~$1$ 开始编号。
+%
+% \noindent
+% \DescribeMacro{\newluabytecode}
+% |\newluabytecode{|\meta{bytecode}|}|\\
+% 为 Lua 字节码寄存器分配一个编号，从~$1$ 开始编号。
+%
+% \noindent
+% \DescribeMacro{\newluachunkname}
+% |newluachunkname{|\meta{chunkname}|}|\\
+% 为 Lua chunk 寄存器分配一个编号，从~$1$ 开始编号。
+% 还把寄存器名（不带反斜杠）录入 \verb|lua.name| 表，用于栈跟踪。
+%
+%
+% \noindent
+% \DescribeMacro{\catcodetable@initex}
+% \DescribeMacro{\catcodetable@string}
+% \DescribeMacro{\catcodetable@latex}
+% \DescribeMacro{\catcodetable@atletter}
+% 带有显而易见赋值的预定义类别码表。注意 |latex| 与 |atletter| 表把整个 Unicode 范围
+% 设为内核预定义的码。
+%
+%
+% \noindent
+% \DescribeMacro{\setattribute}
+% \DescribeMacro{\unsetattribute}
+% |\setattribute{|\meta{attribute}|}{|\meta{value}|}|\\
+% |\unsetattribute{|\meta{attribute}|}|\\
+% 以类似 |\setlength| 的方式设置和取消属性。注意属性在取消时取一个标记值，
+% 因此该操作与把值设为零不同。
+%
+%
+% \section{Plain \TeX\ 接口}
+%
+% \textsf{ltluatex} 接口可用 |\input{ltluatex}| 与 plain \TeX\ 一同使用。
+% 它输入 |ltluatex.tex|，后者输入 |etex.src|（若与 \LaTeX 一同用则为 |etex.sty|），
+% 若尚未输入；然后定义一些内部命令，使 \textsf{ltluatex} 接口得以定义。
+%
+%
+%
+% \textsf{luatexbase} 宏包接口也可像以前一样在 plain \TeX 中使用，即输入宏包 |\input luatexbase.sty|。
+% 新版 \textsf{luatexbase} 基于本 \textsf{ltluatex} 代码，但实现了一个兼容层，
+% 提供原宏包的接口。
+%
+%
+%
+% \section{Lua 功能}
+%
+% \begingroup
+%
+% \begingroup\lccode`~=`_
+% \lowercase{\endgroup\let~}_
+% \catcode`_=12
+%
+% \subsection{Lua 中的分配器}
+%
+% \DescribeMacro{new_attribute}
+% |luatexbase.new_attribute(|\meta{attribute}|)|\\
+% 返回 \meta{属性} 的分配编号，从~$1$ 开始编号。
+% 属性将以标记值 |-"7FFFFFFF|（`unset'）初始化。
+% 属性分配序列与 \TeX{} 代码共享，但本函数\emph{不}用 |\attributedef| 定义记号。
+% 属性名记录在 |attributes| 表中。
+% 提供了元表，使对在 \TeX 或 Lua 中声明的属性都能一致地使用表语法。
+%
+%
+%
+%
+% \noindent
+% \DescribeMacro{new_whatsit}
+% |luatexbase.new_whatsit(|\meta{whatsit}|)|\\
+% 返回自定义 \meta{whatsit} 的分配编号，从~$1$ 开始编号。
+%
+% \noindent
+% \DescribeMacro{new_bytecode}
+% |luatexbase.new_bytecode(|\meta{bytecode}|)|\\
+% 返回一个字节码寄存器的分配编号，从~$1$ 开始编号。
+% 可选的 \meta{名称} 参数仅用于日志。
+%
+% \noindent
+% \DescribeMacro{new_chunkname}
+% |luatexbase.new_chunkname(|\meta{chunkname}|)|\\
+% 返回一个 Lua chunk 名的分配编号，供 |\directlua| 与 |\latelua| 使用，从~$1$ 开始编号。
+% 返回该编号，同时把 \meta{名称} 参数加入该索引处的 |lua.name| 数组。
+%
+%
+%
+% \begin{sloppypar}
+% \noindent
+% \DescribeMacro{new_luafunction}
+% |luatexbase.new_luafunction(|\meta{functionname}|)|\\
+% 返回一个 lua 函数的分配编号，供 |\luafunction|、|\lateluafunction| 和 |\luadef| 使用，从~$1$ 开始编号。
+% 可选的 \meta{函数名} 参数仅用于日志。
+%
+%
+% \end{sloppypar}
+%
+% \begin{sloppypar}
+% \noindent
+% \DescribeMacro{new_luacommand}
+% |luatexbase.new_luacommand(|\meta{csname}, \meta{fn}, \meta{...}|)|\\
+% 组合 |new_luafunction| 与 |token.set_lua| 的便捷包装。
+% 为 \meta{csname} 分配一个新的 lua 函数槽（如同 |new_luafunction|），
+% 把 Lua 函数 \meta{fn} 存入其中，然后调用 |token.set_lua(|\meta{csname}, \meta{fnalloc}, \meta{...}|)| 把 \meta{csname} 绑到该槽。
+% 任何额外的 \meta{...} 参数原样传给 |token.set_lua|。
+%
+%
+%
+% \end{sloppypar}
+%
+% 这些函数都需要访问一个命名的 \TeX{} count 寄存器来管理其分配。
+% 标准名即上面为从 \TeX{} 访问而定义的那些，\emph{例如}~\string\e@alloc@attribute@count，
+% 但可在加载 |ltluatex.lua| 之前定义变量 \texttt{\meta{类型}\_count\_name} 来调整，例如
+%
+%
+% \begin{verbatim}
+% local attribute_count_name = "attributetracker"
+% require("ltluatex")
+% \end{verbatim}
+% 会用名为 |attributetracker| 的 \TeX{} |\count|（|\countdef| 记号）代替 \string\e@alloc@attribute@count。
+%
+%
+% \subsection{Lua 访问 \TeX{} 寄存器编号}
+%
+% \DescribeMacro{registernumber}
+% |luatexbase.registernumer(|\meta{name}|)|\\
+% 有时（尤其是 Lua 属性的情形）需要\emph{按编号}访问一个由 \TeX{} 分配的寄存器。
+% 本宏包提供一个函数，用 Lua\TeX{} 的内部表查找相关编号。
+% 例如 |\newattribute\myattrib| 之后，|\myattrib| 会被（比如说）定义为
+% |\myattrib=\attribute15|。|luatexbase.registernumer("myattrib")| 于是返回寄存器编号，
+% 本例中为 $15$。若作为参数传入的字符串不对应由 |\attributedef|、|\countdef| 或类似命令定义的记号，
+% 则返回 Lua 值 |false|。
+%
+%
+%
+%
+% 例如，考虑如下输入：
+%\begin{verbatim}
+% \newcommand\test[1]{%
+% \typeout{#1: \expandafter\meaning\csname#1\endcsname^^J
+% \space\space\space\space
+% \directlua{tex.write(luatexbase.registernumber("#1") or "bad input")}%
+% }}
+%
+% \test{undefinedrubbish}
+%
+% \test{space}
+%
+% \test{hbox}
+%
+% \test{@MM}
+%
+% \test{@tempdima}
+% \test{@tempdimb}
+%
+% \test{strutbox}
+%
+% \test{sixt@@n}
+%
+% \attrbutedef\myattr=12
+% \myattr=200
+% \test{myattr}
+%
+%\end{verbatim}
+%
+% 若用 Lua\LaTeX{} 处理该演示代码，则日志与终端输出中会产生以下内容。
+%
+%\begin{verbatim}
+% undefinedrubbish: \relax
+%      bad input
+% space: macro:->
+%      bad input
+% hbox: \hbox
+%      bad input
+% @MM: \mathchar"4E20
+%      20000
+% @tempdima: \dimen14
+%      14
+% @tempdimb: \dimen15
+%      15
+% strutbox: \char"B
+%      11
+% sixt@@n: \char"10
+%      16
+% myattr: \attribute12
+%      12
+%\end{verbatim}
+%
+% 注意，未定义命令或与寄存器无关的命令不会产生错误，只返回 |false|，
+% 因而此处打印 |bad input|。
+% 另注意，|\newbox| 定义的命令也能工作并返回盒子寄存器编号，
+% 尽管保存该编号的实际命令是 |\chardef| 定义的记号（没有 |\boxdef|）。
+%
+%
+%
+% \subsection{模块工具}
+%
+% \DescribeMacro{provides_module}
+% |luatexbase.provides_module(|\meta{info}|)|\\
+% 模块用本函数标识自身；|info| 应是一个含模块信息的表。
+% 必填字段 |name| 必须含模块名。
+% 建议以通常的 \LaTeX{} 格式 |yyyy/mm/dd| 提供字段 |date|。
+% 可选字段 |version|（字符串）与 |description| 若有也可提供。
+% 这些信息会记录到日志。其他字段忽略。
+% 若 |version| 以数字开头，日志中会在开头加一个 \texttt{v}。
+%
+%
+%
+% \noindent
+% \DescribeMacro{module_info}
+% \DescribeMacro{module_warning}
+% \DescribeMacro{module_error}
+% |luatexbase.module_info(|\meta{module}, \meta{text}|)|\\
+% |luatexbase.module_warning(|\meta{module}, \meta{text}|)|\\
+% |luatexbase.module_error(|\meta{module}, \meta{text}|)|\\
+% 这些函数在输出格式上类似 \LaTeX{} 的 |\PackageError|、|\PackageWarning| 与 |\PackageInfo|。
+% 不做自动断行，你仍可像往常一样用 |\n| 来断行，
+% 每行输出前会加上宏包名。
+%
+%
+% 注意 |luatexbase.module_error| 用 |error()| 抛出真正的 Lua 错误，
+% 目前这会转储调用栈。虽然这不太好看，但至少为追踪错误提供了有用信息。
+%
+%
+%
+% \subsection{回调管理}
+%
+% \noindent
+% \DescribeMacro{add_to_callback}
+% |luatexbase.add_to_callback(|^^A
+% \meta{callback}, \meta{function}, \meta{description}|)|
+% 把 \meta{函数} 连同其文本 \meta{描述} 注册到 \meta{回调}。
+% 函数按加载顺序插入回调。
+%
+%
+% \noindent
+% \DescribeMacro{remove_from_callback}
+% |luatexbase.remove_from_callback(|\meta{callback}, \meta{description}|)|
+% 从 \meta{回调} 中移除具有 \meta{描述} 的回调函数。
+% 被移除的函数及其描述作为本函数的结果返回。
+%
+%
+% \noindent
+% \DescribeMacro{in_callback}
+% |luatexbase.in_callback(|\meta{callback}, \meta{description}|)|
+% 检查 \meta{描述} 是否匹配加到 \meta{回调} 列表中的某个函数，返回布尔值。
+%
+%
+% \noindent
+% \DescribeMacro{disable_callback}
+% |luatexbase.disable_callback(|\meta{callback}|)|
+% 按 Lua\TeX{} 手册中关于底层 \texttt{callback.register} 内建的说明，把 \meta{回调} 设为 \texttt{false}。
+% 只有当回调没有注册任何函数时，才会被设为 false（从而被完全跳过）。
+%
+%
+%
+% \noindent
+% \DescribeMacro{callback_descriptions}
+% 返回注册到指定回调的各函数描述列表。
+% 若未注册任何函数则返回 |{}|。
+%
+% \noindent
+% \DescribeMacro{create_callback}
+% |luatexbase.create_callback(|\meta{name},\meta{type},\meta{default}|)|
+% 定义一个用户自定义回调。最后一个参数是默认函数或 |false|。
+%
+%
+% \noindent
+% \DescribeMacro{call_callback}
+% |luatexbase.call_callback(|\meta{name},\ldots|)|
+% 用所给参数调用一个用户自定义回调。
+%
+% \noindent
+% \DescribeMacro{declare_callback_rule}
+% |luatexbase.declare_callback_rule(|\meta{name}, \meta{first}, \meta{relation}, \meta{second}|)|
+% 为回调 \meta{名称} 在两个回调函数之间添加排序约束。
+%
+% 所加约束的种类取决于 \meta{关系}：
+% \begin{description}
+%   \item[before] 描述为 \meta{first} 的回调函数将在描述为 \meta{second} 的函数之前执行。
+%
+%   \item[after] 描述为 \meta{first} 的回调函数将在描述为 \meta{second} 的函数之后执行。
+%
+%   \item[incompatible-warning] 当描述为 \meta{first} 与 \meta{second} 的两个回调函数都已注册时，
+% 在执行该回调时打印一条警告。
+%
+%   \item[incompatible-error] 当描述为 \meta{first} 与 \meta{second} 的两个回调函数都已注册时，
+% 在执行该回调时报错。
+%
+%   \item[unrelated] 先前在 \meta{first} 与 \meta{second} 之间声明的任何回调规则都被禁用。
+%
+% \end{description}
+% 每次以特定回调 \meta{名称} 和描述 \meta{first}、\meta{second} 调用 \texttt{declare_callback_rule}，
+% 都会覆盖先前以同一回调和描述所做的所有调用。
+%
+%
+% 调用本函数时，回调函数不必已经注册。
+% 只有那些两个回调描述在回调被调用时都已注册的约束才会生效。
+%
+%
+% \endgroup
+%
+% \MaybeStop{}
+%
+% \section{实现}
+%
+%    \begin{macrocode}
+%<*2ekernel|tex|latexrelease>
+%<2ekernel|latexrelease>\ifx\directlua\@undefined\else
+%    \end{macrocode}
+%
+%
+% \changes{v1.0j}{2015/12/02}{移除非局部迭代变量（PHG）}
+% \changes{v1.0j}{2015/12/02}{修正若干笔误（PHG）}
+% \changes{v1.0j}{2015/12/02}{移除 error() 调用后不可达的代码（PHG）}
+% \subsection{最低 Lua\TeX{} 版本}
+%
+% Lua\TeX{} 随时间变化很大。内核不提供对古老版本的支持：
+% 因此试图用很旧的二进制构建格式时，会在日志中给出一些信息并停止加载。
+% 这里选的下限与 |require()| 的树查找行为有关：
+% 从版本~0.60 起，Lua\TeX{} 会在 |texmf| 树中正确找到 Lua 文件而无需“帮助”。
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2015/10/01}
+%<latexrelease>                 {\newluafunction}{LuaTeX}%
+\ifnum\luatexversion<60 %
+  \wlog{***************************************************}
+  \wlog{* LuaTeX version too old for ltluatex support *}
+  \wlog{***************************************************}
+  \expandafter\endinput
+\fi
+%    \end{macrocode}
+%
+% \changes{v1.1n}{2020/06/10}{即使对 \LaTeX\ 也定义 \cs{@gobble}/\cs{@firstofone}，以允许提前加载。}
+% 来自 |ltdefns.dtx| 的两个简单 \LaTeX\ 宏必须在此定义，
+% 因为执行 ltluatex.dtx 时尚未加载 ltdefns.dtx。
+%    \begin{macrocode}
+\long\def\@gobble#1{}
+\long\def\@firstofone#1{#1}
+%    \end{macrocode}
+%
+% \subsection{旧版 \LaTeX{}/Plain \TeX\ 设置}
+%
+%    \begin{macrocode}
+%<*tex>
+%    \end{macrocode}
+%
+% 旧版 \LaTeX{} 格式没有那些“原生”名的原语：把它处理一下。
+% 若它们已存在，这样仍然安全。
+%    \begin{macrocode}
+\directlua{tex.enableprimitives("",tex.extraprimitives("luatex"))}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ifx\e@alloc\@undefined
+%    \end{macrocode}
+%
+% 在 2014 年之前的 \LaTeX{} 或 plain \TeX{} 中，加载 |etex.{sty,src}|。
+%    \begin{macrocode}
+  \ifx\documentclass\@undefined
+    \ifx\loccount\@undefined
+      \input{etex.src}%
+    \fi
+    \catcode`\@=11 %
+    \outer\expandafter\def\csname newfam\endcsname
+                          {\alloc@8\fam\chardef\et@xmaxfam}
+  \else
+    \RequirePackage{etex}
+    \expandafter\def\csname newfam\endcsname
+                    {\alloc@8\fam\chardef\et@xmaxfam}
+    \expandafter\let\expandafter\new@mathgroup\csname newfam\endcsname
+  \fi
+%    \end{macrocode}
+%
+% \subsubsection{对 \texttt{etex.src}/\texttt{etex.sty} 的修补}
+%
+% 这些改动可以、而且或许应该直接做到 |etex.src| 的更新里——
+% 它已有一些 Lua\TeX 专属代码，但没有为 Lua\TeX 定义正确范围。
+%
+%
+% 2015-07-13 luatex 中范围更大。
+%    \begin{macrocode}
+\edef \et@xmaxregs {\ifx\directlua\@undefined 32768\else 65536\fi}
+%    \end{macrocode}
+% luatex/xetex 还允许更多 math fam。
+%    \begin{macrocode}
+\edef \et@xmaxfam {\ifx\Umathcode\@undefined\sixt@@n\else\@cclvi\fi}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\count 270=\et@xmaxregs % locally allocates \count registers
+\count 271=\et@xmaxregs % ditto for \dimen registers
+\count 272=\et@xmaxregs % ditto for \skip registers
+\count 273=\et@xmaxregs % ditto for \muskip registers
+\count 274=\et@xmaxregs % ditto for \box registers
+\count 275=\et@xmaxregs % ditto for \toks registers
+\count 276=\et@xmaxregs % ditto for \marks classes
+%    \end{macrocode}
+%
+% 以及 256 或 16 个 fam。（因 plain/\LaTeX\ 在 \textsf{ltluatex} 中的差异，上面已做。）
+%
+%    \begin{macrocode}
+% \outer\def\newfam{\alloc@8\fam\chardef\et@xmaxfam}
+%    \end{macrocode}
+%
+% 对 \texttt{etex.src} 的建议改动到此结束。
+%
+% \subsubsection{luatex 专属设置}
+%
+% 参照 |luatex.sty| 切换为全局，以给 inserts 留出空间；
+% 这对 luatex 并非真有必要，但与现有用法可能最兼容。
+%
+%    \begin{macrocode}
+\expandafter\let\csname newcount\expandafter\expandafter\endcsname
+                \csname globcount\endcsname
+\expandafter\let\csname newdimen\expandafter\expandafter\endcsname
+                \csname globdimen\endcsname
+\expandafter\let\csname newskip\expandafter\expandafter\endcsname
+                \csname globskip\endcsname
+\expandafter\let\csname newbox\expandafter\expandafter\endcsname
+                \csname globbox\endcsname
+%    \end{macrocode}
+%
+% 像 \LaTeX{} 那样定义 |\e@alloc|（|etex.src| 中现有的宏难以扩展到更多寄存器类型，
+% 因为它们假定特定的 26x 和 27x count 范围）。
+% 为兼容，现有寄存器分配不改动。
+%
+%
+%    \begin{macrocode}
+\chardef\e@alloc@top=65535
+\let\e@alloc@chardef\chardef
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\e@alloc#1#2#3#4#5#6{%
+  \global\advance#3\@ne
+  \e@ch@ck{#3}{#4}{#5}#1%
+  \allocationnumber#3\relax
+  \global#2#6\allocationnumber
+  \wlog{\string#6=\string#1\the\allocationnumber}}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\gdef\e@ch@ck#1#2#3#4{%
+  \ifnum#1<#2\else
+    \ifnum#1=#2\relax
+      #1\@cclvi
+      \ifx\count#4\advance#1 10 \fi
+    \fi
+    \ifnum#1<#3\relax
+    \else
+      \errmessage{No room for a new \string#4}%
+    \fi
+  \fi}%
+%    \end{macrocode}
+%
+% 调整分配，使之不与 |etex.src| 冲突。
+%
+%    \begin{macrocode}
+\expandafter\csname newcount\endcsname\e@alloc@attribute@count
+\expandafter\csname newcount\endcsname\e@alloc@ccodetable@count
+\expandafter\csname newcount\endcsname\e@alloc@luafunction@count
+\expandafter\csname newcount\endcsname\e@alloc@whatsit@count
+\expandafter\csname newcount\endcsname\e@alloc@bytecode@count
+\expandafter\csname newcount\endcsname\e@alloc@luachunk@count
+%    \end{macrocode}
+%
+% plain \TeX\ / 旧 \LaTeX 的条件设置到此结束。
+%    \begin{macrocode}
+\fi
+%</tex>
+%    \end{macrocode}
+%
+% \subsection{属性}
+%
+% \begin{macro}{\newattribute}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+% \changes{v1.1q}{2020/08/02}{把重置为 $0$ 移入条件内}
+%   与 Lua\TeX{} 寄存器的通常情形一样，我们从~$1$ 开始。
+% 值得注意的是，有些代码假定 |\attribute0| 从不使用，因此这里这一点很重要。
+%
+%    \begin{macrocode}
+\ifx\e@alloc@attribute@count\@undefined
+  \countdef\e@alloc@attribute@count=258
+  \e@alloc@attribute@count=\z@
+\fi
+\def\newattribute#1{%
+  \e@alloc\attribute\attributedef
+    \e@alloc@attribute@count\m@ne\e@alloc@top#1%
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\setattribute}
+% \begin{macro}{\unsetattribute}
+%   便捷工具。
+%    \begin{macrocode}
+\def\setattribute#1#2{#1=\numexpr#2\relax}
+\def\unsetattribute#1{#1=-"7FFFFFFF\relax}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{类别码表}
+%
+% \begin{macro}{\newcatcodetable}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+%   类别码表的分配上限是 Lua\TeX{} 其他东西所用上限的一半。
+% 分配末尾需要一个初始化步骤。表~$0$ 已被占用（它是当前使用的全局表），
+% 因此分配从~$1$ 开始。
+%
+%    \begin{macrocode}
+\ifx\e@alloc@ccodetable@count\@undefined
+  \countdef\e@alloc@ccodetable@count=259
+  \e@alloc@ccodetable@count=\z@
+\fi
+\def\newcatcodetable#1{%
+  \e@alloc\catcodetable\chardef
+    \e@alloc@ccodetable@count\m@ne{"8000}#1%
+  \initcatcodetable\allocationnumber
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \changes{v1.0l}{2015/12/18}{从源加载 Unicode 数据}
+% \begin{macro}{\catcodetable@initex}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+% \begin{macro}{\catcodetable@string}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+% \begin{macro}{\catcodetable@latex}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+% \begin{macro}{\catcodetable@atletter}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+%   保存一小组标准表。这里用从 |load-unicode-data| 简化来的解析器读取 Unicode 数据：
+% 只需检测字母的性质。
+%
+%    \begin{macrocode}
+\newcatcodetable\catcodetable@initex
+\newcatcodetable\catcodetable@string
+\begingroup
+  \def\setrangecatcode#1#2#3{%
+    \ifnum#1>#2 %
+      \expandafter\@gobble
+    \else
+      \expandafter\@firstofone
+    \fi
+      {%
+        \catcode#1=#3 %
+        \expandafter\setrangecatcode\expandafter
+          {\number\numexpr#1 + 1\relax}{#2}{#3}
+      }%
+  }
+  \@firstofone{%
+    \catcodetable\catcodetable@initex
+      \catcode0=12 %
+      \catcode13=12 %
+      \catcode37=12 %
+      \setrangecatcode{65}{90}{12}%
+      \setrangecatcode{97}{122}{12}%
+      \catcode92=12 %
+      \catcode127=12 %
+      \savecatcodetable\catcodetable@string
+    \endgroup
+  }%
+\newcatcodetable\catcodetable@latex
+\newcatcodetable\catcodetable@atletter
+\begingroup
+  \def\parseunicodedataI#1;#2;#3;#4\relax{%
+    \parseunicodedataII#1;#3;#2 First>\relax
+  }%
+  \def\parseunicodedataII#1;#2;#3 First>#4\relax{%
+    \ifx\relax#4\relax
+      \expandafter\parseunicodedataIII
+    \else
+      \expandafter\parseunicodedataIV
+    \fi
+      {#1}#2\relax%
+  }%
+  \def\parseunicodedataIII#1#2#3\relax{%
+    \ifnum 0%
+      \if L#21\fi
+      \if M#21\fi
+      >0 %
+      \catcode"#1=11 %
+    \fi
+  }%
+  \def\parseunicodedataIV#1#2#3\relax{%
+    \read\unicoderead to \unicodedataline
+    \if L#2%
+      \count0="#1 %
+      \expandafter\parseunicodedataV\unicodedataline\relax
+    \fi
+  }%
+  \def\parseunicodedataV#1;#2\relax{%
+    \loop
+      \unless\ifnum\count0>"#1 %
+        \catcode\count0=11 %
+        \advance\count0 by 1 %
+    \repeat
+  }%
+  \def\storedpar{\par}%
+  \chardef\unicoderead=\numexpr\count16 + 1\relax
+  \openin\unicoderead=UnicodeData.txt %
+  \loop\unless\ifeof\unicoderead %
+    \read\unicoderead to \unicodedataline
+    \unless\ifx\unicodedataline\storedpar
+      \expandafter\parseunicodedataI\unicodedataline\relax
+    \fi
+  \repeat
+  \closein\unicoderead
+  \@firstofone{%
+    \catcode64=12 %
+    \savecatcodetable\catcodetable@latex
+    \catcode64=11 %
+    \savecatcodetable\catcodetable@atletter
+   }
+\endgroup
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{命名 Lua 函数}
+%
+% \begin{macro}{\newluafunction}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+% \changes{v1.1q}{2020/08/02}{把重置为 $0$ 移入条件内}
+% 分配 Lua\TeX{} 函数的情形大致相同，只是这里它们只是数字，
+% 因此像盒子一样分配。Lua 从~$1$ 开始索引，因此同样跳过槽~$0$。
+%
+%    \begin{macrocode}
+\ifx\e@alloc@luafunction@count\@undefined
+  \countdef\e@alloc@luafunction@count=260
+  \e@alloc@luafunction@count=\z@
+\fi
+\def\newluafunction{%
+  \e@alloc\luafunction\e@alloc@chardef
+    \e@alloc@luafunction@count\m@ne\e@alloc@top
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\newluacmd, \newprotectedluacmd}
+% \changes{v1.1x}{2021/12/27}{添加宏}
+%   此外还提供两个变体，使所传控制序列直接调用该函数。
+%
+%    \begin{macrocode}
+\def\newluacmd{%
+  \e@alloc\luafunction\luadef
+    \e@alloc@luafunction@count\m@ne\e@alloc@top
+}
+\def\newprotectedluacmd{%
+  \e@alloc\luafunction{\protected\luadef}
+    \e@alloc@luafunction@count\m@ne\e@alloc@top
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{自定义 whatsit}
+%
+% \begin{macro}{\newwhatsit}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+% \changes{v1.1q}{2020/08/02}{把重置为 $0$ 移入条件内}
+%   这些只能从 Lua 设置，但为一致起见也可在此定义。
+%
+%    \begin{macrocode}
+\ifx\e@alloc@whatsit@count\@undefined
+  \countdef\e@alloc@whatsit@count=261
+  \e@alloc@whatsit@count=\z@
+\fi
+\def\newwhatsit#1{%
+  \e@alloc\whatsit\e@alloc@chardef
+    \e@alloc@whatsit@count\m@ne\e@alloc@top#1%
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Lua 字节码寄存器}
+%
+% \begin{macro}{\newluabytecode}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+% \changes{v1.1q}{2020/08/02}{把重置为 $0$ 移入条件内}
+%   这些只能从 Lua 设置，但为一致起见也可在此定义。
+%
+%    \begin{macrocode}
+\ifx\e@alloc@bytecode@count\@undefined
+  \countdef\e@alloc@bytecode@count=262
+  \e@alloc@bytecode@count=\z@
+\fi
+\def\newluabytecode#1{%
+  \e@alloc\luabytecode\e@alloc@chardef
+    \e@alloc@bytecode@count\m@ne\e@alloc@top#1%
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Lua chunk 寄存器}
+
+% \begin{macro}{\newluachunkname}
+% \changes{v1.0a}{2015/09/24}{添加宏}
+% \changes{v1.1q}{2020/08/02}{把重置为 $0$ 移入条件内}
+% \changes{v1.2f}{2025/12/23}{用 \cs{csstring} 而非 \cs{string}}
+% 同字节码寄存器，但此外我们还需把一个字符串加入 \verb|lua.name| 表，用于栈跟踪。
+% 我们用传给分配器的命令名，不带反斜杠。
+%
+%    \begin{macrocode}
+\ifx\e@alloc@luachunk@count\@undefined
+  \countdef\e@alloc@luachunk@count=263
+  \e@alloc@luachunk@count=\z@
+\fi
+\def\newluachunkname#1{%
+  \e@alloc\luachunk\e@alloc@chardef
+    \e@alloc@luachunk@count\m@ne\e@alloc@top#1%
+    \directlua{lua.name[\the\allocationnumber]="\csstring#1"}%
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Lua 加载器}
+% \changes{v1.1r}{2020/08/10}{在构建格式时加载 ltluatex Lua 模块}
+%
+% 加载到格式中的 Lua 代码常常必须在每次作业开始时重新加载，
+% 因此我们定义一个辅助命令，使我们能避免重复代码：
+%
+%
+%    \begin{macrocode}
+\def\now@and@everyjob#1{%
+  \everyjob\expandafter{\the\everyjob
+    #1%
+  }%
+  #1%
+}
+%    \end{macrocode}
+%
+% 在每次作业开始时加载 Lua 代码。
+% 为在 Lua 侧把 \TeX{} 转换成数字，我们需要一些已知寄存器：
+% 为方便起见我们用一组系统名，这意味着在 Lua 加载器外加一个分组。
+%
+%    \begin{macrocode}
+%<2ekernel>\now@and@everyjob{%
+  \begingroup
+    \attributedef\attributezero=0 %
+    \chardef     \charzero     =0 %
+%    \end{macrocode}
+% 注意：旧版 luatex 上为访问哈希表需要改名。
+%    \begin{macrocode}
+    \countdef    \CountZero    =0 %
+    \dimendef    \dimenzero    =0 %
+    \mathchardef \mathcharzero =0 %
+    \muskipdef   \muskipzero   =0 %
+    \skipdef     \skipzero     =0 %
+    \toksdef     \tokszero     =0 %
+    \directlua{require("ltluatex")}
+  \endgroup
+%<2ekernel>}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+% \changes{v1.0b}{2015/10/02}{修正 \TeX{} 代码的回退}
+% \changes{v1.0c}{2015/10/02}{允许回退 Lua 代码}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}
+%<latexrelease>                 {\newluafunction}{LuaTeX}%
+%<latexrelease>\let\e@alloc@attribute@count\@undefined
+%<latexrelease>\let\newattribute\@undefined
+%<latexrelease>\let\setattribute\@undefined
+%<latexrelease>\let\unsetattribute\@undefined
+%<latexrelease>\let\e@alloc@ccodetable@count\@undefined
+%<latexrelease>\let\newcatcodetable\@undefined
+%<latexrelease>\let\catcodetable@initex\@undefined
+%<latexrelease>\let\catcodetable@string\@undefined
+%<latexrelease>\let\catcodetable@latex\@undefined
+%<latexrelease>\let\catcodetable@atletter\@undefined
+%<latexrelease>\let\e@alloc@luafunction@count\@undefined
+%<latexrelease>\let\newluafunction\@undefined
+%<latexrelease>\let\e@alloc@luafunction@count\@undefined
+%<latexrelease>\let\newwhatsit\@undefined
+%<latexrelease>\let\e@alloc@whatsit@count\@undefined
+%<latexrelease>\let\newluabytecode\@undefined
+%<latexrelease>\let\e@alloc@bytecode@count\@undefined
+%<latexrelease>\let\newluachunkname\@undefined
+%<latexrelease>\let\e@alloc@luachunk@count\@undefined
+%<latexrelease>\directlua{luatexbase.uninstall()}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+% 在 \verb|\everyjob| 中，若 luaotfload 可用，则加载它并切换到 TU。
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2017/01/01}%
+%<latexrelease>                 {\fontencoding}{TU in everyjob}%
+%<latexrelease>\fontencoding{TU}\let\encodingdefault\f@encoding
+%<latexrelease>\ifx\directlua\@undefined\else
+%<2ekernel>\everyjob\expandafter{%
+%<2ekernel>  \the\everyjob
+%<*2ekernel,latexrelease>
+  \directlua{%
+  if xpcall(function ()%
+             require('luaotfload-main')%
+            end,texio.write_nl) then %
+  local _void = luaotfload.main ()%
+  else %
+  texio.write_nl('Error in luaotfload: reverting to OT1')%
+  tex.print('\string\\def\string\\encodingdefault{OT1}')%
+  end %
+  }%
+  \let\f@encoding\encodingdefault
+  \expandafter\let\csname ver@luaotfload.sty\endcsname\fmtversion
+%</2ekernel,latexrelease>
+%<latexrelease>\fi
+%<2ekernel>  }
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\fontencoding}{TU in everyjob}%
+%<latexrelease>\fontencoding{OT1}\let\encodingdefault\f@encoding
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<2ekernel|latexrelease>\fi
+%</2ekernel|tex|latexrelease>
+%    \end{macrocode}
+%
+% \subsection{Lua 模块预备}
+%
+% \begingroup
+%
+%  \begingroup\lccode`~=`_
+%  \lowercase{\endgroup\let~}_
+%  \catcode`_=12
+%
+%    \begin{macrocode}
+%<*lua>
+%    \end{macrocode}
+%
+% 为这里添加的所有 Lua 功能，先对 Lua 模块做一些设置。
+%
+%
+% \begin{macro}{luatexbase}
+% \changes{v1.0a}{2015/09/24}{添加表}
+%   为返回的函数建立表。它用于暴露所有公共函数。
+%
+%    \begin{macrocode}
+luatexbase       = luatexbase or { }
+local luatexbase = luatexbase
+%    \end{macrocode}
+% \end{macro}
+%
+% 一些 Lua 最佳实践：尽可能使用函数的局部版本。
+% \changes{v1.1u}{2021/08/11}{定义缺失的局部函数}
+% \changes{v1.2b}{2023/01/19}{移除未用的局部变量 tex_setattribute}
+%    \begin{macrocode}
+local string_gsub      = string.gsub
+local tex_count        = tex.count
+local tex_setcount     = tex.setcount
+local texio_write_nl   = texio.write_nl
+local flush_list       = node.flush_list
+local token_set_lua    = token.set_lua
+%    \end{macrocode}
+% \changes{v1.0i}{2015/11/29}{在模块错误定义中使用前，先将其声明为局部（PHG）}
+%    \begin{macrocode}
+local luatexbase_warning
+local luatexbase_error
+%    \end{macrocode}
+%
+% \subsection{Lua 模块工具}
+%
+% \subsubsection{模块跟踪}
+%
+% \begin{macro}{modules}
+% \changes{v1.0a}{2015/09/24}{修改函数}
+%   为跟踪模块使用情况，提供一个结构来存储信息并返回它。
+%
+%    \begin{macrocode}
+local modules = modules or { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{provides_module}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \changes{v1.0f}{2015/10/03}{使用 luatexbase\_log}
+% \changes{v1.2d}{2024/06/04}{必要时在版本字符串前加 \texttt{v}（gh/1364）}
+% \changes{v1.2e}{2024/08/16}{支持缺失版本字符串（gh/1443）}
+% 写入日志的局部函数。
+%    \begin{macrocode}
+local function luatexbase_log(text)
+  texio_write_nl("log", text)
+end
+%    \end{macrocode}
+%
+%   仿照 |\ProvidesPackage|，我们存储大致相同的信息，但结构稍多一点。
+%
+%    \begin{macrocode}
+local function provides_module(info)
+  if not (info and info.name) then
+    luatexbase_error("Missing module name for provides_module")
+  end
+  local function spaced(text)
+    return text and (" " .. text) or ""
+  end
+  luatexbase_log(
+    "Lua module: " .. info.name
+      .. spaced(info.date)
+      .. spaced(info.version and string_gsub(info.version or "","^(%d)","v%1"))
+      .. spaced(info.description)
+  )
+  modules[info.name] = info
+end
+luatexbase.provides_module = provides_module
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsubsection{模块消息}
+%
+% 需要给出各种警告与错误。警告我们可得到与 \TeX{} 完全相同的格式；
+% 错误则需做些改动。这里先以 \LaTeX{} 格式给出错误文本，
+% 然后从 Lua 强制报错以停止运行。
+% 消息文本用 |\n| 断行，它代替 |\MessageBreak|。
+%
+%
+% 先是一个格式化辅助：它测量消息引导词的长度，使我们总能得到正确缩进。
+%
+% \changes{v1.0j}{2015/12/02}{修正 first\_head 的声明/使用（PHG）}
+%    \begin{macrocode}
+local function msg_format(mod, msg_type, text)
+  local leader = ""
+  local cont
+  local first_head
+  if mod == "LaTeX" then
+    cont = string_gsub(leader, ".", " ")
+    first_head = leader .. "LaTeX: "
+  else
+    first_head = leader .. "Module "  .. msg_type
+    cont = "(" .. mod .. ")"
+      .. string_gsub(first_head, ".", " ")
+    first_head =  leader .. "Module "  .. mod .. " " .. msg_type  .. ":"
+  end
+  if msg_type == "Error" then
+    first_head = "\n" .. first_head
+  end
+  if string.sub(text,-1) ~= "\n" then
+    text = text .. " "
+  end
+  return first_head .. " "
+    .. string_gsub(
+         text
+	 .. "on input line "
+         .. tex.inputlineno, "\n", "\n" .. cont .. " "
+      )
+   .. "\n"
+end
+%    \end{macrocode}
+%
+% \begin{macro}{module_info}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \begin{macro}{module_warning}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \begin{macro}{module_error}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+%   写消息。
+%    \begin{macrocode}
+local function module_info(mod, text)
+  texio_write_nl("log", msg_format(mod, "Info", text))
+end
+luatexbase.module_info = module_info
+local function module_warning(mod, text)
+  texio_write_nl("term and log",msg_format(mod, "Warning", text))
+end
+luatexbase.module_warning = module_warning
+local function module_error(mod, text)
+  error(msg_format(mod, "Error", text))
+end
+luatexbase.module_error = module_error
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% 为本文件其余代码准备的专用版本。
+%    \begin{macrocode}
+function luatexbase_warning(text)
+  module_warning("luatexbase", text)
+end
+function luatexbase_error(text)
+  module_error("luatexbase", text)
+end
+%    \end{macrocode}
+%
+%
+% \subsection{从 Lua 访问寄存器编号}
+%
+% \changes{v1.0g}{2015/11/14}{跟踪 \texttt{(new)token.create} 的 Lua\TeX{} 改动}
+%
+% 把 \TeX{} 层的数据收集到一个 Lua 表中：从版本~0.80 起，Lua\TeX{} 使这件事变得容易。
+%
+% \changes{v1.0j}{2015/12/02}{调整 hashtokens，存储 tex.hashtokens() 的结果而非函数（PHG）}
+%    \begin{macrocode}
+local luaregisterbasetable = { }
+local registermap = {
+  attributezero = "assign_attr"    ,
+  charzero      = "char_given"     ,
+  CountZero     = "assign_int"     ,
+  dimenzero     = "assign_dimen"   ,
+  mathcharzero  = "math_given"     ,
+  muskipzero    = "assign_mu_skip" ,
+  skipzero      = "assign_skip"    ,
+  tokszero      = "assign_toks"    ,
+}
+local createtoken
+if tex.luatexversion > 81 then
+  createtoken = token.create
+elseif tex.luatexversion > 79 then
+  createtoken = newtoken.create
+end
+local hashtokens    = tex.hashtokens()
+local luatexversion = tex.luatexversion
+for i,j in pairs (registermap) do
+  if luatexversion < 80 then
+    luaregisterbasetable[hashtokens[i][1]] =
+      hashtokens[i][2]
+  else
+    luaregisterbasetable[j] = createtoken(i).mode
+  end
+end
+%    \end{macrocode}
+%
+% \begin{macro}{registernumber}
+%   求出正确返回值有两种方式。对较旧的 Lua\TeX{} 版本，必须从 |hashtokens| 中提取。
+% 另一方面，较新的 Lua\TeX{} 有 |newtoken|，而虽然 |.mode| 目前未文档化，
+% Hans Hagen 指出了这种方法，因此我们应当没问题。
+%
+%
+%    \begin{macrocode}
+local registernumber
+if luatexversion < 80 then
+  function registernumber(name)
+    local nt = hashtokens[name]
+    if(nt and luaregisterbasetable[nt[1]]) then
+      return nt[2] - luaregisterbasetable[nt[1]]
+    else
+      return false
+    end
+  end
+else
+  function registernumber(name)
+    local nt = createtoken(name)
+    if(luaregisterbasetable[nt.cmdname]) then
+      return nt.mode - luaregisterbasetable[nt.cmdname]
+    else
+      return false
+    end
+  end
+end
+luatexbase.registernumber = registernumber
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Attribute allocation}
+%
+% \begin{macro}{new_attribute}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \changes{v1.1c}{2017/02/18}{把跟踪所用 count 参数化}
+%   由于属性用于 Lua 操作，能从这一端赋值是有用的。
+%
+% \InternalDetectionOff
+%    \begin{macrocode}
+local attributes=setmetatable(
+{},
+{
+__index = function(t,key)
+return registernumber(key) or nil
+end}
+)
+luatexbase.attributes = attributes
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+local attribute_count_name =
+                     attribute_count_name or "e@alloc@attribute@count"
+local function new_attribute(name)
+  tex_setcount("global", attribute_count_name,
+                          tex_count[attribute_count_name] + 1)
+  if tex_count[attribute_count_name] > 65534 then
+    luatexbase_error("No room for a new \\attribute")
+  end
+  attributes[name]= tex_count[attribute_count_name]
+  luatexbase_log("Lua-only attribute " .. name .. " = " ..
+                 tex_count[attribute_count_name])
+  return tex_count[attribute_count_name]
+end
+luatexbase.new_attribute = new_attribute
+%    \end{macrocode}
+% \InternalDetectionOn
+% \end{macro}
+%
+% \subsection{Custom whatsit allocation}
+%
+% \begin{macro}{new_whatsit}
+% \changes{v1.1c}{2017/02/18}{把跟踪所用 count 参数化}
+% 与 Lua 中属性分配大致相同。
+%    \begin{macrocode}
+local whatsit_count_name = whatsit_count_name or "e@alloc@whatsit@count"
+local function new_whatsit(name)
+  tex_setcount("global", whatsit_count_name,
+                         tex_count[whatsit_count_name] + 1)
+  if tex_count[whatsit_count_name] > 65534 then
+    luatexbase_error("No room for a new custom whatsit")
+  end
+  luatexbase_log("Custom whatsit " .. (name or "") .. " = " ..
+                 tex_count[whatsit_count_name])
+  return tex_count[whatsit_count_name]
+end
+luatexbase.new_whatsit = new_whatsit
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Bytecode register allocation}
+%
+% \begin{macro}{new_bytecode}
+% \changes{v1.1c}{2017/02/18}{把跟踪所用 count 参数化}
+% 与 Lua 中属性分配大致相同。
+% 若给出可选的 \meta{名称} 参数，则用于日志。
+%    \begin{macrocode}
+local bytecode_count_name =
+                         bytecode_count_name or "e@alloc@bytecode@count"
+local function new_bytecode(name)
+  tex_setcount("global", bytecode_count_name,
+                         tex_count[bytecode_count_name] + 1)
+  if tex_count[bytecode_count_name] > 65534 then
+    luatexbase_error("No room for a new bytecode register")
+  end
+  luatexbase_log("Lua bytecode " .. (name or "") .. " = " ..
+                 tex_count[bytecode_count_name])
+  return tex_count[bytecode_count_name]
+end
+luatexbase.new_bytecode = new_bytecode
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Lua chunk name allocation}
+%
+% \begin{macro}{new_chunkname}
+% \changes{v1.1c}{2017/02/18}{把跟踪所用 count 参数化}
+% 同字节码寄存器，但还要把名称存入 |lua.name| 表。
+%
+%    \begin{macrocode}
+local chunkname_count_name =
+                        chunkname_count_name or "e@alloc@luachunk@count"
+local function new_chunkname(name)
+  tex_setcount("global", chunkname_count_name,
+                         tex_count[chunkname_count_name] + 1)
+  local chunkname_count = tex_count[chunkname_count_name]
+  chunkname_count = chunkname_count + 1
+  if chunkname_count > 65534 then
+    luatexbase_error("No room for a new chunkname")
+  end
+  lua.name[chunkname_count]=name
+  luatexbase_log("Lua chunkname " .. (name or "") .. " = " ..
+                 chunkname_count .. "\n")
+  return chunkname_count
+end
+luatexbase.new_chunkname = new_chunkname
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Lua function allocation}
+%
+% \begin{macro}{new_luafunction}
+% \changes{v1.1i}{2018/10/21}{添加函数}
+% \changes{v1.2c}{2023/07/02}{确保不覆盖已有表项 gh/1100}
+% 与 Lua 中属性分配大致相同。
+% 若给出可选的 \meta{名称} 参数，则用于日志。
+%    \begin{macrocode}
+local luafunction_count_name =
+                         luafunction_count_name or "e@alloc@luafunction@count"
+local function new_luafunction(name)
+  tex_setcount("global", luafunction_count_name,
+                         math.max(
+                           #(lua.get_functions_table()),
+                           tex_count[luafunction_count_name])
+                          + 1)
+  lua.get_functions_table()[tex_count[luafunction_count_name]] = false
+  if tex_count[luafunction_count_name] > 65534 then
+    luatexbase_error("No room for a new luafunction register")
+  end
+  luatexbase_log("Lua function " .. (name or "") .. " = " ..
+                 tex_count[luafunction_count_name])
+  return tex_count[luafunction_count_name]
+end
+luatexbase.new_luafunction = new_luafunction
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{new_luacommand}
+% \changes{v1.2g}{2026-09-16}{添加函数}
+% |new_luafunction| 与 |token.set_lua| 的便捷包装：
+% 它分配 lua 函数槽、把 \meta{fn} 存入其中，并一步把 \meta{csname} 绑到它。
+%
+%    \begin{macrocode}
+local function new_luacommand(csname, fn, ...)
+  local fntable = lua.get_functions_table()
+  local fnalloc = new_luafunction(csname)
+  fntable[fnalloc] = fn
+  token_set_lua(csname, fnalloc, ...)
+end
+luatexbase.new_luacommand = new_luacommand
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Lua 回调管理}
+%
+% Lua\TeX\ 的原生回调机制每个函数只允许一个回调。
+% 这极其受限，因此需要一个机制来向相应钩子添加和移除回调。
+%
+%
+% \subsubsection{日常维护}
+%
+% 主表：键是回调名，值是相关的函数列表。
+% 更确切地说，列表中的项是表，以 |func| 保存实际函数，以 |description| 保存标识描述。
+% 只有含非空函数列表的回调才在此表中有项。
+%
+%
+%
+% 实际上有两个表：|realcallbacklist| 直接含如上所述的项，而 |callbacklist| 只直接含已排序的项。
+% 其他项也可通过 |callbacklist| 查询，这会触发重新排序。
+%
+%
+%
+% 此外 |callbackrules| 描述排序约束：它含二元表，其中是受约束回调实现的描述。
+% 它还可含一个 |type| 项，指示规则种类。缺省值表示普通排序约束。
+%
+%
+%
+% \changes{v1.2a}{2022/10/03}{添加回调排序规则}
+%    \begin{macrocode}
+local realcallbacklist = {}
+local callbackrules = {}
+local callbacklist = setmetatable({}, {
+  __index = function(t, name)
+    local list = realcallbacklist[name]
+    local rules = callbackrules[name]
+    if list and rules then
+      local meta = {}
+      for i, entry in ipairs(list) do
+        local t = {value = entry, count = 0, pos = i}
+        meta[entry.description], list[i] = t, t
+      end
+      local count = #list
+      local pos = count
+      for i, rule in ipairs(rules) do
+        local rule = rules[i]
+        local pre, post = meta[rule[1]], meta[rule[2]]
+        if pre and post then
+          if rule.type then
+            if not rule.hidden then
+              assert(rule.type == 'incompatible-warning' and luatexbase_warning
+                or rule.type == 'incompatible-error' and luatexbase_error)(
+                  "Incompatible functions \"" .. rule[1] .. "\" and \"" .. rule[2]
+                  .. "\" specified for callback \"" .. name .. "\".")
+              rule.hidden = true
+            end
+          else
+            local post_count = post.count
+            post.count = post_count+1
+            if post_count == 0 then
+              local post_pos = post.pos
+              if post_pos ~= pos then
+                local new_post_pos = list[pos]
+                new_post_pos.pos = post_pos
+                list[post_pos] = new_post_pos
+              end
+              list[pos] = nil
+              pos = pos - 1
+            end
+            pre[#pre+1] = post
+          end
+        end
+      end
+      for i=1, count do -- The actual sort begins
+        local current = list[i]
+        if current then
+          meta[current.value.description] = nil
+          for j, cur in ipairs(current) do
+            local count = cur.count
+            if count == 1 then
+              pos = pos + 1
+              list[pos] = cur
+            else
+              cur.count = count - 1
+            end
+          end
+          list[i] = current.value
+        else
+          -- Cycle occurred. TODO: Show cycle for debugging
+          -- list[i] = ...
+          local remaining = {}
+          for name, entry in next, meta do
+            local value = entry.value
+            list[#list + 1] = entry.value
+            remaining[#remaining + 1] = name
+          end
+          table.sort(remaining)
+          local first_name = remaining[1]
+          for j, name in ipairs(remaining) do
+            local entry = meta[name]
+            list[i + j - 1] = entry.value
+            for _, post_entry in ipairs(entry) do
+              local post_name = post_entry.value.description
+              if not remaining[post_name] then
+                remaining[post_name] = name
+              end
+            end
+          end
+          local cycle = {first_name}
+          local index = 1
+          local last_name = first_name
+          repeat
+            cycle[last_name] = index
+            last_name = remaining[last_name]
+            index = index + 1
+            cycle[index] = last_name
+          until cycle[last_name]
+          local length = index - cycle[last_name] + 1
+          table.move(cycle, cycle[last_name], index, 1)
+          for i=2, length//2 do
+            cycle[i], cycle[length + 1 - i] = cycle[length + 1 - i], cycle[i]
+          end
+          error('Cycle occurred at ' .. table.concat(cycle, ' -> ', 1, length))
+        end
+      end
+    end
+    realcallbacklist[name] = list
+    t[name] = list
+    return list
+  end
+})
+%    \end{macrocode}
+%
+% 回调类型的数字代码，以及名到值的关联（表键是字符串，值是数字）。
+%
+%    \begin{macrocode}
+local list, data, exclusive, simple, reverselist = 1, 2, 3, 4, 5
+local types   = {
+  list        = list,
+  data        = data,
+  exclusive   = exclusive,
+  simple      = simple,
+  reverselist = reverselist,
+}
+%    \end{macrocode}
+%
+% 现在按 Lua\TeX{} 手册~1.01 版列出所有预定义回调及其当前类型。
+% 当前可用回调的完整列表可用如下方式取得（在 plain Lua\TeX{} 中）。
+%（一些未文档化的回调被略去，因为它们将被移除。）
+%  \begin{verbatim}
+%    \directlua{
+%      for i,_ in pairs(callback.list()) do
+%        texio.write_nl("- " .. i)
+%      end
+%    }
+%    \bye
+%  \end{verbatim}
+%
+%
+%    \begin{macrocode}
+local callbacktypes = callbacktypes or {
+%    \end{macrocode}
+%   第 8.2 节：文件查找回调。
+% \changes{v1.1g}{2018/05/02}{移除 find\_sfd\_file}
+%    \begin{macrocode}
+  find_read_file     = exclusive,
+  find_write_file    = exclusive,
+  find_font_file     = data,
+  find_output_file   = data,
+  find_format_file   = data,
+  find_vf_file       = data,
+  find_map_file      = data,
+  find_enc_file      = data,
+  find_pk_file       = data,
+  find_data_file     = data,
+  find_opentype_file = data,
+  find_truetype_file = data,
+  find_type1_file    = data,
+  find_image_file    = data,
+%    \end{macrocode}
+% \changes{v1.1g}{2018/05/02}{移除 read\_sfd\_file}
+%    \begin{macrocode}
+  open_read_file     = exclusive,
+  read_font_file     = exclusive,
+  read_vf_file       = exclusive,
+  read_map_file      = exclusive,
+  read_enc_file      = exclusive,
+  read_pk_file       = exclusive,
+  read_data_file     = exclusive,
+  read_truetype_file = exclusive,
+  read_type1_file    = exclusive,
+  read_opentype_file = exclusive,
+%    \end{macrocode}
+% \changes{v1.0m}{2016/02/11}{添加 read\_cidmap\_file}
+% luatex 目前未使用，但为完整起见列入。
+% 字体处理器可能使用。
+%    \begin{macrocode}
+  find_cidmap_file   = data,
+  read_cidmap_file   = exclusive,
+%    \end{macrocode}
+% 第 8.3 节：数据处理回调。
+% \changes{v1.0m}{2016/02/11}{移除 token\_filter}
+%    \begin{macrocode}
+  process_input_buffer  = data,
+  process_output_buffer = data,
+  process_jobname       = data,
+%    \end{macrocode}
+% 第 8.4 节：节点表处理回调。
+% \changes{v1.0m}{2016/02/11}
+% {添加 process\_rule、[hv]pack\_quality、append\_to\_vlist\_filter}
+% \changes{v1.0n}{2016/03/13}{添加 insert\_local\_par}
+% \changes{v1.0n}{2016/03/13}{添加 contribute\_filter}
+% \changes{v1.1h}{2018/08/18}{append\_to\_vlist\_filter 为 \texttt{exclusive}}
+% \changes{v1.1j}{2019/06/18}{添加 new\_graf}
+% \changes{v1.1k}{2019/10/02}{linebreak\_filter 为 \texttt{exclusive}}
+% \changes{v1.1k}{2019/10/02}{process\_rule 为 \texttt{exclusive}}
+% \changes{v1.1k}{2019/10/02}{mlist\_to\_hlist 为 \texttt{exclusive}}
+% \changes{v1.1l}{2020/02/02}{post\_linebreak\_filter 为 \texttt{reverselist}}
+% \changes{v1.1p}{2020/08/01}{new\_graf 为 \texttt{exclusive}}
+% \changes{v1.1w}{2021/11/17}{hpack\_quality 为 \texttt{exclusive}}
+% \changes{v1.1w}{2021/11/17}{vpack\_quality 为 \texttt{exclusive}}
+%    \begin{macrocode}
+  contribute_filter      = simple,
+  buildpage_filter       = simple,
+  build_page_insert      = exclusive,
+  pre_linebreak_filter   = list,
+  linebreak_filter       = exclusive,
+  append_to_vlist_filter = exclusive,
+  post_linebreak_filter  = reverselist,
+  hpack_filter           = list,
+  vpack_filter           = list,
+  hpack_quality          = exclusive,
+  vpack_quality          = exclusive,
+  pre_output_filter      = list,
+  process_rule           = exclusive,
+  hyphenate              = simple,
+  ligaturing             = simple,
+  kerning                = simple,
+  insert_local_par       = simple,
+% mlist_to_hlist         = exclusive,
+  new_graf               = exclusive,
+%    \end{macrocode}
+% 第 8.5 节：信息报告回调。
+% \changes{v1.0m}{2016/02/11}{添加 show\_warning\_message}
+% \changes{v1.0p}{2016/11/17}{添加 call\_edit}
+% \changes{v1.1g}{2018/05/02}{添加 finish\_synctex\_callback}
+% \changes{v1.1j}{2019/06/18}{finish\_synctex\_callback 改名 finish\_synctex}
+% \changes{v1.1j}{2019/06/18}{添加 wrapup\_run}
+%    \begin{macrocode}
+  pre_dump             = simple,
+  start_run            = simple,
+  stop_run             = simple,
+  start_page_number    = simple,
+  stop_page_number     = simple,
+  show_error_hook      = simple,
+  show_warning_message = simple,
+  show_error_message   = simple,
+  show_lua_error_hook  = simple,
+  start_file           = simple,
+  stop_file            = simple,
+  call_edit            = simple,
+  finish_synctex       = simple,
+  wrapup_run           = simple,
+%    \end{macrocode}
+% 第 8.6 节：PDF 相关回调。
+% \changes{v1.1j}{2019/06/18}{添加 page\_objnum\_provider}
+% \changes{v1.1j}{2019/06/18}{添加 process\_pdf\_image\_content}
+% \changes{v1.1j}{2019/10/22}{page\_objnum\_provider 与 process\_pdf\_image\_content 归类为 data}
+% \changes{v1.1l}{2020/02/02}{添加 page\_order\_index}
+%    \begin{macrocode}
+  finish_pdffile            = data,
+  finish_pdfpage            = data,
+  page_objnum_provider      = data,
+  page_order_index          = data,
+  process_pdf_image_content = data,
+%    \end{macrocode}
+% 第 8.7 节：字体相关回调。
+% \changes{v1.1e}{2017/03/28}{添加 glyph\_stream\_provider}
+% \changes{v1.1g}{2018/05/02}{添加 glyph\_not\_found}
+% \changes{v1.1j}{2019/06/18}{添加 make\_extensible}
+% \changes{v1.1j}{2019/06/18}{添加 font\_descriptor\_objnum\_provider}
+% \changes{v1.1l}{2020/02/02}{添加 glyph\_info}
+% \changes{v1.1t}{2021/04/18}{添加 input\_level\_string}
+% \changes{v1.1v}{2021/10/15}{添加 provide\_charproc\_data}
+%    \begin{macrocode}
+  define_font                     = exclusive,
+  glyph_info                      = exclusive,
+  glyph_not_found                 = exclusive,
+  glyph_stream_provider           = exclusive,
+  make_extensible                 = exclusive,
+  font_descriptor_objnum_provider = exclusive,
+  input_level_string              = exclusive,
+  provide_charproc_data           = exclusive,
+%    \end{macrocode}
+% \changes{v1.0m}{2016/02/11}{移除 pdf\_stream\_filter\_callback}
+%    \begin{macrocode}
+}
+luatexbase.callbacktypes=callbacktypes
+%    \end{macrocode}
+%
+% \changes{v1.1y}{2022/08/13}{添加 shared\_callbacks}
+% 有时多个回调对应一个底层引擎级回调。
+% 那么只要这些回调中至少有一个在使用，就应注册引擎级回调。
+% 这通过一个共享表实现，该表计数涉及的回调中有多少当前在使用。
+% 当且仅当该计数不为 0 时注册引擎级回调。
+%
+%
+% 我们直接把 |mlist_to_hlist| 加入列表来演示这一点，但处理函数在实际定义时才加入。
+%
+%
+% 此列表中的所有回调都被视为用户自定义回调。
+%
+%    \begin{macrocode}
+local shared_callbacks = {
+  mlist_to_hlist = {
+    callback = "mlist_to_hlist",
+    count = 0,
+    handler = nil,
+  },
+}
+shared_callbacks.pre_mlist_to_hlist_filter = shared_callbacks.mlist_to_hlist
+shared_callbacks.post_mlist_to_hlist_filter = shared_callbacks.mlist_to_hlist
+%    \end{macrocode}
+%
+% \begin{macro}{callback.register}
+% \changes{v1.0a}{2015/09/24}{修改函数}
+%   保存用于注册回调的原函数，并阻止使用原函数。
+% 原函数保存在一个仍然可用的地方，以便其他更复杂的代码在需要时
+% 可覆盖内核所采取的方式。
+%
+%    \begin{macrocode}
+local callback_register = callback_register or callback.register
+function callback.register()
+  luatexbase_error("Attempt to use callback.register() directly\n")
+end
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsubsection{处理函数}
+%
+% 当第一个函数加入某回调的列表时，处理函数被注册到该回调。
+% 然后回调被调用时，处理函数负责运行列表中的所有函数。
+% 当最后一个函数从回调列表中移除时，处理函数被注销。
+%
+%
+%
+% 更确切地说，下面的函数用于为给定回调生成一个专用函数（闭包），它才是实际的处理函数。
+%
+%
+%
+% 各函数组合在一起的方式取决于回调的类型。
+% 目前有 4 种回调类型，取决于回调可持函数的调用约定：
+%
+% \begin{description}
+%   \item[simple] 用于不返回任何东西的函数：它们按顺序调用，都带相同参数；
+%
+%   \item[data] 用于接收一块任意类型（节点表头除外，也可能有其他参数）数据并返回它
+%（可能有改动）的函数：函数按顺序调用，每个都收到前一个函数的返回值（其他参数原样，若有）。
+% 返回值是最后一个函数的返回值；
+%
+%
+%   \item[list] 是 \emph{data} 的专用变体，用于过滤节点表的函数。
+% 这类函数以节点表头作为第一个参数，可返回改动后节点表的头，或布尔值 |true|、|false|。
+% 函数像 \emph{data} 那样链式调用，但有以下例外。
+% 若某函数返回 |false|，则立即返回 |false|，后面的函数\emph{不}调用。
+% 若某函数返回 |true|，则把同一个头传给下一个函数。
+% 若所有函数都返回 |true|，则返回原头；否则使用最后一个未返回 |true| 的函数的返回值。
+%
+%
+%
+%
+%
+%   \item[reverselist] 是 \emph{list} 的专用变体，按逆序执行函数。
+%
+%   \item[exclusive] 用于签名更复杂的函数；这类回调中的函数\emph{不}组合：
+% 若注册第二个回调则报错。
+%
+% \end{description}
+%
+% |data| 回调的处理函数。
+%    \begin{macrocode}
+local function data_handler(name)
+  return function(data, ...)
+    for _,i in ipairs(callbacklist[name]) do
+      data = i.func(data,...)
+    end
+    return data
+  end
+end
+%    \end{macrocode}
+% 无显式默认值时，用户自定义 |data| 回调的默认。
+%    \begin{macrocode}
+local function data_handler_default(value)
+  return value
+end
+%    \end{macrocode}
+% |exclusive| 回调的处理函数。我们可假定 |callbacklist[name]| 非空：
+% 否则该函数已不再注册到回调。
+%
+%    \begin{macrocode}
+local function exclusive_handler(name)
+  return function(...)
+    return callbacklist[name][1].func(...)
+  end
+end
+%    \end{macrocode}
+% |list| 回调的处理函数。
+% \changes{v1.0k}{2015/12/02}{解析 name 与 i.description（PHG）}
+% \changes{v1.1s}{2020/12/02}{修正 list 回调的返回值}
+% \changes{v1.1w}{2021/11/17}{对 list 回调绝不传递 \texttt{true} 返回值}
+%    \begin{macrocode}
+local function list_handler(name)
+  return function(head, ...)
+    local ret
+    for _,i in ipairs(callbacklist[name]) do
+      ret = i.func(head, ...)
+      if ret == false then
+        luatexbase_warning(
+          "Function `" .. i.description .. "' returned false\n"
+            .. "in callback `" .. name .."'"
+         )
+        return false
+      end
+      if ret ~= true then
+        head = ret
+      end
+    end
+    return head
+  end
+end
+%    \end{macrocode}
+% 无显式默认值时，用户自定义 |list| 与 |reverselist| 回调的默认。
+%    \begin{macrocode}
+local function list_handler_default(head)
+return head
+end
+%    \end{macrocode}
+% |reverselist| 回调的处理函数。
+% \changes{v1.1l}{2020/02/02}{添加 reverselist 回调类型}
+%    \begin{macrocode}
+local function reverselist_handler(name)
+  return function(head, ...)
+    local ret
+    local callbacks = callbacklist[name]
+    for i = #callbacks, 1, -1 do
+      local cb = callbacks[i]
+      ret = cb.func(head, ...)
+      if ret == false then
+        luatexbase_warning(
+          "Function `" .. cb.description .. "' returned false\n"
+            .. "in callback `" .. name .."'"
+         )
+        return false
+      end
+      if ret ~= true then
+        head = ret
+      end
+    end
+    return head
+  end
+end
+%    \end{macrocode}
+% |simple| 回调的处理函数。
+%    \begin{macrocode}
+local function simple_handler(name)
+  return function(...)
+    for _,i in ipairs(callbacklist[name]) do
+      i.func(...)
+    end
+  end
+end
+%    \end{macrocode}
+% 无显式默认值时，用户自定义 |simple| 回调的默认。
+%    \begin{macrocode}
+local function simple_handler_default()
+end
+%    \end{macrocode}
+%
+% 保留一个 handlers 表供索引访问，以及一个表存放对应的默认函数。
+%    \begin{macrocode}
+local handlers  = {
+  [data]        = data_handler,
+  [exclusive]   = exclusive_handler,
+  [list]        = list_handler,
+  [reverselist] = reverselist_handler,
+  [simple]      = simple_handler,
+}
+local defaults = {
+  [data]        = data_handler_default,
+  [exclusive]   = nil,
+  [list]        = list_handler_default,
+  [reverselist] = list_handler_default,
+  [simple]      = simple_handler_default,
+}
+%    \end{macrocode}
+%
+% \subsubsection{回调管理的公共函数}
+%
+% 定义用户回调或许应在宏包代码中进行，但这会影响 |add_to_callback|。
+% 若不需要默认函数，可声明为 |false|。
+% 首先我们需要一个用户回调列表。
+%
+%    \begin{macrocode}
+local user_callbacks_defaults = {}
+%    \end{macrocode}
+%
+% \begin{macro}{create_callback}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \changes{v1.0i}{2015/11/29}{在错误信息中检查 name 不为 nil（PHG）}
+% \changes{v1.0k}{2015/12/02}{给出更具体的错误信息（PHG）}
+% \changes{v1.1l}{2020/02/02}{为未提供默认处理函数的用户自定义回调提供适当兜底}
+%   分配器本身。
+%    \begin{macrocode}
+local function create_callback(name, ctype, default)
+  local ctype_id = types[ctype]
+  if not name  or name  == ""
+  or not ctype_id
+  then
+    luatexbase_error("Unable to create callback:\n" ..
+                     "valid callback name and type required")
+  end
+  if callbacktypes[name] then
+    luatexbase_error("Unable to create callback `" .. name ..
+                     "':\ncallback is already defined")
+  end
+  default = default or defaults[ctype_id]
+  if not default then
+    luatexbase_error("Unable to create callback `" .. name ..
+                     "':\ndefault is required for `" .. ctype ..
+                     "' callbacks")
+  elseif type (default) ~= "function" then
+    luatexbase_error("Unable to create callback `" .. name ..
+                     "':\ndefault is not a function")
+  end
+  user_callbacks_defaults[name] = default
+  callbacktypes[name] = ctype_id
+end
+luatexbase.create_callback = create_callback
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{call_callback}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \changes{v1.0i}{2015/11/29}{在错误信息中检查 name 不为 nil（PHG）}
+% \changes{v1.0k}{2015/12/02}{给出更具体的错误信息（PHG）}
+%  调用一个用户自定义回调。先检查参数。
+%    \begin{macrocode}
+local function call_callback(name,...)
+  if not name or name == "" then
+    luatexbase_error("Unable to create callback:\n" ..
+                     "valid callback name required")
+  end
+  if user_callbacks_defaults[name] == nil then
+    luatexbase_error("Unable to call callback `" .. name
+                     .. "':\nunknown or empty")
+   end
+  local l = callbacklist[name]
+  local f
+  if not l then
+    f = user_callbacks_defaults[name]
+  else
+    f = handlers[callbacktypes[name]](name)
+  end
+  return f(...)
+end
+luatexbase.call_callback=call_callback
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{add_to_callback}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+%   向回调添加一个函数。先检查参数。
+% \changes{v1.0k}{2015/12/02}{给出更具体的错误信息（PHG）}
+% \changes{v1.2a}{2022/10/03}{添加回调排序规则}
+%    \begin{macrocode}
+local function add_to_callback(name, func, description)
+  if not name or name == "" then
+    luatexbase_error("Unable to register callback:\n" ..
+                     "valid callback name required")
+  end
+  if not callbacktypes[name] or
+    type(func) ~= "function" or
+    not description or
+    description == "" then
+    luatexbase_error(
+      "Unable to register callback.\n\n"
+        .. "Correct usage:\n"
+        .. "add_to_callback(<callback>, <function>, <description>)"
+    )
+  end
+%    \end{macrocode}
+%   然后测试该回调是否已在使用。若否，初始化其列表并注册适当的处理函数。
+%
+%    \begin{macrocode}
+  local l = realcallbacklist[name]
+  if l == nil then
+    l = { }
+    realcallbacklist[name] = l
+%    \end{macrocode}
+% \changes{v1.1y}{2022/08/13}{为 shared\_callbacks 调整代码}
+% 处理共享引擎回调的计数。
+%    \begin{macrocode}
+    local shared = shared_callbacks[name]
+    if shared then
+      shared.count = shared.count + 1
+      if shared.count == 1 then
+        callback_register(shared.callback, shared.handler)
+      end
+%    \end{macrocode}
+% 若不是用户自定义回调，则使用原语回调寄存器。
+%    \begin{macrocode}
+    elseif user_callbacks_defaults[name] == nil then
+      callback_register(name, handlers[callbacktypes[name]](name))
+    end
+  end
+%    \end{macrocode}
+% \changes{v1.2a}{2022/10/03}{添加回调排序规则}
+%  实际注册该函数；若注册了多于一个 |exclusive| 函数则报错。
+%
+%    \begin{macrocode}
+  local f = {
+    func        = func,
+    description = description,
+  }
+  if callbacktypes[name] == exclusive then
+    if #l == 1 then
+      luatexbase_error(
+        "Cannot add second callback to exclusive function\n`" ..
+        name .. "'")
+    end
+  end
+  table.insert(l, f)
+  callbacklist[name] = nil
+%    \end{macrocode}
+%  让用户知情。
+%    \begin{macrocode}
+  luatexbase_log(
+    "Inserting `" .. description .. "' in `" .. name .. "'."
+  )
+end
+luatexbase.add_to_callback = add_to_callback
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{declare_callback_rule}
+%   \changes{v1.2a}{2022/10/03}{添加函数}
+%   在两个回调实现之间添加排序约束
+%    \begin{macrocode}
+local function declare_callback_rule(name, desc1, relation, desc2)
+  if not callbacktypes[name] or
+    not desc1 or not desc2 or
+    desc1 == "" or desc2 == "" then
+    luatexbase_error(
+      "Unable to create ordering constraint. "
+        .. "Correct usage:\n"
+        .. "declare_callback_rule(<callback>, <description_a>, <description_b>)"
+    )
+  end
+  if relation == 'before' then
+    relation = nil
+  elseif relation == 'after' then
+    desc2, desc1 = desc1, desc2
+    relation = nil
+  elseif relation == 'incompatible-warning' or relation == 'incompatible-error' then
+  elseif relation == 'unrelated' then
+  else
+    luatexbase_error(
+      "Unknown relation type in declare_callback_rule"
+    )
+  end
+  callbacklist[name] = nil
+  local rules = callbackrules[name]
+  if rules then
+    for i, rule in ipairs(rules) do
+      if rule[1] == desc1 and rule[2] == desc2 or rule[1] == desc2 and rule[2] == desc1 then
+        if relation == 'unrelated' then
+          table.remove(rules, i)
+        else
+          rule[1], rule[2], rule.type = desc1, desc2, relation
+        end
+        return
+      end
+    end
+    if relation ~= 'unrelated' then
+      rules[#rules + 1] = {desc1, desc2, type = relation}
+    end
+  elseif relation ~= 'unrelated' then
+    callbackrules[name] = {{desc1, desc2, type = relation}}
+  end
+end
+luatexbase.declare_callback_rule = declare_callback_rule
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{remove_from_callback}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \changes{v1.0k}{2015/12/02}{调整 cb 局部变量的初始化（PHG）}
+% \changes{v1.0k}{2015/12/02}{给出更具体的错误信息（PHG）}
+% \changes{v1.1m}{2020/03/07}{对用户自定义回调不调用 callback.register}
+% \changes{v1.1y}{2022/08/13}{为 shared\_callbacks 调整代码}
+% \changes{v1.2a}{2022/10/03}{添加回调排序规则}
+%   从回调移除一个函数。先检查参数。
+%    \begin{macrocode}
+local function remove_from_callback(name, description)
+  if not name or name == "" then
+    luatexbase_error("Unable to remove function from callback:\n" ..
+                     "valid callback name required")
+  end
+  if not callbacktypes[name] or
+    not description or
+    description == "" then
+    luatexbase_error(
+      "Unable to remove function from callback.\n\n"
+        .. "Correct usage:\n"
+        .. "remove_from_callback(<callback>, <description>)"
+    )
+  end
+  local l = realcallbacklist[name]
+  if not l then
+    luatexbase_error(
+      "No callback list for `" .. name .. "'\n")
+  end
+%    \end{macrocode}
+%  遍历回调的函数列表，直到找到匹配项。
+% 移除它并检查列表是否为空：若是，注销回调处理函数。
+%
+%    \begin{macrocode}
+  local index = false
+  for i,j in ipairs(l) do
+    if j.description == description then
+      index = i
+      break
+    end
+  end
+  if not index then
+    luatexbase_error(
+      "No callback `" .. description .. "' registered for `" ..
+      name .. "'\n")
+  end
+  local cb = l[index]
+  table.remove(l, index)
+  luatexbase_log(
+    "Removing  `" .. description .. "' from `" .. name .. "'."
+  )
+  if #l == 0 then
+    realcallbacklist[name] = nil
+    callbacklist[name] = nil
+    local shared = shared_callbacks[name]
+    if shared then
+      shared.count = shared.count - 1
+      if shared.count == 0 then
+        callback_register(shared.callback, nil)
+      end
+    elseif user_callbacks_defaults[name] == nil then
+      callback_register(name, nil)
+    end
+  end
+  return cb.func,cb.description
+end
+luatexbase.remove_from_callback = remove_from_callback
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{in_callback}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \changes{v1.0h}{2015/11/27}{防止未定义列表 latex/4445}
+%   在回调中查找某个函数描述。
+%    \begin{macrocode}
+local function in_callback(name, description)
+  if not name
+    or name == ""
+    or not realcallbacklist[name]
+    or not callbacktypes[name]
+    or not description then
+      return false
+  end
+  for _, i in pairs(realcallbacklist[name]) do
+    if i.description == description then
+      return true
+    end
+  end
+  return false
+end
+luatexbase.in_callback = in_callback
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{disable_callback}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+%   由于我们颠覆了引擎接口，需要提供一种访问本功能的方式。
+%
+%    \begin{macrocode}
+local function disable_callback(name)
+  if(realcallbacklist[name] == nil) then
+    callback_register(name, false)
+  else
+    luatexbase_error("Callback list for " .. name .. " not empty")
+  end
+end
+luatexbase.disable_callback = disable_callback
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{callback_descriptions}
+% \changes{v1.0a}{2015/09/24}{添加函数}
+% \changes{v1.0h}{2015/11/27}{匹配 in-callback 中的测试 latex/4445}
+%   列出为给定回调注册的各函数描述。
+% 必要时会对列表排序。
+%    \begin{macrocode}
+local function callback_descriptions (name)
+  local d = {}
+  if not name
+    or name == ""
+    or not realcallbacklist[name]
+    or not callbacktypes[name]
+    then
+    return d
+  else
+  for k, i in pairs(callbacklist[name]) do
+    d[k]= i.description
+    end
+  end
+  return d
+end
+luatexbase.callback_descriptions =callback_descriptions
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{uninstall}
+% \changes{v1.0e}{2015/10/02}{添加函数}
+%   与 \TeX{} 层不同，这里必须随其余代码同时提供一个回退机制。
+% 它不打算供 \textsf{latexrelease} 之外使用；因此这是\emph{有意}不为用户文档化的！
+%
+%
+%    \begin{macrocode}
+local function uninstall()
+  module_info(
+    "luatexbase",
+    "Uninstalling kernel luatexbase code"
+  )
+  callback.register = callback_register
+  luatexbase = nil
+end
+luatexbase.uninstall = uninstall
+%    \end{macrocode}
+% \end{macro}
+% \begin{macro}{mlist_to_hlist}
+% \changes{v1.1l}{2020/02/02}{添加 |pre/post_mlist_to_hlist|}
+% \changes{v1.1y}{2022/08/13}{对 pre/post/mlist_to_hlist 使用 shared\_callback 系统}
+% \changes{v1.2c}{2023/08/03}{修正 post_mlist_to_hlist_callback 的回调类型}
+%   为模拟这些回调，“真正的”|mlist_to_hlist| 被一个包装器替换，该包装器在前后调用各包装器。
+%
+%    \begin{macrocode}
+create_callback('pre_mlist_to_hlist_filter', 'list')
+create_callback('mlist_to_hlist', 'exclusive', node.mlist_to_hlist)
+create_callback('post_mlist_to_hlist_filter', 'reverselist')
+function shared_callbacks.mlist_to_hlist.handler(head, display_type, need_penalties)
+  local current = call_callback("pre_mlist_to_hlist_filter", head, display_type, need_penalties)
+  if current == false then
+    flush_list(head)
+    return nil
+  end
+  current = call_callback("mlist_to_hlist", current, display_type, need_penalties)
+  local post = call_callback("post_mlist_to_hlist_filter", current, display_type, need_penalties)
+  if post == false then
+    flush_list(current)
+    return nil
+  end
+  return post
+end
+%    \end{macrocode}
+% \end{macro}
+% \endgroup
+%
+%    \begin{macrocode}
+%</lua>
+%    \end{macrocode}
+%
+% 重置 |@| 的 catcode。
+%    \begin{macrocode}
+%<tex>\catcode`\@=\etatcatcode\relax
+%    \end{macrocode}
+%
+%
+% \Finale

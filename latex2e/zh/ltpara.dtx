@@ -1,0 +1,1354 @@
+% \iffalse meta-comment
+%
+%% File: ltpara.dtx
+%% Copyright (C) 2020-2026
+%% Frank Mittelbach, The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+%
+%%% From File: ltpara.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltpara.dtx}
+             [2026-03-12 v1.0o LaTeX Kernel (paragraph hooks)]
+% \iffalse
+%
+\documentclass{l3in2edoc}
+\GetFileInfo{ltpara.dtx}
+
+\EnableCrossrefs
+\CodelineIndex
+\begin{document}
+  \DocInput{ltpara.dtx}
+\end{document}
+%</driver>
+%
+% \fi
+%
+% \providecommand\hook[1]{\texttt{#1}}
+% \providecommand\env[1]{\texttt{#1}}
+%
+%
+%
+% \title{段落构建与钩子\thanks{本文件版本
+%    \fileversion，日期 \filedate，\copyright\ \LaTeX\
+%    Project。}}
+% \author{Frank Mittelbach}
+%
+% \maketitle
+%
+%
+% \begin{abstract}
+%    本代码定义四个专用内核钩子以支持段落标注（tagging），另定义四个
+%    公共钩子，偶尔也会有用。
+% 
+% \end{abstract}
+%
+% \tableofcontents
+%
+%
+% \section{引言}
+%
+%
+%    \TeX{} 引擎构建段落的方式有若干特殊之处：一方面相当灵活，
+%    另一方面却又有些难以控制或可靠地扩展。为更好理解下文代码，
+%    我们先简要介绍该机制；细节请参见
+%    \TeX{}book~\cite[chap.~14]{texbook}（要了解全部真相，
+%    你甚至可能需要研读程序代码本身）。
+% 
+% 
+%
+% \subsection{引擎所做的默认处理}
+%
+%    当 \TeX{} 当前处于垂直模式、遇到只能存在于水平模式中的东西时，
+%    它会自动开始构建段落。最常见的是一个字符，但也有许多命令只能在
+%    水平模式下使用。若遇到其中任何一个，\TeX{} 会立即回退
+%    （即该字符或命令稍后会被重新读取），向当前垂直列表添加一个
+%    \cs{parskip} 弹性胶（除非该列表为空），切换到
+%    水平模式，启动其特殊的``段落开始处理''，然后才重新读取
+%    导致模式切换的那个字符或命令。\footnote{这已不完全准确：
+%    命令 \cs{noindent} 也会开始段落，但通过抑制通常由它插入的
+%    段落缩进盒子来影响该特殊处理。}
+% 
+% 
+% 
+% 
+% 
+%
+%    这一``段落开始处理''首先在水平列表开头添加一个宽度为
+%    \cs{parindent}（表示段落缩进）的空盒子，除非该段落是用
+%    \cs{noindent} 开始的；那样就不添加这样的
+%    盒子\footnote{这与放置一个零尺寸盒子略有不同！}。
+%    然后读取并处理引擎特殊 token 寄存器 \cs{everypar} 中存储的所有 token。
+%    此后再读取并处理导致段落开始的那个东西。
+% 
+% 
+% 
+%
+%    因此开箱即用，\TeX{} 允许把一些特殊代码放入 \cs{everypar}，
+%    以在（或多或少的）段落开头获得控制权。例如，在 LaTeX{} 及许多
+%    宏包中，有时会使用如下特殊代码：
+% 
+%\begin{verbatim}
+%  \everypar{{\setbox\z@\lastbox}\everypar{} ...}
+%\end{verbatim}
+%    它先再次移除段落缩进盒子（那是 \TeX 已放置的），然后重置
+%    \cs{everypar}，使它在下一个段落开始时什么也不做，再做它想做的
+%    事，例如在列表的 \cs{item} 中，它会在段落正文之前排版标签。
+%    然而，这样的 \cs{everypar} token 寄存器只有一个；若不同宏包
+%    和/或内核都试图在这里添加各自的代码，协调即使并非不可能，
+%    也非常困难。
+% 
+% 
+%
+%    段落结束时的过程则有不同的机制与接口。当引擎原语 \cs{par} 被调用、
+%    而 \TeX{} 处于无约束水平模式（即正在构建段落）时，段落结束。
+%    在其他时候，该原语什么都不做，或根据 \TeX{} 所处模式产生错误，
+%    例如 \verb=\hbox{a\par b}= 中的 \cs{par} 被忽略，
+%    而 \verb=$a\par b$= 则会报错。
+% 
+% 
+%
+%    若该原语结束了段落，它会做一些特殊的``水平列表结束''处理，
+%    然后调用 \TeX{} 的段落构建器；它把水平列表拆成若干行，
+%    再把这些行作为盒子加入外层垂直列表，\TeX{} 回到垂直模式。
+% 
+% 
+%
+%    \cs{par} 命令可以显式给出，但也有 \TeX{} 自动生成它的情形。
+%    最常见的是 \TeX 遇到空行时，空行被自动改为 \cs{par} 命令并执行。
+%    另一种可能是 \TeX{} 遇到与水平处理不相容的命令，例如
+%    \cs{vskip}（请求添加垂直间距）。此时它静默回退，插入一个
+%    \cs{par}，希望借此脱离水平模式、使该垂直命令可被接受。
+% 
+% 
+% 
+% 
+% 
+
+%    这里要注意的重点是：\TeX{} 插入的确实是名为 \cs{par} 的命令，
+%    而该命令可被重新定义。因此它可能不再具有原本的``原语''含义，
+%    从而可能不结束水平列表、不调用段落构建器。这种做法提供了一定灵活性，
+%    但也让你很容易写出一个无限循环的 \TeX{} 文档，例如简单的一行
+%    文档：
+% 
+% 
+%\begin{verbatim}
+%   A \let\par\relax \vskip
+%\end{verbatim}
+%    会在 \texttt{A} 处开始一个水平列表，重新定义 \cs{par}，
+%    然后看到 \cs{vskip} 并插入 \cs{par} 以结束段落。但此时它只运行
+%    \cs{relax}，因此什么也不改变，\cs{vskip} 被再次读取，
+%    又发出一个 \cs{par}，如此 \ldots。简言之，一个仅 5 个 token 的
+%    plain \TeX{} 文档就能永远运行下去（因为不消耗内存，最终也就
+%    不会耗尽内存）。
+% 
+%
+%    除了修改 \cs{par} 之外，没有别的办法在段落结束时获得控制权，
+%    即不存在像 \cs{everypar} 那样被插入的 token 列表。因此改变默认
+%    行为的唯一办法是修改 \cs{par} 所执行的动作，这会带来前述类似问题：
+%    不同进程必须确保它们不覆盖彼此的修改，更糟的是，不能以为面前的
+%    \cs{par} 还是引擎原语——实际上它可能早已被其他代码改过。
+% 
+% 
+% 
+% 
+%
+%    让事情稍糟的是，有几处 \TeX{} 以不同方式处理这种情况
+%    （很可能是当年计算机慢得多时出于速度考虑）。若 \TeX{} 在构建完
+%    一个垂直盒子时发现自己处于无约束水平模式（用于 \cs{insert}、
+%    \cs{vadjust} 或执行输出例程代码），它结束水平列表的方式
+%    不是发出 \cs{par} 命令（那才与其他所有地方一致），而是直接执行
+%    \cs{par} 的原语含义，无视当时 \cs{par} 的实际定义。
+% 
+% 
+% 
+% 
+%
+%    因此，如果你精心定义了一个 \cs{par}，使其在段落结束时执行某些
+%    特殊动作，而你写了类似
+% 
+%\begin{verbatim}
+%   \vbox{Some paragraph ... text.}
+%\end{verbatim}
+%    的代码，就会发现该盒子中最后一个段落并未运行你的代码。
+%    \LaTeX{} 通过如下方式避免此问题：确保它的盒子（如 \cs{parbox}
+%       或 \env{minipage} 环境等）内部都在末尾显式添加一个 \cs{par}，
+%    从而运行此类代码，并且 \TeX{} 已处于垂直模式，无需内部启动
+%    段落构建器。但这当然只对 \LaTeX{} 内核直接控制的盒子有效；
+%    若某宏包使用底层 \cs{vbox} 而未加这一预防，\TeX{} 优化就会启动，
+%    特殊的 \cs{par} 代码便不会执行。
+% 
+% 
+% 
+%
+%    还有另一个令人痛苦的优化：若一个段落被数学陈列打断，例如
+%    \LaTeX{} 中的 \verb=\[...\]= 或 plain \TeX{} 中的
+%    \verb=$$...$$=，则 \TeX{} 之后会恢复水平模式，即开始构建
+%    一个新的水平列表，而在此处不插入缩进盒子或 \cs{everypar}。
+%    然而，若该列表随即以显式或隐式 \cs{par} 结束，\TeX{} 就会直接
+%    丢弃这个``空''段落，不做通常的``水平列表结束''处理；因此在引入
+%    任何扩展处理时，也必须把这一特殊情形考虑进去。
+% 
+% 
+% 
+% 
+%
+%
+%
+% \section{为 \LaTeX{} 实现的新机制}
+%
+%    为改善这一局面（并支持 PDF 文档的自动标注），我们现在在段落处理
+%    的开始与结束处分别提供公共钩子与私有钩子。公共钩子可被宏包使用
+%    （也可被用户在导言或文档中使用）；借助钩子机制，可以重新排序或安排
+%    来自不同宏包的代码，使它们安全共存。
+% 
+% 
+% 
+%
+%    要实现这一点，我们必须利用 \TeX{} 提供的基本功能：例如，我们在
+%    \cs{everypar} 内部安装特殊代码以在开头提供钩子，并重新定义
+%    \cs{par}，以便在适当时做一些特殊处理，从而在段落结束处安装钩子。
+% 
+% 
+%
+%    为使其生效，我们必须确保宏包对 \cs{everypar} 的使用不覆盖我们的代码。
+%    这通过一个技巧实现：我们基本上把真正的 \cs{everypar} 对宏包隐藏起来，
+%    转而向它们提供一个新的 token 寄存器（同名）。因此若它们安装自己的代码，
+%    就不会覆盖我们的代码。我们的代码再在处理过程的合适位置插入这个新的
+%    \cs{everypar}，使其看起来就像原语 \cs{everypar}。\footnote{理想情况下，
+%    宏包根本不应使用 \cs{everypar}，而应直接把代码写入内核现在提供的钩子。
+%    虽然这是长期目标、也是明显的改进（因为那样宏包就不必再担心代码被覆盖，
+%    也不必顾及 \cs{everypar} 中已存在的代码），但这不会一蹴而就。
+%    因此我们保留对这一旧式方法的支持。}
+% 
+% 
+% 
+% 
+% 
+% 
+%
+%    在段落结束处，若能使用类似技巧当然最好。然而，由于 \TeX{} 插入的是
+%    token \cs{par}（它没有固定含义），我们无法隐藏``真东西''并向宏包
+%    提供一个无法区分的替代品。
+% 
+% 
+%
+%    幸运的是，\LaTeX{} 早已为自身目的重新定义了 \cs{par}。因此没有多少
+%    宏包试图更改 \cs{par}，因为若不格外小心，那样做会惨败。但底线是：
+%    若你加载了一个更改 \cs{par} 的宏包，则在该重新定义生效期间，
+%    段落结束钩子很可能不执行。\footnote{与 \cs{everypar} 的情形类似，
+%    补救办法是这类宏包停止这样做，转而把它们的改动加入现在提供的
+%    段落钩子。}
+% 
+% 
+% 
+%
+%
+%
+% \subsection{所提供的钩子}
+%
+%
+%  \begin{variable}{para/before,
+%                   para/begin,
+%                   para/end,
+%                   para/after
+%                 }
+%    以下四个公共钩子为每个段落定义并执行：
+%    
+%    \begin{description}
+%
+%    \item[\hook{para/before}]
+%
+%      该钩子在内核钩子 \cs{@kernel@before@para@before}（下文讨论）之后、
+%      \TeX{} 向垂直列表贡献 \cs{parskip} 之后、水平模式下真正的段落处理
+%      开始之前，于垂直模式中立即执行。
+% 
+% 
+%
+%      该钩子不应产生任何排版材料，或只添加垂直材料。若它开始了一个段落，
+%      就会产生错误。原因是我们正处于段落开始处理的过程中，那样会导致
+%      无限递归。\footnote{可以允许它，但前提是新开始的段落不经过任何钩子；
+%      而且正确的间距会变成一场噩梦，因此目前这是被禁止的。}
+% 
+% 
+% 
+% 
+%
+%    \end{description}
+%  \end{variable}
+%
+%    \vspace{-\bigskipamount}
+%
+%    \begin{description}
+%
+%    \item[\hook{para/begin}]
+%
+%      该钩子在内核钩子 \cs{@kernel@before@para@begin}（下文讨论）之后、
+%      水平模式下、缩进盒子放置之前立即执行（若有缩进盒子，即段落不是用
+%      \cs{noindent} 开始的话）。
+% 
+% 
+%
+%      待排版的缩进盒子以 \cs{IndentBox} 的形式供该钩子使用；
+%      钩子执行后，它的自动放置可通过 \cs{OmitIndent} 阻止。
+%      更确切地说，\cs{OmitIndent} 会把该盒子清空。
+% 
+%
+%      钩子执行之后，缩进盒子会由等价于 \cs{box}\cs{IndentBox} 的东西
+%      直接排版，随后是 token 寄存器 \cs{everypar} 的当前内容（供内核
+%           或运行某些旧式代码的宏包使用）。
+% 
+% 
+%
+%      必须小心，不要向该钩子添加任何会启动自身段落的代码
+%      （例如在其中加入 \cs{parbox} 或 \cs{marginpar}），因为那会再次
+%           调用该钩子（那里会启动新段落），从而导致无限递归，直到耗尽
+%           可用内存。要避免它，必须确保该钩子不为内层段落执行
+%           （或至少不无限递归地执行）。
+% 
+% 
+% 
+%
+%
+%    \item[\hook{para/end}]
+%
+%      当 \TeX{} 准备返回垂直模式、并已移除水平列表上放置的最后一个
+%      水平弹性胶（但不移除任何 kern）之后，于段落结束处执行该钩子。
+%      代码仍在水平模式中执行，因此此时可以再添加一些水平材料，但
+%      不应改变模式（即使是暂时离开水平模式也会造成混乱——任何尝试都会
+%      产生错误信息！）。该钩子结束后，执行内核钩子
+%      \cs{@kernel@after@para@end}，然后 \TeX{} 返回垂直模式。
+% 
+% 
+% 
+% 
+%
+%      该钩子作为公共钩子提供，但由于必须留在水平模式中，放入钩子的
+%      内容需要谨慎。\footnote{也许我们应当对此加以防护，但实现起来
+%      相当棘手，因为模式改变可能跨组边界发生，因此需要专门为此维护一个
+%           私有栈。唉，这是值得斟酌的事情。}
+% 
+% 
+% 
+%
+%      该钩子以反向钩子（reversed hook）的形式实现。
+%
+%    \item[\hook{para/after}]
+%
+%      该钩子在 \TeX{} 返回垂直模式之后、从水平列表迁移出的任何材料
+%      （例如来自 \cs{vadjust} 的材料）处理完毕之后直接执行。
+% 
+%
+%      该钩子不应产生任何排版材料，或只添加垂直材料。不过，对这个钩子而言，
+%      开始一个新段落并非灾难，因此不予禁止。
+% 
+% 
+%
+%      该钩子以反向钩子的形式实现。
+%
+%      该钩子代码处理完毕后，作为段落处理的最后动作，执行内核钩子
+%      \cs{@kernel@after@para@after}。
+% 
+%
+%    \end{description}
+%
+%  \begin{variable}{\@kernel@before@para@before,
+%                   \@kernel@after@para@after,
+%                    \@kernel@before@para@begin,
+%                   \@kernel@after@para@end,
+%                  }
+%    如上所述，还有四个内核钩子，在处理的开始与结束处执行。
+%    
+%    \begin{description}
+%
+%    \item[\cs{@kernel@before@para@before}]
+%       供将来扩展使用，当前内核未使用。
+%
+%
+%    \item[\cs{@kernel@after@para@after}]
+%       供将来扩展使用，当前内核未使用。
+%
+%
+%    \item[\cs{@kernel@before@para@begin}]
+%
+%      由内核用于实现标注（tagging）。该钩子在段落最开始、\TeX{} 切换到
+%      水平模式之后、但在添加任何缩进盒子或运行任何 \cs{everypar} 之前执行。
+% 
+% 
+%
+%      它不应产生会改变位置的排版材料。注意，它绝不能离开水平模式，
+%      否则你将以死循环告终！我们本可以防护这一点，但由于这是一个
+%      不应触碰的内部内核钩子，故不作检查。
+% 
+% 
+%    \end{description}
+%  \end{variable}
+%
+%    \vspace{-\bigskipamount}
+%
+%    \begin{description}
+%
+%    \item[\cs{@kernel@after@para@end}]
+%
+%      由内核用于实现标注。它在公共钩子 \hook{para/end} 之后直接执行。
+%      此后会做一次快速检查，确认我们仍处于水平模式，即公共钩子没有误把
+%      水平模式提前结束（这是一个不完整的检查，仅测试模式；或许可以改进，
+%      但要以速度为代价）。
+% 
+% 
+%
+%    \end{description}
+%
+%
+% \subsection{改动与新增的命令}
+%
+% \begin{function}{\par,\endgraf,\para_end:}
+%    plain \TeX{} 中提供了一个显式结束段落的请求，名为 \cs{endgraf}，
+%    它只使用原语含义（无论 \cs{par} 当前定义是什么）。在 \LaTeX{} 中，
+%    \cs{endgraf}（带此行为）原本也是可用的。
+% 
+% 
+%
+%    在 \LaTeX{} 的新段落处理中，结束段落意味着比仅调用引擎段落构建器
+%    多做一些事：该过程还必须添加段落结束处的钩子代码。因此
+%    \cs{endgraf} 被改为提供这一附加功能
+%    （而 \cs{par} 仍以其当前含义为准）。
+% 
+% 
+%
+%    该功能的 \pkg{expl3} 名称为 \cs{para_end:}。
+% \end{function}
+%
+% \begin{quote}
+%    \textbf{注意：}\em 以下两个命令仍在讨论中，从现在到 2021 年春季
+%       发布之间，其语义（如文档所述）和/或名称可能略有变化！
+% 
+% 
+% \end{quote}
+%
+% \begin{function}{\OmitIndent,\para_omit_indent:}
+%    在 \hook{para/begin} 钩子内部，可以使用本命令抑制段落开头的
+%       缩进盒子。（技术上，钩子之外也可使用本命令，但不应依赖这一点。）
+%    盒子本身仍然可用。
+% 
+% 
+%
+%    该函数的 \pkg{expl3} 名称为 \cs{para_omit_indent:}。
+% \end{function}
+%
+% \begin{variable}{\IndentBox,\g_para_indent_box}
+%    保存段落缩进盒子的盒子寄存器，可在钩子内部检查（或修改）。
+%    即使使用了 \cs{OmitIndent} 命令，它仍然可用；在那种情况下，
+%    它只是不会被自动放置而已。
+% 
+%
+%    该盒子寄存器的 \pkg{expl3} 名称为 \cs{g_para_indent_box}。
+% \end{variable}
+%
+%
+% \begin{function}{\RawIndent,\para_raw_indent:,
+%                  \RawNoindent,\para_raw_noindent:,
+%                  \RawParEnd,\para_raw_end:}
+% \begin{syntax}
+%   \cs{RawIndent}   \textit{hmode material} \cs{RawParEnd}
+%   \cs{RawNoindent} \textit{hmode material} \cs{RawParEnd}
+% \end{syntax}
+%
+%    命令 \cs{RawIndent} 与 \cs{RawNoindent} 并非用于正常的段落构建
+%    （即结果是传统意义上的文本段落），而是用于特殊情形：使用 \TeX{} 的
+%    底层算法来达到特殊效果，但结果并不是一个``段落''。
+% 
+% 
+% 
+%
+%    它们之所以被称为``原始''（raw），是因为它们绕过 \LaTeX{} 的段落
+%    钩子机制，直接调用底层 \TeX{} 算法。也就是说，它们类似原语
+%    \cs{indent} 与 \cs{noindent}（即除 \cs{everypar} 外不执行任何钩子），
+%    只是只能在垂直模式下使用，在别处使用会产生错误。
+% 
+% 
+%
+%    为避免问题，由它们开始的段落总应由 \cs{RawParEnd}\footnote{给那些
+%    熟悉 \textit{\TeX book\/} 的人的技术说明：命令 \cs{RawParEnd}
+%    调用 \cs{par} 的原始 \TeX{} 引擎定义，当在无约束水平模式中遇到它时，
+%    （仅）触发 \TeX{} 的段落构建器；在其他处理模式中什么也不做。}
+%    来结束，而不应由 \cs{par}（或空行）结束，因为后者会执行钩子，
+%    而那些钩子在段落开头并无对应物。程序员有责任确保它们正确配对。
+%    这也意味着，不应在这些命令之间放入任意用户内容，若该内容可能含有
+%    散落的 \cs{par}。
+% 
+% 
+% 
+% 
+% 
+%
+%    这些函数的 \pkg{expl3} 名称为
+%    \cs{para_raw_indent:}、\cs{para_raw_noindent:} 与
+%    \cs{para_raw_end:}。
+% \end{function}
+%
+%
+%
+% \subsection{示例}
+%
+%    本节中的示例都不是为真实使用而设计的——它们过于简单——但它们应当
+%    能让人了解：若稍加用心，可以实现哪些可能。
+% 
+%
+% \subsubsection{测试该机制}
+%
+%    设想是：为遇到的每个段落输出一些信息：段落序号、罗马数字表示的
+%    层次号、该段落所处的环境，以及段落开始或结束所在的行号，例如
+%    类似
+% 
+% 
+%\begin{verbatim}
+%  PARA: 1-i start (document env. on input line 38)
+%  PARA: 1-i end   (document env. on input line 38)
+%  PARA: 2-i start (document env. on input line 40)
+%  PARA: 3-ii start (minipage env. on input line 40)
+%  PARA: 3-ii end   (minipage env. on input line 40)
+%  PARA: 2-i end   (document env. on input line 41)
+%\end{verbatim}
+%    如你所见，段落 2 在第 40 行开始、第 41 行结束；而在一个 minipage
+%    内部开始的段落 3 在第 40 行开始并结束。若把它跑在某个文档上，
+%    你会发现 \LaTeX{} 认为``是段落''的东西比你原本以为的要多。
+% 
+% 
+%
+%    上面这段输出来自如下钩子代码：
+%\begin{verbatim}
+%  \newcounter{paracnt}         % sequence counter
+%  \newcounter{paralevel}       % level counter
+%\end{verbatim}
+%
+%    为支持段落嵌套，我们需要维护一个序号栈。最容易的做法是使用
+%    \pkg{expl3} 函数，因此我们切换过去。这不是一个很通用的实现，
+%    刚够满足我们的需要，还掺了一点 \LaTeXe{}。弹出时，结果存入
+%    \cs{paracntvalue}；\cs{ERROR} 永远不应发生，因为它意味着我们
+%    试图从空栈弹出。
+% 
+% 
+%\begin{verbatim}
+%  \ExplSyntaxOn
+%  \seq_new:N \g_para_seq
+%  \cs_new:Npn \ParaPush
+%    {\seq_gpush:No  \g_para_seq {\the\value{paracnt}}}
+%  \cs_new:Npn \ParaPop  {\seq_gpop:NNF  \g_para_seq \paracntvalue \ERROR }
+%  \ExplSyntaxOff
+%\end{verbatim}
+%    在段落开始处，序号计数器与层次号都自增，并把当时的当前序号
+%       压入我们的栈。
+%\begin{verbatim}
+%  \makeatletter % because we use a few internal 2e commands
+%  \AddToHook{para/begin}{%
+%    \stepcounter{paracnt}\stepcounter{paralevel}%
+%    \ParaPush
+%\end{verbatim}
+%    为显示序号，我们用 \cs{typeout} 输出当前序号与层次号。
+%    命令 \cs{@currenvir} 给出当前环境，\cs{on@line} 产生一个空格
+%    与当前输入行号。
+% 
+%\begin{verbatim}
+%    \typeout{PARA: \arabic{paracnt}-\roman{paralevel} start
+%      (\@currenvir\space env.\on@line)}%
+%\end{verbatim}
+%    我们还把该序号作为一个不占水平空间的盒子中的微小红色数字排版出来。
+%    这有助于我们看清 \LaTeX{} 认为段落的开始与结束位于文档何处。
+% 
+% 
+%\begin{verbatim}
+%    \llap{\color{red}\tiny\arabic{paracnt}\ }%
+%  }
+%\end{verbatim}
+%
+%   在段落结束处，我们再次显示序号与层次号。层次计数器的值是正确的，
+%    但我们需要从栈上弹出以取回正确的序号值；弹出后，它便按我们先前
+%       的设置存于 \cs{paracntvalue} 中。
+% 
+% 
+%\begin{verbatim}
+%  \AddToHook{para/end}{%
+%    \ParaPop
+%    \typeout{PARA: \paracntvalue-\roman{paralevel} end \space\space
+%      (\@currenvir\space env.\on@line)}%
+%\end{verbatim}
+%    我们还再次用该值排版一个微小红色数字，这次向右伸出。\footnote{注意，
+%    这可能改变文档分页，因为以陈列（例如公式）结束的段落会多出一行——
+%       在那种情况下，我们的小数字即使不占任何空间也会产生影响，因为该
+%       段落不再是空的，因而不会被丢弃！}我们还把层次计数器递减，
+%    因为我们的层次已结束。
+% 
+% 
+%\begin{verbatim}
+%    \rlap{\color{red}\tiny\ \paracntvalue}%
+%    \addtocounter{paralevel}{-1}%
+%  }
+%  \makeatother
+%\end{verbatim}
+%
+%
+%
+% \subsubsection{标记每个 \env{itemize} 的第一段}
+%
+%    此代码相当简单。我们提供一段代码，在每个 \env{itemize} 开始时
+%       于钩子内只执行一次。我们显式地来回切换颜色，以免在段落周围
+%       引入分组。
+% 
+%\begin{verbatim}
+%  \AddToHook{env/itemize/begin}{%
+%    \AddToHookNext{para/begin}{\color{blue}}%
+%    \AddToHookNext{para/end}{\color{black}}%
+%  }
+%\end{verbatim}
+%    结果是每个 \env{itemize} 的第一段将以蓝色出现。
+% 
+%
+%
+%
+% \subsection{一些技术说明}
+%
+%    本代码努力对宏包代码保持透明，但任何改变当然都有破坏其他代码的可能。
+%    因此本节汇集若干情形：若底层代码正在处理那些现在行为略有不同的
+%    段落，它们可能很重要。这些说明来自我们观察到的问题，将来很可能
+%    还会增加。
+% 
+% 
+%
+% \subsubsection{段落之间的弹性胶项（用 \pkg{fancypar} 发现）}
+%
+%    过去，\LaTeX{} 在两个连续段落之间放置两个弹性胶项，例如
+%    
+%\begin{verbatim}
+%   text1 \par text2 \par
+%\end{verbatim}
+%   会显示类似
+%\begin{verbatim}
+% \glue(\parskip) 0.0 plus 1.0
+% \glue(\baselineskip) 5.16669
+%\end{verbatim}
+%   但现在又多了一个 \cs{parskip} 弹性胶（它总是 0pt）：
+%\begin{verbatim}
+% \glue(\parskip) 0.0 plus 1.0
+% \glue(\parskip) 0.0
+% \glue(\baselineskip) 5.16669
+%\end{verbatim}
+%    原因是：我们生成一个``假''段落以获得控制权并安全地添加早期钩子，
+%    但这会产生一个额外的弹性胶项。该项在垂直方向上不贡献任何东西，
+%    但若有人写出用 \cs{lastbox}、\cs{unskip} 与 \cs{unpenalty}
+%    拆解已构造列表的代码，就必须多移除一个弹性胶项，否则会失败。
+% 
+% 
+
+%
+% ^^A \subsubsection{}
+%
+%
+%
+% ^^A \subsubsection{}
+%
+%
+%
+%
+%
+%
+% \MaybeStop{\setlength\IndexMin{200pt}  \PrintIndex  }
+%
+%
+% \section{实现}
+%
+%    \begin{macrocode}
+%<@@=para>
+%    \end{macrocode}
+%
+% \changes{v1.0g}{2021/05/24}{用 \cs{msg_...} 替代 \cs{__kernel_msg...}}
+%
+%
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+\ExplSyntaxOn
+%<latexrelease>\NewModuleRelease{2021/06/01}{ltpara}
+%<latexrelease>                 {Paragraph~handling~and~hooks}
+%    \end{macrocode}
+%
+% \changes{v1.0o}{2026-03-12}{在 expl3 代码中由
+%   \texttt{x} 型展开改为 \texttt{e} 型展开}
+%
+% \subsection{为段落提供钩子}
+%
+%
+%  \begin{macro}{para/before,para/after,para/begin,para/end}
+%    公共钩子。它们作为成对的一组钩子实现。
+%    \begin{macrocode}
+\hook_new_pair:nn{para/before}{para/after}
+\hook_new_pair:nn{para/begin}{para/end}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\@kernel@before@para@before,
+%                \@kernel@after@para@after,
+%                \@kernel@before@para@begin,
+%                \@kernel@after@para@end}
+%    对应的内核钩子（用于标注与将来扩展）。
+%    \begin{macrocode}
+\let \@kernel@before@para@before \@empty
+\let \@kernel@before@para@begin  \@empty
+\let \@kernel@after@para@end     \@empty
+\let \@kernel@after@para@after   \@empty
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+%  \begin{macro}{\g_@@_standard_everypar_tl}
+%    每当 \TeX{} 开始一个段落，它先插入一个缩进盒子，然后执行
+%    存于 \cs{tex_everypar:D}（对 \LaTeX{} 即 \cs{everypar}）中的 token。
+%    我们在此稍作改动，以便把钩子加到正确位置。除此之外，该过程对
+%    此空间的任何旧式代码保持透明。
+% 
+% 
+%
+%    我们把 \cs{tex_everypar:D} 要使用的标准代码保存在一个单独的
+%       token 列表中，因为我们需要为错误恢复而来回切换；一直改动
+%    \cs{tex_everypar:D} 应该会稍快一点。
+% 
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2023/06/01}
+%<latexrelease>       {\g_@@_standard_everypar_tl}{minipage~ fix}
+\tl_new:N \g_@@_standard_everypar_tl
+%    \end{macrocode}
+%    现在给出它的定义：
+%    \begin{macrocode}
+\tl_gset:Nn \g_@@_standard_everypar_tl {
+%    \end{macrocode}
+%    首先我们移除缩进盒子并把它存入 \cs{g_para_indent_box}。
+%    若段落是由 \cs{noindent} 开始的而没有缩进盒子，则该盒子寄存器
+%    将为空。
+%    \begin{macrocode}
+  \box_gset_to_last:N \g_para_indent_box
+%    \end{macrocode}
+%
+%    这会使新开始的水平列表变空；因此若我们现在停止它并返回垂直模式，
+%    它就会被 \TeX{} 丢弃。我们这样做，但放在一个组内，以便任何
+%    \cs{parshape} 设置不会丢失，因为稍后还需要它们。
+% 
+%    \begin{macrocode}
+  \group_begin:
+    \tex_par:D
+  \group_end:
+%    \end{macrocode}
+%    然后我们把 \cs{tex_everypar:D} 改成产生错误，以便能检测并报告
+%    \hook{para/before} 钩子是否非法地离开了垂直模式。
+% 
+%    \begin{macrocode}
+  \tex_everypar:D { \msg_error:nnnn { hooks }{ para-mode }{before}{vertical} }
+  \@kernel@before@para@before
+  \hook_use:n {para/before}
+%    \end{macrocode}
+%    假设各钩子行为良好，现在该回到水平模式、真正开始段落了。
+%    我们已经把缩进盒子保存好，因此现在必须用空的 \cs{tex_everypar:D}
+%    与 \cs{tex_noindent:D} 重新开始段落。而且我们需要确保不再得到
+%    另一个 \cs{parskip}，或者说（既然无法阻止）它的尺寸为零。
+% 
+% 
+% 
+%    \begin{macrocode}
+  \group_begin:
+    \tex_everypar:D {}
+%    \end{macrocode}
+%    \LaTeX{} 的 minipage 长期以来有个问题：minipage 开头的不可见材料
+%    （例如 \cs{color} 设置）会导致在第一段前面加上 \cs{parskip}——
+%    而当垂直列表完全为空时，\TeX{} 并不会这样做。由于这发生在引擎
+%    很低的层级，几乎无法得知这个 \cs{parskip} 是否被加上，或者我们在
+%    当前点之前看到的一个空格是否合法。然而，有了新的段落处理，我们处境
+%    更好：虽然我们仍不知道是否存在这样的空格，但确实知道是否刚刚创建了
+%    一个空段落。因此，若现在把 \cs{parskip} 设为 \texttt{-}\cs{parskip}，
+%    二者若都存在就会相互抵消；而若第一个因垂直列表为空而被忽略，
+%    则第二个也会因列表仍为空而被忽略。当然，我们不想总是抵消，而只想在
+%    minipage 开始处抵消，这由 \texttt{@minipage} 开关来标志。
+% 
+% 
+% 
+% 
+% 
+% 
+% 
+% \changes{v1.0l}{2023/01/30}{在 minipage 顶部回退 \cs{parskip}（gh/989）}
+%    \begin{macrocode}
+    \skip_set:Nn \tex_parskip:D
+         { \if@minipage -\tex_parskip:D \else: \c_zero_skip \fi: }
+    \tex_noindent:D
+  \group_end:
+%    \end{macrocode}
+%    这把我们带回水平列表开头，但我们需要把 \cs{tex_everypar:D} 改回
+%    正常内容，以防后面还有嵌套段落。
+% 
+%    \begin{macrocode}
+  \tex_everypar:D{\g_@@_standard_everypar_tl}
+%    \end{macrocode}
+%
+%    随后执行内核钩子与公共钩子。内核钩子用于启用标注。
+%    
+%    \begin{macrocode}
+  \@kernel@before@para@begin
+  \hook_use:n {para/begin}
+%    \end{macrocode}
+%    若我们已不在水平模式，则上面的钩子行为不端。
+% \changes{v1.0m}{2023/11/16}{更正错误信息：钩子
+%          离开的是水平模式而非垂直模式（gh/1182）}
+%    \begin{macrocode}
+  \if_mode_horizontal: \else:
+    \msg_error:nnnn { hooks }{ para-mode }{begin}{horizontal} \fi:
+%    \end{macrocode}
+%    最后我们重新插入缩进盒子（除非被抑制），然后按旧式 \LaTeX\ 代码
+%    所期望的方式调用 \cs{everypar}。
+%
+%    不过，添加公共的 \cs{everypar} 有点棘手（见下），因此我们稍后、
+%    间接地添加它。
+%    \begin{macrocode}
+  \@@_handle_indent:
+% \the \everypar           % <--- done differently below
+}
+%    \end{macrocode}
+% \changes{v1.0n}{2024/06/23}
+%         {把 \cs{everypar} 的 token 追加到 \cs{g__para_standard_everypar_tl}，
+%          回滚 2023/06/01（gh/1386）}
+%    \begin{macrocode}
+%<latexrelease>\cs_set:Npn \@@_tmp:w #1#2#3#4#5 { }
+%<latexrelease>\tl_gput_right:Nx \g_@@_standard_everypar_tl {
+%<latexrelease>  \exp_not:N \the
+%<latexrelease>  \exp_not:N \toks
+%<latexrelease>  \exp_after:wN \@@_tmp:w \token_to_meaning:N \everypar
+%<latexrelease>  \c_space_tl
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2021/06/01}
+%<latexrelease>       {\g_@@_standard_everypar_tl}{minipage~ fix}
+%<latexrelease>
+%<latexrelease>\tl_gset:Nn \g_@@_standard_everypar_tl {
+%<latexrelease>  \box_gset_to_last:N \g_para_indent_box
+%<latexrelease>  \group_begin:
+%<latexrelease>    \tex_par:D
+%<latexrelease>  \group_end:
+%<latexrelease>  \tex_everypar:D { \msg_error:nnnn { hooks }{ para-mode }{before}{vertical} }
+%<latexrelease>  \@kernel@before@para@before
+%<latexrelease>  \hook_use:n {para/before}
+%<latexrelease>  \group_begin:
+%<latexrelease>    \tex_everypar:D {}
+%<latexrelease>    \skip_zero:N \tex_parskip:D
+%<latexrelease>    \tex_noindent:D
+%<latexrelease>  \group_end:
+%<latexrelease>  \tex_everypar:D{\g_@@_standard_everypar_tl}
+%<latexrelease>  \@kernel@before@para@begin
+%<latexrelease>  \hook_use:n {para/begin}
+%<latexrelease>  \if_mode_horizontal: \else:
+%<latexrelease>    \msg_error:nnnn { hooks }{ para-mode }{begin}{horizontal} \fi:
+%<latexrelease>  \@@_handle_indent:
+%<latexrelease>}
+%    \end{macrocode}
+%    我们还必须在末尾加上 \cs{everypar} 的 token 寄存器。
+%    回滚情形下它已经被分配，我们必须找出正确的编号
+%    （希望这样做是正确的）。
+%    \begin{macrocode}
+%<latexrelease>\cs_set:Npn \@@_tmp:w #1#2#3#4#5 { }
+%<latexrelease>\tl_gput_right:Nx \g_@@_standard_everypar_tl {
+%<latexrelease>    \exp_not:N \the
+%<latexrelease>    \exp_not:N \toks
+%<latexrelease>    \exp_after:wN \@@_tmp:w \token_to_meaning:N \everypar
+%<latexrelease>    \c_space_tl
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}[int]{\tex_everypar:D}
+%    \cs{tex_everypar:D} 默认只需执行
+%    \cs{g_@@_standard_everypar_tl}。
+%    \begin{macrocode}
+\tex_everypar:D{\g_@@_standard_everypar_tl}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}[int]{\everypar}
+%
+%    在段落开头插入的 token，被旧式 \LaTeX{} 代码放入 \cs{everypar}，
+%    例如列表环境或标题用来处理 \cs{clubpenalty} 等。现在它不再是原语，
+%    而只是上面代码中使用的一个 toks 寄存器，但对旧式 \LaTeX{} 代码
+%       而言是透明的。
+% 
+% 
+%
+%    然而有一个问题：少数宏包正好使用同样的技巧，把原语替换为一个 token
+%       寄存器，并在被改名的原语内部调用该 token 寄存器。也就是说，它们
+%       假设 \cs{everypar} 仍是原语，即使被改名，它仍会在段落开头被调用。
+% 
+% 
+%
+%    但若我们已经把它替换为一个 token 寄存器，它们所做的就只是给该 token
+%       寄存器起个新名。于是我们在 \cs{tex_everypar:D} 中的代码会调用
+%       \cs{everypar}（现在是它们的 token 寄存器），而它们添加的代码最终
+%       进入我们的 token 寄存器，那个寄存器则根本不会被使用。
+%    有点令人头脑发涨。
+% 
+%
+%    因此我们必须做的是：不在 \cs{tex_everypar:D} 内部按名称调用 token
+%       寄存器 \cs{everypar}，而是用它实际的寄存器编号。
+%    
+%    \begin{macrocode}
+\newtoks \everypar
+%    \end{macrocode}
+%
+%    我们用名称 \cs{everypar} 分配一个新的 toks 寄存器之后，其实际寄存器
+%       编号会（短暂地）出现在 \cs{allocationnumber} 中。因此，不是用
+%    \cs{the}\cs{everypar}，而必须在 \cs{tex_everypar:D} 末尾放上
+%    \cs{the}\cs{toks}\meta{分配编号}。
+% 
+%
+%    剩下要做的，是向 token 列表 \cs{g_@@_standard_everypar_tl} 追加几个
+%    token，我们现在就做。这里使用 \texttt{x} 展开以取得
+%    \cs{allocationnumber} 的值，其余 token 此时不应展开。
+% 
+
+%    这里一个要点是：用一个真正的空格结束该寄存器分配编号。这个空格会在
+%    读取该编号时被吞掉。其他东西（例如 \cs{scan_stop:}）则会留在输入中，
+%    那将意味着它会干扰 \cs{everypar} 代码——后者试图向前扫描，以观察
+%    段落正文如何开始。
+% 
+% 
+%    \begin{macrocode}
+\tl_gput_right:Ne \g_@@_standard_everypar_tl {
+  \exp_not:N \the
+  \exp_not:N \toks
+  \the \allocationnumber
+  \c_space_tl
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\g_para_indent_box}
+%    为管理缩进，我们需要提供一个公共可访问的盒子寄存器。
+%    
+%    \begin{macrocode}
+\box_new:N \g_para_indent_box
+%    \end{macrocode}
+%  \end{macro}
+
+%  \begin{macro}{\@@_handle_indent:}
+%    添加（排版）缩进盒子很直接。若它先前已被清空，则什么也不做。
+%    
+%    \begin{macrocode}
+\cs_new:Npn \@@_handle_indent: {
+  \box_use_drop:N \g_para_indent_box
+}
+%    \end{macrocode}
+%     声明 \cs{para_omit_indent:}（或 \cs{OmitIndent}）会把它改成
+%    什么也不做。
+%    \begin{macrocode}
+\cs_new:Npn \para_omit_indent: {
+  \box_gclear:N \g_para_indent_box
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\IndentBox,\OmitIndent}
+%    缩进盒子及其抑制命令的 \LaTeXe{} 名称，用于在 \hook{para/begin}
+%    钩子中使用。
+%    \begin{macrocode}
+\cs_set_eq:NN \IndentBox \g_para_indent_box
+\cs_set_eq:NN \OmitIndent \para_omit_indent:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+%
+%  \begin{macro}{\para_end:}
+%    在段落结束处添加钩子与此类似，但这里我们需要改动 \TeX{} 用来结束
+%    水平模式、返回垂直模式的命令，即 \cs{par}。
+% 
+%
+%    这稍复杂一些，因为该命令可以在任何地方出现：要么显式给出，要么是
+%    \TeX{} 在某些情形下隐式添加的：
+%    
+%    \begin{itemize}
+%    \item
+%      在代码或文档中使用 \cs{par} 时
+%    \item
+%      使用空行（它被转换为 \cs{par}）时
+%    \item
+%      当 \TeX{} 发现任何与水平模式不相容的命令时，它发出一个 \cs{par}
+%      然后重新读取该命令。
+%    \end{itemize}
+%
+%    不幸的是，\TeX{} 有一些（如今）不必要的优化：若一个 \cs{vbox} 结束、
+%    而 \TeX{} 仍处于水平模式，它就直接执行段落构建器，而不发出
+%    \cs{par}。因此 \LaTeX{} 必须确保这种情形不会发生，所有盒子内部
+%    末尾都有一个 \cs{par} 命令。
+% 
+% 
+%
+%    这个 \cs{par} 可能、也可能不运行``par 原语''（在 \pkg{expl3} 中它
+%    总以 \cs{tex_par:D} 可用）；允许它具有改变了的含义，而 \LaTeX{}
+%    也确实在 \texttt{latex.ltx} 内部各处以各种方式改动过它。对此，
+%    \LaTeXe{} 代码有如下约定：\cs{@@@@par} 与 \cs{endgraf} 都指向
+%    默认含义（过去这是 initex 原语），而 \cs{par} 是当前含义，
+%    它可能做别的事。
+% 
+% 
+%
+%
+%    我们现在要把这个默认含义改为转而运行 \cs{para_end:}，后者最终执行
+%    initex 原语，但在适当时额外添加我们的钩子。这样，该改动对旧式
+%    \LaTeXe{} 代码又是透明的。
+% 
+% 
+%
+%    多数情况下 \cs{para_end:} 应表现得与原语完全一样；我们通过把它
+%    简单展开为原语来做到这一点，那个原语以 \cs{tex_par:D} 对我们可用。
+%    这样我们就不必操心 \TeX{} 是（例如）什么都不做（若已处于垂直模式）
+%    还是产生错误等。
+% 
+%    \begin{macrocode}
+\cs_new_protected:Npn \para_end: {
+%    \end{macrocode}
+%
+%    CCC 也许需要更多解释。
+%    临时注记：若在外层水平模式中且水平列表为空，应该发生什么？
+%
+%    我们唯一关心的情形是：处于水平模式（即在做排版）且不处于内层模式
+%    （即正在做段落，而不是在构建 \cs{hbox}）。
+%    
+%\begin{verbatim}
+%  \bool_lazy_and:nnT
+%       { \mode_if_horizontal_p: }
+%       { \bool_not_p:n { \mode_if_inner_p: } }
+%       { ...
+%\end{verbatim}
+%    由于这对文档中每一个段落都执行，我们尽量保持最快，因此不使用
+%    上面的构造，而改用两个条件式。使用底层 \cs{if_mode...} 条件会更快，
+%    但有与用户钩子中的条件式冲突的危险。
+% 
+% 
+%
+%    若 \cs{para_end:} 在 \TeX{} 正在做底层赋值时被执行，水平模式的测试
+%    可能作为该赋值的一部分被执行。这通常不是问题，但我们刚发现一个
+%    反例：
+% 
+%\begin{verbatim}
+%   \afterassignment\lst@vskip\@tempskipa \z@ \par
+%\end{verbatim}
+%    若赋值发生时 \TeX{} 处于水平模式，则 \cs{par} 是在水平模式中被看到的，
+%    因为上述情形中赋值可能尚未完成（本该用 \cs{z@skip}），于是
+%    \cs{lst@vskip} 会被插到条件式中间。\cs{lst@vskip} 随后切换到
+%    垂直模式，你就会得到一个令人意外的错误，说 \texttt{para/end} 钩子
+%    改变了模式——即使你根本没有任何钩子代码（！）：真正导致模式改变的，
+%    是插入的 \cs{lst@vskip}。当输出例程在某个 \texttt{lstlisting}
+%    环境（它以这种方式重新定义 \cs{vskip}）激活期间启动时，就发生了
+%    这种情况。这确实是有缺陷的编码，但我们力求主动，给该条件式加防护，
+%    使任何扫描先停下，即：
+% 
+% 
+% 
+% 
+%    \begin{macrocode}
+  \scan_stop:
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+  \mode_if_horizontal:TF {
+    \mode_if_inner:F {
+%    \end{macrocode}
+%    这种情形下，原语的动作是：从水平列表（为形成段落而构造的）中移除
+%    最后一个弹性胶（但不移除 kern），然后追加一个 10000 的 penalty
+%    与 \cs{parfillskip}；接着把整个列表交给段落构建器，它把列表拆成行，
+%    \TeX{} 然后回到垂直模式。
+% 
+% 
+%
+%    我们想做的，是在上述任何动作发生之前，把这段钩子代码加到水平列表末尾。
+%    若列表末尾有一个弹性胶项，则应在加入钩子代码之前把它移除，
+%    因此我们要安排这次移除。
+% 
+% 
+%
+%    与其他类似情形一样，最好在这里加一个 \cs{nobreak}，以防钩子自身
+%    添加弹性胶、从而产生一个不希望出现的非显式潜在断点。
+%    另一方面（已有人论证），在这种情形下，钩子中的代码或许应当自己负责
+%    添加这样一个防护 penalty。这还需要进一步分析与决定（见邮件）。
+% 
+% 
+% 
+%
+%    无论如何，对这些钩子的良好文档至关重要，应涵盖钩子可以或应当提供
+%    什么，以及与之相关的、关于内容的种种考虑。
+% 
+%
+%    检查水平列表末尾是否真有一个弹性胶项没多大意义；我们干脆尝试用
+%    \cs{tex_unskip:D} 移除一个：若没有，它什么也不做。
+% 
+% 
+%    \begin{macrocode}
+         \tex_unskip:D
+%    \end{macrocode}
+%    然后我们执行公共钩子（它可能添加一些最终排版材料），随后是为添加标注
+%    支持所需的内核钩子。这些都不应改变模式——目前我们只做非常简单的
+%    检查；更狡猾的改变不会被察觉，但那样它们多半会严重反噬，也只能认了。
+% 
+% 
+% 
+%    \begin{macrocode}
+         \hook_use:n{para/end}
+         \@kernel@after@para@end
+         \mode_if_horizontal:TF {
+%    \end{macrocode}
+%    （在到达调用 \cs{tex_par:D} 的那一点之前的）最后动作，是添加一个额外的
+%    弹性胶项，以防止原语移除本应保留的弹性胶（若有）。若不这样做，而
+%    水平列表以若干弹性胶项结束，我们最终会移除两个弹性胶项，而非仅最后
+%    一个，那是错误的。我们使用弹性胶（而非 kern），因为它会被原语移除。
+% 
+% 
+% 
+% 
+%
+%    然而还有另一个 \TeX{} 优化会造成伤害：在类似 \verb=$$ ... $$ \par=
+%    （其中 \cs{par} 是原语）这样的序列中，陈列之后 \TeX{} 将处于
+%    水平模式，准备接收后续段落正文；但由于 \cs{par} 紧随其后，末尾
+%       有一个``空''段落，\TeX{} 直接把它丢弃。
+%    \verb=$$= 与 \cs{par} 之间的空格已在陈列处理期间被丢弃，因此
+%    \cs{par} 不移除任何空格、不追加 \cs{parfillskip}，而是直接静默
+%    进入垂直模式。
+% 
+% 
+% 
+% 
+%
+%    现在，若我们添加了某种东西（以防止弹性胶被移除），在 \TeX{} 看来
+%    就像陈列之后有材料，于是最终会得到一个只含一个 penalty 与
+%    \cs{parfillskip} 的空段落。
+% 
+%
+%    因此我们检查当前水平列表是否以弹性胶结尾（\cs{tex_lastnodetype:D}
+%    的值为 \texttt{11}）；若是，就添加一个零长度防护 skip，它会被随后的
+%    \cs{tex_par:D} 移除。
+% 
+% \changes{v1.0i}{2021/09/18}{用 skip 而非 kern 作为防护。}
+%    \begin{macrocode}
+           \if_int_compare:w 11 = \tex_lastnodetype:D
+             \tex_hskip:D \c_zero_dim
+           \fi:
+%    \end{macrocode}
+%    要运行 \hook{para/after} 钩子，我们先结束段落。这意味着末尾的
+%    \cs{tex_par:D} 是多余的，但在那里无谓地执行它，胜过写一段测试所有
+%       不同模式可能性的代码。
+% 
+%    \begin{macrocode}
+           \tex_par:D
+           \hook_use:n{para/after}
+           \@kernel@after@para@after
+         }
+%    \end{macrocode}
+%    若我们不处于水平模式（即上面的 F 分支），那么早先的钩子
+%    \hook{para/end} 一定出了问题，因此我们报告这一点。
+% 
+%    \begin{macrocode}
+         { \msg_error:nnnn { hooks }{ para-mode }{end}{horizontal} }
+%    \end{macrocode}
+%    最后关闭嵌套的条件式。
+%    \begin{macrocode}
+    }
+  }
+%    \end{macrocode}
+%     然后我们可以用原语真正结束段落。
+%    \begin{macrocode}
+  \tex_par:D
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\para_raw_indent:,
+%                \para_raw_noindent:,
+%                \para_raw_end:}
+%
+%    命令 \cs{para_raw_indent:} 与 \cs{para_raw_noindent:}
+%    类似原语 \cs{indent} 与 \cs{noindent}，只是它们只能在垂直模式下使用。
+% 
+%
+%    为避免问题，由它们开始的段落总应由 \cs{para_raw_end:} 结束，
+%    而不应由 \cs{para_end:} 或 \cs{par} 结束，因为后者会执行钩子，
+%    而那些钩子在段落开头并无对应物。程序员有责任确保它们正确配对。
+% 
+% 
+% 
+%    \begin{macrocode}
+\cs_new:Npn \para_raw_indent: {
+  \mode_if_vertical:TF
+       {
+         \tex_everypar:D {
+           \box_gset_to_last:N \g_para_indent_box
+           \tex_everypar:D { \g_@@_standard_everypar_tl }
+           \@@_handle_indent:
+           \the\everypar }
+       }
+       { \msg_error:nn { latex2e }{ raw-para } }
+  \tex_indent:D
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new:Npn \para_raw_noindent: {
+  \mode_if_vertical:TF
+       {
+         \tex_everypar:D {
+           \tex_everypar:D { \g_@@_standard_everypar_tl }
+           \the\everypar }
+       }
+       { \msg_error:nn { latex2e }{ raw-para } }
+  \tex_noindent:D
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \para_raw_end: \tex_par:D
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\RawIndent,\RawNoIndent,\RawParEnd}
+%    开始与结束段落而不添加任何钩子的 \LaTeXe{} 名称。
+%    \begin{macrocode}
+\cs_set_eq:NN \RawIndent   \para_raw_indent:
+\cs_set_eq:NN \RawNoindent \para_raw_noindent:
+\cs_set_eq:NN \RawParEnd   \para_raw_end:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%    这就结束了 \texttt{para} 模块代码。
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+%  \begin{macro}{\par,\endgraf}
+%  \begin{macro}[int]{\@@par}
+%
+%    有了 \cs{par} 的新默认定义，我们还必须把它设置好，使其被使用。
+%    这涉及三个命令：\cs{par}、\cs{@@par}（\LaTeX{} 偶尔会把 \cs{par}
+%    重置回它），以及 \cs{endgraf}，它是 \cs{par} 的``默认''动作的
+%    另一个名称。
+% 
+%
+%    \begin{macrocode}
+\cs_set_eq:NN \par     \para_end:
+\cs_set_eq:NN \@@par   \para_end:
+\cs_set_eq:NN \endgraf \para_end:
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%    虽然这尚未正确整合进格式，我们仍必须重做内核的 \cs{everypar} 设置，
+%    否则它会丢失（因为它发生在该文件被加载之前）。
+%    
+%    \begin{macrocode}
+\everypar{\@nodocument} %% To get an error if text appears before the \document
+%    \end{macrocode}
+%
+%
+%   \subsection{错误信息}
+%
+%    当我们检测到某段钩子代码在它不应改变模式处改变了模式（例如开始或
+%    结束了一个段落）时，就使用这个错误。第一个参数是钩子名，
+%    第二个是它本应停留却没有停留的模式。
+% 
+% 
+%
+%    \begin{macrocode}
+\msg_new:nnnn { hooks } { para-mode }
+  {
+    Illegal~mode~ change~ in~ hook~ 'para/#1'.\\
+    Hook~ code~ did~ not~ remain~ in~ #2~ mode.
+  }
+  {
+    Paragraph~ hooks~ cannot~ change~ the~ TeX~ mode~ without~ causing~
+    endless~ recursion.~ The~ hook~ code~ in~ 'para/#1'~ needs~ to~ stay~
+    in~ #2~ mode,~ but~ it~ didn't.~ Examine~ the~ hook~
+    code~ with~ \iow_char:N \\ShowHook~ to~ find~ the~ issue.
+  }
+%    \end{macrocode}
+%
+%   \changes{v1.0i}{2021/08/27}{内部消息名更改}
+%    下面这个用于``原始''命令在垂直模式之外被使用时。
+%    
+%    \begin{macrocode}
+\msg_new:nnnn { latex2e } { raw-para }
+  {
+     Not~ in~ vertical~ mode.
+  }
+  {
+    Starting~ a~ paragraph~ with~ \iow_char:N \\RawIndent~ or~
+    \iow_char:N \\RawNoindent \\
+    (or~ \iow_char:N \\para_raw_indent:~ or~
+    \iow_char:N \\para_raw_noindent:)~ is~ only~ allowed \\
+    if~ LaTeX~ is~ in~ vertical~ mode.
+  }
+%    \end{macrocode}
+
+
+%    \begin{macrocode}
+%
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {ltpara}{Undo~hooks~for~paragraphs}
+%<latexrelease>
+%<latexrelease>\let \OmitIndent  \@undefined
+%<latexrelease>\let \IndentBox   \@undefined
+%<latexrelease>\let \RawIndent   \@undefined
+%<latexrelease>\let \RawNoindent \@undefined
+%<latexrelease>\let \RawParEnd   \@undefined
+%<latexrelease>
+%<latexrelease>\cs_set_eq:NN \par     \tex_par:D
+%<latexrelease>\cs_set_eq:NN \@@par   \tex_par:D
+%<latexrelease>\cs_set_eq:NN \endgraf \tex_par:D
+%<latexrelease>
+%    \end{macrocode}
+%    我们还需要清理原语``everypar''，因为它默认不应再执行任何代码。
+%    并且当然要让 \cs{everypar} 重新变回原语。
+%    
+% \changes{v1.0k}{2021/10/19}{回滚时移除 \cs{tex_everypar:D} 的内容}
+%    
+%    \begin{macrocode}
+%<latexrelease>\tex_everypar:D {}
+%<latexrelease>\cs_set_eq:NN \everypar \tex_everypar:D
+%<latexrelease>
+%<latexrelease>\EndModuleRelease
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%
+%
+%
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\endinput
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%

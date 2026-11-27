@@ -1,0 +1,1899 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+% \iffalse
+%%% From File: ltmiscen.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltmiscen.dtx}
+             [2025/04/28 v1.2h LaTeX Kernel (Misc. Environments)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltmiscen.dtx}
+\title{\filename}
+\date{\filedate}
+ \author{%
+  Johannes Braams\and
+  David Carlisle\and
+  Alan Jeffrey\and
+  Leslie Lamport\and
+  Frank Mittelbach\and
+  Chris Rowley\and
+  Rainer Sch\"opf}
+
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \changes{v1.0c}{1994/03/28}{改进文档}
+% \changes{v1.0d}{1994/03/29}{把计数器宏移到 ltcntlen}
+% \changes{v1.0g}{1994/05/02}{把 91 改为 1991，并移动若干内容}
+% \changes{v1.0i}{1994/05/05}{去掉 ifnextchar 和 ifstar 参数的花括号}
+%
+% \changes{v1.0m}{1994/05/20}{使用新的警告命令}
+% \changes{v1.0n}{1994/05/21}{使用新的错误命令}
+% \changes{v1.0s}{1994/10/14}{把数学内容移到其他文件}
+% \changes{v1.0v}{1994/11/17}
+%         {\cs{@tempa} 改为 \cs{reserved@a}}
+% \changes{v1.0x}{1995/04/22}{移除 \cs{@gobble} 的多余定义}
+% \changes{v1.0z}{1995/07/13}{改进文档}
+% \changes{v1.1c}{1996/04/22}{改进文档}
+% \changes{v1.1d}{1996/06/03}{移动 verbatim 字体和 \cs{@noligs} 的设置。}
+%
+% \changes{v1.1g}{1998/08/17}{(RmS) 小幅文档修正。}
+% \changes{v1.1p}{2019/08/27}{Make various commands robust}
+% \changes{v1.1v}{2020/08/21}{集成新的钩子管理接口}
+%
+% \section{杂项环境}
+%  本节实现基本的环境机制，以及若干具体环境，
+% 包括 |document|、数学环境及相关命令、「对齐」环境（|center|、|flushleft|、|flushright|）和 |verbatim|。
+%
+%
+%
+% \MaybeStop{}
+%
+%    \begin{macrocode}
+%<*2ekernel>
+\message{environments,}
+%    \end{macrocode}
+%
+% \subsection{环境}
+%
+%  |\begin{foo}| 和 |\end{foo}| 用于界定环境 |foo|。
+%
+%  |\begin{foo}| 开始一个组，若 |\foo| 已定义则调用它，否则什么也不做。
+%
+%
+% |\end{foo}| 检查它是否与相应的 |\begin| 匹配；
+%  若匹配，则调用 |\endfoo| 并执行 |\endgroup|。否则 |\end{foo}| 什么也不做。
+%
+%
+%  若 |\end{foo}| 需要忽略其后的空白，则 |\endfoo| 应通过 |\@ignoretrue| 全局置 |@ignore| 开关为真（这会自动是全局的）。
+%
+%
+%
+%
+%  注意：|\@@end| 被定义为 \TeX82 的 |\end| 命令。
+%
+%  |\enddocument| 是用户结束稿件文件的命令。
+%
+%  |\stop| 是一个紧急按钮——中途结束 \TeX。
+%
+% \begin{oldcomments}
+% \enddocument ==
+%   BEGIN
+%    \@checkend{document}   %% 检查不匹配的 \begin
+%    \clearpage
+%    \begingroup
+%      if @filesw = true
+%        then  close file @mainaux
+%              if G@refundefined = true
+%               then LaTeX Warning: 'There are undefined references.' fi
+%              if @multiplelabels = true
+%                then LaTeX Warning:
+%                    'One or more label(s) multiply defined.'
+%                else
+%                \@setckpt {ARG1}{ARG2} == null
+%                \newlabel{LABEL}{VAL} ==
+%                    BEGIN
+%                      \reserved@a == VAL
+%                      if def(\reserved@a) = def(\r@LABEL)
+%                        else @tempswa := true          fi
+%                    END
+%                \bibcite{LABEL}{VAL} == null
+%                    BEGIN
+%                      \reserved@a == VAL
+%                      if def(\reserved@a) = def(\g@LABEL)
+%                        else @tempswa := true          fi
+%                    END
+%                @tempswa := false
+%                make @ a letter
+%                \input \jobname.AUX
+%                if @tempswa = true
+%                  then LaTeX Warning: 'Label may have changed.
+%                                  Rerun to get cross-references right.'
+%       fi     fi     fi
+%    \endgroup
+%    收尾
+%   END
+%
+%  \@writefile{EXT}{ENTRY} ==
+%      if tf@EXT undefined
+%        else \write\tf@EXT{ENTRY}
+%      fi
+% \end{oldcomments}
+%
+% \begin{macro}{\@currenvir}
+%    当前环境的名字。初始化为 \texttt{document}，以使 |\end{document}| 正确工作。
+%
+%    \begin{macrocode}
+\def\@currenvir{document}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\if@ignore}
+% \begin{macro}{\@ignoretrue}
+% \begin{macro}{\@ignorefalse}
+% \changes{v1.1e}{1996/07/26}{把 \cs{global} 放入定义}
+%    \begin{macrocode}
+\def\@ignorefalse{\global\let\if@ignore\iffalse}
+\def\@ignoretrue {\global\let\if@ignore\iftrue}
+\@ignorefalse
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}{\ignorespacesafterend}
+% \changes{v1.1e}{1996/07/26}{新增用户层宏}
+%    \begin{macrocode}
+\let\ignorespacesafterend\@ignoretrue
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{environment}{document}
+%  \begin{macro}{\enddocument}
+% \changes{LaTeX2.09}{1993/08/03}
+%         {把对 \cs{global} 的重定义改为对 \cs{@setckpt} 的重定义。}
+%
+% \changes{LaTeX2.09}{1993/09/08}
+%         {在有未定义引用时添加警告。}%
+% \changes{v0.9e}{1993/12/09}{添加钩子}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2023/11/01}%
+%<latexrelease>                 {\enddocument}{check property labels}%
+\def\enddocument{%
+%    \end{macrocode}
+%    |\end{document}| 钩子最先执行。必要时它可包含一个 |\clearpage| 以先输出悬挂的浮动体。
+%    在这个位置它还可包含类似 |\end{foo}| 的东西，使整个文档实际上以某个特殊环境开始和结束。
+%    不过这必须小心使用，例如若两个应用在互不知晓的情况下都用它，环境的次序终究会出错。
+%    此时 |\AtEndDocument| 被重定义，使进入钩子的这类命令不会自追尾巴\ldots
+%
+%
+%
+%
+%
+%
+% \changes{v1.0y}{1995/04/27}{\cs{@checkend} 移到钩子之后}
+% \changes{v1.0z}{1995/07/13}{把 \cs{@setckpt} 设为 \cs{@gobbletwo}，而非手工定义它}
+%
+% \changes{v1.1i}{2000/05/19}
+%            {为 latex/3060 重置 \cs{AtEndDocument}}
+%    \begin{macrocode}
+   \@kernel@before@enddocument
+   \UseOneTimeHook{enddocument}%
+   \@kernel@after@enddocument
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+   \@checkend{document}%
+   \clearpage
+%    \end{macrocode}
+%    
+% \changes{v1.2g}{2025/03/05}{添加 \cs{@kernel@before@enddocument@afterlastpage}}
+%    \begin{macrocode}
+   \@kernel@before@enddocument@afterlastpage
+   \UseOneTimeHook{enddocument/afterlastpage}%
+   \@kernel@after@enddocument@afterlastpage
+   \begingroup
+     \if@filesw
+       \immediate\closeout\@mainaux
+       \let\@setckpt\@gobbletwo
+       \let\@newl@bel\@testdef
+%    \end{macrocode}
+% \changes{v1.2b}{2023/09/06}{在 \cs{new@label@record} 中测试值的变化}
+%    \begin{macrocode}
+       \let\new@label@record\@kernel@new@label@record@testdef
+%    \end{macrocode}
+% \changes{v1.0z}{1995/07/13}{缩短 \cs{bibcite} 和 \cs{newlabel} 的重定义}
+%
+%    上一行等价于设置
+%\begin{verbatim}
+%       \def\newlabel{\@testdef r}%
+%       \def\bibcite{\@testdef b}%
+%\end{verbatim}
+% \changes{v1.1k}{2010/08/17}{用花括号括住 \cs{input} 参数 (pr/4124)}
+% \changes{v1.1l}{2010/08/17}{改变计划：改用 \cs{@@input} (pr/4124)}
+%
+% \changes{v1.1w}{2020/10/23}{使 \texttt{enddocument/afteraux} 为一次性}
+% \changes{v1.2h}{2025/04/28}{递增页计数器 gh/1717}
+% 我们用 |\@@input| 装载 \texttt{.aux} 文件，使它不出现在 |\listfiles| 产生的文件清单中。
+%
+%    \begin{macrocode}
+       \@tempswafalse
+       \global\advance\c@page\@ne
+       \makeatletter \@@input\jobname.aux
+     \fi
+     \UseOneTimeHook{enddocument/afteraux}%
+%    \end{macrocode}
+%    下一个钩子预计只包含在终端上写出信息消息的代码。
+%
+%    \begin{macrocode}
+     \UseOneTimeHook{enddocument/info}%
+   \endgroup
+   \UseOneTimeHook{enddocument/end}%
+   \deadcycles\z@\@@end}
+%    \end{macrocode}
+%
+%    \cs{enddocument} 中使用的公开钩子：
+%    \begin{macrocode}
+\NewHook{enddocument}
+\NewHook{enddocument/afterlastpage}
+\NewHook{enddocument/afteraux}
+\NewHook{enddocument/info}
+\NewHook{enddocument/end}
+%    \end{macrocode}
+%
+%    这是少数几处我们在内核中已向钩子添加数据与规则的地方之一。
+%
+% \changes{v1.0w}{1994/11/30}{(DPC) 使用 \cs{@dofilelist}}
+% \changes{v1.2a}{2022/11/06}{在末尾重复发行信息 (gh/944)}
+%    \begin{macrocode}
+%    \end{macrocode}
+%    若回滚，我们必须在加入块之前先去掉已有内容，否则代码只会被追加，从而重复。
+%
+%    这会在格式生成期间产生一个无害警告，因为那时该代码块标签不存在，因而无法被去掉。
+%
+%
+% \changes{v1.2e}{2024/07/10}{在加入代码块之前先去掉它们，以避免回滚时重复 (gh/1407)}
+%
+%    \begin{macrocode}
+%<latexrelease>\RemoveFromHook{enddocument/info}[kernel/filelist]
+%<latexrelease>\RemoveFromHook{enddocument/info}[kernel/warnings]
+%<latexrelease>\RemoveFromHook{enddocument/info}[kernel/release]
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\AddToHook{enddocument/info}[kernel/filelist]{\@dofilelist}
+\AddToHook{enddocument/info}[kernel/warnings]{\@enddocument@kernel@warnings}
+\AddToHook{enddocument/info}[kernel/release]{%
+   \let\show@release@info\wlog
+   \show@release@info{ ***********}%
+   \the\LaTeXReleaseInfo
+   \show@release@info{ ***********}}
+
+\DeclareHookRule{enddocument/info}{kernel/release}{before}{kernel/filelist}
+\DeclareHookRule{enddocument/info}{kernel/filelist}{before}{kernel/warnings}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{environment}
+%
+%  \begin{macro}{\@enddocument@kernel@warnings}
+%    
+%    \begin{macrocode}
+\def\@enddocument@kernel@warnings{%
+%    \end{macrocode}
+%    首先检查字号替换是否大于 |\fontsubfuzz|。
+%    |\relax| 是必要的，因为这是一个宏而非寄存器。
+%
+% \changes{v1.0w}{1994/11/30}
+%         {(DPC) 即使在 \cs{nofiles} 下也发出警告}
+%    \begin{macrocode}
+   \ifdim \font@submax >\fontsubfuzz\relax
+%    \end{macrocode}
+%    如果你奇怪下面消息里的 |\@gobbletwo|，这是一个糟糕的 hack，用来去掉 |\@font@warning| 在末尾添加的记号 |\on@line.|。
+%
+%
+% \changes{v1.1j}{2000/07/11}{修正警告中的笔误}
+%    \begin{macrocode}
+     \@font@warning{Size substitutions with differences\MessageBreak
+                up to \font@submax\space have occurred.\@gobbletwo}%
+   \fi
+%    \end{macrocode}
+%    宏 |\@defaultsubs| 最初为 |\relax|，但会被重定义为：若发生过某些默认字体替换则发出警告。
+%
+%
+% \changes{v1.0z}{1995/07/13}{用 \cs{@defaultsubs} 代替开关}
+%    \begin{macrocode}
+   \@defaultsubs
+%    \end{macrocode}
+%    宏 |\@refundefined| 最初为 |\relax|，但会被重定义为：若有未定义的引用则发出警告。
+%
+% \changes{v1.1b}{1995/10/24}{用 \cs{@refundefined} 代替开关}
+%    \begin{macrocode}
+   \@refundefined
+%    \end{macrocode}
+%    若一个标签被定义多次，|\@tempswa| 将始终为真，从而产生「Label(s) may \ldots」警告。
+%    但由于重跑并不能解决该问题（除非使用类似 \texttt{varioref} 这种动态生成标签的宏包），我们抑制这条消息。
+%
+%
+%
+% \changes{v1.0e}{1994/04/20}{更改产生警告消息的逻辑}
+%
+% \changes{v1.1b}{1995/10/24}{更改产生警告消息的逻辑，并移除开关}
+%
+%    \begin{macrocode}
+   \if@filesw
+     \ifx \@multiplelabels \relax
+       \if@tempswa
+         \@latex@warning@no@line{Label(s) may have changed.
+             Rerun to get cross-references right}%
+       \fi
+     \else
+       \@multiplelabels
+     \fi
+     \ifx \@extra@page@added \relax
+         \@latex@warning@no@line{Temporary extra page added at the end.
+             Rerun to get it removed}%
+     \fi
+%    \end{macrocode}
+%    我们本可以加一条警告，说明在 \cs{nofiles} 生效期间什么都无法校正。
+%    过去，与 \texttt{aux} 文件相关的警告在此情形下被直接抑制。
+% 
+%    \begin{macrocode}
+   \fi
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\enddocument}{Use Hooks}%
+%<latexrelease>\def\enddocument{%
+%<latexrelease>   \@kernel@before@enddocument
+%<latexrelease>   \UseOneTimeHook{enddocument}%
+%<latexrelease>   \@kernel@after@enddocument
+%<latexrelease>   \@checkend{document}%
+%<latexrelease>   \clearpage
+%<latexrelease>   \UseOneTimeHook{enddocument/afterlastpage}%
+%<latexrelease>   \@kernel@after@enddocument@afterlastpage
+%<latexrelease>   \begingroup
+%<latexrelease>     \if@filesw
+%<latexrelease>       \immediate\closeout\@mainaux
+%<latexrelease>       \let\@setckpt\@gobbletwo
+%<latexrelease>       \let\@newl@bel\@testdef
+%<latexrelease>       \@tempswafalse
+%<latexrelease>       \makeatletter \@@input\jobname.aux
+%<latexrelease>     \fi
+%<latexrelease>     \UseOneTimeHook{enddocument/afteraux}%
+%<latexrelease>     \UseOneTimeHook{enddocument/info}%
+%<latexrelease>   \endgroup
+%<latexrelease>   \UseOneTimeHook{enddocument/end}%
+%<latexrelease>   \deadcycles\z@\@@end}
+%<latexrelease>\NewHook{enddocument}
+%<latexrelease>\NewHook{enddocument/afterlastpage}
+%<latexrelease>\NewHook{enddocument/afteraux}
+%<latexrelease>\NewHook{enddocument/info}
+%<latexrelease>\NewHook{enddocument/end}
+%    \end{macrocode}
+%    若回滚，我们必须在加入块之前先去掉已有内容，否则代码只会被追加，从而重复。
+%
+% \changes{v1.2e}{2024/07/10}{在加入代码块之前先去掉它们，以避免回滚时重复 (gh/1407)}
+%
+%    \begin{macrocode}
+%<latexrelease>\RemoveFromHook{enddocument/info}[kernel/filelist]
+%<latexrelease>\RemoveFromHook{enddocument/info}[kernel/warnings]
+%<latexrelease>\RemoveFromHook{enddocument/info}[kernel/release]
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\AddToHook{enddocument/info}[kernel/filelist]{\@dofilelist}
+%<latexrelease>\AddToHook{enddocument/info}[kernel/warnings]{\@enddocument@kernel@warnings}
+%<latexrelease>\AddToHook{enddocument/info}[kernel/release]{%
+%<latexrelease>   \let\show@release@info\wlog
+%<latexrelease>   \show@release@info{ ***********}%
+%<latexrelease>   \the\LaTeXReleaseInfo
+%<latexrelease>   \show@release@info{ ***********}}
+%<latexrelease>
+%<latexrelease>\DeclareHookRule{enddocument/info}{kernel/release}{before}{kernel/filelist}
+%<latexrelease>\DeclareHookRule{enddocument/info}{kernel/filelist}{before}{kernel/warnings}
+%<latexrelease>\def\@enddocument@kernel@warnings{%
+%<latexrelease>   \ifdim \font@submax >\fontsubfuzz\relax
+%<latexrelease>     \@font@warning{Size substitutions with differences\MessageBreak
+%<latexrelease>                up to \font@submax\space have occurred.\@gobbletwo}%
+%<latexrelease>   \fi
+%<latexrelease>   \@defaultsubs
+%<latexrelease>   \@refundefined
+%<latexrelease>   \if@filesw
+%<latexrelease>     \ifx \@multiplelabels \relax
+%<latexrelease>       \if@tempswa
+%<latexrelease>         \@latex@warning@no@line{Label(s) may have changed.
+%<latexrelease>             Rerun to get cross-references right}%
+%<latexrelease>       \fi
+%<latexrelease>     \else
+%<latexrelease>       \@multiplelabels
+%<latexrelease>     \fi
+%<latexrelease>     \ifx \@extra@page@added \relax
+%<latexrelease>         \@latex@warning@no@line{Temporary extra page added at the end.
+%<latexrelease>             Rerun to get it removed}%
+%<latexrelease>     \fi
+%<latexrelease>   \fi
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\enddocument}{Use Hooks}%
+%<latexrelease>
+%<latexrelease>\def\enddocument{%
+%<latexrelease>   \let\AtEndDocument\@firstofone
+%<latexrelease>   \@enddocumenthook
+%<latexrelease>   \@checkend{document}%
+%<latexrelease>   \clearpage
+%<latexrelease>   \begingroup
+%<latexrelease>     \if@filesw
+%<latexrelease>       \immediate\closeout\@mainaux
+%<latexrelease>       \let\@setckpt\@gobbletwo
+%<latexrelease>       \let\@newl@bel\@testdef
+%<latexrelease>       \@tempswafalse
+%<latexrelease>       \makeatletter \@@input\jobname.aux
+%<latexrelease>     \fi
+%<latexrelease>     \@dofilelist
+%<latexrelease>     \ifdim \font@submax >\fontsubfuzz\relax
+%<latexrelease>       \@font@warning{Size substitutions with differences\MessageBreak
+%<latexrelease>                  up to \font@submax\space have occurred.\@gobbletwo}%
+%<latexrelease>     \fi
+%<latexrelease>     \@defaultsubs
+%<latexrelease>     \@refundefined
+%<latexrelease>     \if@filesw
+%<latexrelease>       \ifx \@multiplelabels \relax
+%<latexrelease>         \if@tempswa
+%<latexrelease>           \@latex@warning@no@line{Label(s) may have changed.
+%<latexrelease>               Rerun to get cross-references right}%
+%<latexrelease>         \fi
+%<latexrelease>       \else
+%<latexrelease>         \@multiplelabels
+%<latexrelease>       \fi
+%<latexrelease>     \fi
+%<latexrelease>   \endgroup
+%<latexrelease>   \deadcycles\z@\@@end}
+%<latexrelease>
+%<latexrelease>\let\@enddocument@kernel@warnings\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%  \begin{macro}{\@kernel@before@enddocument}
+%    \cs{@kernel@before@enddocument} 钩子稍有不同，因为我们用 \cs{par} 初始化它，
+%    使 \cs{enddocument} 总是以返回垂直模式作为其第一个动作。
+% 
+% \changes{v1.1x}{2020/10/26}{\cs{enddocument} 应总是以垂直模式开始 (gh/385)}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2021/06/01}%
+%<latexrelease>                 {\@kernel@before@enddocument}{kernel before hook}%
+\def\@kernel@before@enddocument{\par}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    回滚代码使其无害。
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@kernel@before@enddocument}{kernel before hook}%
+%<latexrelease>
+%<latexrelease>\let\@kernel@before@enddocument\@empty
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+% \begin{macro}{\@testdef}
+%    \begin{macrocode}
+\def\@testdef #1#2#3{%
+  \def\reserved@a{#3}\expandafter \ifx \csname #1@#2\endcsname
+ \reserved@a  \else \@tempswatrue \fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% 从辅助文件（如 \texttt{.toc}）读取数据通常发生在垂直模式，
+% 因此在该过程中行尾是否被 \TeX{} 转成空格无关紧要。
+%
+%
+% 然而，尤其是 \texttt{.toc} 文件可能在 L-R 模式下被读取
+% （当 \cs{tableofcontents} 试图把一节小节列表作为一个段落放入时）。
+% 那种情况下，像下面这样一行之后的换行
+%
+% \begin{verbatim}
+% \contentsline {subsubsection}{\numberline {1.1.1}A C-head}{2}
+% \end{verbatim}
+% 可能产生虚假空格（例如当该层级未被包含时）。
+%
+%
+% 这可以通过用 \cs{endlinechar}\texttt{=-1} 读取文件来修复，
+% 但那样有风险：它会丢掉一些应被转成空格的有效行尾
+% （例如用户编辑过 TOC 后又用 \cs{nofiles} 保存它的情形）。
+%
+%
+%
+% 因此我们改用如下做法：
+% \begin{itemize}
+% \item \cs{addcontentsline} 向写入 \texttt{.aux} 的 \cs{@writefile} 第二个参数末尾添加命令 \cs{protected@file@percent}。顾名思义，这是一个受保护的宏，写出时不会改变。
+%
+%
+%
+%
+%
+% \item 当运行末尾读回 \texttt{.aux} 时，执行 \cs{@writefile}，把其第二个参数原样写入由其第一个参数指定扩展名的文件。或者说过去是这样。
+%
+%
+%
+%
+% \item 我们改为对 \cs{@writefile} 稍作更改：它检查第二个参数，若其中最后一个记号是 \cs{protected@file@percent}，就把它替换为一个百分号字符再写出。若不是（例如数据来自用户发出的 \cs{addtocontents}，或来自某个用 \cs{@writefile} 写自己文件的宏包），则该命令行为与过去完全一致。
+%
+%
+%
+%
+%
+%
+% \end{itemize}
+%
+%
+%  \begin{macro}{\protected@file@percent}
+%    一个哑 cs，在 \cs{@writefile} 内部被替换为百分号。
+%    若它幸存下来（被错误使用时），在排版上下文中会展开为无。
+%
+% \changes{v1.1n}{2018/09/26}{写文件时有时屏蔽行尾字符 (github/73)}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2018/12/01}%
+%<latexrelease>                 {\protected@file@percent}{Mask line endings}%
+\protected\def\protected@file@percent{}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\add@percent@to@temptokena}
+%    辅助函数，用于检查一串记号（\cs{@writefile} 的第二个参数）；
+%    若最后一个记号是 \cs{protected@file@percent}，就把它替换为一个无害的百分号。
+%    结果存入 \cs{@temptokena} 供后用。
+%
+% \changes{v1.1n}{2018/09/26}{写文件时有时屏蔽行尾字符 (github/73)}
+%
+%
+%    \begin{macrocode}
+\catcode`\^^A=9
+\long\gdef\add@percent@to@temptokena
+    #1\protected@file@percent#2\add@percent@to@temptokena
+%    \end{macrocode}
+%    当我们在 |\@writefile| 中调用此宏时，在开头插入 |\@empty|，
+%   这样若记号表由单个花括号组构成，花括号就不会被剥掉。
+%   然后 |\expandafter| 再把这个多余的记号展开掉。
+%
+% \changes{v1.1q}{2019/10/25}{允许 \texttt{\#1} 中有不配对条件 (gh/202)}
+% \changes{v1.1r}{2019/11/10}{修正特殊注释 catcode (gh/202)}
+%    \begin{macrocode}
+    {\expandafter\ifx\expandafter X\detokenize{#2}X\expandafter\dont@add@percent@to@temptokena\else
+             \expandafter\do@add@percent@to@temptokena\fi{#1}}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\long\def\dont@add@percent@to@temptokena#1{%
+  \@temptokena\expandafter{#1}}
+%    \end{macrocode}
+%    在某些情形下，\texttt{latexrelease} 会以高速模式读取这段代码。
+%    其间它只查找 \cs{if} 测试，而不真正执行上面的 \cs{catcode} 更改。
+%    结果它会丢掉定义中 |%| 字符之后的一切。
+%    因此 |\fi| 需要放在下一行，并且我们需要局部另一个注释字符，以避免把空格弄进定义——一个古怪的问题 :-)
+%
+%
+%
+%
+%    \begin{macrocode}
+\begingroup
+\catcode`\%=12
+\catcode`\^^A=14
+\long\gdef\do@add@percent@to@temptokena#1{\@temptokena\expandafter{#1%^^A
+%    \end{macrocode}
+%    不能与 |%| 在同一行——见上。
+%    \begin{macrocode}
+  }}
+\endgroup
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\@writefile}
+% \changes{v1.0l}{1994/05/20}{添加对 \cs{protect} 的正确设置。}
+% \changes{v1.0t}{1994/11/04}{移除 \cs{protect} 的设置。ASAJ。}
+% \changes{v1.0z}{1995/07/13}{添加缺失的百分号，并在 THEN 分支使用 \cs{relax}}
+%
+% \changes{v1.1n}{2018/09/26}{写文件时有时屏蔽行尾字符 (github/73)}
+%
+%    \begin{macrocode}
+\long\def\@writefile#1#2{%
+  \@ifundefined{tf@#1}\relax
+    {%
+%    \end{macrocode}
+%    若写文件，我们先用 \cs{add@percent@to@temptokena} 准备 |#2|，然后写出该记号寄存器。
+%
+%
+%    \begin{macrocode}
+      \add@percent@to@temptokena
+        \@empty#2\protected@file@percent
+        \add@percent@to@temptokena
+     \immediate\write\csname tf@#1\endcsname{\the\@temptokena}%
+    }%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\protected@file@percent}{Mask line endings}%
+%<latexrelease>\let\protected@file@percent\@undefined
+%<latexrelease>\let\add@percent@to@temptokena\@undefined
+%<latexrelease>\let\do@add@percent@to@temptokena\@undefined
+%<latexrelease>\let\dont@add@percent@to@temptokena\@undefined
+%<latexrelease>\long\def\@writefile#1#2{%
+%<latexrelease>  \@ifundefined{tf@#1}\relax
+%<latexrelease>    {\@temptokena{#2}%
+%<latexrelease>     \immediate\write\csname tf@#1\endcsname{\the\@temptokena}%
+%<latexrelease>    }%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\stop}
+%    \begin{macrocode}
+\def\stop{\clearpage\deadcycles\z@\let\par\@@par\@@end}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{oldcomments}
+%
+%    \begin{macrocode}
+\everypar{\@nodocument} %% To get an error if text appears before the
+\nullfont               %% \begin{document}
+%    \end{macrocode}
+%
+% 更改了 \begin、\end 和 \@checkend，使 \end{document} 能捕捉不匹配的 \begin。
+% 改动于 1989 年 5 月 24 日，由 Frank Mittelbach 和 Rainer Sch\"opf 建议。
+%
+%
+% \begin{NAME} ==
+%  BEGIN
+%    IF \NAME undefined  THEN  \reserved@a == BEGIN report error END
+%                        ELSE  \reserved@a ==
+%                                   (\@currenvir :=L NAME) \NAME
+%    FI
+%    @ignore :=G F      %% Added 30 Nov 88
+%    \begingroup
+%    \@endpe := F
+%    \@currenvir :=L NAME
+%    \NAME
+%  END
+%
+% \end{NAME} ==
+%  BEGIN
+%   \endNAME
+%   \@checkend{NAME}
+%   \endgroup
+%   IF @endpe = T              %% @endpe set True by \@endparenv
+%     THEN \@doendpe           %% \@doendpe redefines \par and \everypar
+%                              %% to suppress paragraph indentation in
+%   FI                         %% immediately following text
+%   IF @ignore = T
+%     THEN @ignore :=G F
+%          \ignorespaces
+%   FI
+%  END
+%
+% \@checkend{NAME} ==
+%  BEGIN
+%   IF \@currenvir = NAME
+%     ELSE \@badend{NAME}
+%   FI
+%  END
+%
+% \end{oldcomments}
+%
+%
+% \begin{macro}{\begin}
+% \changes{LaTeX2.09}{1992/03/18}{把 \cs{@ignoretrue} 改为 \cs{@ignorefalse}（如文档所述）}
+%
+% \changes{LaTeX2.09}{1992/08/24}{向 \cs{begin} 添加代码以记住行号。由 \cs{@badend} 用于显示不匹配 \cs{begin} 的位置。}
+%
+%
+% \changes{v1.1e}{1996/07/26}{去掉 \cs{@ignore...} 前的 \cs{global}}
+% \changes{v1.1p}{2019/08/27}{使命令健壮}
+% \changes{v1.2d}{2024/06/23}{把 \cs{begin} 和 \cs{end} 的定义分开，以便单独回滚}
+%
+% \changes{v1.2f}{2024/10/12}{使 \cs{begin} 受引擎保护}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\begin}{Use hook system}%
+\protected\def\begin#1{%
+  \UseHook{env/#1/before}%
+  \@ifundefined{#1}%
+    {\def\reserved@a{\@latex@error{Environment #1 undefined}\@eha}}%
+    {\def\reserved@a{\def\@currenvir{#1}%
+        \edef\@currenvline{\on@line}%
+        \@execute@begin@hook{#1}%
+        \csname #1\endcsname}}%
+  \@ignorefalse
+  \begingroup\@endpefalse\reserved@a}
+%    \end{macrocode}
+%
+%    在执行 \cs{document} 代码之前，我们必须先撤销 \cs{endgroup}，因为该环境本不应有组；
+%    这样可避免顶层更改不必要地进入 \TeX 的保存栈；同时我们必须初始化钩子系统中的所有钩子。
+%    因此我们需要测试这个环境名。但一旦找到它，所有这些测试就不再需要，于是我们把 \cs{@execute@begin@hook} 重定义为直接使用钩子。
+%
+%
+%
+%
+%    \begin{macrocode}
+\def\@execute@begin@hook #1{%
+  \expandafter\ifx\csname #1\endcsname\document
+    \endgroup
+    \gdef\@execute@begin@hook##1{\UseHook{env/##1/begin}}%
+    \@expl@@@initialize@all@@
+  \fi
+%    \end{macrocode}
+%    若这是 \verb=\begin{document}= 之前的环境，我们就直接运行钩子，因此这部分可放在测试之外。
+%
+%    \begin{macrocode}
+  \UseHook{env/#1/begin}%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\begin}{Making \begin/\end robust}%
+%<latexrelease>\DeclareRobustCommand\begin[1]{%
+%<latexrelease>  \@ifundefined{#1}%
+%<latexrelease>    {\def\reserved@a{\@latex@error{Environment #1 undefined}\@eha}}%
+%<latexrelease>    {\def\reserved@a{\def\@currenvir{#1}%
+%<latexrelease>     \edef\@currenvline{\on@line}%
+%<latexrelease>     \csname #1\endcsname}}%
+%<latexrelease>  \@ignorefalse
+%<latexrelease>  \begingroup\@endpefalse\reserved@a}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    一个在排版模式下不以 \cs{relax} 开头的版本会如下，
+%    但由于 \cs{begin} 会发出 \cs{begingroup}，它对在内部允许 \cs{noalign} 或 \cs{multicolumn} 之类帮助不大。
+%
+%
+%    \begin{macrocode}
+%\edef\begin
+%  {\unexpanded{%
+%       \ifx\protect\@typeset@protect
+%         \expandafter\@gobble
+%       \fi
+%       \protect
+%     }%
+%   \expandafter\noexpand\csname begin \endcsname
+%  }
+%\@namedef{begin }#1{%
+%  \@ifundefined{#1}%
+%    {\def\reserved@a{\@latex@error{Environment #1 undefined}\@eha}}%
+%    {\def\reserved@a{\def\@currenvir{#1}%
+%     \edef\@currenvline{\on@line}%
+%     \csname #1\endcsname}}%
+%  \@ignorefalse
+%  \begingroup\@endpefalse\reserved@a}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\begin}{Making \begin/\end robust}%
+%<latexrelease>\def\begin#1{%
+%<latexrelease>  \@ifundefined{#1}%
+%<latexrelease>    {\def\reserved@a{\@latex@error{Environment #1 undefined}\@eha}}%
+%<latexrelease>    {\def\reserved@a{\def\@currenvir{#1}%
+%<latexrelease>     \edef\@currenvline{\on@line}%
+%<latexrelease>     \csname #1\endcsname}}%
+%<latexrelease>  \@ignorefalse
+%<latexrelease>  \begingroup\@endpefalse\reserved@a}
+%<latexrelease>
+%    \end{macrocode}
+%    同时撤销内部命令，因为不幸的是有些宏包测试它们是否存在，而非使用 \cs{IfFormatAtLeastTF}。
+%
+% \changes{v1.1y}{2021/02/08}{回滚时撤销健壮 \cs{begin} 和 \cs{end} 的内部实现 (gh/494)}
+%
+%    \begin{macrocode}
+%<latexrelease>\expandafter\let\csname begin \endcsname\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+
+
+
+
+%  \begin{macro}{\end}
+%    \cs{end} 的顶层定义。
+% \changes{v1.2d}{2024/06/23}{把 \cs{begin} 和 \cs{end} 的定义分开，以便单独回滚}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\end}{Making \begin/\end robust}%
+%    \end{macrocode}
+%    \cs{begin} 只是用 \cs{DeclareRobustCommand} 就做成了健壮，而 \cs{end} 需要更讲究一些，
+%    因为有些宏包会试图查看 \verb=\end{foo}= 的顶层内容（即 \verb=\endfoo= 展开时），以判断它是否包含某些宏。
+%    这是通过用三个 \cs{expandafter} 击中 \verb=\end{foo}= 来完成的：
+%    第一个得到
+%    第二个展开 \cs{csname}，即得到
+%    第三个最终得到 \verb=\endfoo= 的顶层内容，即
+%    因此健壮替换应在三次展开后产生相同结果（第一次显然不同）。
+%\begin{verbatim}
+%  \csname endfoo\endcsname       \@checkend{foo}% etc.
+%\end{verbatim}
+%
+%\begin{verbatim}
+%  \endfoo                        \@checkend{foo}% etc.
+%\end{verbatim}
+%
+%
+%\begin{verbatim}
+%  <top-level content of \endfoo> \@checkend{foo}% etc.
+%\end{verbatim}
+%
+%
+%
+%    基本上，\cs{end} 的定义应要么产生 \verb*=\protect\end =（不在排版时），
+%    要么在排版时产生 \verb*=\end =（不带 \cs{protect}）。
+%    此外，它在排版时两次展开后应与 \verb*=\end =（即 \cs{end} 原始脆弱定义）产生完全相同的结果，即
+%    这由下面的代码实现（值得仔细研究）。
+%
+%
+%
+%\begin{verbatim}
+%  \endfoo                        \@checkend{foo}% etc.
+%\end{verbatim}
+%
+%
+%
+%    这里涉及一些技巧：尤其我们用 \cs{romannumeral} 把一次展开一次性变成三次连续展开。
+%    该原语会一直展开直到扫到一个数（此处为 0，故不产生任何输出），
+%    从而允许我们在其中放入任意多个 \cs{expandafter}，当 \cs{romannumeral} 被单个 \cs{expandafter} 击中时它们都会被执行。
+%
+%
+%
+%
+%
+% \changes{v1.1e}{1996/07/26}{去掉 \cs{@ignore...} 前的 \cs{global}}
+% \changes{v1.1p}{2019/08/27}{使命令健壮}
+%
+%    \begin{macrocode}
+\edef\end
+  {\unexpanded{%
+     \romannumeral
+       \ifx\protect\@typeset@protect
+       \expandafter       %1
+         \expandafter        %2
+       \expandafter       %1
+           \expandafter         %3 expands the \csname inside \end<space>
+       \expandafter       %1
+         \expandafter        %2  expands \end<space>
+       \expandafter       %1     expands the \else
+           \z@
+       \else
+         \expandafter\z@\expandafter\protect
+       \fi
+   }%
+   \expandafter\noexpand\csname end \endcsname
+  }
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    下面是 \cs{end} 的原始定义，即它在 \LaTeX{} 中沿用数十年、如今藏在 \verb*=\end = 中的样子。
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\end}{Making \begin/\end robust}%
+%<latexrelease>\def\end#1{%
+%<latexrelease>  \csname end#1\endcsname\@checkend{#1}%
+%<latexrelease>  \expandafter\endgroup\if@endpe\@doendpe\fi
+%<latexrelease>  \if@ignore\@ignorefalse\ignorespaces\fi}
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+
+
+  
+%  \begin{macro}{\end\verbvisiblespace}
+%    末尾带空格的内部版本。
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2024/11/01}%
+%<latexrelease>                 {\end!space}{New @endpe handling}%
+\@namedef{end }#1{%
+  \romannumeral
+    \IfHookEmptyTF{env/#1/end}%
+        {\expandafter\z@}%
+        {\z@\UseHook{env/#1/end}}%
+    \csname end#1\endcsname\@checkend{#1}%
+%    \end{macrocode}
+%    现在我们可以关闭环境组，由于新的 \cs{if@endpe} 处理，我们不再需要 \cs{expandafter} 跳出组。
+%
+%
+% \changes{v1.2d}{2024/06/23}{为新的 \texttt{@endpe} 处理作调整}
+%    \begin{macrocode}
+%    \expandafter\endgroup\if@endpe\@doendpe\fi
+    \endgroup
+    \UseHook{env/#1/after}%
+    \if@ignore\@ignorefalse\ignorespaces\fi
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    添加钩子的版本（因此与 2019 版本不同）。它修正了 tlb3722，但该改动或许本应放在 \texttt{tabularx} 中。
+%
+%
+%    \begin{macrocode}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\end!space}{Use hook system}%
+%<latexrelease>
+%<latexrelease>\@namedef{end }#1{%
+%<latexrelease>  \romannumeral
+%<latexrelease>    \IfHookEmptyTF{env/#1/end}%
+%<latexrelease>        {\expandafter\z@}%
+%<latexrelease>        {\z@\UseHook{env/#1/end}}%
+%<latexrelease>    \csname end#1\endcsname\@checkend{#1}%
+%<latexrelease>    \expandafter\endgroup\if@endpe\@doendpe\fi
+%<latexrelease>    \UseHook{env/#1/after}%
+%<latexrelease>    \if@ignore\@ignorefalse\ignorespaces\fi
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    顺便记录未修正 tlb3722 的版本：
+%\begin{verbatim}
+%\@namedef{end }#1{%
+%  \UseHook{env/#1/end}%
+%  \csname end#1\endcsname\@checkend{#1}%
+%  \expandafter\endgroup\if@endpe\@doendpe\fi
+%  \UseHook{env/#1/after}%
+%  \if@ignore\@ignorefalse\ignorespaces\fi}%
+% \end{verbatim}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\end!space}{Making \begin/\end robust}%
+%<latexrelease>
+%<latexrelease>\@namedef{end }#1{%
+%<latexrelease>  \csname end#1\endcsname\@checkend{#1}%
+%<latexrelease>  \expandafter\endgroup\if@endpe\@doendpe\fi
+%<latexrelease>  \if@ignore\@ignorefalse\ignorespaces\fi}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% 
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\end!space}{Making \begin/\end robust}%
+%    \end{macrocode}
+%     撤销内部命令，因为不幸的是有些宏包测试它们是否存在，而非使用 \cs{IfFormatAtLeastTF}。
+%
+% \changes{v1.1y}{2021/02/08}{回滚时撤销健壮 \cs{begin} 和 \cs{end} 的内部实现 (gh/494)}
+%
+%    \begin{macrocode}
+%<latexrelease>\expandafter\let\csname end \endcsname\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+%  \begin{macro}{\@checkend}
+%    \begin{macrocode}
+\def\@checkend#1{\def\reserved@a{#1}\ifx
+      \reserved@a\@currenvir \else\@badend{#1}\fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@currenvline}
+%    我们确实需要在顶层为 |\@currenvline| 设一个默认值，因为 document 环境会取消花括号组。
+%    这意味着与 |\begin|\allowbreak|{document}| 不匹配时不会产生行号。
+%    因此外层默认必须为 |\@empty|，否则最终会多出两个空格。
+%
+%
+% \changes{v1.0q}{1994/05/24}{用 \cs{@empty} 作为外层默认}
+%    \begin{macrocode}
+\let\@currenvline\@empty
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\AtBeginEnvironment,\AtEndEnvironment,
+%                \BeforeBeginEnvironment,\AfterEndEnvironment}
+%    
+%    我们直接提供 4 个高层钩子接口，其余接口仅在装载 etoolbox 时提供。
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\AtBeginEnvironment}{Hooks for environments}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\newcommand\AtBeginEnvironment[2][.]    {\AddToHook{env/#2/begin}[#1]}
+\newcommand\AtEndEnvironment[2][.]      {\AddToHook{env/#2/end}[#1]}
+\newcommand\BeforeBeginEnvironment[2][.]{\AddToHook{env/#2/before}[#1]}
+\newcommand\AfterEndEnvironment[2][.]   {\AddToHook{env/#2/after}[#1]}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\AtBeginEnvironment}{Hooks for environments}%
+%<latexrelease>
+%<latexrelease>\let\AtBeginEnvironment\@undefined
+%<latexrelease>\let\AtEndEnvironment\@undefined
+%<latexrelease>\let\BeforeBeginEnvironment\@undefined
+%<latexrelease>\let\AfterEndEnvironment\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%    
+%
+%
+% \subsection{居中、右对齐、左对齐}
+%
+%    \begin{macrocode}
+\message{center,}
+%    \end{macrocode}
+%
+% \begin{oldcomments}
+%
+% \center, \flushright and \flushleft set
+%   \rightskip = 0pt or \@flushglue (as appropriate)
+%   \leftskip  = 0pt or \@flushglue (as appropriate)
+%   \parindent = 0pt
+%   \parfillskip   = 0pt. (except \flushleft)
+%   \\         == \par \vskip -\parskip
+%   \\[LENGTH] == \\ \vskip LENGTH
+%   \\*        == \par \penalty 10000 \vskip -\parskip
+%   \\*[LEN]   == \\* \vskip LENGTH
+%
+% 它们调用 trivlist 环境来处理其前后的垂直间距。
+%
+%
+% \centering、\raggedright 和 \raggedleft 是上述环境对应的声明形式。
+%
+%
+% 不过 \raggedright 的作用更普遍。它把 \@rightskip 设为 flushglue。
+% 每个把 \rightskip 设为其「普通」值的环境（如列表环境）都把它设为 \@rightskip。
+%
+%
+%
+% \end{oldcomments}
+%
+% \begin{macro}{\@centercr}
+% \changes{v1.0h}{1994/05/03}{\cs{@badcrerr} 被 \cs{@nolnerr} 替换}
+% \changes{v1.0z}{1995/07/13}{使用 \cs{nobreak}}
+% \changes{v1.1s}{2019/11/02}{使 \cs{@centercr} 健壮 (gh/203)}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/02/02}%
+%<latexrelease>                 {\@centercr}{Make robust}%
+\protected\def\@centercr{\ifhmode \unskip\else \@nolnerr\fi
+       \par\@ifstar{\nobreak\@xcentercr}\@xcentercr}
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@centercr}{Make robust}%
+%<latexrelease>
+%<latexrelease>\def\@centercr{\ifhmode \unskip\else \@nolnerr\fi
+%<latexrelease>       \par\@ifstar{\nobreak\@xcentercr}\@xcentercr}
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xcentercr}
+%    \begin{macrocode}
+\def\@xcentercr{\addvspace{-\parskip}\@ifnextchar
+    [\@icentercr\ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@icentercr}
+% \changes{v1.1t}{2020/04/21}{支持 calc 语法 (gh/152)}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@icentercr}{centering, etc support calc}%
+\def\@icentercr[#1]{\@vspace@calcify{#1}\ignorespaces}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@icentercr}{centering, etc support calc}%
+%<latexrelease>
+%<latexrelease>\def\@icentercr[#1]{\vskip #1\ignorespaces}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{environment}{center}
+% \changes{v0.9h}{1993/12/13}{移除 \cs{item} 的可选参数}
+% \changes{v1.0u}{1994/11/12}{把 end 宏改为 \cs{def}：更安全且一致}
+%
+%    我们用 |\relax| 防止 |\item| 扫描过远。
+%    \begin{macrocode}
+\def\center{\trivlist \centering\item\relax}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\endcenter{\endtrivlist}
+%    \end{macrocode}
+% \end{environment}
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\centering}{Set finaldhypendemerits}%
+%    \end{macrocode}
+%
+% \begin{macro}{\centering}
+% \changes{v1.1u}{2020/05/31}{添加 \cs{finalhyphendemerits} 设置 (gh/247)}
+%    \begin{macrocode}
+\DeclareRobustCommand\centering{%
+  \let\\\@centercr
+  \rightskip\@flushglue\leftskip\@flushglue
+  \finalhyphendemerits=\z@
+  \parindent\z@\parfillskip\z@skip}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\raggedright}
+% \changes{v1.1u}{2020/05/31}{添加 \cs{finalhyphendemerits} 设置 (gh/247)}
+%    \begin{macrocode}
+\DeclareRobustCommand\raggedright{%
+  \let\\\@centercr\@rightskip\@flushglue \rightskip\@rightskip
+  \finalhyphendemerits=\z@
+  \leftskip\z@skip
+  \parindent\z@}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\raggedleft}
+% \changes{v1.1u}{2020/05/31}{添加 \cs{finalhyphendemerits} 设置 (gh/247)}
+%    \begin{macrocode}
+\DeclareRobustCommand\raggedleft{%
+  \let\\\@centercr
+  \rightskip\z@skip\leftskip\@flushglue
+  \finalhyphendemerits=\z@
+  \parindent\z@\parfillskip\z@skip}
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\centering}{Make commands robust}%
+%<latexrelease>
+%<latexrelease>\DeclareRobustCommand\centering{%
+%<latexrelease>  \let\\\@centercr
+%<latexrelease>  \rightskip\@flushglue\leftskip\@flushglue
+%<latexrelease>  \parindent\z@\parfillskip\z@skip}
+%<latexrelease>\DeclareRobustCommand\raggedright{%
+%<latexrelease>  \let\\\@centercr\@rightskip\@flushglue \rightskip\@rightskip
+%<latexrelease>  \leftskip\z@skip
+%<latexrelease>  \parindent\z@}
+%<latexrelease>\DeclareRobustCommand\raggedleft{%
+%<latexrelease>  \let\\\@centercr
+%<latexrelease>  \rightskip\z@skip\leftskip\@flushglue
+%<latexrelease>  \parindent\z@\parfillskip\z@skip}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\centering}{Make commands robust}%
+%<latexrelease>
+%<latexrelease>\kernel@make@fragile\centering
+%<latexrelease>\kernel@make@fragile\raggedright
+%<latexrelease>\kernel@make@fragile\raggedleft
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%
+%
+% \begin{macro}{\@rightskip}
+%    \begin{macrocode}
+\newskip\@rightskip \@rightskip \z@skip
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{environment}{flushleft}
+% \changes{v0.9h}{1993/12/13}{移除 \cs{item} 的可选参数}
+% \changes{v1.0u}{1994/11/12}{把 end 宏改为 \cs{def}：更安全且一致}
+%
+%    我们用 |\relax| 防止 |\item| 扫描过远。
+%    \begin{macrocode}
+\def\flushleft{\trivlist \raggedright\item\relax}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\endflushleft{\endtrivlist}
+%    \end{macrocode}
+% \end{environment}
+%
+%
+% \begin{environment}{flushright}
+% \changes{v0.9h}{1993/12/13}{移除 \cs{item} 的可选参数}
+% \changes{v1.0u}{1994/11/12}{把 end 宏改为 \cs{def}：更安全且一致}
+%
+%    我们用 |\relax| 防止 |\item| 扫描过远。
+%    \begin{macrocode}
+\def\flushright{\trivlist \raggedleft\item\relax}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\endflushright{\endtrivlist}
+%    \end{macrocode}
+% \end{environment}
+%
+%
+% \subsection{逐字环境}
+%
+%    \begin{macrocode}
+\message{verbatim,}
+%    \end{macrocode}
+%
+%  verbatim 环境使用等宽 |\ttfamily| 字体，把空白转成空格，每个回车（或连续回车序列）另起一行，并按字面解释 \emph{每个} 字符。
+%  即所有特殊字符 |\, {, $| 等都被设为 'other' 的 |\catcode|。
+%
+%
+%
+%
+%
+% 命令 |\verb| 产生行内逐字文本，其参数由任意一对字符界定。
+%  例如 |\verb #...#| 以 `|...|' 为参数，并以 |\ttfamily| 字体逐字排版。
+%
+%
+%  这些命令的 * 变体相同，只是空格打印为《\TeX{}book》的空格字符，而非空白。
+%
+%
+%  \begin{macro}{\@vobeyspaces}
+% \changes{v1.2b}{2023/06/15}{支持制表符}
+%  \begin{macro}{\@vobeytabs}
+% \changes{v1.2b}{2023/06/14}{新增宏}
+% \changes{v1.2c}{2023/09/01}{为活动制表符提供全局定义}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2023/11/01}%
+%<latexrelease>                 {\@vobeytabs}{Obeyed tabs}%
+%<*2ekernel|latexrelease>
+{\catcode`\ =\active%
+\gdef\@vobeyspaces{\catcode`\ \active\let \@xobeysp\@vobeytabs}}
+{\catcode`\^^I=\active
+\gdef\@vobeytabs{\catcode`\^^I\active\let^^I\@xobeytab}%
+\global\let^^I=\space
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@vobeytabs}{Obeyed tabs}%
+%<latexrelease>{\catcode`\ =\active%
+%<latexrelease>\gdef\@vobeyspaces{\catcode`\ \active\let \@xobeysp}}
+%<latexrelease>\let\@vobeytabs\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%  \begin{macro}{\@xobeysp}
+% \changes{v1.0z}{1995/07/13}{使用 \cs{nobreak}}
+% \changes{v1.1f}{1996/09/28}{移到 ltspace.dtx}
+% \end{macro}
+%
+%
+%  \begin{macro}{\@xverbatim}
+%  \begin{macro}{\@sxverbatim}
+%    \begin{macrocode}
+\begingroup \catcode `|=0 \catcode `[= 1
+\catcode`]=2 \catcode `\{=12 \catcode `\}=12
+\catcode`\\=12 |gdef|@xverbatim#1\end{verbatim}[#1|end[verbatim]]
+|gdef|@sxverbatim#1\end{verbatim*}[#1|end[verbatim*]]
+|endgroup
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%  \begin{macro}{\@verbatim}
+% \changes{LaTeX2.09}{1991/07/24}{在 \cs{par} 的定义中添加 \cs{penalty}\cs{interlinepenalty}，使 \cs{samepage} 生效}
+%
+% \changes{v0.9h}{1993/12/13}{移除 \cs{item} 的可选参数}
+%    verbatim 环境的真正开始
+%    我们用 |\relax| 防止 |\item| 扫描过远。
+% \changes{v0.9p}{1994/01/18}
+%         {添加 \cs{global}\cs{@inlabelfalse}}
+% \changes{v1.0b}{1994/03/16}
+%         {再次移除 \cs{global}\cs{@inlabelfalse}。}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2017-04-15}{\@verbatim}%
+%<latexrelease>                 {Disable hyphenation in verbatim}%
+\def\@verbatim{\trivlist \item\relax
+  \if@minipage\else\vskip\parskip\fi
+  \leftskip\@totalleftmargin\rightskip\z@skip
+  \parindent\z@\parfillskip\@flushglue\parskip\z@skip
+%    \end{macrocode}
+% \changes{LaTeX2.09}{1991/08/26}{添加 \cs{@@par}}
+%    添加 |\@@par| 以清除来自外层列表的可能 |\parshape| 定义（verbatim 专家说的）。
+%
+% \changes{v0.9p}{1994/01/18}
+%         {仅在处于 hmode 时添加 \cs{penalty}}
+% 垂直模式时切换语言。
+%    \begin{macrocode}
+  \@@par
+%    \end{macrocode}
+% 在此设置 |\language| 以抑制断字。这样做而非设置 |\hyphenchar|，因为后者是全局设置。
+%
+%    \begin{macrocode}
+  \language\l@nohyphenation
+  \@tempswafalse
+  \def\par{%
+    \if@tempswa
+%    \end{macrocode}
+%    添加 |\leavevmode|：例如当一个空白 verbatim 行是列表项中第一个内容时就需要它（哇！）。
+%
+% \changes{v1.0f}{1994/04/29}{添加 \cs{leavevmode}}
+%    \begin{macrocode}
+      \leavevmode \null \@@par\penalty\interlinepenalty
+    \else
+      \@tempswatrue
+      \ifhmode\@@par\penalty\interlinepenalty\fi
+    \fi}%
+%    \end{macrocode}
+%    为便于定制，我们把所用字体藏在一个单独的宏中。
+%  \changes{v0.9a}{1993/11/21}{用 \cs{verbatim@font} 代替 \cs{tt}}
+%  \changes{v0.9h}{1993/12/13}{重新添加 \cs{@noligs}}
+%  \changes{v1.1d}{1996/06/03}{交换下面两行代码，使 \cs{dospecials} 不能重置由 \cs{@noligs} 处理的字符的 category code。}
+%
+%
+%  \changes{v1.1h}{2000/01/07}{即使字体允许断字也禁用。}
+%  \changes{v1.1m}{2017-03-09}{用 \cs{language} 而非 \cs{hyphenchar}}
+%    \begin{macrocode}
+  \let\do\@makeother \dospecials
+  \obeylines \verbatim@font \@noligs
+%    \end{macrocode}
+%    为避免在标签盒子之后出现断点，我们去掉列表宏放在那里的罚值：|\unpenalty| 的又一用途！
+%
+% \changes{v1.0f}{1994/04/29}{添加对 \cs{everypar} 的更改}
+%    \begin{macrocode}
+  \everypar \expandafter{\the\everypar \unpenalty}%
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000-00-00}{\@verbatim}%
+%<latexrelease>                 {Disable hyphenation in verbatim}%
+%<latexrelease>\def\@verbatim{\trivlist \item\relax
+%<latexrelease>  \if@minipage\else\vskip\parskip\fi
+%<latexrelease>  \leftskip\@totalleftmargin\rightskip\z@skip
+%<latexrelease>  \parindent\z@\parfillskip\@flushglue\parskip\z@skip
+%<latexrelease>  \@@par
+%<latexrelease>  \@tempswafalse
+%<latexrelease>  \def\par{%
+%<latexrelease>    \if@tempswa
+%<latexrelease>      \leavevmode \null \@@par\penalty\interlinepenalty
+%<latexrelease>    \else
+%<latexrelease>      \@tempswatrue
+%<latexrelease>      \ifhmode\@@par\penalty\interlinepenalty\fi
+%<latexrelease>    \fi}%
+%<latexrelease>  \let\do\@makeother \dospecials
+%<latexrelease>  \obeylines \verbatim@font \@noligs
+%<latexrelease>  \hyphenchar\font\m@ne
+%<latexrelease>  \everypar \expandafter{\the\everypar \unpenalty}%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{environment}{verbatim}
+%  \begin{macro}{\verbatim}
+%  \begin{macro}{\endverbatim}
+%    (RmS 93/09/19) 防止空 verbatim 环境触发 `missing item' 错误消息。
+%
+%    \begin{macrocode}
+\def\verbatim{\@verbatim \frenchspacing\@vobeyspaces \@xverbatim}
+\def\endverbatim{\if@newlist \leavevmode\fi\endtrivlist}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{environment}
+%
+%  \begin{macro}{\verbatim@font}
+% \changes{v0.9a}{1993/11/21}{新增宏}
+%    选择用于逐字排版字体的宏。
+%    如有必要，它还为所用字体做其他工作。
+% \changes{v0.9s}{1994/01/21}{移除不必要的 category code hack。}
+%
+%    \begin{macrocode}
+\def\verbatim@font{\normalfont\ttfamily}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2018/12/01}%
+%<latexrelease>                 {\verbvisiblespace}{Setup visible space for \verb}%
+%    \end{macrocode}
+%
+%
+%  \begin{macro}{\asciispace}
+%    槽 32 中的字符，在打字机字体中（历史上）是可见空格，而在其他字体中是真正的空格或别的什么。
+%
+% \changes{v1.1o}{2018/10/11}
+%     {在 \cs{verb*} 中也为 XeTeX 和 LuaTeX 提供可见空格 (github/69)}
+%    \begin{macrocode}
+\DeclareRobustCommand\asciispace{\char 32 }
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\verbvisiblespace}
+%    这定义了如何在 |\verb*| 及类似命令中得到可见空格。
+%    在经典 \TeX{} 中这只是槽 32，但在 TU 编码字体中我们切换字体并从 cmtt 取字符。
+%
+%
+% \changes{v1.1o}{2018/10/11}
+%     {在 \cs{verb*} 中也为 XeTeX 和 LuaTeX 提供可见空格 (github/69)}
+% \changes{v1.1o}{2018/10/11}
+%     {使 \cs{verbvisiblespace} 可在正文中使用 (github/70)}
+%    \begin{macrocode}
+\ifx\Umathcode\@undefined
+  \let\verbvisiblespace\asciispace                                % Pdftex version
+\else
+  \DeclareRobustCommand\verbvisiblespace
+           {\leavevmode{\usefont{OT1}{cmtt}{m}{n}\asciispace}}    % xetex/luatex version
+\fi
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% ^^A \@setupverbvisiblespace 曾在此处
+%
+%  \begin{macro}{\@verbvisiblespacebox}
+%    若当前打字机字体中可见空格字符不在槽 32，则用此盒子存放它。
+%
+% \changes{v1.1o}{2018/10/11}
+%     {在 \cs{verb*} 中也为 XeTeX 和 LuaTeX 提供可见空格 (github/69)}
+%    \begin{macrocode}
+\newbox\@verbvisiblespacebox
+%    \end{macrocode}
+%  \end{macro}
+%
+%^^A  \@sverb was here
+%
+%  \begin{environment}{verbatim*}
+%    对于 \texttt{verbatim*}，我们还要设置正确的可见空格字符定义，然后运行 |\@vobeyspaces|。
+%    由于这段代码不作为普通 verbatim 环境的一部分被调用（这次方法反过来），我们不必检查空格是否已是活动的——它本不该是。
+%
+%
+%
+% \changes{v1.1o}{2018/10/11}
+%     {在 \cs{verb*} 中也为 XeTeX 和 LuaTeX 提供可见空格 (github/69)}
+% \changes{v1.2b}{2023/06/14}
+%     {在 \cs{verb*} 中支持可见制表符}
+%    \begin{macrocode}
+\@namedef{verbatim*}{\@verbatim
+  \@setupverbvisiblespace
+  \frenchspacing\@vobeyspaces\@sxverbatim}
+\expandafter\let\csname endverbatim*\endcsname =\endverbatim
+%    \end{macrocode}
+%  \end{environment}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\verbvisiblespace}{Setup visible space for \verb}%
+%<latexrelease>
+%<latexrelease>\@namedef{verbatim*}{\@verbatim\@sxverbatim}
+%<latexrelease>
+%<latexrelease>\let\asciispace            \@undefined
+%<latexrelease>\let\verbvisiblespace      \@undefined
+%<latexrelease>\let\@setupverbvisiblespace\@undefined
+%<latexrelease>\let\@verbvisiblespacebox  \@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%  \begin{macro}{\@setupverbvisiblespace}
+%
+%    在 pdf\TeX{} 中，catcode 12 的空格会产生槽 32 中的字符，我们假定它是可见空格字符（在 OT1 或 T1 编码的打字机字体中）。
+%   在 Xe\TeX{} 或 Lua\TeX{} 中通常使用 TU 编码字体，该槽位是真正的空格。
+%   因此这种情况下我们这样做：检查 |\verbvisiblespace| 的定义，若它是 |\asciispace|，我们假定可以用 char32（例如在 pdf\TeX{} 中）。然后重定义 |\@xobeysp|，使运行 |\@vobeyspaces| 后每个活动空格都得到槽 32 的字符。
+%
+%
+%
+%
+%
+%
+%
+%
+% \changes{v1.1o}{2018/10/11}
+%     {在 \cs{verb*} 中也为 XeTeX 和 LuaTeX 提供可见空格 (github/69)}
+% \changes{v1.2b}{2023/06/15}
+%     {支持可见制表符}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2023/11/01}%
+%<latexrelease>                 {\@setupverbvisiblespace}{Setup visible tab for \verb}%
+\def\@setupverbvisiblespace{%
+  \ifx\verbvisiblespace\asciispace
+    \let\@xobeysp\asciispace
+  \else
+%    \end{macrocode}
+%   否则我们测量当前等宽字体中一个字符的宽度，
+%   把一个 |\verbvisiblespace| 放入一个宽度正好的盒子，然后用它作为空格字符。
+%   默认这是来自 OT1 cmtt 的空格字符，但通过更改 |\verbvisiblespace|，例如可以用当前打字机字体的 |\textvisiblespace|。
+%
+%
+%
+%
+%    \begin{macrocode}
+    \setbox\z@\hbox{x}%
+    \setbox\@verbvisiblespacebox\hbox to\wd\z@{\hss\verbvisiblespace\hss}%
+    \def\@xobeysp{\leavevmode\copy\@verbvisiblespacebox}%
+  \fi
+  \@setupverbvisibletab
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2018/12/01}%
+%<latexrelease>                 {\@setupverbvisiblespace}{Setup visible space for \verb}%
+%<latexrelease>\def\@setupverbvisiblespace{%
+%<latexrelease>  \ifx\verbvisiblespace\asciispace
+%<latexrelease>    \let\@xobeysp\asciispace
+%<latexrelease>  \else
+%<latexrelease>    \setbox\z@\hbox{x}%
+%<latexrelease>    \setbox\@verbvisiblespacebox\hbox to\wd\z@{\hss\verbvisiblespace\hss}%
+%<latexrelease>    \def\@xobeysp{\leavevmode\copy\@verbvisiblespacebox}%
+%<latexrelease>  \fi
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@setupverbvisiblespace}{Setup visible space for \verb}%
+%<latexrelease>\let\@setupverbvisiblespace\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@setupverbvisibletab}
+% \changes{v1.2q}{2023/06/15}
+%     {在 \cs{verb*} 中提供可见制表符}
+%   一个重定向：只是简单的包装。
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2023/11/01}%
+%<latexrelease>                 {\@setupverbvisibletab}{Setup visible tab for \verb}%
+%<*2ekernel|latexrelease>
+\def\@setupverbvisibletab{\let\@xobeytab\@xobeysp}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@setupverbvisibletab}{Setup visible tab for \verb}%
+%<latexrelease>\let\@setupverbvisibletab\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\@sverb}
+% \begin{macro}{\@@sverb}
+% \changes{v1.0j}{1994/05/10}{微调错误消息文本。}
+% 更改 |\@sverb| 和 |\@verb| 的定义，使 |\verb+ foo+| 在一行开头时不丢失前导空白。
+% 改动于 1989 年 5 月 24 日。由 Frank Mittelbach 和 Rainer Sch\"opf 建议。
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2023/11/01}%
+%<latexrelease>                 {\@sverb}{Support visible tabs}%
+%    \end{macrocode}
+%    
+%    若用户输入 \verb=\verb !~! foo=，那么出人意料地我们会把空格当成分界符，从而在输出中得到 ``\verb=!~!foo=''。
+%    为避免这种情形，我们检查 \verb=#1= 是否具有空格的字符码；若是则递归，否则调用 \cs{@@sverb}（它是 \cs{@sverb} 的原始定义）。
+%
+%
+%
+%
+% \changes{v1.1u}{2020/04/22}{去掉 \cs{verb} 分界符前的空格 (gh/327)}
+%    \begin{macrocode}
+\def\@sverb#1{\if\noexpand#1 \expandafter\@sverb\else\@@sverb{#1}\fi}
+%    \end{macrocode}
+%    
+% \changes{v1.1z}{2021/06/05}{规范化错误消息}
+%    \begin{macrocode}
+\def\@@sverb#1{%
+  \catcode`#1\active
+  \lccode`\~`#1%
+  \gdef\verb@balance@group{\verb@egroup
+     \@latex@error{\noexpand\verb illegal in argument}\@ehc}%
+  \aftergroup\verb@balance@group
+  \lowercase{\let~\verb@egroup}%
+%    \end{macrocode}
+%    若 |\@sverb| 是从 |\@verb| 调用的，则空格已是活动的并应产生真正的空格。此时我们什么也不做。
+%    否则我们运行 |\@setupverbvisiblespace| 设置正确的可见空格字符，然后运行 |\@vobeyspaces| 使其成为活动空格字符的定义。
+%
+%
+%
+% \changes{v1.1o}{2018/10/11}
+%     {在 \cs{verb*} 中也为 XeTeX 和 LuaTeX 提供可见空格 (github/69)}
+% \changes{v1.2b}{2023/06/15}
+%     {支持可见制表符}
+%    \begin{macrocode}
+  \ifnum0%
+    \ifnum\catcode`\ =\active\else 1\fi
+    \ifnum\catcode`\^^I=\active\else 1\fi
+    =0 %
+  \else  \@setupverbvisiblespace \@vobeyspaces \fi
+}
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@sverb}{Drop spaces before \verb delimiter}%
+%<latexrelease>\def\@@sverb#1{%
+%<latexrelease>  \catcode`#1\active
+%<latexrelease>  \lccode`\~`#1%
+%<latexrelease>  \gdef\verb@balance@group{\verb@egroup
+%<latexrelease>     \@latex@error{\noexpand\verb illegal in argument}\@ehc}%
+%<latexrelease>  \aftergroup\verb@balance@group
+%<latexrelease>  \lowercase{\let~\verb@egroup}%
+%<latexrelease>  \ifnum\catcode`\ =\active
+%<latexrelease>  \else  \@setupverbvisiblespace \@vobeyspaces \fi
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2018/12/01}%
+%<latexrelease>                 {\@sverb}{Setup visible space for \verb}%
+%<latexrelease>
+%<latexrelease>\def\@sverb#1{%
+%<latexrelease>  \catcode`#1\active
+%<latexrelease>  \lccode`\~`#1%
+%<latexrelease>  \gdef\verb@balance@group{\verb@egroup
+%<latexrelease>     \@latex@error{\noexpand\verb illegal in command argument}\@ehc}%
+%<latexrelease>  \aftergroup\verb@balance@group
+%<latexrelease>  \lowercase{\let~\verb@egroup}%
+%<latexrelease>  \ifnum\catcode`\ =\active
+%<latexrelease>  \else  \@setupverbvisiblespace \@vobeyspaces \fi
+%<latexrelease>}
+%<latexrelease>\let\@@sverb\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@sverb}{Setup visible space for \verb}%
+%<latexrelease>\def\@sverb#1{%
+%<latexrelease>  \catcode`#1\active
+%<latexrelease>  \lccode`\~`#1%
+%<latexrelease>  \gdef\verb@balance@group{\verb@egroup
+%<latexrelease>     \@latex@error{\noexpand\verb illegal in command argument}\@ehc}%
+%<latexrelease>  \aftergroup\verb@balance@group
+%<latexrelease>  \lowercase{\let~\verb@egroup}}%
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@makeother}
+%    \begin{macrocode}
+\def\@makeother#1{\catcode`#112\relax}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\verb@balance@group}
+% \changes{LaTeX2.09}{1993/09/07}
+%     {(RmS) 更改 \cs{verb} 的定义，使其能检测缺失的第二个分界符。}
+%
+%    \begin{macrocode}
+\let\verb@balance@group\@empty
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\verb@egroup}
+%    \begin{macrocode}
+\def\verb@egroup{\global\let\verb@balance@group\@empty\egroup}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\verb@eol@error}
+%    \begin{macrocode}
+\begingroup
+  \obeylines%
+  \gdef\verb@eol@error{\obeylines%
+    \def^^M{\verb@egroup\@latex@error{%
+            \noexpand\verb ended by end of line}\@ehc}}%
+\endgroup
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\verb}
+% \changes{LaTeX2.09}{1992/08/24}
+%         {更改 \cs{verb} 和 \cs{@sverb}，使其在数学模式中正确工作}
+%
+% \changes{v0.9a}{1993/11/21}{用 \cs{verbatim@font} 代替 \cs{tt}。}
+%
+% \changes{v1.1a}{1995/09/19}{把 \cs{@noligs} 放到它该在的 \cs{verbatim@font} 之后。}
+%
+%    逐字排版一小段。
+%  \changes{v1.1d}{1996/06/03}{把 verbatim 字体的设置放到 \cs{dospecials} 之后，使 \cs{dospecials} 不能重置由 \cs{@noligs} 处理的字符的 category code。}
+%
+%
+%
+%  \changes{v1.1m}{2017/03/09}
+%         {用 \cs{language} 停止断字}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2017-04-15}{\verb}%
+%<latexrelease>                 {Disable hyphenation in verb}%
+\def\verb{\relax\ifmmode\hbox\else\leavevmode\null\fi
+  \bgroup
+    \verb@eol@error \let\do\@makeother \dospecials
+    \verbatim@font\@noligs
+%    \end{macrocode}
+% 在此设置 |\language| 以抑制断字。这样做而非设置 |\hyphenchar|，因为后者是全局设置。
+%
+%    \begin{macrocode}
+    \language\l@nohyphenation
+    \@ifstar\@sverb\@verb}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000-00-00}{\verb}%
+%<latexrelease>                 {Disable hyphenation in verb}%
+%<latexrelease>\def\verb{\relax\ifmmode\hbox\else\leavevmode\null\fi
+%<latexrelease>  \bgroup
+%<latexrelease>    \verb@eol@error \let\do\@makeother \dospecials
+%<latexrelease>    \verbatim@font\@noligs
+%<latexrelease>    \@ifstar\@sverb\@verb}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+% \begin{macro}{\@verb}
+%    \begin{macrocode}
+\def\@verb{\@vobeyspaces \frenchspacing \@sverb}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\verbatim@nolig@list}
+% \changes{LaTeX2.09}{1993/09/03}
+%         {用可扩展清单替换 \cs{@noligs}}
+%    \begin{macrocode}
+\def\verbatim@nolig@list{\do\`\do\<\do\>\do\,\do\'\do\-}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\do@noligs}
+%    \begin{macrocode}
+\def\do@noligs#1{%
+  \catcode`#1\active
+  \begingroup
+     \lccode`\~`#1\relax
+     \lowercase{\endgroup\def~{\leavevmode\kern\z@\char`#1}}}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@noligs}
+%    为与使用 |\@noligs| 的宏包保持兼容，我们保留它。
+% \changes{v0.9h}{1993/12/13}{Readded \cs{@noligs}}
+%    \begin{macrocode}
+\def\@noligs{\let\do\do@noligs \verbatim@nolig@list}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \changes{v0.9i}{1993/12/16}{添加 \cs{literal}}
+% \changes{v1.0r}{1994/05/26/16}{移除 \cs{literal}}
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}
+%
+% \Finale
+%

@@ -1,0 +1,1844 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 2020-2026
+%     Frank Mittelbach, Phelype Oleinik and The LaTeX Project
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%
+%%% From File: ltfilehook.dtx
+%
+% \fi
+%\iffalse
+%<*driver,structuredlog>
+%\fi
+\def\ltfilehookdate{2026-11-01}
+\def\ltfilehookversion{v1.0q}
+%\iffalse
+%</driver,structuredlog>
+%<*driver>
+%\fi
+\expanded{\noexpand\ProvidesFile{ltfilehook.dtx}
+[\ltfilehookdate\space \ltfilehookversion\space LaTeX Kernel (hooks)]}
+% \iffalse
+%
+\documentclass{l3in2edoc}
+
+\providecommand\InternalDetectionOff{}
+\providecommand\InternalDetectionOn{}
+
+
+\usepackage{structuredlog}  % for demonstration
+
+\EnableCrossrefs
+\CodelineIndex
+\begin{document}
+  \DocInput{ltfilehook.dtx}
+\end{document}
+%</driver>
+%
+% \fi
+%
+%
+% \long\def\fmi#1{\begin{quote}\itshape Todo: #1\end{quote}}
+%
+% \providecommand\hook[1]{\texttt{#1}}
+%
+%
+% \title{\LaTeX{} 的文件钩子管理\thanks{本代码版本
+%    为 \ltfilehookversion\，日期 \ltfilehookdate，\copyright\ \LaTeX\
+%    项目。}}
+%
+% \author{Frank Mittelbach, Phelype Oleinik, \LaTeX{} Project Team}
+%
+% \maketitle
+%
+%
+%
+% \tableofcontents
+%
+% \section{引言}
+%
+%
+%
+% \subsection{提供的钩子}
+%
+%    本代码提供若干钩子，宏包（或用户）可向其中添加代码以支持不同用例。
+%    许多钩子成对提供（即第二个钩子是反向的。另需注意，这些钩子对与其他钩子对之间正确嵌套。
+%
+%
+%
+%
+%    有些钩子对某一类型的所有文件都执行（若它们含代码），例如对所有 \enquote{include 文件} 或所有 \enquote{宏包}；
+%    也有些钩子只针对单个文件，例如在宏包 \texttt{foo.sty} 加载后做某件事。
+%
+%
+%
+%
+%
+%
+% \subsection{文件读取的通用钩子}
+% \label{sec:general-file-hooks}
+%
+%    对每个用文档级命令（如 \cs{input}、\cs{include}、\cs{usepackage} 等）读取的文件，都会调用四个钩子。
+%    对用内部低层方法（如 \cs{@input} 或 \cs{openin}）读取的文件则不调用。
+%
+%
+%
+%  \begin{variable}{file/before,file/.../before,
+%                   file/.../after,file/after,
+%                   }
+%    它们是：
+%    \begin{description}
+%    \item[\hook{file/before}, \hook{file/\meta{file-name}/before}]
+%
+%       这些钩子按此顺序在文件加载读取之前执行。
+%       第一个钩子的代码对每个文件都执行，第二个只对匹配 \meta{文件名} 的文件执行，
+% 允许你指定只适用于一个文件的代码。
+%
+%
+%
+%    \item[\hook{file/\meta{file-name}/after}, \hook{file/after}]
+%
+%       这些钩子在名为 \meta{文件名} 的文件被完全读取之后执行。
+%       顺序是反的（特定者在前），使 \hook{/before} 与 \hook{/after} 钩子正确嵌套，
+% 若其中任何一个涉及分组（例如含有环境），这一点很重要。
+% 此外两个钩子都是反向钩子，以支持向 \hook{/before} 和 \hook{/after} 钩子添加代码的不同宏包正确嵌套。
+%
+%
+%
+%
+%
+%    \end{description}
+%  \end{variable}
+%
+%
+%     因此，对任何经 \LaTeX{} 用户界面命令读取的文件，钩子处理的整体顺序为：
+%
+%
+%  \begin{tabbing}
+%    mm\=mm\=mm\=mm\=\kill
+%    \>\cs{UseHook}\texttt{\{\hook{file/before}\}} \\
+%    \>\cs{UseHook}\texttt{\{\hook{file/\meta{file name}/before}\}} \\
+%    \>\> \meta{file contents} \\
+%    \>\cs{UseHook}\texttt{\{\hook{file/\meta{file name}/after}\}} \\
+%    \>\cs{UseHook}\texttt{\{\hook{file/after}\}}
+%  \end{tabbing}
+%
+%    文件钩子只按文件名与扩展名引用文件，因此 \meta{文件名} 应是文件系统上的文件名，
+% 带扩展名（若有）且不带路径。
+% 与 \cs{input} 及类似命令不同，钩子 \meta{文件名} 不默认假定 \texttt{.tex} 扩展名，
+% 因此 \texttt{.tex} 文件必须带扩展名指定才能被识别。
+% 子文件夹中的文件也应只按名称与扩展名引用。
+%
+%
+%
+%
+%
+%    无扩展名文件也可以工作，此时应不带扩展名给出。
+% 但注意 \TeX{} 优先 \texttt{.tex} 文件，因此若搜索路径中同时存在
+% \texttt{foo} 与 \texttt{foo.tex}，只会看到后者。
+%
+%
+%    输入文件时，\meta{文件名} 可从 \cs{CurrentFile} 取得，访问
+% \hook{file/\meta{文件名}/before} 与
+% \hook{file/\meta{文件名}/after} 时用到它。
+%
+%
+%  \begin{variable}{\CurrentFile}
+%    即将读取（或刚读完）的文件名通过 \cs{CurrentFile} 对钩子可用
+%（目前还没有对应的 \texttt{expl3} 名）。文件名总是带扩展名给出，
+% 即它在硬盘上的样子，但不带任何指定路径。
+% 例如 \verb=\input{sample}= 与 \verb=\input{app/sample.tex}= 的
+% \cs{CurrentFile} 都是 \texttt{sample.tex}。
+%
+%
+%  \end{variable}
+%
+%  \begin{variable}{\CurrentFilePath}
+%    当前文件的路径（与 \cs{CurrentFile} 互补）在需要时可从 \cs{CurrentFilePath} 取得。
+% \cs{CurrentFilePath} 返回的路径只是用户路径，
+% 通过 \cs{input@path}（或 \pkg{expl3} 的等价物 \cs{l_file_search_path_seq}）给出，
+% 或在 \cs{input} 命令（或等价命令）中直接键入路径。
+% 由 \texttt{kpsewhich} 定位的文件，路径由 \TeX{} 实现内部补上，
+% 因此在宏层面看起来文件就在当前文件夹，这些情形下
+% \cs{CurrentFilePath} 中的路径为空（主要是宏包与类文件）。
+%
+%
+%
+%  \end{variable}
+%
+%  \begin{variable}{\CurrentFileUsed,\CurrentFilePathUsed}
+%    通常它们与 \cs{CurrentFile} 和 \cs{CurrentFilePath} 相同。
+% 当 \cs{CurrentFile} 发生文件替换时会不同。此时，
+% \cs{CurrentFileUsed} 和 \cs{CurrentFilePathUsed} 保存 \LaTeX 实际加载的
+% 真实文件名与路径，而 \cs{CurrentFile} 和 \cs{CurrentFilePath} 保存
+% \emph{被请求的} 名称。除非要对正在读取的文件做非常特定的处理，
+% 否则用 \cs{CurrentFile} 和 \cs{CurrentFilePath} 就够了。
+%
+%
+%
+%  \end{variable}
+%
+% \subsection{宏包与类文件的钩子}
+%
+%    加载宏包与类文件的命令（如 \cs{usepackage}、\cs{RequirePackage}、\cs{LoadPackageWithOptions} 等）
+% 在用于加载宏包或类文件时，会提供第~\ref{sec:general-file-hooks} 节的钩子。
+% 例如 \hook{file/array.sty/after} 会在 \pkg{array} 宏包加载后调用。
+% 但由于宏包与类构成一类特殊文件，还有一些仅在加载宏包或类时适用的附加钩子。
+%
+%
+%
+%
+%
+%
+%  \begin{variable}{
+%                   package/before,package/after,
+%                   package/.../before,package/.../after,
+%                   class/before,class/after,
+%                   class/.../before,class/.../after,
+%                   }
+%    它们是：
+%    \begin{description}
+%    \item[\hook{package/before}, \hook{package/after}]
+%
+%      对每个正在加载的宏包都会调用这些钩子。
+%
+%    \item[\hook{package/\meta{name}/before},
+%    \hook{package/\meta{name}/after}]
+%
+%      若宏包名为 \meta{名称}（不带扩展名），还会额外调用这些钩子。
+%
+%
+%    \item[\hook{class/before}, \hook{class/after}]
+%
+%      对每个正在加载的类都会调用这些钩子。
+%
+%    \item[\hook{class/\meta{name}/before}, \hook{class/\meta{name}/after}]
+%
+%      若类名为 \meta{名称}（不带扩展名），还会额外调用这些钩子。
+%
+%
+%    \end{description}
+%     所有 \hook{/after} 钩子都实现为反向钩子。
+%  \end{variable}
+%
+%  \bigskip
+%
+%     \cs{usepackage} 及相关命令的整体执行顺序为：
+%
+%  \begin{tabbing}
+%    mm\=mm\=mm\=mm\=\kill
+%    \>\cs{UseHook}\texttt{\{\hook{package/before}\}} \\
+%    \>\cs{UseOneTimeHook}\texttt{\{\hook{package/\meta{package name}/before}\}} \\[5pt]
+%    \>\>\cs{UseHook}\texttt{\{\hook{file/before}\}} \\
+%    \>\>\cs{UseHook}\texttt{\{\hook{file/\meta{package name}.sty/before}\}} \\
+%    \>\>\> \meta{package contents} \\
+%    \>\>\cs{UseHook}\texttt{\{\hook{file/\meta{package name}.sty/after}\}} \\
+%    \>\>\cs{UseHook}\texttt{\{\hook{file/after}\}} \\[5pt]
+%    \>\>\emph{（若在宏包内部使用，则来自 \cs{AtEndOfPackage} 的代码）} \\[5pt]
+%
+%    \>\cs{UseOneTimeHook}\texttt{\{\hook{package/\meta{package name}/after}\}} \\
+%    \>\cs{UseHook}\texttt{\{\hook{package/after}\}}
+%  \end{tabbing}
+%    类文件加载类似，只是 \hook{package/} 换成 \hook{class/}，
+% \cs{AtEndOfPackage} 换成 \cs{AtEndOfClass}。
+%
+%
+%    若宏包或类未加载，则这些钩子一个都不执行！
+%
+%    所有涉及类或宏包名的钩子都实现为一次性钩子，而其他这类钩子都是普通钩子。
+% 这样可支持如下用例：
+%
+%
+%\begin{verbatim}
+%  \AddToHook{package/varioref/after}
+%        { ... 若宏包被加载（或已加载）则应用我的定制 ... }
+%
+%\end{verbatim}
+%    而无需先测试宏包是否已加载。
+%
+%
+%
+%
+%
+% \subsection{\cs{include} 文件的钩子}
+%
+%    为管理 \cs{include} 文件，\LaTeX{} 在加载这类文件前后各发一个 \cs{clearpage}。
+% 根据用例，可能想在这些 \cs{clearpage} 之前或之后执行代码，
+% 尤其是末尾那个。
+%
+%
+%    在最后那个 \cs{clearpage} 之前执行代码，意味着代码在 include 内容的最后一页
+% 仍在排版时处理。在其后执行，则意味着 include 文件内部的所有浮动体
+% 都已放置（可能又加了页）且最后一页已完成。
+%
+%
+%
+%    由于这些不同情形，我们在三个位置提供钩子。\footnote{若想在第一个 \cs{clearpage} 之前执行代码，
+% 无需用钩子——直接写在 \cs{include} 之前即可。}
+%
+%
+%    当 \cs{include} 文件因 \cs{includeonly} 声明而被跳过时，这些钩子都不执行。
+% 但若 \LaTeX{} 尝试加载该 \cs{include} 文件（即使它不存在，
+% 所发生的只是 \enquote{\texttt{No file \meta{文件名}.tex}}），则它们都执行。
+%
+%
+%
+%
+%  \begin{variable}{include/before,include/.../before,
+%                   include/end,include/.../end,
+%                   include/after,include/.../after,
+%                  }
+%    它们是：
+%    \begin{description}
+%
+%    \item[\hook{include/before}, \hook{include/\meta{name}/before}]
+%
+%      这些钩子（按此顺序）在初始 \cs{clearpage} 之后、\texttt{.aux} 文件改为使用
+% \texttt{\meta{名称}.aux} 之后、但在加载 \texttt{\meta{名称}.tex} 文件之前执行。
+% 换言之，它们在 \cs{include} 文件第一页的最开头执行。
+%
+%
+%
+%
+%
+%    \item[\hook{include/\meta{name}/end}, \hook{include/end}]
+%
+%      这些钩子（按此顺序）在 \LaTeX{} 发出 \cs{clearpage} 之后、
+% 发出 \cs{clearpage} 输出任何推迟浮动体之前执行。
+%
+%
+%
+%    \item[\hook{include/\meta{name}/after}, \hook{include/after}]
+%
+%      这些钩子（按此顺序）在 \LaTeX{} 发出 \cs{clearpage} 之后、
+% 切回写主 \texttt{.aux} 文件之前执行。
+% 因此严格说我们仍在 \cs{include} 内部，若钩子产生任何进一步排版内容
+%（包括任何写入 \texttt{.aux} 文件的东西），它会被视为 include 内容的一部分，
+% 若该文件因某个 \cs{includeonly} 语句未被加载，则它也被跳过。\footnotemark
+%
+%
+%
+%
+%    \item[\hook{include/excluded}, \hook{include/\meta{name}/excluded}]
+%
+%      上面这些 \cs{include} 文件钩子只在文件被加载（更确切地说，尝试加载）时执行。
+% 但若 \cs{include} 文件被显式排除（通过 \cs{includeonly} 语句），
+% 则上面这些钩子被跳过，转而执行 \hook{include/excluded} 钩子，
+% 随后是 \hook{include/\meta{名称}/excluded} 钩子。
+% 这发生在 \LaTeX{} 已为该 include 文件加载 \texttt{.aux} 文件之后，
+% 即 \LaTeX{} 已更新其计数器、假装看到过该文件之后。
+%
+%
+%
+%
+%
+%    \end{description}
+%  \end{variable}\footnotetext{因此
+% 在这些钩子之后会再执行一个 \cs{clearpage}，它通常什么也不做，
+% 但若由此添加了更多内容，则开始新的一页。}
+%
+%
+%
+%    所有涉及 include 文件名的 \hook{include} 钩子都实现为一次性钩子（其他这类钩子为普通钩子）。
+%
+%
+%    若想让代码对每个 \cs{include} 都运行，无论它是否被排除，
+% 请使用 \hook{cmd/include/before} 或 \hook{cmd/include/after} 钩子。
+%
+%
+%
+%
+% \subsection{供 \LaTeX{} 用的高层接口}
+%
+%    我们不在钩子周围提供任何额外包装（如 \pkg{filehook} 或 \pkg{scrlfile} 所做的），
+% 因为我们认为对宏包作者而言，钩子管理的高层命令（如 \cs{AddToHook} 等）
+% 已经足够，而且鉴于钩子有一致的命名约定，实际上更易使用。
+%
+%
+%
+%
+%
+%
+% \subsection{供 \LaTeX{} 用的内核、类与宏包接口}
+%
+% \begin{function}{\declare@file@substitution,\undeclare@file@substitution}
+%   \begin{syntax}
+%     \cs{declare@file@substitution}   \Arg{file} \Arg{replacement-file}
+%     \cs{undeclare@file@substitution} \Arg{file}
+%   \end{syntax}
+%    若请求加载 \meta{文件}，用 \meta{替换文件} 替换它。
+% \cs{CurrentFile} 仍指向 \meta{文件}，但 \cs{CurrentFileUsed} 显示实际加载的文件。
+%
+%
+%
+%    本声明的主要用例是：提供某宏包的修正版——该宏包因许可证不能改动，
+% 却因 \LaTeX{} 内核改动而不再工作；或提供一个利用新内核功能的版本，
+% 而原宏包仍可供旧版本使用。
+% 因此它主要面向 \LaTeX{} 内核使用，但其他用例也可设想。
+%
+%
+%
+%
+%
+%    \cs{undeclare@file@substitution} 声明撤销先前做的替换。
+%
+%
+%    \begin{quote}
+%      \em
+%      请不要滥用本功能去用另一个文件替换某文件，除非确有需要，
+% 且新版本实现与原文件相同的功能！
+%
+%    \end{quote}
+%  \end{function}
+%
+% \begin{function}{\disable@package@load,\reenable@package@load}
+%   \begin{syntax}
+%     \cs{disable@package@load}  \Arg{package} \Arg{alternate-code}
+%     \cs{reenable@package@load} \Arg{package}
+%   \end{syntax}
+%    若请求 \meta{宏包}，不要加载它，而是运行 \meta{替代代码}，
+% 它可发出警告、错误或任何其他代码。
+%
+%
+%    主要用例是：某些类想限制所支持的宏包集合，或含有使某些宏包
+% 无法使用的代码。与其等到文档出错，它们可以设置信息性消息说明
+% 为什么某些宏包不可用。
+%
+%
+%
+%    本函数只对宏包实现，不对任意文件实现；同样，只有在有充分理由时才应使用。
+% \footnote{务必明确：\enquote{我不喜欢别人写的这个宏包} 不是一个好理由 :-)}
+%
+%
+%  \end{function}
+%
+%
+% \subsection{一个用于组织日志输出的示例宏包}
+%
+%    作为应用，我们提供宏包 \pkg{structuredlog}，它在打开和关闭文件读取时向 \texttt{.log} 添加行，
+% 同时记录嵌套层级。
+% 例如，对当前文档它添加如下行：
+%
+%\begin{verbatim}
+%    = (LEVEL 1 START) t1lmr.fd
+%    = (LEVEL 1 STOP) t1lmr.fd
+%    = (LEVEL 1 START) supp-pdf.mkii
+%    = (LEVEL 1 STOP) supp-pdf.mkii
+%    = (LEVEL 1 START) nameref.sty
+%    == (LEVEL 2 START) refcount.sty
+%    == (LEVEL 2 STOP) refcount.sty
+%    == (LEVEL 2 START) gettitlestring.sty
+%    == (LEVEL 2 STOP) gettitlestring.sty
+%    = (LEVEL 1 STOP) nameref.sty
+%    = (LEVEL 1 START) ltfilehook-doc.out
+%    = (LEVEL 1 STOP) ltfilehook-doc.out
+%    = (LEVEL 1 START) ltfilehook-doc.out
+%    = (LEVEL 1 STOP) ltfilehook-doc.out
+%    = (LEVEL 1 START) ltfilehook-doc.hd
+%    = (LEVEL 1 STOP) ltfilehook-doc.hd
+%    = (LEVEL 1 START) ltfilehook.dtx
+%    == (LEVEL 2 START) ot1lmr.fd
+%    == (LEVEL 2 STOP) ot1lmr.fd
+%    == (LEVEL 2 START) omllmm.fd
+%    == (LEVEL 2 STOP) omllmm.fd
+%    == (LEVEL 2 START) omslmsy.fd
+%    == (LEVEL 2 STOP) omslmsy.fd
+%    == (LEVEL 2 START) omxlmex.fd
+%    == (LEVEL 2 STOP) omxlmex.fd
+%    == (LEVEL 2 START) umsa.fd
+%    == (LEVEL 2 STOP) umsa.fd
+%    == (LEVEL 2 START) umsb.fd
+%    == (LEVEL 2 STOP) umsb.fd
+%    == (LEVEL 2 START) ts1lmr.fd
+%    == (LEVEL 2 STOP) ts1lmr.fd
+%    == (LEVEL 2 START) t1lmss.fd
+%    == (LEVEL 2 STOP) t1lmss.fd
+%    = (LEVEL 1 STOP) ltfilehook.dtx
+%\end{verbatim}
+%    因此若在 \texttt{.log} 中排查问题，很容易弄清它发生在哪个文件：
+% 只需向后搜索 \texttt{LEVEL}，若它是 \texttt{STOP}，则把层级值减 1，
+% 再按该值继续搜索 \texttt{LEVEL}，那应就是你所在文件的 \texttt{START} 层级。
+%
+%
+%
+% \MaybeStop{\setlength\IndexMin{200pt}  \PrintIndex  }
+%
+%
+% \section{实现}
+%
+%    \begin{macrocode}
+%<*2ekernel>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=filehook>
+%    \end{macrocode}
+%
+% \changes{v1.0k}{2021/05/24}{使用 \cs{msg_...} 而非 \cs{__kernel_msg...}}
+% \changes{v1.0p}{2026-03-12}{在 expl3 代码中从 \texttt{x} 型展开切换为 \texttt{e} 型展开}
+%
+%
+% \subsection{文档与宏包级命令}
+%
+%
+% \begin{macro}{\CurrentFile,\CurrentFilePath}
+% \begin{macro}{\CurrentFileUsed,\CurrentFilePathUsed}
+%   保存当前文件名与文件路径的用户级宏。
+% 它们也在内部使用，因为代码会注意保护，防止被加载文件中对这些宏的可能重定义
+%（反正必须这样才能让钩子配合嵌套 \cs{input} 工作）。
+% |\...Used| 版本保存 \LaTeX 加载的 \emph{真实} 文件名与路径，
+% 另两个保存请求时的名称。若发生文件替换，它们会不同。
+%
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\CurrentFile}{Hook management file}%
+\ExplSyntaxOn
+\tl_new:N \CurrentFile
+\tl_new:N \CurrentFilePath
+\tl_new:N \CurrentFileUsed
+\tl_new:N \CurrentFilePathUsed
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\CurrentFile}{Hook management file}%
+%<latexrelease>
+%<latexrelease>\let \CurrentFile         \@undefined
+%<latexrelease>\let \CurrentFilePath     \@undefined
+%<latexrelease>\let \CurrentFileUsed     \@undefined
+%<latexrelease>\let \CurrentFilePathUsed \@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+% \subsection{\pkg{expl3} 辅助}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>          {\@@_file_parse_full_name:nN}{File helpers}%
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+% \begin{macro}{
+%     \@@_file_parse_full_name:nN,
+%     \@@_full_name:nn,
+%   }
+%   一个工具宏，触发 \pkg{expl3} 的文件解析与查找，并返回文件名的规范化表示。
+% 若所查文件不存在，则不做规范化。
+% \cs{@@_file_parse_full_name:nN} 的输出传给 |#2|——
+% 一个三参数宏，接收文件名的 \meta{路径}、\meta{基名} 与 \meta{扩展名} 部分。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_file_parse_full_name:nN #1
+  {
+    \exp_args:Nf \file_parse_full_name_apply:nN
+      {
+        \exp_args:Nf \@@_full_name:nn
+          { \file_full_name:n {#1} } {#1}
+      }
+  }
+\cs_new:Npn \@@_full_name:nn #1 #2
+  {
+    \tl_if_empty:nTF {#1}
+      { \tl_trim_spaces:n {#2} }
+      { \tl_trim_spaces:n {#1} }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{
+%     \@@_if_no_extension:nTF,
+%     \@@_drop_extension:N
+%   }
+%   有些动作取决于是否显式给出了文件扩展名，有时还必须去掉扩展名。
+% 下面的宏用 \cs{@@_file_parse_full_name:nN} 拆分文件名，
+% 然后检查 \meta{扩展名}（|#3|）是否为空，或丢弃它。
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_if_no_extension:nTF #1
+  {
+    \exp_args:Ne \tl_if_empty:nTF
+      { \file_parse_full_name_apply:nN {#1} \use_iii:nnn }
+  }
+\cs_new_protected:Npn \@@_drop_extension:N #1
+  {
+    \tl_gset:Ne #1
+      {
+        \exp_args:NV \@@_file_parse_full_name:nN #1
+          \@@_drop_extension_aux:nnn
+      }
+  }
+\cs_new:Npn \@@_drop_extension_aux:nnn #1 #2 #3
+   { \tl_if_empty:nF {#1} { #1 / } #2 }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\g_@@_input_file_seq,\l_@@_internal_tl}
+% \begin{macro}{\@@_file_push:,\@@_file_pop:}
+% \begin{macro}{\@@_file_pop_assign:nnnn}
+%   又一个栈，用于在嵌套 \cs{input} 时跟踪 \cs{CurrentFile} 与 \cs{CurrentFilePath}。
+% 在 \cs{InputIfFileExists} 开始时，把 \cs{CurrentFilePath} 与 \cs{CurrentFile}
+% 的当前值压入 \cs{g_@@_input_file_seq}，结束时弹出并重新赋值。
+% 其他一些地方不直接用 \cs{InputIfFileExists}（如 \cs{include}）或更早需要
+% \cs{CurrentFile}（如 \cs{@onefilewithoptions}），因此这些在别处也手动使用。
+%
+%
+%
+%   \changes{v1.0h}{2021/03/18}
+%           {定义 \cs{g__filehook_input_file_seq}，以避免回滚时丢失数据。}
+%
+%   \changes{v1.0l}{2021/08/27}{内部消息名改动}
+%    \begin{macrocode}
+\tl_new:N \l_@@_internal_tl
+\seq_if_exist:NF \g_@@_input_file_seq
+  { \seq_new:N \g_@@_input_file_seq }
+\cs_new_protected:Npn \@@_file_push:
+  {
+    \seq_gpush:Ne \g_@@_input_file_seq
+      {
+        { \CurrentFilePathUsed } { \CurrentFileUsed }
+        { \CurrentFilePath     } { \CurrentFile     }
+      }
+  }
+\cs_new_protected:Npn \@@_file_pop:
+  {
+    \seq_gpop:NNTF \g_@@_input_file_seq \l_@@_internal_tl
+      { \exp_after:wN \@@_file_pop_assign:nnnn \l_@@_internal_tl }
+      {
+        \msg_error:nnn { latex2e } { should-not-happen }
+          { Tried~to~pop~from~an~empty~file~name~stack. }
+      }
+  }
+\cs_new_protected:Npn \@@_file_pop_assign:nnnn #1 #2 #3 #4
+  {
+    \tl_set:Nn \CurrentFilePathUsed {#1}
+    \tl_set:Nn \CurrentFileUsed {#2}
+    \tl_set:Nn \CurrentFilePath {#3}
+    \tl_set:Nn \CurrentFile {#4}
+  }
+\ExplSyntaxOff
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    向前回滚（roll forward）时，下面这些 expl3 函数可能尚未定义。
+% 若我们回滚，代码什么也不做。
+% \changes{v1.0d}{2020/11/24}{支持向前回滚（gh/434）}
+% \InternalDetectionOff
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\file_parse_full_name_apply:nN}{Roll forward help}%
+%<latexrelease>
+%<latexrelease>\ExplSyntaxOn
+%<latexrelease>\cs_if_exist:NF\file_parse_full_name_apply:nN
+%<latexrelease>{
+%<latexrelease>\cs_new:Npn \file_parse_full_name_apply:nN #1
+%<latexrelease>  {
+%<latexrelease>    \exp_args:Ne \__file_parse_full_name_auxi:nN
+%<latexrelease>      { \__kernel_file_name_sanitize:n {#1} }
+%<latexrelease>  }
+%<latexrelease>\cs_new:Npn \__file_parse_full_name_auxi:nN #1
+%<latexrelease>  {
+%<latexrelease>    \__file_parse_full_name_area:nw { } #1
+%<latexrelease>      / \s__file_stop
+%<latexrelease>  }
+%<latexrelease>\cs_new:Npn \__file_parse_full_name_area:nw #1 #2 / #3 \s__file_stop
+%<latexrelease>  {
+%<latexrelease>    \tl_if_empty:nTF {#3}
+%<latexrelease>      { \__file_parse_full_name_base:nw { } #2 . \s__file_stop {#1} }
+%<latexrelease>      { \__file_parse_full_name_area:nw { #1 / #2 }
+%<latexrelease>                                        #3 \s__file_stop }
+%<latexrelease>  }
+%<latexrelease>\cs_new:Npn \__file_parse_full_name_base:nw #1 #2 . #3 \s__file_stop
+%<latexrelease>  {
+%<latexrelease>    \tl_if_empty:nTF {#3}
+%<latexrelease>      {
+%<latexrelease>        \tl_if_empty:nTF {#1}
+%<latexrelease>          {
+%<latexrelease>            \tl_if_empty:nTF {#2}
+%<latexrelease>              { \__file_parse_full_name_tidy:nnnN { } { } }
+%<latexrelease>              { \__file_parse_full_name_tidy:nnnN { .#2 } { } }
+%<latexrelease>          }
+%<latexrelease>          { \__file_parse_full_name_tidy:nnnN {#1} { .#2 } }
+%<latexrelease>      }
+%<latexrelease>      { \__file_parse_full_name_base:nw { #1 . #2 }
+%<latexrelease>                                        #3 \s__file_stop }
+%<latexrelease>  }
+%<latexrelease>\cs_new:Npn \__file_parse_full_name_tidy:nnnN #1 #2 #3 #4
+%<latexrelease>  {
+%<latexrelease>    \exp_args:Nee #4
+%<latexrelease>      {
+%<latexrelease>        \str_if_eq:nnF {#3} { / } { \use_none:n }
+%<latexrelease>        #3 \prg_do_nothing:
+%<latexrelease>      }
+%<latexrelease>      { \use_none:n #1 \prg_do_nothing: }
+%<latexrelease>      {#2}
+%<latexrelease>  }
+%<latexrelease>}
+%<latexrelease>\ExplSyntaxOff
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \InternalDetectionOn
+%
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+% \subsection{声明与文件相关的钩子}
+%
+% 这些钩子的名称由三部分组成，
+% 以 \hook{file/}、\hook{include/}、\hook{class/} 或 \hook{package/} 开头，
+% 以 \hook{/before} 或 \hook{/after} 结尾（\hook{include/} 的情形为 \hook{/end}）。
+% 它们都是通用钩子，因此只在向其中添加代码时才声明；
+% 该声明由系统自动完成，实际上不应显式声明。
+%
+%
+%
+%
+% 名为 \hook{.../after} 和 \hook{include/.../end} 的钩子，在添加代码时声明为反向钩子。
+%
+%
+%
+% \subsection{修补 \LaTeX{} 的 \cs{InputIfFileExists} 命令}
+%
+%   我们要做的大部分工作是把 \cs{UseHook} 加入若干 \LaTeXe{} 核心命令；
+% 由于内核中的一些循环依赖，我们到现在才做这件事，而不是在 \texttt{ltfiles} 里。
+%
+%
+% \begin{macro}[no-user-doc]{\InputIfFileExists}
+% \begin{macro}[int]{\@input@file@exists@with@hooks}
+% \begin{macro}[int]{\unqu@tefilef@und}
+%    \cs{InputIfFileExists} 在文件可用时加载它，因此我们必须在正确位置加入
+% \hook{file/before} 与 \hook{file/after} 钩子。
+% 若文件不存在，则不应执行任何钩子。
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>          {\InputIfFileExists}{Hook management (files)}%
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\let\InputIfFileExists\@undefined
+\DeclareRobustCommand \InputIfFileExists[2]{%
+  \IfFileExists{#1}%
+    {%
+      \@expl@@@filehook@file@push@@
+      \@filehook@set@CurrentFile
+%    \end{macrocode}
+%    我们预先展开 \cs{@filef@und}，以便在 \cs{InputIfFileExists} 的真分支中加载另一个文件时，
+% 这些值在此期间不会改变。这一点对 \cs[no-index]{CurrentFile...} 不必担心，
+% 因为它们保存在栈中。
+%
+%
+% \changes{v1.0d}{2020/11/20}
+%   {把加载移到 \cs{@input@file@exists@with@hooks}，并展开 \cs{@filef@und}，
+% 以避免文件替换时取到错误的文件名。}
+%
+%    \begin{macrocode}
+      \expandafter\@swaptwoargs\expandafter
+        {\expandafter\@input@file@exists@with@hooks
+          \expandafter{\@filef@und}}%
+        {#2}%
+      \@expl@@@filehook@file@pop@@
+    }%
+}
+\def\@input@file@exists@with@hooks#1{%
+%    \end{macrocode}
+%    若文件存在，则 \cs{CurrentFile} 保存其名。但我们不能指望文件处理完后
+% 它仍然为真。因此要在文件钩子中使用该名，我们需要保存该名，
+% 然后在 \hook{file/.../after} 钩子处恢复它。
+%
+%
+%
+%    钩子总是引用用户请求的文件。钩子总是针对 \cs{CurrentFile} 加载，
+% 它通常与 \cs{CurrentFileUsed} 相同。文件替换时，
+% \cs{CurrentFileUsed} 保存实际加载的文件。无论如何，文件名都规范化过，
+% 因此钩子作用于真实文件名，而非用户键入的内容。
+%
+%
+%
+%    \pkg{expl3} 的 \cs{file_full_name:n} 规范化文件名（以消除 |.tex| 扩展名的差异），
+% 然后做文件查找，以顾及 \cs{l_file_search_path_seq} 与 \cs{input@path} 中可能给出的路径。
+% 但只返回文件名与扩展名，使文件钩子能只按名称引用文件。
+% 文件的路径在 \cs{CurrentFilePath} 中返回。
+%
+%
+%
+%    \changes{v1.0e}{2021/01/07}{在输入后恢复 \cs[no-index]{CurrentFile(Path)(Used)}（gh/464）}
+%
+%    \begin{macrocode}
+  \edef\reserved@a{%
+    \@expl@@@filehook@file@pop@assign@@nnnn
+      {\CurrentFilePathUsed}%
+      {\CurrentFileUsed}%
+      {\CurrentFilePath}%
+      {\CurrentFile}}%
+  \expandafter\@swaptwoargs\expandafter{\reserved@a}%
+%    \end{macrocode}
+%
+% 在加入文件列表之前，我们需要把所有（字母）字符的 catcode 设为 11，
+% 因为许多宏包使用如下构造：
+% \begin{verbatim}
+% \filename@parse{<filename>}
+% \ifx\filename@ext\@clsextension
+%   ...
+% \fi
+% \end{verbatim}
+% 若 \cs{filename@ext} 被 \cs{detokenize}，这就不行。
+% 把 \cs{@clsextension} 做成字符串也没多大用，因为有些宏包用普通 catcode 定义自己的 \cs[no-index]{<前缀>@someextension}。
+% 这不完全正确，因为以 catcode 12 字母记号加载的宏包
+%（比如作为 \cs{string} 或 \cs{detokenize} 命令的结果，或来自 \TeX{} 串如 \cs{jobname}）
+% 会把这些字符记号错误地变成字母记号。不过这很罕见，因此我们采用全字母
+% 方案（在 \TeX{} Live 中 grep 各宏包，没有发现会因这个 catcode 改动而出问题的明显候选）。
+%
+%
+%
+%
+%    \begin{macrocode}
+    {\edef\reserved@a{\unqu@tefilef@und#1\@nil}%
+     \@addtofilelist{\string@makeletter\reserved@a}%
+     \UseHook{file/before}%
+%    \end{macrocode}
+%    当前文件名可从 \cs{CurrentFile} 取得，因此我们在特定钩子中使用它。
+%
+%    \begin{macrocode}
+     \UseHook{file/\CurrentFile/before}%
+     \@@input #1% <- trailing space comes from \@filef@und
+    }%
+%    \end{macrocode}
+%    这里，\cs{CurrentFile} 被恢复（由 \cs{@expl@@@filehook@file@pop@assign@@nnnn}），
+% 因此我们可再用它一次。
+%    \begin{macrocode}
+  \UseHook{file/\CurrentFile/after}%
+  \UseHook{file/after}}
+\def\unqu@tefilef@und"#1" \@nil{#1}
+%    \end{macrocode}
+%
+% \changes{v1.0l}{2021/08/25}{声明非通用文件钩子}
+%   现在声明上面用到的非通用文件钩子：
+%    \begin{macrocode}
+\NewHook{file/before}
+\NewReversedHook{file/after}
+%<latexrelease>\EndIncludeInRelease
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+% \changes{v0.9b}
+%         {1993/12/04}{添加宏}
+% \changes{v0.9p}
+%         {1994/01/18}{新定义}
+% \changes{v0.3b}{1994/03/13}
+%         {使用新命令 \cs{@addtofilelist}}
+% 现在定义 |\InputIfFileExists|：若 |#1| 似乎存在就输入它。
+% 紧接输入之前执行 |#2|。
+% 若文件 |#1| 不存在，执行 `|#3|'。
+% \changes{v1.0t}{1995/05/25}
+%         {(CAR) 添加 \cs{long}}
+% \changes{v1.1o}{2019/02/07}{在执行第二个参数前展开 \cs{@filef@und}（github/109）}
+%
+% \changes{v1.2b}{2019/08/27}{使命令健壮}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>          {\InputIfFileExists}{Hook management (files)}%
+%<latexrelease>
+%<latexrelease>\DeclareRobustCommand \InputIfFileExists[2]{%
+%<latexrelease>  \IfFileExists{#1}%
+%<latexrelease>    {%
+%<latexrelease>  \expandafter\@swaptwoargs\expandafter
+%<latexrelease>      {\@filef@und}{#2\@addtofilelist{#1}\@@input}}}
+%<latexrelease>\let\@input@file@exists@with@hooks\@undefined
+%<latexrelease>\let\unqu@tefilef@und\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>          {\InputIfFileExists}{Hook management (files)}%
+%<latexrelease>\long\def \InputIfFileExists#1#2{%
+%<latexrelease>  \IfFileExists{#1}%
+%<latexrelease>    {#2\@addtofilelist{#1}\@@input \@filef@und}}
+%    \end{macrocode}
+%
+%    同时撤销该内部命令，因为遗憾的是有些宏包测试它们是否存在，
+% 而不是用 \cs{IfFormatAtLeastTF}。
+% \changes{v1.0g}{2021/02/08}{在回滚中撤销该内部命令，以配合健壮的 \cs{InputIfFileExists}（gh/494）}
+%
+%    \begin{macrocode}
+%<latexrelease>\expandafter\let\csname InputIfFileExists \endcsname\@undefined
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\let\@input@file@exists@with@hooks\@undefined
+%<latexrelease>\let\unqu@tefilef@und\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%
+%
+%
+%
+% \subsection{声明文件替换}
+%
+%    \begin{macrocode}
+%<@@=filehook>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>          {\@@_subst_add:nn}{Declaring file substitution}%
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+%
+% \begin{macro}{\@@_subst_add:nn,\@@_subst_remove:n,
+%               \@@_subst_file_normalize:Nn,\@@_subst_empty_name_chk:NN}
+%   \cs{@@_subst_add:nn} 通过做一个形如
+% |\def|\cs{@file-subst@\meta{文件}}|{|\meta{替换}|}| 的（全局）定义来声明文件替换。
+% 文件名经适当净化，并按与文件钩子相同的方式规范化。
+% 即文件替换只使用文件名（及扩展名，若有）声明，不应给出文件路径。
+% 若文件名为空，则用 |.tex| 替换（用空 csname 来检查这一点）。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_subst_add:nn #1 #2
+  {
+    \group_begin:
+      \cs_set:cpe { } { \exp_not:o { \cs:w\cs_end: } }
+      \int_set:Nn \tex_escapechar:D { -1 }
+      \cs_gset:cpe
+        {
+          @file-subst@
+          \@@_subst_file_normalize:Nn \use_ii_iii:nnn {#1}
+        }
+        { \@@_subst_file_normalize:Nn \@@_file_name_compose:nnn
+                                      {#2} }
+    \group_end:
+  }
+\cs_new_protected:Npn \@@_subst_remove:n #1
+  {
+    \group_begin:
+      \cs_set:cpe { } { \exp_not:o { \cs:w\cs_end: } }
+      \int_set:Nn \tex_escapechar:D { -1 }
+      \cs_undefine:c
+        {
+          @file-subst@
+          \@@_subst_file_normalize:Nn \use_ii_iii:nnn {#1}
+        }
+    \group_end:
+  }
+\cs_new:Npn \@@_subst_file_normalize:Nn #1 #2
+  {
+    \exp_after:wN \@@_subst_empty_name_chk:NN
+      \cs:w \exp_after:wN \cs_end:
+        \cs:w \@@_file_parse_full_name:nN {#2} #1 \cs_end:
+  }
+\cs_new:Npn \@@_subst_empty_name_chk:NN #1 #2
+  { \if_meaning:w #1 #2 .tex \else: \token_to_str:N #2 \fi: }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[int]{\use_ii_iii:nnn}
+%    \cs[no-index]{use_...} 的一个变体，丢弃三个参数中的第一个。
+%
+%    \fmi{这应移到 \pkg{expl3}}
+%    \begin{macrocode}
+\cs_gset:Npn \use_ii_iii:nnn #1 #2 #3 {#2 #3}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%
+%
+% \begin{macro}{\declare@file@substitution}
+% \begin{macro}{\undeclare@file@substitution}
+%    对两个内部命令，我们提供 \LaTeXe{} 名，以便在内核他处使用它们
+%（也以便在确有需要时在宏包中使用，例如 \pkg{scrlfile}）。
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>          {\declare@file@substitution}{File substitution}%
+\ExplSyntaxOn
+\cs_new_eq:NN \declare@file@substitution   \@@_subst_add:nn
+\cs_new_eq:NN \undeclare@file@substitution \@@_subst_remove:n
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    我们不完全回滚文件替换，以防回滚遇到某个含这些替换、
+% 但其自身未设置回滚的宏包。因此我们只是绕过它们并寄希望于最好结果。
+%
+%
+% \changes{v1.0d}{2020/12/04}{回滚时不要丢弃文件替换命令}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>          {\declare@file@substitution}{File substitution}%
+%<latexrelease>
+%<latexrelease>\let \declare@file@substitution   \@gobbletwo
+%<latexrelease>\let \undeclare@file@substitution \@gobble
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+% \subsection{选择文件（\cs{set@curr@file}）}
+%
+% \begin{macro}[no-user-doc]{\set@curr@file,\set@curr@file@nosearch}
+% \begin{macro}[int]{\@curr@file,\@curr@file@reqd}
+%  \changes{v1.0f}{2021/01/31}{把 \cs{protect} 设为 \cs{string} gh/481}
+%   现在我们钩入 \cs{set@curr@file}，以解析可能的文件替换，
+% 并在末尾、\cs{@curr@file} 设置之后添加 \cs{@expl@@@filehook@set@curr@file@@nNN}。
+%
+%
+%   文件名用
+% \cs{expandafter}\cs{string}\cs{csname}\meta{文件名}\cs{endcsname} 构建，
+% 以避免展开 utf8 活动字符。\cs{csname} 展开规范化机制与解析文件替换的例程，
+% 返回一个与文件同名的控制序列。
+%
+%
+%
+% 当 \meta{文件名} 为空时，生成的控制序列是 \cs{csname\cs{endcsname}}，
+% 对它做 \cs{string} 会得到文件 |csnameendcsname.tex|。
+% 为防止这一点，我们把生成的控制序列与空 csname 做 \cs{ifx} 比较。
+% 为此，\cs{csname\cs{endcsname}} 必须已定义，否则它会等于 \cs{relax}，
+% 从而出现误报。这里我们把 \cs{csname\cs{endcsname}} 定义为展开到自身，
+% 以避免它匹配某个其他控制序列的定义。
+%
+%
+%
+%   \changes{v1.0i}{2021/04/20}
+%           {使 \string~ 展开为字符串（跟随 l3kernel 的改动）}
+%   \changes{v1.0m}{2022/03/10}
+%           {为 \pkg{graphicx} 添加 \cs{set@curr@file@nosearch}}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/06/01}%
+%<latexrelease>          {\set@curr@file}{Setting current file name}%
+\def\set@curr@file{%
+  \begingroup
+    \set@curr@file@aux}
+\edef\set@curr@file@nosearch{%
+  \begingroup
+    \let\noexpand\input@path\noexpand\@empty
+    \csname seq_clear:N\endcsname
+      \expandafter\noexpand\csname l_file_search_path_seq\endcsname
+    \noexpand\set@curr@file@aux}
+\def\set@curr@file@aux#1{%
+    \escapechar\m@ne
+    \let\protect\string
+    \edef~{\string~}%
+    \expandafter\def\csname\expandafter\endcsname
+      \expandafter{\csname\endcsname}%
+%    \end{macrocode}
+%   这里设置两个文件名：\cs{@curr@file@reqd} 是用户请求的文件，
+% \cs{@curr@file} 应与之相同，除非有文件替换，那时它保存实际加载的文件。
+% \cs{@curr@file} 先解析，以检查是否发生替换。
+% 若未发生，\cs{@expl@@@filehook@if@file@replaced@@TF} 走捷径直接复制 \cs{@curr@file}；
+% 否则执行完整规范化过程。
+%
+%
+%
+%
+%   此阶段文件名已解析并规范化，但若输入不带扩展名，默认的 |.tex| 并\emph{不}加给 \cs{@curr@file}，
+% 因为对 \cs{input} 之外的应用（例如图形），默认扩展名可能不是 |.tex|。
+% 先检查输入是否带扩展名；若输入不带扩展名，调用 \cs{@expl@@@filehook@drop@extension@@N}。
+% 若发生文件替换，\cs{@curr@file} 会带扩展名。
+%
+%
+%
+%    \begin{macrocode}
+    \@expl@@@filehook@if@no@extension@@nTF{#1}%
+      {\@tempswatrue}{\@tempswafalse}%
+    \@kernel@make@file@csname\@curr@file
+      \@expl@@@filehook@resolve@file@subst@@w {#1}%
+    \@expl@@@filehook@if@file@replaced@@TF
+      {\@kernel@make@file@csname\@curr@file@reqd
+         \@expl@@@filehook@normalize@file@name@@w{#1}%
+       \if@tempswa \@expl@@@filehook@drop@extension@@N\@curr@file@reqd \fi}%
+      {\if@tempswa \@expl@@@filehook@drop@extension@@N\@curr@file \fi
+       \global\let\@curr@file@reqd\@curr@file}%
+    \@expl@@@filehook@clear@replacement@flag@@
+  \endgroup}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2021/06/01}%
+%<latexrelease>          {\set@curr@file}{Setting current file name}%
+%<latexrelease>\def\set@curr@file#1{%
+%<latexrelease>  \begingroup
+%<latexrelease>    \escapechar\m@ne
+%<latexrelease>    \let\protect\string
+%<latexrelease>    \edef~{\string~}%
+%<latexrelease>    \expandafter\def\csname\expandafter\endcsname
+%<latexrelease>      \expandafter{\csname\endcsname}%
+%<latexrelease>    \@expl@@@filehook@if@no@extension@@nTF{#1}%
+%<latexrelease>      {\@tempswatrue}{\@tempswafalse}%
+%<latexrelease>    \@kernel@make@file@csname\@curr@file
+%<latexrelease>      \@expl@@@filehook@resolve@file@subst@@w {#1}%
+%<latexrelease>    \@expl@@@filehook@if@file@replaced@@TF
+%<latexrelease>      {\@kernel@make@file@csname\@curr@file@reqd
+%<latexrelease>         \@expl@@@filehook@normalize@file@name@@w{#1}%
+%<latexrelease>       \if@tempswa \@expl@@@filehook@drop@extension@@N\@curr@file@reqd \fi}%
+%<latexrelease>      {\if@tempswa \@expl@@@filehook@drop@extension@@N\@curr@file \fi
+%<latexrelease>       \global\let\@curr@file@reqd\@curr@file}%
+%<latexrelease>    \@expl@@@filehook@clear@replacement@flag@@
+%<latexrelease>  \endgroup}
+%<latexrelease>\let\set@curr@file@nosearch\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>          {\set@curr@file}{Setting current file name}%
+%<latexrelease>\def\set@curr@file#1{%
+%<latexrelease>  \begingroup
+%<latexrelease>    \escapechar\m@ne
+%<latexrelease>    \expandafter\def\csname\expandafter\endcsname
+%<latexrelease>      \expandafter{\csname\endcsname}%
+%<latexrelease>    \@expl@@@filehook@if@no@extension@@nTF{#1}%
+%<latexrelease>      {\@tempswatrue}{\@tempswafalse}%
+%<latexrelease>    \@kernel@make@file@csname\@curr@file
+%<latexrelease>      \@expl@@@filehook@resolve@file@subst@@w {#1}%
+%<latexrelease>    \@expl@@@filehook@if@file@replaced@@TF
+%<latexrelease>      {\@kernel@make@file@csname\@curr@file@reqd
+%<latexrelease>         \@expl@@@filehook@normalize@file@name@@w{#1}%
+%<latexrelease>       \if@tempswa \@expl@@@filehook@drop@extension@@N\@curr@file@reqd \fi}%
+%<latexrelease>      {\if@tempswa \@expl@@@filehook@drop@extension@@N\@curr@file \fi
+%<latexrelease>       \global\let\@curr@file@reqd\@curr@file}%
+%<latexrelease>    \@expl@@@filehook@clear@replacement@flag@@
+%<latexrelease>  \endgroup}
+%<latexrelease>\let\set@curr@file@nosearch\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>          {\set@curr@file}{Setting current file name}%
+%<latexrelease>\def\set@curr@file#1{%
+%<latexrelease>  \begingroup
+%<latexrelease>    \escapechar\m@ne
+%<latexrelease>    \xdef\@curr@file{%
+%<latexrelease>      \expandafter\expandafter\expandafter\unquote@name
+%<latexrelease>      \expandafter\expandafter\expandafter{%
+%<latexrelease>      \expandafter\string
+%<latexrelease>        \csname\@firstofone#1\@empty\endcsname}}%
+%<latexrelease>  \endgroup
+%<latexrelease>}
+%<latexrelease>\let\set@curr@file@nosearch\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>          {\set@curr@file}{Setting current file name}%
+%<latexrelease>\let\set@curr@file\@undefined
+%<latexrelease>\let\set@curr@file@nosearch\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%
+% \begin{macro}[int]{\@filehook@set@CurrentFile}
+% \begin{macro}[int]{\@kernel@make@file@csname,\@set@curr@file@aux}
+%
+%    \fmi{这应改用 \texttt{@expl@} 名内部化}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>          {\@kernel@make@file@csname}{Make file csname}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@kernel@make@file@csname#1#2#3{%
+  \xdef#1{\expandafter\@set@curr@file@aux
+    \csname\expandafter#2\@firstofone#3\@nil\endcsname}}
+%    \end{macrocode}
+%   这个辅助命令把 \cs{\meta{文件名}} 与 \cs{csname\cs{endcsname}} 比较，
+% 以检查是否请求了空的 |.tex| 文件。
+%
+%   \changes{v1.0o}{2023/04/02}
+%           {把 \cs{@set@curr@file@aux} 设为 \cs{long} gh/942}
+%    \begin{macrocode}
+\long\def\@set@curr@file@aux#1{%
+  \expandafter\ifx\csname\endcsname#1%
+    .tex\else\string#1\fi}
+%    \end{macrocode}
+%
+%   \begin{sloppypar}
+%   然后我们对 \cs{@curr@file} 调用一次 \cs{@expl@@@filehook@set@curr@file@@nNN} 以设置 \cs[no-index]{CurrentFile(Path)Used}，
+% 再对 \cs{@curr@file@reqd} 调用一次以设置 \cs[no-index]{CurrentFile(Path)}。
+% 这里较慢的路径也只在发生替换时才用；但这里不能用 \cs{@expl@@@filehook@if@file@replaced@@TF}，
+% 因为该标志在上面的 \cs{endgroup} 处被重置，因此我们改为检查 \cs{@curr@file} 与 \cs{@curr@file@reqd} 是否不同。
+% 本宏与 \cs{set@curr@file} 分开发出，因为它会改变 \cs{CurrentFile}，
+% 否则副作用很快会失控。
+%
+%
+%
+%   \end{sloppypar}
+%    \begin{macrocode}
+\def\@filehook@set@CurrentFile{%
+  \@expl@@@filehook@set@curr@file@@nNN{\@curr@file}%
+    \CurrentFileUsed\CurrentFilePathUsed
+  \ifx\@curr@file@reqd\@curr@file
+    \let\CurrentFile\CurrentFileUsed
+    \let\CurrentFilePath\CurrentFilePathUsed
+  \else
+    \@expl@@@filehook@set@curr@file@@nNN{\@curr@file@reqd}%
+      \CurrentFile\CurrentFilePath
+  \fi}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+%<@@=filehook>
+%    \end{macrocode}
+%
+% \begin{macro}{\@@_set_curr_file:nNN}
+% \begin{macro}{\@@_set_curr_file_assign:nnnNN}
+%   输入文件时，\cs{set@curr@file} 做文件查找（在 \cs{input@path} 与 \cs{l_file_search_path_seq} 中），
+% 并在 \cs{CurrentFileUsed} 中返回真实文件名（\meta{基名} 加 \meta{扩展名}）；
+% 若发生文件替换，\cs{CurrentFile} 中保存被请求的文件（否则两者相同）。
+% 只返回基名与扩展名，与输入无关（\texttt{path/to/file.tex} 与 \texttt{file.tex}
+% 在 \cs{CurrentFile} 中最终都是 \texttt{file.tex}）。
+% 路径在需要时于 \cs{CurrentFilePath} 中返回。
+%
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>          {\@@_set_curr_file:nNN}{Set curr file}%
+\ExplSyntaxOn
+\cs_new_protected:Npn \@@_set_curr_file:nNN #1
+  {
+    \exp_args:Nf \@@_file_parse_full_name:nN {#1}
+      \@@_set_curr_file_assign:nnnNN
+  }
+\cs_new_protected:Npn \@@_set_curr_file_assign:nnnNN #1 #2 #3 #4 #5
+  {
+    \str_set:Nn #5 {#1}
+    \str_set:Nn #4 {#2#3}
+  }
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+% \subsection{替换文件并检测循环}
+%
+% \begin{macro}{\@@_resolve_file_subst:w}
+% \begin{macro}{\@@_normalize_file_name:w}
+% \begin{macro}{\@@_file_name_compose:nnn}
+%   先用 \cs{@@_file_parse_full_name:nN} 净化文件，
+% 然后做 \cs{@@_file_subst_begin:nnn}\Arg{路径}\Arg{名称}\Arg{扩展名}。
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>     {\@@_resolve_file_subst:w}{Replace files detect loops}%
+\ExplSyntaxOn
+\cs_new:Npn \@@_resolve_file_subst:w #1 \@nil
+  { \@@_file_parse_full_name:nN {#1} \@@_file_subst_begin:nnn }
+\cs_new:Npn \@@_normalize_file_name:w #1 \@nil
+  { \@@_file_parse_full_name:nN {#1} \@@_file_name_compose:nnn }
+\cs_new:Npn \@@_file_name_compose:nnn #1 #2 #3
+  { \tl_if_empty:nF {#1} { #1 / } #2#3 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{@@_file_replaced}
+% \begin{macro}{\@@_if_file_replaced:TF}
+% \begin{macro}{\@@_clear_replacement_flag:}
+%   由于文件替换在 \cs{csname} 中以可展开方式完成，用一个标志来记住是否发生了替换。
+% 我们在 \cs{set@curr@file} 中用它在未发生替换时短路其中一部分
+%（这是迄今最常见的情形，值得优化）。
+% 在 \cs{@@_if_file_replaced:TF} 条件不再需要后，必须显式清除文件替换算法期间置起的标志，
+% 否则以后再用 \cs{@@_if_file_replaced:TF} 会错误地返回真。
+%
+%
+%
+%    \begin{macrocode}
+\flag_new:n { @@_file_replaced }
+\cs_new:Npn \@@_if_file_replaced:TF #1 #2
+  { \flag_if_raised:nTF { @@_file_replaced } {#1} {#2} }
+\cs_new_protected:Npn \@@_clear_replacement_flag:
+  { \flag_clear:n { @@_file_replaced } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_file_subst_begin:nnn}
+%   首先，检查当前文件（$\meta{名称} + \meta{扩展名}$）是否有已声明的替换。
+% 若没有，就直接把它作为名称（这种情形下包括可能的 \meta{路径}）：
+% 这是无替换的默认情形，因此最先检查。
+% 辅助命令 \cs{@@_file_subst_tortoise_hare:nn} 看到 |#2#3| 没有替换，
+% 就不再做别的。
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_file_subst_begin:nnn #1 #2 #3
+  {
+    \@@_file_subst_tortoise_hare:nn { #2#3 } { #2#3 }
+      { \@@_file_name_compose:nnn {#1} {#2} {#3} }
+  }
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%
+% \subsubsection{龟兔算法}
+%
+% \begin{macro}{\@@_file_subst_tortoise_hare:nn}
+% \begin{macro}{\@@_file_subst_loop:NN,\@@_file_subst_loop:cc}
+%   若存在替换（下面第一个 \cs{cs_if_exist:cTF} 中为 \meta{真}），
+% 则先检查后续是否再无替换：这应是第二常见的情形，即一个文件被另一个替换。
+% 这种情形下只需把替换留在那里，事情就完成了。
+% 若发生任何替换，则置起 \cs{flag @@_file_replaced}（有条件地，
+% 因为检查标志是否已置起比反复置起它快得多）。
+%
+%
+%
+%
+% 但若存在更多替换，则需要检查替换中是否可能有循环，
+% 否则若只做穷举展开，会把 \TeX{} 置入无限循环。
+%
+%
+%   为检测循环，使用\emph{龟兔}算法。其名取自伊索寓言，故事中兔子跑赢了乌龟。
+% 这里的两个指针是各保存一个文件替换的 csname，两者都从位置零开始，
+% 即被请求的文件。在下面宏的内部，用 \cs[no-index]{@file-subst@\meta{文件}} 和
+% \cs[no-index]{@file-subst@\cs[no-index]{@file-subst@\meta{文件}}} 调用 \cs{@@_file_subst_loop:cc}；
+% 即 \meta{文件} 的替换以及该替换的替换：乌龟走一步，兔子走两步。
+%
+%
+%
+%
+%
+%
+%   在 \cs{@@_file_subst_loop:NN} 中比较两个替换，若它们指向同一文件，
+% 就说明替换中存在循环。若没有循环，则用乌龟在位置~1、兔子在~2 再次调用
+% \cs{@@_file_subst_tortoise_hare:nn}。同样，在兔子指针前方检查替换，
+% 以确认它不会跑太远；若声明中无循环，最终下面某个 \cs{cs_if_exist:cTF} 会走 \meta{假}，
+% 算法结束；否则它会一直运行，直到兔子到达与乌龟相同的位置，从而检测到循环。
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>  {\@@_file_subst_tortoise_hare:nn}{Tortoise and Hare}%
+\ExplSyntaxOn
+\cs_new:Npn \@@_file_subst_tortoise_hare:nn #1 #2 #3
+  {
+    \cs_if_exist:cTF { @file-subst@ #2 }
+      {
+        \flag_if_raised:nF { @@_file_replaced }
+          { \flag_raise:n { @@_file_replaced } }
+        \cs_if_exist:cTF { @file-subst@ \use:c { @file-subst@ #2 } }
+          {
+            \@@_file_subst_loop:cc
+              { @file-subst@ #1 }
+              { @file-subst@ \use:c { @file-subst@ #2 } }
+          }
+          { \use:c { @file-subst@ #2 } }
+      }
+      { #3 }
+  }
+%    \end{macrocode}
+%   这只是一个辅助命令，用于检查是否找到循环，否则继续算法。
+% 若找到循环，则用 |.tex| 文件作为兜底，并调用 \cs{@@_file_subst_cycle_error:cN} 报告错误。
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_file_subst_loop:NN #1 #2
+  {
+    \token_if_eq_meaning:NNTF #1 #2
+      {
+        .tex
+        \@@_file_subst_cycle_error:cN { @file-subst@ #1 } #1
+      }
+      { \@@_file_subst_tortoise_hare:nn {#1} {#2} {#2} }
+  }
+\cs_generate_variant:Nn \@@_file_subst_loop:NN { cc }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{
+%     \@@_file_subst_cycle_error:NN,
+%     \@@_file_subst_cycle_error:cN,
+%   }
+%   \changes{v1.0l}{2021/08/27}{使用 \cs{msg_...} 而非 \cs{__kernel_msg_...}}
+%   以可展开方式显示这类错误很棘手，因为可显示的字符非常有限，而列表可能很长。
+% 作为变通，打印若干条错误，每条显示循环的一步，
+% 直到所有错误信息合起来展示出整个循环。
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_file_subst_cycle_error:NN #1 #2
+  {
+    \msg_expandable_error:nnff { latex2e } { file-cycle }
+      {#1} { \use:c { @file-subst@ #1 } }
+    \token_if_eq_meaning:NNF #1 #2
+      { \@@_file_subst_cycle_error:cN { @file-subst@ #1 } #2 }
+  }
+\cs_generate_variant:Nn \@@_file_subst_cycle_error:NN { c }
+%    \end{macrocode}
+%
+%   错误信息如下：
+%    \begin{macrocode}
+\msg_new:nnn { latex2e } { file-cycle }
+  { File~loop!~#1~replaced~by~#2... }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+%
+% \subsection{阻止宏包加载}
+%
+%    我们支持阻止宏包加载这一用例，但不支持其他类型文件（如类）。
+%
+%
+% \begin{macro}{\disable@package@load}
+% \begin{macro}{\reenable@package@load}
+% \begin{macro}{\@disable@packageload@do}
+%   \cs{disable@package@load} 定义
+% \cs[no-index]{@pkg-disable@\meta{宏包}}，使其展开为某段代码 |#2|，而非加载该宏包。
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>          {\disable@package@load}{Disable packages}%
+\def\disable@package@load#1#2{%
+  \global\@namedef{@pkg-disable@#1.\@pkgextension}{#2}}
+%    \end{macrocode}
+%
+% \changes{v1.0n}{2022/08/18}{当宏包被禁用加载时，抑制对已加载版本的检查，并写入 .log（gh/888）}
+%
+%   这里我们检查是否定义了名为 \cs[no-index]{@pkg-disable@\meta{名称}.sty} 的控制序列；
+% 若是，则不使用宏包加载代码 |#2|，而使用该控制序列中保存的替代代码，
+% 向日志写点东西，然后阻止 \cs{@onefilewithoptions} 对所请求宏包日期做健全性检查
+%（这里的 \tn{expandafter} 会触发 \cs{@onefilewithoptions} 中一个结束条件的 expandafter，
+% 而 \tn{@gobbletwo} 把日期检查代码从输入流中移除）。
+%
+%
+%
+%
+%    \begin{macrocode}
+\def\@disable@packageload@do#1#2{%
+  \@ifundefined{@pkg-disable@#1}%
+     {#2}%
+     {\@nameuse{@pkg-disable@#1}%
+      \@latex@info{Package '#1' has been disabled.%
+       \MessageBreak Load request ignored}%
+      \expandafter\@gobbletwo}}
+%    \end{macrocode}
+%
+%   \cs{reenable@package@load} 取消定义
+% \cs[no-index]{@pkg-disable@\meta{宏包}}，以重新允许加载宏包。
+%    \begin{macrocode}
+\def\reenable@package@load#1{%
+  \global\expandafter\let
+  \csname @pkg-disable@#1.\@pkgextension \endcsname \@undefined}
+%    \end{macrocode}
+%
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>          {\disable@package@load}{Disable packages}%
+%<latexrelease>
+%<latexrelease>\let\disable@package@load   \@undefined
+%<latexrelease>\let\@disable@packageload@do\@undefined
+%<latexrelease>\let\reenable@package@load  \@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%
+%
+% \subsection{供 \LaTeX{} 用的高层接口}
+%
+%    目前还没有，而且目前普遍的感觉是钩子已足够。
+% \pkg{filehook} 之类的宏包可用它们来搭建自己的接口（示例见下），
+% 但内核暂时不会提供任何高层接口。
+%
+%
+%
+%
+% \subsection{他处需要的内部命令}
+%
+%    这里我们建立若干难看（但一致）的 \LaTeXe{} 名，
+% 以允许内部命令在本模块之外（以及仍使用 \LaTeXe{} 语法的部分）使用。
+% 我们必须取消设置 \texttt{@\/@}，因为我们要用双“at”号代替双下划线。
+%
+%
+%
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%  \InternalDetectionOff
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>    {\@expl@@@filehook@if@no@extension@@nTF}{2e tmp interfaces}%
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@if@no@extension@@nTF
+              \__filehook_if_no_extension:nTF
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@set@curr@file@@nNN
+              \__filehook_set_curr_file:nNN
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@resolve@file@subst@@w
+              \__filehook_resolve_file_subst:w
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@normalize@file@name@@w
+              \__filehook_normalize_file_name:w
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@if@file@replaced@@TF
+              \__filehook_if_file_replaced:TF
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@clear@replacement@flag@@
+              \__filehook_clear_replacement_flag:
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@drop@extension@@N
+              \__filehook_drop_extension:N
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@file@push@@
+              \__filehook_file_push:
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@file@pop@@
+              \__filehook_file_pop:
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@expl@@@filehook@file@pop@assign@@nnnn
+              \__filehook_file_pop_assign:nnnn
+%    \end{macrocode}
+%  \InternalDetectionOn
+%
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%    \end{macrocode}
+%
+% 这一个必须专门取消定义，因为它从 \cs{InputIfFileExists} 遗留于输入流中，
+% 并在加载 \pkg{latexrelease} 时执行。
+% 它不能 \cs{let} 成 \cs{@undefined}，否则也会报错，
+% 因此把它 \cs{let} 成 \cs{relax}，以便加载 \cs{latexrelease} 时被静默忽略。
+%
+% \changes{v1.0e}{2021/01/07}{为该情形添加回滚，以避免虚假错误（gh/463 的一部分）}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>    {\@expl@@@filehook@if@no@extension@@nTF}{2e tmp interfaces}%
+%<latexrelease>\let\@expl@@@filehook@file@pop@@\relax
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%    本文件的内核代码到此结束。
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}
+%
+%
+%
+% \section{一个用于组织日志输出的示例宏包}
+%
+%    \begin{macrocode}
+%<*structuredlog>
+%<@@=filehook>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ProvidesExplPackage
+    {structuredlog}{\ltfilehookdate}{\ltfilehookversion}
+    {Structuring the TeX transcript file}
+%    \end{macrocode}
+%
+% \begin{macro}{\g_@@_nesting_level_int}
+%   保存当前宏包嵌套层级。
+%    \begin{macrocode}
+\int_new:N \g_@@_nesting_level_int
+%    \end{macrocode}
+%   用 \cs{@currnamestack} 中的文件数初始化该计数器
+%（项数除以我们每个文件压入栈的项数——目前为 $4$——再减 1），
+% 因为打印日志时会跳过本宏包。
+%
+%
+% \changes{v1.0q}{2026/09/13}{文件栈现在每个文件有 4 项。}
+%    \begin{macrocode}
+\int_gset:Nn \g_@@_nesting_level_int
+  { ( \tl_count:N \@currnamestack ) / 4 - 1 }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_log_file_record:n}
+%   本宏负责增减文件嵌套层级，以及向日志打印。
+% 参数为 |START| 或 |STOP|，它对嵌套整数采取的动作取决于此。
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_log_file_record:n #1
+  {
+    \str_if_eq:nnT {#1} {START} { \int_gincr:N \g_@@_nesting_level_int }
+    \iow_term:e
+      {
+        \prg_replicate:nn { \g_@@_nesting_level_int } { = } ~
+        ( LEVEL ~ \int_use:N \g_@@_nesting_level_int \c_space_tl #1 ) ~
+        \CurrentFileUsed
+%    \end{macrocode}
+%   若发生了文件替换，也一并显示：
+%    \begin{macrocode}
+        \str_if_eq:NNF \CurrentFileUsed \CurrentFile
+          { ~ ( \CurrentFile \c_space_tl requested ) }
+        \iow_newline:
+      }
+    \str_if_eq:nnT {#1} {STOP} { \int_gdecr:N \g_@@_nesting_level_int }
+  }
+%    \end{macrocode}
+%
+%   现在把上面的宏钩入通用的 |file/before|\ldots
+%    \begin{macrocode}
+\AddToHook{file/before}{ \@@_log_file_record:n { START } }
+%    \end{macrocode}
+%   \ldots 以及 |file/after| 钩子。
+% 我们不想立即安装 \hook{file/after} 钩子，因为那样它会在宏包结束时第一次执行。
+% 因此我们把声明放在 \cs{AddToHookNext} 内，使它只在我们离开本宏包后才安装。
+%
+%
+%
+%    \begin{macrocode}
+\AddToHookNext{file/after}
+  { \AddToHook{file/after}{ \@@_log_file_record:n { STOP } } }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%<@@=>
+%</structuredlog>
+%    \end{macrocode}
+%
+%
+%
+%
+%
+%
+% \section{宏包模拟}
+%
+%
+% \subsection{\pkg{atveryend} 宏包模拟}
+%
+%    借助新的钩子管理和 \cs{enddocument} 中的钩子，\pkg{atveryend} 的全部功能都被覆盖。
+% 我们只有在替换功能可用之后才能在此做模拟：
+%
+%
+%    \begin{macrocode}
+%<*2ekernel>
+\declare@file@substitution{atveryend.sty}{atveryend-ltx.sty}
+%</2ekernel>
+%    \end{macrocode}
+%
+%    下面是我们指向的宏包文件：
+%    \begin{macrocode}
+%<*atveryend-ltx>
+\ProvidesPackage{atveryend-ltx}
+   [2020/08/19 v1.0a
+     Emulation of the original atveryend package^^Jwith kernel methods]
+%    \end{macrocode}
+%
+%
+%    下面是其接口的新定义，现在指向 \cs{enddocument} 中的钩子：
+%
+%    \begin{macrocode}
+\newcommand\AfterLastShipout  {\AddToHook{enddocument/afterlastpage}}
+\newcommand\AtVeryEndDocument {\AddToHook{enddocument/afteraux}}
+%    \end{macrocode}
+%    下一个有点像伪装，但结果通常应符合预期。
+% 若不符，需要加一条规则对 \hook{enddocument/info} 中的代码块排序。
+%
+%    \begin{macrocode}
+\newcommand\AtEndAfterFileList{\AddToHook{enddocument/info}}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\newcommand\AtVeryVeryEnd     {\AddToHook{enddocument/end}}
+%    \end{macrocode}
+%
+%  \begin{macro}[no-user-doc]{\BeforeClearDocument}
+%    这一个是我们唯一不实现的，或者说在代码中没有专门钩子的命令。
+%
+%    \begin{macrocode}
+\ExplSyntaxOn
+\newcommand\BeforeClearDocument[1]
+  { \AtEndDocument{#1}
+    \atveryend@DEPRECATED{BeforeClearDocument \tl_to_str:n{#1}}
+  }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new:Npn\atveryend@DEPRECATED #1
+   {\iow_term:e{======~DEPRECATED~USAGE~#1~==========}}
+\ExplSyntaxOff
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%    \begin{macrocode}
+%</atveryend-ltx>
+%    \end{macrocode}
+%
+%
+%
+%    \Finale
+%
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\endinput
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%

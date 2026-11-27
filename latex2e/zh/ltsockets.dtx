@@ -1,0 +1,1250 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 2023-2026
+%       Frank Mittelbach, The LaTeX Project
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%
+%%% From File: ltsockets.dtx
+%
+%<*driver> 
+% \fi
+\ProvidesFile{ltsockets.dtx}
+             [2026-06-26 v0.9g LaTeX Kernel (Sockets)]
+% \iffalse
+%
+\documentclass{l3in2edoc}
+\GetFileInfo{ltsockets.dtx}
+
+\providecommand\InternalDetectionOff{}
+\providecommand\InternalDetectionOn{}
+
+\EnableCrossrefs
+\CodelineIndex
+\begin{document}
+  \DocInput{ltsockets.dtx}
+\end{document}
+%</driver>
+%
+% \fi
+%
+%
+%
+%
+% \title{\LaTeX{} 的套接字管理\thanks{本模块版本
+%    \fileversion，日期 \filedate，\copyright\ \LaTeX\
+%    Project。}}
+%
+% \author{Frank Mittelbach}
+%
+% \maketitle
+%
+% ^^A this needs some cleanup:
+% \long\def\fmi#1{\begin{quote} TODO: \itshape #1\end{quote}}
+%
+% \providecommand\pkg[1]{\texttt{#1}}
+% \providecommand\hook[1]{\texttt{#1}}
+% \providecommand\env[1]{\texttt{#1}}
+% \providecommand\plug[1]{\texttt{#1}}
+% \providecommand\socket[1]{\texttt{#1}}
+%
+%
+% \begin{abstract}
+%    本代码实现套接字（socket），即在代码中预留的位置，可将预先声明的
+%    代码块（插头，plug）放入其中。套接字与插头都是``命名''的，
+%    并且任一时刻每个套接字恰好被分配一个插头。
+%    
+% \end{abstract}
+%
+% \tableofcontents
+%
+% \section{引言}
+%
+% 一个 \LaTeX{} 源文件被转换为排版后的文档，方式是对文档源中的每个命令
+% 或环境执行相应代码。这些代码经过若干步骤转换输入，最终在一个``排
+% 版稿''（galley）中生成排版输出，再以异步方式从中裁出各个页面。
+% 这个页面生成过程通常与输入中的命令\footnote{除像 \cs{newpage}
+% 这样的指令外。} 没有直接关联，而是在排版稿收到足够材料、
+% 足以再排出一页（并给定当前设置）时被触发。
+% 
+% 
+% 
+% 
+% 作为这一转换的一部分，输入数据可能以某种形式被存储并在稍后复用，
+% 例如作为输出例程处理的一部分。
+% 
+% 
+% \section{转换过程的配置}
+% 
+% \LaTeX{} 提供了三种主要方法来配置这一转换过程：
+% 
+% \begin{itemize}
+% \item 通过模板机制，
+% \item 通过钩子机制，或
+% \item 通过套接字与插头。
+% \end{itemize}
+% 它们提供不同的可能性（各有不同的特性与局限），面向特定的使用场景，
+% 不过也可以组合使用。
+% 
+% 
+% \subsection{模板机制}
+% 
+% 模板机制面向较复杂的文档层元素（例如 \verb=\section= 这类标题，
+% 或 \env{itemize} 这类环境）。模板代码实现该元素的整体处理逻辑，
+% 并提供一组参数来影响最终结果。
+% 
+% 
+% 
+% 该文档元素由此实现：(a) 选择一个合适的模板（对于该类文档元素，
+% 可能有多个可用模板），(b) 把它的参数设为期望的值。这就形成了
+% 一个所谓的实例，当在源中遇到该文档元素时便执行它。
+% 
+% 
+% 
+% 通过修改参数值（在文档类或文档导言中），或者（若希望做更彻底的
+% 布局改动）选择另一个模板再调整其参数，仅靠简单的配置即可实现
+% 多种多样的布局，而无需开发新代码。
+% 
+% 
+% 
+% 因此这种方法的目标读者是文档类开发者，以及希望以某些（小幅）方式
+% 改动现有布局（由某个文档类实现）的用户。
+% 
+% 
+% 模板机制目前作为 \pkg{xtemplate} 宏包的一部分文档化；一个更完整的
+% 实现可见于 \texttt{latex-lab} 中列表相关代码（尚待进一步文档化）。
+% 
+% 
+% 
+% \subsection{钩子机制}
+% 
+% 钩子是内核代码（或宏包）中的位置，让宏包得以在处理过程的特定点
+% 以受控方式注入额外代码，而无需替换现有代码块（从而避免覆盖其他
+% 宏包所做的修改/扩展）。因此目标读者主要是宏包开发者，不过某些钩子
+% 对文档作者也有用。
+% 
+% 
+% 
+% 
+% 显然，能合理地加入某个钩子的内容取决于该钩子本身（希望它已在钩子文档
+% 中说明）；但一般而言，钩子背后的设想是：可以有不止一个宏包同时向
+% 该钩子添加代码。最著名的钩子（\LaTeX{} 长期以来就有的）或许是
+% \hook{begindocument}，许多宏包通过 \cs{AtBeginDocument}\marg{code}
+% 向其中添加代码（如今它是
+% \cs{AddToHook}\texttt{\{\hook{begindocument}\}}\marg{code} 的简写）。
+% 为化解不同宏包注入之间可能的冲突，设有规则机制，可按某种方式对钩子中
+% 的代码块排序；当无法调和时，还能借此检测出不兼容的宏包。
+% 
+% 
+% 
+% 
+% 
+% 
+% 与模板代码不同，钩子没有通过参数进行配置的标准方法，也就是说，
+% 加入钩子的代码``就是''配置。若它想提供通过参数的配置，就必须自行
+% 以某种方式提供设置这些参数的方法。然而那种情况下，使用钩子多半不是
+% 正确做法，开发者最好改而调用一个模板实例，由它通过键值接口提供配置。
+% 
+% 
+% 
+% 
+% 
+% 多数情况下，钩子不接受任何输入参数。它们能够（且被允许）访问的数据
+% 取决于周围上下文。
+% 
+% 
+% 例如，\LaTeX 输出例程中页面 shipout 过程可用的各种钩子，能够（也必须）
+% 访问存储在名为 \verb=\ShipoutBox= 的盒子中、累积起来的页面材料。
+% 这样一来，加入 \hook{shipout/before} 钩子的代码就可以访问页面内容、
+% 修改它，再写回 \verb=\ShipoutBox=；之后加入此钩子的其他代码便能
+% 作用于修改后的内容。当然，要让这种方案成立，执行钩子之前的代码需要
+% 在合适的位置准备好数据，钩子文档也需要说明该钩子能访问（并可能修改）
+% 哪种存储。
+% 
+% 
+% 
+% 
+% 
+% 也有一些钩子接受参数（通常是文档数据的某些部分），那时钩子代码可通过
+% \verb=#1=、\verb=#2= 等来访问这些参数。
+% 
+% 
+% 钩子机制的文档见 \texttt{lthooks-doc.pdf}。
+%
+%
+%
+% \subsection{套接字机制}
+% 
+% 在某些情形下，有一段代码实现着某种编程逻辑（例如把脚注、浮动体
+% 与当前页正文合并以进行 shipout）；若这一逻辑需要改变（例如脚注应放在
+% 底部浮动体之上而非之下），就需要把整个代码块替换为不同的代码。
+% 
+% 
+% 
+% 理论上这可以用模板实现，即代码只需调用某个实现该逻辑的实例，
+% 再通过选择不同模板和/或调整其参数来改变该实例。但在很多情形下，
+% 用参数做定制属于杀鸡用牛刀（或很别扭，因为参数化更适合在更高层做，
+% 而不是针对一小段代码单独做）；而且仅为把一段代码换成另一段而使用
+% 模板机制，会带来相当大的性能开销。因此它通常不是好选择。
+% 
+% 
+% 
+% 
+% 
+% 理论上也可以用钩子，但那同样基本是对概念的误用：在这个使用场景下，
+% 钩子内部永远不应有多于一个代码块；因此要改变处理逻辑，就得设置规则
+% 去替换代码，而不是（如钩子本意那样）执行所有加入钩子的代码。
+% 
+% 
+% 
+% 
+% 
+% 为此，\LaTeX{} 现在提供第三种机制：``套接字''，可以向其中放入恰好一个
+% 代码块——即一个``插头''。
+%   
+%
+% 简言之：与其在代码某处固定一段实现某编程逻辑的代码块，不如在此处放置
+% 一个对命名套接字的引用。做法是先声明该命名套接字：
+% 
+% 
+% \begin{quote}
+% \cs{NewSocket}\marg{socket-name}\marg{number-of-inputs}
+% \end{quote}
+% 然后在应执行可替换代码块的位置，用下面的命令引用它：
+% 
+% \begin{quote}
+%  \cs{UseSocket}\marg{socket-name}
+% \end{quote}
+% 或者，若该套接字应接受若干输入（除名称外的附加参数），则用
+% 
+% \begin{quote}
+%   \cs{UseSocket}\marg{socket-name}\marg{arg\textsubscript{1}}\ldots
+%   \marg{arg\textsubscript{\meta{number-of-inputs}}}
+% \end{quote}
+% 
+% 此外，还要为该套接字设置若干实现不同逻辑的代码块（即插头），每个采用
+% 如下形式的声明：
+% \begin{quote}
+%   \cs{NewSocketPlug}\marg{socket-name}\marg{socket-plug-name}\marg{code}
+% \end{quote}
+% 最后，把其中一个分配给该套接字：
+% 
+% \begin{quote}
+% \cs{AssignSocketPlug}\marg{socket-name}\marg{socket-plug-name}
+% \end{quote}
+% 若编程逻辑需要改变，只需用 \cs{AssignSocketPlug} 把它重新分配为另一个
+% \marg{socket-plug-name}。该分配遵循作用域，因此某个环境可以改动套接字，
+% 而无需手动恢复先前的设置。
+% 
+% 
+% 
+% 若套接字接受输入，则需要把这些输入提供给 \cs{UseSocket}；那时可在
+% \cs{NewSocketPlug} 的 \meta{code} 参数中用 \verb=#1=、\verb=#2= 等来引用它们。
+% 
+% 
+% 多数情况下，一个命名套接字只在一处使用；但只要各处的代码都应以相同方式
+% 改变，在多处使用它当然也无妨。
+% 
+% 
+% 
+% 
+% 
+% 
+% \subsubsection{示例}
+% 
+% 
+% 我们先声明一个名为 \socket{foo} 的新套接字，它接受两个输入：
+% 
+%\begin{verbatim}
+%      \NewSocket{foo}{2}
+%\end{verbatim}
+% \NewSocket{foo}{2}
+% 
+% 这样的声明在整个 \LaTeX{} 运行中必须唯一。因此，若另一个宏包试图使用
+% 相同的名称（无论输入个数），就会产生错误：
+% 
+%\begin{verbatim}
+%      \NewSocket{foo}{2}
+%      \NewSocket{foo}{1}
+% \end{verbatim}
+% 因此这两个声明都会产生：
+% \begin{verbatim}
+%      ! LaTeX socket Error: Socket 'foo' already declared!
+%\end{verbatim}
+% 
+% 若你试图声明某个套接字插头、而该套接字名称尚未声明，也会得到错误，例如：
+% 
+%\begin{verbatim}
+%      \NewSocketPlug{baz}{undeclared}{some code}
+%\end{verbatim}
+% 会产生
+%\begin{verbatim}
+%      ! LaTeX socket Error: Socket 'baz' undeclared!
+%\end{verbatim}
+% 
+% 
+% 为该套接字设置插头的做法如下：
+%\begin{verbatim}
+%      \NewSocketPlug{foo}{plug-A}
+%         {\begin{quote}\itshape foo-A: #1!#2\end{quote}}
+%      \NewSocketPlug{foo}{plug-B}
+%         {\begin{quote}\sffamily foo-B: #2\textsuperscript{2}\end{quote}}
+%\end{verbatim}
+% 这将为该套接字设置 \texttt{plug-A} 和 \texttt{plug-B} 两个插头。
+% 
+% 
+%\NewSocketPlug{foo}{plug-A}{\begin{quote}\itshape foo-A: #1!#2\end{quote}}
+%\NewSocketPlug{foo}{plug-B}{\begin{quote}\sffamily foo-B: #2\textsuperscript{2}\end{quote}}
+% 
+% 我们仍需把其中之一分配给该套接字；因此在未做分配时，下列这行
+% 
+% \begin{verbatim}
+%      \UseSocket{foo}{hello}{world}
+% \end{verbatim}
+% 不会产生任何输出，因为接受 2 个输入的套接字的默认插头是 \plug{noop}
+% （它抓取附加参数并丢弃）。\footnote{若套接字 \socket{foo} 是只接受
+% 一个输入的套接字，则默认插头会是 \plug{identity}，那时套接字输入将
+% 去掉外层括号并被直接排版！}
+% 
+% 
+% \UseSocket{foo}{hello}{world}     ^^A nothing happens
+% 
+% 那么我们来做分配
+% \begin{verbatim}
+%      \AssignSocketPlug{foo}{plug-A}
+% \end{verbatim}
+% 然后
+% \begin{verbatim}
+%      \UseSocket{foo}{hello}{world}
+% \end{verbatim}
+% 会正确地排版出
+% \AssignSocketPlug{foo}{plug-A}\UseSocket{foo}{hello}{world}
+% 而在
+% \begin{verbatim}
+%      \AssignSocketPlug{foo}{plug-B}
+% \end{verbatim}
+% 再调用一次
+% \begin{verbatim}
+%      \UseSocket{foo}{hello}{world}
+% \end{verbatim}
+% 我们得到
+% \AssignSocketPlug{foo}{plug-B}\UseSocket{foo}{hello}{world}
+% 
+% 若我们试图分配一个未定义的插头，例如
+% \begin{verbatim}
+%      \AssignSocketPlug{foo}{plug-C}
+% \end{verbatim}
+% 则在分配时会得到错误
+% \begin{verbatim}
+%      ! LaTeX socket Error: Plug 'plug-C' for socket 'foo' undeclared!
+% \end{verbatim}
+% 而先前的分配保持不变。
+% 
+% 要查看某个套接字及其插头的已知信息，可以使用 \cs{ShowSocket} 或
+% \cs{LogSocket}，它们会在终端或日志文件中显示类似如下的信息：
+%   
+% \begin{verbatim}
+%     Socket foo:
+%         number of inputs = 2
+%         available plugs = noop, plug-A, plug-B
+%         current plug = plug-B
+%         definition = \long macro:#1#2->\begin {quote}\sffamily
+%     foo-B: #2\textsuperscript {2}\end {quote}
+% \end{verbatim}
+% \LogSocket{foo}
+% 
+%
+% \subsubsection{细节与语义}
+% 
+% 本节汇集若干规范性陈述。
+% 
+% \begin{itemize}
+% 
+% \item
+%  从功能上看，套接字就像简单的 \TeX{} 宏，即它们接受 0 到 9 个必要参数
+%  （套接字输入），并被其``展开''所替换。
+%  
+% 
+% \item
+%   套接字是``命名''的，名称只能由 ASCII 字母
+%   \texttt{[a-z]}、\texttt{[A-Z]}、\texttt{[0-9]}、\texttt{[-/@]} 组成。
+% 
+% 
+% \item
+%   套接字名称必须唯一，即名为 \meta{name} 的套接字只能有一个。这通过用
+%   \cs{NewSocket} 声明每个套接字来保证。
+% 
+%
+%   但并不要求套接字名与钩子名必须不同。事实上，若某段本可作为钩子代码的
+%   操作必须总是最后（或最先）执行，可以在一个钩子之后（或之前）放置一个
+%   套接字（单操作），并用相同名称来表明二者的关系，例如：
+% 
+% 
+% 
+%\begin{verbatim}
+%  \UseHook{foo}        % different package can add code here
+%  \UseSocket{foo}      % only one package can assign a plug
+%\end{verbatim}
+%   这样就无需为了让某操作总是最后执行而对钩子代码排序。
+% 
+% 
+% \item
+%  最佳命名约定 \ldots\ \emph{待文档化}
+% 
+% \item
+%    一个套接字具有已文档化的输入，包括：
+% 
+%     \begin{itemize}
+%     \item
+%       位置参数（如果有），并说明使用时它们所含的内容。
+% 
+%     
+%     \item
+%       隐式数据（寄存器及其他 2e/expl3 数据存储），即该套接字被允许使用者，
+%       并文档化其内容（若与当前任务相关即可——不必描述整个 \LaTeX{} 世界）。
+% 
+% 
+% 
+%     \item
+%       关于 \TeX{} 引擎状态的信息（同样在相关时），例如是在 mmode、vmode
+%       还是在输出例程中被调用，等等。
+%       
+%     \item
+%       \ldots\ \empty{还有遗漏吗？}
+%     \end{itemize}
+% 
+%       
+% \item
+%     一个套接字具有已文档化的结果/输出，包括：
+% 
+%     \begin{itemize}
+%     \item
+%        它应向当前列表写入何种数据（若这是其任务的一部分）。
+% 
+% 
+%     \item
+%        它应修改何种寄存器及其他 2e/expl3 数据存储，以及以何种方式。
+% 
+% 
+%     \item
+%        它应做何种状态改变（如果有的话）。
+% 
+%     \item
+%        \emph{\ldots\ 还有别的吗？}
+%     \end{itemize}
+% 
+% \item
+%
+%   任一时刻，一个套接字都关联着一个代码块（一个插头 \iffalse(\fi:-)\,）。
+%   该代码本身也是命名的，这种关联通过把套接字名链接到代码名来建立
+%   （即把插头放入套接字）。
+% 
+% 
+% \item
+%
+%   插头名称只能由 ASCII 字母 \texttt{[a-z]}、\texttt{[A-Z]}、\texttt{[0-9]}、
+%   \texttt{[-/@]} 组成。
+%
+% \item
+%   插头名称在每个套接字范围内必须唯一；但完全允许（某些情形下也很合理）
+%   对不同套接字使用相同的插头名（根据各套接字的用途，该插头名可关联
+%   不同的操作）。例如 \plug{noop} 是为每个套接字声明的插头名，但其
+%   ``抓取套接字输入并丢弃''的动作显然会因套接字输入个数不同而不同。
+% 
+% 
+% 
+% 
+%
+% \item
+%
+%   声明插头时会指明它属于哪个套接字（即其代码只能与该套接字配套使用）。
+%   这意味着同一插头名可用于不同套接字，而在每种情形下指向不同的代码。
+% 
+% 
+% 
+% \item
+%   套接字的配置只能通过向其链接不同代码来完成。不过被链接的代码可以
+%   提供自己的配置手段（但这超出本规范范围）。
+% 
+% 
+% 
+% \item
+%   从技术上讲，执行套接字（\cs{UseSocket}）包括：
+% 
+%     \begin{itemize}
+%     \item
+%        做一些善后工作（如写调试信息，\ldots）；
+% 
+%     \item
+%        查找当前的代码关联（套接字中是哪个插头）；
+%     
+%     \item
+%       执行该代码，由它抓取必要参数（就在此时抓取，而非
+%       提前）；也就是说，这类似于调用一个用如下方式定义的 csname：
+% 
+% \begin{verbatim}      
+%   \def\foo#1#2...{...#1...#2...}
+% \end{verbatim}
+% 
+%     \item
+%       再做一些善后工作（若需要）。
+%     \end{itemize}
+% 
+% \item
+%   套接字通常只在代码中一处使用，但这并非强制；即若同一操作连同相同输入
+%   需要在多处执行，就可以使用同一个命名套接字。
+% 
+% 
+% \end{itemize}
+% 
+% \subsection{套接字名与插头名}
+% 
+% \meta{socket-name} 与 \meta{socket-plug-name} 总是用 \TeX 的
+% \cs{csname}\ldots\cs{endcsname} 展开；因此在 \meta{hook} 与 \meta{label}
+% 参数中允许使用（可展开）命令和 Unicode 字符。
+% 
+%
+%
+%
+% \subsubsection{命令语法}
+%
+% 下面同时给出 \LaTeXe{} 名称与 L3 编程层命令名。
+% 
+% \begin{function}{\NewSocket,\socket_new:nn}
+% \begin{syntax}
+% \cs{NewSocket}     \Arg{socket-name} \Arg{number-of-inputs}
+% \cs{socket_new:nn} \Arg{socket-name} \Arg{number-of-inputs}
+% \end{syntax}
+%   声明一个名为 \meta{socket-name}、接受 \meta{number-of-inputs} 个输入的
+%   新套接字。它会自动声明一个 \plug{noop} 插头，该插头什么都不做，
+%   即吞掉套接字输入（如果有）。这被设为默认插头；但只接受一个输入的套接字
+%   还会额外定义 \plug{identity} 插头，并把它设为默认。
+% 
+% 
+%
+%   这个 \plug{identity} 插头只是去掉外层括号后返回套接字输入。
+%   该插头的使用场景如下：
+% 
+%   \begin{quote}
+%      \cs{UseSocket}\verb={tagsupport/footnote}=\Arg{code}
+%   \end{quote}
+%   若标注（tagging）未启用，且套接字中是 \plug{identity} 插头，它就去掉
+%   外层括号返回 \meta{code}；要启用标注，只需把插头换成（例如）\plug{tagpdf}，
+%   让它用某些标注魔法把 \meta{code} 包裹起来。这是单输入套接字最常见的
+%   使用场景，因此它们才有这个特殊默认。
+% 
+% 
+% 
+%
+%   套接字文档应如上所述说明其用途、输入与预期结果。
+% 
+%
+%   该声明只允许在顶层进行，即不能在某个组内部。
+% \end{function}
+%
+% 
+% \begin{function}{\NewSocketPlug,\socket_new_plug:nnn,\socket_set_plug:nnn}
+% \begin{syntax}
+% \cs{NewSocketPlug}       \Arg{socket-name} \Arg{socket-plug-name} \Arg{code}
+% \cs{socket_new_plug:nnn} \Arg{socket-name} \Arg{socket-plug-name} \Arg{code}
+% \cs{socket_set_plug:nnn} \Arg{socket-name} \Arg{socket-plug-name} \Arg{code}
+% \end{syntax}
+%   为套接字 \meta{socket-name} 声明一个新插头，执行时运行 \meta{code}。
+%   若该插头此前已声明，则会报错。
+% 
+%
+%   \cs{socket_set_plug:nnn} 这一形式用于更改已有插头。由于通常无此必要，
+%   目前只为少数可能有用的情形提供了 L3 层名称。
+% 
+%
+%   这些声明可以在组内进行并遵循作用域，即组结束时它们即消失。
+% 
+% \end{function}
+%
+% 
+% \begin{function}{\AssignSocketPlug,\socket_assign_plug:nn}
+% \begin{syntax}
+% \cs{AssignSocketPlug}      \Arg{socket-name} \Arg{socket-plug-name}
+% \cs{socket_assign_plug:nn} \Arg{socket-name} \Arg{socket-plug-name}
+% \end{syntax}
+%   把插头 \meta{socket-plug-name} 分配给套接字 \meta{socket-name}。
+%   若套接字或插头未定义，则报错。
+% 
+%
+%   该分配是局部的，即遵循作用域。
+% \end{function}
+%
+% 
+% \begin{function}{\UseSocket,\socket_use:nw,\socket_use:n,\socket_use:nn,\socket_use:nnn,\socket_use:nnnn}
+% \begin{syntax}
+% \cs{UseSocket}      \Arg{socket-name}
+% \cs{socket_use:nnn} \Arg{socket-name} \Arg{socket-arg\textsubscript{1}} \Arg{socket-arg\textsubscript{2}}
+% \end{syntax}
+%   执行套接字 \meta{socket-name}，方法是取回分配给该套接字的当前插头的
+%   \meta{code}。这是唯一会出现在宏包宏代码中的命令。
+% 
+%
+%   出于性能考虑，这里不检查该套接字是否已声明！
+% 
+%
+%   这些不同的 L3 编程层命令实际上做的是同一件事：抓取与套接字定义的输入数
+%   相等个数的参数，再把它们传给插头。不同的名称只是为了让代码更易读，
+%   即标明总共抓取多少个参数（注意：运行时不会检查这一点是否属实）。
+%   我们只为最多 3 个输入的套接字提供这些名称（多半零输入或一输入就够了）。
+%   若你有一个输入更多的套接字，请用 \cs{socket_use:nw}。
+% 
+% 
+% 
+% 
+% \end{function}
+%
+% 
+% \begin{function}[EXP]{\socket_use_expandable:nw,\socket_use_expandable:n}
+% \begin{syntax}
+% \cs{socket_use_expandable:n} \Arg{socket-name}
+% \end{syntax}
+%   \cs{socket_use:n} 的完全可展开版本。可在宏代码中用它从需要出现在
+%   可展开上下文中的套接字取回代码。
+% 
+%   这通常要求插头只含可展开代码，因此只应用于那些已明确文档化、可在可展开
+%   上下文中使用的套接字。当 \cs{DebugSocketsOn} 激活时，该命令不输出任何
+%   调试信息，因此应尽可能避免使用它。
+% 
+%
+%   出于性能考虑，这里不检查该套接字是否已声明！
+% \end{function}
+%
+%
+% \begin{function}{\ShowSocket,\LogSocket,\socket_show:n,\socket_log:n}
+% \begin{syntax}
+% \cs{ShowSocket}    \Arg{socket-name}
+% \cs{socket_show:n} \Arg{socket-name}
+% \end{syntax}
+%   显示关于套接字 \meta{socket-name} 及其状态的信息，然后停下等待进一步
+%   指令——目前还比较简陋。
+% 
+%
+%   \cs{LogSocket} 与 \cs{socket_log:n} 的唯一区别是它们不会停下。
+% \end{function}
+%
+%
+% 有时需要/希望知道某个套接字或插头是否存在（或是否已分配给某套接字），
+% 并据此采取不同动作。
+% 
+%
+% \begin{function}[EXP]{\IfSocketExistsTF,\socket_if_exist:nTF}
+% \begin{syntax}
+% \cs{IfSocketExistsTF} \Arg{socket-name} \Arg{true code} \Arg{false code}
+% \end{syntax}
+%   若套接字 \meta{socket-name} 存在，则执行 \meta{true code}，否则执行
+%   \meta{false code}。也提供仅 \texttt{T} 或 \texttt{F} 的变体。
+% 
+% \end{function}
+%
+% \begin{function}[EXP]{\IfSocketPlugExistsTF,\socket_if_plug_exist:nnTF}
+% \begin{syntax}
+% \cs{IfSocketPlugExistsTF} \Arg{socket-name} \Arg{plug-name}
+%                           \qquad \Arg{true code} \Arg{false code}
+% \end{syntax}
+%   若套接字 \meta{socket-name} 的插头 \meta{plug-name} 存在，则执行
+%   \meta{true code}，否则执行 \meta{false code}。也提供仅 \texttt{T} 或
+%   \texttt{F} 的变体。
+% \end{function}
+%
+% \begin{function}[EXP]{\IfSocketPlugAssignedTF,\socket_if_plug_assigned:nnTF}
+% \begin{syntax}
+% \cs{IfSocketPlugAssignedTF} \Arg{socket-name} \Arg{plug-name}
+%                           \qquad \Arg{true code} \Arg{false code}
+% \end{syntax}
+%   若插头 \meta{plug-name} 已分配给套接字 \meta{socket-name}，则执行
+%   \meta{true code}，否则执行 \meta{false code}。也提供仅 \texttt{T} 或
+%   \texttt{F} 的变体。
+% 
+% \end{function}
+%
+% \begin{function}{\socket_get_plug:nN}
+% \begin{syntax}
+% \cs{socket_get_plug:nN} \Arg{socket-name} \Arg{tl var}                          
+% \end{syntax}
+%   它把当前分配给套接字 \meta{socket-name} 的插头名存入 \meta{tl var}。
+%   若该套接字未声明，则报错。
+% 
+% \end{function}
+% 
+% 
+% \begin{function}{\DebugSocketsOn,\DebugSocketsOff,
+%                  \socket_debug_on:,\socket_debug_off:}
+% \begin{syntax}
+% \cs{DebugSocketsOn} \ldots\ \cs{DebugSocketsOff}
+% \end{syntax}
+%   打开或关闭套接字调试。
+% \end{function}
+%
+%
+%
+% \subsubsection{错误处理的设计理由}
+% 
+% 声明期间产生错误是为了帮助发现拼写错误——毕竟这类声明也可能出现在文档
+% 导言中（虽不太可能，但有可能）。然而 \cs{UseSocket} 并不做太多检查，
+% 例如：
+% 
+% \begin{verbatim}
+%   \UseSocket{mispelled-socket}{hello}{world}
+% \end{verbatim}
+% 会产生一个相当底层的错误，然后排版出``{hello}{world}''，因为没有专门的
+% 运行时检查来判断 \texttt{mispelled-socket} 是否为已知套接字。
+% 
+% 
+% 原因是：若拼写错误出现在代码中，那就是宏包中的编程错误；出于速度考虑，
+% \LaTeX{} 不会为编码错误反复做运行时检查，除非这些错误可能、或很可能是
+% 用户引入的。
+% 
+% 
+%
+% \MaybeStop{\setlength\IndexMin{200pt}  \PrintIndex  }
+%
+%
+% \section{实现}
+%
+%    套接字机制的实现应（部分）重写；我们或许应把不同代码块存入一个
+%    属性列表，以便有一个像样的 \cs{ShowSocket} 命令来显示可用备选。
+%    \fmi{是否实现？}
+% 
+%
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=socket>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\NewModuleRelease{2023/11/01}{ltsockets}
+%<latexrelease>                 {The~socket~management~system}
+%    \end{macrocode}
+%
+% \changes{v0.9d}{2026-03-12}{在 expl3 代码中由
+%   \texttt{x} 型展开改为 \texttt{e} 型展开}
+%
+% \subsection{调试套接字结构}
+%
+%  本节中的代码与命令尚未定稿，还需要更多试验来确定实际中哪种跟踪信息
+%  有用。目前这些跟踪主要用于代码测试，而非应用测试。
+% 
+% 
+%
+%  很可能，一旦我们积累了经验，这些命令及跟踪行为在未来还会改变。
+% 
+% 
+%
+%  \begin{macro}{\g_@@_debug_bool}
+%    保存当前的调试状态。
+%    \begin{macrocode}
+\bool_new:N \g_@@_debug_bool
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\socket_debug_on:,\socket_debug_off:}
+%  \begin{macro}{\@@_debug:n, \@@_debug_term:n}
+%  \begin{macro}{\@@_debug_gset:}
+%    通过重新定义 \cs{@@_debug:n} 与 \cs{@@_debug_term:n} 来打开或关闭调试。
+%    默认它们什么都不做。
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_debug:n \use_none:n
+\cs_new_eq:NN \@@_debug_term:n \use_none:n
+%    \end{macrocode}
+%
+% \changes{v0.9e}{2026-04-12}{在调试信息中使用 \cs{on@line}}
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_debug_on:
+  {
+    \bool_gset_true:N \g_@@_debug_bool
+    \@@_debug_gset:
+  }
+\cs_new_protected:Npn \socket_debug_off:
+  {
+    \bool_gset_false:N \g_@@_debug_bool
+    \@@_debug_gset:
+  }
+\cs_new_protected:Npn \@@_debug_gset:
+  {
+    \cs_gset_protected:Npe \@@_debug:n ##1
+      { \bool_if:NT \g_@@_debug_bool {##1} }
+    \cs_gset_protected:Npe \@@_debug_term:n ##1
+      { \bool_if:NT \g_@@_debug_bool
+%    \end{macrocode}
+%    \changes{v0.9g}{2026-06-24}{不要过早展开 \cs{on@line}
+%        （gh/2132）}
+%    \begin{macrocode}
+        { \iow_term:e { ^^J [Sockets]~ ==>~ ##1 \exp_not:N\on@line} } }
+  }
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+%
+% \subsection{L3 层命令}
+%
+%  \begin{macro}{\socket_new:nn}
+%    
+%    声明套接字时会创建一个 str，保存套接字执行时所用代码的名称（指针），
+%    以及一个整数保存该套接字的输入个数。初始时会创建并分配一个``空''代码块，
+%    使该套接字默认什么都不做，只是吞掉其输入（如果有）。
+% 
+% 
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_new:nn #1 #2 {
+   \socket_if_exist:nTF {#1}
+      {
+        \msg_error:nnn { socket } { already-declared } {#1}
+      }
+      {
+%    \end{macrocode}
+%    我们只支持在顶层声明。
+%    \begin{macrocode}
+        \int_if_zero:nTF \tex_currentgrouplevel:D
+          {
+            \str_new:c { l_@@_#1_plug_str }
+            \seq_new:c { l_@@_#1_plugs_seq }
+            \int_const:cn { c_@@_#1_args_int } {#2}
+            \socket_new_plug:nnn {#1} { noop } {}
+            \int_compare:nNnTF {#2} = 1
+              {
+                \socket_new_plug:nnn {#1} { identity } {##1}
+                \socket_assign_plug:nn {#1} { identity }
+              }
+              { \socket_assign_plug:nn {#1} { noop } }
+            \@@_debug_term:n
+              { Socket~ '#1'~ declared~ with~ #2~ input(s) }
+          }
+          {
+            \msg_error:nn { socket } { not-top-level }
+          }
+      }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+% \begin{macro}[pTF, EXP] { \socket_if_exist:n }
+%    用于测试套接字是否存在的条件式。
+%    参数会在生成 csname 时被完全展开。
+%    \changes{v0.9c}{2024/12/27}{为套接字、插头与分配添加条件式
+%                                （gh/1577）}
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \socket_if_exist:n #1 { p , T , F , TF }
+  { \str_if_exist:cTF { l_@@_#1_plug_str }
+                      \prg_return_true:
+                      \prg_return_false:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%  
+%  \begin{macro}{\socket_log:n,\socket_show:n}
+%    显示套接字的当前状态——目前这只是一个快速草稿，应重做并扩充。
+% 
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_log:n #1 {
+  \typeout{ Socket~ #1:}
+   \socket_if_exist:nTF {#1}
+      {
+        \typeout{ \@spaces number~ of~ inputs~ =~
+                  \int_use:c { c_@@_#1_args_int } }
+        \typeout{ \@spaces available~plugs~ =~
+                  \seq_use:cnnn { l_@@_#1_plugs_seq }{,~}{,~}{,~} }
+        \typeout{ \@spaces current~ plug~ =~
+                  \str_use:c { l_@@_#1_plug_str } }
+        \typeout{ \@spaces definition~ =~
+                  \cs_meaning:c
+                    { @@_#1_plug_ \str_use:c { l_@@_#1_plug_str } :w } }
+        \typeout{}
+      }
+      {
+%    \end{macrocode}
+%    若我们在显示一个套接字，它不存在并不算错误。
+%    \begin{macrocode}
+        \typeout { Socket~ is~ not~ declared! }
+      }
+}
+%    \end{macrocode}
+%    下面是会停下的版本：
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_show:n #1 {\socket_log:n {#1} \errmessage{}}
+%    \end{macrocode}
+%  \end{macro}
+%  
+%  
+%  
+%  
+%  
+%  \begin{macro}{\socket_new_plug:nnn,\socket_set_plug:nnn}
+%    \changes{v0.9b}{2024/10/27}{把插头定义改为非 protected}
+%    
+%    为套接字声明一段代码就是做一个定义，参数个数取自保存的整数。
+% 
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_new_plug:nnn #1#2#3 {
+   \socket_if_exist:nTF {#1}
+      {
+        \socket_if_plug_exist:nnTF {#1} {#2}
+          {
+            \msg_error:nnnn { socket } { plug-already-declared } {#1} {#2}
+          }
+          {
+            \cs_generate_from_arg_count:cNnn
+              { @@_#1_plug_#2:w }
+              \cs_new:Npn
+              { \int_use:c { c_@@_#1_args_int } }
+              {#3}
+%    \end{macrocode}
+%    这是新声明，因此我们把该名称加入一个 seq，供调试信息使用。
+% 
+%    \begin{macrocode}
+            \seq_put_right:cn { l_@@_#1_plugs_seq } {#2}
+            \@@_debug_term:n
+              { Plug~ '#2'~ for~ socket~ '#1'~ declared }
+          }
+      }
+      { \msg_error:nnn { socket } { undeclared } {#1} }
+}
+%    \end{macrocode}
+%    更改已有套接字的插头与此相当类似，只是无需把它加入调试序列。
+% 
+% 
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_set_plug:nnn #1#2#3 {
+   \socket_if_exist:nTF {#1}
+      {
+        \socket_if_plug_exist:nnTF {#1} {#2}
+          {
+            \cs_generate_from_arg_count:cNnn
+              { @@_#1_plug_#2:w }
+              \cs_set:Npn
+              { \int_use:c { c_@@_#1_args_int } }
+              {#3}
+            \@@_debug_term:n
+              {  Plug~ '#2'~ for~ socket~ '#1'~ changed }
+          }
+          {
+            \msg_error:nnnn { socket } { plug-undeclared } {#1} {#2}
+          }
+      }
+      { \msg_error:nnn { socket } { undeclared } {#1} }
+}
+%    \end{macrocode}
+%  \end{macro}
+%  
+%
+%
+% \begin{macro}[pTF, EXP] { \socket_if_plug_exist:nn }
+%    用于测试插头是否存在的条件式。
+%    两个参数都会在生成 csname 时被完全展开。
+%    \changes{v0.9c}{2024/12/27}{为套接字、插头与分配添加条件式
+%                                （gh/1577）}
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \socket_if_plug_exist:nn #1#2 { p , T , F , TF }
+  { \cs_if_exist:cTF { @@_#1_plug_#2:w }
+                     \prg_return_true:
+                     \prg_return_false:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%  
+%  \begin{macro}{\socket_assign_plug:nn}
+%    
+%    把插头分配给套接字，只是更改套接字字符串中的名称。该分配对当前组是局部的。
+% 
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_assign_plug:nn #1 #2 {
+   \socket_if_exist:nTF {#1}
+      {
+        \socket_if_plug_exist:nnTF {#1} {#2}
+          {
+            \@@_debug_term:n
+              { Replacing~ plug~ '\str_use:c { l_@@_#1_plug_str }'~
+                with~ '#2'~ in~ socket~ '#1' }
+            \str_set:cn { l_@@_#1_plug_str } {#2}
+          }
+          {
+            \msg_error:nnnn { socket } { plug-undeclared } {#1} {#2}
+          }
+      }
+      { \msg_error:nnn { socket } { undeclared } {#1} }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+% \begin{macro}[pTF, EXP] { \socket_if_plug_assigned:nn }
+%    用于测试插头分配情况的条件式。
+%    两个参数都会被完全展开。
+%    \changes{v0.9c}{2024/12/27}{为套接字、插头与分配添加条件式
+%                                （gh/1577）}
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \socket_if_plug_assigned:nn #1#2 { p , T , F , TF }
+  { \exp_args:Ne
+    \str_if_eq:nvTF {#2} { l_@@_#1_plug_str }
+                    \prg_return_true:
+                    \prg_return_false:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{ \socket_get_plug:nN }
+%    取回当前已分配的插头。
+%    \changes{v0.9f}{2026-04-27}{添加一个取回已分配插头的命令（gh/1851）}
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_get_plug:nN #1#2 
+  { 
+    \socket_if_exist:nTF {#1}
+     {
+       \tl_set_eq:Nc #2 { l_@@_#1_plug_str }
+     }
+     {
+       \msg_error:nnn { socket } { undeclared } {#1} 
+     }  
+  }
+%    \end{macrocode}
+% \end{macro}
+
+%  
+%  \begin{macro}{\socket_use:nw,\socket_use:n,\socket_use:nn,\socket_use:nnn,\socket_use:nnnn}
+%    
+%    而使用它基本上就是一个 \cs{use:c}，因此非常轻量。出于速度考虑，
+%    我们不添加运行时检查！
+%
+%    该命令之所以命名为 \cs{socket_use:nw}，是因为在查看套接字名（参数
+%    \verb=#1=）之前，我们并不知道该套接字有多少输入。当然，开发者知道，
+%    因此我们也提供 \cs{socket_use:nn} 等几个别名，以便在 L3 层代码中
+%    标明正确的参数个数（套接字输入加一）。
+% 
+% 
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \socket_use:nw #1 {
+  \@@_debug_term:n
+    { Socket~ '#1'~ containing~ plug~
+      '\str_use:c { l_@@_#1_plug_str }'~ used }
+  \use:c { @@_#1_plug_ \str_use:c { l_@@_#1_plug_str } :w }
+}
+%    \end{macrocode}
+%    为让代码更易读，我们还定义了一些标明抓取多少个参数的函数。但这只是为了
+%    代码文档：内部它们都做同样的事，且默认不检查参数个数。
+% 
+% 
+%    \begin{macrocode}
+\cs_new_eq:NN  \socket_use:n \socket_use:nw     % socket with no inputs
+\cs_new_eq:NN  \socket_use:nn \socket_use:nw    % socket with one input
+\cs_new_eq:NN  \socket_use:nnn \socket_use:nw   % socket with two inputs
+\cs_new_eq:NN  \socket_use:nnnn \socket_use:nw  % socket with three inputs
+%    \end{macrocode}
+%    上面这些命令可以改成检查该套接字声明了多少输入（例如在强制检查时）。
+%    \fmi{是否实现？}
+% 
+% 
+%  \end{macro}
+%
+%  \begin{macro}{\socket_use_expandable:nw,\socket_use_expandable:n}
+%    \changes{v0.9b}{2024/10/27}{添加 \cs{socket_use_expandable:n}}
+%    与不可展开版本相同，只是没有调试输出。
+%    \begin{macrocode}
+\cs_new:Npn \socket_use_expandable:nw #1 {
+  \use:c { @@_#1_plug_ \str_use:c { l_@@_#1_plug_str } :w }
+}
+\cs_new_eq:NN  \socket_use_expandable:n \socket_use_expandable:nw     % socket with no inputs
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+%
+%  
+% \subsection{错误信息}
+%
+
+%    
+%    \begin{macrocode}
+\msg_new:nnnn { socket } { already-declared }
+    { Socket~ '#1'~ already~ declared! }
+    { A~ socket~ can~ only~ be~ declared~ once.~ The~ name~ '#1'~ is~
+      already~ taken.~ Use~ \ShowSocket{#1}~ to~ see~ its~ definition. }
+      
+\msg_new:nnnn { socket } { undeclared }
+    { Socket~ '#1'~ undeclared! }
+    { You~ tried~ to~ use~ a~ socket~ that~ was~ not~ declared~ before. }
+
+\msg_new:nnnn { socket } { not-top-level }
+    { Sockets~ can~ only~ be~ declared~ at~ top-level! }
+    { It~ is~ not~ allowed~ to~ declare~ sockets~ inside~ a~
+      group.~ Move~ the~ declaration~ to~ the~ top-level. }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\msg_new:nnnn { socket } { plug-already-declared }
+    { Plug~ '#2'~ for~ socket~ '#1'~ already~ declared! }
+    { You~ can't~ change~ an~ existing~ plug~ with~ \NewSocketPlug~ and~ it~
+      is~ normally~ not~ sensible~ to~ do~ so.~ Use~ the~ L3~ programming~
+      layer~ function~ \socket_set_plug:nnn~ if~ you~ really~ have~ to. }
+    
+\msg_new:nnnn { socket } { plug-undeclared }
+    { Plug~ '#2'~ for~ socket~ '#1'~ undeclared! }
+    { The~ plug~ name~ is~ unknown.~ Is~ the~ name~ misspelled~ or~ did~ you~
+      intend~ to~ assign~ it~ to~ a~ different~ socket? }
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+\prop_gput:Nnn \g_msg_module_type_prop { socket } { LaTeX }
+%    \end{macrocode}
+%
+%
+%
+%  
+% \subsection{\LaTeXe{} 接口命令}
+%
+%  \begin{macro}{\NewSocket,\NewSocketPlug,
+%                \ShowSocket,\LogSocket,
+%                \AssignSocketPlug,\UseSocket,
+%                \DebugSocketsOn,\DebugSocketsOff}
+%    由于我们预计已有一些 \LaTeXe{} 宏包可能想使用套接字机制，我们为大多数
+%    命令提供了 2e 名称。
+%  
+%    \begin{macrocode}
+\cs_new_eq:NN \NewSocket         \socket_new:nn 
+\cs_new_eq:NN \ShowSocket        \socket_show:n 
+\cs_new_eq:NN \LogSocket         \socket_log:n 
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \NewSocketPlug     \socket_new_plug:nnn
+\cs_new_eq:NN \AssignSocketPlug  \socket_assign_plug:nn
+\cs_new_eq:NN \UseSocket         \socket_use:nw
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \DebugSocketsOn    \socket_debug_on:
+\cs_new_eq:NN \DebugSocketsOff   \socket_debug_off:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\IfSocketExistsTF,\IfSocketExistsT,\IfSocketExistsF,
+%                \IfSocketPlugExistsTF,\IfSocketPlugExistsT,
+%                \IfSocketPlugExistsF,
+%                \IfSocketPlugAssignedTF,\IfSocketPlugAssignedT,
+%                \IfSocketPlugAssignedF}
+%    一组条件式：
+%    \changes{v0.9c}{2024/12/27}{为套接字、插头与分配添加条件式
+%                                （gh/1577）}
+%    \begin{macrocode}
+\cs_new_eq:NN \IfSocketExistsTF \socket_if_exist:nTF
+\cs_new_eq:NN \IfSocketExistsT  \socket_if_exist:nT
+\cs_new_eq:NN \IfSocketExistsF  \socket_if_exist:nF
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \IfSocketPlugExistsTF \socket_if_plug_exist:nnTF
+\cs_new_eq:NN \IfSocketPlugExistsT  \socket_if_plug_exist:nnT
+\cs_new_eq:NN \IfSocketPlugExistsF  \socket_if_plug_exist:nnF
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+\cs_new_eq:NN \IfSocketPlugAssignedTF \socket_if_plug_assigned:nnTF
+\cs_new_eq:NN \IfSocketPlugAssignedT  \socket_if_plug_assigned:nnT
+\cs_new_eq:NN \IfSocketPlugAssignedF  \socket_if_plug_assigned:nnF
+%    \end{macrocode}
+%  \end{macro}
+%  
+%    \begin{macrocode}
+%
+%<latexrelease>\IncludeInRelease{0000/00/00}{ltsockets}
+%<latexrelease>                 {The~socket~management~(undo)}%
+%<latexrelease>
+%<latexrelease>\let \NewSocket  \@undefined
+%<latexrelease>\let \ShowSocket \@undefined
+%<latexrelease>\let \LogSocket  \@undefined
+%<latexrelease>
+%<latexrelease>\let \NewSocketPlug    \@undefined
+%<latexrelease>\let \AssignSocketPlug \@undefined
+%<latexrelease>\let \UseSocket        \@undefined
+%<latexrelease>
+%<latexrelease>\let \DebugSocketsOn  \@undefined
+%<latexrelease>\let \DebugSocketsOff \@undefined
+%<latexrelease>
+%<latexrelease>\let \IfSocketExistsTF \@undefined
+%<latexrelease>\let \IfSocketExistsT  \@undefined
+%<latexrelease>\let \IfSocketExistsF  \@undefined
+%<latexrelease>\let \IfSocketPlugExistsTF \@undefined
+%<latexrelease>\let \IfSocketPlugExistsT  \@undefined
+%<latexrelease>\let \IfSocketPlugExistsF  \@undefined
+%<latexrelease>\let \IfSocketPlugAssignedTF \@undefined
+%<latexrelease>\let \IfSocketPlugAssignedT  \@undefined
+%<latexrelease>\let \IfSocketPlugAssignedF  \@undefined
+%<latexrelease>
+%<latexrelease>\EndModuleRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    重置模块前缀：
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+%
+% \Finale
+%
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\endinput
+
+
+
+^^A  Needed for emacs
+^^A
+^^A  Local Variables: 
+^^A  mode: latex
+^^A  coding: utf-8-unix
+^^A  End: 

@@ -1,0 +1,2332 @@
+% \iffalse meta-comment
+%%
+%% Copyright (C) 2020-2026
+%% Frank Mittelbach, The LaTeX Project
+%%
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%
+%%% From File: ltshipout.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltshipout.dtx}
+             [2026-10-13 v1.0r LaTeX Kernel (Shipout)]
+% \iffalse
+%
+\documentclass{l3in2edoc}
+\GetFileInfo{ltshipout.dtx}
+
+\providecommand\InternalDetectionOff{}
+\providecommand\InternalDetectionOn{}
+
+\EnableCrossrefs
+\CodelineIndex
+\begin{document}
+  \DocInput{ltshipout.dtx}
+\end{document}
+%</driver>
+%
+% \fi
+%
+%
+% \long\def\fmi#1{\begin{quote}\itshape Todo: #1\end{quote}}
+%
+% \providecommand\hook[1]{\texttt{#1}}
+% \providecommand\pkg[1]{\texttt{#1}}
+%
+%
+% \title{shipout 例程：钩子与接口\thanks{本文件版本为
+%    \fileversion\ dated \filedate, \copyright\ \LaTeX\
+%    Project.}}
+%
+% \author{Frank Mittelbach, \LaTeX{} Project Team}
+%
+% \maketitle
+%
+%
+% \tableofcontents
+%
+% \section{引言}
+%
+%    本代码为 \TeX{} 的 \cs{shipout} 原语提供接口；当一个完成的页面最终
+%    被 \enquote{送出} 到目标输出文件（例如 \texttt{.dvi} 或 \texttt{.pdf} 文件）时调用。
+%
+%
+%    其中相当一部分代码基于 Heiko Oberdiek 在其宏包 \pkg{atbegshi} 与 \pkg{atenddvi} 中实现的思路，尽管接口略有不同。\footnote{若文档请求他的宏包，内核代码会模拟其接口，因此旧文档仍可继续工作。}
+%
+%
+%
+%
+%
+%
+%  \subsection{重载 \cs{shipout} 原语}
+%
+%
+% \begin{function}{\shipout}
+%    在此实现下，\TeX 的 shipout 原语不再可直接使用。取而代之，\cs{shipout} 运行一段（复杂的）代码，抓取待送出的盒子，
+%    无论它是如何构造的——无论是构造出来的 \cs{vbox} 或 \cs{hbox}，还是某个盒子寄存器。
+%
+%
+%
+%
+%    然后它把该盒子存入一个具名盒子寄存器。之后可以通过一组钩子操作这个盒子，最后才真正把它送出。
+%
+%
+%
+%    每一次真正发生的 shipout（即素材未因某种原因被丢弃）都会被记录，总次数可在一个只读变量和一个 \LaTeX{} 计数器中取得。
+%
+%
+%
+% \end{function}
+%
+%
+% \begin{function}{\RawShipout}
+%    此命令实现一个简化的 shipout，它绕过前景与背景钩子，
+hooks，例如只执行 
+%
+%
+%
+%
+%    此命令不使用 \cs{ShipoutBox}，而使用自己的私有盒子寄存器，这样它就可以在 shipout 钩子内部使用，在输出例程中、当前页面已存入 \cs{ShipoutBox} 的同时再做一些额外的 shipout。若在 \hook{shipout/before}（或 \hook{shipout/after}）中使用，它可以访问 \cs{ShipoutBox} 并使用其内容。
+%
+%
+%
+%
+%
+%
+%    在 \hook{shipout/before} 或 \hook{shipout/after} 中使用它是安全的，但在其他 \hook{shipout/...} 钩子中则未必安全，因为那些钩子用于特殊处理。
+%
+%
+%
+% \end{function}
+%
+%  \begin{variable}{\ShipoutBox,\l_shipout_box}
+%    此盒子寄存器名为 \cs{ShipoutBox}（亦可通过 L3 名 \cs{l_shipout_box} 访问）。
+%
+%
+%    这个盒子是一个「局部」盒子，对它的赋值应只在局部进行。全局赋值（某些旧代码宏包把它称为 255 时会这样做）也许能工作，但概念上是错误的，在某些情形下可能导致错误。
+%
+%
+%
+%
+%
+%    在 \hook{shipout/before} 执行期间，此盒子包含本页已积累的素材，但尚未包含其他 shipout 钩子添加的素材。
+%
+%    在 \hook{shipout/after} 执行期间（即 shipout 已发生之后），此盒子还包含任何背景或前景素材。
+%
+%
+%
+%
+%    来自 \hook{shipout/firstpage} 或 \hook{shipout/lastpage} 钩子的素材不包含在内（只在实际 shipout 期间使用），以便于盒子数据的复用（例如 \hook{shipout/firstpage} 的素材绝不应被加到输出的后续页面上）。
+%
+%
+%
+%
+%  \end{variable}
+%
+%
+%  \begin{variable}{\l_shipout_box_ht_dim,
+%                   \l_shipout_box_dp_dim,\l_shipout_box_wd_dim,
+%                   \l_shipout_box_ht_plus_dp_dim}
+%    shipout 盒子的尺寸可通过 L3 寄存器 \cs{l_shipout_box_ht_dim} 等取得（没有 \LaTeXe{} 名）。\footnotemark{} 这些变量可在 \hook{shipout/before}、\hook{shipout/foreground} 与 \hook{shipout/background} 的钩子代码内按需使用。
+%
+%
+%
+%
+%  \end{variable}
+%  \footnotetext{可能需要改动，但我认为 HO 的字符串版本并不真正有用。}
+%
+%
+%
+%
+%
+% \subsection{提供的钩子}
+%
+%  \begin{variable}{shipout/before,shipout/after,
+%                   shipout/foreground,shipout/background,
+%                   shipout/firstpage,
+%                   shipout/lastpage}
+%    \cs{shipout} 的代码提供了若干钩子，宏包（或用户）可向其中添加代码以支持不同用例。
+%
+%    这些钩子是：
+%    \begin{description}
+%    \item[\hook{shipout/before}]
+%
+%       此钩子在完成的页面已存入 \cs{ShipoutBox} / \cs{l_shipout_box} 之后执行。
+%       它可用于改动该盒子内容，或彻底丢弃它（见下文 \cs{DiscardShipoutBox}）。
+%
+%
+%
+%       你可以在此钩子内部为特殊用例使用 \cs{RawShipout}，此时主 \cs{ShipoutBox} 仍可用（但与 \hook{shipout/before} 相反，它现在已包含背景与前景素材）。
+%
+%
+%
+%       \textbf{注意：} 不要（也不建议）试图用此钩子排版素材并打算把它送回主竖直表——这在很多情形下会出错并产生意外结果：首先它会出现在当前页面之后而非之前，或者会消失，或者竖直间距不对！
+%
+%
+%
+%
+%
+%    \end{description}
+%  \end{variable}
+%
+%    \begin{description}
+%    \item[\hook{shipout/background}]
+%
+%       此钩子在页面背景中加入一个 picture 环境，其 \texttt{(0,0)} 坐标位于左上角，\cs{unitlength} 为 \texttt{1pt}。
+%
+%
+%
+%       因此它只应接收 \cs{put} 命令或其他适合在 \texttt{picture} 环境中使用的命令，且竖直坐标值通常为负。
+%
+%
+%
+%
+%       技术上，这是通过在 \cs{ShipoutBox} 最末尾加入一个零尺寸 \cs{hbox} 并把它上移来实现的，使其 \texttt{(0,0)} 点仍在左上角。
+%
+%
+%
+%
+%
+%    \item[\hook{shipout/foreground}]
+%
+%       此钩子在页面前景中加入一个 picture 环境，其 \texttt{(0,0)} 坐标位于左上角，\cs{unitlength} 为 \texttt{1pt}。
+%
+%
+%
+%       技术上，这是通过在 \cs{ShipoutBox} 最末尾加入一个零尺寸 \cs{hbox} 并把它上移来实现的，使其 \texttt{(0,0)} 点仍在左上角。
+%       但由于它位于主盒子内容之后，会被稍后排版，从而叠印在其上（即处于前景）。
+%
+%
+%
+%
+%
+%    \item[\hook{shipout}]
+%       此钩子在前景和/或背景素材加入之后执行，即在真正 shipout 操作之前一刻。其用途是允许操作已定稿的盒子（存于 \cs{ShipoutBox}），此时额外素材也已就位（这与 \hook{shipout/before} 时不同）。
+%
+%
+%
+%
+%
+%
+%       它不能用于通过 \cs{DiscardShipoutBox} 取消 shipout 操作（若需要，那必须在 \hook{shipout/before} 中做！）。
+%
+%
+%
+%
+%    \item[\hook{shipout/firstpage}]
+%
+%       此钩子的素材只在第一个被送出（即非最后一刻被丢弃）的输出页面最开头执行一次。它只应包含 \cs{special} 或类似命令，用于指挥处理 \texttt{.dvi} 或 \texttt{.pdf} 输出的后处理程序。\footnotemark
+%
+%
+%
+%
+%  \footnotetext{在
+%         \LaTeXe{} 中这早已存在，但实现时使用了一个名为 \cs{@begindvibox} 的盒子寄存器。}
+%
+%
+%       ^^A \fmi{not sure it has to be that restrictive.}
+%
+%       无论第一个页面是如何送出的（用 \cs{shipout} 还是 \cs{RawShipout}），此钩子都会被加到它上面。
+%
+%
+%    \item[\hook{shipout/lastpage}]
+%
+%       对应的钩子，用于在输出文件最末尾添加 \cs{special}。它只在输出文件的最后一页执行——或者说在 \LaTeX{} 认为是最后一页的那一页上执行。同样，无论用哪种 shipout 方法都会执行。
+%
+%
+%
+%
+%
+%       \LaTeX{} 可能需要多次重跑才能正确判断哪一页是最后一页。若发生这种情况且该钩子非空，\LaTeX{} 会额外加一页来放置这些素材，并请求重跑以得到正确放置。
+%
+%
+%
+%
+%
+%    \item[\hook{shipout/after}]
+%
+%       此钩子在一次 shipout 发生之后执行。若 shipout 盒子被丢弃，则不会查看此钩子。
+%
+%
+%       你可以在此钩子内部为特殊用例使用 \cs{RawShipout}，此时主 \cs{ShipoutBox} 仍可用（但与 \hook{shipout/before} 相反，它现在已包含背景与前景素材）。
+%
+%
+%
+%
+%       \textbf{注意：} 与 \hook{shipout/before} 一样，此钩子不应用于把排版后的素材加回主竖直表——它可能消失，或者竖直间距会不对！
+%
+%
+%
+%
+%
+%    \end{description}
+%
+%    如上所述，\hook{shipout/before} 钩子最先执行，可操作存于 \cs{ShipoutBox} 中准备好的 shipout 盒子，或为实际 shipout 期间的 \cs{write} 设置好环境。即使文档中有 \cs{DiscardShipoutBox} 请求，它也会运行。
+%
+%
+%
+%
+%
+%    其他钩子（除 \hook{shipout} 与 \hook{shipout/after} 外）以 hbox 形式按以下顺序加入待送出的盒子中：
+%
+%    \begin{center}
+%    \begin{tabular}{ll}
+%       \hook{shipout/firstpage}   & 仅在第一页 \\
+%       \hook{shipout/background}  &                        \\
+%       \meta{\cs{ShipoutBox} 的盒子内容} &             \\
+%       \hook{shipout/foreground}  &                       \\
+%       \hook{shipout/lastpage}    & 仅在最后一页 \\
+%    \end{tabular}
+%    \end{center}
+%    若任一钩子没有代码，则在该位置不会加入对应盒子。
+%
+%
+%    一旦（页面）盒子加上上述额外内容，就可以再用 \hook{shipout} 钩子操作它，然后才真正送出。
+%
+%
+%
+%    一旦（页面）盒子被送出，就调用 \hook{shipout/after} 钩子（此时你仍在输出例程内）。若 shipout 盒子被丢弃，则不调用它。
+%
+%
+%
+%    在一个不产生页面的文档中（例如只做 \cs{typeout}），没有任何钩子会被执行（因为没有 \cs{shipout}），连 \hook{shipout/lastpage} 钩子也不例外。
+%
+%
+%
+%    若用 \cs{RawShipout} 代替 \cs{shipout}，则只执行 \hook{shipout/firstpage} 与 \hook{shipout/lastpage} 钩子（在第一页或最后一页上），其他全部被绕过。
+%
+%
+%
+%
+%
+% \subsection{遗留的 \LaTeX{} 命令}
+%
+% \begin{function}{\AtBeginDvi,\AtEndDvi}
+%    \begin{syntax}
+%      \cs{AtBeginDvi} \Arg{code}
+%    \end{syntax}
+%    \cs{AtBeginDvi} 是现有的 \LaTeXe{} 接口，用于填充 \hook{shipout/firstpage} 钩子。这个名字其实并不好，因为它不只支持 \texttt{.dvi}，还支持 \texttt{.pdf} 或 \texttt{.xdv} 输出。
+%
+%
+%
+%
+%    \cs{AtEndDvi} 是对应的命令，此前在内核中不可用，只能通过宏包 \pkg{atenddvi} 使用。它填充 \hook{shipout/lastpage} 钩子。
+%
+%
+%
+%    这两个接口都不能设置代码标签，而使用当前默认标签。
+%
+% \end{function}
+%
+%    由于这两个包装命令已存在很久，我们继续提供它们（但不再增强，例如不提供代码标签支持）。
+%
+%
+%
+%    对于新代码，我们强烈建议直接使用高层钩子管理命令，而不是那些「随机命名」的包装命令。这样得到的代码更易理解和维护，必要时还可设置代码标签。
+%
+%
+%
+%
+%
+%    因此我们不为上述钩子在内核中提供任何其他「新」包装命令，只保留现有命令以向后兼容。
+%
+%
+%
+%
+% \subsection{钩子内部使用的特殊命令}
+%
+% \begin{function}{\DiscardShipoutBox,\shipout_discard:}
+%   \begin{syntax}
+%     \cs{AddToHookNext} \texttt{\{shipout/before\} \{...\cs{DiscardShipoutBox}...\}}
+%   \end{syntax}
+%    \cs{DiscardShipoutBox} 声明（L3 名 \cs{shipout_discard:}）请求在下一次 shipout 时丢弃页面盒子，而不是把它送出到 \texttt{.dvi} 或 \texttt{.pdf} 文件。
+%
+%
+%
+%
+%
+%    典型应用不会无条件这样做，而是有一些处理逻辑来决定是否使用该页面。
+%
+%
+%    注意：若直接在文档中使用此声明，它作用于哪一页可能取决于位置，因为 \LaTeX{} 输出例程是异步调用的！因此通常只把它作为 \hook{shipout/before} 代码的一部分使用。
+%
+%
+%
+%
+%
+%    \fmi{一旦我们有了新的标记机制，就可以改进这一点，确保该声明作用于包含它的那一页——（尚未）实现}
+%
+%
+%
+%    \cs{DiscardShipoutBox} 不能在 \hook{shipout/before} 以外的任何 \hook{shipout/...} 钩子中使用。
+%
+%  \end{function}
+%
+%    在 \pkg{atbegshi} 宏包中有若干额外命令，用于 \hook{shipout/before} 钩子内部。它们现在通常不再需要，因为可以直接向 \hook{shipout/before}、\hook{shipout}、\hook{shipout/background} 或 \hook{shipout/foreground} 钩子添加代码。\footnote{若这个假设被证明是错的，把它们改为公开函数是很容易的（目前它们是私有的）。} 若装载 \pkg{atbegshi}，这些命令就以原始名字作为公开函数提供，如下所示。
+%
+%
+%
+%
+%
+%
+%
+%
+%
+%
+%
+%
+% \subsection{提供的 Lua\TeX\ 回调}
+% 
+%  \begin{variable}{pre_shipout_filter}
+%    在 Lua\TeX{} 下提供 \texttt{pre\_shipout\_filter} Lua 回调，它在 \hook{shipout} 钩子之后、shipout 原语被调用之前一刻直接调用。
+%
+%
+%
+    其签名是
+%    \begin{verbatim}
+%     function(<node> head)
+%       return true
+%     end
+%    \end{verbatim}
+%    \texttt{head} 是对应于待送出盒子的列节点。
+%    返回值应始终为 \texttt{true}。
+%  \end{variable}
+%
+% \subsection{信息计数器}
+%
+%
+%  \begin{variable}{\ReadonlyShipoutCounter,\g_shipout_readonly_int}
+%   \begin{syntax}
+%     \cs{ifnum}\cs{ReadonlyShipoutCounter}\texttt{=...}
+%     \cs{int_use:N} \cs{g_shipout_readonly_int} \texttt{\% expl3 usage}
+%   \end{syntax}
+%    这个整数保存到目前为止已送出的页面数（包括在输出例程内待送出的那一页）。更确切地说，它只在确定某一页将被送出之后才递增，即在 \hook{shipout/before} 钩子之后（因为那个钩子可能丢弃该页）。相比之下，\hook{shipout/after} 看到的是已递增后的值。
+%
+%
+%
+%
+%
+%
+%    与 \texttt{page} 计数器一样，它的值只在输出例程内准确。在文档正文中，它可能差一，因为输出例程是异步调用的！
+%
+%
+%
+%
+%    同样重要：它 \emph{绝不} 可被设置，只能读取。没有机制阻止这种限制，但若你操纵它，结果将是混乱。为强调这一点，它不作为 \LaTeX{} 计数器提供，而作为 \TeX{} 计数器（即一个命令），因此 \cs{Alph}\verb={=\cs{ReadonlyShipoutCounter}\verb=}= 等将不工作。
+%
+%
+%
+%
+%
+%  \end{variable}
+%
+%  \begin{variable}{totalpages,\g_shipout_totalpages_int}
+%   \begin{syntax}
+%     \cs{arabic}\texttt{\{totalpages\}}
+%     \cs{int_use:N} \cs{g_shipout_totalpage_int} \texttt{\% expl3 usage}
+%   \end{syntax}
+%    与 \cs{ReadonlyShipoutCounter} 不同，\texttt{totalpages} 计数器是一个 \LaTeX{} 计数器，每次 shipout 尝试都递增，包括那些因某种原因被丢弃的页面。同样，\hook{shipout/before} 在递增之前看到该计数器，而 \hook{shipout/after} 看到已递增后的值。
+%
+%
+%
+%
+%
+%
+%    此外，虽然它每页都递增，但它的值从不被 \LaTeX 使用。因此用户代码可自由重置或更改它，例如额外统计一些不是由 \LaTeX 构建、而是在流程后段加入的页面，例如外部制作的封面或图片页。
+%
+%
+%
+%
+%
+%    重要：由于这是与页面相关的计数器，其值只在输出例程内可靠！
+%
+%  \end{variable}
+%
+%  \begin{variable}{\PreviousTotalPages}
+%   \begin{syntax}
+%     \cs{PreviousTotalPages}
+%   \end{syntax}
+%    此命令展开为上一次运行的总页数。若没有上一次运行，或在导言中使用，它展开为 \texttt{0}。注意这是一个命令而非计数器，因此若要以罗马数字显示该数，必须把它的值赋给一个计数器，然后对该计数器使用 \cs{Roman}。
+%
+%
+%
+%
+%
+%  \end{variable}
+%
+%
+% \subsection{调试 shipout 代码}
+%
+% \begin{function}{\DebugShipoutsOn,\DebugShipoutsOff,
+%         \shipout_debug_on:,\shipout_debug_off:}
+%   \begin{syntax}
+%     \cs{DebugShipoutsOn}
+%   \end{syntax}
+%    打开或关闭 shipout 代码的调试。它会显示对 shipout 数据结构所做的更改。\fmi{这需要整理一下，可能不会保持这种形式。}
+%
+%
+% \end{function}
+%
+%
+%
+%
+% \section{模拟其他宏包的命令}
+%
+%    本节中的宏包已不再必要，但由于其他宏包使用它们，当用 \cs{usepackage} 或 \cs{RequirePackage} 显式装载时，会模拟它们。
+%
+%
+%
+%    请注意：只有在显式请求该宏包时才会模拟，即下文记录的命令并不会在 \LaTeX{} 内核中自动可用！若你编写新宏包，我们建议直接使用相应的内核钩子，而不是装载模拟。
+%
+%
+%
+%
+%
+%
+% \subsection{模拟 \pkg{atbegshi}}
+%
+%
+% \begin{function}{\AtBeginShipoutUpperLeft,\AtBeginShipoutUpperLeftForeground}
+%   \begin{syntax}
+%     \cs{AddToHook} \texttt{\{shipout/before\} \{...\cs{AtBeginShipoutUpperLeft}}\Arg{code}\texttt{...\}}
+%   \end{syntax}
+%    这在 shipout 盒子的背景中加入一个 \texttt{picture} 环境，期望 \meta{code} 包含 \texttt{picture} 命令。同样效果可通过直接使用内核特性获得：
+%
+%
+%
+%    \begin{quote}
+%      \cs{AddToHook}\texttt{\{shipout/background\}}\Arg{code}
+%    \end{quote}
+%    有一个技术差异：若多次使用 \cs{AtBeginShipoutUpperLeft}，每次调用都被放入 shipout 盒子内各自的盒子中；而所有进入 \hook{shipout/background} 的 \meta{code} 则按添加顺序（或按钩子块的规则排序）全部归入同一个盒子。
+%
+%
+%
+%
+%
+%
+%    \cs{AtBeginShipoutUpperLeftForeground} 类似，区别在于 \texttt{picture} 环境放在前景。若要用内核函数模拟它，改用 \hook{shipout/foreground} 钩子。
+%
+%
+%
+% \end{function}
+%
+%
+% \begin{function}{\AtBeginShipoutAddToBox,\AtBeginShipoutAddToBoxForeground}
+%   \begin{syntax}
+%     \cs{AddToHook} \texttt{\{shipout/before\} \{...\cs{AtBeginShipoutAddToBox}}\Arg{code}\texttt{...\}}
+%   \end{syntax}
+%    它们的工作方式类似 \cs{AtBeginShipoutUpperLeft} 与 \cs{AtBeginShipoutUpperLeftForeground}，区别在于 \meta{code} 直接放入 shipout 盒子内的一个 \cs{hbox}，而不是被 \texttt{picture} 环境包围。
+%
+%
+%
+%
+%    要用 \hook{shipout/background} 或 \hook{shipout/foreground} 模拟它们，你可能需要把 \meta{code} 包进一个 \cs{put} 语句；但若代码不做任何排版，只是加到钩子中就足够了。
+%
+%
+%
+% \end{function}
+%
+%
+%
+% \begin{function}{\AtBeginShipoutBox}
+%    这就是 \pkg{atbegshi} 所知的 shipout 盒子的名字。
+% \end{function}
+%
+%
+% \begin{function}{\AtBeginShipoutOriginalShipout}
+%    这就是 \pkg{atbegshi} 所知的 \cs{shipout} 原语的名字。它绕过 \LaTeX{} 内核建立的所有机制，因此在多种情形下都可能失败。它只应用于运行已有的遗留 \pkg{atbegshi} 代码，不应在新开发的应用中使用。
+%
+%
+%
+%
+%
+%    内核中的替代是 \cs{RawShipout}，它与 \LaTeX{} 机制集成，并会更新 \cs{ReadonlyShipoutCounter} 计数器等。新代码若想绕过 before、foreground 与 background 钩子，请使用 \cs{RawShipout}。
+%
+%
+%
+%
+% \end{function}
+%
+% \begin{function}{\AtBeginShipoutInit}
+%   默认情况下 \pkg{atbegshi} 把动作延迟到 \verb=\begin{document}=。此命令在更早的位置强制执行它。在新概念下它什么都不做。
+%
+%
+% \end{function}
+%
+% \begin{function}{\AtBeginShipout,\AtBeginShipoutNext}
+%   \begin{syntax}
+% \cs{AtBeginShipout}\Arg{code} $\equiv$ \cs{AddToHook}\texttt{\{shipout/before\}}\Arg{code}
+% \cs{AtBeginShipoutNext}\Arg{code} $\equiv$ \cs{AddToHookNext}\texttt{\{shipout/before\}}\Arg{code}
+%   \end{syntax}
+%   这等价于分别用 \cs{AddToHook} 或 \cs{AddToHookNext} 填充 \hook{shipout/before} 钩子。
+%
+% \end{function}
+%
+% \begin{function}{\AtBeginShipoutFirst,\AtBeginShipoutDiscard}
+%   \cs{AtBeginDvi} 与 \cs{DiscardShipoutBox} 的 \pkg{atbegshi} 名字。
+% \end{function}
+%
+%
+%
+%
+% \subsection{模拟 \pkg{everyshi}}
+%
+%    \pkg{everyshi} 宏包提供命令，在 shipout 开始前一刻运行任意代码。
+%    一个差异点：在新的 shipout 钩子中，页面以 \cs{ShipoutBox} 的形式可供检查与更改；不应在 \hook{shipout/before} 内部直接操作盒子 255，因此旧代码这样做时应改用 \cs{ShipoutBox} 而不是 \texttt{255} 或 \cs{@cclv}。
+%
+%
+%
+%
+%
+%
+% \begin{function}{\EveryShipout}
+%   \begin{syntax}
+% \cs{EveryShipout}\Arg{code} $\equiv$ \cs{AddToHook}\texttt{\{shipout/before\}}\Arg{code}
+%   \end{syntax}
+% \end{function}
+%
+% \begin{function}{\AtNextShipout}
+%   \begin{syntax}
+% \cs{AtNextShipout}\Arg{code} $\equiv$ \cs{AddToHookNext}\texttt{\{shipout/before\}}\Arg{code}
+%   \end{syntax}
+% \end{function}
+%
+%    然而，\pkg{everyshi} 的大多数用例都是想把一些图片或文字放到页面背景或前景中，这在今天只需使用 \hook{shipout/background} 与 \hook{shipout/foreground} 钩子即可，无需任何额外编码。
+%
+%
+%    \hook{shipout/background} and 
+%
+%
+%
+% \subsection{模拟 \pkg{atenddvi}}
+%
+%    \pkg{atenddvi} 宏包只实现了一个命令：\cs{AtEndDvi}；它现在开箱即用，因此模拟使该宏包成为空操作。
+%
+%
+%
+%
+%
+% \subsection{模拟 \pkg{everypage}}
+%
+    此宏包打补丁于原始的 \cs{@begindvi} 钩子，并用 
+%    其功能现在已被内核提供的钩子覆盖，因此不再需要这种打补丁。
+%
+%
+%
+% \begin{function}{\AddEverypageHook}
+%   \begin{syntax}
+% \cs{AddEverypageHook}\Arg{code} $\equiv$
+% \qquad\cs{AddToHook}\texttt{\{shipout/background\}\{\cs{put}(1in,-1in)\Arg{code}\}}
+%   \end{syntax}
+%    \cs{AddEverypageHook} 在每页背景中加入内容，位置为距页面左上角向右 1in、向下 1in 处。
+%    直接使用内核钩子，你可以把素材放到正确位置，即在上面的 \cs{put} 语句中使用其他坐标。
+%
+%
+%
+%
+% \end{function}
+%
+% \begin{function}{\AddThispageHook}
+%   \begin{syntax}
+% \cs{AddThispageHook}\Arg{code} $\equiv$
+% \qquad\cs{AddToHookNext}\texttt{\{shipout/background\}\{\cs{put}(1in,-1in)\Arg{code}\}}
+%   \end{syntax}
+%    \cs{AddThispageHook} 包装类似，但使用 \cs{AddToHookNext}。
+%
+% \end{function}
+%
+%
+% \MaybeStop{\setlength\IndexMin{200pt}  \PrintIndex  }
+%
+%
+% \section{实现}
+%    \begin{macrocode}
+%<@@=shipout>
+%    \end{macrocode}
+%    
+%    目前整个模块整体一次性回滚，但若我们在后续版本中做任何修改，则需要拆分它。
+%
+%
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2026/11/01}%
+%<latexrelease>                 {\@@_picture_overlay:n}{Link handling in overlay pictures}%
+\ExplSyntaxOn
+%    \end{macrocode}
+%  \begin{macro}{\@@_picture_overlay:n}
+%    \changes{v1.0r}{2026-10-12}{为跨页链接添加支持 (gh/2210)}
+%    把参数放入一个 \texttt{picture} 环境，该环境不占任何尺寸，\cs{unitlength} 用 \texttt{1pt}。
+%
+%    \fmi{也许可以泛化，因为它在别处可能有用。目前不泛化。}
+%
+%    我们希望避免主 galley 中跨页断行的链接溢入 picture 中 (gh/2210)。 
+%    所需代码对 lualatex 与其他引擎不同，且必须插入不同位置：lualatex 中在 vmode，其他在 hmode。
+%    该代码只在 PDF 管理被装载时工作。
+%
+%    该代码只在 PDF 管理被装载时工作。 
+%    \begin{macrocode}
+\cs_new:Npn \@@_picture_overlay_linkon:    {} 
+\cs_new:Npn \@@_picture_overlay_linkoff:   {}
+\cs_new:Npn \@@_picture_overlay_linkstate: {} 
+%    \end{macrocode}
+% 我们需要等待，直到确定 PDF 管理是否已装载。 
+%    \begin{macrocode}
+\AddToHookNext{class/before}
+ {
+   \IfPDFManagementActiveT
+    {
+      \sys_if_engine_luatex:TF 
+        {
+          \cs_set:Npn \@@_picture_overlay_linkstate: {\pdfextension linkstate-3}
+        }    
+        { 
+          \cs_set_protected:Npn \@@_picture_overlay_linkon:  {\pdfannot_link_on:} 
+          \cs_set_protected:Npn \@@_picture_overlay_linkoff: {\pdfannot_link_off:}  
+        }
+     }
+  }
+\cs_new:Npn \@@_picture_overlay:n #1 {
+%    \end{macrocode}
+%    第一次执行此代码时，我们必须初始化（并冻结）origins。
+%
+%    \begin{macrocode}
+    \@@_init_page_origins:
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+    \kern -\c_@@_horigin_tl \scan_stop:
+    \vbox_to_zero:n {
+      \kern -\c_@@_vorigin_tl \scan_stop:
+      \unitlength 1pt \scan_stop:
+      \@@_picture_overlay_linkstate:
+%    \end{macrocode}
+%    这模拟一个简单的零尺寸 picture 环境。\cs{hss} 是需要的，以防存在水平素材（且未使用带正宽度的 \cs{put}）。
+%
+%
+% \changes{v1.0b}{2020/09/09}
+%         {防止 overfull 盒子警告 (gh/387)}
+%    \begin{macrocode}
+      \hbox_set_to_wd:Nnn \l_@@_tmp_box \c_zero_dim
+        { 
+          \@@_picture_overlay_linkoff:
+          \ignorespaces #1 \hss 
+          \@@_picture_overlay_linkon:
+        }
+      \box_set_ht:Nn \l_@@_tmp_box \c_zero_dim
+      \box_set_dp:Nn \l_@@_tmp_box \c_zero_dim
+      \box_use:N \l_@@_tmp_box
+      \tex_vss:D
+    }
+}
+%    \end{macrocode}
+%  \end{macro}
+%    \begin{macrocode}
+\ExplSyntaxOff
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@@_picture_overlay:n}{Link handling in overlay pictures}%
+%<latexrelease>\ExplSyntaxOn
+%<latexrelease>\cs_new:Npn \@@_picture_overlay:n #1 {
+%<latexrelease>    \@@_init_page_origins:
+%<latexrelease>    \kern -\c_@@_horigin_tl \scan_stop:
+%<latexrelease>    \vbox_to_zero:n {
+%<latexrelease>      \kern -\c_@@_vorigin_tl \scan_stop:
+%<latexrelease>      \unitlength 1pt \scan_stop:
+%<latexrelease>      \hbox_set_to_wd:Nnn \l_@@_tmp_box \c_zero_dim
+%<latexrelease>                          { \ignorespaces #1 \hss }
+%<latexrelease>      \box_set_ht:Nn \l_@@_tmp_box \c_zero_dim
+%<latexrelease>      \box_set_dp:Nn \l_@@_tmp_box \c_zero_dim
+%<latexrelease>      \box_use:N \l_@@_tmp_box
+%<latexrelease>      \tex_vss:D
+%<latexrelease>    }
+%<latexrelease>}
+%<latexrelease>\ExplSyntaxOff
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\shipout}{Hook management (shipout)}%
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+%
+%
+% \changes{v1.0q}{2026-03-12}{把 expl3 代码中的 \texttt{x} 型展开改为 \texttt{e} 型
+%   展开}
+%
+%  \subsection{调试}
+%
+%  \begin{macro}{\g_@@_debug_bool}
+%    保存当前调试状态。
+%    \begin{macrocode}
+\bool_new:N \g_@@_debug_bool
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\shipout_debug_on:,\shipout_debug_off:}
+%  \begin{macro}{\@@_debug:n}
+%  \begin{macro}{\@@_debug_gset:}
+%    通过重定义 \cs{@@_debug:n} 打开和关闭调试。
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_debug:n  \use_none:n
+\cs_new_protected:Npn \shipout_debug_on:
+  {
+    \bool_gset_true:N \g_@@_debug_bool
+    \@@_debug_gset:
+  }
+\cs_new_protected:Npn \shipout_debug_off:
+  {
+    \bool_gset_false:N \g_@@_debug_bool
+    \@@_debug_gset:
+  }
+\cs_new_protected:Npn \@@_debug_gset:
+  {
+    \cs_gset_protected:Npe \@@_debug:n ##1
+      { \bool_if:NT \g_@@_debug_bool {##1} }
+  }
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%
+%
+%
+%  \begin{macro}{\ShipoutBox,\l_shipout_box}
+%    填有待送出页面的盒子（L3 名与 \LaTeXe{} 名）。
+%
+%    \begin{macrocode}
+\box_new:N  \l_shipout_box
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+\cs_set_eq:NN \ShipoutBox \l_shipout_box
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\l_@@_raw_box}
+%    \cs{RawShipout} 有自己的盒子，但它是内部的，因为没有针对它的钩子操作。
+%
+%    \begin{macrocode}
+\box_new:N  \l_@@_raw_box
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_finalize_box:}
+%    对 Lua\TeX{} 调用 \texttt{pre\_shipout\_filter} 回调。
+%  \changes{v1.0i}{2021/01/22}{添加 \texttt{pre\_shipout\_filter} Lua 回调}
+%    \begin{macrocode}
+\sys_if_engine_luatex:TF
+  {
+    \newprotectedluacmd \@@_finalize_box:
+    \exp_args:Ne \everyjob {
+      \exp_not:V \everyjob
+      \exp_not:N \lua_now:n {
+        luatexbase.create_callback('pre_shipout_filter', 'list')
+        local~call, getbox, setbox = luatexbase.call_callback, tex.getbox, tex.setbox~
+        lua.get_functions_table()[\the \allocationnumber] = function()
+          local~head = getbox(\the \l_shipout_box)
+          local~result = call('pre_shipout_filter', head)
+          if~not (result == head) then~
+            setbox(\the \l_shipout_box, result~or~nil)
+          end~
+        end
+      }
+    }
+  } {
+    \cs_set_eq:NN \@@_finalize_box: \scan_stop:
+  }
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_execute:}
+%    这将是 \cs{shipout} 运行的代码。该代码紧密遵循 \pkg{atbegshi} 的思路，因此这里暂不记录。
+%
+%
+%    \begin{macrocode}
+\cs_set_protected:Npn \@@_execute: {
+  \tl_set:Ne \l_@@_group_level_tl
+     { \int_value:w \tex_currentgrouplevel:D }
+  \tex_afterassignment:D \@@_execute_test_level:
+  \tex_setbox:D \l_shipout_box
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\shipout}
+%    重载 \cs{shipout} 原语：
+%    \begin{macrocode}
+\cs_gset_eq:NN \shipout \@@_execute:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\l_@@_group_level_tl}
+%    辅助记号表，记录遇到 \cs{@@_execute:} 时所处的组层级。
+%
+%    \begin{macrocode}
+\tl_new:N \l_@@_group_level_tl
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_execute_test_level:}
+%    若组层级发生变化，说明我们仍在构造 \cs{l_shipout_box}，要继续就必须等待当前组结束，因此用 \cs{tex_aftergroup:D}。
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_test_level: {
+  \int_compare:nNnT
+     \l_@@_group_level_tl < \tex_currentgrouplevel:D 
+     \tex_aftergroup:D \@@_execute_cont:
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_execute_cont:}
+%    这执行真正的 shipout，并在其中运行若干钩子。它们的代码作为参数 \verb=#2=、\verb=#4= 传给 \cs{@@_execute_main_cont:Nnnn}；第一个参数是待送出的盒子。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_cont: {
+  \@@_execute_main_cont:Nnnn
+     \l_shipout_box
+     { \hook_use:n {shipout/before} }
+     { \hook_if_empty:nF {shipout/foreground}
+         { \@@_add_foreground_picture:n
+             { \hook_use:n {shipout/foreground} } }
+%    \end{macrocode}
+%    若背景的用户钩子（\hook{shipout/background}）没有代码，内核钩子中可能仍有代码，因此也需要对此测试。
+%
+%    不过我们只测试 \cs{@kernel@before@shipout@background}。若 \cs{@kernel@after@shipout@background} 即使在用户钩子为空时也需要执行，则可以再加一个测试（或者内核可以往 before 钩子中放些东西）。
+%
+%
+%
+%
+%                   
+% \changes{v1.0d}{2020/11/23}{同时检查内核钩子与用户钩子 (gh/431)}
+% \changes{v1.0f}{2021/01/08}{为更大灵活性添加另一个内核钩子（参见 \texttt{https://github.com/pgf-tikz/pgf/issues/960}）}
+%    \begin{macrocode}
+       \bool_lazy_and:nnF
+         { \hook_if_empty_p:n {shipout/background} }
+         { \tl_if_empty_p:N \@kernel@before@shipout@background }
+         { \@@_add_background_picture:n
+           { \@kernel@before@shipout@background
+             \hook_use:n {shipout/background}
+             \@kernel@after@shipout@background }
+         }
+     }
+     { \hook_use:n {shipout/after} }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_execute_main_cont:Nnnn}
+%    到达此处时，shipout 盒子已处理完毕，在 \cs{l_shipout_box} 中就绪，可真正送出（除非在过程中被丢弃）。
+%
+%
+%
+%    三个参数保存钩子代码：分别在真正 shipout 之前（\verb=#1=）、shipout 过程中加入背景与前景素材时（\verb=#2=）、以及 shipout 发生之后（\verb=#3=）执行。
+%
+%
+%    它们之所以作为参数传递，是因为不带这些钩子的同样代码也用于 \cs{RawShipout} 所实现的「raw」shipout。
+%
+%
+%    唯一总会执行的钩子是最后一页的那个，即 \hook{shipout/lastpage}。
+%
+%
+%
+%    首先我们快速检查它是否为空（在标准 \LaTeX{} 输出例程中不会发生，但 \cs{shipout} 可能被某个有特殊处理逻辑的宏包调用）。若为空，我们什么都不送出，处理结束。\footnote{那种情况下我们不重置 deadcycles，那应由 OR 处理逻辑去做。}
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_main_cont:Nnnn #1#2#3#4 {
+  \box_if_empty:NTF #1
+    { \@latex@warning@no@line{ Ignoring~ void~ shipout~ box } }
+    {
+%    \end{macrocode}
+%    否则我们假定要送出东西，并准备做最终调整（特别是在运行钩子代码期间设置 \cs{protect} 的状态）。
+%    我们还保存当前 \cs{protect} 状态，以便稍后恢复。
+%
+%
+%    \begin{macrocode}
+%      \bool_gset_false:N \g_@@_discard_bool  % setting this would disable
+                                              % \DiscardShipoutBox on doc-level
+      \cs_set_eq:NN \@@_saved_protect: \protect
+      \set@typeset@protect
+%    \end{macrocode}
+%    我们还把当前 shipout 盒子尺寸存入寄存器，以便在钩子代码中使用。\footnote{这其实并不必要，因为代码可通过 \cs{box_ht:N} 等访问它们，但也许更方便。}
+%
+%
+%
+%    \begin{macrocode}
+      \@@_get_box_size:N #1
+%    \end{macrocode}
+%    然后我们执行 \hook{shipout/before} 钩子（在 \cs{RawShipout} 情形下什么都不做）。
+%
+%    \begin{macrocode}
+      #2
+%    \end{macrocode}
+%    在 \cs{g_shipout_totalpages_int} 中我们统计所有 shipout 尝试，因此在这里就递增该计数器（另一个在稍后确定我们确实做一次 \cs{shipout} 时才递增）。
+%
+%
+%
+%
+%     我们在运行上述钩子之后才递增它，使 \cs{g_shipout_totalpages_int} 与 \cs{g_shipout_readonly_int} 的值在钩子执行期间保持同步（前提是 totalpages 未被手动改动，也不是通过丢弃页面）。
+%
+%
+%
+%
+%    \begin{macrocode}
+      \int_gincr:N \g_shipout_totalpages_int
+%    \end{macrocode}
+%    上述钩子可能包含请求丢弃页面的代码，因此我们现在对此测试。
+%
+%    \begin{macrocode}
+      \bool_if:NTF \g_@@_discard_bool
+        { \@latex@info@no@line{Completed~ page~ discarded}
+          \bool_gset_false:N \g_@@_discard_bool
+%    \end{macrocode}
+%    由于我们正在丢弃页面盒子而不送出任何东西，需要做一些清理，重置 \TeX 的 deadcycles，以免它抱怨在没有任何 shipout 的情况下过多调用 OR。
+%
+%
+%
+%    \begin{macrocode}
+          \tex_deadcycles:D \c_zero_int
+%    \end{macrocode}
+%    \fmi{在 \pkg{atbegshi} 中盒子被丢弃了，但这真的必要吗？或者把 \cs{protect} 重置为其内核值呢？}
+%
+%    \begin{macrocode}
+%          \group_begin:
+%            \box_set_eq_drop:NN #1 #1
+%          \group_end:
+%          \cs_set_eq:NN \protect \exp_not:N
+        }
+%    \end{macrocode}
+%    即使没有显式请求丢弃盒子，\hook{shipout/before} 钩子的代码也可能已把盒子置空（无意或有意）。因此我们再测试一次，但这次给出警告，因为最佳实践是使用请求机制。
+%
+%
+%
+%
+%    \begin{macrocode}
+        { \box_if_empty:NTF #1
+            { \@latex@warning@no@line { Ignoring~ void~ shipout~ box.
+                 \MessageBreak The~ shipout~ box~ was~ voided~ by~ hook~ code }
+            }
+%    \end{macrocode}
+%    最后，若盒子仍非空，我们差不多可以送出它了。
+%    首先递增总页面计数器，以便稍后根据现有信息测试是否已到达最后一页。\footnote{更早这样做是错的，因为我们可能最后一页已被计数但又被丢弃，那时就无处把最终对象放入输出文件。}
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+            {
+              \int_gincr:N \g_shipout_readonly_int
+              \@@_debug:n {
+                \typeout{Absolute~ page~ =~ \int_use:N \g_shipout_readonly_int
+                         \space (target:~ \@abspage@last)}
+              }
+%    \end{macrocode}
+%    然后我们再次保存盒子尺寸（因为它们可能已改变），然后查看 \hook{shipout/foreground} 与 \hook{shipout/background} 钩子。若其一或两者非空，就向盒子中加入一个 \texttt{picture} 环境（在前景和/或背景中），并在该环境内执行钩子代码。
+%
+%
+%
+%
+%
+%    
+%    \begin{macrocode}
+              \@@_get_box_size:N #1
+%    \end{macrocode}
+%    我们运行的第一个钩子是 \hook{shipout/firstpage}。这只做一次，然后 \cs{@@_run_firstpage_hook:} 命令把自己重定义为什么都不做。若钩子包含用于在页面顶部整合的 \cs{special}，它们会被暂时存放在安全位置，稍后用 \cs{@@_add_firstpage_specials:} 添加。
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+              \@@_run_firstpage_hook:
+%    \end{macrocode}
+%    运行背景与前景钩子；若这是由 \cs{RawShipout} 调用的，则把盒子 \cs{l_@@_raw_box} 复制到 \cs{l_shipout_box}，以便必要时加入 firstpage 与 lastpage 素材（那总是对 \cs{l_shipout_box} 做的）。
+%
+%
+%
+%    \begin{macrocode}
+              #3
+%    \end{macrocode}
+%    然后我们运行 \cs{@@_add_firstpage_specials:}，它把 \hook{shipout/firstpage} 钩子的内容加到第一页开头（若非空）。之后它把自己重定义为在后续页面上什么都不做。
+%
+%
+%
+%    \begin{macrocode}
+              \@@_add_firstpage_specials:
+%    \end{macrocode}
+%    然后我们检查是否必须添加 \hook{shipout/lastpage} 钩子或对应的内核钩子，因为我们已到达最后一页。对除一页（希望是正确的那一页）外的所有页面，此测试都为假。
+%
+%
+%
+% \changes{v1.0d}{2020/11/23}{同时检查内核钩子与用户钩子 (gh/431)}
+%    \begin{macrocode}
+              \int_compare:nNnT \@abspage@last = \g_shipout_readonly_int
+                { \bool_lazy_and:nnF
+                    { \hook_if_empty_p:n {shipout/lastpage} }
+                    { \tl_if_empty_p:N \@kernel@after@shipout@lastpage }
+                    { \@@_debug:n { \typeout{Executing~ lastpage~ hook~
+                          on~ page~ \int_use:N \g_shipout_readonly_int } }
+                      \_@@_add_foreground_box:n
+                          { \UseHook{shipout/lastpage}
+                            \@kernel@after@shipout@lastpage }
+%    \end{macrocode}
+%    我们记录已处理 \hook{shipout/lastpage} 钩子，但只在确实处理过时才记录。
+%
+% \changes{v1.0m}{2022/05/08}{处理 shipout/lastpage 过早运行的情形 (gh/813)}
+%
+%    \begin{macrocode}
+                      \bool_gset_true:N \g_@@_lastpage_handled_bool
+                    }
+                }
+%    \end{macrocode}
+%    
+%  \changes{v1.0n}{2022/11/08}{添加 shipout 钩子 (gh/920)}
+%    \begin{macrocode}
+              \hook_use:n {shipout}
+              \@@_finalize_box:
+%    \end{macrocode}
+%    最后我们运行真正的 \TeX{} shipout 原语。由于它会展开页面内延迟的 \cs{write} 语句（其中受保护命令不应展开），我们先把 \cs{protect} 改为该情形下的恰当定义。
+%
+%
+%
+%    \begin{macrocode}
+              \cs_set_eq:NN \protect \exp_not:N
+              \tex_shipout:D \box_use:N \l_shipout_box
+%    \end{macrocode}
+%    若这是第一次 shipout，\cs{l_shipout_box} 可能包含 firstpage 素材。这使它不适合在另一次 shipout 中复用，因此作为安全措施，下一条命令在必要时把 \cs{l_shipout_box} 重置为其先前状态。在后续页面上这是一个空操作。
+%
+%
+%
+%
+%    \begin{macrocode}
+              \@@_drop_firstpage_specials:
+%    \end{macrocode}
+%    \hook{shipout/after} 钩子（若在 \verb=#4= 中）需要在 \cs{protect}ed 命令再次被执行的状态下运行，因为该钩子会「排版」加在下一页顶部的素材。
+%
+%
+%    \begin{macrocode}
+              \set@typeset@protect
+              #4
+            }
+        }
+%    \end{macrocode}
+%    恢复 \cs{protect} 的值，以防 \cs{shipout} 在输出例程之外被调用（在输出例程内它因隐式组而自动恢复）。
+%
+%
+%    \begin{macrocode}
+      \cs_set_eq:NN \protect \@@_saved_protect:
+    }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_execute_raw:,
+%                \@@_execute_test_level_raw:}
+%
+%    这实现「raw」shipout，它绕过 before、foreground、background 与 after 钩子。它遵循与 \cs{_@@_execute_raw:} 相同的模式，只是最后用三个空参数调用 \cs{_@@_execute_main_cont:Nnnn} 而不是钩子代码。
+%
+%
+%
+%
+%    \begin{macrocode}
+\cs_set_protected:Npn \@@_execute_raw: {
+  \tl_set:Ne \l_@@_group_level_tl
+     { \int_value:w \tex_currentgrouplevel:D }
+  \tex_afterassignment:D \@@_execute_test_level_raw:
+  \tex_setbox:D \l_@@_raw_box
+}
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_test_level_raw: {
+  \int_compare:nNnT
+     \l_@@_group_level_tl < \tex_currentgrouplevel:D
+     \tex_aftergroup:D \@@_execute_nohooks_cont:
+}
+%    \end{macrocode}
+%    嗯，并非完全空参数；若我们确实在做 shipout，会加一些调试。
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_nohooks_cont: {
+  \@@_execute_main_cont:Nnnn \l_@@_raw_box
+     {} { \@@_debug:n{ \typeout{Doing~ raw~ shipout~ ...} }
+          \box_set_eq:NN \l_shipout_box \l_@@_raw_box } {} 
+} 
+%    \end{macrocode}
+%  \end{macro}
+
+%  \begin{macro}{\RawShipout}
+%    raw shipout 的接口名。
+% \changes{v1.0g}{2021/01/10}{新增宏}
+%    \begin{macrocode}
+\cs_gset_eq:NN \RawShipout \@@_execute_raw:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\@@_saved_protect:}
+%    记住当前 \cs{protect} 状态。
+%    \begin{macrocode}
+\cs_new_eq:NN  \@@_saved_protect: \protect
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{shipout/before,shipout,shipout/after,
+%                   shipout/foreground,shipout/background,
+%                   shipout/firstpage,shipout/lastpage}
+%    为 shipout 代码声明所有钩子。
+%  \changes{v1.0n}{2022/11/08}{添加 shipout 钩子 (gh/920)}
+%    \begin{macrocode}
+\hook_new:n{shipout/before}
+\hook_new:n{shipout}
+\hook_new:n{shipout/after}
+\hook_new:n{shipout/foreground}
+\hook_new:n{shipout/background}
+\hook_new:n{shipout/firstpage}
+\hook_new:n{shipout/lastpage}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}[no-user-doc]{\@kernel@after@shipout@lastpage,
+%                \@kernel@before@shipout@background,
+%                \@kernel@after@shipout@background}
+%    下面是内部内核钩子，必要时位于公开钩子之前或之后。
+%
+% \changes{v1.0g}{2021/01/10}{添加内部钩子
+%                             \cs{@kernel@after@shipout@background}}
+%    \begin{macrocode}
+\let\@kernel@after@shipout@lastpage\@empty
+\let\@kernel@before@shipout@background\@empty
+\let\@kernel@after@shipout@background\@empty
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_run_firstpage_hook:}
+%
+% \changes{v1.0h}{2021/01/19}{改变 firstpage 钩子的处理}
+%
+%    处理 \hook{shipout/firstpage} 钩子有三个命令：\cs{@@_run_firstpage_hook:}、\cs{@@_add_firstpage_specials:} 与 \cs{@@_drop_firstpage_specials:}。
+%
+%
+%    \cs{@@_drop_firstpage_specials:}. 
+%
+%    该钩子应包含 \cs{special} 及类似素材，放在输出页面最开头，因此需要小心放置，避免任何其他东西插到它前面。这意味着我们必须等到其他钩子（如 \hook{shipout/background}）添加完它们的素材后才能做。同样重要的是，这些 \cs{special} 只应出现在第一页上，因此若此页面在 \cs{shipout} 之前被保存以供稍后复用，我们必须确保它们不在保存版本中。
+%
+%
+%
+%
+%
+%
+%
+%
+%
+%    此外，钩子还可能包含要「最先」执行的代码，例如在 \hook{shipout/background} 中的代码可见；这与延迟添加 \cs{special} 相冲突。
+%
+%
+%
+%    因此处理被分成不同部分：\cs{@@_run_firstpage_hook:} 提前执行，检查钩子中是否有素材。
+%
+    是否有素材。 
+%    \begin{macrocode}
+\cs_new:Npn \@@_run_firstpage_hook: {
+  \hook_if_empty:nTF {shipout/firstpage}
+%    \end{macrocode}
+%    若没有，我们把另外两个命令定义为什么都不做。
+%    \begin{macrocode}
+       {
+         \cs_gset_eq:NN \@@_add_firstpage_specials:  \prg_do_nothing:
+         \cs_gset_eq:NN \@@_drop_firstpage_specials: \prg_do_nothing:
+       }
+%    \end{macrocode}
+%    若有素材，我们在一个盒子内执行它，这意味着任何 \cs{special} 最终都会进入那个盒子，其他代码则被执行并可有副作用（只要是全局的）。
+%
+%
+%    \begin{macrocode}
+       {
+         \hbox_set:Nn \l_@@_firstpage_box { \UseHook{shipout/firstpage} }
+       }
+%    \end{macrocode}
+%    到这里之后，我们把定义改为下次什么都不做，并把用于实现 \cs{AtBeginDvi} 的命令改为发出警告，而不再向一个再也不会被使用的钩子添加素材。
+%
+%
+%
+%    \begin{macrocode}
+  \cs_gset_eq:NN \@@_run_firstpage_hook: \prg_do_nothing:
+  \cs_gset:Npn \@@_add_firstpage_material:Nn ##1 ##2 {
+    \@latex@warning{ First~ page~ is~ already~ shipped~ out,~ ignoring
+                     \MessageBreak \string##1 }
+  }
+}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%  \begin{macro}{\@@_add_firstpage_specials:,\@@_drop_firstpage_specials:}
+%    时机成熟时，\cs{@@_add_firstpage_specials:} 把存于 \cs{l_@@_firstpage_box} 中的 \cs{special} 加到待送出页面上。注意：若 \hook{shipout/firstpage} 钩子中没有素材，此命令会被重定义为什么都不做。但对大多数文档都有一些东西，例如某个 PostScript 头或某个元数据声明等，因此默认假定有事可做。
+%
+%
+%
+%
+%    PostScript header, or some metadata declaration, etc.\ so by 
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_add_firstpage_specials: {
+%    \end{macrocode}
+%    首先我们复制 \cs{l_shipout_box}，以便稍后恢复它。
+%
+%    \begin{macrocode}
+  \box_set_eq:NN \l_@@_raw_box \l_shipout_box
+%    \end{macrocode}
+%    在开头添加东西意味着把它加到背景中，因为背景层在输出中最先完成。
+    背景中，因为背景层在输出中最先完成。 
+%    \begin{macrocode}
+  \@@_add_background_box:n { \hbox_unpack_drop:N \l_@@_firstpage_box }
+%    \end{macrocode}
+%    真正 shipout 之后运行 \cs{@@_drop_firstpage_specials:} 来恢复 \cs{l_shipout_box} 的先前内容，然后它再次把自己重定义为什么都不做。
+%
+%
+%
+%
+%    作为最后动作，我们把定义改为下次什么都不做。
+%    \begin{macrocode}
+  \cs_gset_eq:NN \@@_add_firstpage_specials: \prg_do_nothing:
+}
+%    \end{macrocode}
+%
+%    \cs{@@_drop_firstpage_specials:} 在 shipout 发生之后、\hook{shipout/afterpage} 钩子执行之前运行。这就是我们必须把 \cs{ShipoutBox} 恢复为不含 \hook{shipout/firstpage} 素材时的状态。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_drop_firstpage_specials: {
+    \box_set_eq:NN \l_shipout_box \l_@@_raw_box
+%    \end{macrocode}
+%    若没有这种素材，则 \cs{@@_run_firstpage_hook:} 已经把定义改为空操作。否则我们在这里做这件事。
+%
+%
+%    \begin{macrocode}
+    \cs_gset_eq:NN \@@_drop_firstpage_specials:  \prg_do_nothing:
+  }
+%    \end{macrocode}
+%  \end{macro}
+%
+
+%  \begin{macro}{\l_@@_firstpage_box}
+%    保存任何 firstpage \cs{special} 的盒子。
+%    \begin{macrocode}
+\box_new:N \l_@@_firstpage_box
+%    \end{macrocode}
+%  \end{macro}
+
+%
+%  \begin{macro}{\g_@@_lastpage_handled_bool}
+%    一个布尔值，标记我们是否已处理 \hook{shipout/lastpage} 钩子。
+%
+%    \begin{macrocode}
+\bool_new:N \g_@@_lastpage_handled_bool
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\@@_add_firstpage_material:Nn}
+%    此命令向 \hook{shipout/firstpage} 钩子添加素材。它用于 \cs{AtBeginDvi} 等。第一个参数是调用它的命令。最初它被忽略，但一旦过了第一页，就可用它生成一条提到正确用户命令的警告消息。
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_add_firstpage_material:Nn #1#2 {
+   \AddToHook{shipout/firstpage}{#2}
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+%
+%
+%  \begin{macro}{\@@_get_box_size:N}
+%    把盒子尺寸存入长度寄存器。
+%    \fmi{这也许可以/应该泛化为：给定任意盒子，设置其高度、深度与宽度。}
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_get_box_size:N #1 {
+  \dim_set:Nn \l_shipout_box_ht_dim { \box_ht:N #1 }
+  \dim_set:Nn \l_shipout_box_dp_dim { \box_dp:N #1 }
+  \dim_set:Nn \l_shipout_box_wd_dim { \box_wd:N #1 }
+  \dim_set:Nn \l_shipout_box_ht_plus_dp_dim
+      { \l_shipout_box_ht_dim + \l_shipout_box_dp_dim }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\l_shipout_box_ht_dim,
+%                   \l_shipout_box_dp_dim,\l_shipout_box_wd_dim,
+%                   \l_shipout_box_ht_plus_dp_dim}
+%    下面是 \cs{@@_get_box_size:N} 设置的变量。
+%    \begin{macrocode}
+\dim_new:N \l_shipout_box_ht_dim
+\dim_new:N \l_shipout_box_dp_dim
+\dim_new:N \l_shipout_box_wd_dim
+\dim_new:N \l_shipout_box_ht_plus_dp_dim
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+%  \begin{macro}{\g_@@_discard_bool}
+%    标记当前页面盒子是否应被丢弃。
+%    \begin{macrocode}
+\bool_new:N \g_@@_discard_bool
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\l_@@_tmp_box,\l_@@_saved_badness_tl}
+%    我们需要一个盒子来放背景与前景素材，还需要一个记号寄存器来记住坏度设置，因为在下面构建过程中我们会禁用它们。
+%
+%
+%    \begin{macrocode}
+\box_new:N \l_@@_tmp_box
+\tl_new:N  \l_@@_saved_badness_tl
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_add_background_box:n}
+%    在标准 \LaTeX{} 中 shipout 盒子总是 \cs{vbox}，但这里我们也允许其他用法，以防某个宏包有自己的输出例程。
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_add_background_box:n #1
+{ \@@_get_box_size:N \l_shipout_box
+%    \end{macrocode}
+%    但我们先测试竖直盒子，因为那应该是正常情形。
+%
+%    \begin{macrocode}
+  \box_if_vertical:NTF \l_shipout_box
+      {
+%    \end{macrocode}
+%    保存 \cs{vfuzz} 与 \cs{vbadness} 的当前值，然后改变它们，使盒子操作不产生警告。
+%
+%    \begin{macrocode}
+        \tl_set:Ne \l_@@_saved_badness_tl
+           { \vfuzz=\the\vfuzz\relax
+             \vbadness=\the\vbadness\relax }
+        \vfuzz=\c_max_dim
+        \vbadness=\c_max_int
+%    \end{macrocode}
+%    然后我们重建 \cs{l_shipout_box} \ldots
+%    \begin{macrocode}
+        \vbox_set_to_ht:Nnn \l_shipout_box \l_shipout_box_ht_plus_dp_dim 
+             {
+%    \end{macrocode}
+%    \ldots{} 把 \verb=#1= 中的素材放入一个零尺寸的水平盒子。
+%
+%    \begin{macrocode}
+               \hbox_set:Nn \l_@@_tmp_box
+                    { \l_@@_saved_badness_tl #1 }
+               \box_set_wd:Nn \l_@@_tmp_box \c_zero_dim
+               \box_set_ht:Nn \l_@@_tmp_box \c_zero_dim
+               \box_set_dp:Nn \l_@@_tmp_box \c_zero_dim
+%    \end{macrocode}
+%    然后我们排版那个盒子，后面跟以之前在 \cs{l_shipout_box} 中的内容（解包后）。
+%
+%    \begin{macrocode}
+               \skip_zero:N \baselineskip
+               \skip_zero:N \lineskip
+               \skip_zero:N \lineskiplimit
+               \box_use:N \l_@@_tmp_box
+               \vbox_unpack:N \l_shipout_box
+%    \end{macrocode}
+%    \cs{kern} 确保盒子没有深度，之后再显式修正。
+%
+%    \begin{macrocode}
+               \kern \c_zero_dim
+             }
+        \box_set_ht:Nn \l_shipout_box \l_shipout_box_ht_dim
+        \box_set_dp:Nn \l_shipout_box \l_shipout_box_dp_dim 
+%    \end{macrocode}
+%    \fmi{整套盒子操作在我看来有点过度，但目前先这样。}
+%    \begin{macrocode}
+        \l_@@_saved_badness_tl
+      }
+      {
+%    \end{macrocode}
+%    水平盒子以类似方式处理。最后一种情形是空盒子，那时我们什么都不做，因此缺少 \texttt{F} 分支。
+%
+%    \texttt{F} branch. 
+%    \begin{macrocode}
+        \box_if_horizontal:NT \l_shipout_box
+            {
+              \tl_set:Ne \l_@@_saved_badness_tl
+                 { \hfuzz=\the\hfuzz\relax
+                   \hbadness=\the\hbadness\relax }
+              \hfuzz=\c_max_dim
+              \hbadness=\c_max_int
+              \hbox_set_to_wd:Nnn \l_shipout_box \l_shipout_box_wd_dim
+                   {
+                     \hbox_set:Nn \l_@@_tmp_box
+                          { \l_@@_saved_badness_tl #1 }
+                     \box_set_wd:Nn \l_@@_tmp_box \c_zero_dim
+                     \box_set_ht:Nn \l_@@_tmp_box \c_zero_dim
+                     \box_set_dp:Nn \l_@@_tmp_box \c_zero_dim
+                     \box_move_up:nn
+                         \l_shipout_box_ht_dim 
+                         { \box_use:N \l_@@_tmp_box }
+                     \hbox_unpack:N \l_shipout_box
+                   }
+              \l_@@_saved_badness_tl
+            }
+      }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\@@_add_foreground_box:n}
+%    前景盒子以同样方式做，只是盒子的顺序与放置必须不同。
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_add_foreground_box:n #1
+{
+  \box_if_vertical:NTF \l_shipout_box
+    {
+      \tl_set:Ne \l_@@_saved_badness_tl
+         { \vfuzz=\the\vfuzz\relax
+           \vbadness=\the\vbadness\relax }
+      \vfuzz=\c_max_dim
+      \vbadness=\c_max_int
+      \vbox_set_to_ht:Nnn \l_shipout_box \l_shipout_box_ht_plus_dp_dim
+           {
+             \hbox_set:Nn \l_@@_tmp_box
+                  { \l_@@_saved_badness_tl #1 }
+             \box_set_wd:Nn \l_@@_tmp_box \c_zero_dim
+             \box_set_ht:Nn \l_@@_tmp_box \c_zero_dim
+             \box_set_dp:Nn \l_@@_tmp_box \c_zero_dim
+             \skip_zero:N \baselineskip
+             \skip_zero:N \lineskip
+             \skip_zero:N \lineskiplimit
+             \vbox_unpack:N \l_shipout_box
+             \kern -\l_shipout_box_ht_plus_dp_dim
+             \box_use:N \l_@@_tmp_box
+             \kern  \l_shipout_box_ht_plus_dp_dim
+           }
+      \l_@@_saved_badness_tl
+      \box_set_ht:Nn \l_shipout_box \l_shipout_box_ht_dim
+      \box_set_dp:Nn \l_shipout_box \l_shipout_box_dp_dim 
+    }
+    {
+      \box_if_horizontal:NT \l_shipout_box
+        {
+          \tl_set:Ne \l_@@_saved_badness_tl
+            { \hfuzz=\the\hfuzz\relax
+              \hbadness=\the\hbadness\relax }
+          \hfuzz=\c_max_dim
+          \hbadness=\c_max_int
+          \hbox_set_to_wd:Nnn \l_shipout_box \l_shipout_box_wd_dim
+               {
+                 \hbox_unpack:N \l_shipout_box
+                 \kern -\box_wd:N \l_shipout_box
+                 \hbox_set:Nn \l_@@_tmp_box
+                     { \l_@@_saved_badness_tl #1 }
+                 \box_set_wd:Nn \l_@@_tmp_box \c_zero_dim
+                 \box_set_ht:Nn \l_@@_tmp_box \c_zero_dim
+                 \box_set_dp:Nn \l_@@_tmp_box \c_zero_dim
+                 \box_move_up:nn { \box_ht:N \l_shipout_box }
+                               { \box_use:N \l_@@_tmp_box }
+                 \kern \box_wd:N \l_shipout_box
+               }%
+               \l_@@_saved_badness_tl
+        }
+    }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\@@_init_page_origins:,\c_@@_horigin_tl,\c_@@_vorigin_tl}
+%    两个常量，保存左上角相对于 media box 的偏移。
+%
+%
+%    这种设置常量的方式归功于 Bruno。
+%
+%    我们把常量的设置延迟到最后可能的位置，因为导言中甚至 \hook{begindocument} 钩子中可能有更新会影响它们的设置。
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_init_page_origins: {
+  \tl_const:Ne \c_@@_horigin_tl
+     {
+       \cs_if_exist_use:NTF \pdfvariable { horigin }
+          { \cs_if_exist_use:NF \pdfhorigin { 1in } }
+     }
+  \tl_const:Ne \c_@@_vorigin_tl
+     {
+       \cs_if_exist_use:NTF \pdfvariable { vorigin }
+          { \cs_if_exist_use:NF \pdfvorigin { 1in } }
+     }
+%    \end{macrocode}
+%    常量设置好后，无需再执行此命令；事实上再执行会抛错，因此我们把它重定义为什么都不做。
+%
+%
+%    \begin{macrocode}
+  \cs_gset_eq:NN \@@_init_page_origins: \prg_do_nothing:
+}     
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@@_add_background_picture:n}
+%    把一个 \texttt{picture} 环境放入 shipout 盒子的背景，其参考点在左上角。
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_add_background_picture:n #1 {
+   \@@_add_background_box:n { \@@_picture_overlay:n {#1} }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\@@_add_foreground_picture:n}
+%    
+%    把一个 \texttt{picture} 环境放入 shipout 盒子的前景，其参考点在左上角。
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_add_foreground_picture:n #1 {
+   \@@_add_foreground_box:n { \@@_picture_overlay:n {#1} }
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\shipout_discard:}
+%    请求下一次 shipout 时丢弃盒子。目前这只是设置一个布尔值，但我们可能希望增强为：把调用位置也考虑进去（以防 \LaTeX{} 向前看而未把该位置用于下一页）。
+%
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \shipout_discard: {
+  \bool_gset_true:N \g_@@_discard_bool
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+% \subsection{处理 end of job 钩子}
+%
+%    目前这部分通过使用现有钩子解决。但与其把代码放入这些钩子，不如直接把它移到正确位置，因为我们不应预先用素材填充钩子，除非它需要与其他代码交互。
+%
+%
+    预先用素材填充钩子，除非它需要与其他代码交互。 
+%
+%
+%    
+%  \begin{macro}{\g_shipout_readonly_int,\ReadonlyShipoutCounter}
+%    我们统计每一次产生页面的 shipout 活动（但不包括被丢弃的），以便知道产生了多少页。
+%
+%    \begin{macrocode}
+\int_new:N \g_shipout_readonly_int
+%    \end{macrocode}
+%    对 \LaTeXe{} 它作为一个命令（即只是一个 \TeX{} 计数器）可用。
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \ReadonlyShipoutCounter  \g_shipout_readonly_int
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\g_shipout_totalpages_int,\c@totalpages}
+%    我们在这个计数器中统计每一次 shipout 尝试（即使是被丢弃的）。代码中不使用它，但用户代码可能用到。
+%
+%
+%    \begin{macrocode}
+\int_new:N \g_shipout_totalpages_int
+%    \end{macrocode}
+%    对 \LaTeXe{}，它作为一个 \LaTeX{} 计数器提供，因此可在输出例程内轻松排版，显示诸如 \enquote{\cs{thepage}\texttt{/}\cs{thetotalpages}} 之类。
+%
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \c@totalpages \g_shipout_totalpages_int
+\cs_new:Npn \thetotalpages { \arabic{totalpages} }
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%  \begin{macro}[int]{\@abspage@last}
+%    在 \cs{@abspage@last} 中记录上一次运行的页数。它被写入 \texttt{.aux} 文件，从而供下一次运行使用。若没有 \texttt{.aux} 文件，或其中缺少该语句，我们用 \TeX{} 中可能的最大数初始化它。我们用它作为默认值，因为这样我们是在最后一页（或最后一页之后）插入 \hook{shipout/lastpage}，而不是在多页文档的第 1 页上。
+%
+%
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+\xdef\@abspage@last{\number\maxdimen}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{macro}[no-user-doc]{\enddocument}
+%
+%    我们不使用 \hook{enddocument} 与 \hook{enddocument/afterlastpage} 钩子，而是把此代码加到私有内核钩子中，以 100% 确定它何时执行，并避免用总是存在的数据弄乱钩子。
+%
+%
+%
+%
+%    \cs{enddocument} 内部有一个 \cs{clearpage}。就在它之前，我们在此执行这段代码。很可能我们正处于最后一页。因此，若我们不知道上一次运行的值，就假定当前页面就是正确的那一页。于是我们设置 \cs{@abspage@last}，结果是下一次 shipout 将运行 \hook{shipout/lastpage} 代码。当然，若仍有浮动体需要放置，这个猜测会错，但重跑文档后下一次就会得到正确值。
+%
+%
+%
+%
+%
+%
+%
+%
+%
+% \begin{macro}[no-user-doc]{\@kernel@after@enddocument}
+%    \begin{macrocode}
+\g@addto@macro \@kernel@after@enddocument {
+  \int_compare:nNnT \@abspage@last = \maxdimen
+    {
+%    \end{macrocode}
+%    我们使用 \LaTeXe{} 编码，因为 \cs{@abspage@last} 不是 L3 名。
+%    \begin{macrocode}
+      \xdef\@abspage@last{ \int_eval:n {\g_shipout_readonly_int + 1} }
+    }
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[no-user-doc]{\@kernel@before@enddocument@afterlastpage}
+%    最后一页送出之后，我们强制后续的 \cs{write} 调用总是 \cs{immediate}，因为我们不会再送出任何页面。这位于 \texttt{enddocument/afterlastpage} 钩子之前，因为那个钩子可能包含这种 \cs{write} 命令。
+%
+%
+%
+%
+%  \changes{v1.4p}{2025/03/05}{在最后一页之后使所有 \cs{write} 立即执行 (gh/1689)}
+%
+%    \begin{macrocode}
+\g@addto@macro \@kernel@before@enddocument@afterlastpage {
+  \@@_force_immediate_writes:
+  % This is also the point where \__tag_lastpage_label: could be executed
+  % instead of going into enddocument/afterlastpage
+}
+%    \end{macrocode}
+% \end{macro}
+%    
+%
+% \begin{macro}{\@kernel@after@enddocument@afterlastpage}
+%    一旦 \cs{clearpage} 在 \cs{enddocument} 内完成其工作，我们就确切知道本文档有多少页，因此把它记录到 \texttt{.aux} 文件中供下一次运行。
+%
+%
+%    \begin{macrocode}
+\g@addto@macro \@kernel@after@enddocument@afterlastpage {
+%    \end{macrocode}
+%    有一个特殊情形：若不产生任何输出，那么 a) 记录页数为 0 没有意义，因为 0 永远不会匹配真实页面的页码；b) 额外加一页来运行 \hook{shipout/lastpage} 也无意义（因为它将永远存在）。因此我们对此测试，只在确实有页面时才运行代码。
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+  \int_compare:nNnF \g_shipout_readonly_int = 0
+    {
+%    \end{macrocode}
+%     这最终进入 \texttt{.aux}，因此这里使用 \LaTeXe{} 名。
+%     \fmi{这需要在 expl3 中提供 \cs{nofiles} 的接口，目前没有！}
+%    \begin{macrocode}
+     \if@filesw
+        \iow_now:Ne \@auxout {
+          \gdef\string\@abspage@last {\int_use:N \g_shipout_readonly_int}}
+     \fi
+%    \end{macrocode}
+%    但我们先前可能猜错了，过早运行了它；或者即使没有页面可放，我们仍必须运行 \hook{shipout/lastpage}。若属于这种情况，我们做一个平凡的额外页面，把它放在那里。这个临时页面在下次运行时会消失，但有助于让 PDF 查看器满意。
+%
+%
+%
+%
+%    无论哪种情形，我们都应发出相应的「重跑」警告。
+%
+% \changes{v1.0m}{2022/05/08}{处理 shipout/lastpage 过早运行的情形 (gh/813)}
+%
+%    \begin{macrocode}
+      \bool_if:NTF \g_@@_lastpage_handled_bool
+         {
+%    \end{macrocode}
+%    若钩子已执行，我们必须测试总 shipout 数是否与上一次运行的 shipout 数匹配（因为它对应于执行时所在的页面）。若不匹配，我们发出警告。
+%
+%
+%    \begin{macrocode}
+           \int_compare:nNnF \@abspage@last = \g_shipout_readonly_int
+            {
+              \@latex@warning@no@line{Hook~ 'shipout/lastpage'~ executed~
+                on~ wrong~ page~ (\@abspage@last\space not~
+                \int_use:N\g_shipout_readonly_int).\MessageBreak
+                Rerun~ to~ correct~ this}%
+            } 
+         }
+         {
+%    \end{macrocode}
+%    若钩子未运行，我们需要额外加一页并把它放在那里。
+%    然而，若钩子实际为空却做这个额外页面，就会毫无理由地强制重跑，因此我们检查这个条件，并检查 \cs{@kernel@after@shipout@lastpage} 是否包含任何代码。若两者都为空，我们就不生成该页面。
+%
+%
+%
+%
+%
+%    \changes{v1.0p}{2025/04/27}{递增页面计数器 gh/1717}
+%    \begin{macrocode}
+          \bool_lazy_and:nnF
+            { \hook_if_empty_p:n {shipout/lastpage} }
+            { \tl_if_empty_p:N \@kernel@after@shipout@lastpage }
+            {
+              \global\advance\c@page\@ne
+              \tex_shipout:D\vbox to\textheight
+                {
+                  \hbox:n { \UseHook{shipout/lastpage}
+                            \@kernel@after@shipout@lastpage }  
+%    \end{macrocode}
+%    这个额外页面除了钩子内容外可以完全为空，但为帮助用户理解它为何在那里，我们在其中放一些文字。
+%
+%
+%    \begin{macrocode}
+                  \@@_excuse_extra_page:
+                  \null
+                }
+%    \end{macrocode}
+%    此时我们还向 \LaTeX{} 的 endgame 发出信号：需要重跑，以便在终端显示相应消息。我们通过简单定义一个用作标志的命令（在 \cs{enddocument} 中测试它）来做到这一点。
+%
+%
+%
+%    \begin{macrocode}
+              \cs_gset_eq:NN \@extra@page@added \relax
+            }
+         }
+     }
+}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%  \begin{macro}{\@@_excuse_extra_page:}
+%    说声对不起 \ldots
+%    \begin{macrocode}
+\cs_new:Npn \@@_excuse_extra_page: {
+  \vfil
+  \begin{center}
+    \bfseries Temporary~ page! 
+  \end{center}
+    \LaTeX{}~ was~ unable~ to~ guess~ the~ total~ number~ of~ pages~
+    correctly.~ ~ As~ there~ was~ some~ unprocessed~ data~ that~
+    should~ have~ been~ added~ to~ the~ final~ page~ this~ extra~
+    page~ has~ been~ added~ to~ receive~ it.
+    \par
+    If~ you~ rerun~ the~ document~ (without~ altering~ it)~ this~
+    surplus~ page~ will~ go~ away,~ because~ \LaTeX{}~ now~ knows~
+    how~ many~ pages~ to~ expect~ for~ this~ document.
+  \vfil
+}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\PreviousTotalPages,\@kernel@before@begindocument}
+%    在导言中、\texttt{aux} 文件被读取之前，\cs{PreviousTotalPages} 始终为零。
+%
+%    \begin{macrocode}
+\def\PreviousTotalPages{0}
+%    \end{macrocode}
+%    在 \texttt{aux} 文件中应有一条对 \cs{@abspage@last} 的更新，记录上一次运行的页数。若没有，该宏持有 \cs{maxdimen} 的值。因此我们测试它，若有真实值就更新 \cs{PreviousTotalPages}。这应在 \hook{begindocument} 钩子执行之前一刻发生，以便该值可在那个钩子内使用。
+%
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+\g@addto@macro\@kernel@before@begindocument
+  {\ifnum\@abspage@last<\maxdimen
+     \xdef\PreviousTotalPages{\@abspage@last}\fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \section{遗留的 \LaTeXe{} 接口}
+%
+%
+%
+%  \begin{macro}{\DiscardShipoutBox}
+%    请求下一次 shipout 时丢弃盒子。
+%    \begin{macrocode}
+\cs_new_eq:NN \DiscardShipoutBox \shipout_discard:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\AtBeginDvi}
+%    若我们从更早的内核向前回滚，\cs{AtBeginDvi} 已定义，因此这里最好不要用 \cs{cs_new_protected:Npn}。
+%
+% \changes{v1.0d}{2020/11/24}{支持向前回滚 (gh/434)}
+%    \begin{macrocode}
+\cs_set_protected:Npn \AtBeginDvi
+                      {\@@_add_firstpage_material:Nn \AtBeginDvi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\DebugShipoutsOn,\DebugShipoutsOff}
+%    
+%    \begin{macrocode}
+\cs_new_eq:NN \DebugShipoutsOn  \shipout_debug_on:
+\cs_new_eq:NN \DebugShipoutsOff \shipout_debug_off:
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \section{他处需要的内部命令}
+%
+%    这些内部命令使用双 \texttt{@} 与三 \texttt{@} 记号，因此我们需要停止把它们翻译为模块名。
+%
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+%  \begin{macro}[int]{\@expl@@@shipout@add@firstpage@material@@Nn,
+%                \@expl@@@shipout@add@background@box@@n,
+%                \@expl@@@shipout@add@foreground@box@@n,
+%                \@expl@@@shipout@add@background@picture@@n,
+%                \@expl@@@shipout@add@foreground@picture@@n}
+%    他处需要的一些内部命令。
+%
+%  \InternalDetectionOff
+%    \begin{macrocode}
+\cs_set_eq:NN \@expl@@@shipout@add@firstpage@material@@Nn
+              \__shipout_add_firstpage_material:Nn
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_set_eq:NN \@expl@@@shipout@add@background@box@@n
+              \__shipout_add_background_box:n
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_set_eq:NN \@expl@@@shipout@add@foreground@box@@n
+              \__shipout_add_foreground_box:n
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_set_eq:NN \@expl@@@shipout@add@background@picture@@n
+              \__shipout_add_background_picture:n
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_set_eq:NN \@expl@@@shipout@add@foreground@picture@@n
+              \__shipout_add_foreground_picture:n
+%    \end{macrocode}
+%  \InternalDetectionOn
+%  \end{macro}
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%
+%    在这里回滚不会取消定义这些接口命令，因为它们可能在不具备回滚功能的宏包中使用。因此我们只让它们什么都不做，这是否工作取决于代码用法。
+%
+%
+%
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\shipout}{Hook management (shipout)}%
+%<latexrelease>
+%    \end{macrocode}
+%    若我们向前回滚，则 \cs{tex\_shipout:D} 可能未定义；那种情形下 \cs{shipout} 保持其原始定义，因此我们绝不能把它 \cs{let} 为某个 \cs{relax}！
+%
+%    we must not \cs{let} it to something else which is \cs{relax}! 
+% \changes{v1.0d}{2020/11/24}{支持向前回滚 (gh/434)}
+%    \begin{macrocode}
+%<latexrelease>\ifcsname tex_shipout:D\endcsname
+%<latexrelease>\expandafter\let\expandafter\shipout
+%<latexrelease>                \csname tex_shipout:D\endcsname
+%<latexrelease>\fi
+%<latexrelease>
+%<latexrelease>\let \RawShipout\@undefined
+%<latexrelease>\let \ShipoutBox\@undefined
+%<latexrelease>\let \ReadonlyShipoutCounter \@undefined
+%<latexrelease>\let \c@totalpages \@undefined
+%<latexrelease>\let \thetotalpages \@undefined
+%<latexrelease>
+%<latexrelease>\let \DiscardShipoutBox \@undefined
+%<latexrelease>\let \DebugShipoutsOn \@undefined
+%<latexrelease>\let \DebugShipoutsOff \@undefined
+%<latexrelease>
+%<latexrelease>\DeclareRobustCommand \AtBeginDvi [1]{%
+%<latexrelease>  \global \setbox \@begindvibox
+%<latexrelease>    \vbox{\unvbox \@begindvibox #1}%
+%<latexrelease>}
+%<latexrelease>
+%<latexrelease>\let \AtBeginShipout \@undefined
+%<latexrelease>\let \AtBeginShipoutNext \@undefined
+%<latexrelease>
+%<latexrelease>\let \AtBeginShipoutFirst \@undefined
+%<latexrelease>
+%<latexrelease>\let \ShipoutBoxHeight \@undefined
+%<latexrelease>\let \ShipoutBoxDepth \@undefined
+%<latexrelease>\let \ShipoutBoxWidth \@undefined
+%<latexrelease>
+%    \end{macrocode}
+%    回滚时我们不撤销替换。随着文件支持被撤销，底层数据不再被使用（而且足够生僻，不会与现有命令冲突）；妥善移除它意味着我们需要在所有更早的内核版本中提供 \cs{undeclare@...} 及其支持宏，这毫无意义（实际上更糟）。
+%
+%
+%
+%
+%
+%    
+%    \begin{macrocode}
+%<latexrelease>
+%<latexrelease>\let  \AtEndDvi \@undefined
+%    \end{macrocode}
+%    回滚时我们不重新启用一个被禁用的宏包装载。随着文件支持被撤销，底层数据不再被检查（而且足够生僻，不会与现有命令冲突）；妥善移除它意味着我们需要在所有更早的内核版本中提供 \cs{reenable@package@load} 命令，这毫无意义（实际上更糟）。
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+%\reenable@package@load{atenddvi}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%
+%
+%  \begin{macro}{\__shipout_force_immediate_writes:}
+%    把所有 write 改为立即执行。在最后一页送出之后使用。
+%
+%  \changes{v1.0o}{2025/03/05}{新增宏}
+%  \changes{v1.0p}{2025/04/27}{递减页面计数器 gh/1717}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2025/06/01}%
+%<latexrelease>  {\__shipout_force_immediate_writes:}{Force immediate writes}%
+\ExplSyntaxOn
+\cs_new:Npn \__shipout_force_immediate_writes: {
+%    \end{macrocode}
+%    
+%    需要检查是否有任何变体是手动定义的；若是，也要调整它们——（尚未）做！
+%
+%    \begin{macrocode}
+  \cs_gset_eq:NN \iow_shipout:Nn \iow_now:Nn
+  \cs_gset_eq:NN \lua_shipout:n \lua_now:n
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+  \cs_gset:Npn \write {\tex_immediate:D \tex_write:D}
+%    \end{macrocode}
+%   由于 write 将在不发生分页的情况下执行，重置页码，使它们引用最后一页。
+%
+%    \begin{macrocode}
+  \global\advance\c@page\m@ne
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+}
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>  {\__shipout_force_immediate_writes:}{Force immediate writes}%
+%    \end{macrocode}
+%    即使在回滚时我们也想要它有一个定义，这样它可以留在内核钩子中，而不必在那里也强制回滚。
+%
+%    \begin{macrocode}
+%<latexrelease>\ExplSyntaxOn
+%<latexrelease> \cs_new_eq:NN \__shipout_force_immediate_writes: \prg_do_nothing:
+%<latexrelease>\ExplSyntaxOff
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+% \section{为兼容性做的宏包模拟}
+%
+%
+% \subsection{宏包 \pkg{atenddvi} 模拟}
+%
+%
+%  \begin{macro}{\AtEndDvi}
+%    这个宏包只有一个公开命令，因此模拟它很容易，而且作为内核的一部分提供它实际上是合理的。
+%
+% \changes{v1.0l}{2022/01/06}{正确模拟 \cs{AtEndDvi} 而不扩展其语法}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\AtEndDvi}{atenddvi emulation}%
+\ExplSyntaxOn
+\cs_new_protected:Npn \AtEndDvi #1 {\AddToHook{shipout/lastpage}{#1}}
+\ExplSyntaxOff
+%    \end{macrocode}
+%    由于该宏包已被整合，我们阻止装载它（无需回滚）：
+%    \begin{macrocode}
+\disable@package@load{atenddvi}
+   {\PackageWarning{atenddvi}
+     {Functionality of this package is already\MessageBreak
+      provided by LaTeX.\MessageBreak\MessageBreak
+      It is there no longer necessary to load it\MessageBreak
+      and you can safely remove it.\MessageBreak
+      Found on}}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\AtEndDvi}{atenddvi emulation}%
+%<latexrelease>\let \AtEndDvi \@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%    
+%
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}
+%
+%
+% \subsection{宏包 \pkg{atbegshi} 模拟}
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+%<*atbegshi-ltx>
+\ProvidesPackage{atbegshi-ltx}
+   [2021/01/10 v1.0c
+     Emulation of the original atbegshi^^Jpackage with kernel methods]
+%    \end{macrocode}
+%
+%
+%  \begin{macro}{\AtBeginShipoutBox}
+%    \begin{macrocode}
+\let \AtBeginShipoutBox \ShipoutBox
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\AtBeginShipoutInit}
+%    仅为兼容，我们不再延迟 \ldots
+%    \begin{macrocode}
+\let \AtBeginShipoutInit \@empty 
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\AtBeginShipout,\AtBeginShipoutNext}
+%    填充钩子
+% \changes{v1.0l}{2022/01/06}{正确模拟 \cs{AtBeginShipout} 与
+%    \cs{AtBeginShipoutNext} 而不扩展其语法}
+%    \begin{macrocode}
+\protected\long\def\AtBeginShipout     #1{\AddToHook{shipout/before}{#1}}
+\protected\long\def\AtBeginShipoutNext #1{\AddToHookNext{shipout/before}{#1}}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\AtBeginShipoutFirst}
+%    稍微复杂一些，因为我们需要知道填充 \hook{shipout/firstpage} 钩子所用命令的名字。
+%
+%    \begin{macrocode}
+\protected \def \AtBeginShipoutFirst
+   {\@expl@@@shipout@add@firstpage@material@@Nn \AtBeginShipoutFirst}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\AtBeginShipoutDiscard}
+%    只是另一个名字。
+%    \begin{macrocode}
+\let \AtBeginShipoutDiscard \DiscardShipoutBox
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\AtBeginShipoutAddToBox,\AtBeginShipoutAddToBoxForeground,
+%                \AtBeginShipoutUpperLeft,\AtBeginShipoutUpperLeftForeground}
+%    我们不公开它们。
+%    \begin{macrocode}
+\let \AtBeginShipoutAddToBox
+              \@expl@@@shipout@add@background@box@@n
+\let \AtBeginShipoutAddToBoxForeground
+              \@expl@@@shipout@add@foreground@box@@n 
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+\let \AtBeginShipoutUpperLeft
+              \@expl@@@shipout@add@background@picture@@n
+\let \AtBeginShipoutUpperLeftForeground
+              \@expl@@@shipout@add@foreground@picture@@n 
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\AtBeginShipoutOriginalShipout}
+%    这提供引擎的原始 \cs{shipout} 原语。用它送出的页面不被 \cs{ReadonlyShipoutCounter} 计数器统计，因此在输出最末尾放置 \cs{special} 的机制可能失败，等等。因此它不应在新应用中使用，只用于运行遗留代码。新代码请改用内核提供的命令。
+%
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+\ExplSyntaxOn
+\cs_new_eq:NN \AtBeginShipoutOriginalShipout \tex_shipout:D
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}[no-user-doc]{\ShipoutBoxHeight,\ShipoutBoxWidth,\ShipoutBoxDepth}
+%    这与 \pkg{atbegshi} 中的原版略有不同：在那里 \cs{ShipoutBoxHeight} 等只保存 \verb=	he\ht<box>= 的值。这在某些用例中可能有影响；若那是问题，可能需要改动。
+%
+%    \verb=\the\ht<box>= value. This may has some implications in some
+%
+%    \begin{macrocode}
+\cs_new:Npn \ShipoutBoxHeight { \dim_use:N \l_shipout_box_ht_dim }
+\cs_new:Npn \ShipoutBoxDepth  { \dim_use:N \l_shipout_box_dp_dim }
+\cs_new:Npn \ShipoutBoxWidth  { \dim_use:N \l_shipout_box_wd_dim }
+\ExplSyntaxOff
+%    \end{macrocode}
+%  \end{macro}
+%
+%    
+%    \begin{macrocode}
+%</atbegshi-ltx>
+%    \end{macrocode}
+%
+%    若请求该宏包，我们用上面那个替换它：
+%    \begin{macrocode}
+%<*2ekernel>
+\declare@file@substitution{atbegshi.sty}{atbegshi-ltx.sty}
+%</2ekernel>
+%    \end{macrocode}
+%
+%
+%
+%
+%
+%
+% \subsection{宏包 \pkg{everyshi} 模拟}
+%
+%    这现在已在该宏包中直接处理，因此不再需要模拟。
+%
+%
+%
+%    相当重要 :-)
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+%    \Finale
+%
+%
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%  
+\endinput
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%  

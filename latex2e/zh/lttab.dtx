@@ -1,0 +1,1837 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%%% From File: lttab.dtx
+%<*driver>
+% \fi
+\ProvidesFile{lttab.dtx}[2026-06-01 v1.1v LaTeX Kernel (tabular, tabbing, etc)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{lttab.dtx}
+\title{\filename}
+\date{\filedate}
+ \author{%
+  Johannes Braams\and
+  David Carlisle\and
+  Alan Jeffrey\and
+  Leslie Lamport\and
+  Frank Mittelbach\and
+  Chris Rowley\and
+  Rainer Sch\"opf}
+
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+%
+% \changes{v1.0l}{1995/05/07}{使用 \cs{hb@xt@}}
+% \changes{v1.1a}{1995/05/22}{支持自动加载特性}
+% \changes{v1.1b}{1995/06/14}{在自动加载中使用 \cs{ProvidesFile}}
+% \changes{v1.1d}{1995/10/04}{修改自动加载支持}
+% \changes{v1.1k}{1998/06/18}{对文档的小幅补充}
+% \changes{v1.1l}{1998/07/06}{对文档的小幅修正}
+% \changes{v1.1n}{2015/02/21}{移除自动加载代码}
+%
+% \section{tabbing、tabular 与 array 环境}
+% 本节讨论“按列对齐”。首先定义 |tabbing| 环境，
+% 然后在第二部分讨论 |tabular| 及其变体 |tabular*| 和 |array|。
+%
+%
+% 注意，这里定义的 |tabular| 本质上是最初的
+% \LaTeX~2.09 版本，而非 \emph{The \LaTeX\ Companion} 中描述的扩展版本。
+% 要获得扩展版本，请使用 |array| 宏包。
+%
+%
+% \MaybeStop{}
+%
+%
+% \changes{v1.0a}{1994/03/04}{初始版本，从 latex.dtx 拆分而来}
+% \changes{v1.0a}{1994/03/07}{长行折行到 72 列}
+% \changes{v1.0b}{1994/03/28}{改进文档}
+% \changes{v1.0c}{1994/05/07}{移除 \cs{+} 的定义}
+% \changes{v1.0c}{1994/05/07}{移除
+%                             \cs{@ifnextchar} 构造中多余的花括号}
+% \changes{v1.0f}{1994/05/21}{使用新的错误命令}
+% \changes{v1.0j}{1994/11/17}{\cs{@tempa} 改为 \cs{reserved@a}}
+% \changes{v1.1q}{2019/08/27}{移除若干不必要的 \cs{gdef} 定义}
+% \changes{v1.1q}{2019/08/27}{使若干命令健壮}
+%
+% \subsection{tabbing}
+%
+% \begin{oldcomments}
+%
+%  \dimen(\@firsttab + i) = 制表位 i 距左边距的距离
+%         0 <= i <= 15（？）。
+%
+%  \dimen\@firsttab 初始化为 \@totalleftmargin，因此它从
+%      当前左边距处开始。
+%
+%  \@maxtab          = 已定义的最高制表寄存器编号
+%                       约等于 \@firsttab + 12
+%  \@nxttabmar = 下一行左边距的制表位编号
+%  \@curtabmar = 当前行左边距的制表位编号
+%  \@curtab    = 当前制表位编号。行首时，
+%                      它等于 \@curtabmar
+%  \@hightab   = 当前已定义的最大制表位编号。
+%  \@tabpush   = \pushtab 的嵌套深度
+%
+%  \box\@curline     = 当前行的内容，不含左边距
+%                       skip，也不含当前字段的内容
+%  \box\@curfield    = 当前字段的内容
+%
+%  @rjfield          = 开关：当且仅当该行最后一个字段应
+%                       在右边距处右对齐时为 T。
+%
+%  \tabbingsep          = \' 命令在当前位置与“左移”字段
+%                       之间留下的距离。
+%
+%
+%  实用宏
+%   \@stopfield  : 关闭当前字段
+%   \@addfield   : 把当前字段加入当前行。
+%   \@contfield  : 继续当前字段
+%   \@startfield : 开始下一个字段
+%   \@stopline   : 关闭当前行并输出它
+%   \@startline  : 开始下一行
+%   \@ifatmargin : 一个 \if，当且仅当当前行
+%                  宽度为零时为真
+%
+% \@startline ==
+%  BEGIN
+%   \@curtabmar :=G \@nxttabmar
+%   \@curtab :=G \@curtabmar
+%   \box\@curline :=G null
+%   \@startfield
+%   \strut
+%  END
+%
+% \@stopline ==
+%  BEGIN
+%   \unskip
+%   \@stopfield
+%   if @rjfield = T
+%     then  @rjfield :=G F
+%           \@tempdima := \@totalleftmargin + \linewidth
+%           \hb@xt@ \@tempdima{\@itemfudge
+%                               \hskip \dimen\@curtabmar
+%                               \box\@curline
+%                               \hfil
+%                               \box\@curfield}
+%     else \@addfield
+%          \hbox {\@itemfudge
+%                 \hskip \dimen\@curtabmar
+%                 \box\@curline}
+%   fi
+%  END
+%
+% \@startfield ==
+%  BEGIN
+%    \box\@curfield :=G \hbox {
+%  END
+%
+% \@stopfield ==
+%  BEGIN
+%     }
+%  END
+%
+% \@contfield ==
+%  BEGIN
+%   \box\@curfield :=G \hbox { \unhbox\@currfield  %%} brace matching
+%  END
+% \@addfield ==
+%  BEGIN
+%   \box\@curline :=G \unbox\@curline * \unbox\@curfield
+%  END
+%
+% \@ifatmargin ==
+%  BEGIN
+%   if  dim of box\@curline = 0pt  then
+%  END
+%
+%
+% \tabbing ==
+%  BEGIN
+%   \lineskip :=L 0pt
+%   \> == \@rtab
+%   \< == \@ltab
+%   \= == \@settab
+%   \+ == \@tabplus
+%   \- == \@tabminus
+%   \` == \@tabrj
+%   \' == \@tablab
+%   \\ == BEGIN \@stopline \@startline END
+%   \\[DIST] == BEGIN
+%                \@stopline \vskip DIST \@startline\ignorespaces END
+%   \\* == BEGIN \@stopline \penalty 10000 \@startline END
+%   \\*[DIST] == BEGIN \@stopline \penalty 10000 \vskip DIST
+%                      \@startline\ignorespaces               END
+%   \@hightab :=  \@nxttabmar :=G \@firsttab
+%   \@tabpush :=G 0
+%   \dimen\@firsttab := \@totalleftmargin
+%   @rjfield :=G F
+%   \trivlist  \item\relax
+%   if @minipage = F then \vskip \parskip fi
+%   \box\@tabfbox = \rlap{\indent\the\everypar}
+%                          % 注意：\the\everypar 把 @inlabel 设为 :=G F
+%   \@itemfudge == BEGIN \box\@tabfbox END
+%   \@startline
+%   \ignorespaces
+%  END
+%
+% \@endtabbing ==
+%  BEGIN
+%   \@stopline
+%   if \@tabpush > 0 then 错误信息：''unmatched \poptabs'' fi
+%   \endtrivlist
+%  END
+%
+% \@rtab ==
+%  BEGIN
+%   \@stopfield
+%   \@addfield
+%   if \@curtab < \@hightab
+%     then \@curtab :=G \@curtab + 1
+%     else 错误信息 ``Undefined Tab''   fi
+%   \@tempdima := \dimen\@curtab - \dimen\@curtabmar
+%                        - 盒子 \@curline 的宽度
+%   \box\@curline :=G \hbox{\unhbox\@curline + \hskip\@tempdima}
+%   \@startfield
+%  END
+%
+% \@settab ==
+%  BEGIN
+%   \@stopfield
+%   \@addfield
+%   if \@curtab < \@maxtab
+%     then \@curtab :=G \@curtab+1
+%     else 错误信息：``Too many tabs''    fi
+%   if \@curtab > \@hightab
+%     then \@hightab :=L \@curtab    fi
+%   \dimen\@curtab :=L \dimen\@curtabmar + \box\@curline 的宽度
+%   \@startfield
+%  END
+%
+% \@ltab ==
+%  BEGIN
+%   \@ifatmargin
+%     then if \@curtabmar > \@firsttab
+%            then \@curtab :=G \@curtab - 1
+%                 \@curtabmar :=G \@curtabmar - 1
+%            else 错误信息 ``Too many untabs''      fi
+%     else 错误信息 ``Left tab in middle of line''
+%   fi
+%  END
+%
+% \@tabplus ==
+%  BEGIN
+%        if  \@nxttabmar < \@hightab
+%           then \@nxttabmar :=G \@nxttabmar+1
+%           else 错误信息 ``Undefined tab''
+%        fi
+%  END
+%
+% \@tabminus ==
+%  BEGIN
+%        if \@nxttabmar > \@firsttab
+%           then \@nxttabmar :=G \@nxttabmar-1
+%           else 错误信息 ``Too many untabs''
+%        fi
+%  END
+%
+% \@tabrj ==
+%  BEGIN \@stopfield
+%        \@addfield
+%        @rjfield :=G T
+%        \@startfield
+%  END
+%
+% \@tablab ==
+%  BEGIN \@stopfield
+%      \box\@curline G:= \hbox{\box\@curline %% `G' 于 86 年 6 月 17 日添加
+%                              \hskip - \box\@curfield 的宽度
+%                              \hskip -\tabbingsep
+%                              \box\@curfield
+%                              \hskip \tabbingsep }
+%        \@startfield
+%  END
+%
+% \pushtabs ==
+%   BEGIN
+%     \@stopfield
+%     \@tabpush :=G \@tabpush + 1
+%     \begingroup
+%     \@contfield
+%   END
+%
+% \poptabs ==
+%  BEGIN
+%    \@stopfield
+%    if \@tabpush > 0
+%      then \endgroup
+%           \@tabpush :=G \@tabpush - 1
+%      else 错误信息：``Too many \poptabs''
+%    fi
+%    \@contfield
+%  END
+%
+% \end{oldcomments}
+%
+% \begin{macro}{\a}
+% 在 tabbing 环境内被重定义的重音符号 |\`|、|\'| 和 |\=|，
+% 可通过输入 |\a`|、|\a'| 和 |\a=| 来调用。
+% 宏 |\a| 定义于 |ltoutenc.dtx|。
+% \changes{v1.0d}{1994/05/13}
+%         {移至 ltoutenc}
+% \end{macro}
+%
+%
+% `2ekernel' 代码确保：若使用的是已内含 picture 模式的“完整”格式，
+% 则 |\usepackage{autotabg}| 基本被忽略。
+%
+%    \begin{macrocode}
+%<2ekernel>\expandafter\let\csname ver@autotabg.sty\endcsname\fmtversion
+%    \end{macrocode}
+%
+% \begin{macro}{\@firsttab}
+% \begin{macro}{\@maxtab}
+% \changes{v1.0c}{1994/05/07}{把 \cs{@firsttab} 改为 \cs{chardef}}
+% \changes{v1.0c}{1994/05/07}{把 \cs{@maxtab} 改为 \cs{chardef}}
+%    \begin{macrocode}
+%<*2ekernel>
+\newdimen\@gtempa
+\chardef\@firsttab=\the\allocationnumber
+\newdimen\@gtempa\newdimen\@gtempa\newdimen\@gtempa\newdimen\@gtempa
+\newdimen\@gtempa\newdimen\@gtempa\newdimen\@gtempa\newdimen\@gtempa
+\newdimen\@gtempa\newdimen\@gtempa\newdimen\@gtempa\newdimen\@gtempa
+\newdimen\@gtempa
+\chardef\@maxtab=\the\allocationnumber
+\dimen\@firsttab=0pt
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@nxttabmar}
+% \begin{macro}{\@curtabmar}
+% \begin{macro}{\@curtab}
+% \begin{macro}{\@hightab}
+% \begin{macro}{\@tabpush}
+%    \begin{macrocode}
+\newcount\@nxttabmar
+\newcount\@curtabmar
+\newcount\@curtab
+\newcount\@hightab
+\newcount\@tabpush
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@curline}
+% \begin{macro}{\@curfield}
+% \begin{macro}{\@tabfbox}
+%    \begin{macrocode}
+\newbox\@curline
+\newbox\@curfield
+\newbox\@tabfbox
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}{\if@rjfield}
+%    \begin{macrocode}
+\newif\if@rjfield
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@startline}
+% \changes{v1.1f}{1995/10/23}{(CAR)确保 \cs{@nxttabmar} 绝不
+% 大于 \cs{@hightab}}
+%    从某种意义上说，若当前边距制表设置高于 |\@hightab|
+%    （它是一个局部变量）的值，那算是一个错误。
+%    允许这种情况是一个根本性的设计缺陷，现在不打算修正。
+%
+%    \begin{macrocode}
+\def\@startline{%
+     \ifnum \@nxttabmar >\@hightab
+       \@badtab
+       \global\@nxttabmar \@hightab
+     \fi
+     \global\@curtabmar \@nxttabmar
+     \global\@curtab \@curtabmar
+     \global\setbox\@curline \hbox {}%
+     \@startfield
+     \strut}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@stopline}
+%    \begin{macrocode}
+\def\@stopline{%
+  \unskip
+  \@stopfield
+  \if@rjfield
+    \global\@rjfieldfalse
+    \@tempdima\@totalleftmargin
+    \advance\@tempdima\linewidth
+    \hb@xt@\@tempdima{%
+      \@itemfudge\hskip\dimen\@curtabmar
+      \box\@curline
+      \hfil
+      \box\@curfield}%
+  \else
+    \@addfield
+    \hbox{\@itemfudge\hskip\dimen\@curtabmar\box\@curline}%
+  \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@startfield}
+% \changes{v1.0d}{1994/05/13}
+%         {颜色支持}
+%    \begin{macrocode}
+\def\@startfield{%
+  \global\setbox\@curfield\hbox\bgroup\color@begingroup}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@stopfield}
+% \changes{v1.0d}{1994/05/13}
+%         {颜色支持}
+%    \begin{macrocode}
+\def\@stopfield{%
+  \color@endgroup\egroup}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@contfield}
+% \changes{v1.0d}{1994/05/13}
+%         {颜色支持}
+%    \begin{macrocode}
+\def\@contfield{%
+  \global\setbox\@curfield\hbox\bgroup\color@begingroup
+  \unhbox\@curfield}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@addfield}
+%    \begin{macrocode}
+\def\@addfield{\global\setbox\@curline\hbox{\unhbox
+     \@curline\unhbox\@curfield}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@ifatmargin}
+%    \begin{macrocode}
+\def\@ifatmargin{\ifdim \wd\@curline =\z@}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@tabcr}
+%    \begin{macrocode}
+\protected\def\@tabcr{\@stopline \@ifstar{\penalty \@M \@xtabcr}\@xtabcr}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xtabcr}
+%    \begin{macrocode}
+\def\@xtabcr{\@ifnextchar[\@itabcr{\@startline\ignorespaces}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@itabcr}
+% \changes{v1.1r}{2020/04/21}{支持 calc 语法（gh/152）}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@itabcr}{Tabbing calc syntax}%
+\def\@itabcr[#1]{\@vspace@calcify{#1}\@startline\ignorespaces}
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@itabcr}{Tabbing calc syntax}%
+%<latexrelease>
+%<latexrelease>\def\@itabcr[#1]{\vskip #1\@startline\ignorespaces}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%
+% \begin{environment}{tabbing}
+% \begin{macro}{\tabbing}
+% \changes{v1.1f}{1995/10/23}{(CAR)使 \cs{@hightab} 始终为
+% 局部变量}
+% \changes{latex2e}{1993/12/13}{移除 \cs{item} 的可选参数}
+%    我们使用 |\relax| 以防止 |\item| 扫描过远。
+%    \begin{macrocode}
+\def\tabbing{\lineskip \z@skip\let\>\@rtab\let\<\@ltab\let\=\@settab
+     \let\+\@tabplus\let\-\@tabminus\let\`\@tabrj\let\'\@tablab
+     \let\\=\@tabcr
+     \@hightab\@firsttab
+     \global\@nxttabmar\@firsttab
+     \dimen\@firsttab\@totalleftmargin
+     \global\@tabpush\z@ \global\@rjfieldfalse
+     \trivlist \item\relax
+     \if@minipage\else\vskip\parskip\fi
+%    \end{macrocode}
+% \changes{v1.1i}{1996/10/21}{移动 \cs{indent}，使
+% \cs{everypar} 可在必要时移除它；这是因为列表中条目的代码已改变
+% （见 pr/22111）}
+%    \begin{macrocode}
+     \setbox\@tabfbox\hbox{%
+       \rlap{\hskip\@totalleftmargin\indent\the\everypar}}%
+     \def\@itemfudge{\box\@tabfbox}%
+     \@startline\ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\endtabbing}
+%    \begin{macrocode}
+\def\endtabbing{%
+  \@stopline\ifnum\@tabpush >\z@ \@badpoptabs \fi\endtrivlist}
+%    \end{macrocode}
+% \end{macro}
+% \end{environment}
+%
+%
+% \begin{macro}{\@rtab}
+% 遗漏的 |\global| 于 86 年 6 月 17 日加入 |\@rtab|
+%    \begin{macrocode}
+\def\@rtab{\@stopfield\@addfield\ifnum \@curtab<\@hightab
+      \global\advance\@curtab \@ne \else\@badtab\fi
+      \@tempdima\dimen\@curtab
+      \advance\@tempdima -\dimen\@curtabmar
+      \advance\@tempdima -\wd\@curline
+      \global\setbox\@curline\hbox{\unhbox\@curline\hskip\@tempdima}%
+      \@startfield\ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@settab}
+% \changes{v1.1f}{1995/10/23}{(CAR)确保 \cs{@hightab} 至多
+% 增加 1}
+%    \begin{macrocode}
+\def\@settab{\@stopfield\@addfield
+  \ifnum \@curtab <\@maxtab
+    \ifnum\@curtab =\@hightab
+      \advance\@hightab \@ne
+    \fi
+    \global\advance\@curtab \@ne
+  \else
+    \@latex@error{Tab overflow}\@ehd
+  \fi
+  \dimen\@curtab \dimen\@curtabmar
+  \advance\dimen\@curtab \wd\@curline
+  \@startfield
+  \ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@ltab}
+%    \begin{macrocode}
+\def\@ltab{\@ifatmargin\ifnum\@curtabmar >\@firsttab
+      \global\advance\@curtab \m@ne \global\advance\@curtabmar\m@ne\else
+      \@badtab\fi\else
+      \@latex@error{\string\<\space in mid line}\@ehd\fi\ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@tabplus}
+%    \begin{macrocode}
+\def\@tabplus{%
+  \ifnum\@nxttabmar<\@hightab
+    \global\advance\@nxttabmar\@ne
+  \else
+    \@badtab
+  \fi
+  \ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@tabminus}
+%    \begin{macrocode}
+\def\@tabminus{%
+  \ifnum\@nxttabmar>\@firsttab
+    \global\advance\@nxttabmar\m@ne
+  \else
+    \@badtab
+  \fi
+  \ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@tabrj}
+%    \begin{macrocode}
+\def\@tabrj{%
+  \@stopfield\@addfield\global\@rjfieldtrue\@startfield\ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@tablab}
+% |\setbox\@curline| 在 |\@tablab| 中改为 |\global|。86 年 6 月 17 日
+%    \begin{macrocode}
+\def\@tablab{%
+  \@stopfield
+  \global\setbox\@curline\hbox{%
+    \box\@curline
+    \hskip-\wd\@curfield \hskip-\tabbingsep
+    \box\@curfield
+    \hskip\tabbingsep}%
+  \@startfield
+  \ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\pushtabs}{Make commands robust}%
+%    \end{macrocode}
+%
+% \begin{macro}{\pushtabs}
+%    \begin{macrocode}
+\DeclareRobustCommand\pushtabs{%
+  \@stopfield\@addfield\global\advance\@tabpush \@ne \begingroup
+       \@contfield}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\poptabs}
+% \changes{v1.1f}{1995/10/23}{(CAR)确保 \cs{@curtab} 绝不
+% 大于 \cs{@hightab}}
+%    从某种意义上说，若 endgroup 之后当前制表设置高于
+%    |\@hightab|（它是一个局部变量）的新值，那算是一个错误。
+%    允许这种情况是一个根本性的设计缺陷，现在不打算修正。
+%
+%    \begin{macrocode}
+\DeclareRobustCommand\poptabs{\@stopfield\@addfield
+  \ifnum \@tabpush >\z@
+    \endgroup
+    \global\advance\@tabpush \m@ne
+    \ifnum \@curtab >\@hightab
+      \global \@curtab \@hightab
+      \@badtab
+    \fi
+  \else
+    \@badpoptabs
+  \fi
+  \@contfield}
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+\DeclareRobustCommand\kill{\@stopfield\@startline\ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\pushtabs}{Make commands robust}%
+%<latexrelease>
+%<latexrelease>\kernel@make@fragile\pushtabs
+%<latexrelease>\kernel@make@fragile\poptabs
+%<latexrelease>\kernel@make@fragile\kill
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+% \begin{macro}{\tabbingsep}
+%    \begin{macrocode}
+\newdimen\tabbingsep
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+% \subsection{array 与 tabular 环境}
+%
+% \begin{oldcomments}
+%
+% ARRAY 参数：
+%  \arraycolsep
+%       ：array 环境中分隔各列的宽度的一半
+%  \tabcolsep
+%       ：tabular 环境中分隔各列的宽度的一半
+%  \arrayrulewidth
+%       ：线宽
+%  \doublerulesep
+%       ：array 或 tabular 中相邻线之间的间距
+%  \arraystretch
+%       ：array 和 tabular 环境中的行距通过在每行放置一个 strut 实现，
+%         其高度与深度为普通 \strut 命令产生的 strut 的
+%         高度与深度乘以 \arraystretch。
+%
+%
+% 导言：
+%  array 或 tabular 环境的 PREAMBLE 参数可包含以下内容：
+%
+%    l,r,c  ：指示条目放置位置。
+%    |      ：用于竖线
+%    @{EXP} ：在每一列中插入文本 EXP。
+%              此时 \arraycolsep 或 \tabcolsep 间距被抑制。
+%    *{N}{PRE} ：等价于在导言中写 N 份 PRE。
+%                PRE 可包含 *{N'}{EXP'} 表达式。
+%    p{LEN} ：使条目置于宽度为 LEN 的 parbox 中。
+%
+% 特殊 array 命令：
+%   \multicolumn{N}{FORMAT}{ITEM} ：把接下来 N 列的条目替换为 ITEM，
+%    按 FORMAT 排版。
+%    FORMAT 至多含一个 l、r 或 c。
+%    若一个都不含，则 ITEM 被忽略。
+%
+%   \vline ：画一条与当前行等高的竖线。可出现在
+%            array 元素条目中。
+%   \hline ：在行间画一条横线。必须出现在第一个条目之前
+%            （使其出现在第一行上方），或紧接在 \\ 命令之后。
+%            若其后紧跟另一个 \hline，则再加一个 \doublerulesep 的 \vskip。
+%
+%
+%   \cline{i-j} ：在行间画横线，覆盖第 i 到第 j 列（含端点）。
+%                 多个命令可接连使用，以覆盖若干不相邻的列。
+%
+%
+%   \extracolsep{WIDTH} ：用于导言中的 @ 内部。使其后各列之间
+%               增加一个 WIDTH 间距。这是在普通列间距之外
+%               额外增加的。
+%
+%
+%  \array ==
+%    BEGIN
+%      \@acol    == \@arrayacol
+%      \@classz  == \@arrayclassz
+%      \@classiv == \@arrayclassiv
+%      \\        == \@arraycr
+%      \@halignto == NULL
+%      \@tabarray
+%    END
+%
+%  \endarray{NAME} ==  BEGIN  \crcr }}  END
+%
+%  \tabular  ==
+%    BEGIN
+%      \@halignto == NULL
+%      \@tabular
+%    END
+%
+%  \tabular*{WIDTH} ==
+%    BEGIN
+%      \@halignto == to WIDTH
+%      \@tabular
+%    END
+%
+%  \@tabular ==
+%    BEGIN
+%      \leavevmode
+%      \hbox { $
+%         \@acol    == \@tabacol
+%         \@classz  == \@tabclassz
+%         \@classiv == \@tabclassiv
+%         \\        == \@tabularcr
+%         \@tabarray
+%    END
+%
+%  \endtabular == BEGIN \crcr}} $} END
+%
+%  \@tabarray == if next char = [ then \@array else \@array[c] fi
+%
+%  \@array[POS]{PREAMBLE} ==
+%    BEGIN
+%      定义 \@arstrutbox，使 \@arstrut 产生高度与深度为
+%        普通 strut 的高度与深度乘以 \arraystretch 的 strut。
+%
+%      \@mkpream{PREAMBLE}
+%      \@preamble == \halign \@halignto {\tabskip=0pt\@arstrut
+%                              eval{\@preamble}\tabskip = 0pt\cr %%}
+%      \@startpbox == \@@startpbox
+%      \@endpbox == \@@endpbox
+%      if POS = t then \vtop
+%                 else if POS = b then \vbox
+%                                 else \vcenter
+%      fi              fi
+%     {
+%      \par          ==L {} % 92/09/18 改动
+%      \@sharp       == #
+%      \protect      == \relax
+%      \lineskip     :=L 0pt
+%      \baselineskip :=L 0pt
+%      \@preamble
+%    END
+%
+%
+%  \@arraycr ==
+%   BEGIN
+%     $              %% 防止行末最后一个条目后多出间距。
+%     if next char = [
+%      then  \@argarraycr
+%      else  $ \cr         %% 用于配对 $
+%   END
+%
+%  \@argarraycr[LENGTH] ==
+%   BEGIN
+%     $                    %% 用于配对 \@arraycr 的 $
+%     if LENGTH > 0
+%       then  \@tempdima := depth of \@arstrutbox + LENGTH
+%             \vrule height 0pt width 0pt depth \@tempdima
+%             \cr
+%       else  \cr \noalign{\vskip LENGTH}
+%   END
+%
+%  \@tabularcr 和 \@argtabularcr 与 \@arraycr 和 \@argarraycr 相同，
+%  只是没有额外的 $。
+% \end{oldcomments}
+%
+%
+% \begin{macro}{\extracolsep}
+%    该命令需要在 tabular 导言构造期间展开，
+%    因此不能是健壮的。
+%
+% \changes{v1.1q}{2019/10/07}{它需要展开}
+%    \begin{macrocode}
+\def\extracolsep#1{\tabskip #1\relax}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{environment}{array}
+% \begin{macro}{\array}
+% \changes{v1.1v}{2026/02/24}{把 \cs{m@th} 从 \cs{@tabarray} 移出}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\array}{Use real text vcenter}%
+%<*2ekernel|latexrelease>
+\def\array{\let\@acol\@arrayacol \let\@classz\@arrayclassz
+ \let\@classiv\@arrayclassiv
+ \let\\\@arraycr\let\@halignto\@empty\m@th\@tabarray}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\array}{Use real text vcenter}%
+%<latexrelease>\def\array{\let\@acol\@arrayacol \let\@classz\@arrayclassz
+%<latexrelease> \let\@classiv\@arrayclassiv
+%<latexrelease> \let\\\@arraycr\let\@halignto\@empty\@tabarray}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{environment}
+%
+% \begin{macro}{\endarray}
+% \begin{macro}{\endtabular}
+% \changes{v1.1v}{2026/02/24}{移除数学模式开关}
+% \begin{macro}{\endtabular*}
+%    \begin{macrocode}
+\def\endarray{\crcr\egroup\egroup}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\endtabular}{Use real text vcenter}%
+%<*2ekernel|latexrelease>
+\def\endtabular{\crcr\egroup\egroup\egroup}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\endtabular}{Use real text vcenter}%
+%<latexrelease>\def\endtabular{\crcr\egroup\egroup $\egroup}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+\expandafter \let \csname endtabular*\endcsname = \endtabular
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{environment}{tabular}
+% \begin{macro}{\tabular}
+%    \begin{macrocode}
+\def\tabular{\let\@halignto\@empty\@tabular}
+%    \end{macrocode}
+% \end{macro}
+% \end{environment}
+%
+% \begin{macro}{\tabular*}
+% \changes{v1.1j}{1998/05/18}{使用 \cs{setlength}，以便
+%           calc 扩展生效。}
+%    注意，改用 |\setlength| 会略微改变 |#1| 中长度的展开与使用时机，
+%    但这极不可能产生任何实际影响。
+%
+% \changes{latex2e}{1993/08/05}{用 \cs{@namedef} 替换
+%             \cs{expandafter}\cs{def}。}
+%    \begin{macrocode}
+\@namedef{tabular*}#1{%
+ \setlength\dimen@{#1}%
+   \edef\@halignto{to\the\dimen@}\@tabular}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@tabular}
+% \changes{v1.1v}{2026/02/24}{移除数学模式开关}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\@tabular}{Use real text vcenter}%
+%<*2ekernel|latexrelease>
+\def\@tabular{\leavevmode \hbox \bgroup \let\@acol\@tabacol
+   \let\@classz\@tabclassz
+   \let\@classiv\@tabclassiv \let\\\@tabularcr\@tabarray}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@tabular}{Use real text vcenter}%
+%<latexrelease>\def\@tabular{\leavevmode \hbox \bgroup $\let\@acol\@tabacol
+%<latexrelease>   \let\@classz\@tabclassz
+%<latexrelease>   \let\@classiv\@tabclassiv \let\\\@tabularcr\@tabarray}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@tabarray}
+% \changes{v1.1v}{2026/02/24}{把 \cs{m@th} 移至 \cs{array}}
+% RmS 91/11/04 添加 |\m@th|。
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\@tabarray}{Use real text vcenter}%
+%<*2ekernel|latexrelease>
+\def\@tabarray{\@ifnextchar[\@array{\@array[c]}}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@tabarray}{Use real text vcenter}%
+%<latexrelease>\def\@tabarray{\m@th\@ifnextchar[\@array{\@array[c]}}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% RmS 1993/11/03 把 |\halign| 改为 |\ialign|，并移除多余的
+%              |\tabskip| 赋值
+%
+%
+% \changes{v1.1i}{1996/10/21}{把与 \cs{@mkpream} 相关的代码
+% 移入盒子所提供的分组内，以增强健壮性（latex/2183）}
+%
+% \changes{v1.1v}{2026/02/24}{使用文本模式垂直居中}
+% \begin{macro}{\@array}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\@array}{Use real text vcenter}%
+%<*2ekernel|latexrelease>
+\def\@array[#1]#2{%
+  \if #1t\vtop \else \if#1b\vbox \else\vcenter@text \fi\fi
+%    \end{macrocode}
+% \changes{LaTeX2.09}{1992/09/18}
+%     {把 \cs{par} 改为 \cs{@empty}，以避免开始新行，
+%               例如在 \cs{hline} 之后}
+%    \begin{macrocode}
+  \bgroup
+%    \end{macrocode}
+% 下面这段代码设置 strut，然后按第二个参数中的规格
+% 构建 halign 及其导言。
+%
+%
+% 这段代码已移入盒子内部。
+% 这样做的一个副作用是暴露了旧版本中的一个小缺陷：由于下面的
+% |\@arstrut| 会被展开且包含一个 |\ifmmode|，它可能在每一行中
+% 产生一个不必要的额外盒子，从而浪费“大量”主内存。
+%
+%    \begin{macrocode}
+  \setbox\@arstrutbox\hbox{%
+    \vrule \@height\arraystretch\ht\strutbox
+           \@depth\arraystretch \dp\strutbox
+           \@width\z@}%
+  \@mkpream{#2}%
+  \edef\@preamble{%
+    \ialign \noexpand\@halignto
+      \bgroup \@arstrut \@preamble \tabskip\z@skip \cr}%
+%    \end{macrocode}
+% 导言设置到此结束；现在在执行 |\@preamble| 中构建的 halign 之前
+% 重置各项。
+% 这些恢复工作可通过引入一个额外分组来完成，从而节省记号。
+%
+% \changes{v1.0k}{1994/12/08}{添加 \cs{tabularnewline}}
+% \changes{v1.1i}{1996/10/21}{使用 \cs{set@typeset@protect}}
+% \changes{v1.1t}{2025/09/24}{在 \cs{par} 中检查 \cs{currentgrouptype}（gh1864）}
+%    \begin{macrocode}
+  \let\@startpbox\@@startpbox \let\@endpbox\@@endpbox
+  \let\tabularnewline\\%
+    \def\par{\ifnum\currentgrouptype=6 \else\@@par\fi}%
+    \let\@sharp##%
+    \set@typeset@protect
+    \lineskip\z@skip\baselineskip\z@skip
+%    \end{macrocode}
+%    若导言解析出错，可能会残留一些字符，\TeX{} 随后会试图排版它们，
+%    也就是说我们会处于水平模式。那会导致死循环，
+%    因为 |\halign| 期望处于垂直模式，因而发出 |\par|，
+%    但此时 |\par| 是空操作。因此我们最好检测这种情形，
+%    发出错误信息，并强制结束该水平模式以做粗略恢复。
+%    更好的修复是确保我们至多只取一个字符记号（未做）。
+%
+%
+%
+% \changes{v1.1m}{1998/11/13}{检查水平模式以判断解析过程中
+%     是否出了问题（pr/2884）}
+%    \begin{macrocode}
+    \ifhmode \@preamerr\z@ \@@par\fi
+    \@preamble}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@array}{Use real text vcenter}%
+%<latexrelease>\def\@array[#1]#2{%
+%<latexrelease>  \if #1t\vtop \else \if#1b\vbox \else \vcenter \fi\fi
+%<latexrelease>  \bgroup
+%<latexrelease>  \setbox\@arstrutbox\hbox{%
+%<latexrelease>    \vrule \@height\arraystretch\ht\strutbox
+%<latexrelease>           \@depth\arraystretch \dp\strutbox
+%<latexrelease>           \@width\z@}%
+%<latexrelease>  \@mkpream{#2}%
+%<latexrelease>  \edef\@preamble{%
+%<latexrelease>    \ialign \noexpand\@halignto
+%<latexrelease>      \bgroup \@arstrut \@preamble \tabskip\z@skip \cr}%
+%<latexrelease>  \let\@startpbox\@@startpbox \let\@endpbox\@@endpbox
+%<latexrelease>  \let\tabularnewline\\%
+%<latexrelease>    \def\par{\ifnum\currentgrouptype=6 \else\@@par\fi}%
+%<latexrelease>    \let\@sharp##%
+%<latexrelease>    \set@typeset@protect
+%<latexrelease>    \lineskip\z@skip\baselineskip\z@skip
+%<latexrelease>    \ifhmode \@preamerr\z@ \@@par\fi
+%<latexrelease>    \@preamble}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@arraycr}
+% |\\| 的 array 版本。
+% \changes{v1.1s}{2021/04/20}{对 \cs{\bslash} 变体使用 \cs{protected}（gh/548）}
+%    \begin{macrocode}
+\protected\def\@arraycr{%
+  ${\ifnum0=`}\fi\@ifstar\@xarraycr\@xarraycr}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@arraycr}
+%    \begin{macrocode}
+\def\@xarraycr{\@ifnextchar[\@argarraycr{\ifnum0=`{\fi}${}\cr}}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@argarraycr}
+%    \begin{macrocode}
+\def\@argarraycr[#1]{%
+  \ifnum0=`{\fi}${}\ifdim #1>\z@ \@xargarraycr{#1}\else
+   \@yargarraycr{#1}\fi}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\tabularnewline}
+% \changes{v1.0i}{1994/11/14}{(DPC) 添加宏}
+% \changes{v1.0k}{1994/12/08}{(DPC) 把它设为 \cs{relax}}
+% |\\| 的 tabular 版本。
+%    \begin{macrocode}
+\let\tabularnewline\relax
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@tabularcr}
+% \changes{v1.1s}{2021/04/20}{对 \cs{\bslash} 变体使用 \cs{protected}（gh/548）}
+%    \begin{macrocode}
+\protected\def\@tabularcr{%
+  {\ifnum0=`}\fi\@ifstar\@xtabularcr\@xtabularcr}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@xtabularcr}
+%    \begin{macrocode}
+\def\@xtabularcr{\@ifnextchar[\@argtabularcr{\ifnum0=`{\fi}\cr}}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@argtabularcr}
+%    \begin{macrocode}
+\def\@argtabularcr[#1]{%
+  \ifnum0=`{\fi}%
+    \ifdim #1>\z@
+      \unskip\@xargarraycr{#1}%
+    \else
+      \@yargarraycr{#1}%
+    \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@xargarraycr}
+%    \begin{macrocode}
+\def\@xargarraycr#1{\@tempdima #1\advance\@tempdima \dp \@arstrutbox
+   \vrule \@height\z@ \@depth\@tempdima \@width\z@ \cr}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@yargarraycr}
+% \changes{v1.1r}{2020/04/21}{支持 calc 语法（gh/152）}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@yargarraycr}{tabular support calc syntax}%
+\def\@yargarraycr#1{\cr\noalign{\@vspace@calcify{#1}}}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@yargarraycr}{tabular support calc syntax}%
+%<latexrelease>
+%<latexrelease>\def\@yargarraycr#1{\cr\noalign{\vskip #1}}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\multicolumn}
+% \begin{oldcomments}
+% \multicolumn{NUMBER}{FORMAT}{ITEM} ==
+%  BEGIN
+%  \multispan{NUMBER}
+%  \begingroup
+%  \@addamp == null
+%  \@mkpream{FORMAT}
+%  \@sharp == ITEM
+%  \protect == \relax
+%  \@startpbox == \@@startpbox
+%  \@endpbox == \@@endpbox
+%  \@arstrut
+%  \@preamble
+%  \endgroup
+%  END
+% \end{oldcomments}
+%
+% 命令 |\def\@addamp{}| 于 86 年 12 月 6 日从 |\multicolumn| 中移除，
+% 因为它导致嵌套 array 环境无法工作。我认为当初加入它是为了在
+% |\multicolumn| 命令的第二个参数含两个列说明符时防止错误信息。
+%
+%
+%
+% 89 年 2 月 8 日——在 |\@preamble| 后添加 |\hbox{}|，以修正当 |D > 0| 时
+% |\multicolumn| 位于 |\\[D]| 之前所出现的缺陷；该缺陷由 |\\[]| 命令执行
+% |\unskip| 所致，|\unskip| 移除了 |\multicolumn| 插入的 |\tabcolsep| 胶水。
+%
+%
+%
+% \changes{v1.0h}{1994/11/04}{(ASAJ) 添加 \cs{set@typeset@protect}。}
+% \changes{v1.1i}{1996/10/21}{使 \cs{multicolumn} 为 long（latex/2180）}
+% 它被设为 long，以便例如 |p| 列可包含多个段落；
+% 也许 |@| 表达式的参数也应能包含多个段落。
+%
+%    \begin{macrocode}
+\long\def\multicolumn#1#2#3{\multispan{#1}\begingroup
+  \@mkpream{#2}%
+  \def\@sharp{#3}\set@typeset@protect
+  \let\@startpbox\@@startpbox\let\@endpbox\@@endpbox
+  \@arstrut \@preamble\hbox{}\endgroup\ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{oldcomments}
+% array、tabular 和 multicolumn 参数的类别码与字符编号。
+%
+%
+%    字符         类别        编号
+%    ---------     -----       ------
+%        c           0           0
+%        l           0           1
+%        r           0           2
+%
+%        |           1           -
+%        @           2           -
+%        p           3           -
+%      {@-exp}       4           -
+%      {p-arg}       5           -
+%
+% \@testpach \foo ：展开 \foo（它应是一个 array 参数记号），
+% 并把 \@chclass 和 \@chnum 设为它的类别与编号。
+% 使用 \@lastchclass 来区分 4 和 5。
+%
+% 导言错误码
+%    0: 'illegal character'
+%    1: 'Missing @-exp'
+%    2: 'Missing p-arg'
+%
+% \@addamp ==
+%   BEGIN if @firstamp = true then @firstamp := false
+%                             else &                     fi
+%   END
+%
+% \@mkpream TOKENLIST ==
+%   BEGIN
+%    @firstamp     := T
+%    \@lastchclass := 6
+%    \@preamble    == null
+%    \@sharp       == \relax
+%    \protect      == BEGIN \noexpand\protect\noexpand END
+%    \@startpbox   == \relax
+%    \@endpbox     == \relax
+%    \@expast{TOKENLIST}
+%    for \@nextchar := expand(\reserved@a)
+%      do  \@testpach{\@nextchar}
+%          case of \@chclass
+%            0 -> \@classz
+%            1 -> \@classi
+%              ...
+%            5 -> \@classv
+%          end case
+%          \@lastchclass := \@chclass
+%      od
+%      case of \@lastchclass
+%         0 -> \hskip \arraycolsep             % lrc
+%         1 ->                                  % |
+%         2 -> \@preamerr1 % 'Missing @-exp'    % @
+%         3 -> \@preamerr2 % 'Missing p-arg'    % p
+%         4 ->                                  % @-exp
+%         5 -> \hskip \arraycolsep             % p-exp
+%      end case
+%   END
+%
+%  \@arrayclassz ==
+%    BEGIN
+%      \@preamble := \@preamble *
+%               case of \@lastchclass
+%                  0 -> \hskip \arraycolsep \@addamp \hskip \arraycolsep
+%                  1 -> \@addamp \hskip \arraycolsep
+%                  2 ->  % impossible
+%                  3 ->  % impossible
+%                  4 -> \@addamp
+%                  5 -> \hskip \arraycolsep \@addamp \hskip \arraycolsep
+%                  6 -> \@addamp \hskip \arraycolsep
+%                end case
+%              * case of \@chnum
+%                   0 -> \hfil$\relax\@sharp$\hfil
+%                   1 -> $\relax\@sharp$\hfil
+%                   2 -> \hfil$\relax\@sharp$
+%                end case
+%    END
+%
+% \@tabclassz == 同 \@arrayclassz
+%
+% \@classi ==
+%  BEGIN
+%    \@preamble := \@preamble *
+%                  case of \@lastchclass
+%                     0 -> \hskip \arraycolsep \@arrayrule
+%                     1 -> \hskip \doublerulesep \@arrayrule
+%                     2 -> % impossible
+%                     3 -> % impossible
+%                     4 -> \@arrayrule
+%                     5 -> \hskip \arraycolsep \@arrayrule
+%                     6 -> \@arrayrule
+%                  end case
+%  END
+%
+% \@classii ==
+%  BEGIN
+%    \@preamble := \@preamble *
+%                  case of \@lastchclass
+%                     0    ->
+%                     1    -> \hskip .5\arrayrulewidth
+%                     2    -> % impossible
+%                     else ->
+%                  end case
+%  END
+%
+% \@classiii ==
+%  BEGIN
+%    \@preamble := \@preamble *
+%               case of \@lastchclass
+%                  0 -> \hskip \arraycolsep \@addamp \hskip \arraycolsep
+%                  1 -> \@addamp \hskip \arraycolsep
+%                  2 -> % impossible
+%                  3 -> % impossible
+%                  4 -> \@addamp
+%                  5 -> \hskip \arraycolsep \@addamp \hskip \arraycolsep
+%                  6 -> \@addamp \hskip \arraycolsep
+%                end case
+%  END
+%
+% \@arrayclassiv  ==
+%      BEGIN  \@preamble := \@preamble * $ \@nextchar$  END
+%
+% \@tabclassiv   == 同 \@arrayclassv，但没有 $ ... $
+%
+% \@classv ==
+%   BEGIN
+%    \@preamble :=
+%        \@preamble * \@startpbox{\@nextchar}\ignorespaces\@sharp
+%                               \@endpbox
+%   END
+%
+% \@expast{S}：
+%  把 \reserved@a 设为 S，其中所有 *{N}{STRING} 实例
+%  替换为 N 份 STRING（N > 0）。出现在花括号内的 * 被忽略，
+%  但 STRING 内部的 * 表达式会被展开，因此嵌套的 * 表达式
+%  能被正确处理。
+%
+%
+% \@expast{S} == BEGIN  \@xexpast S *0x\@@  END
+%
+% \@xexpast S1 *{N}{S2} S3 \@@ ==
+%  BEGIN
+%    \reserved@a   := S1
+%    \@tempcnta := N
+%    if \@tempcnta > 0
+%      then  while \@tempcnta > 0 do \reserved@a   := \reserved@a S2
+%                                   \@tempcnta := \@tempcnta - 1 od
+%            \reserved@b == \@xexpast
+%      else  \reserved@b == \@xexnoop
+%    fi
+%    \expandafter \reserved@b \reserved@a S3 \@@
+%  END
+% \end{oldcomments}
+%
+%
+%  \begin{macro}{\@xexnoop}
+%    \begin{macrocode}
+\def\@xexnoop #1\@@{}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@expast}
+%    \begin{macrocode}
+\def\@expast#1{\@xexpast #1*0x\@@}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@xexpast}
+%    \begin{macrocode}
+\def\@xexpast#1*#2#3#4\@@{%
+  \edef\reserved@a{#1}%
+  \@tempcnta#2\relax
+  \ifnum\@tempcnta>\z@
+    \@whilenum\@tempcnta>\z@\do
+       {\edef\reserved@a{\reserved@a#3}\advance\@tempcnta \m@ne}%
+    \let\reserved@b\@xexpast
+  \else
+    \let\reserved@b\@xexnoop
+  \fi
+  \expandafter\reserved@b\reserved@a #4\@@}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\if@firstamp}
+%  \begin{macro}{\@addamp}
+%    \begin{macrocode}
+\newif\if@firstamp
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@addamp{%
+  \if@firstamp
+    \@firstampfalse
+  \else
+    \edef\@preamble{\@preamble &}%
+  \fi}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%  \begin{macro}{\@arrayacol}
+%  \begin{macro}{\@tabacol}
+%  \begin{macro}{\@ampacol}
+%  \begin{macro}{\@acolampacol}
+%    \begin{macrocode}
+\def\@arrayacol{\edef\@preamble{\@preamble \hskip \arraycolsep}}
+\def\@tabacol{\edef\@preamble{\@preamble \hskip \tabcolsep}}
+\def\@ampacol{\@addamp \@acol}
+\def\@acolampacol{\@acol\@addamp\@acol}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%  \begin{macro}{\@mkpream}
+% \changes{v1.0h}{1994/11/04}{(ASAJ) 向 \cs{@mkpream} 添加
+%    \cs{@unexpandable@protect}。}
+%    \begin{macrocode}
+\def\@mkpream#1{\@firstamptrue\@lastchclass6
+  \let\@preamble\@empty
+  \let\protect\@unexpandable@protect
+  \let\@sharp\relax
+  \let\@startpbox\relax\let\@endpbox\relax
+  \@expast{#1}%
+  \expandafter\@tfor \expandafter
+    \@nextchar \expandafter:\expandafter=\reserved@a\do
+       {\@testpach\@nextchar
+    \ifcase \@chclass \@classz \or \@classi \or \@classii \or \@classiii
+      \or \@classiv \or\@classv \fi\@lastchclass\@chclass}%
+  \ifcase \@lastchclass \@acol
+      \or \or \@preamerr \@ne\or \@preamerr \tw@\or \or \@acol \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@arrayclassz}
+%    \begin{macrocode}
+\def\@arrayclassz{\ifcase \@lastchclass \@acolampacol \or \@ampacol \or
+   \or \or \@addamp \or
+   \@acolampacol \or \@firstampfalse \@acol \fi
+\edef\@preamble{\@preamble
+  \ifcase \@chnum
+     \hfil$\relax\@sharp$\hfil \or $\relax\@sharp$\hfil
+    \or \hfil$\relax\@sharp$\fi}}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@tabclassz}
+% RmS 91/08/14 为 NFSS 在条目外加了额外花括号
+%    \begin{macrocode}
+\def\@tabclassz{%
+  \ifcase\@lastchclass
+    \@acolampacol
+  \or
+    \@ampacol
+  \or
+  \or
+  \or
+    \@addamp
+  \or
+    \@acolampacol
+  \or
+    \@firstampfalse\@acol
+  \fi
+  \edef\@preamble{%
+    \@preamble{%
+      \ifcase\@chnum
+        \hfil
+%    \end{macrocode}
+% \changes{v1.1p}{2018/12/30}{添加额外的 \cs{hskip}，以防范 c 列单元格
+%   开头的 \cs{unskip}（gh/102）}
+%    \begin{macrocode}
+        \hskip1sp%
+        \ignorespaces\@sharp\unskip\hfil
+      \or
+%    \end{macrocode}
+% \changes{v1.1g}{1996/04/22}
+%     {(DPC) 额外的 \cs{hskip} 在空列中保留 tabcolsep
+%             internal/2122}
+% \changes{v1.1h}{1996/06/14}
+%     {(DPC) 为 latex/2160 把两处 \cs{z@skip} 都改为 1sp}
+%    \begin{macrocode}
+        \hskip1sp\ignorespaces\@sharp\unskip\hfil
+      \or
+        \hfil\hskip1sp\ignorespaces\@sharp\unskip
+      \fi}}}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@classi}
+%    \begin{macrocode}
+\def\@classi{%
+  \ifcase\@lastchclass
+    \@acol\@arrayrule
+  \or
+    \@addtopreamble{\hskip \doublerulesep}\@arrayrule
+  \or
+  \or
+  \or
+    \@arrayrule
+  \or
+    \@acol\@arrayrule
+  \or
+    \@arrayrule
+  \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@classii}
+%    \begin{macrocode}
+\def\@classii{%
+  \ifcase\@lastchclass
+  \or
+    \@addtopreamble{\hskip .5\arrayrulewidth}%
+  \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@classiii}
+%    \begin{macrocode}
+\def\@classiii{\ifcase \@lastchclass \@acolampacol \or
+   \@addamp\@acol \or
+   \or \or \@addamp \or
+   \@acolampacol \or \@ampacol \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@tabclassiv}
+%    \begin{macrocode}
+\def\@tabclassiv{\@addtopreamble\@nextchar}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@arrayclassiv}
+%    \begin{macrocode}
+\def\@arrayclassiv{\@addtopreamble{$\@nextchar$}}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@classv}
+%    \begin{macrocode}
+\def\@classv{\@addtopreamble{\@startpbox{\@nextchar}\ignorespaces
+\@sharp\@endpbox}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@addtopreamble}
+%    \begin{macrocode}
+\def\@addtopreamble#1{\edef\@preamble{\@preamble #1}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@chclass}
+% \begin{macro}{\@lastchclass}
+% \begin{macro}{\@chnum}
+%    \begin{macrocode}
+\newcount\@chclass
+\newcount\@lastchclass
+\newcount\@chnum
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\arraycolsep}
+% \begin{macro}{\tabcolsep}
+% \begin{macro}{\arrayrulewidth}
+% \begin{macro}{\doublerulesep}
+%    \begin{macrocode}
+\newdimen\arraycolsep
+\newdimen\tabcolsep
+\newdimen\arrayrulewidth
+\newdimen\doublerulesep
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\arraystretch}
+%    \begin{macrocode}
+\def\arraystretch{1}    % Default value.
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@arstrutbox}
+% \begin{macro}{\@arstrut}
+%    \begin{macrocode}
+\newbox\@arstrutbox
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@arstrut{%
+  \relax\ifmmode\copy\@arstrutbox\else\unhcopy\@arstrutbox\fi}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@arrayrule}
+%    \begin{macrocode}
+\def\@arrayrule{\@addtopreamble{\hskip -.5\arrayrulewidth
+   \vrule \@width \arrayrulewidth\hskip -.5\arrayrulewidth}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@testpach}
+%    \begin{macrocode}
+\def\@testpach#1{\@chclass \ifnum \@lastchclass=\tw@ 4 \else
+    \ifnum \@lastchclass=3 5 \else
+     \z@ \if #1c\@chnum \z@ \else
+                              \if #1l\@chnum \@ne \else
+                              \if #1r\@chnum \tw@ \else
+          \@chclass \if #1|\@ne \else
+                    \if #1@\tw@ \else
+                    \if #1p3 \else \z@ \@preamerr 0\fi
+  \fi  \fi  \fi  \fi  \fi  \fi
+\fi}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\hline}
+%    \begin{macrocode}
+\def\hline{%
+  \noalign{\ifnum0=`}\fi\hrule \@height \arrayrulewidth \futurelet
+   \reserved@a\@xhline}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xhline}
+%    \begin{macrocode}
+\def\@xhline{\ifx\reserved@a\hline
+               \vskip\doublerulesep
+%    \end{macrocode}
+%    从线的中间起量。
+% \changes{latex2e}{1993/12/16}{从竖线中间起量}
+%    \begin{macrocode}
+               \vskip-\arrayrulewidth
+             \fi
+      \ifnum0=`{\fi}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\vline}
+%    \begin{macrocode}
+\def\vline{\vrule \@width \arrayrulewidth}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\cline}
+% \changes{v1.1c}{1995/09/14}
+%     {(DPC) 新实现}
+% \begin{macro}{\@cline}
+% |\cline| 旧的 \LaTeX2.09 实现占用相当多内存
+% 和两个宝贵的 count 寄存器。
+% 这个新（1995/09/14）实现不使用任何 count 寄存器。
+% 其编码方式高度依赖 |\multispan| 的定义，因此该命令已从
+% |ltplain.dtx| 移到此处。
+%
+%
+% 这些计数器不再声明。
+%\begin{verbatim}
+% \newcount\@cla
+% \newcount\@clb
+%\end{verbatim}
+%
+%    \begin{macrocode}
+\def\cline#1{\@cline#1\@nil}
+%    \end{macrocode}
+%
+% \changes{v1.1e}{1995/10/17}
+%     {(DPC) 使用 \cs{@multicnt}}
+%    \begin{macrocode}
+\def\@cline#1-#2\@nil{%
+  \omit
+%    \end{macrocode}
+% 使用来自 |\multispan| 的计数器。
+%    \begin{macrocode}
+  \@multicnt#1%
+  \advance\@multispan\m@ne
+  \ifnum\@multicnt=\@ne\@firstofone{&\omit}\fi
+  \@multicnt#2%
+  \advance\@multicnt-#1%
+  \advance\@multispan\@ne
+%    \end{macrocode}
+% 原实现此处有 |\unskip|，
+% 但 skip 怎么会跑到这里来呢？？？
+%    \begin{macrocode}
+  \leaders\hrule\@height\arrayrulewidth\hfill
+  \cr
+%    \end{macrocode}
+% 这个回退间距相当糟糕，
+% 但旧版本就是这样\ldots\
+% 另一种做法是让 |\cline| 像 |\hline| 那样向前查看是否有紧随的 |\cline|。
+% 但这会改变现有文档中的间距，因此内核中保留旧版本。
+% 也许应由某个宏包以不同方式实现。
+%
+%    \begin{macrocode}
+  \noalign{\vskip-\arrayrulewidth}}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\mscount}
+% |\mscount| 计数器不再声明，节省一个 csname 和一个
+% 寄存器。它在兼容模式下声明。
+% \end{macro}
+%
+% \begin{macro}{\multispan}
+% \begin{macro}{\@multispan}
+% \changes{v1.1e}{1995/10/17}
+%     {(DPC) 添加宏。}
+% \begin{macro}{\sp@n}
+% 在 plain \TeX\ 对 |\multispan| 的定义上稍作修改，
+% 以便与 |\multicolumn| 更高效地共享代码。
+% 还与 |\multiput| 共用一个 count 寄存器。
+%    \begin{macrocode}
+\def\multispan{\omit\@multispan}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@multispan#1{%
+  \@multicnt#1\relax
+  \loop\ifnum\@multicnt>\@ne \sp@n\repeat}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\sp@n{\span\omit\advance\@multicnt\m@ne}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+%
+% \begin{macro}{\@startpbox}
+% \begin{macro}{\@endpbox}
+% `p' 列的辅助宏。
+%
+% |\@startpbox|\marg{宽度} \emph{文本} |\egroup| 本质上是
+% |\parbox|\marg{宽度}\marg{文本}
+%
+% |\@endpbox| 本质上是 |\unskip \strut \par \egroup\hfil|
+%  （89 年 1 月 14 日改动）（1994/05/13 再次改动）
+%
+% \changes{v1.0d}{1994/05/03}
+%     {基于 \cs{@arstrutbox} 的深度使用 \cs{@finalstrut}}
+
+% \changes{v1.1j}{1998/05/18}{使用 \cs{setlength} 设置 \cs{hsize}，
+%      使 calc 宏包的改动在此生效。}
+%    \begin{macrocode}
+\def\@startpbox#1{\vtop\bgroup \setlength\hsize{#1}\@arrayparboxrestore}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@endpbox{\@finalstrut\@arstrutbox\par\egroup\hfil}
+%    \end{macrocode}
+%
+% 89 年 1 月 14 日：|\@endpbox| 的定义从\\
+%    |\def\@endpbox{\par\vskip\dp\@arstrutbox\egroup\hfil}|\\
+% 改为上面的形式，以便当 `p' 条目的最后一行有下伸字母时
+% 垂直间距能正确算出。
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@startpbox}
+% \begin{macro}{\@@endpbox}
+%    \begin{macrocode}
+\let\@@startpbox=\@startpbox
+\let\@@endpbox=\@endpbox
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+% \subsection{tabular 相关钩子}
+%
+%    这里我们声明若干钩子，目前仅用于 \pkg{array} 和 \pkg{longtable}。
+%    但声明放在内核中，以便所有宏包都可假定它们已被声明，
+%    而无需根据宏包加载顺序检查它们是否已声明。
+%
+%
+%
+% \changes{v1.1u}{2026/01/15}{为 \pkg{array} 和
+%    \pkg{longtable} 添加钩子声明}
+%
+% \begin{hookdecl}{tbl/init}
+%    tabular 开始时的额外初始化。它以列数作为第一个参数，
+%    以完整的 tabular 导言作为第二个参数，以便代码可以检查这些数据。
+%    本钩子不应产生任何输出！
+%
+%    \begin{macrocode}
+\NewHookWithArguments{tbl/init}{2} 
+%    \end{macrocode}
+% \end{hookdecl}
+%
+%
+% \begin{hookdecl}{tbl/row/init}
+%    本钩子在一行即将开始（或可能开始）之前调用，即紧接第一行之前，
+%    以及之后每一行（含最后一行）之后。此时该行的标记尚未添加，
+%    因此该钩子只能包含声明（由于一切都在 \cs{noalign} 内执行，
+%    这些声明必须是全局的），并且可包含 \cs{hline}、\cs{cline} 或 \cs{rowcolor}
+%    等特殊命令，这些命令在 \verb=\\= 之后是允许的。
+%
+%
+%
+%    \begin{macrocode}
+\NewHookWithArguments{tbl/row/init}{1} 
+%    \end{macrocode}
+% \end{hookdecl}
+%
+%
+% \begin{hookdecl}{tbl/row/begin,tbl/row/end}
+%    在每行开头和结尾运行的钩子。这些钩子以当前行号作为参数。
+%    这些钩子不应产生任何输出！
+%
+%
+%    事实上，尚不清楚它们是否有用；若找不到好的用例，
+%    它们可能会在最终版本中被移除。
+%    \begin{macrocode}
+\NewMirroredHookPairWithArguments{tbl/row/begin}{tbl/row/end}{1}
+%    \end{macrocode}
+% \end{hookdecl}
+%
+%
+%
+% \begin{hookdecl}{tbl/cell/init}
+%    tabular 中每个单元格（水平或段落）开始处的额外初始化，
+%    紧接在设置单元格标记的标记套接字之前。它以当前行号和列号
+%    以及当前单元格类型（\texttt{c}、\texttt{l}、\ldots）作为参数。
+%    本钩子不应产生任何输出！本钩子的一个重要用例是操作
+%    单个单元格的标记设置。
+%
+%
+%    \begin{macrocode}
+\NewHookWithArguments{tbl/cell/init}{3} 
+%    \end{macrocode}
+% \end{hookdecl}
+%
+%
+%
+% \begin{hookdecl}{tbl/cell/begin,tbl/cell/end}
+%    在每个单元格开头和结尾运行的钩子。这些钩子以当前行号、
+%    列号以及单元格类型作为参数。
+%
+%    \begin{macrocode}
+\NewMirroredHookPairWithArguments{tbl/cell/begin}{tbl/cell/end}{3}
+%    \end{macrocode}
+% \end{hookdecl}
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}
+%
+% \Finale
+%

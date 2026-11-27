@@ -1,0 +1,1858 @@
+% \iffalse meta-comment
+%
+%% From File: ltcmdhooks.dtx
+%% Copyright (C) 2020-2026
+%% Frank Mittelbach, Phelype Oleinik, The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+%
+% \fi
+%
+% \iffalse
+%%% From File: lthooks.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltcmdhooks.dtx}
+             [2026-06-01 v1.0n LaTeX Kernel (Command hooks)]
+% \iffalse
+%
+\documentclass{l3in2edoc}
+\GetFileInfo{ltcmdhooks.dtx}
+% \usepackage{ltcmdhooks}
+\EnableCrossrefs
+\CodelineIndex
+\begin{document}
+  \DocInput{ltcmdhooks.dtx}
+\end{document}
+%</driver>
+%
+% \fi
+%
+%
+% \providecommand\hook[1]{\texttt{#1}}
+% \providecommand\fmi[1]{\marginpar{\footnotesize FMi: #1}}
+% \providecommand\pho[1]{\marginpar{\footnotesize PhO: #1}}
+% \providecommand\phoinline[1]{\begin{quote}\itshape\footnotesize PhO: #1\end{quote}}
+%
+% \title{命令的钩子管理\thanks{本文件版本为
+%    \fileversion，日期 \filedate，\copyright\ \LaTeX\
+%    Project。}}
+% \author{Frank Mittelbach \and Phelype Oleinik}
+%
+% \maketitle
+%
+%
+% \tableofcontents
+%
+%
+% \section{引言}
+%
+%    本文件为（任意）命令实现通用钩子。
+%    理论上每个命令 \tn[no-index]{\meta{name}} 现在都提供两个
+%    关联钩子，可用
+%    \tn{AddToHook}、\!\footnote{在本文档中，凡说到 \tn{AddToHook}，同样适用于
+%      \tn{AddToHookWithArguments}，除非该段特别强调两者差异。
+%      其他钩子相关函数及其 \texttt{\ldots WithArguments} 对应版本亦然。}
+%
+%
+%
+%    \tn{AddToHookNext}, \tn{AddToHookWithArguments} 和
+%    \tn{AddToHookNextWithArguments}。\footnote{实际上并非
+%
+%    对所有类型命令都支持；适用的限制以及对不支持的命令尝试使用时会发生什么，见 section~\ref{sec:look-ahead}。}
+%
+%
+%
+%    不过这只是 \enquote{理论上} 成立。实际上有若干限制使得在许多情形下无法使用此类通用命令钩子，因此请通读 section~\ref{sec:restrictions}，以了解可能阻碍你成功使用它们的因素。
+%
+%
+%
+%
+%
+%    通用命令钩子有：
+%    \begin{description}
+%    \item[\hook{cmd/\meta{name}/before}]
+%
+%       此钩子在命令最开始处执行，紧接其参数（若有）解析完成之后。
+%       钩子 \meta{code} 在命令内部通过调用 \cs{UseHookWithArguments} 运行。
+%       用 \tn{AddToHookWithArguments} 或 \tn{AddToHookNextWithArguments} 添加到此钩子的任何代码，都可以用 |#1|、|#2| 等访问命令的参数，数量直至该命令的参数个数。
+%       若使用 \tn{AddToHook} 或 \tn{AddToHookNext}，则无法访问参数（见 \pkg{lthooks} 文档\footnote{\texttt{texdoc lthooks-doc}} 中关于带参数钩子的说明）。
+%
+%
+%
+%
+%
+%
+%
+%    \item[\hook{cmd/\meta{name}/after}]
+%
+%       此钩子与 \hook{cmd/\meta{name}/before} 类似，但它在命令体最末尾处执行。此钩子实现为反向钩子。
+%
+%
+%    \end{description}
+%
+%    钩子在 \verb=\begin{document}=\footnote{更具体地说，它们插入在 \hook{begindocument} 钩子之后的命令中，因此在 \LaTeX{} 读取 \texttt{.aux} 文件期间也不存在。} 之前并不物理存在（即在导言中使用命令绝不会执行钩子）；
+%
+%
+%
+%
+%    若没有人为此钩子声明任何代码，它们就永远不会被加入命令代码。例如，若我们有如下定义
+%
+%
+%\begin{verbatim}
+%    \newcommand\foo[2]{Code #1 for #2!}
+%\end{verbatim}
+%    那么执行 \verb=\foo{A}{B}= 只会运行 \verb*=Code A for B!=，一如既往。
+%
+%    然而，若有人在某处（例如某个宏包中）添加
+%
+%\begin{verbatim}
+%    \AddToHook{cmd/foo/before}{<before code>}
+%\end{verbatim}
+%    那么在 |\begin{document}| 之后，\cs[no-index]{foo} 的定义将变为：
+%\begin{verbatim}
+%    \renewcommand\foo[2]{%
+%      \UseHookWithArguments{cmd/foo/before}{2}{#1}{#2}%
+%      Code #1 for #2!}
+%\end{verbatim}
+%    类似地，\verb=\AddToHook{cmd/foo/after}{<after code>}= 会把定义改为
+%
+%\begin{verbatim}
+%    \renewcommand\foo[2]{%
+%      Code #1 for #2!%
+%      \UseHookWithArguments{cmd/foo/after}{2}{#1}{#2}}
+%\end{verbatim}
+%
+%    换言之，此机制类似于 \pkg{etoolbox} 用 \tn{pretocmd} 和 \tn{apptocmd} 提供的，但有以下重要区别
+%
+%
+%    \begin{itemize}
+%    \item
+%
+%      即使命令本身尚未（被）定义，也可以前置或追加（即加入钩子）代码，因为定义该命令的宏包此时还未装载；
+%
+%
+%
+%    \item
+%
+%      而且通过使用钩子管理接口，现在可以规定在这些位置添加的代码块的次序，即使不同宏包都想在这些点添加代码。
+%
+%
+%
+%
+%    \end{itemize}
+%
+%
+%
+%
+% \section{限制与实现细节}
+% \label{sec:restrictions}
+%
+% 向命令添加任意素材很棘手，因为大多数时候我们不知道命令展开时期望什么参数，而 \TeX{} 也没有可靠方法看出这一点，所以只能做一些猜测。
+%
+%
+%
+%
+% 当命令用 \cs{NewDocumentCommand} 或 \cs{newcommand} 定义时（有少数例外），大多数情况下我们可以做到。对于用 \tn{def} 定义的命令，情况就没那么好。命令钩子不适用的常见情形有：
+%
+%
+%
+% \begin{itemize}
+% \item
+%
+%   在定义内使用特殊 catcode 设置的命令。这种情况下通常无法扩充定义（见~\ref{sec:patching}）。
+%
+%
+%
+% \item
+%
+%   若命令是在 \cs{ExplSyntaxOn} 生效期间定义的，\textbf{且} 命令中包含用 \verb=~= 字符表示空格，则它无法被打补丁以包含命令钩子。
+%   事实上在某些非常特殊的情形下，你甚至可能得到一个低层错误，而不是「该命令无法打补丁」的信息（例如见 \url{https://github.com/latex3/latex2e/issues/1430}）。
+%
+%
+%
+%
+%
+%
+% \item
+%
+%   就用户而言有参数的命令（例如 \cs{section} 或 \cs{caption}），但其定义方式使得这些参数不由用户层命令读取，而在稍后处理时才读取。
+%   这种情况下 \texttt{after} 钩子完全不工作。\text{before} 钩子只对 \cs{AddToHook} 有效，对 \cs{AddToHookWithArguments} 无效，因为在钩子被打入的那个点参数还没被读取。见 section~\ref{sec:look-ahead}。
+%
+%
+%
+%
+%
+%
+%
+%
+%
+% \item
+%   对每个命令只尝试添加一次特定的通用命令钩子；因此在重定义命令之后，这类钩子将不再存在，也不会被重新添加，见 section~\ref{sec:timing}。
+%
+%
+%
+% \end{itemize}
+% 所有这些意味着：当你尝试使用此类钩子而出问题时，你必须很好地理解命令是如何定义的。那种情况下有帮助的做法是打开 \cs{DebugHooksOn}，这样你会得到更多（低层）细节，了解为何某事物失败以及为启用钩子尝试过什么。
+%
+%
+%
+%
+%
+%
+%
+% \subsection{打补丁}\label{sec:patching}
+%
+% 这里的代码试图查明命令是用 \tn{newcommand}、\tn{DeclareRobustCommand} 还是 \tn{NewDocumentCommand} 定义的；若是，它就 \emph{假定} 命令的参数规格符合预期（这并非万无一失——若有人以狡猾方式重定义这些命令的内部实现——但这是合理的假设）。
+%
+%
+%
+%
+%
+%
+% 若命令属于已定义类型之一，这里的代码对命令做一次沙箱展开，使其能被完全照原样重定义，只是加入钩子代码。
+%
+%
+%
+% 然而，若命令不是已知类型（例如用 \tn{def} 定义），则代码采用类似 \pkg{etoolbox} 的 \tn{patchcmd} 的方法，把钩子代码就地放入并重新记号化命令。不过，若 catcode 设置与命令定义时不同，此过程更可能失败，因此并非总能成功给命令加钩子。
+%
+%
+%
+%
+%
+%
+% \subsubsection{时机}\label{sec:timing}
+%
+% 当 \cs{AddToHook}（或其 \pkg{expl3} 等价物）在文档导言中首次以一个通用 |cmd| 钩子（例如 \hook{cmd/foo/before}）被调用时（即之前没有向该钩子添加过代码），它会为该命令存储一条打补丁指令，直到 |\begin{document}|，届时所有加过钩子的命令才一次性被打补丁。这意味着导言中的命令都不会被打入钩子。
+%
+%
+%
+%
+%
+%
+%
+% 在 |\begin{document}| 时，所有延迟的补丁都会执行；若命令不存在，代码仍会加入钩子，但不会被执行。
+% 在 |\begin{document}| 之后，当 \cs{AddToHook} 首次以通用 |cmd| 钩子被调用时，命令会被立即打补丁以包含钩子；
+% 若它不存在或因任何原因无法打补丁，则抛出错误；若 \cs{AddToHook} 已在导言中用过，则不再尝试新的打补丁。
+%
+%
+%
+%
+%
+%
+% 这带来一个后果：在 |\begin{document}| 之后定义或重定义的命令，只有在定义之后首次调用 \cs{AddToHook} 时，或命令在其定义中显式使用通用钩子（通过用 \cs{NewHookPair} 声明并把 \cs{UseHook} 作为代码一部分）时，才会使用通用 |cmd| 钩子代码。\footnote{在获得一些使用经验后，我们可能会在主文档中稍作改变这一行为。}
+%
+%
+%
+%
+%
+%
+%
+% \subsection{命令副本}
+%
+% 一旦钩子被加到某个命令上，它就会出现在该命令的任何副本中。例如，若在导言中有
+%
+% \begin{verbatim}
+%   \NewDocumentCommand\foo{}{}
+%   \AddToHook{cmd/foo/after}{1}%
+% \end{verbatim}
+% 那么在 |\begin{document}| 之后，任何 \cs{NewCommandCopy} 的使用都会在副本中包含该钩子，例如
+%
+% \begin{verbatim}
+%   \NewCommandCopy\baz\foo
+% \end{verbatim}
+% 会在这个被复制的命令中包含该钩子。
+%
+% \subsection{分组}
+%
+% 命令钩子旨在加到通常全局定义的文档命令上。因此，加钩子是一个全局操作，即使该命令此前只是局部定义的。向钩子添加素材也是全局的。
+%
+%
+%
+%
+% \subsection{向前看的命令}
+% \label{sec:look-ahead}
+%
+% 有些命令以不同的「步骤」定义，并在输入流中向前看去寻找更多参数。若你试图向此类命令的 \hook{cmd/\meta{name}/after} 钩子添加代码，它将不工作，而且无法以编程方式检测到这一点，因此用户必须知道（或查明）哪些命令能或不能挂钩子。
+%
+%
+%
+%
+%
+%
+% 一个好例子是 \tn{section} 命令。你可以向 \hook{cmd/section/before} 钩子添加东西（但只能用 \cs{AddToHook}，不能用 \cs{AddToHookWithArguments}），
+% 但若你试图向 \hook{cmd/section/after} 钩子添加任何东西，\tn{section} 将完全失效。
+% 这是因为 \tn{section} 宏不带参数，而是调用几个内部 \LaTeX{} 宏去寻找可选参数和必选参数。向 \hook{cmd/section/after} 钩子添加代码会干扰那次扫描。
+%
+%
+%
+%
+%
+%
+%
+% 在这种已知某个特定通用命令钩子在被加入代码时不工作的情形下，宏包作者可以添加一条 \cs{DisableGenericHook}\footnote{请尽量只在你「拥有」的钩子上使用 \cs{DisableGenericHook}，即你的宏包或文档类所定义命令的钩子，不要越俎代庖去判断其他宏包的钩子是否该被禁用！} 声明，以防止它在用户文档中发生，从而避免晦涩的错误。
+%
+%
+%
+%
+%
+%
+%
+%
+%
+% \section{宏包作者接口}
+% \label{sec:pkg-author}
+%
+% \hook{cmd} 钩子默认对所有可被打补丁以加入钩子的命令可用。不过对某些命令，代码的最开头或最末尾并不是放钩子的最佳位置，例如命令向前看参数时（见 section~\ref{sec:look-ahead}）。
+%
+%
+%
+%
+%
+% 若你是宏包作者，想把钩子以恰当位置加到自己的命令上，你可以定义该命令，并在命令内恰当位置手动添加 \cs{UseHookWithArguments} 调用，并用 \cs{NewHookWithArguments} 或 \cs{NewReversedHookWithArguments} 手动定义钩子。
+% 当钩子被显式定义时，就不会尝试打补丁，因此你可以确保命令正确工作。例如一个（ admittedly 并不真正有用的）命令，它把内容排在一个带可选宽度（在括号中给出）的边框盒子中：
+%
+%
+%
+%
+%
+%
+%
+%
+% \begin{verbatim}
+%    \newcommand\fancybox{\@ifnextchar({\@fancybox}{\@fancybox(5cm)}}
+%    \def\@fancybox(#1)#2{\fbox{\parbox{#1}{#2}}}
+% \end{verbatim}
+% 若你尝试那个定义，然后用
+% \begin{verbatim}
+%    \AddToHook{cmd/fancybox/after}{<code>}
+% \end{verbatim}
+% 然后使用 \cs[no-index]{fancybox} 命令，你会看到它完全坏掉，因为钩子会在解析可选 \texttt{(...)} 参数的中途被执行。
+%
+%
+%
+% 另一方面，若你想给命令加钩子，可以这样做：
+%
+% \begin{verbatim}
+%   \newcommand\fancybox{\@ifnextchar({\@fancybox}{\@fancybox(5cm)}}
+%   \def\@fancybox(#1)#2{\fbox{%
+%                 \UseHookWithArguments{cmd/fancybox/before}{2}{#1}{#2}%
+%                 \parbox{#1}{#2}%
+%                 \UseHookWithArguments{cmd/fancybox/after}{2}{#1}{#2}}}
+%   \NewHookWithArguments{cmd/fancybox/before}{2}
+%   \NewReversedHookWithArguments{cmd/fancybox/after}{2}
+% \end{verbatim}
+% 那么钩子会在应在处执行，且不会尝试打补丁。重要的是钩子必须用 \cs{NewHookWithArguments} 或 \cs{NewReversedHookWithArguments} 声明，否则命令钩子代码会试图打补丁。
+% 还要注意，|\UseHookWithArguments{cmd/fancybox/before}| 的调用不必放在 \cs[no-index]{fancybox} 的定义中，而可放在任何有意义插入它的地方（本例中是内部 \cs[no-index]{@fancybox}）。
+%
+%
+%
+%
+%
+%
+%
+%
+% 或者，若因某种原因你的命令不支持这里提供的通用钩子，你可以用 \cs{DisableGenericHook}\footnote{请尽量只在你 \enquote{拥有} 的钩子上使用 \cs{DisableGenericHook}，即你的宏包或文档类所定义命令的钩子，不要越俎代庖判断其他宏包的钩子是否该被禁用！} 禁用某个钩子，这样当有人试图向它加代码时会得到错误。
+% 或者若你不想要错误，你可以简单地用 \cs{NewHook} 声明该钩子但永不使用它。
+%
+%
+%
+%
+%
+%
+%
+%
+%
+% 上述方法适用于真正复杂的命令：因某种原因钩子无法放在命令体的最开头和最末尾，需要手工打造。不过在上面的例子中，真正（且事实上唯一）的问题是那套在 \LaTeX~2.09 时代发展起来的级联式参数解析。
+% 因此这种情形一个简单得多的解决方案是：用现代的 \cs{NewDocumentCommand} 语法替换它，把命令定义为：
+%
+%
+%
+%
+%
+%
+% \begin{verbatim}
+%  \DeclareDocumentCommand\fancybox{D(){5cm}m}{\fbox{\parbox{#1}{#2}}}
+% \end{verbatim}
+% 若你这样做，两个钩子都会自动工作并被打入正确位置。
+%
+%
+% \subsection{参数与重定义命令}
+% \label{sec:redef-warn}
+%
+% \pkg{ltcmdhooks} 中的代码尽力查明给定命令有多少个参数，并插入恰当的 \cs{UseHookWithArguments} 调用，使钩子所见的参数恰好就是命令抓取的参数（钩子毕竟是一次宏调用，所以参数必须按正确顺序放置，否则它们不匹配）。
+%
+%
+%
+%
+%
+%
+% 当你使用宏包作者接口（见 section~\ref{sec:pkg-author}）来改变命令中钩子的位置时，你也可以自由改变命令中钩子代码如何看待其参数。
+% 当 \hook{cmd} 钩子用 \cs{NewHook}（或 \cs{NewHookWithArguments} 或其变体）声明时，它失去 \enquote{通用} 性质而成为普通钩子。
+% 这意味着你可以选择不带参数声明它（无论命令是否带参数），或带参数声明它（即使命令不带参数）。
+%
+%
+%
+%
+%
+%
+%
+% 不过这种灵活性不应被滥用。当对钩子参数使用非标准配置时，请合理考虑：用户会期望钩子中的参数 \verb|#1| 对应命令的第一个参数，依此类推。任何其他配置都可能造成混淆，若使用就必须充分文档化。
+%
+%
+%
+%
+%
+%
+% 不过这种灵活性允许你 \enquote{校正} 钩子的参数。例如 \LaTeX 的 \cs{refstepcounter} 带单个参数，即计数器名。
+% \pkg{cleveref} 宏包给 \cs{refstepcounter} 添加了一个可选参数，使计数器名参数变为 \verb|#2|。
+% 若 \pkg{cleveref} 的作者因某种原因想给 \cs{refstepcounter} 加钩子，为保持兼容，他可以写成类似：
+%
+%
+%
+%
+%
+% \begin{verbatim}
+%   \NewHookWithArguments{cmd/refstepcounter/before}{1}
+%   \renewcommand\refstepcounter[2][<default>]{%
+%     \UseHookWithArguments{cmd/refstepcounter/before}{1}{#2}%
+%     <code for \refstepcounter>}
+% \end{verbatim}
+% 这样，在必选参数（定义中为 \verb|#2|）在钩子代码中仍被视为 \verb|#1|。
+%
+%
+% 另一种可能是把可选参数作为钩子的第二个参数，以便寻找它的人能用到它。无论哪种情形，都必须充分文档化，以尽量减少混淆。
+%
+%
+%
+%
+% \MaybeStop{\setlength\IndexMin{200pt}  \PrintIndex  }
+%
+%
+%
+% \section{实现}
+%
+% \subsection{执行计划}
+%
+% 要给命令加 |before| 和 |after| 钩子，我们需要窥探命令的定义，这总是一件棘手的事。
+% 有些情形很简单，因为我们知道命令是如何定义的，所以可以假定其 \meta{参数文本} 的样子（例如用 \tn{newcommand} 定义的命令可能有一个可选参数，后接一串必选参数），
+% 于是我们只需展开该命令，让它抓取 |#1|、|#2| 等作为参数，再把它连同钩子一起定义回去。
+%
+%
+%
+%
+%
+%
+% 生活通常没那么简单，对某些命令我们做不到（例如一个 |#1| 可能是 |#|$_{12}$|1|$_{12}$ 而非预期的 |#|$_{6}$|1|$_{12}$），所以我们必须诉诸「打补丁」：读取它的 \tn{meaning}，用 \tn{scantokens} 重新记号化它，然后听天由命。
+%
+%
+%
+%
+%
+% 总体计划如下：
+% \begin{enumerate}
+%   \item
+%     检查命令是否属于已知类型（即用 \tn{newcommand}\footnote{并非总能可靠检测这种情形，因为不带可选参数定义的命令与 \tn{def} 命令无法区分。}、\cs[no-index]{DeclareRobustCommand} 或 \cs[no-index]{New(Expandable)DocumentCommand} 定义），若是则采取相应行动。
+%
+%
+%
+%
+%
+%
+%   \item
+%     若命令不是已知类型，我们检查它能否被打补丁。有两件事会阻止打补丁：它是在非标准 catcode 设置下定义的，或它是名字中带 |__|\meta{module} 的内部 expl3 命令——那种情形我们拒绝打补丁。
+%
+%
+%
+%
+%   \item
+%     若命令是在非标准 catcode 设置下定义的，我们会尝试几种标准设置，尽力完成打补丁。若这也不行，代码就放弃并抛出错误。
+%
+%
+%
+% \end{enumerate}
+%
+%
+%    \begin{macrocode}
+%<@@=hook>
+%    \end{macrocode}
+%
+% \changes{v1.0b}{2021/05/24}{用 \cs{msg_...} 代替 \cs{__kernel_msg...}}
+% \changes{v1.0j}{2024/04/17}{用 \cs{__kernel_cs_parameter_spec:N} 代替 \cs{cs_argument_spec:N}/\cs{cs_parameter_spec:N}}
+%
+% \changes{v1.0n}{2026-03-12}{把 expl3 代码中的 \texttt{x} 型展开改为 \texttt{e} 型}
+%
+%
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+\ExplSyntaxOn
+%<latexrelease>\NewModuleRelease{2021/06/01}{ltcmdhooks}
+%<latexrelease>                 {The~hook~management~system~for~commands}
+%    \end{macrocode}
+%
+% \subsection{变量}
+%
+% \begin{macro}[int]{\g_hook_patch_action_list_tl}
+%    若干对 |\if<cmd>..\patch<cmd>|，与 \tn{robust@command@act} 一起用于查找已知打补丁规则。
+%    此记号表被暴露出来，因为我们预见到未来的应用（如非常专门的宏包，例如 \pkg{etoolbox}）可能想扩展所处理的对。
+%    它并不打算供一般使用，这就是为什么上面的接口文档中没有记录它。
+%
+%
+%
+%
+%    \begin{macrocode}
+\tl_new:N \g_hook_patch_action_list_tl
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\l_@@_patch_num_args_int}
+%   正在被打补丁的宏的参数个数。
+%    \begin{macrocode}
+\int_new:N \l_@@_patch_num_args_int
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\l_@@_patch_prefixes_tl}
+% \begin{macro}{\l_@@_param_text_tl}
+% \begin{macro}{\l_@@_replace_text_tl}
+%   正在被打补丁的宏的定义所用前缀与参数。
+%
+%    \begin{macrocode}
+\tl_new:N \l_@@_patch_prefixes_tl
+\tl_new:N \l_@@_param_text_tl
+\tl_new:N \l_@@_replace_text_tl
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\c_@@_hash_tl,\c_@@_hashes_tl}
+%   两个常量记号表，分别含一个和两个参数记号。
+%   \changes{v1.0g}{2023/04/06}
+%           {重命名为 \cs{c__hook_hashes_tl} 并添加 \cs{c__hook_hash_tl}（hook-args）}
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_hash_tl { # }
+\tl_const:Nn \c_@@_hashes_tl { # # }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_exp_not:NN}
+% \begin{macro}{\@@_def_cmd:w}
+%   两个临时宏，随正在被打补丁的宏而改变。
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_exp_not:NN ?
+\cs_new_eq:NN \@@_def_cmd:w ?
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\q_@@_recursion_tail,\q_@@_recursion_stop}
+%   用于递归的内部 quark：它们不能出现在任何正在被打补丁的宏中。
+%
+%    \begin{macrocode}
+\quark_new:N \q_@@_recursion_tail
+\quark_new:N \q_@@_recursion_stop
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\g_@@_delayed_patches_prop}
+%   一个列表，包含延迟到 |\begin{document}| 的补丁，以免打补丁被尝试两次。
+%
+%    \begin{macrocode}
+\prop_new:N \g_@@_delayed_patches_prop
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_patch_debug:e}
+%   打补丁调试信息的辅助。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_patch_debug:e #1
+  { \@@_debug:n { \iow_term:e { [lthooks]~#1 } } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{打补丁或延迟}
+%
+%   在 |\begin{document}| 之前，所有打补丁都被延迟。
+%
+% \begin{macro}{\@@_try_put_cmd_hook:n,\@@_try_put_cmd_hook:w}
+%   此函数在代码首次加入一个通用 |cmd| 钩子时从 \cs{AddToHook} 内部调用。
+%   此函数在代码首次加入一个通用 |cmd| 钩子时从 \cs{AddToHook} 内部调用。  
+%
+%   until |\begin{document}|; 
+%
+% \changes{v1.0d}{2021/08/25}{简化通用钩子检测}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2024/12/22}{\@@_try_put_cmd_hook:n}%
+%<latexrelease>                 {Don't~define~command}
+\cs_new_protected:Npn \@@_try_put_cmd_hook:n #1
+  { \@@_try_put_cmd_hook:w #1 / / / \s_@@_mark {#1} }
+\cs_new_protected:Npn \@@_try_put_cmd_hook:w
+    #1 / #2 / #3 / #4 \s_@@_mark #5
+  {
+    \@@_debug:n { \iow_term:n { ->~Adding~cmd~hook~to~'#2'~(#3): } }
+%    \end{macrocode}
+%    \cs{@@_patch_cmd_or_delay:Nnn} 期望把待打补丁的命令作为其第一个参数，因此我们需要从它的名字（\texttt{\#2}）构造它。
+%    不过此刻它可能尚不存在，所以用 \cs{cs:w} 会错误地把它从 \enquote{undefined} 变成 \cs{relax}。因此我们用下面这个古怪的构造：
+%    我们开一个组，然后跳出组去调用 \cs{cs:w}。若命令此刻被改成 \cs{relax}，\cs{group_end:} 会撤销那次更改，但记号仍在那里供 \cs{@@_patch_cmd_or_delay:Nnn} 消费。
+%
+%
+%
+%
+%
+%
+% \changes{v1.0k}{2024/12/22}{在加 cmd 钩子时避免定义命令 (gh/1591)}
+%
+%    \begin{macrocode}
+    \group_begin:
+       \exp_after:wN
+    \group_end:
+       \exp_after:wN
+    \@@_patch_cmd_or_delay:Nnn
+       \cs:w #2\cs_end:
+       {#2} {#3}
+  }
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2021/11/15}{\@@_try_put_cmd_hook:n}%
+%<latexrelease>                 {Standardize~generic~hook~names}
+%<latexrelease>\cs_new_protected:Npn \@@_try_put_cmd_hook:n #1
+%<latexrelease>  { \@@_try_put_cmd_hook:w #1 / / / \s_@@_mark {#1} }
+%<latexrelease>\cs_new_protected:Npn \@@_try_put_cmd_hook:w
+%<latexrelease>    #1 / #2 / #3 / #4 \s_@@_mark #5
+%<latexrelease>  {
+%<latexrelease>    \@@_debug:n { \iow_term:n { ->~Adding~cmd~hook~to~'#2'~(#3): } }
+%<latexrelease>    \exp_args:Nc \__hook_patch_cmd_or_delay:Nnn {#2} {#2} {#3}
+%<latexrelease>  }
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2021/06/01}{\@@_try_put_cmd_hook:n}%
+%<latexrelease>                 {Standardize~generic~hook~names}
+%<latexrelease>\cs_new_protected:Npn \@@_try_put_cmd_hook:n #1
+%<latexrelease>  { \@@_try_put_cmd_hook:w #1 / / / \s_@@_mark {#1} }
+%<latexrelease>\cs_new_protected:Npn \@@_try_put_cmd_hook:w
+%<latexrelease>    #1 / #2 / #3 / #4 \s_@@_mark #5
+%<latexrelease>  {
+%<latexrelease>    \@@_debug:n { \iow_term:n { ->~Adding~cmd~hook~to~'#2'~(#3): } }
+%<latexrelease>    \str_case:nnTF {#3}
+%<latexrelease>        { { before } { } { after } { } }
+%<latexrelease>      { \exp_args:Nc \@@_patch_cmd_or_delay:Nnn {#2} {#2} {#3} }
+%<latexrelease>      { \msg_error:nnnn { hooks } { wrong-cmd-hook } {#2} {#3} }
+%<latexrelease>  }
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_patch_cmd_or_delay:Nnn}
+% \begin{macro}{\@@_cmd_begindocument_code:}
+%   在导言中，\cs{@@_patch_cmd_or_delay:Nnn} 只是把打补丁指令加到一个属性表中，待后执行。
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_patch_cmd_or_delay:Nnn #1 #2 #3
+  {
+    \@@_debug:n { \iow_term:n { ->~Add~generic~cmd~hook~for~#2~(#3). } }
+    \@@_debug:n
+      { \iow_term:n { !~In~the~preamble:~delaying. } }
+    \prop_gput:Nnn \g_@@_delayed_patches_prop { #2 / #3 }
+      { \@@_cmd_try_patch:nn {#2} {#3} }
+  }
+%    \end{macrocode}
+%
+%   延迟的补丁被加到一个属性表以防重复，属性表中每个键存储的代码会被执行。
+%   函数 \cs{@@_patch_cmd_or_delay:Nnn} 还被重定义为 \cs{@@_patch_command:Nnn}，以不再尝试延迟。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_cmd_begindocument_code:
+  {
+    \cs_gset_eq:NN \@@_patch_cmd_or_delay:Nnn \@@_patch_command:Nnn
+    \prop_map_function:NN \g_@@_delayed_patches_prop { \use_ii:nn }
+    \prop_gclear:N \g_@@_delayed_patches_prop
+    \cs_undefine:N \@@_cmd_begindocument_code:
+  }
+\g@addto@macro \@kernel@after@begindocument
+  { \@@_cmd_begindocument_code: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_cmd_try_patch:nn}
+%   在 |\begin{document}| 时，若钩子在此期间未被手动创建，则尝试给命令打补丁。若命令不存在，这里不抛错，因为它可能挂钩到一个尚未装载的宏包。在文档正文中给命令加钩子时，若命令未定义仍会抛错。
+%
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_cmd_try_patch:nn #1 #2
+  {
+    \@@_debug:n
+      { \iow_term:e { ->~\string\begin{document}~try~cmd / #1 / #2. } }
+    \@@_if_declared:nTF { cmd / #1 / #2 }
+      {
+        \@@_debug:n
+          { \iow_term:n { .->~Giving~up:~hook~already~created. } }
+      }
+      {
+        \cs_if_exist:cT {#1}
+          { \exp_args:Nc \@@_patch_command:Nnn {#1} {#1} {#2} }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%
+%
+% \subsection{给命令打补丁}
+%
+% \begin{macro}{\@@_patch_command:Nnn}
+% \begin{macro}{\@@_patch_check:NNnn}
+% \begin{macro}[TF]{\@@_if_public_command:N}
+% \begin{macro}{\@@_if_public_command:w}
+%   \cs{@@_patch_command:Nnn} 会对参数做一些健全性检查，以判断是否可能给命令加钩子，否则抛错。
+%   若命令可以容纳钩子，则用 \tn{robust@command@act} 查明命令是什么类型，并相应打补丁。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_patch_command:Nnn #1 #2 #3
+  {
+    \@@_patch_debug:e { analyzing~'\token_to_str:N #1' }
+    \@@_patch_debug:e { \token_to_str:N #1 = \token_to_meaning:N #1 }
+    \@@_patch_check:NNnn \cs_if_exist:NTF #1 { undef }
+      {
+        \@@_patch_debug:e { ++~control~sequence~is~defined }
+        \@@_patch_check:NNnn \token_if_macro:NTF #1 { macro }
+          {
+            \@@_patch_debug:e { ++~control~sequence~is~a~macro }
+            \@@_patch_check:NNnn \@@_if_public_command:NTF #1 { expl3 }
+              {
+                \@@_patch_debug:e { ++~macro~is~not~private }
+                \robust@command@act
+                  \g_hook_patch_action_list_tl #1
+                  \@@_retokenize_patch:Nnn { #1 {#2} {#3} }
+              }
+          }
+      }
+  }
+%    \end{macrocode}
+%
+%   下面是上面用到的辅助：
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_patch_check:NNnn #1 #2 #3 #4
+  {
+    #1 #2 {#4}
+      {
+        \msg_error:nnee { hooks } { cant-patch }
+          { \token_to_str:N #2 } {#3}
+      }
+  }
+%    \end{macrocode}
+%   以及一个条件 \cs{@@_if_public_command:NTF}，用于检查命令名中是否有 |__|（不做其他检查）。
+%   名字中带 |:D| 的原语本可包含在此处，但它们在上面的 \cs{token_if_macro:NTF} 测试中已被丢弃。
+%
+%
+%    \begin{macrocode}
+\use:e
+  {
+    \prg_new_protected_conditional:Npnn
+        \exp_not:N \@@_if_public_command:N #1 { TF }
+      {
+        \exp_not:N \exp_last_unbraced:Nf
+          \exp_not:N \@@_if_public_command:w
+            { \exp_not:N \cs_to_str:N #1 }
+          \tl_to_str:n { _ _ } \s_@@_mark
+      }
+  }
+\exp_last_unbraced:NNNNo
+\cs_new_protected:Npn \@@_if_public_command:w
+    #1 \tl_to_str:n { _ _ } #2 \s_@@_mark
+  {
+    \tl_if_empty:nTF {#2}
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%
+%
+%
+%
+% \subsubsection{通过展开与重定义打补丁}
+%
+% \begin{macro}[int]{\g_hook_patch_action_list_tl}
+%    这是已知命令类型的列表，以及把命令钩子打入其中的函数。
+%    这些条件取自 \tn{ShowCommand}、\tn{NewCommandCopy} 以及定义在 \texttt{ltcmd} 中的 \cs{__kernel_cmd_if_xparse:NTF}。
+%
+%
+%    \begin{macrocode}
+\tl_gset:Nn \g_hook_patch_action_list_tl
+  {
+    { \@if@DeclareRobustCommand \@@_patch_DeclareRobustCommand:Nnn }
+    { \@if@newcommand \@@_patch_newcommand:Nnn }
+    { \__kernel_cmd_if_xparse:NTF \@@_cmd_patch_xparse:Nnn }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%
+% \begin{macro}{\@@_patch_DeclareRobustCommand:Nnn}
+%   此刻我们知道这些命令可以通过展开然后重定义来打补丁。
+%   它们是用带可选参数的 \tn{newcommand} 或用 \tn{DeclareRobustCommand} 定义的命令。
+%
+%
+%
+%   用 \cs{@@_patch_DeclareRobustCommand:Nnn}，我们检查命令是否带可选参数（用一个名字反直觉地叫 \tn{@if@newcommand} 的测试；同时通过调用 \cs{robust@command@chk@safe} 确保命令不带参数）。
+%   若是，我们把打补丁动作传给 \cs{@@_patch_newcommand:Nnn}；否则我们用 \cs{c_false_bool} 调用打补丁引擎 \cs{@@_patch_expand_redefine:NNnn}，以表示没有可选参数。
+%
+%
+%
+%
+%
+%
+%   \changes{v1.0c}{2021/07/20}
+%           {在 \cs{@if@newcommand} 之前使用 \cs{robust@command@chk@safe}。}
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_patch_DeclareRobustCommand:Nnn #1
+  {
+    \exp_args:Nc \@@_patch_DeclareRobustCommand_aux:Nnn
+      { \cs_to_str:N #1 ~ }
+  }
+\cs_new_protected:Npn \@@_patch_DeclareRobustCommand_aux:Nnn #1
+  {
+    \robust@command@chk@safe #1
+      { \@if@newcommand #1 }
+      { \use_ii:nn }
+        { \@@_patch_newcommand:Nnn }
+        { \@@_patch_expand_redefine:NNnn \c_false_bool }
+          #1
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+% \begin{macro}{\@@_patch_newcommand:Nnn}
+%   若命令是用带可选参数的 \tn{newcommand} 定义的，则用 \cs{c_true_bool} 调用打补丁引擎以标记存在可选参数，并用 \cs[no-index]{\string\command} 来为 \cs[no-index]{command} 的实际代码打补丁。
+%
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_patch_newcommand:Nnn #1
+  {
+    \exp_args:NNc \@@_patch_expand_redefine:NNnn \c_true_bool
+      { \c_backslash_str \cs_to_str:N #1 }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@@_cmd_patch_xparse:Nnn}
+%    对于由 \pkg{xparse} 命令定义的命令，用它来打补丁：
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_cmd_patch_xparse:Nnn #1
+  {
+    \exp_args:NNc \@@_patch_expand_redefine:NNnn \c_false_bool
+      { \cs_to_str:N #1 ~ code }
+  }
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+% \begin{macro}{\@@_patch_expand_redefine:NNnn}
+% \begin{macro}{\@@_redefine_with_hooks:Nnnn}
+% \begin{macro}[EXP]{\@@_make_prefixes:w}
+%   现在真正的动作开始。这里 |#1| 是一个布尔值，表示命令是否有一个以 |[|\ldots|]| 界定的前导参数；
+%   |#2| 是命令控制序列；|#3| 是命令名（注意此刻 |#1|${}\ne{}$|\csname#2\endcsname|！）；|#4| 是钩子位置，为 |before| 或 |after|。
+%
+%
+%
+%
+% \changes{v1.0f}{2021/10/20}
+%         {当宏含参数记号时，修正「展开+重定义」打补丁 (gh/697)}
+%
+%   用「展开+重定义」打补丁比乍看棘手。假设简单定义：
+%
+% \begin{verbatim}
+%   \def\foo#1{#1##2}
+% \end{verbatim}
+%   定义后，其 \meta{替换文本} 将是一个记号表，包含：
+%
+%   \begin{quote}
+%     \itshape
+%     out\_param |1|, mac\_param |#|, character |2|
+%   \end{quote}
+%
+%   然后，展开 \cs{foo}|{##1}|（这里 |##| 表示单个 |#|$_6$）之后，我们得到一个记号表，其中 \textit{out\_param}~|1| 被替换：
+%
+%
+%   \begin{quote}
+%     \itshape
+%     mac\_param |#|, character |1|, mac\_param |#|, character |2|
+%   \end{quote}
+%   也就是说，定义会变成：
+% \begin{verbatim}
+%   \def\foo#1{#1#2}
+% \end{verbatim}
+%   这显然失败，因为定义中的原始输入是 |##|，但 \TeX{} 在执行定义时把它归约成了单个参数记号 |#|$_6$。
+%   这就没有余地用（比如）\cs{unexpanded} 做巧妙解决方案了，因为任何会把第二个 |#|$_6$ 加倍的东西，也会（错误地）把第一个加倍，所以除了手工解决别无他法。
+%
+%
+%
+%
+%
+%   我们可以区分三种情形，以期在较简单情形下更快：
+%
+%   \begin{enumerate}
+%     \item 不带参数的宏；
+%     \item 定义中不含参数记号的宏；
+%     \item 既带参数 \emph{又} 含参数记号的宏。
+%   \end{enumerate}
+%
+%   第一种情形很简单：若宏不带参数，我们只需在它外面用 \cs{unexpanded}，若其中有参数记号，也会被正确处理（该宏可视为一个 |tl| 变量）。
+%
+%
+%
+%
+%   第二种情形需要查看宏的 \meta{替换文本}，看其中是否有参数记号。
+%   若没有，就不用担心，宏可以正常重定义（不用 \cs{unexpanded}）。
+%
+%
+%
+%   第三种情形照例是狡猾的那个。这里我们必须逐记号遍历定义，把每个参数记号加倍，使这种情形能像前一种一样处理。
+%
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2023/06/01}{\@@_patch_expand_redefine:NNnn}
+%<latexrelease>                 {cmd~hooks~with~args}
+\cs_new_protected:Npn \@@_patch_expand_redefine:NNnn #1 #2 #3 #4
+  {
+    \@@_patch_debug:e { ++~command~can~be~patched~without~rescanning }
+%    \end{macrocode}
+%   我们先通过数宏的 \cs{cs_parameter_spec:N} 中字符个数再除以二来计算命令的参数个数；
+%   若命令带可选参数（即其 \meta{参数文本} 中有一个额外的 |[]|），再减一。
+%
+%
+%
+%    \begin{macrocode}
+    \int_set:Nn \l_@@_patch_num_args_int
+      {
+        \exp_args:Nf \str_count:n { \__kernel_cs_parameter_spec:N #2 } / 2
+        \bool_if:NT #1 { -1 }
+      }
+%    \end{macrocode}
+%   现在构造两个记号表：
+%   \begin{description}
+%     \item[\cs{l_@@_param_text_tl}] 包含重定义宏时要用的 \meta{参数文本}。它应与最初定义该宏时所用的 \meta{参数文本} 完全相同。
+%
+%
+%
+%     \item[\cs{l_@@_replace_text_tl}] 包含成对的花括号包裹的 \cs{c_@@_hashes_tl}\meta{num}，供展开时喂给宏。
+%
+%     这个记号表与前一个一样，在可选参数情形下第一项会被 |[|\ldots|]| 包裹。
+%
+%   \end{description}
+%
+%   这里用 \cs{c_@@_hashes_tl} 是为了把宏中的实际参数与宏原始定义中的参数记号区分开。
+%   稍后，\cs{c_@@_hashes_tl} 要么被替换成实际参数记号，要么展开成它们。
+%
+%
+%    \begin{macrocode}
+    \int_compare:nNnTF { \l_@@_patch_num_args_int } > { \c_zero_int }
+      {
+%    \end{macrocode}
+%   我们先检查命令定义中是否有任何参数记号（喂给它空参数），并相应设置 \cs{@@_exp_not:n}。
+%   \cs{@@_exp_not:n} 稍后用来保留或展开 \cs{c_@@_hashes_tl}，并记住 \cs{@@_if_has_hash:nTF} 的结果，以避免测试两次（该测试可能相当慢）。
+%
+%
+%
+%
+%    \begin{macrocode}
+        \tl_set:Ne \l_@@_tmpa_tl { \bool_if:NTF #1 { [ ] } { { } } }
+        \int_step_inline:nnn { 2 } { \l_@@_patch_num_args_int }
+          { \tl_put_right:Nn \l_@@_tmpa_tl { { } } }
+        \exp_args:NNo \exp_args:No \@@_if_has_hash:nTF
+            { \exp_after:wN #2 \l_@@_tmpa_tl }
+          { \cs_set_eq:NN \@@_exp_not:n \exp_not:n }
+          { \cs_set_eq:NN \@@_exp_not:n \use:n }
+        \cs_set_protected:Npn \@@_tmp:w ##1 ##2
+          {
+            ##1 \l_@@_param_text_tl   { \use:n ##2 }
+            ##1 \l_@@_replace_text_tl { \@@_exp_not:n {##2} }
+          }
+%    \end{macrocode}
+%   这里我们有条件地在第一个参数周围加上 |[|\ldots|]|：
+%
+%   \changes{v1.0g}{2023/04/06}
+%           {重命名为 \cs{c__hook_hashes_tl}（hook-args）}
+%    \begin{macrocode}
+        \bool_if:NTF #1
+          { \@@_tmp:w \tl_set:Ne { [ \c_@@_hash_tl 1 ] } }
+          { \@@_tmp:w \tl_set:Ne { { \c_@@_hash_tl 1 } } }
+%    \end{macrocode}
+%   然后，对从第二个起的每个参数，照常添加：
+%    \begin{macrocode}
+        \int_step_inline:nnn { 2 } { \l_@@_patch_num_args_int }
+          { \@@_tmp:w \tl_put_right:Ne { { \c_@@_hash_tl ##1 } } }
+%    \end{macrocode}
+%   现在，若命令定义中有任何参数记号（即 \cs{@@_exp_not:n} 为 \cs{exp_not:n}），调用 \cs{@@_double_hashes:n} 把它们加倍，并把每个 \cs{c_@@_hashes_tl} 替换为 |#|：
+%
+%
+%
+%    \begin{macrocode}
+        \tl_set:Ne \l_@@_replace_text_tl
+          { \exp_not:N #2 \exp_not:V \l_@@_replace_text_tl }
+        \tl_set:Ne \l_@@_replace_text_tl
+          {
+            \token_if_eq_meaning:NNTF \@@_exp_not:n \exp_not:n
+              { \exp_args:NNV \exp_args:No \@@_double_hashes:n }
+              { \exp_args:NV \exp_not:o }
+                  \l_@@_replace_text_tl
+          }
+%    \end{macrocode}
+%   现在，为宏带参数的情形设置几个辅助，使它不会被（两次）穿过 \cs{unexpanded}：
+%
+%    \begin{macrocode}
+        \cs_set_eq:NN \@@_def_cmd:w \tex_gdef:D
+        \cs_set_eq:NN \@@_exp_not:NN \prg_do_nothing:
+      }
+      {
+%    \end{macrocode}
+%   若宏不带参数，我们把它当作记号表，事情就简单多了（展开控制看起来有点复杂，但它只是一对 \cs{exp_not:N}，阻止另一个 \cs{exp_not:n} 展开）：
+%
+%
+%
+%    \begin{macrocode}
+        \tl_clear:N \l_@@_param_text_tl
+        \tl_set_eq:NN \l_@@_replace_text_tl #2
+        \cs_set_eq:NN \@@_def_cmd:w \tex_xdef:D
+        \cs_set:Npn \@@_exp_not:NN ##1 { \exp_not:N ##1 \exp_not:N }
+      }
+%    \end{macrocode}
+%   重定义之前，我们还需要取得定义命令时所用的前缀。
+%   这里我们确保 \tn{escapechar} 是可打印的，否则带 |\protected \long| 前缀定义的宏，其 \tn{meaning} 会打印成 |protectedlong|，使生活不必要地复杂。
+%   这里把 \tn{escapechar} 改为 |/|，然后我们在成对的 |/|\ldots|/| 之间循环提取前缀。
+%
+%
+%
+%
+%    \begin{macrocode}
+    \group_begin:
+      \int_set:Nn \tex_escapechar:D { `\/ }
+      \use:e
+        {
+    \group_end:
+    \tl_set:Ne \exp_not:N \l_@@_patch_prefixes_tl
+      { \exp_not:N \@@_make_prefixes:w \cs_prefix_spec:N #2 / / }
+        }
+%    \end{macrocode}
+%   这里我们重定义钩子使其带正确个数的参数。
+%   禁用钩子、取消 \verb|参数| 记号表的定义，然后调用 \cs{@@_make_usable:nn}，就足以把钩子重定义到我们想要的程度。
+%   此过程中存储在钩子中的代码及其元数据不会丢失。
+%
+%
+% \changes{v1.0h}{2023/05/21}
+%         {更改以允许 cmd 钩子支持参数（cmd-args）}
+%    \begin{macrocode}
+    \@@_disable:n { cmd / #3 / #4 }
+    \cs_undefine:c { c_@@_cmd / #3 / #4_parameter_tl }
+    \@@_make_usable:nn { cmd / #3 / #4 } { \l_@@_patch_num_args_int }
+%    \end{macrocode}
+%   现在调用 \cs{@@_redefine_with_hooks:Nnnn}，参数为：正在重定义的宏在 |#1|，然后 |#2| 为 \cs{UseHook}|{cmd/<name>/before}| 或 |#3| 为 \cs{UseHook}|{cmd/<name>/after}|（其一始终为空），|#4| 为宏的 \meta{替换文本}。
+%
+%
+%
+%    \begin{macrocode}
+    \use:e
+      {
+        \@@_redefine_with_hooks:Nnnn \exp_not:N #2
+        \str_if_eq:nnTF {#4} { after }
+          { \use_ii_i:nn }
+          { \use:nn }
+            { {
+                \@@_exp_not:NN \exp_not:N \UseHookWithArguments
+                  { cmd / #3 / #4 } { \int_use:N \l_@@_patch_num_args_int }
+                  \@@_braced_parameter:n { cmd / #3 / #4 }
+            } }
+            { { } }
+            { \@@_exp_not:NN \exp_not:V \l_@@_replace_text_tl }
+      }
+%    \end{macrocode}
+%   最后，更新钩子代码。
+%    \begin{macrocode}
+    \@@_update_hook_code:n { cmd / #3 / #4 }
+  }
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2021/06/01}{\@@_patch_expand_redefine:NNnn}
+%<latexrelease>                 {cmd~hooks~with~args}
+%<latexrelease>\cs_gset_protected:Npn \@@_patch_expand_redefine:NNnn #1 #2 #3 #4
+%<latexrelease>  {
+%<latexrelease>    \@@_patch_debug:e { ++~command~can~be~patched~without~rescanning }
+%<latexrelease>    \int_set:Nn \l_@@_patch_num_args_int
+%<latexrelease>      {
+%<latexrelease>        \exp_args:Nf \str_count:n { \__kernel_cs_parameter_spec:N #2 } / 2
+%<latexrelease>        \bool_if:NT #1 { -1 }
+%<latexrelease>      }
+%<latexrelease>    \int_compare:nNnTF { \l_@@_patch_num_args_int } > { \c_zero_int }
+%<latexrelease>      {
+%<latexrelease>        \tl_set:Nx \l_@@_tmpa_tl { \bool_if:NTF #1 { [ ] } { { } } }
+%<latexrelease>        \int_step_inline:nnn { 2 } { \l_@@_patch_num_args_int }
+%<latexrelease>          { \tl_put_right:Nn \l_@@_tmpa_tl { { } } }
+%<latexrelease>        \exp_args:NNo \exp_args:No \@@_if_has_hash:nTF
+%<latexrelease>            { \exp_after:wN #2 \l_@@_tmpa_tl }
+%<latexrelease>          { \cs_set_eq:NN \@@_exp_not:n \exp_not:n }
+%<latexrelease>          { \cs_set_eq:NN \@@_exp_not:n \use:n }
+%<latexrelease>        \cs_set_protected:Npn \@@_tmp:w ##1 ##2
+%<latexrelease>          {
+%<latexrelease>            ##1 \l_@@_param_text_tl   { \use:n ##2 }
+%<latexrelease>            ##1 \l_@@_replace_text_tl { \@@_exp_not:n {##2} }
+%<latexrelease>          }
+%<latexrelease>        \bool_if:NTF #1
+%<latexrelease>          { \@@_tmp:w \tl_set:Nx { [ \c_@@_hash_tl 1 ] } }
+%<latexrelease>          { \@@_tmp:w \tl_set:Nx { { \c_@@_hash_tl 1 } } }
+%<latexrelease>        \int_step_inline:nnn { 2 } { \l_@@_patch_num_args_int }
+%<latexrelease>          { \@@_tmp:w \tl_put_right:Nx { { \c_@@_hash_tl ##1 } } }
+%<latexrelease>        \tl_set:Nx \l_@@_replace_text_tl
+%<latexrelease>          { \exp_not:N #2 \exp_not:V \l_@@_replace_text_tl }
+%<latexrelease>        \tl_set:Nx \l_@@_replace_text_tl
+%<latexrelease>          {
+%<latexrelease>            \token_if_eq_meaning:NNTF \@@_exp_not:n \exp_not:n
+%<latexrelease>              { \exp_args:NNV \exp_args:No \@@_double_hashes:n }
+%<latexrelease>              { \exp_args:NV \exp_not:o }
+%<latexrelease>                  \l_@@_replace_text_tl
+%<latexrelease>          }
+%<latexrelease>        \cs_set_eq:NN \@@_def_cmd:w \tex_gdef:D
+%<latexrelease>        \cs_set_eq:NN \@@_exp_not:NN \prg_do_nothing:
+%<latexrelease>      }
+%<latexrelease>      {
+%<latexrelease>        \tl_clear:N \l_@@_param_text_tl
+%<latexrelease>        \tl_set_eq:NN \l_@@_replace_text_tl #2
+%<latexrelease>        \cs_set_eq:NN \@@_def_cmd:w \tex_xdef:D
+%<latexrelease>        \cs_set:Npn \@@_exp_not:NN ##1 { \exp_not:N ##1 \exp_not:N }
+%<latexrelease>      }
+%<latexrelease>    \group_begin:
+%<latexrelease>      \int_set:Nn \tex_escapechar:D { `\/ }
+%<latexrelease>      \use:x
+%<latexrelease>        {
+%<latexrelease>    \group_end:
+%<latexrelease>    \tl_set:Nx \exp_not:N \l_@@_patch_prefixes_tl
+%<latexrelease>      { \exp_not:N \@@_make_prefixes:w \cs_prefix_spec:N #2 / / }
+%<latexrelease>        }
+%<latexrelease>    \use:x
+%<latexrelease>      {
+%<latexrelease>        \@@_redefine_with_hooks:Nnnn \exp_not:N #2
+%<latexrelease>        \str_if_eq:nnTF {#4} { after }
+%<latexrelease>          { \use_ii_i:nn }
+%<latexrelease>          { \use:nn }
+%<latexrelease>            { { \@@_exp_not:NN \exp_not:N \UseHook { cmd / #3 / #4 } } }
+%<latexrelease>            { { } }
+%<latexrelease>            { \@@_exp_not:NN \exp_not:V \l_@@_replace_text_tl }
+%<latexrelease>      }
+%<latexrelease>  }
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%   现在所有需要的工具都已就绪，我们不再啰嗦，直接重定义命令。
+%   定义使用收集在 \cs{l_@@_patch_prefixes_tl} 中的前缀、一个原语 \cs{@@_def_cmd:w}（即 \cs{tex_gdef:D} 或 \cs{tex_xdef:D}，以避免添加额外前缀），以及来自 \cs{l_@@_param_text_tl} 的 \meta{参数文本}。
+%
+%
+%
+%
+%   然后最后，在定义体中，我们插入 |#2|（即 \hook{cmd/\#1/before} 或为空）、|#4|（即 \meta{替换文本}）以及 |#3|（即 \hook{cmd/\#1/after} 或为空）。
+%
+%
+%
+%
+% \changes{v1.0e}{2021/09/28}
+%                {使给命令打补丁成为全局操作 (gh/674)}
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_redefine_with_hooks:Nnnn #1 #2 #3 #4
+  {
+    \l_@@_patch_prefixes_tl
+      \exp_after:wN \@@_def_cmd:w
+        \exp_after:wN #1 \l_@@_param_text_tl
+      { #2  #4  #3 }
+  }
+%    \end{macrocode}
+%
+%   下面是为重定义生成前缀控制序列的辅助。每一项都要 \cs{tl_trim_spaces:n}，因为最后一项（而非其他项）带一个尾随空格。
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_make_prefixes:w / #1 /
+  {
+    \tl_if_empty:nF {#1}
+      {
+        \exp_not:c { tex_ \tl_trim_spaces:n {#1} :D }
+        \@@_make_prefixes:w /
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+% 下面是上面那套装置的一些辅助。
+%
+% \begin{macro}[pTF]{\@@_if_has_hash:n}
+% \begin{macro}{\@@_if_has_hash:w,\@@_if_has_hash_check:w}
+%   \cs{@@_if_has_hash:nTF} 在记号表 |#1| 中查找 catcode~6 的记号；若找到就返回 |true|，否则返回 |false|。
+%   搜索不关心保留组或空格：我们可以安全忽略它们（花括号会被去掉），以使搜索尽可能快。
+%
+%
+%
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \@@_if_has_hash:n #1 { TF }
+  { \@@_if_has_hash:w #1 ## \s_@@_mark }
+\cs_new:Npn \@@_if_has_hash:w #1
+  {
+    \tl_if_single_token:nTF {#1}
+      {
+        \token_if_eq_catcode:NNTF ## #1
+          { \@@_if_has_hash_check:w }
+          { \@@_if_has_hash:w }
+      }
+      { \@@_if_has_hash:w #1 }
+  }
+\cs_new:Npn \@@_if_has_hash_check:w #1 \s_@@_mark
+  { \tl_if_empty:nTF {#1} { \prg_return_false: } { \prg_return_true: } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}[rEXP]{\@@_double_hashes:n}
+% \begin{macro}[rEXP]{
+%     \@@_double_hashes:w,
+%     \@@_double_hashes_output:N,
+%     \@@_double_hashes_output_aux:N,
+%     \@@_double_hashes_stop:w,
+%     \@@_double_hashes_group:n,
+%     \@@_double_hashes_space:w,
+%   }
+%   \cs{@@_double_hashes:n} 遍历记号表 |#1|，复制任何 catcode~6 的记号，并展开与 \cs{c_@@_hashes_tl} \cs{ifx} 相等的记号，其余记号都用 \cs{exp_not:N} 保持 \cs{notexpanded}。
+%   不幸的是，显式 catcode~1 和 catcode~2 字符记号对会被规范化成 |{|$_1$ 和 |}|$_1$，因为可展开地检测字符码不可行
+%   （\emph{也许} 可以用类似 \url{https://tex.stackexchange.com/a/527538} 的办法，但工作量太大而收益几乎为零）。
+%
+%
+%
+%
+%
+%
+%
+%   \cs{@@_double_hashes:w} 是尾递归循环宏，测试记号表头部是三种类型中的哪一种。
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_double_hashes:n #1
+  { \@@_double_hashes:w #1 \q_@@_recursion_tail \q_@@_recursion_stop }
+\cs_new:Npn \@@_double_hashes:w #1 \q_@@_recursion_stop
+  {
+    \tl_if_head_is_N_type:nTF {#1}
+      { \@@_double_hashes_output:N }
+      {
+        \tl_if_head_is_group:nTF {#1}
+          { \@@_double_hashes_group:n }
+          { \@@_double_hashes_space:w }
+      }
+    #1 \q_@@_recursion_stop
+  }
+%    \end{macrocode}
+%
+%   \cs{@@_double_hashes_output:N} 检查记号表末尾，然后检查该记号是否为 \cs{c_@@_hashes_tl}，若是就保留它。
+%
+%
+%   \changes{v1.0g}{2023/04/06}
+%           {为 \cs{c__hook_hashes_tl} 添加情形（hook-args）}
+%    \begin{macrocode}
+\cs_new:Npn \@@_double_hashes_output:N #1
+  {
+    \if_meaning:w \q_@@_recursion_tail #1
+      \@@_double_hashes_stop:w
+    \fi:
+    \if:w ?
+      \if_meaning:w \c_@@_hash_tl #1 ! \fi:
+      \if_meaning:w \c_@@_hashes_tl #1 ! \fi:
+          ?
+    \else:
+%    \end{macrocode}
+%   （这个 \cs{use_i:nnnn} 使用 \cs{fi:} 并消费 \cs{use:n}、整个 \cs{if_catcode:w} 块以及 \cs{exp_not:N}，只留下作为 \cs{c_@@_hashes_tl} 的 |#1|。）
+%
+%
+%    \begin{macrocode}
+      \use_i:nnnn
+    \fi:
+    \use:n
+      {
+%    \end{macrocode}
+% \changes{v1.0m}{2025-11-10}{支持 \cs{alignmark}}
+%   若 |#1| 不是 \cs{c_@@_hashes_tl}，则检查其 catcode 是否为~6，若是，把它在 \cs{exp_not:n} 中加倍保留，并消费后面的 |\exp_not:N #1|。
+%
+%
+%    \begin{macrocode}
+        \@@_double_hashes_output_aux:N #1
+        \use_none:n
+          { \exp_not:n { #1 #1 } }
+      }
+%    \end{macrocode}
+%   若前两个测试都返回 |false|，则保持该记号不展开并恢复循环。
+%
+%    \begin{macrocode}
+    \exp_not:N #1
+    \@@_double_hashes:w
+  }
+%    \end{macrocode}
+% \changes{v1.0m}{2025-11-10}{支持 \cs{alignmark}}
+%   Lua\TeX{} 有一个等价于 |#| 的原语，在专门的路径中被替换。该代码对其他引擎不需要，所以我们用一个辅助来避免性能损失。
+%
+%
+%    \begin{macrocode}
+\cs_new:Npn \@@_double_hashes_output_aux:N #1
+  {
+    \if_catcode:w ## \exp_not:N #1
+      \exp_after:wN \use_ii:nnnn
+    \fi:
+  }
+\sys_if_engine_luatex:T
+  {
+    \cs_gset:Npn \@@_double_hashes_output_aux:N #1
+      {
+        \if_catcode:w ## \exp_not:N #1
+          \exp_after:wN \use_ii:nnnn
+        \else:
+          \if_meaning:w \tex_alignmark:D \tex_alignmark:D #1
+            \exp_after:wN \exp_after:wN \exp_after:wN \use_ii:nnnn
+          \fi:
+        \fi:
+      }    
+  }
+\cs_new:Npn \@@_double_hashes_stop:w #1 \q_@@_recursion_stop { \fi: }
+%    \end{macrocode}
+%
+%   处理空格和成组记号很简单：
+%    \begin{macrocode}
+\cs_new:Npn \@@_double_hashes_group:n #1
+  { { \@@_double_hashes:n {#1} } \@@_double_hashes:w }
+\exp_last_unbraced:NNo
+\cs_new:Npn \@@_double_hashes_space:w \c_space_tl
+  { ~ \@@_double_hashes:w }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+% \subsubsection{通过重新记号化打补丁}
+%
+% 此刻我们已穷尽了通过「展开-重定义」给命令打补丁的可能，因此必须诉诸通过重新记号化命令来打补丁。
+% 通过重新记号化打补丁，是取得命令的 \tn{meaning}、对生成的字符串做必要处理，再用 \tn{scantokens} 重新记号化它。
+%
+%
+%
+%
+%
+% 通过重新记号化打补丁绝对是更冒险的事，因为它依赖于 \tn{meaning} 打印出的记号与原始定义中的记号完全相同。
+% 也就是说，catcode 体制必须完全（大致）相同，而除了反复试错外没有办法判断。
+%
+% 也就是说，catcode 体制必须完全（大致）相同，而除了反复试错外没有办法判断。
+%
+%
+% \begin{macro}{\@@_retokenize_patch:Nnn}
+%   这是控制整个过程的宏。我们先试一个最后、相当平凡的情形：不带参数的命令，即记号表。
+%   这种情形可以用「展开-重定义」例程打补丁，但它必须是最后测试的情形，因为大多数（全部？）健壮命令都以一个不带参数的顶层宏开头，所以先测试它会短路 \tn{robust@command@act}，顶层宏就会被错误打补丁。
+%   那种情形下，我们只需检查 \cs{cs_parameter_spec:N} 是否为空，并调用 \cs{@@_patch_expand_redefine:NNnn}。
+%
+%
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_retokenize_patch:Nnn #1 #2 #3
+  {
+    \str_if_eq:eeTF { \__kernel_cs_parameter_spec:N #1 } { }
+      { \@@_patch_expand_redefine:NNnn \c_false_bool #1 {#2} {#3} }
+      {
+        \@@_patch_debug:e { ..~command~can~only~be~patched~by~rescanning }
+%    \end{macrocode}
+%
+%   否则我们开始真正的重新记号化打补丁工作。代码用不同的 catcode 设置调用 \cs{@@_try_patch_with_catcodes:Nnnnw}：
+%
+%
+%   \begin{itemize}
+%     \item 当前 catcode 设置；
+%     \item 切换 |@| 的 catcode；
+%     \item 打开或关闭 \pkg{expl3} 语法；
+%     \item 以上两者同时。
+%   \end{itemize}
+%
+%   若打补丁成功，\cs{@@_try_patch_with_catcodes:Nnnnw} 的副作用是给宏 |#1|（它可能是名字为 |#2| 的命令的内部宏）打了补丁。
+%
+%
+%   \changes{v1.0l}{2025/10/12}{打补丁时重置空格的 catcode}
+%   \begin{macrocode}
+        \tl_set:Ne \l_@@_tmpa_tl
+          {
+            \int_compare:nNnTF { \char_value_catcode:n {`\@ } } = { 12 }
+              { \exp_not:N \makeatletter } { \exp_not:N \makeatother }
+          }
+        \tl_set:Ne \l_@@_tmpb_tl
+          {
+            \bool_if:NTF \l__kernel_expl_bool
+              { \ExplSyntaxOff }
+              { \ExplSyntaxOn \char_set_catcode_space:n { 32 }}
+          }
+        \use:e
+          {
+            \exp_not:N \@@_try_patch_with_catcodes:Nnnnw
+                \exp_not:n { #1 {#2} {#3} }
+              { \prg_do_nothing: }
+              { \exp_not:V \l_@@_tmpa_tl } % @
+              { \exp_not:V \l_@@_tmpb_tl } % _:
+              {
+                \exp_not:V \l_@@_tmpa_tl   % @
+                \exp_not:V \l_@@_tmpb_tl   % _:
+              }
+          }
+              \q_recursion_tail \q_recursion_stop
+%    \end{macrocode}
+%
+%   若没有任何 catcode 设置成功，就放弃并抛错。那种情况下命令不会被以任何方式更改。
+%
+%    \begin{macrocode}
+          {
+            \msg_error:nnee { hooks } { cant-patch }
+              { \c_backslash_str #2 } { retok }
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+% \begin{macro}{\@@_try_patch_with_catcodes:Nnnnw}
+%   此函数是 \cs{@@_cmd_if_scanable:NnTF} 和 \cs{@@_patch_retokenize:Nnnn} 的简单包装（前者返回 \meta{true} 时），外加一些调试消息。
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2023/06/01}{\@@_try_patch_with_catcodes:Nnnnw}
+%<latexrelease>                 {cmd~hooks~with~args}
+\cs_new_protected:Npn \@@_try_patch_with_catcodes:Nnnnw #1 #2 #3 #4
+  {
+    \quark_if_recursion_tail_stop_do:nn {#4} { \use:n }
+    \@@_patch_debug:e { ++~trying~to~patch~by~retokenization }
+    \@@_cmd_if_scanable:NnTF {#1} {#4}
+      {
+        \@@_patch_debug:e { ++~macro~can~be~retokenized~cleanly }
+        \@@_patch_debug:e { ==~retokenizing~macro~now }
+        \@@_patch_retokenize:Nnnn #1 { cmd / #2 / #3 } {#3} {#4}
+        \use_i_delimit_by_q_recursion_stop:nw \use_none:n
+      }
+      {
+        \@@_patch_debug:e { --~macro~cannot~be~retokenized~cleanly }
+        \@@_try_patch_with_catcodes:Nnnnw #1 {#2} {#3}
+      }
+  }
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2021/06/01}{\@@_try_patch_with_catcodes:Nnnnw}
+%<latexrelease>                 {cmd~hooks~with~args}
+%<latexrelease>\cs_gset_protected:Npn \@@_try_patch_with_catcodes:Nnnnw #1 #2 #3 #4
+%<latexrelease>  {
+%<latexrelease>    \quark_if_recursion_tail_stop_do:nn {#4} { \use:n }
+%<latexrelease>    \@@_patch_debug:e { ++~trying~to~patch~by~retokenization }
+%<latexrelease>    \@@_cmd_if_scanable:NnTF {#1} {#4}
+%<latexrelease>      {
+%<latexrelease>        \@@_patch_debug:e { ++~macro~can~be~retokenized~cleanly }
+%<latexrelease>        \@@_patch_debug:e { ==~retokenizing~macro~now }
+%<latexrelease>        \@@_patch_retokenize:Nnnn #1 {#2} {#3} {#4}
+%<latexrelease>        \use_i_delimit_by_q_recursion_stop:nw \use_none:n
+%<latexrelease>      }
+%<latexrelease>      {
+%<latexrelease>        \@@_patch_debug:e { --~macro~cannot~be~retokenized~cleanly }
+%<latexrelease>        \@@_try_patch_with_catcodes:Nnnnw #1 {#2} {#3}
+%<latexrelease>      }
+%<latexrelease>  }
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%
+% \begin{macro}[int]{\kerneltmpDoNotUse}
+%   这是为了在给命令打补丁时（合理可能地）安全而需要的一个古怪东西。
+%   整段
+%   \begin{quote}
+%     \meta{prefixes} \tn{def} \meta{cs} \meta{parameter text}
+%       |{|\meta{replacement text}|}|
+%   \end{quote}
+%   都会经过 \tn{scantokens}。\meta{参数文本} 和 \meta{替换文本} 是我们试图重新记号化的，所以那里没什么可担心的。
+%   不过其他项应当「直接能用」，所以需要小心不要用过花哨的 catcode 设置。
+%   因此我们不能为 \meta{cs} 使用 \pkg{expl3} 命名的宏，也不能用 \pkg{expl3} 版的 \tn{def} 或 \meta{前缀}。
+%   这就是为什么最终进入 \tn{scantokens} 的定义会使用那个名字古怪（但愿清楚）的 \cs{kerneltmpDoNotUse}：
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_eq:NN \kerneltmpDoNotUse !
+%    \end{macrocode}
+%   \phoinline{也许可以避免这一点：把 \meta{参数文本} 和 \meta{替换文本} 分别经过 \tn{scantokens}，最后再把一切拼起来。}
+%
+%
+% \end{macro}
+%
+%
+%
+% \begin{macro}{\@@_patch_required_catcodes:}
+%   下面是重新记号化命令时 \emph{强制} 要求的 catcode 设置。
+%   它们是执行定义所需的最小设置：识别控制序列（必须用 |\|$_0$ 转义）、用 |{|$_1$ 和 |}|$_2$ 界定定义、用 |#|$_6$ 标记参数。
+%   其他一切都可改，但这些不能。
+%
+%
+%
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_patch_required_catcodes:
+  {
+    \char_set_catcode_escape:N \\
+    \char_set_catcode_group_begin:N \{
+    \char_set_catcode_group_end:N \}
+    \char_set_catcode_parameter:N \#
+    % \int_set:Nn \tex_endlinechar:D { -1 }
+    % \int_set:Nn \tex_newlinechar:D { -1 }
+  }
+%    \end{macrocode}
+%   \phoinline{\pkg{etoolbox} 在打补丁时设置 \tn{endlinechar} 和 \tn{newlinechar}，但就我测试而言它们差别不大，所以暂时略去。也许 \tn{newlinechar}|=-1| 能避免在定义后加一个空格记号。}
+%
+%
+%
+%
+%   \phoinline{若打补丁按 \meta{参数文本} 和 \meta{替换文本} 分开，则只有 \# 需要留在那个列表中。}
+%
+%
+%   \phoinline{实际上既然我们打的是 \texttt{\cs{UseHook}\{cmd/foo/before\}}，那里所有记号都需要正确的 catcode，所以这个列表现在包含所有小写字母、U 和 H、斜杠，以及命令名中的那些字符\ldots 唉\ldots}
+%
+%
+%
+%
+% \end{macro}
+%
+%
+%
+%
+% \begin{macro}[TF]{\@@_cmd_if_scanable:Nn}
+%   这里我们快速测试待打补丁的命令，在特定 catcode 设置下重新记号化后是否真的不改变含义。
+%   测试很直接：
+%
+%   \begin{enumerate}
+%     \item 对命令应用 \tn{meaning}；
+%     \item 切分 \meta{前缀}、\meta{参数文本} 和 \meta{替换文本}，并把它们排列为
+%
+%       \begin{quote}
+%         \meta{prefixes}\tn{def}\cs{kerneltmpDoNotUse}%^^A
+%           \meta{parameter text}|{|\meta{replacement text}|}|
+%       \end{quote}
+%     \item 用给定 catcode 设置重新扫描它，并执行定义；然后最后
+%
+%     \item 把 \cs{kerneltmpDoNotUse} 与原命令比较。
+%   \end{enumerate}
+%   若两者 \tn{ifx} 相等，命令就可以安全打补丁。
+%    \begin{macrocode}
+\prg_new_protected_conditional:Npnn \@@_cmd_if_scanable:Nn #1 #2 { TF }
+  {
+    \cs_set_eq:NN \kerneltmpDoNotUse \scan_stop:
+    \cs_set_eq:NN \@@_tmp:w \scan_stop:
+    \use:e
+      {
+        \cs_set:Npn \@@_tmp:w
+            ##1 \tl_to_str:n { macro: } ##2 -> ##3 \s_@@_mark
+          { ##1 \def \kerneltmpDoNotUse ##2   {##3} }
+        \tl_set:Ne \exp_not:N \l_@@_tmpa_tl
+          { \exp_not:N \@@_tmp:w \token_to_meaning:N #1 \s_@@_mark }
+      }
+    \tl_rescan:nV { #2 \@@_patch_required_catcodes: } \l_@@_tmpa_tl
+    \token_if_eq_meaning:NNTF #1 \kerneltmpDoNotUse
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\@@_guess_arg_count:NN}
+% \begin{macro}{\@@_guess_arg_count:wN}
+% \begin{macro}{\@@_guess_arg_count:nw}
+%   查看宏的参数文本，通过看 \verb|#| 后的数字并检查它们是否连续来数参数。
+%   此宏假定所有参数都用井号标记而非其他字符，并且不存在 \enquote{诡计参数}。
+%
+%
+%
+% \changes{v1.0h}{2023/05/21}
+%         {新增宏（cmd-args）}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2023/06/01}{\@@_guess_arg_count:NN}
+%<latexrelease>                 {cmd~hooks~with~args}
+\cs_new_protected:Npn \@@_guess_arg_count:NN #1
+  {
+    \exp_after:wN \@@_guess_arg_count:wN
+      \token_to_meaning:N #1 \s_@@_mark
+  }
+\exp_last_unbraced:NNNNo
+\cs_new_protected:Npe \@@_guess_arg_count:wN
+    #1 { \tl_to_str:n { macro: } } #2 \s_@@_mark #3
+  {
+    \int_set:Nn #3
+      {
+        \exp_not:N \@@_guess_arg_count:nw { 0 } #2
+          \c_hash_str 0 \s_@@_mark
+      }
+  }
+\use:e
+  { \cs_new:Npn \exp_not:N \@@_guess_arg_count:nw #1 #2 \c_hash_str #3 }
+  {
+    \int_compare:nNnTF { #1 + 1 } = {#3}
+      { \@@_guess_arg_count:nw {#3} }
+      { #1 \@@_use_none_delimit_by_s_mark:w }
+  }
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2021/06/01}{\@@_guess_arg_count:NN}
+%<latexrelease>                 {cmd~hooks~with~args}
+%<latexrelease>\cs_undefine:N \@@_guess_arg_count:NN
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}{\@@_patch_retokenize:Nnnn}
+%   然后，若 \cs{@@_cmd_if_scanable:NnTF} 返回真，我们就可以继续给命令打补丁。
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2023/06/01}{\@@_patch_retokenize:Nnnn}
+%<latexrelease>                 {cmd~hooks~with~args}
+\cs_new_protected:Npn \@@_patch_retokenize:Nnnn #1 #2 #3 #4
+  {
+%    \end{macrocode}
+%   这里在通过重新记号化打补丁时，我们只能猜测宏的参数个数。
+%
+% \changes{v1.0h}{2023/05/21}
+%         {更改以允许 cmd 钩子支持参数（cmd-args）}
+%    \begin{macrocode}
+    \@@_guess_arg_count:NN #1 \l_@@_patch_num_args_int
+%    \end{macrocode}
+%
+%   然后我们重定义钩子使其带正确个数的参数。
+%   禁用钩子、取消 \verb|参数| 记号表的定义，然后调用 \cs{@@_make_usable:nn}，就足以把钩子重定义到我们想要的程度。
+%   此过程中存储在钩子中的代码及其元数据不会丢失。
+%
+%
+%    \begin{macrocode}
+    \@@_disable:n {#2}
+    \cs_undefine:c { c_@@_#2_parameter_tl }
+    \@@_make_usable:nn {#2} { \l_@@_patch_num_args_int }
+    \tl_set:Ne \l_@@_tmpa_tl
+      { \exp_args:Ne \tl_to_str:n { \@@_braced_parameter:n {#2} } }
+    \use:e
+      {
+        \str_replace_all:Nnn \exp_not:N \l_@@_tmpa_tl
+          { ## } { \c_hash_str }
+      }
+%    \end{macrocode}
+%   然后，把一些东西设为 \tn{relax}，以避免下面大量 \tn{noexpand}。
+%
+%    \begin{macrocode}
+    \cs_set_eq:NN \kerneltmpDoNotUse \scan_stop:
+    \cs_set_eq:NN \@@_tmp:w \scan_stop:
+    \use:e
+      {
+%    \end{macrocode}
+%   现在我们定义 \cs{@@_tmp:w}，使它把宏（|#1|）的 \tn{meaning} 切成三部分：
+%
+%   \begin{enumerate}
+%     \def\makelabel#1{\texttt{\#\#\#\##1}}
+%     \item \meta{前缀}
+%     \item \meta{参数文本}
+%     \item \meta{替换文本}
+%   \end{enumerate}
+%   并组织成一个完整定义，然后把 |before| 或 |after| 钩子放在 \meta{替换文本} 周围：
+%
+%
+%    \begin{macrocode}
+        \cs_set:Npn \@@_tmp:w
+            ##1 \tl_to_str:n { macro: } ##2 -> ##3 \s_@@_mark
+          {
+            ##1 \def \kerneltmpDoNotUse ##2
+              {
+                \str_if_eq:nnT {#3} { before }
+                  {
+                    \token_to_str:N \UseHookWithArguments {#2}
+                      { \int_use:N \l_@@_patch_num_args_int }
+                      \l_@@_tmpa_tl
+                  }
+                ##3
+                \str_if_eq:nnT {#3} { after }
+                  {
+                    \token_to_str:N \UseHookWithArguments {#2}
+                      { \int_use:N \l_@@_patch_num_args_int }
+                      \l_@@_tmpa_tl
+                  }
+              }
+          }
+%    \end{macrocode}
+%   现在我们只需取得待打补丁命令的 \tn{meaning}，把它送过上面那台绞肉机。
+%
+%    \begin{macrocode}
+        \tl_set:Ne \exp_not:N \l_@@_tmpa_tl
+          { \exp_not:N \@@_tmp:w \token_to_meaning:N #1 \s_@@_mark }
+      }
+%    \end{macrocode}
+%   现在用给定的 catcode 设置重新扫描（被 \cs{@@_patch_required_catcodes:} 覆盖），并隐式地（通过使用重新扫描的记号表）执行上面的定义。
+%
+%
+%    \begin{macrocode}
+    \tl_rescan:nV { #4 \@@_patch_required_catcodes: } \l_@@_tmpa_tl
+%    \end{macrocode}
+%   最后收尾，把新定义的命令复制到旧名字，打补丁就终于完成：
+%
+%
+% \changes{v1.0e}{2021/09/28}
+%                {使给命令打补丁成为全局操作 (gh/674)}
+%    \begin{macrocode}
+    \cs_gset_eq:NN #1 \kerneltmpDoNotUse
+%    \end{macrocode}
+%   最后，更新钩子代码。
+%    \begin{macrocode}
+    \@@_update_hook_code:n {#2}
+  }
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2021/06/01}{\@@_patch_retokenize:Nnnn}
+%<latexrelease>                 {cmd~hooks~with~args}
+%<latexrelease>\cs_gset_protected:Npn \@@_patch_retokenize:Nnnn #1 #2 #3 #4
+%<latexrelease>  {
+%<latexrelease>    \cs_set_eq:NN \kerneltmpDoNotUse \scan_stop:
+%<latexrelease>    \cs_set_eq:NN \@@_tmp:w \scan_stop:
+%<latexrelease>    \use:x
+%<latexrelease>      {
+%<latexrelease>        \cs_set:Npn \@@_tmp:w
+%<latexrelease>            ####1 \tl_to_str:n { macro: } ####2 -> ####3 \s_@@_mark
+%<latexrelease>          {
+%<latexrelease>            ####1 \def \kerneltmpDoNotUse ####2
+%<latexrelease>              {
+%<latexrelease>                \str_if_eq:nnT {#3} { before }
+%<latexrelease>                  { \token_to_str:N \UseHook { cmd / #2 / #3 } }
+%<latexrelease>                ####3
+%<latexrelease>                \str_if_eq:nnT {#3} { after }
+%<latexrelease>                  { \token_to_str:N \UseHook { cmd / #2 / #3 } }
+%<latexrelease>              }
+%<latexrelease>          }
+%<latexrelease>        \tl_set:Nx \exp_not:N \l_@@_tmpa_tl
+%<latexrelease>          { \exp_not:N \@@_tmp:w \token_to_meaning:N #1 \s_@@_mark }
+%<latexrelease>      }
+%<latexrelease>    \tl_rescan:nV { #4 \@@_patch_required_catcodes: } \l_@@_tmpa_tl
+%<latexrelease>    \cs_gset_eq:NN #1 \kerneltmpDoNotUse
+%<latexrelease>  }
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{消息}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2023/06/01}{wrong-cmd-hook}%
+%<latexrelease>                 {Standardize~generic~hook~names}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2021/06/01}{wrong-cmd-hook}%
+%<latexrelease>                 {Standardize~generic~hook~names}
+%<latexrelease>\msg_new:nnnn { hooks } { wrong-cmd-hook }
+%<latexrelease>  {
+%<latexrelease>    Generic~hook~`cmd/#1/#2'~is~invalid.
+%<latexrelease>%    The~hook~should~be~`cmd/#1/before'~or~`cmd/#1/after'.
+%<latexrelease>  }
+%<latexrelease>  {
+%<latexrelease>    You~tried~to~add~a~generic~hook~to~command~\iow_char:N \\#1,~but~`#2'~
+%<latexrelease>    is~an~invalid~component.~Only~`before'~or~`after'~are~allowed.
+%<latexrelease>  }
+%<latexrelease>\EndIncludeInRelease
+\msg_new:nnnn { hooks } { cant-patch }
+  {
+    Generic~hooks~cannot~be~added~to~'#1'.
+  }
+  {
+    You~tried~to~add~a~hook~to~'#1',~but~LaTeX~was~unable~to~
+    patch~the~command~because~it~\@@_unpatchable_cases:n {#2}.
+  }
+\cs_new:Npn \@@_unpatchable_cases:n #1
+  {
+    \str_case:nn {#1}
+      {
+        { undef } { doesn't~exist }
+        { macro } { is~not~a~macro }
+        { expl3 } { is~a~private~expl3~macro }
+        { retok } { can't~be~retokenized~cleanly }
+      }
+  }
+%    \end{macrocode}
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}{ltcmdhooks}%
+%<latexrelease>                 {The~hook~management~system~for~commands}
+%<latexrelease>
+%    \end{macrocode}
+%    命令 \cs{@@_cmd_begindocument_code:} 在一个内部钩子中使用，所以我们需要确保它在回滚后有一个无害的定义，因为回滚不会把它从内核钩子中移除。
+%
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\cs_set_eq:NN \@@_cmd_begindocument_code: \prg_do_nothing:
+%<latexrelease>
+%<latexrelease>\EndModuleRelease
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+% \Finale
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\endinput
+
+^^A  Needed for emacs
+^^A
+^^A  Local Variables: 
+^^A  mode: latex
+^^A  coding: utf-8-unix
+^^A  End: 

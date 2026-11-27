@@ -1,0 +1,915 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%%% From File: lterror.dtx
+%<*driver>
+% \fi
+\ProvidesFile{lterror.dtx}
+             [2024/09/12 v1.2u LaTeX Kernel (errors)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{lterror.dtx}
+\title{\filename}
+\date{\filedate}
+ \author{%
+  Johannes Braams\and
+  David Carlisle\and
+  Alan Jeffrey\and
+  Leslie Lamport\and
+  Frank Mittelbach\and
+  Chris Rowley\and
+  Rainer Sch\"opf}
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \changes{v1.1a}{1994/05/16}{(ASAJ) 从 ltinit.dtx 拆分而来。}
+% \changes{v1.1a}{1994/05/16}{(ASAJ) 全新的错误接口。}
+% \changes{v1.1b}{1994/05/17}{(ASAJ) 把错误相关内容从 ltdefns.dtx 移来。}
+%
+% \changes{v1.1c}{1994/05/20}{(ASAJ) 新增 \cs{@latex@info@no@line}。}
+% \changes{v1.1c}{1994/05/20}{(ASAJ) 补上遗漏的句点。}
+% \changes{v1.1c}{1994/05/20}{(ASAJ) 修复 \cs{@inmatherr} 的一个缺陷。}
+%
+% \changes{v1.1d}{1994/05/21}{(ASAJ) 把错误命令设为健壮。}
+% \changes{v1.1e}{1994/05/22}{(ASAJ) 在错误消息中用 begingroup 替换 bgroup，以阻止额外的 mathord 混入数学模式。}
+%
+% \changes{v1.2a}{1994/05/22}{(ASAJ) 用 \cs{GenericError}、\cs{GenericWarning} 和 \cs{GenericInfo} 替换 \cs{@generic@message} 和 \cs{@generic@error}。}
+%
+%
+% \changes{v1.2a}{1994/05/22}{(ASAJ) 把 \cs{GenericError}、\cs{GenericWarning} 和 \cs{GenericInfo} 设为健壮。}
+%
+% \changes{v1.2a}{1994/05/22}{(ASAJ) 用 \cs{MessageBreak} 和 \cs{space} 替换 \cmd\\ 和波浪号。}
+%
+% \changes{v1.2a}{1994/05/22}{(ASAJ) 在某些消息中用 \cs{protect} 替换 \cs{string}。}
+%
+% \changes{v1.2f}{1994/05/24}{(DPC) 折行处理长行}
+% \changes{v1.2h}{1994/11/17}
+%         {\cs{@tempa} 改为 \cs{reserved@a}}
+% \changes{v1.2i}{1995/09/01}
+%         {添加自动加载支持}
+% \changes{v1.2j}{1995/10/09}
+%         {修改自动加载支持}
+% \changes{v1.2o}{2015/02/21}
+%         {移除自动加载支持}
+% \changes{v1.2p}{2016/10/15}
+%         {Require e\TeX{}}
+%
+% \section{错误处理与跟踪}
+%
+% 本节定义 \LaTeX\ 的错误命令。
+%
+% \MaybeStop{}
+%
+%
+%    \begin{macrocode}
+%<*2ekernel>
+%    \end{macrocode}
+%
+% 这段 `2ekernel' 代码确保：如果使用的是已把错误消息包含在内的 `full' 格式，
+% 则 |\usepackage{autoerr}| 基本上被忽略。
+%
+%
+% 如今我们不再支持自动加载方式，但仍保留这部分代码，
+%   以防旧文档仍在使用它。
+%    \begin{macrocode}
+\expandafter\let\csname ver@autoerr.sty\endcsname\fmtversion
+%    \end{macrocode}
+%
+%
+% \subsection{General commands}
+%
+% \begin{macro}{\MessageBreak}
+%    此命令在一条消息内换行，其后跟一条以 |\@msg@continuation| 开头的续行。
+%    通常它被定义为 |\relax|，但在消息内部，它被 let 为 |\@message@break|。
+%
+%
+%    \begin{macrocode}
+\let\MessageBreak\relax
+%    \end{macrocode}
+% \end{macro}
+%
+% \changes{v1.2g}{1994/11/04}{为 \cs{Generic*} 命令添加 \cs{set@display@protect}。ASAJ。}
+%
+%
+% \begin{macro}{\GenericInfo}
+%    它接受两个参数：一个续行和一条消息，并把结果发送到日志文件。
+%
+%    \begin{macrocode}
+\DeclareRobustCommand{\GenericInfo}[2]{%
+   \begingroup
+      \def\MessageBreak{^^J#1}%
+      \set@display@protect
+      \immediate\write\m@ne{#2\on@line.}%
+   \endgroup
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\GenericWarning}
+%    它接受两个参数：一个续行和一条消息，并把结果发送到日志文件。
+%    并把结果发送到屏幕。
+%    \begin{macrocode}
+\DeclareRobustCommand{\GenericWarning}[2]{%
+   \begingroup
+      \def\MessageBreak{^^J#1}%
+      \set@display@protect
+      \immediate\write\@unused{^^J#2\on@line.^^J}%
+   \endgroup
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\GenericError}
+% 此宏接受四个参数：一个续行、一条错误消息、进一步信息的出处以及帮助信息。
+% 它显示错误消息，并设置错误帮助（在提示符下键入 |h| 的结果），
+% 还做了一个蹩脚的处理，把最后一行上下文（默认是唯一的上下文行）变成三个点。
+% 这部分本可以做得更高效。
+%
+%
+% \changes{v1.2d}{1994/05/22}
+%     {(DPC) 使用长命令名的新版本。}
+% \changes{v1.2d}{1994/05/22}
+%     {(DPC) 为旧版 TeX 添加替代版本}
+%    \begin{macrocode}
+\bgroup
+\lccode`\@=`\ %
+\lccode`\~=`\ %
+\lccode`\}=`\ %
+\lccode`\{=`\ %
+\lccode`\T=`\T%
+\lccode`\H=`\H%
+\catcode`\ =11\relax%
+\lowercase{%
+\egroup%
+%    \end{macrocode}
+%
+% 不幸的是，早于 3.141 的 \TeX\ 版本有一个缺陷：
+% |^^J| 在 |\message| 和 |\errmessage| 命令中不会强制换行。
+% 因此对于这些旧版 \TeX，我们用 |\typeout| 产生消息，
+% 然后使用一个空的 |\errmessage| 命令。这会在终端上额外产生一行形如
+%
+%\begin{verbatim}
+%! .
+%\end{verbatim}
+% 的内容，但如果你不喜欢，随时可以升级你的 \TeX！
+% 要让你的格式使用此版本，必须把宏 |\@TeXversion| 定义为底层 \TeX\ 的版本号，
+% 例如 3.14。参见 \texttt{ltdircheck.dtx} 中的注释。
+%
+%
+%    \begin{macrocode}
+\dimen@\ifx\@TeXversion\@undefined4\else\@TeXversion\fi\p@%
+\ifdim\dimen@>3.14\p@%
+%    \end{macrocode}
+%
+% 首先是「标准情形」。
+%    \begin{macrocode}
+\DeclareRobustCommand{\GenericError}[4]{%
+\begingroup%
+\immediate\write\@unused{}%
+\def\MessageBreak{^^J}%
+\set@display@protect%
+\edef%
+%    %<-------------------do not delete this space!------------------->%
+\@err@                                                                 %
+{{#4}}%
+\errhelp
+%    %<-------------------do not delete this space!------------------->%
+\@err@                                                                 %
+\let
+%    %<-------------------do not delete this space!------------------->%
+\@err@                                                                 %
+\@empty
+\def\MessageBreak{^^J#1}%
+\def~{\errmessage{%
+#2.^^J^^J%
+#3^^J%
+Type  H <return>  for immediate help%
+%    %<-------------------do not delete this space!------------------->%
+\@err@                                                                 %
+}}%
+~%
+\endgroup}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\else%
+%    \end{macrocode}
+%
+% 其次是供旧版 \TeX 使用的版本。
+%    \begin{macrocode}
+\DeclareRobustCommand{\GenericError}[4]{%
+\begingroup%
+\immediate\write\@unused{}%
+\def\MessageBreak{^^J}%
+\set@display@protect%
+\edef%
+%    %<-------------------do not delete this space!------------------->%
+\@err@                                                                 %
+{{#4}}%
+\errhelp
+%    %<-------------------do not delete this space!------------------->%
+\@err@                                                                 %
+\let
+%    %<-------------------do not delete this space!------------------->%
+\@err@                                                                 %
+\errmessage
+\def\MessageBreak{^^J#1}%
+\def~{\typeout{! %
+#2.^^J^^J%
+#3^^J%
+Type  H <return>  for immediate help.}%
+%    %<-------------------do not delete this space!------------------->%
+\@err@                                                                 %
+{}}%
+~%
+\endgroup}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\fi}%
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\PackageError}
+% \begin{macro}{\PackageWarning}
+% \begin{macro}{\PackageWarningNoLine}
+% \begin{macro}{\PackageInfo}
+% \begin{macro}{\ClassError}
+% \begin{macro}{\ClassWarning}
+% \begin{macro}{\ClassWarningNoLine}
+% \begin{macro}{\ClassInfo}
+% 这些命令供宏包和文档类作者使用，用于向（文档）作者提供信息。
+% 语法如下：
+%    \begin{quote}
+%       |\PackageError{|\meta{package}|}{|^^A
+%          \meta{error}|}{|\meta{help}|}| \\
+%       |\PackageWarning{|\meta{package}|}{|\meta{warning}|}| \\
+%       |\PackageWarningNoLine{|\meta{package}|}{|\meta{warning}|}| \\
+%       |\PackageInfo{|\meta{package}|}{|\meta{info}|}|
+%    \end{quote}
+%    文档类命令与此类似。|Error| 类命令打印 \meta{error} 消息并给出交互式提示符；
+%    若作者键入 |h|，则显示 \meta{help} 信息。
+%
+%    |Warning| 类命令产生警告但不给出交互式提示符。
+%    |WarningNoLine| 类命令作用相同，但不打印输入行号。
+%    |Info| 类命令把消息写入 |log| 文件。
+%
+%    在消息内部，可用命令 |\MessageBreak| 换行，
+%    用 |\protect| 保护命令名，用 |\space| 表示空格，例如：
+%
+%
+% \begin{verbatim}
+%    \newcommand{\foo}{FOO}
+%    \PackageWarning{ethel}{%
+%       Your hovercraft is full of eels,\MessageBreak
+%       and \protect\foo\space is \foo}
+% \end{verbatim}
+%    产生：
+% \begin{verbatim}
+%    Package ethel warning: Your hovercraft is full of eels,
+%    (ethel)                and \foo is FOO on input line 54.
+% \end{verbatim}
+%
+%    \begin{macrocode}
+\gdef\PackageError#1#2#3{%
+   \GenericError{%
+      (#1)\@spaces\@spaces\@spaces\@spaces
+   }{%
+      Package #1 Error: #2%
+   }{%
+      See the #1 package documentation for explanation.%
+   }{#3}%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\PackageWarning#1#2{%
+   \GenericWarning{%
+      (#1)\@spaces\@spaces\@spaces\@spaces
+   }{%
+      Package #1 Warning: #2%
+   }%
+}
+\def\PackageWarningNoLine#1#2{%
+   \PackageWarning{#1}{#2\@gobble}%
+}
+\def\PackageInfo#1#2{%
+   \GenericInfo{%
+      (#1) \@spaces\@spaces\@spaces
+   }{%
+      Package #1 Info: #2%
+   }%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\gdef\ClassError#1#2#3{%
+   \GenericError{%
+      (#1) \space\@spaces\@spaces\@spaces
+   }{%
+      Class #1 Error: #2%
+   }{%
+      See the #1 class documentation for explanation.%
+   }{#3}%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\ClassWarning#1#2{%
+   \GenericWarning{%
+      (#1) \space\@spaces\@spaces\@spaces
+   }{%
+      Class #1 Warning: #2%
+   }%
+}
+\def\ClassWarningNoLine#1#2{%
+   \ClassWarning{#1}{#2\@gobble}%
+}
+\def\ClassInfo#1#2{%
+   \GenericInfo{%
+      (#1) \space\space\@spaces\@spaces
+   }{%
+      Class #1 Info: #2%
+   }%
+}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%  \begin{macro}{\ClassNote,\ClassNoteNoLine,
+%                \PackageNote,\PackageNoteNoLine}
+%    
+% \changes{v1.2s}{2021/07/11}{提供 \cs{ClassNote} 和 \cs{PackageNote}}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2021/11/15}%
+%<latexrelease>                 {\ClassNote}{Notes for classes/packages}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\ClassNote#1#2{%
+   \GenericWarning{%
+      (#1) \space\space\@spaces\@spaces
+   }{%
+      Class #1 Info: #2%
+   }%
+}
+\def\ClassNoteNoLine#1#2{\ClassNote{#1}{#2\@gobble}}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\PackageNote#1#2{%
+   \GenericWarning{%
+      (#1) \@spaces\@spaces\@spaces
+   }{%
+      Package #1 Info: #2%
+   }%
+}
+\def\PackageNoteNoLine#1#2{\PackageNote{#1}{#2\@gobble}}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% 我们不做回滚，因为如果此代码被宏包使用，
+% 它们多半没有实现回滚代码，那么即使本来能正常工作，也会立刻出错。
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\ClassNote}{Notes for classes/packages}%
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+% \begin{macro}{\@latex@error}
+% \begin{macro}{\@latex@warning}
+% \begin{macro}{\@latex@warning@no@line}
+% \begin{macro}{\@latex@info}
+% \begin{macro}{\@latex@info@no@line}
+% \changes{v1.2e}{1994/05/24}{新增宏}
+%    错误及其他信息命令，供 \LaTeX{} 内核使用。
+%    \begin{macrocode}
+\gdef\@latex@error#1#2{%
+   \GenericError{%
+      \space\space\space\@spaces\@spaces\@spaces
+   }{%
+      LaTeX Error: #1%
+   }{%
+      See the LaTeX manual or LaTeX Companion for explanation.%
+   }{#2}%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@latex@warning#1{%
+   \GenericWarning{%
+      \space\space\space\@spaces\@spaces\@spaces
+   }{%
+      LaTeX Warning: #1%
+   }%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@latex@warning@no@line#1{%
+   \@latex@warning{#1\@gobble}}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@latex@info#1{%
+   \GenericInfo{%
+      \@spaces\@spaces\@spaces
+   }{%
+      LaTeX Info: #1%
+   }%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@latex@info@no@line#1{%
+  \@latex@info{#1\@gobble}}
+%    \end{macrocode}
+%
+%    |\@font@warning| 和 |\@font@info| 在后面定义，因为它们必须由 \texttt{tracefnt} 宏包重定义。
+%
+%\begin{verbatim}
+%\def\@font@warning#1{%
+%   \GenericWarning{%
+%      {(font)\@spaces\@spaces}%
+%      {Font Warning: #1}%
+% }
+%\def\@font@info#1{%
+%   \GenericInfo{%
+%      (font)\space\@spaces
+%   }{%
+%      Font Info: #1%
+%   }%
+% }
+%\end{verbatim}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@latex@note}
+% \begin{macro}{\@latex@note@no@line}
+%    这些是「info」消息，不仅显示在记录文件中，也显示在终端上。
+%
+% \changes{v1.2r}{2021/06/09}{新增宏}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2021/11/15}%
+%<latexrelease>                 {\@latex@note}{Display notes}%
+\def\@latex@note#1{%
+   \GenericWarning{%
+      \@spaces\@spaces\@spaces
+   }{%
+      LaTeX Info: #1%
+   }%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@latex@note@no@line#1{%
+   \@latex@note{#1\@gobble}}
+%    \end{macrocode}
+%
+% 我们不把它们设为未定义，而是让它们指向 \cs{@latex@info}，
+% 因为它们正是用来替代后者的。这样我们就能在别处修改 \cs{@latex@info}，
+% 而无需再回滚相应的段落。
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@latex@note}{Display notes}%
+%<latexrelease>
+%<latexrelease>\let\@latex@note\@latex@info
+%<latexrelease>\let\@latex@note@no@line\@latex@info@no@line
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}{\c@errorcontextlines}
+% \changes{LaTeX2e}{1993/11/22}{新增宏}
+% 把 |\errorcontextlines| 作为一个 \LaTeX\ 计数器，以便可以用 |\setcounter| 来操作它（一旦它被定义 :-)）。
+%
+%    \begin{macrocode}
+\let\c@errorcontextlines\errorcontextlines
+\c@errorcontextlines=-1
+%    \end{macrocode}
+% \end{macro}
+%
+% \changes{v1.0d}{1994/03/28}
+%     {移除对 \cs{inputlineno} 是否未定义的测试。}
+% \begin{macro}{\on@line}
+%    消息 ` on input line~$n$'。
+%    \begin{macrocode}
+\def\on@line{ on input line \the\inputlineno}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@warning}
+%  \begin{macro}{\@@warning}
+%  \begin{macro}{\@latexerr}
+%     较早的 \LaTeX{} 消息命令。目前它们被 |\let| 为新的消息命令。
+%     等只有过时的宏包和文档类才包含它们时，以后可能会再更改。
+%
+% \changes{v1.0b}{1993/12/03}{把 \cs{c@errorcontextlines} 设为 -1}
+% \changes{v1.0e}{1993/04/09}{提及 The Companion}
+% \changes{v1.0f}{1993/04/11}{移除对 errorcontextlines 的设置}
+% \changes{v1.0k}{1994/05/01}{(CAR) 添加草稿 \cs{@latexinfo}。}
+% \changes{v1.0n}{1994/05/10}{(ASAJ) 给 \cs{@latexerr} 添加额外空行。}
+%
+% \changes{v1.0o}{1994/05/11}
+%     {(ASAJ) 从 \cs{@latexerr} 移除一个额外空行。}
+%    \begin{macrocode}
+\let\@warning\@latex@warning
+\let\@@warning\@latex@warning@no@line
+\global\let\@latexerr\@latex@error
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}{\@spaces}
+%    四个空格。
+%    \begin{macrocode}
+\def\@spaces{\space\space\space\space}
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{特定错误}
+%
+% \begin{macro}{\@eha}
+% \begin{macro}{\@ehb}
+% \begin{macro}{\@ehc}
+% \begin{macro}{\@ehd}
+%    较常见的错误帮助消息。
+%    \begin{macrocode}
+\gdef\@eha{%
+  Your command was ignored.\MessageBreak
+  Type \space I <command> <return> \space to replace it %
+  with another command,\MessageBreak
+  or \space <return> \space to continue without it.}
+\gdef\@ehb{%
+  You've lost some text. \space \@ehc}
+\gdef\@ehc{%
+  Try typing \space <return> %
+  \space to proceed.\MessageBreak
+  If that doesn't work, type \space X <return> \space to quit.}
+\gdef\@ehd{%
+  You're in trouble here.  \space\@ehc}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}{\@notdefinable}
+%    这是在 |\@ifdefinable| 中产生的错误消息，源于调用
+%    |\newcommand|、|\newlength| 或 |\newtheorem| 之一时，
+%    指定了一个已定义的命令名、或以 |\end...| 开头的命令名。
+%
+% \changes{v1.2n}{1998/05/28}{添加关于 `end...' 的消息 pr/1555}
+%    \begin{macrocode}
+\gdef\@notdefinable{%
+ \@latex@error{%
+   Command \@backslashchar\reserved@a\space
+   already defined.\MessageBreak
+   Or name \@backslashchar\@qend... illegal,
+   see p.192 of the manual}\@eha}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@nolnerr}
+% 当 |\newline| 和 |\\| 在垂直模式下被调用时产生。
+%    \begin{macrocode}
+\gdef\@nolnerr{%
+  \@latex@error{There's no line here to end}\@eha}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@nocounterr}
+% \changes{v1.0h}{1994/04/17}{错误消息改用新名，保留旧的（不带参数的）错误消息。}
+%
+% 当 |\setcounter|、|\addtocounter| 或 |\newcounter| 作用于未定义的计数器 \meta{cnt} 时产生。
+%
+%
+% \begin{macro}{\@nocnterr}
+% 过时的错误消息，在 \LaTeX2.09 中由 |\setcounter|、|\addtocounter| 或 |\newcounter| 作用于未定义计数器时产生。
+%
+%
+% 在 \LaTeXe\ 中请勿使用——它可能会消失！
+% 请改用 |\@nocounterr|\marg{cnt}。
+%    \begin{macrocode}
+\gdef\@nocounterr#1{%
+  \@latex@error{No counter '#1' defined}\@eha}
+\gdef\@nocnterr{\@nocounterr?}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@ctrerr}
+% 当试图打印用字母编号、且大于 26 的计数器的值时调用。
+%
+%    \begin{macrocode}
+\gdef\@ctrerr{%
+  \@latex@error{Counter too large}\@ehb}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@nodocument}
+% 如果在导言中排版段落，则产生此错误。
+% \changes{v1.2m}{1996/11/04}{总是在内核中定义 \cs{@nodocument}，以便可由 \cs{document} 清除。}
+%
+%    \begin{macrocode}
+\gdef\@nodocument{%
+  \@latex@error{Missing \protect\begin{document}}\@ehd}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@badend}
+% 由与其 |\begin| 不匹配的 |\end| 调用。
+% RmS 1992/08/24：在 |\@badend| 中添加代码，以显示不匹配的 |\begin| 的位置。
+%
+% FMi 1993/01/14：补上遗漏的空格。
+%
+%    环境名必须逐字匹配，即 \cs{@currenvir} 中存储的内容（经过一次展开后）必须与传给 \cs{end} 的内容（未经展开）一致。
+%    若不一致则报错。这并非最佳方案，但至少能避免出现过去可能发生的
+%    \verb=\begin{foo} ended by \end{foo}= 这种情况。
+%
+%
+%
+% \changes{v1.2t}{2021/08/20}{改进 \cs{@badend} 错误消息 (gh/587)}
+%    \begin{macrocode}
+\gdef\@badend#1{%
+  \@latex@error{\protect\begin
+     {\detokenize\expandafter{\@currenvir}}\@currenvline
+     \space ended by \protect\end{\detokenize{#1}}}\@eha}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@badmath}
+% 当 |\[|、|\]|、|\(| 或 |\)| 被用于错误的模式时调用。
+%    \begin{macrocode}
+\gdef\@badmath{%
+  \@latex@error{Bad math environment delimiter}\@eha}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@toodeep}
+% 当 list 环境嵌套超过六层、或 enumerate/itemize 嵌套超过四层时调用。
+%
+%    \begin{macrocode}
+\gdef\@toodeep{%
+  \@latex@error{Too deeply nested}\@ehd}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@badpoptabs}
+% 当 |\poptabs| 出现次数不足时由 |\endtabbing| 调用，或在 |\poptabs| 出现过多时由其自身调用。
+%
+%    \begin{macrocode}
+\gdef\@badpoptabs{%
+  \@latex@error{\protect\pushtabs\space and \protect\poptabs
+      \space don't match}\@ehd}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@badtab}
+% 当跳到未定义的制表位时，由 |\>|、|\+|、|\-| 或 |\<| 调用。
+%    \begin{macrocode}
+\gdef\@badtab{%
+ \@latex@error{Undefined tab position}\@ehd}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@preamerr}
+%    这个错误比较特殊：它出现在我们通常必须对展开做 |\protect| 的地方。
+%    然而，为避免错误消息本身被保护（那会使消息只被打印到日志而不发到终端），
+%    我们需要在局部把 |\protect| 重置为 |\relax|。
+%
+%
+%    \begin{macrocode}
+\gdef\@preamerr#1{%
+  \begingroup
+    \let\protect\relax
+    \@latex@error{\ifcase #1 Illegal character\or
+     Missing @-exp\or Missing p-arg\fi\space
+     in array arg}\@ehd
+  \endgroup}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@badlinearg}
+% 当 |\line| 和 |\vector| 命令遇到不良的斜率参数时出现。
+%
+%    \begin{macrocode}
+\gdef\@badlinearg{%
+  \@latex@error{%
+       Bad \protect\line\space or \protect\vector
+       \space argument}\@ehb}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@LRmoderr}
+% 某命令在受限水平模式（即 \LaTeX{} 术语中的 LR 模式）中不允许使用。
+% \changes{v1.2u}{2024/09/11}{新增错误消息}
+%    \begin{macrocode}
+\gdef\@LRmoderr{%
+  \@latex@error{Not allowed in LR mode}\@ehb}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@parmoderr}
+% 当在内部垂直模式中遇到浮动体环境或 |\marginpar| 时出现。
+%
+%    \begin{macrocode}
+\gdef\@parmoderr{%
+  \@latex@error{Not in outer par mode}\@ehb}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@fltovf}
+% 当浮动体环境或 |\marginpar| 没有更多空闲盒子来存储浮动体时出现。
+%
+%    \begin{macrocode}
+\gdef\@fltovf{%
+  \@latex@error{Too many unprocessed floats}\@ehb}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@latexbug}
+% 在输出例程中出现。这是个坏消息。
+%    \begin{macrocode}
+\gdef\@latexbug{%
+  \@latex@error{This may be a LaTeX bug}{Call for help}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@badcrerr}
+%    这个错误已被移除，并由 |\@nolnerr| 取代。
+% \changes{v1.0m}{1994/05/04}{移除错误消息}
+%    \begin{macrocode}
+%\def\@badcrerr {\@latex@error{Bad use of \protect\\}\@ehc}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@noitemerr}
+% 在不在垂直模式时调用了 |\addvspace| 或 |\addpenalty|。
+% 很可能是由于缺少一个 |\item| 所致。
+%    \begin{macrocode}
+\gdef\@noitemerr{%
+  \@latex@error{Something's wrong--perhaps a missing %
+      \protect\item}\@ehc}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@notprerr}
+% 一个只能在导言中使用的命令，却出现在 |\begin{document}| 之后。
+%
+%    \begin{macrocode}
+\gdef\@notprerr{%
+  \@latex@error{Can be used only in preamble}\@eha}
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\@inmatherr}
+% \changes{v1.0j}{1994/04/28}{新增宏}
+% \changes{v1.1c}{1994/04/28}{用 \cs{protect} 替换 \cs{noexpand}。}
+%    由在数学环境中不能正常工作的命令（如 |\item|）发出。
+%    这里并不做真正的错误恢复，例如此后用户可能还会遇到额外错误。
+%
+%    \begin{macrocode}
+\gdef\@inmatherr#1{%
+   \relax
+   \ifmmode
+    \@latex@error{Command \protect#1 invalid in math mode}\@ehc
+   \fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\@invalidchar}
+% \changes{LaTeX2.09}{1993/09/19}
+%     {(RmS) 针对无效输入字符的错误消息。}
+% \changes{v1.0d}{1994/03/28}
+%     {(DPC) 注释掉（改用 catcode 15）}
+%    这是供无效字符使用的错误。它被注释掉了，因为我们决定改用 catcode 15。
+%
+%    \begin{macrocode}
+%\def\@invalidchar{\@latex@error{Invalid character in input}\@ehc}
+%    \end{macrocode}
+% \end{macro}
+%
+% 除上述错误命令外，为节省空间，有些错误消息是直接编码的。
+% \LaTeX2.09 中已有的消息包括：
+%
+%
+% |Environment --- undefined|\\
+%  当环境未定义时由 |\begin| 发出。
+%
+% |Tab overflow|\\
+%  当超过最大制表位数时在 |\=| 中出现。
+%
+% |\< in mid line|\\
+% 当 |\<| 出现在行中间时出现。
+%
+% |Float(s) lost|\\
+% 在输出例程中出现，由内部垂直模式中的浮动体环境或 |\marginpar| 引起。
+%
+%
+%
+% \subsection{跟踪}
+%
+%    \texttt{trace} 宏包实现了命令 \cs{traceon} 和 \cs{traceoff}，
+%    它们的作用类似于 \cs{tracingall}，但会跳过某些产生大量、调试时并无意义的跟踪输出的代码块（例如装载字体）。
+%    跟踪时应隐藏的代码块，需要用宏 \cs{conditionally@traceoff} 和 \cs{contionally@traceon} 包围起来。
+%
+%
+%
+%
+%
+%    对于内核代码，\texttt{trace} 宏包随后会重定义若干宏，以加入这种跟踪支持。
+%
+%
+%    不过，为了让任何宏包都能响应 \cs{traceon}，
+%    我们在内核中也为这两个命令提供了哑定义，
+%    这样外部宏包就能使用它们，而无需区分是否已装载 \texttt{trace}。
+%
+%
+%
+
+%  \begin{macro}{\conditionally@traceon}
+% \changes{v1.2q}{2019/08/30}{新增宏}
+%  \begin{macro}{\conditionally@traceoff}
+% \changes{v1.2q}{2019/08/30}{新增宏}
+%    这些只是哑定义。详见 \texttt{trace} 宏包。
+%
+%    \begin{macrocode}
+\let\conditionally@traceon\@empty
+\let\conditionally@traceoff\@empty
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}
+%
+%\Finale
+\endinput

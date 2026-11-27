@@ -1,0 +1,621 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 2019-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%%% From File: ltexpl.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltexpl.dtx}
+             [2026-06-01 v1.3n LaTeX Kernel (expl3-dependent code)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltexpl.dtx}
+\title{\filename}
+\date{\filedate}
+\author{%
+  Joseph Wright}
+
+\providecommand\pkg[1]{\texttt{#1}}
+
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{ltexpl.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \changes{v1.2d}{2020/08/21}{删除未使用的命令}
+%
+% \section{依赖 \pkg{expl3} 的代码}
+%
+% \MaybeStop{}
+%
+% \changes{v0.0}{2019-10-02}{初始版本}
+%
+% \subsection{加载器}
+%
+% \changes{v1.0a}{2020/03/02}
+%         {若 expl3 已在格式中，则不再加载（gh/295）}
+% \changes{v1.1}{2020/03/05}
+%         {若 \cs{NewDocumentCommand} 未被 expl3.ltx
+%         定义，则加载 xparse.ltx}
+% \changes{v1.2c}{2020/06/04}
+%         {定义若干 \LaTeXe{} 基础宏的本地版本，以支持
+%          宏包加载}
+%
+% \begin{macro}{\@kernel@after@enddocument,
+%               \@kernel@before@enddocument@afterlastpage,
+%               \@kernel@after@enddocument@afterlastpage}
+%   这三个内核钩子由 shipout 代码使用。它们被提前（即在此处）定义，
+%   因为 \pkg{lthooks} 代码会向其中添加内容。
+%   
+% \changes{v1.2h}{2020/12/18}
+%         {提前定义内核 \cs{enddocument} 钩子}
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>  {kernel@enddocument hooks}{Define several kernel hooks}
+%    \end{macrocode}
+%    我们仅在这些内核钩子尚未存在时才初始化它们。否则在回滚时它们会被设为
+%    \cs{@empty}，这将是错误的，因为已添加到其中的代码在回滚情形下
+%    可能仍需执行。相反，向其中写入内容的代码需要自行处理回滚。
+%    将来我们很可能不得不改变这一做法，但目前这样应该可行。
+%    （只需测试一个钩子是否存在即可，因为它们都是同时添加的。）
+%    
+%    
+%    
+%    
+% \changes{v1.3c}{2021/04/20}{回滚时不清空内核钩子}
+%    \begin{macrocode}
+\ifx\@kernel@after@enddocument\@undefined
+  \let \@kernel@after@enddocument                \@empty
+  \let \@kernel@after@enddocument@afterlastpage  \@empty
+%    \end{macrocode}
+%
+%  \begin{macro}{\@kernel@before@begindocument,\@kernel@after@begindocument}
+%    出于类似原因，我们也定义了那些在 \cs{document} 中使用的钩子，
+%    因为早期模块同样会向其中添加内容。
+%    \begin{macrocode}
+  \let \@kernel@before@begindocument \@empty
+  \let \@kernel@after@begindocument  \@empty
+\fi
+%    \end{macrocode}
+%    这一个实际上是后来才加入的，因此需要单独检查，
+%    但除此之外我们不另做回滚。
+% \changes{v1.3j}{2025/03/05}{添加 \cs{@kernel@before@enddocument@afterlastpage}}
+%    \begin{macrocode}
+\ifx\@kernel@before@enddocument@afterlastpage\@undefined
+  \let \@kernel@before@enddocument@afterlastpage \@empty
+\fi
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>  {kernel@enddocument hooks}{Define several kernel hooks}
+%<latexrelease>\let\@kernel@after@enddocument\@undefined
+%<latexrelease>\let\@kernel@before@enddocument@afterlastpage\@undefined
+%<latexrelease>\let\@kernel@after@enddocument@afterlastpage\@undefined
+%<latexrelease>\let\@kernel@before@begindocument\@undefined
+%<latexrelease>\let\@kernel@after@begindocument\@undefined
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%
+%
+%
+% 首先定义一些空命令，以便在加载 \textsf{expl3} 时万一出错，
+% 我们不会看到奇怪的 \texttt{Undefined control
+% sequence} 错误。
+% \changes{v1.3a}{2021/01/24}{有条件地定义 \pkg{expl3} 钩子}
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>            {\@expl@sys@load@backend@@}{Roll forward support}%
+\def\reserved@a#1{\ifdefined#1\else\def#1{}\fi}
+\reserved@a\@expl@sys@load@backend@@
+\reserved@a\@expl@push@filename@@
+\reserved@a\@expl@push@filename@aux@@
+\reserved@a\@expl@pop@filename@@
+%<latexrelease>\EndIncludeInRelease
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+% \changes{v1.2d}{2020/07/08}
+%         {为 \textsf{expl3} 添加一个最后时刻的钩子}
+% \changes{v1.3n}{2026-06-01}{宏名改用美式拼写}
+% 为最后时刻的 \pkg{expl3} 内容创建一个钩子。
+%    \begin{macrocode}
+%<*2ekernel>
+\def\@expl@finalise@setup@@{}
+\def\@expl@finalize@setup@@{}
+%</2ekernel>
+%    \end{macrocode}
+%
+% 现在定义一些基础宏来支持加载 \textsf{expl3}。这些宏可以安全地在此定义，
+% 因为它们稍后会被内核重新定义，所以我们只定义满足自身需要的简单版本。
+% 
+%    \begin{macrocode}
+%<*2ekernel>
+\long\def\@gobble#1{}
+\long\def\@firstofone#1{#1}
+\long\def\@firstoftwo#1#2{#1}
+\long\def\@secondoftwo#1#2{#2}
+\long\def\IfFileExists#1{%
+  \openin\@inputcheck"#1" %
+  \ifeof\@inputcheck
+    \expandafter\@secondoftwo
+  \else
+    \closein\@inputcheck
+    \expandafter\@firstoftwo
+  \fi}
+\long\def\@ifnextchar#1#2#3{%
+  \let\reserved@d=#1%
+  \def\reserved@a{#2}%
+  \def\reserved@b{#3}%
+  \futurelet\@let@token\@ifnch}
+\def\@ifnch{%
+  \ifx\@let@token\reserved@d
+    \expandafter\reserved@a
+  \else
+    \expandafter\reserved@b
+  \fi}
+%</2ekernel>
+%    \end{macrocode}
+%
+%    如果我们在回滚时所用的格式已包含 expl3，就不会重新加载它，
+%    因为那样会造成混乱。此处可能需要一个更精细的版本！
+%    
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {expl3}{Pre-load expl3}%
+\expandafter\ifx\csname tex\string _let:D\endcsname\relax
+  \expandafter\@firstofone
+\else
+  \GenericInfo{}{Skipping: expl3 code already part of the format}%
+%<2ekernel>  \expandafter\endinput
+%<latexrelease>  \expandafter\@gobble
+\fi
+%    \end{macrocode}
+%
+%  检查所需的原语/引擎支持以及加载器是否存在。
+%  
+%    \begin{macrocode}
+  {%
+    \IfFileExists{expl3.ltx}
+      {%
+        \ifnum0%
+          \ifdefined\pdffilesize 1\fi
+          \ifdefined\filesize 1\fi
+          \ifdefined\luatexversion\ifnum\luatexversion>94 1\fi\fi
+          \ifdefined\kanjiskip 1\fi
+            >0 %
+          \expandafter\@firstofone
+        \else
+%    \end{macrocode}
+%
+% 在 \texttt{2ekernel} 模式下，错误是致命的，格式构建将中止。
+% 使用 \verb=\batchmode \read -1 to \tokenlist=，它会报错
+% 并显示
+%\begin{verbatim}
+%   ! Emergency stop. (cannot \read from terminal in nonstop modes)
+%\end{verbatim}
+% 从而中止本次 \TeX{} 运行。在 \texttt{latexrelease} 模式下，则抛出
+% 一个错误且不做其他事。无论哪种方式，错误信息都会显示最低的
+% \textsf{expl3} 引擎要求。
+%    \begin{macrocode}
+%<2ekernel>          \def~{ }\def\MessageBreak{^^J~~~~~~~~~~~~~~~}%
+%<2ekernel>          \errmessage{LaTeX Error:
+%<latexrelease>          \@latex@error{%
+            LaTeX requires the e-TeX primitives and additional\MessageBreak
+            functionality available in the engines:\MessageBreak
+              - pdfTeX v1.40\MessageBreak
+              - XeTeX v0.99992\MessageBreak
+              - LuaTeX v0.95\MessageBreak
+              - e-(u)pTeX mid-2012\MessageBreak
+            or later%
+%<latexrelease>          }\@ehd \expandafter\@gobble
+%<2ekernel>          }\batchmode \read -1 to \reserved@a
+        \fi
+      }
+      {%
+%<*2ekernel>
+        \errmessage{LaTeX requires expl3}%
+        \batchmode \read -1 to \reserved@a
+%</2ekernel>
+%    \end{macrocode}
+%    我们不支持跨 2019 年的向前回滚。若想到达 2020 或更晚版本，
+%    你需要从 2019 年开始。
+% \changes{v1.2g}{2020/11/24}{支持向前回滚（gh/434）}
+%    \begin{macrocode}
+%<*latexrelease>
+        \@latex@warning@no@line
+          {You need a format that already contains a recent\MessageBreak
+           expl3 as part of the kernel, e.g. at least a kernel\MessageBreak
+           from 2019 to roll forward to that date!\MessageBreak
+           --- I'm giving up!\MessageBreak\MessageBreak
+           Note that manually loading the expl3 package\MessageBreak
+           from your distribution is not enough}%
+        \batchmode \read -1 to \reserved@a
+%</latexrelease>
+      }%
+      {\input expl3.ltx }%
+  }
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%    \end{macrocode}
+% 为了在 \textsf{xparse} 已完全集成进内核的情形下支持向前回滚，
+% 我们无需重复上面的复杂测试，只需查找标记命令即可。
+% 
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/02/02}%
+%<latexrelease>                 {expl3}{Pre-load expl3}%
+%<latexrelease>\IfFileExists{expl3.ltx}
+%<latexrelease>  {%
+%<latexrelease>    \ifnum0%
+%<latexrelease>      \ifdefined\pdffilesize 1\fi
+%<latexrelease>      \ifdefined\filesize 1\fi
+%<latexrelease>      \ifdefined\luatexversion\ifnum\luatexversion>94 1\fi\fi
+%<latexrelease>      >0 %
+%<latexrelease>    \else
+%<latexrelease>      \message{Skipping expl3-dependent extensions}
+%<latexrelease>      \expandafter\@gobbletwo
+%<latexrelease>    \fi
+%<latexrelease>  }
+%<latexrelease>  {%
+%<latexrelease>    \message{Skipping expl3-dependent extensions}%
+%<latexrelease>    \@gobbletwo
+%<latexrelease>  }%
+%<latexrelease>\input{expl3.ltx}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+% \changes{v1.3m}{2026-03-13}{添加对 expl3 版本足够新的检查}
+% 我们需要确认 \pkg{expl3} 足够新，所有必需的函数都已存在。由于日期
+% 检查机制尚未就位，这里改用一个标记函数来完成。我们使用与前面相同的
+% 中止技巧。
+% 
+%    \begin{macrocode}
+\ifcsname\detokenize{tl_if_head_eq_charcode:eNTF}\endcsname
+\else
+  \def~{ }\def\MessageBreak{^^J~~~~~~~~~~~~~~~}%
+  \errmessage{LaTeX Error:
+    L3 Programming layer too old.\MessageBreak
+    You need to update your installation of 'l3kernel'.\MessageBreak
+    LaTeX will abort!}%
+  \batchmode \read -1 to \reserved@a
+\fi
+%    \end{macrocode}
+%
+% 现在在 |latexrelease| 模式下，重新定义少数命令，以避免``already
+% defined'' 错误。
+% \changes{v1.3f}{2022/02/28}
+%                {将 latexrelease 重定义从 ltcmd.dtx 移出}
+%    \begin{macrocode}
+%<latexrelease>\@ifundefined{ExplSyntaxOff}{}{\latexrelease@postltexpl}
+%    \end{macrocode}
+%
+% \changes{v1.3a}{2021/01/21}
+%                {将 \pkg{xparse} 回滚代码移至 \texttt{ltcmd.dtx}}
+%
+%    \subsection{使用 expl3 代码}
+%
+%    为便于在 \LaTeXe\ 中实现一些新特性，我们可能会（临时）使用一些
+%    基于 \pkg{expl3} 代码的编码方式。
+%    这类宏最终会消失，并且可能不经通知即被更改。它们仅供 \LaTeXe\
+%    内核内部使用，不供第三方宏包使用。这些宏的名称中总会带有
+%    \verb|@expl@| 前缀。
+%    
+%    
+%    
+%
+%    名称的其余部分与 \pkg{expl3} 中的名称对应，但所有下划线都替换为
+%    \texttt{@}，且 \texttt{:} 替换为 \texttt{@@}，例如：
+%    
+%\begin{verbatim}
+%  \cs_new_eq:NN \@expl@tl@trim@spaces@apply@@nN \tl_trim_spaces_apply:nN
+%\end{verbatim}
+%    当该 \pkg{expl3} 命令出现在其他按 \LaTeXe{} 惯例编码的地方时，
+%    即如此处理。
+%
+%
+%    在本文件中，LaTeX 的每个版本都会添加一个 \cs{IncludeInRelease}
+%    块，其中定义了为该版本复制的宏。当请求回滚时，整个块都会被替换。
+%    
+%
+%    每个被复制的宏都有一条 \cs{changes} 记录，说明它在何时、为何被复制，
+%    以便日后能容易地找到它。
+%
+%    这里使用 \cs{cs\string_gset\string_eq:NN} 而非 |new| 变体，
+%    因为若不同版本为不同目的使用同一名称，每个版本都可以复制该宏，
+%    而不必担心重复定义。
+%    
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}{\@expl@cs@to@str@@N}%
+%<latexrelease>        {expl3 macros added for the 2020-10-01 release}%
+%    \end{macrocode}
+%
+%    expl3 的启用必须放在版本守卫之内，否则在未加载 expl3 的旧内核中，
+%    向前回滚会失效。
+%    
+% \changes{v1.2g}{2020/11/24}{支持向前回滚（gh/434）}
+%    \begin{macrocode}
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+% \changes{v1.2e}{2020/08/19}
+%         {为 \cs{NewCommandCopy}（gh/239）添加
+%          \cs{@expl@cs@to@str@@N} 和 \cs{@expl@str@if@eq@@nnTF}}
+%    \begin{macrocode}
+\cs_gset_eq:NN \@expl@cs@to@str@@N \cs_to_str:N
+\cs_gset_eq:NN \@expl@str@if@eq@@nnTF \str_if_eq:nnTF
+%    \end{macrocode}
+%
+% \changes{v1.2e}{2020/08/19}
+%         {为 \cs{ShowCommand}（gh/373）添加
+%          \cs{@expl@cs@\meta{thing}@spec@@N}}
+% \changes{v1.3h}{2024/04/17}
+%         {将 \cs{@expl@cs@argument@spec@@N} 重命名为
+%          \cs{@expl@cs@parameter@spec@@N}（gh/1014）}
+% \changes{v1.3h}{2024/04/17}
+%         {更新 \pkg{expl3} 函数的名称}
+% \changes{v1.3h}{2024/04/17}
+%         {添加 \cs{cs_parameter_spec:N} 的内核级副本}
+%    \begin{macrocode}
+\cs_gset_eq:NN \@expl@cs@prefix@spec@@N \cs_prefix_spec:N
+\cs_if_exist:NTF \cs_parameter_spec:N
+  { \cs_gset_eq:NN \@expl@cs@parameter@spec@@N \cs_parameter_spec:N }
+  { \cs_gset_eq:NN \@expl@cs@parameter@spec@@N \cs_argument_spec:N }
+\cs_gset_eq:NN \__kernel_cs_parameter_spec:N \@expl@cs@parameter@spec@@N
+\cs_gset_eq:NN \@expl@cs@replacement@spec@@N \cs_replacement_spec:N
+%    \end{macrocode}
+%
+% \changes{v1.2f}{2020/09/06}
+%         {为 \cs{string@makeletter}（gh/386）添加
+%          \cs{@expl@str@map@function@@NN
+%          和 \cs{@expl@char@generate@@nn}}}
+%    \begin{macrocode}
+\cs_gset_eq:NN \@expl@str@map@function@@NN \str_map_function:NN
+\cs_gset_eq:NN \@expl@char@generate@@nn \char_generate:nn
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%    \end{macrocode}
+%
+%
+%    此处不能假定 expl3 可用。回滚时它是可用的，但若这段代码在向前回滚时
+%    执行，就必须是纯 2e 代码。
+%    
+% \changes{v1.2g}{2020/11/24}{支持向前回滚（gh/434）}
+%    \begin{macrocode}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}{\@expl@cs@to@str@@N}%
+%<latexrelease>        {expl3 macros added for the 2020-10-01 release}%
+%<latexrelease>\let \@expl@cs@to@str@@N \@undefined
+%<latexrelease>\let \@expl@str@if@eq@@nnTF \@undefined
+%<latexrelease>\let \@expl@cs@prefix@spec@@N \@undefined
+%<latexrelease>\let \@expl@cs@parameter@spec@@N \@undefined
+%<latexrelease>\let \@expl@cs@replacement@spec@@N \@undefined
+%<latexrelease>\let \@expl@str@map@function@@NN \@undefined
+%<latexrelease>\EndIncludeInRelease
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%
+%
+%
+%
+%
+% \section{供文档层使用的 \pkg{expl3} 函数命令名}
+%
+%    此处集中放置那些我们直接在文档层提供的 L3 编程层函数。本节稍后
+%    可能需要移动（待 \cs{NewDocumentCommand} 定义之后，以便我们在
+%    设置中使用它）。
+%    
+%
+%
+% \DescribeMacro\fpeval
+%    可展开命令 \cs{fpeval} 以一个浮点表达式作为参数，按照常规数学规则
+%    给出结果。由于该命令可展开，它可用于 \TeX{} 需要数字之处，例如在
+%    底层 \cs{edef} 操作内部给出纯数值结果。进一步说明参见
+%    \texttt{usrguide3}。
+%    
+%    
+%
+% \DescribeMacro\inteval
+% \DescribeMacro\dimeval
+% \DescribeMacro\skipeval
+%    可展开命令 \cs{inteval} 以一个整数表达式作为参数，按照常规数学规则
+%    给出结果。可识别的运算为 |+|、|-|、|*|、|/| 以及括号。除法采用
+%    \emph{舍入}，对半值舍离零点。由于该命令可展开，它可用于 \TeX{}
+%    需要数字之处，例如在底层 \cs{edef} 操作内部给出纯数值结果。
+%    进一步说明参见 \texttt{usrguide3}。\cs{dimeval} 和 \cs{skipeval}
+%    与之类似，但分别产生固定长度和橡皮长度的值。
+%    
+%    
+%    
+%    
+%
+%
+%
+% \begin{macro}{\fpeval,\inteval,\dimeval,\skipeval}
+%    这是浮点计算所用代码层函数的一个文档层封装。
+%    
+% \changes{v1.3d}{2021/11/30}{从 \texttt{xfp} 宏包移入（gh/711）}
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/06/01}%
+%<latexrelease>                 {\fpeval}{fp and int calculations}%
+\ExplSyntaxOn
+\cs_new_eq:NN \fpeval \fp_eval:n
+%    \end{macrocode}
+%     另外再几个，这次是对 e\TeX{} 原语的封装。
+%    \begin{macrocode}
+\cs_new_eq:NN \inteval \int_eval:n
+%    \end{macrocode}
+%    
+% \changes{v1.3d}{2021/12/07}{添加 \cs{dimeval} 和 \cs{skipeval}（gh/711）}
+%    \begin{macrocode}
+\cs_new_eq:NN \dimeval  \dim_eval:n
+\cs_new_eq:NN \skipeval \skip_eval:n
+\ExplSyntaxOff
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\fpeval}{fp and int calculations}%
+%<latexrelease>
+%<latexrelease>\let\fpeval\@undefined
+%<latexrelease>\let\inteval\@undefined
+%<latexrelease>\let\dimeval\@undefined
+%<latexrelease>\let\skipeval\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%
+% \DescribeMacro\UseName
+% \DescribeMacro\ExpandArgs
+%    当用 \cs{NewDocumentCommand}、\cs{NewCommandCopy} 或类似方式声明新命令时，
+%    有时需要``构造''该 csname。作为通用机制，L3 编程层为此提供了
+%    \cs{exp\_args:N...}，但当 \cs{ExplSyntaxOn} 未激活时没有相应机制。
+%    因此我们也以 CamelCase 名称提供其中少数几个命令。
+%    
+%    
+%
+%
+% \begin{macro}{\UseName,\ExpandArgs}
+%    这是一个文档层封装，用于把参数转换为 cs 名，以便与
+%    \cs{NewDocumentCommand} 及类似函数配合使用。
+%
+% \changes{v1.3d}{2021/12/28}{为 \cs{exp\_args:Nc} 等添加文档层名称（gh/735）}
+% \changes{v1.3e}{2022/01/06}{调整 \cs{exp\_args:Nc} 等的文档层名称（gh/735）}
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/06/01}%
+%<latexrelease>                 {\ExpandArgs}{Some pre-expansion commands}%
+\ExplSyntaxOn
+\cs_new_eq:NN \UseName \use:c
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\cs_new:Npn \ExpandArgs #1
+  {
+    \cs_if_exist_use:cF { exp_args:N #1 }
+      { \msg_expandable_error:nnn { kernel } { unknown-arg-expansion } {#1} }
+  }
+\msg_new:nnn { kernel } { unknown-arg-expansion }
+  { Unknown~arg~expansion~"#1" }
+\ExplSyntaxOff
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\ExpandArgs}{Some pre-expansion commands}%
+%<latexrelease>
+%<latexrelease>\let\UseName\@undefined
+%<latexrelease>\let\ExpandArgs\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+% \DescribeMacro\IfExplAtLeastTF
+% \DescribeMacro\IfExplAtLeastT
+% \DescribeMacro\IfExplAtLeastF
+%   这是一组相当简单的封装。\cs{IfExplAtLeastTF} 其实早在 2023 年就已
+%    引入，但由于我们假定这些命令始终存在（即便在回滚中），事情可以保持
+%    简单，我们只需修改回滚日期即可。
+%    
+%
+% \begin{macro}{\IfExplAtLeastTF}
+% \changes{v1.3g}{2023/10/13}{提供对 \pkg{expl3} 日期的测试（gh/1004）}
+% \changes{v1.3i}{2025/03/01}{同时提供
+%                             \cs{IfExplAtLeastTF} 的 T 和 F 变体（gh/1522）}
+% \changes{v1.3l}{2025/06/05}{提供 
+%              \cs{IfExplAtLeastTF} 的 T 和 F 变体，并给出正确实现（gh/1752）}
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2025/06/01}%
+%<latexrelease>                 {\IfExplAtLeastTF}{Test for expl3 date}%
+\def\IfExplAtLeastTF{\@ifl@t@r\ExplLoaderFileDate}
+\def\IfExplAtLeastT#1#2{\IfExplAtLeastTF{#1}{#2}\@firstofone\@gobble}
+\def\IfExplAtLeastF#1{\IfExplAtLeastTF{#1}{}}
+%    \end{macrocode}
+% \end{macro}
+% 我们确保这些命令始终可用。
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\IfExplAtLeastTF}{Test for expl3 date}%
+%<latexrelease>
+%<latexrelease>\def\IfExplAtLeastTF{\@ifl@t@r\ExplLoaderFileDate}
+%<latexrelease>\def\IfExplAtLeastT#1#2{\IfExplAtLeastTF{#1}{#2}\@firstofone\@gobble}
+%<latexrelease>\def\IfExplAtLeastF#1{\IfExplAtLeastTF{#1}{}}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+% \begin{macro}{\expandableinput}
+% \changes{v1.3k}{2025/03/40}{为 \cs{file_input_raw:n} 添加文档层名称（gh/514）}
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2025/06/01}%
+%<latexrelease>                 {\expandableinput}{Expandable input}%
+\ExplSyntaxOn
+\cs_new_eq:NN \expandableinput \file_input_raw:n
+\ExplSyntaxOff
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\expandableinput}{Expandable input}%
+%<latexrelease>
+%<latexrelease>\let\expandableinput\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+% \Finale

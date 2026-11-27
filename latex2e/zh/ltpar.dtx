@@ -1,0 +1,172 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%%% From File: ltpar.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltpar.dtx}
+             [2021/04/13 v1.1c LaTeX Kernel (paragraphs)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltpar.dtx}
+\title{\filename}
+\date{\filedate}
+ \author{%
+  Johannes Braams\and
+  David Carlisle\and
+  Alan Jeffrey\and
+  Leslie Lamport\and
+  Frank Mittelbach\and
+  Tobias Oetiker \thanks{Tobi did the documentation update}\and
+  Chris Rowley\and
+  Rainer Sch\"opf}
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+%
+% \changes{v1.1a}{1994/05/16}{(ASAJ) Split from ltinit.dtx.}
+% \changes{v1.1b}{1995/04/29}{(TO) Comments clean-up.}
+%
+% \section{段落}
+%
+% 内核的这一节声明了用于设置 |\par| 与 |\everypar| 的命令，
+% 每当需要较长期地改变它们的功能时使用。
+%
+% 本文件描述的是内核中沿用已久的接口，用于实现下面所述的各种情形。
+% 它们依然有效，但在下一个文件（\texttt{ltpara.dtx}）中得到扩充，
+% 为段落添加钩子（hook）。将来某一时刻我们会把这两个文件进一步整合。
+%
+%
+% 改变 |\par| 有两种情形：
+%
+% \begin{itemize}
+% \item 长期改变：新值一直生效，直到离开当前环境。以这种方式改变
+%     |\par| 的环境有：
+%     \begin{itemize}
+%         \item 所有列表环境（itemize、quote 等）
+%         \item 把 |\par| 变为空操作的环境：
+%              tabbing、array 与 tabular。
+%     \end{itemize}
+%  \item 临时改变：|\par| 在下次执行时恢复为先前的值。以下都属于这类用法。
+%      \begin{itemize}
+%        \item 当 |\end| 之前有 |\@endparenv| 时（由 |\endtrivlist| 调用）
+%        \item 防止分页、并在章节标题后取得正确间距的机制。
+%       \end{itemize}
+% \end{itemize}
+%
+%
+% \MaybeStop{}
+%
+% \subsection{实现}
+%
+%
+% \DescribeMacro{\@setpar}
+% 为使上述两种情形正确交互，长期改变通过 |\@setpar{|\meta{值}|}| 命令进行。
+% 其功能为：
+% \begin{quote}
+%    设置 |\par|。它把 |\par| 与 |\@par| 都 |\def| 为 \meta{值}。
+% \end{quote}
+%
+% \DescribeMacro{\@restorepar}
+% 短期改变通过常规的 |\def\par| 命令进行。
+% 短期改变之后，由 |\@restorepar| 命令恢复原始值。
+%
+% \DescribeMacro{\@@par}
+% |\@@par| 始终被定义为原始的 \TeX{} |\par|。
+%
+% \DescribeMacro{\everypar}
+% |\everypar| 只做短期改变。每当 |\everypar| 被设为非空时，
+% 它在执行时应自行恢复为空。
+%
+% 以下命令以这种方式改变 |\everypar|：
+% \begin{itemize}
+%    \item |\item|
+%    \item 当 |\end| 之前有 |\@endparenv| 时（由 |endtrivlist| 调用）
+%    \item |\minipage|
+% \end{itemize}
+%
+% 处理 |\par| 与 |\everypar| 时，请记住以下两点告诫：
+% \begin{enumerate}
+%  \item 对 |\par| 和 |\everypar| 做短期改变的命令，必须考虑到：
+%     新命令与负责恢复的命令可能在一个组（group）内部执行。
+%     特别地，每当一个新段落以左花括号开始时，|\everypar| 都在组内执行。
+%     负责恢复定义的 |\everypar| 命令应当只对当前组局部有效
+%     （以防该命令位于某个 minipage 内，而该 minipage 又处于
+%     |\everypar| 已被重定义之处）。因此，若把 |\everypar| 重定义为
+%     执行 |\everypar{}|，可能需要执行好几次 |\everypar|，恢复才真正“生效”。
+%     这通常不致造成问题；但为防止这些多余执行带来副作用，
+%     应使用一个全局开关，使新 |\everypar| 中任何有害动作不被执行两次。
+%   \item 改变 |\everypar| 的命令应记住：|\everypar| 可能需要把下列开关
+%      置为假：
+%      \begin{itemize}
+%        \item |@nobreak|
+%        \item |@minipage|
+%      \end{itemize}
+%      必要时应完成该设置。
+%  \end{enumerate}
+%    \begin{macrocode}
+%<*2ekernel>
+\message{par,}
+%    \end{macrocode}
+%
+%
+% \begin{macro}{\@setpar}
+% \begin{macro}{\@par}
+%    启动对 |\par| 的一次长期改变。
+%    \begin{macrocode}
+\def\@setpar#1{\def\par{#1}\def\@par{#1}}
+%    \end{macrocode}
+%
+%    |\@par| 的默认定义将保证：若 |\@restorepar| 把 |\par| 定义为执行
+%    |\@par|，则在一次迭代之后它会把自身重定义为原始原语 |\@@par|。
+%    \begin{macrocode}
+\def\@par{\let\par\@@par\par}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@restorepar}
+%    从对 |\par| 的短期改变中恢复。
+%    \begin{macrocode}
+\def\@restorepar{\def\par{\@par}}
+%</2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \Finale
+\endinput
+

@@ -1,0 +1,1745 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+% \iffalse
+%%% From File: ltplain.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltplain.dtx}
+             [2025/04/14 v2.3m LaTeX Kernel (Plain TeX)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltplain.dtx}
+\begin{document}
+\title{\filename\\(The file plain.tex, modified for \LaTeX)}
+\author{Donald~E.~Knuth\\
+ Modified by
+ Leslie Lamport, Frank Mittelbach,\\
+ Rainer Sch\"opf, David Carlisle}
+\date{\filedate}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \changes{v1.0a}{1994/03/08}
+%         {不再需要驱动文件。}
+% \changes{v1.0b}{1994/03/12}
+%         {文件名由 lplain 改来。一个时代的结束}
+% \changes{v1.0e}{1994/03/12}{用 \LaTeX{} 宏名替换剩余的 width、height、depth，以节省记号。}
+%
+% \changes{v1.1a}{1994/10/14}
+%         {把代码移到其他文件。}
+% \changes{v1.1b}{1994/11/10}
+%         {(CAR) 为 \cs{loop} 添加补丁。}
+% \changes{v1.1f}{1994/11/25}
+%         {(DPC) 注释掉大量过时代码}
+% \changes{v1.1g}{1994/12/01}
+%         {(DPC) 更多文档改动}
+% \changes{v1.1j}{1995/05/07}{使用 \cs{hb@xt@}}
+% \changes{v1.1j}{1995/05/21}{把部分代码移到其他文件}
+% \changes{v1.1n}{1995/07/02}{在多处移除多余的 `by' 和 `\quotechar='}
+%
+% \changes{v1.1o}{1995/09/14}{把 \cs{multispan} 移到 lttab.dtx}
+% \changes{v1.1r}{1995/10/10}{自动加载跟踪代码}
+% \changes{v1.1u}{1996/10/28}{(CAR) 更多文档改动}
+% \changes{v2.0e}{2015/02/21}{移除自动加载代码}
+% \changes{v2.2d}{2016/10/15}{要求 e\TeX{}}
+% \changes{v2.3b}{2016/11/06}{完全移除 \cs{outer}}
+%
+% \section{Plain \TeX}
+%
+% \LaTeX\ 几乎包含了 Knuth 原始「基本宏」的全部功能，即《\TeX{}Book》附录~B 中描述的 plain \TeX\ 格式。
+% 不过，有些用户命令用处不大，因此为节省内存，我们可能把它们从内核移到一个宏包中。
+% 以下是可能被移走的命令清单（可能并不完整）。
+%
+%
+%
+% \begin{verbatim}
+%    \magstep    \magstephalf
+%    \mathhexbox
+%    \vglue      \vgl@
+%    \hglue      \hgl@
+% \end{verbatim}
+%
+% 本文件如今已经很小，因为大部分内容已移到更合适的内核文件：
+% 或许有一天它会彻底消失。
+%
+% \LaTeX\ 的字体定义使用 NFSS2 完成，因此 PLAIN 的字体定义都不在 \LaTeX\ 中。
+%
+%
+% \LaTeX\ 有自己的 tabbing 环境，因此 PLAIN 的被禁用。
+%
+% \LaTeX{} 使用自己的输出例程，因此 plain 的大部分已被移除。
+%
+%
+% \MaybeStop{}
+%
+%
+%    \begin{macrocode}
+%<*2ekernel>
+\catcode`\{=1 % left brace is begin-group character
+\catcode`\}=2 % right brace is end-group character
+\catcode`\$=3 % dollar sign is math shift
+\catcode`\&=4 % ampersand is alignment tab
+\catcode`\#=6 % hash mark is macro parameter character
+\catcode`\^=7 % circumflex and uparrow are for superscripts
+\catcode`\_=8 % underline and downarrow are for subscripts
+\catcode`\^^I=10 % ascii tab is a blank space
+\chardef\active=13 \catcode`\~=\active % tilde is active
+\catcode`\^^L=\active \def^^L{\par}% ascii form-feed is \par
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\message{catcodes,}
+%    \end{macrocode}
+%
+% 我们必须在 message 行之前立即定义 |\catcodes|，因为 |\message| 会用到 |{| 和 |}| 字符。
+%
+% 当 INITEX（\TeX\ 初始化程序）启动时，
+% 它已定义以下 |\catcode| 值：\\
+% |\catcode`\^^@=9 % | ascii 空字符被忽略\\
+% |\catcode`\^^M=5 % | ascii 回车为行结束\\
+% |\catcode`\\=0 %   | 反斜杠是 TeX 转义字符\\
+% |\catcode`\%=14 %  | 百分号是注释字符\\
+% |\catcode`\ =10 %  | ascii 空格为空白\\
+% |\catcode`\^^?=15 %| ascii delete 为无效字符\\
+% |\catcode`\A=11 ... \catcode`\Z=11 %| 大写字母\\
+% |\catcode`\a=11 ... \catcode`\z=11 %| 小写字母\\
+% 其余皆为类型 12（其他）。
+%
+% \changes{v1.3k}{2024/11/02}{把制表符加入 \cs{dospecials}}
+% 以下是被特殊设置了 catcode 的字符清单：
+%    \begin{macrocode}
+\def\dospecials{\do\ \do\\\do\{\do\}\do\$\do\&%
+  \do\#\do\^\do\_\do\%\do\~\do\^^I}
+%    \end{macrocode}
+% （不计 ascii 空字符、换行、换页、回车、delete）
+% 清单中每个符号前都有 \do，如果你想对清单中每一项做处理，可自行定义它。
+%
+%
+% 我们临时让 |@| 像字母一样，以避免用户命名与 plain 格式的内部控制序列冲突。
+%
+%    \begin{macrocode}
+\catcode`@=11
+%    \end{macrocode}
+%
+% 为让 plain 宏在时间和空间上更高效，
+% 这里把若干常数值声明为控制序列。
+% 若改动它们，后果难料；
+% 因此它们是私有符号。
+% \begin{macro}{\@ne}
+% \begin{macro}{\tw@}
+% \begin{macro}{\thr@@}
+% \begin{macro}{\sixt@@n}
+% \begin{macro}{\@cclv}
+% 小常数用 |\chardef| 定义。
+%    \begin{macrocode}
+\chardef\@ne=1
+\chardef\tw@=2
+\chardef\thr@@=3
+\chardef\sixt@@n=16
+\chardef\@cclv=255
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@cclvi}
+% \begin{macro}{\@m}
+% \begin{macro}{\@M}
+% \begin{macro}{\@MM}
+% 大于 255 的常数用 |\mathchardef| 定义。
+%    \begin{macrocode}
+\mathchardef\@cclvi=256
+\mathchardef\@m=1000
+\mathchardef\@M=10000
+\mathchardef\@MM=20000
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% 寄存器的分配
+%
+% 以下是用于自动分配 |\count|、|\box|、|\dimen|、|\skip|、|\muskip|、|\toks| 寄存器，
+% 以及 |\read|、|\write| 流编号、|\fam| 码、|\language| 码和 |\insert| 编号的宏。
+%
+%
+%
+%    \begin{macrocode}
+\message{registers,}
+%    \end{macrocode}
+%
+% 当某个寄存器仅临时使用时，无需分配；
+% 可用分组，使分组结束后寄存器中原先的值恢复。
+% 这些宏的主要用途，是供那些由一个宏定义、而由其他宏（可能在不同嵌套层级）使用的寄存器。
+% 所有这类寄存器都应通过这些宏来定义；否则可能发生冲突，
+% 尤其是在同时使用两个或更多宏包时。
+%
+%
+%
+%
+% \begin{oldcomments}
+% 以下计数器被保留：
+%   0 到 9  页码编号
+%       10  count 分配
+%       11  dimen 分配
+%       12  skip 分配
+%       13  muskip 分配
+%       14  box 分配
+%       15  toks 分配
+%       16  read 文件分配
+%       17  write 文件分配
+%       18  数学族分配
+%       19  语言分配
+%       20  insert 分配
+%       21  最近分配的编号
+%       22  常数 -1
+% \end{oldcomments}
+%
+% 新计数器从 23、24 等开始分配。其他寄存器从 10 开始分配。
+% 这样就把 0 到 9 留给用户安全使用，只是 count 0 到 9 被视为
+% 页号和子页号（因为它们会在输出时显示）。
+% 在这种方案中，|\count| 10 总是保存已分配的编号最大的计数器编号，
+% |\count| 14 保存编号最大的盒子，等等。
+% insert 从 254、253 等开始编号，因为它们需要一个同号的 |\count|、|\dimen|、|\skip| 和 |\box|；
+% |\count| 20 保存已分配的编号最小的 insert。
+% 当然，|\box|255 预留给 |\output|；|\count|255、|\dimen|255 和 |\skip|255 可自由使用。
+%
+%
+%
+%
+% 建议宏设计者：对编号为\\
+% 1、3、5、7、9\\ 的寄存器总是使用 |\global| 赋值；
+% 而对编号为\\
+% 0、2、4、6、8、255\\ 的寄存器总是使用非 |\global| 赋值。
+% 这可避免否则可能发生的「保存栈堆积」。
+%
+%
+%    \begin{macrocode}
+\count10=22 % allocates \count registers 23, 24, ...
+\count11=9 % allocates \dimen registers 10, 11, ...
+\count12=9 % allocates \skip registers 10, 11, ...
+\count13=9 % allocates \muskip registers 10, 11, ...
+\count14=9 % allocates \box registers 10, 11, ...
+\count15=9 % allocates \toks registers 10, 11, ...
+\count16=-1 % allocates input streams 0, 1, ...
+\count17=-1 % allocates output streams 0, 1, ...
+\count18=3 % allocates math families 4, 5, ...
+\count19=0 % allocates \language codes 1, 2, ...
+\count20=255 % allocates insertions 254, 253, ...
+%    \end{macrocode}
+%
+% \begin{macro}{\insc@unt}
+% \begin{macro}{\allocationnumber}
+% insert 计数器及最近一次分配。
+%    \begin{macrocode}
+\countdef\insc@unt=20
+\countdef\allocationnumber=21
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\m@ne}
+% 常数 $-1$。
+%    \begin{macrocode}
+\countdef\m@ne=22 \m@ne=-1
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\wlog}
+% 写入日志文件（仅）
+%    \begin{macrocode}
+\def\wlog{\immediate\write\m@ne}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\count@}
+% \begin{macro}{\dimen@}
+% \begin{macro}{\dimen@i}
+% \begin{macro}{\dimen@ii}
+% \begin{macro}{\skip@}
+% \begin{macro}{\toks@}
+% 以下是无需分配的临时寄存器名的缩写。
+%
+%    \begin{macrocode}
+\countdef\count@=255
+\dimendef\dimen@=0
+\dimendef\dimen@i=1 % global only
+\dimendef\dimen@ii=2
+\skipdef\skip@=0
+\toksdef\toks@=0
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\newcount}
+% \begin{macro}{\newdimen}
+% \begin{macro}{\newskip}
+% \begin{macro}{\newmuskip}
+% \begin{macro}{\newbox}
+% \begin{macro}{\newtoks}
+% \begin{macro}{\newread}
+% \begin{macro}{\newwrite}
+% \begin{macro}{\newfam}
+% \begin{macro}{\newlanguage}
+% \changes{v1.0c}{1994/03/28}
+%         {Remove some \cs{outer} declarations.}
+% \changes{v1.1h}{1995/04/24}
+%         {Remove remaining \cs{outer} declarations.}
+% 现在我们定义 |\newcount|、|\newbox| 等，使你可以写
+% |\newcount\foo|，而 |\foo| 将被（用 |\countdef|）定义为下一个计数器。
+%
+%
+% 要知道 |\foo| 是哪个计数器，可查看 |\allocationnumber|。
+%
+%
+% 由于没有 |\boxdef| 命令，|\chardef| 被用来定义 |\newbox|、|\newinsert|、|\newfam| 等。
+%
+%
+% \LaTeX\ 改动：从 |\newcount| 和 |\newdimen| 移除 |\outer|（FMi）。
+%            这是为了日后能在 |\if...| 内部使用 |\newcount|。
+%            同时从 |\newskip|、|\newbox|、|\newwrite| 和 |\newfam| 移除（DPC），以省去日后重定义。
+%
+% \changes{v2.0a}{2014/12/30}{新的引擎相关分配方案 (latexrelease)}
+% \changes{v2.0f}{2015/03/02}{在 Unicode 引擎中允许 255 个数学族}
+% \changes{v2.0h}{2015/06/19}{首个区间使用 $-1$ 以获得连续分配}
+% \changes{v2.3m}{2025/04/14}{总是使用扩展分配}
+% 如今回滚分配例程会带来麻烦，因为内核自身会用掉整个标准池。
+% 因此我们假装一直都使用完整区间：这是向前回滚所需要的。
+%
+%    \begin{macrocode}
+\def\newcount {\e@alloc\count \countdef {\count10}\insc@unt\float@count}
+\def\newdimen {\e@alloc\dimen \dimendef {\count11}\insc@unt\float@count}
+\def\newskip  {\e@alloc\skip  \skipdef  {\count12}\insc@unt\float@count}
+\def\newmuskip
+           {\e@alloc\muskip\muskipdef{\count13}\m@ne\e@alloc@top}
+%    \end{macrocode}
+% 为兼容，在经典区间内使用 |\chardef|。
+%    \begin{macrocode}
+\def\newbox   {\e@alloc\box
+                  {\ifnum\allocationnumber<\@cclvi
+                     \expandafter\chardef
+                   \else
+                     \expandafter\e@alloc@chardef
+                   \fi}
+                                        {\count14}\insc@unt\float@count}
+\def\newtoks  {\e@alloc\toks \toksdef{\count15}\m@ne\e@alloc@top}
+\def\newread  {\e@alloc\read \chardef{\count16}\m@ne\sixt@@n}
+%    \end{macrocode}
+%
+% \changes{v2.2a}{2015/11/18}
+%         {在 luatex (0.85) 中扩展流分配}
+% \changes{v2.2b}{2015/11/19}
+%         {仅扩展 write 流的分配（见 luatex 邮件列表）}
+% \changes{v2.3c}{2017/04/10}
+%         {修正代码以在 luatex 中跳过 write18}
+% 由于 |\write18| 传统上用作 shell-escape，故跳过它。
+%    \begin{macrocode}
+\ifx\directlua\@undefined
+  \def\newwrite   {\e@alloc\write \chardef{\count17}\m@ne\sixt@@n}
+\else
+  \def\newwrite   {\e@alloc\write
+                   {\ifnum\allocationnumber=18
+                     \advance\count17\@ne
+                     \allocationnumber\count17 %
+                    \fi
+                    \global\chardef}%
+                   {\count17}%
+                   \m@ne
+                   {128}}
+\fi
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\new@mathgroup
+  {\e@alloc\mathgroup\chardef{\count18}\m@ne\e@mathgroup@top}
+\let\newfam\new@mathgroup
+%    \end{macrocode}
+%
+% \changes{v2.3a}{2016/10/16}{在 luatex 中允许语言号到 16383}
+%    \begin{macrocode}
+\ifx\directlua\@undefined
+  \def\newlanguage  {\e@alloc\language \chardef{\count19}\m@ne\@cclvi}
+\else
+  \def\newlanguage  {\e@alloc\language \chardef{\count19}\m@ne{16384}}
+\fi
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%\begin{macro}{\e@alloc@chardef}
+% \changes{v2.0a}{2014/12/30}{新增宏}
+% \changes{v2.3m}{2025/04/14}{总是使用扩展分配}
+%\begin{macro}{\e@alloc@top}
+% \changes{v2.0a}{2014/12/30}{新增宏}
+% \changes{v2.3m}{2025/04/14}{移除一个冗余的 \eTeX{} 测试}
+% 扩展寄存器的上限，它使得此编号（如 |\dimen32767|）始终不被这些宏分配。
+% 对比传统的 |\dimen255|。
+%
+%
+%    \begin{macrocode}
+\ifx\directlua\@undefined
+  \mathchardef\e@alloc@top=32767
+  \let\e@alloc@chardef\mathchardef
+\else
+%    \end{macrocode}
+% luatex 有 $2^{16}$ 个寄存器。
+%    \begin{macrocode}
+  \chardef\e@alloc@top=65535
+  \let\e@alloc@chardef\chardef
+\fi
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%\begin{macro}{\e@mathgroup@top}
+% \changes{v2.0f}{2015/03/02}{新增宏}
+% \changes{v2.3m}{2025/04/14}{总是使用扩展分配}
+% 扩展数学族（|\fam|）的上限：
+% 经典 \TeX\ 和 e-\TeX 中为 16，Unicode TeX 变体中为 256。
+%    \begin{macrocode}
+\ifx\Umathcode\@undefined
+%    \end{macrocode}
+% 经典和 e-tex 有 16 个 fam（0--15）。
+%    \begin{macrocode}
+  \chardef\e@mathgroup@top=16
+\else
+%    \end{macrocode}
+% xetex 和 luatex 有 256 个 fam（0--255）。
+%    \begin{macrocode}
+  \chardef\e@mathgroup@top=256
+\fi
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\e@alloc}
+% \changes{v2.0a}{2014/12/30}{新增宏}
+% |\alloc@| 的修改版，它
+% 接受 count 寄存器，而不仅是其编号的末位数字（假定为 |\count|$1x$）。
+%
+% 它还多一个参数，用于给出扩展区间的上限。
+%
+% |           #1  #2      #3     #4    #5         #6    |
+%
+% | \e@alloc type defcmd current top extended-top newname|
+%
+% 注意：如果只需单一分配区间（即不为 insert 保留到 255 的区间），
+% 则第一个上限参数 |#4| 应使用 $-1$。
+%
+%
+%    \begin{macrocode}
+%    \end{macrocode}
+%
+% \changes{v2.0h}{2015/06/19}{加花括号以防参数不是单个记号}
+% \changes{v2.3m}{2025/04/14}{总是使用扩展分配}
+%    \begin{macrocode}
+\def\e@alloc#1#2#3#4#5#6{%
+  \global\advance#3\@ne
+  \e@ch@ck{#3}{#4}{#5}#1%
+  \allocationnumber#3\relax
+  \global#2#6\allocationnumber
+  \wlog{\string#6=\string#1\the\allocationnumber}}%
+%    \end{macrocode}
+%
+% \end{macro}
+%
+%\begin{macro}{\e@ch@ck}
+% \changes{v2.0a}{2014/12/30}{新增宏}
+% 扩展检查命令。
+% 如果超出第一个区间，则跳到 256（count 为 266），再试一次，转而检查扩展区间。
+%
+%\begin{macro}{\extrafloats}
+% \changes{v2.0a}{2014/12/30}{新增宏}
+% \changes{v2.0c}{2015/01/23}{保留 count 256--265}
+% \changes{v2.3m}{2025/04/14}{总是使用扩展分配}
+% 从扩展区间的顶端分配相应的寄存器，并加入 |\@freelist|。
+%
+%    \begin{macrocode}
+\gdef\e@ch@ck#1#2#3#4{%
+  \ifnum#1<#2\else
+%    \end{macrocode}
+%
+% 如果已达到经典上限，则跳到 256（count 为 266；count 256--265 由分配系统保留）。
+%
+%
+% \changes{v2.1b}{2015/10/27}
+%         {切换到扩展区间时使用全局赋值}
+%    \begin{macrocode}
+    \ifnum#1=#2\relax
+      \global#1\@cclvi
+      \ifx\count#4\global\advance#1 10 \fi
+    \fi
+%    \end{macrocode}
+% 检查是否在扩展上限之下。
+% \changes{v2.0i}{2015/08/06}
+%         {添加 \cs{string}，以防参数不是不可展开的原语}
+%    \begin{macrocode}
+    \ifnum#1<#3\relax
+    \else
+      \errmessage{No room for a new \string#4}%
+    \fi
+  \fi}%
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+\let\float@count\e@alloc@top
+%    \end{macrocode}
+%
+% \begin{macro}{\extrafloats}
+% \changes{v2.2c}{2016/07/29}{使用 \cs{global} \cs{chardef}}
+%    \begin{macrocode}
+\ifx\numexpr\@undefined
+%    \end{macrocode}
+% 在经典 TeX 中，用 |\newinsert| 分配浮动盒子。
+%    \begin{macrocode}
+\def\extrafloats#1{%
+\count@#1\relax
+\ifnum\count@>\z@
+\newinsert\reserved@a
+\global\expandafter\chardef
+            \csname bx@\the\allocationnumber\endcsname\allocationnumber
+\@cons\@freelist{\csname bx@\the\allocationnumber\endcsname}%
+\advance\count@\m@ne
+\expandafter\extrafloats
+\expandafter\count@
+\fi
+}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\else
+%    \end{macrocode}
+% 在 e-tex 中，从扩展区间的顶端取浮动盒子。
+%    \begin{macrocode}
+\def\extrafloats#1{%
+\ifnum#1>\z@
+\count@\numexpr\float@count-1\relax
+%    \end{macrocode}
+% \changes{v2.3i}{2023/04/15}{在 lualatex 中保护盒子 255 gh/1041}
+%    \begin{macrocode}
+  \ifnum\count@<266 \ch@ck0\m@ne\insert\fi
+  \ch@ck0\count@\count
+  \ch@ck1\count@\dimen
+  \ch@ck2\count@\skip
+  \ch@ck4\count@\box
+\global\e@alloc@chardef\float@count\count@
+\global\expandafter\e@alloc@chardef
+            \csname bx@\the\float@count\endcsname\float@count
+\@cons\@freelist{\csname bx@\the\float@count\endcsname}%
+%    \end{macrocode}
+% \changes{v2.3i}{2023/04/15}{展开 numexpr 和 ifnum 的嵌套}
+%    \begin{macrocode}
+\expandafter\extrafloats\expandafter{\the\numexpr#1-1\expandafter}%
+%    \end{macrocode}
+%    \begin{macrocode}
+\fi}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\fi
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\alloc@}
+% \changes{v2.3d}{2020/08/20}
+%         {用 \cs{e@alloc} 定义 \cs{alloc@}}
+% 自 2015 年加入 |\e@alloc| 后，|\@alloc| 就不再被使用，
+% 但因一些遗留代码会调用它而保留。然而一旦「经典」寄存器用完，
+% 其原始定义会产生虚假错误，因此现在把它定义为内部调用 |\e@alloc|。
+%
+%    \begin{macrocode}
+\def\alloc@#1#2#3#4{\e@alloc#2#3{\count1#1}#4\float@count}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\newinsert}
+% \changes{v2.1a}{2015/08/30}{\cs{newinsert} 新实现}
+% \changes{v2.3m}{2025/04/14}{总是使用扩展分配}
+% \changes{v2.3m}{2025/04/14}{移除冗余的 \eTeX{} 测试}
+% |\insert| 允许使用的最高寄存器号。
+%    \begin{macrocode}
+\ifx\directlua\@undefined
+  \chardef\e@insert@top255
+\else
+  \chardef\e@insert@top\e@alloc@top
+\fi
+%    \end{macrocode}
+% 如果经典寄存器已用尽，则从空闲浮动体清单中取一个 insert，
+% 并用 |\extrafloats| 向该清单添加一个新浮动体。
+% \changes{v2.2c}{2016/07/29}{修正 tlb-newinsert-001}
+%    \begin{macrocode}
+\def\newinsert#1{%
+\@tempswafalse
+\global\advance\insc@unt\m@ne
+\ifnum\count10<\insc@unt
+\ifnum\count11<\insc@unt
+\ifnum\count12<\insc@unt
+\ifnum\count14<\insc@unt
+  \@tempswatrue
+\fi\fi\fi\fi
+\if@tempswa
+\allocationnumber\insc@unt
+\else
+\global\advance\insc@unt\@ne
+  \extrafloats\@ne
+  \@next\@currbox\@freelist
+    {\ifnum\@currbox<\e@insert@top
+      \allocationnumber\@currbox
+     \else
+     \ch@ck0\m@ne\insert
+     \fi}%
+     {\ch@ck0\m@ne\insert}%
+\fi
+\global\chardef#1\allocationnumber
+\wlog{\string#1=\string\insert\the\allocationnumber}%
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\ch@ck}
+%    \begin{macrocode}
+\gdef\ch@ck#1#2#3{%
+  \ifnum\count1#1<#2\else
+    \errmessage{No room for a new #3}%
+  \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+% \changes{v2.0h}{2015/06/19}{delete spurious old definition of \cs{newtoks}}
+% \begin{macro}{\newhelp}
+%    \begin{macrocode}
+\def\newhelp#1#2{\newtoks#1#1\expandafter{\csname#2\endcsname}}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%  \begin{macro}{\@inputcheck}
+%  \begin{macro}{\@unused}
+%    分配一个用于测试的 read 流，以及一个从不打开、因此写到终端的 output 流。
+%
+% \changes{v1.0l}{1994/11/07}
+%      {从 ltdefns 移来，移除重复的 \cs{@mainaux}}
+% \changes{v2.3e}{2021/03/26}{提早分配 \cs{@inputcheck} 和 \cs{@unused}，使其排在 expl3 分配更多流之前 (gh/538)}
+%
+%
+%    \begin{macrocode}
+\newread\@inputcheck
+\newwrite\@unused
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%
+%
+%
+% \begin{macro}{\maxdimen}
+% \begin{macro}{\hideskip}
+% 以下是一些分配的例子。
+%    \begin{macrocode}
+\newdimen\maxdimen \maxdimen=16383.99999pt % the largest legal <dimen>
+\newskip\hideskip \hideskip=-1000pt plus 1fill % negative but can grow
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\p@}
+% \begin{macro}{\z@}
+% \begin{macro}{\z@skip}
+% \begin{macro}{\voidb@x}
+%    \begin{macrocode}
+\newdimen\p@ \p@=1pt % this saves macro space and time
+\newdimen\z@ \z@=0pt % can be used both for 0pt and 0
+\newskip\z@skip \z@skip=0pt plus0pt minus0pt
+\newbox\voidb@x % permanently void box register
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% 为 \TeX\ 的参数赋初值
+%
+%    \begin{macrocode}
+\message{parameters,}
+%    \end{macrocode}
+%
+% \TeX\ 的所有数值参数都列于此，但无需设置特殊值的代码被注释掉。
+% 除特别说明外，INITEX 把所有参数置零。
+%
+%
+%    \begin{macrocode}
+\pretolerance=100
+\tolerance=200 % INITEX sets this to 10000
+\hbadness=1000
+\vbadness=1000
+\linepenalty=10
+\hyphenpenalty=50
+\exhyphenpenalty=50
+\binoppenalty=700
+\relpenalty=500
+\clubpenalty=150
+\widowpenalty=150
+\displaywidowpenalty=50
+\brokenpenalty=100
+\predisplaypenalty=10000
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \postdisplaypenalty=0
+% \interlinepenalty=0
+% \floatingpenalty=0, set during \insert
+% \outputpenalty=0, set before TeX enters \output
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\doublehyphendemerits=10000
+\finalhyphendemerits=5000
+\adjdemerits=10000
+%    \end{macrocode}
+%    \begin{macrocode}
+% \looseness=0, cleared by TeX after each paragraph
+% \pausing=0
+% \holdinginserts=0
+% \tracingonline=0
+% \tracingmacros=0
+% \tracingstats=0
+% \tracingparagraphs=0
+% \tracingpages=0
+% \tracingoutput=0
+%    \end{macrocode}
+%    过去 \LaTeX{} 对 \cs{tracinglostchars} 使用默认值 \texttt{1}，因为这已是当时所能做到的最好。
+%    这样至少能在 \texttt{.log} 文件中得到一个警告。
+%    e-\TeX{} 对此做了改进，支持值 \texttt{2} 以在终端上显示警告；
+%    因此当我们把 e-\TeX{} 扩展设为必需时本可更改默认值——但我们错过了这个机会。
+%    2021 年此参数再次改进，现在还接受值 \texttt{3}（在终端上报错）。
+%    这让我们意识到应当更改默认值。用 \texttt{3} 确实最好，但出于兼容原因我们只用 \texttt{2}。
+%    对于较新的 Lua\TeX{} 版本，我们设为 \texttt{4}：它比 e-\TeX{} 的值偏~2，
+%    因为否则 Lua\TeX{} 只在盒子被使用时才对其中文本发出警告，而非保存时。
+%    （接受值 4 和 5 是在 \TeX{}~Live 2025 版本中更新的。）
+%
+%
+%
+%
+%
+%
+%
+% \changes{v2.3g}{2021/07/16}{\cs{tracinglostchars} 默认使用 2}
+% \changes{v2.3l}{2025/03/05}{在 Lua\TeX{} 中 \cs{tracinglostchars} 默认使用 4 (gh/1687)}
+%
+%    \begin{macrocode}
+\tracinglostchars=2
+\ifdefined\luatexversion
+  \ifnum\luatexversion>120
+    \tracinglostchars=4
+  \fi
+\fi
+%    \end{macrocode}
+%    \begin{macrocode}
+% \tracingcommands=0
+% \tracingrestores=0
+%    \end{macrocode}
+%
+% \begin{macro}{\tracingstacklevels}
+%   对于 Lua\TeX，\cs{tracingstacklevels} 功能是作为回调实现的，
+%   因此这里只需定义 count 寄存器来保存该参数的值。
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2021/06/01}{\tracingstacklevels}%
+%<latexrelease>                 {tracingstacklevels}%
+\ifx\directlua\@undefined
+  % \tracingstacklevels=0 % added in 2021
+\else
+  \newcount\tracingstacklevels
+  % Code for \tracingstacklevels defined in ltfinal.dtx
+\fi
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{0000/00/00}{\tracingstacklevels}%
+%<latexrelease>                 {tracingstacklevels}%
+%<latexrelease>\ifx\directlua\@undefined
+%<latexrelease>\else
+%<latexrelease>  \let\tracingstacklevels\@undefined
+%<latexrelease>\fi
+%<latexrelease>\EndIncludeInRelease
+%</2ekernel|latexrelease>
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \language=0
+%    \begin{macrocode}
+\uchyph=1
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \lefthyphenmin=2 \righthyphenmin=3 set below
+% \globaldefs=0
+% \maxdeadcycles=25 % INITEX does this
+% \hangafter=1 % INITEX does this, also TeX after each paragraph
+% \fam=0
+% \mag=1000 % INITEX does this
+% \escapechar=`\\ % INITEX does this
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\defaulthyphenchar=`\-
+\defaultskewchar=-1
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \endlinechar=`\^^M % INITEX does this
+% \newlinechar=-1     \LaTeX\ sets this in ltdefns.dtx.
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\delimiterfactor=901
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \time=now % TeX does this at beginning of job
+% \day=now % TeX does this at beginning of job
+% \month=now % TeX does this at beginning of job
+% \year=now % TeX does this at beginning of job
+%    \end{macrocode}
+%
+%    在 \LaTeX{} 中，除非做完整跟踪，否则我们不希望在记录文件中输出盒子信息。
+%
+%  \changes{v1.0g}{1994/04/28}{在日志中关闭溢满盒子跟踪}
+%
+%    \begin{macrocode}
+\showboxbreadth=-1
+\showboxdepth=-1
+\errorcontextlines=-1
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\hfuzz=0.1pt
+\vfuzz=0.1pt
+\overfullrule=5pt
+\maxdepth=4pt
+\splitmaxdepth=\maxdimen
+\boxmaxdepth=\maxdimen
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \lineskiplimit=0pt, changed by \normalbaselines
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\delimitershortfall=5pt
+\nulldelimiterspace=1.2pt
+\scriptspace=0.5pt
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \mathsurround=0pt
+% \predisplaysize=0pt, set before TeX enters $$
+% \displaywidth=0pt, set before TeX enters $$
+% \displayindent=0pt, set before TeX enters $$
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\parindent=20pt
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \hangindent=0pt, zeroed by TeX after each paragraph
+% \hoffset=0pt
+% \voffset=0pt
+%
+% \baselineskip=0pt, changed by \normalbaselines
+% \lineskip=0pt, changed by \normalbaselines
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\parskip=0pt plus 1pt
+\abovedisplayskip=12pt plus 3pt minus 9pt
+\abovedisplayshortskip=0pt plus 3pt
+\belowdisplayskip=12pt plus 3pt minus 9pt
+\belowdisplayshortskip=7pt plus 3pt minus 4pt
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \leftskip=0pt
+% \rightskip=0pt
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\topskip=10pt
+\splittopskip=10pt
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+% \tabskip=0pt
+% \spaceskip=0pt
+% \xspaceskip=0pt
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\parfillskip=0pt plus 1fil
+%    \end{macrocode}
+%
+%
+% \begin{macro}{\normalbaselineskip}
+% \begin{macro}{\normallineskip}
+% \begin{macro}{\normallineskiplimit}
+% 我们还定义一些像参数一样起作用的特殊寄存器：
+%    \begin{macrocode}
+\newskip\normalbaselineskip \normalbaselineskip=12pt
+\newskip\normallineskip \normallineskip=1pt
+\newdimen\normallineskiplimit \normallineskiplimit=0pt
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\interfootlinepenalty}
+%    \begin{macrocode}
+\newcount\interfootnotelinepenalty \interfootnotelinepenalty=100
+%    \end{macrocode}
+% \end{macro}
+%
+% 预装载字体的定义
+%
+% \begin{macro}{\magstephalf}
+% \begin{macro}{\magstep}
+%    \begin{macrocode}
+\def\magstephalf{1095 }
+\def\magstep#1{\ifcase#1 \@m\or 1200\or 1440\or 1728\or
+               2074\or 2488\fi\relax}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+% 设置普通文本的宏
+%
+% \begin{macro}{\frenchspacing}
+% \begin{macro}{\nonfrenchspacing}
+%    \begin{macrocode}
+\def\frenchspacing{\sfcode`\.\@m \sfcode`\?\@m \sfcode`\!\@m
+  \sfcode`\:\@m \sfcode`\;\@m \sfcode`\,\@m}
+\def\nonfrenchspacing{\sfcode`\.3000\sfcode`\?3000\sfcode`\!3000%
+  \sfcode`\:2000\sfcode`\;1500\sfcode`\,1250 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\normalbaselines}
+%    \begin{macrocode}
+\def\normalbaselines{\lineskip\normallineskip
+  \baselineskip\normalbaselineskip \lineskiplimit\normallineskiplimit}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\M}
+% \begin{macro}{\I}
+% \changes{v1.1m}{1995/09/01}{用 \cs{let} 以节省空间}
+% 这里用 |\let| 来节省一点空间。
+%    \begin{macrocode}
+\def\^^M{\ } % control <return> = control <space>
+\let\^^I\^^M % same for <tab>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\lq}
+% \begin{macro}{\rq}
+%    \begin{macrocode}
+\def\lq{`}
+\def\rq{'}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\lbrack}
+% \begin{macro}{\rbrack}
+%    \begin{macrocode}
+\def\lbrack{[}
+\def\rbrack{]}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\aa}
+% \begin{macro}{\AA}
+% 这些并非来自 plain.tex，但它们与这里出现、别处没有的其他命令类似，
+% 是字符的替代输入形式。
+%
+%    \begin{macrocode}
+\def \aa {\r a}
+\def \AA {\r A}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\endgraf}
+% \begin{macro}{\endline}
+%    \begin{macrocode}
+\let\endgraf=\par
+\let\endline=\cr
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\space}
+%    \begin{macrocode}
+\def\space{ }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\empty}
+% \changes{v1.1m}{1995/09/01}{用 \cs{let} 以节省空间}
+% 这大概应当完全移除，但把它 let 到 \LaTeX\ 版本以节省空间。
+%
+%    \begin{macrocode}
+\let\empty\@empty
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\null}
+%    \begin{macrocode}
+\def\null{\hbox{}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\bgroup}
+% \begin{macro}{\egroup}
+%    \begin{macrocode}
+\let\bgroup={
+\let\egroup=}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\obeylines,\obeyspaces}
+%    在 |\obeylines| 中，我们写 |\let^^M=\obeyedline| 而非 |\def^^M{\obeyedline}|，
+%    因为这样可例如允许 |\let\obeyedline=\cr \obeylines \halign{...|。
+%
+%
+%    这本质上是 plain \TeX{} 的技巧；在其原始版本中（当时必须用 |\let\par=\cr|），
+%    在 \LaTeX 中并不真正安全。若有人用过这个技巧，现在它会失效（需改用 \cs{obeyedline}）。
+%
+%
+% \changes{v2.3h}{2022/01/25}{提供重定向以支持特殊用例 (gh/367)}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/06/01}{\obeylines}%
+%<latexrelease>    {Add a redirection to obeylines and obeyspaces}%
+%    \end{macrocode}
+%    如果活动的 |^^M| 转义出去，例如进入 \cs{write}（实际上处于不同上下文），
+%    那么我们不希望用 \cs{obeylines} 中的定义，而希望用简单的 \cs{par}（实际上是原语那个，
+%    而非稍后才定义的 \LaTeX{} 版本 \cs{para\_end:}）。
+%
+%
+%
+%    \begin{macrocode}
+\begingroup
+\catcode`\^^M=\active % these lines must end with %
+  \gdef\obeylines{\catcode`\^^M\active%
+    \let^^M\obeyedline%
+%    \end{macrocode}
+%
+%    结束该定义的下一行相当古怪，我花了好些时间才明白回滚为何失败。
+%    问题在于：若使用 \texttt{latexrelease}，那么 \cs{IncludeInRelease} … \cs{EndIncludeInRelease} 块
+%    会被快速跳过——把每块当作一个定界参数抓取。
+%    但在那种情形下，|^^M| 不被视为代码，而是行尾字符；在那种模式下，
+%    \TeX{} 会丢弃从该处到行真正末尾的一切，于是它就像注释一样——确实很奇怪
+%    （我认为这源于原始 Pascal 编译器可能在正常行尾字符后出现一些垃圾。）
+%    因此我们必须确保任何花括号都不和 |^^M| 在同一行，否则它会被丢弃，
+%    最终花括号不配对，而且永远看不到 \cs{EndIncludeInRelease}——怪异。
+%    在其他地方这无关紧要，因为我们并不使用那个不完整的结果。
+%
+%
+%
+%
+%
+%
+%
+%    \begin{macrocode}
+  }%
+  \global\let^^M\par % this is in case ^^M appears in a \write
+\endgroup
+%    \end{macrocode}
+%
+% \begin{macro}{\obeyedline}
+%    \cs{obeyedline} 默认展开为 \cs{par}，采用执行时 \cs{par} 的当前定义。
+%    不过可以（在调用 \cs{obeylines} 之前！）重定义它以实现某些特殊效果。
+%    若你想在已处于 \cs{obeylines} 作用域内时更改此定义，则无效（因为上面用了 \cs{let}）。
+%    那种情况下，只需立刻再调用一次 \cs{obeylines}。
+%    由于你处于受限作用域，所发生的只是你的重定义被应用。
+%
+%
+%
+%
+%
+%
+%    对于默认定义，我们必须用 \cs{def} 而非 \cs{let}，
+%    因为 \cs{par} 的含义可能变化，而我们希望用 \cs{obeylines} 起作用时的那个。
+%
+%
+%    这里有个小细节：在 \cs{edef} 中，活动的 |^^M| 保持原样（因为它等于原语 \cs{par}），
+%    现在 \cs{obeyedline} 展开，你会得到它所包含的内容（即那种情况下的 \cs{par}）进入 \cs{edef} 或 \cs{mark}，除非我们对它使用 \cs{protected}。
+%
+%
+%
+%    \begin{macrocode}
+\protected\gdef\obeyedline{\par}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\obeyedspace}
+%    \cs{obeyspaces} 的定义以同样方式更改，现在对每个活动空格执行 \cs{obeyedspace}。
+%
+%    \begin{macrocode}
+\global\let\obeyedspace\space
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+\begingroup
+\catcode`\ =\active%
+\gdef\obeyspaces{\catcode`\ \active\let =\obeyedspace}%
+%    \end{macrocode}
+%    在别处，活动空格默认产生 \cs{space}（例如在 \cs{write} 中）。
+%  
+%    \begin{macrocode}
+\global\let =\space%
+\endgroup
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}{\obeylines}%
+%<latexrelease>    {Add a redirection to obeylines and obeyspaces}%
+%<latexrelease>
+%    \end{macrocode}
+%    从 2019 年起，这些命令被设为健壮（在内核源码中稍后的位置）。
+%    因此若我们回滚，它们仍是健壮的，那么重定义它们时必须先去掉健壮负载。
+%    否则下面稍后的回滚会看到它，然后在我们回滚到的那个定义之上再安装一个新定义的脆弱版本，唉。
+%    \cs{kernel@make@fragile} 也会更改其定义（稍后自带），因此这里直接处理。
+%
+%
+%
+%    \begin{macrocode}
+%<latexrelease>\expandafter\let\csname obeylines \endcsname\@undefined
+%<latexrelease>\expandafter\let\csname obeyspace \endcsname\@undefined
+%<latexrelease>
+%<latexrelease>\begingroup
+%<latexrelease>\catcode`\^^M=\active % these lines must end with %
+%<latexrelease>  \gdef\obeylines{\catcode`\^^M\active \let^^M\par %
+%    \end{macrocode}
+%    闭花括号单独占一行（见上面的注释）。
+%    \begin{macrocode}
+%<latexrelease>                 }%
+%    \end{macrocode}
+%    另一个陷阱：若做回滚，\cs{par} 不再是原语，
+%    因此回滚定义需要把 \cs{let} 到新的原语。
+%
+%    \begin{macrocode}
+%<latexrelease>  \global\let^^M\RawParEnd % this is in case ^^M appears in a \write
+%<latexrelease>\endgroup
+%<latexrelease>\def\obeyspaces{\catcode`\ \active}
+%<latexrelease>
+%<latexrelease>\let\obeyedline\@undefined
+%<latexrelease>\let\obeyedspace\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\loop}
+% \changes{v1.0h}{1994/05/16}{使用 Kabelschacht 方法}
+%  \begin{macro}{\iterate}
+% \changes{v1.1b}{1994/11/10}
+%         {(CAR) 添加额外的 \cs{relax}}
+% \changes{v1.1m}{1994/05/26}
+%         {(CAR) 添加 \cs{long}}
+%  \begin{macro}{\repeat}
+%    我们使用 Kabelschacht 的循环方法，见 TUB 8\#2 (1987)。
+%    （除非那破坏了什么 :-）。后来发现还需要一个额外的 |\relax|：见 pr/642（|\loop| 在某些情形下会多迭代一次）。
+%
+%
+%    \begin{macrocode}
+\long\def \loop #1\repeat{%
+  \def\iterate{#1\relax  % Extra \relax
+               \expandafter\iterate\fi
+               }%
+  \iterate
+  \let\iterate\relax
+}
+%    \end{macrocode}
+%    对 |\repeat| 的这种设置，是为了让 |\loop...\if...\repeat| 能在另一个 |\if...| 内部被跳过。
+%
+%    \begin{macrocode}
+\let\repeat=\fi
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+% \LaTeX\ 在 |ltspace.dtx| 中定义 |\smallskip| 等。
+%
+% \begin{macro}{\nointerlineskip}
+% \begin{macro}{\offinterlineskip}
+% \changes{v1.1n}{1995/07/02}{用 \cs{@m} 替换 1000}
+%    \begin{macrocode}
+\def\nointerlineskip{\prevdepth-\@m\p@}
+\def\offinterlineskip{\baselineskip-\@m\p@
+  \lineskip\z@ \lineskiplimit\maxdimen}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}{\vglue}
+% \begin{macro}{\hglue}
+%    \begin{macrocode}
+\def\vglue{\afterassignment\vgl@\skip@=}
+\def\vgl@{\par \dimen@\prevdepth \hrule \@height\z@
+  \nobreak\vskip\skip@ \prevdepth\dimen@}
+\def\hglue{\afterassignment\hgl@\skip@=}
+\def\hgl@{\leavevmode \count@\spacefactor \vrule \@width\z@
+  \nobreak\hskip\skip@ \spacefactor\count@}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+% \LaTeX\ 在 |ltdefns.dtx| 中定义 |~|。
+%
+% \begin{macro}{\slash}
+%    它产生一个 |/|，作用有点像 |-|，但仍允许其前（而非其后）的词部分断字。
+%
+%    \begin{macrocode}
+\def\slash{/\penalty\exhyphenpenalty}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\break}
+% \begin{macro}{\nobreak}
+% \begin{macro}{\allowbreak}
+%    \begin{macrocode}
+\def\break{\penalty-\@M}
+\def\nobreak{\penalty \@M}
+\def\allowbreak{\penalty \z@}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}{\filbreak}
+% \begin{macro}{\goodbreak}
+%    \begin{macrocode}
+\def\filbreak{\par\vfil\penalty-200\vfilneg}
+\def\goodbreak{\par\penalty-500 }
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}{\eject}
+% \changes{v1.1s}{1995/10/17}{把 \cs{supereject} 移到兼容文件}
+% 像 plain \TeX\ 那样定义 |\eject|，但 |\supereject| 只在兼容文件中定义。
+%
+%    \begin{macrocode}
+\def\eject{\par\break}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\removelastskip}
+%    \begin{macrocode}
+\def\removelastskip{\ifdim\lastskip=\z@\else\vskip-\lastskip\fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\smallbreak}
+% \begin{macro}{\medbreak}
+% \begin{macro}{\bigbreak}
+%    \begin{macrocode}
+\def\smallbreak{\par\ifdim\lastskip<\smallskipamount
+  \removelastskip\penalty-50\smallskip\fi}
+\def\medbreak{\par\ifdim\lastskip<\medskipamount
+  \removelastskip\penalty-100\medskip\fi}
+\def\bigbreak{\par\ifdim\lastskip<\bigskipamount
+  \removelastskip\penalty-200\bigskip\fi}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}{\m@th}
+% \changes{v1.0h}{1994/05/16}{移除不必要的空格}
+%    \begin{macrocode}
+\def\m@th{\mathsurround\z@}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\underbar}
+%    由于 \LaTeX\ 重定义了 |\underline|，plain \TeX\ 的 |\underbar| 可以用更简单的方式实现（不过我们究竟需要它吗？）。
+%
+%
+% \changes{v1.1m}{1994/05/26}
+%         {(CAR/FMi) 改为使用盒子 \cs{tw@}}
+% \changes{v1.1p}{1994/05/26}
+%         {(DPC) 改为使用 \cs{sbox}}
+%    \begin{macrocode}
+\def\underbar#1{\underline{\sbox\tw@{#1}\dp\tw@\z@\box\tw@}}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\strutbox}
+% \begin{macro}{\strut}
+% \LaTeX\ 在 |\set@fontsize| 中设置 |\strutbox|。
+%    \begin{macrocode}
+\newbox\strutbox
+\def\strut{\relax\ifmmode\copy\strutbox\else\unhcopy\strutbox\fi}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}{\hidewidth}
+% 用于可能伸出的对齐表项。
+%    \begin{macrocode}
+\def\hidewidth{\hskip\hideskip}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \changes{v1.0h}{1994/05/16}{移除 \cs{item} 不必要的定义}
+% \changes{v1.1i}{1995/04/27}
+%   {把 \cs{hang} 和 \cs{textindent} 移到 latex209.def}
+% \changes{RmS}{1991/11/04}{移除 \cs{itemitem}，因为它在 \LaTeX 中从不需要/无用。}
+%
+%
+% \begin{macro}{\narrower}
+%    \begin{macrocode}
+\def\narrower{%
+  \advance\leftskip\parindent
+  \advance\rightskip\parindent}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \changes{v1.1c}{1994/11/12}{注释掉更多与编码相关的命令}
+%
+% \LaTeX\ 在别处定义 |\ae| 及类似命令。
+%
+%    \begin{macrocode}
+\chardef\%=`\%
+\chardef\&=`\&
+\chardef\#=`\#
+%    \end{macrocode}
+%
+% 大多数文本命令其实与编码相关，因此在后面定义，本文件中被注释掉或移除。
+%
+% \changes{v1.0h}{1994/05/16}{注释掉与编码相关的命令}
+%
+% \begin{macro}{\leavevmode}
+% 必要时开始一个段落
+%    \begin{macrocode}
+\def\leavevmode{\unhbox\voidb@x}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\mathhexbox}
+%    \begin{macrocode}
+\def\mathhexbox#1#2#3{\mbox{$\m@th \mathchar"#1#2#3$}}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{macro}{\ialign}
+%    \begin{macrocode}
+\def\ialign{\everycr{}\tabskip\z@skip\halign} % initialized \halign
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\oalign}
+% \begin{macro}{\o@lign}
+% \begin{macro}{\ooalign}
+%    \begin{macrocode}
+\def\oalign#1{\leavevmode\vtop{\baselineskip\z@skip \lineskip.25ex%
+  \ialign{##\crcr#1\crcr}}}
+\def\o@lign{\lineskiplimit\z@ \oalign}
+\def\ooalign{\lineskiplimit-\maxdimen \oalign}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}{\sh@ft}
+% \changes{v1.1t}{1996/07/26}{用 \cs{dimen@} 替换 \cs{dimen}\cs{z@}}
+%
+% \changes{v1.1y}{2005/09/27}{宏已不再使用，但为兼容保留}
+%
+% 此宏在 plain.tex 中的定义约在 1997 年被改进；但结果其用法随之改变，新定义并不适合 \LaTeX{}。
+%
+%
+%
+% 由于这里给出的版本已被 \LaTeX{} 使用多年，现在移除它似乎并不明智。
+% 据我们所知，它只被用于定义~|\b| 和~|\d|，但这无法确定。
+%
+%
+%    \begin{macrocode}
+\def\sh@ft#1{\dimen@.00#1ex\multiply\dimen@\fontdimen1\font
+  \kern-.0156\dimen@} % compensate for slant in lowered accents
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\ltx@sh@ft}
+% \changes{v1.1y}{2005/09/27}{新增宏}
+% 这是 plain 宏 |\sh@ft| 第二版的 \LaTeX{} 版本，它接受一个长度作为参数。
+% 它按其参数与每点倾斜量（fontdimen 1）乘积成正比的量，水平移动一个伪重音。
+%
+%
+%
+%    \begin{macrocode}
+\def\ltx@sh@ft #1{%
+  \dimen@ #1%
+  \kern \strip@pt
+    \fontdimen1\font \dimen@
+  } % kern by #1 times the current slant
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+% \LaTeX{} 改动：|\d|、|\b|、|\c|、|\copyright|、~|\TeX| 等文本命令
+% 现在在别处定义。
+%
+%
+% \changes{LaTeX2e}
+%     {1993/11/29}{所有重音用十进制；由 Paul Taylor 建议}
+% \changes{v1.0d}{1994/04/12}
+%         {定义 \cs{@acci}}
+% \changes{v1.0h}{1994/05/16}{再次移除 \cs{@acci} 及其相关命令}
+%
+% \LaTeX{} 改动：使 |\t| 能在移动参数中工作。
+% 现在在别处定义。
+%
+% \begin{macro}{\hrulefill}
+% \begin{macro}{\dotfill}
+% \LaTeX\ 改动：在 |\hrulefill| 和 |\dotfill| 末尾添加 |\kern\z@|，
+% 使它们能在 `tabular' 和 `array' 环境中工作。（改动于 1987 年 7 月 24 日。）
+% \LaTeX\ 改动：在 |\dotfill| 和 |\hrulefill| 开头添加 |\leavevmode|，
+% 使它们在垂直模式中也能如预期工作。
+%
+%
+%
+%    \begin{macrocode}
+\def\hrulefill{\leavevmode\leaders\hrule\hfill\kern\z@}
+%    \end{macrocode}
+% |\dotfill| 中的盒子原本（在 plain.tex 中）包含：\\
+% |\mkern 1.5mu .\mkern 1.5mu|;\\
+% .44em 的宽度与此相差 .04pt，在 leaders 内这大概是可接受的差异。
+%
+% \changes{v1.1u}{1996/10/28}{移除数学模式}
+% \changes{v1.1v}{1996/10/29}{修正算术 (CAR)}
+% \changes{v1.1w}{1996/11/03}{用 \cs{hb@xt@} 节省记号}
+%    \begin{macrocode}
+\def\dotfill{%
+  \leavevmode
+  \cleaders \hb@xt@ .44em{\hss.\hss}\hfill
+  \kern\z@}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+% INITEX 把所有 x 的 |\sfcode x| 设为 1000，只是大写字母的 |\sfcode`X| 为 999。
+% 需要做以下更改：
+%    \begin{macrocode}
+\sfcode`\)=0 \sfcode`\'=0 \sfcode`\]=0
+%    \end{macrocode}
+% |\nonfrenchspacing| 宏会对 |\sfcode| 值做进一步更改。
+%
+%
+%
+% 与输出相关的定义
+%
+%
+% \changes{v1.1k}{1995/05/22}{把 \cs{footins} 和 \cs{footnoterule} 的定义移到 ltfloat。}
+%
+%
+%
+% |\magnification| 在 \LaTeX 中不起作用。
+%\begin{verbatim}
+%\def\magnification{\afterassignment\m@g\count@}
+%\def\m@g{\mag\count@
+%  \hsize6.5truein\vsize8.9truein\dimen\footins8truein}
+%\end{verbatim}
+%
+% \begin{macro}{\showoverfull}
+% \changes{v0.1k ltfinal}{1994/05/19}{使用 \cs{@ne} 而非 1}
+% 以下命令用于调试：
+%    \begin{macrocode}
+\def\showoverfull{\tracingonline\@ne}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\showoutput}
+% \changes{v0.1k ltfinal}{1994/05/19}
+%         {使用 \cs{maxdimen} 而非 99999}
+% \changes{v1.1n}{1995/07/02}{用 \cs{showoverfull} 以节省空间}
+% \changes{v1.1x}{2002/02/24}{使用新增的 \cs{loggingoutput}}
+% \begin{macro}{\loggingoutput}
+% \changes{v1.1x}{2002/02/24}{新增宏}
+%    \begin{macrocode}
+\gdef\loggingoutput{\tracingoutput\@ne
+    \showboxbreadth\maxdimen\showboxdepth\maxdimen\errorstopmode}
+\gdef\showoutput{\loggingoutput\showoverfull}
+%</2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}{\tracingall}
+% \changes{LaTeX209}{1991/08/26}{添加 \cs{errorcontextlines}! =\cs{maxdimen}，由 J. Schrod 建议}
+%
+% \changes{v1.1n}{1995/07/02}{Use \cs{showoutput} to save space}
+% \changes{v1.1x}{2002/02/24}{使用新增的 \cs{loggingoutput}}
+% \begin{macro}{\loggingall}
+% \changes{v1.1x}{2002/02/24}{新增宏}
+% \changes{v2.0b}{2012/01/20}{若可用则使用 etex 跟踪}
+% \changes{v2.0d}{2015/02/20}{正确拼写命令 :-)}
+% \changes{v2.0g}{2015/03/10}{重组以减少噪音}
+% \changes{v2.3f}{2021/04/18}{放弃对 pre-$\varepsilon$-\TeX{} 的支持}
+% \changes{v2.3f}{2021/04/18}
+%                {添加 \cs{tracingstacklevels} 和 \cs{tracinglostchars}=3}
+% \changes{v2.3l}{2025/03/05}{移除 \cs{tracinglostchars} 设置 (gh/1691)}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2021/06/01}{\loggingall}
+%<latexrelease>                 {\tracingstacklevels and \tracinglostchars=3}%
+%<*2ekernel|latexrelease>
+\edef\loggingall{%
+  \tracingstats\tw@
+  \tracingpages\@ne
+  \tracingparagraphs\@ne
+  \tracinggroups\@ne
+  \tracingifs\@ne
+  \tracingscantokens\@ne
+  \tracingnesting\@ne
+  \errorcontextlines\maxdimen
+  \ifdefined\tracingstacklevels \tracingstacklevels\maxdimen \fi
+  \noexpand \loggingoutput
+  \tracingmacros\tw@
+  \tracingcommands\thr@@
+  \tracingrestores\@ne
+  \tracingassigns\@ne
+}%
+\def\tracingall{\showoverfull\loggingall}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{2015/01/01}{\loggingall}{etex tracing}%
+%<latexrelease>\ifx\tracingscantokens\@undefined
+%<latexrelease>\gdef\loggingall{%
+%<latexrelease>  \tracingstats\tw@
+%<latexrelease>  \tracingpages\@ne
+%<latexrelease>  \tracinglostchars\@ne
+%<latexrelease>  \tracingparagraphs\@ne
+%<latexrelease>  \errorcontextlines\maxdimen
+%<latexrelease>  \loggingoutput
+%<latexrelease>  \tracingmacros\tw@
+%<latexrelease>  \tracingcommands\tw@
+%<latexrelease>  \tracingrestores\@ne
+%<latexrelease>  }%
+%<latexrelease>\else
+%<latexrelease>\gdef\loggingall{%
+%<latexrelease>  \tracingstats\tw@
+%<latexrelease>  \tracingpages\@ne
+%<latexrelease>  \tracinglostchars\tw@
+%<latexrelease>  \tracingparagraphs\@ne
+%<latexrelease>  \tracinggroups\@ne
+%<latexrelease>  \tracingifs\@ne
+%<latexrelease>  \tracingscantokens\@ne
+%<latexrelease>  \tracingnesting\@ne
+%<latexrelease>  \errorcontextlines\maxdimen
+%<latexrelease>  \loggingoutput
+%<latexrelease>  \tracingmacros\tw@
+%<latexrelease>  \tracingcommands\thr@@
+%<latexrelease>  \tracingrestores\@ne
+%<latexrelease>  \tracingassigns\@ne
+%<latexrelease>}%
+%<latexrelease>\fi
+%<latexrelease>\gdef\tracingall{\showoverfull\loggingall}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{0000/00/00}{\loggingall}{etex tracing}%
+%<latexrelease>\gdef\loggingall{\tracingcommands\tw@\tracingstats\tw@
+%<latexrelease>  \tracingpages\@ne\tracinglostchars\@ne
+%<latexrelease>  \tracingmacros\tw@\tracingparagraphs\@ne\tracingrestores\@ne
+%<latexrelease>  \errorcontextlines\maxdimen\loggingoutput}
+%<latexrelease>  \gdef\tracingall{\loggingall\showoverfull}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}{\tracingnone}
+% \changes{v2.0g}{2015/03/10}{新增宏}
+% \changes{v2.3f}{2021/04/18}{放弃对 pre-$\varepsilon$-\TeX{} 的支持}
+% \changes{v2.3f}{2021/04/18}
+%                {添加 \cs{tracingstacklevels} 和 \cs{tracinglostchars}=3}
+% \changes{v2.3j}{2023/11/07}{在 \cs{tracingnone} 中把 \cs{tracinglostchars} 设为 2 (gh/549)}
+%
+% \changes{v2.3l}{2025/03/05}{移除 \cs{tracinglostchars} 设置 (gh/1691)}
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2015/01/01}{\tracingnone}%
+%<latexrelease>                             {turn off etex tracing}%
+%<*2ekernel|latexrelease>
+\edef\tracingnone{%
+  \tracingassigns\z@
+  \tracingrestores\z@
+  \tracingonline\z@
+  \tracingcommands\z@
+  \showboxdepth\m@ne
+  \showboxbreadth\m@ne
+  \tracingoutput\z@
+  \errorcontextlines\m@ne
+  \ifdefined\tracingstacklevels \tracingstacklevels\z@ \fi
+  \tracingnesting\z@
+  \tracingscantokens\z@
+  \tracingifs\z@
+  \tracinggroups\z@
+  \tracingparagraphs\z@
+  \tracingmacros\z@
+  \tracingpages\z@
+  \tracingstats\z@
+}%
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{2015/01/01}{\tracingnone}%
+%<latexrelease>                             {turn off etex tracing}%
+%<latexrelease>\ifx\tracingscantokens\@undefined
+%<latexrelease>\def\tracingnone{%
+%<latexrelease>  \tracingonline\z@
+%<latexrelease>  \tracingcommands\z@
+%<latexrelease>  \showboxdepth\m@ne
+%<latexrelease>  \showboxbreadth\m@ne
+%<latexrelease>  \tracingoutput\z@
+%<latexrelease>  \errorcontextlines\m@ne
+%<latexrelease>  \tracingrestores\z@
+%<latexrelease>  \tracingparagraphs\z@
+%<latexrelease>  \tracingmacros\z@
+%<latexrelease>  \tracinglostchars\@ne
+%<latexrelease>  \tracingpages\z@
+%<latexrelease>  \tracingstats\z@
+%<latexrelease>}%
+%<latexrelease>\else
+%<latexrelease>\def\tracingnone{%
+%<latexrelease>  \tracingassigns\z@
+%<latexrelease>  \tracingrestores\z@
+%<latexrelease>  \tracingonline\z@
+%<latexrelease>  \tracingcommands\z@
+%<latexrelease>  \showboxdepth\m@ne
+%<latexrelease>  \showboxbreadth\m@ne
+%<latexrelease>  \tracingoutput\z@
+%<latexrelease>  \errorcontextlines\m@ne
+%<latexrelease>  \tracingnesting\z@
+%<latexrelease>  \tracingscantokens\z@
+%<latexrelease>  \tracingifs\z@
+%<latexrelease>  \tracinggroups\z@
+%<latexrelease>  \tracingparagraphs\z@
+%<latexrelease>  \tracingmacros\z@
+%<latexrelease>  \tracinglostchars\@ne
+%<latexrelease>  \tracingpages\z@
+%<latexrelease>  \tracingstats\z@
+%<latexrelease>}%
+%<latexrelease>\fi
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{0000/00/00}{\tracingnone}%
+%<latexrelease>                             {turn off etex tracing}%
+%<latexrelease>\let\tracingnone\@undefined
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\hideoutput}
+% \changes{v2.0g}{2015/03/10}{新增宏}
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2015/01/01}{\hideoutput}%
+%<latexrelease>                             {hide output from tracing}%
+\def\hideoutput{%
+  \tracingoutput\z@
+  \showboxbreadth\m@ne
+  \showboxdepth\m@ne
+  \tracingonline\m@ne
+}%
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{0000/00/00}{\hideoutput}%
+%<latexrelease>                             {hide output from tracing}%
+%<latexrelease>\let\hideoutput\@undefined
+%<latexrelease>\EndIncludeInRelease
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+% \end{macro}
+%
+% \LaTeX\ 改动：|\showhyphens| 在后面定义。
+%
+% 标点会影响间距。
+%    \begin{macrocode}
+%<*2ekernel>
+\nonfrenchspacing
+%</2ekernel>
+%    \end{macrocode}
+%
+%
+% \Finale
+%

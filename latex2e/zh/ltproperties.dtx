@@ -1,0 +1,1052 @@
+% \iffalse meta-comment
+%
+% File: ltproperties.dtx
+%
+% Copyright (C) 2023-2026 The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    http://www.latex-project.org/lppl.txt
+%
+% This file is part of the LaTeX base system. (The Work in LPPL)
+% and all files in that bundle must be distributed together.
+%
+% -----------------------------------------------------------------------
+%
+% The development version of the bundle can be found at
+%
+%    https://github.com/latex3/latex2e
+%
+% for those people who are interested.
+%
+% \fi
+%
+% \iffalse
+%%% From File: ltproperties.dtx
+%
+%<*driver> 
+% \fi
+\ProvidesFile{ltproperties.dtx}
+             [2026-05-01 v1.0n LaTeX Kernel (Properties)]
+% \iffalse
+%
+\documentclass[full]{l3in2edoc}
+\GetFileInfo{ltproperties.dtx}
+
+\EnableCrossrefs
+\CodelineIndex
+\begin{document}
+  \DocInput{ltproperties.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   记录与交叉引用文档属性^^A
+%  \thanks{This module has version
+%    \fileversion\ dated \filedate, \copyright\ The \LaTeX\
+%    Project.}
+% }
+%
+% \author{^^A
+%  The \LaTeX\ Project\thanks
+%    {^^A
+%      E-mail:
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \maketitle
+%
+% \begin{documentation}
+% \begin{abstract}
+% 本代码实现用于记录并（可展开地）引用文档属性的命令。
+% 它扩展了标准的 \cs{label}/\cs{ref}/\cs{pageref}
+% 命令。
+% \end{abstract}
+%  
+% \tableofcontents
+%  
+% \section{简介}
+% 
+% 本模块允许记录各种文档属性的\enquote{当前状态}
+%（通常是宏的内容和计数器的值），并在其他地方通过标签访问它们。
+% 可记录和读取的属性列表并非固定，用户可以扩展。
+% 属性的值记录在 \texttt{.aux} 文件中，并可在第二次编译时读取。
+%
+%
+% 
+%
+% 本模块使用了属性与标签这两个概念。标签是文档的一个参考点：
+% 对用户而言是一个名字。属性是 \LaTeX{} 可以跟踪的东西，
+% 例如页码、章节号或章节名。标签和属性的名字可以任意取。
+% 注意二者各有一个独立的命名空间。
+%
+%
+% \section{设计讨论}
+%
+% 此处的设计很大程度上借鉴了 \pkg{zref} 的思路。特别地，
+% 有两个独立的概念：可在两次运行之间记录的属性，
+% 以及由这些属性的列表组成的标签。
+% 之所以分开，是因为各个标签希望记录部分而非全部属性。
+% 例如，一个关心位置的标签会跟踪当前点的 $x$ 和 $y$ 坐标，
+% 但不跟踪页码。
+%
+%
+% 在当前实现中，所有属性共享同一个命名空间。
+% 这允许多个列表复用相同的属性，例如页码、绝对页码等。
+% 这确实意味着\emph{修改}一个标准属性会带来问题。
+% 不过，有些属性定义复杂（再次参见目前的 \pkg{zref}）：
+% 把它们放在同一个共享空间中可以避免复制代码。
+%
+%
+% 标签本可以用 |prop| 数据实现。目前没有这样做，
+% 因为没有明显的需求要映射或复制这些数据。
+% 因此，使用像\enquote{经典}做法那样的散列表可以获得更快的性能。
+% 写入 |.aux| 文件的数据使用简单的成对\emph{平衡文本}而非键值对：
+% 这避免了对名字的任何限制，并同样带来性能提升。
+%
+%
+% \pkg{expl3} 版本的标签命令不使用 \cs{@bsphack}/\cs{@esphack}
+% 来避免重复空格，但 \LaTeXe{} 命令使用，因为它位于文档命令层。
+%
+% 
+% 引用命令是可展开的。
+% 
+% 目前该代码对主 \cs{label} 和 \cs{ref} 命令几乎没有影响，
+% 因为太多外部宏包依赖于其具体实现。
+% 但有一个例外：
+% 标签名共享同一命名空间。这意味着若同时使用 |\label{ABC}| 和
+% |\RecordProperties{ABC}{page}|，会产生警告
+% \texttt{Label `ABC' multiply defined}。
+%
+% \section{处理未知标签与属性}
+% 对于标准的 \cs{label}/\cs{ref} 命令，所请求的标签
+% 要么在 |.aux| 文件中（因而已知），要么不在。
+% 第一种情况下可使用存储的值，
+% 第二种情况下引用命令会打印两个问号。
+% 
+% 对于灵活的属性列表，引用命令要求取在某个标签名下存储的
+% 某个特定属性的值，因此我们必须考虑更多变体：
+%
+% \begin{itemize}
+% \item 若所请求的属性未知（未声明），说明系统设置不正确，
+% 会发出错误。
+% \item 若标签未知，则使用该属性的默认值。
+% \item 若标签已知，但未为该属性提供值，
+% 则同样使用该属性的默认值。
+% \item 命令 |\property_ref:nnn| 允许给出局部默认值，
+% 在前两种情况下替代属性默认值使用。
+% \end{itemize}
+% 
+% \section{重新编译消息}
+% 
+% 由于引用命令是可展开的，它们既不能发出标签或标签-属性组合
+% 未知的消息，也不能在 \LaTeX{} 运行结束时触发重新编译消息。
+%
+% 
+% 因此在需要时必须手动触发这类消息。为此提供了两个命令：
+% \cs{property_ref_undefined_warn:} 和 \cs{property_ref_undefined_warn:nn}。
+% 描述见下文。
+% 
+% \section{待办事项}
+% 
+% \begin{itemize}
+%  \item \texttt{xpos} 和 \texttt{ypos} 属性要求先存储位置，
+% 但目前还没有（公开的）与引擎无关的接口。代码必须使用
+% \cs{tex_savepos:D}。
+% \end{itemize}
+% 
+% \section{代码接口}
+%
+% \begin{function}{\property_new:nnnn,\property_gset:nnnn}
+%   \begin{syntax}
+%     \cs{property_new:nnnn}  \Arg{property} \Arg{setpoint} \Arg{default} \Arg{code}
+%     \cs{property_gset:nnnn} \Arg{property} \Arg{setpoint} \Arg{default} \Arg{code}
+%   \end{syntax}
+%  \LaTeXe-接口：见 \cs{NewProperty}、\cs{SetProperty}。\\
+%   将 \meta{property} 设置为具有指定的 \meta{default}，并在
+%   \meta{setpoint}（|now| 或 |shipout|）处把 \meta{code} 的结果
+%   写为标签的一部分。\meta{code} 应当可展开。
+% \meta{code} 的展开结果（即属性的值）被写入 |.aux| 文件，
+% 并在下一次编译时读回。值应假定届时
+% 标准 \LaTeX{} catcode 机制生效，且 |@| 为字母。
+%   
+%   若属性在宏包内声明，建议其名字由字母、连字符和斜杠组成，
+%   并始终按如下结构组织：\\
+%   \meta{package-name}\texttt{/}\meta{property-name}。
+%
+% \end{function}
+%
+% \begin{function}
+%   {
+%     \property_record:nN,
+%     \property_record:nn, \property_record:nV, \property_record:ee
+%   }
+%   \begin{syntax}
+%      \cs{property_record:nN} \Arg{label} \meta{clist var}
+%      \cs{property_record:nn} \Arg{label} \Arg{clist}
+%   \end{syntax}
+%   \LaTeXe{}-接口：见 \cs{RecordProperties}。\\
+%   把 \meta{clist} 给出的属性列表写入 |.aux| 文件，
+%   并附上指定的 \meta{label}。
+% \end{function}
+%
+% \begin{function}[EXP]{\property_ref:nn,\property_ref:ee}
+%   \begin{syntax}
+%      \cs{property_ref:nn} \Arg{label} \Arg{property}
+%   \end{syntax}
+%   \LaTeXe{}-接口：见 \cs{RefProperty}。\\
+%   展开为 \meta{label} 对应 \meta{property} 的值（若可用），
+%   否则展开为该属性的默认值。
+%   若 \meta{property} 未用 |\property_new:nnnn| 声明，
+%   则发出错误。若引用无法解析，该命令会置起一个内部的、
+%   可展开的局部标志。
+% \end{function}
+% 
+% \begin{function}[EXP,added=2025-11-20]{\property_item:nn,\property_item:ee}
+%   \begin{syntax}
+%      \cs{property_item:nn} \Arg{label} \Arg{property}
+%   \end{syntax}
+%      
+%   像 |\property_ref:nn| 那样取出 \meta{label} 对应 \meta{property} 的值，
+%   但结果被 |\unexpanded| 原语（|\exp_not:n|）包裹，
+%   这意味着当 \meta{value} 出现在 \texttt{e} 型或 \texttt{x} 型参数
+%   展开中时不会进一步展开。例如，这允许处理包含在展开上下文中
+%   不安全的用户命令的值。
+% \end{function}
+% 
+% \begin{function}[EXP]{\property_ref:nnn,\property_ref:een}
+%   \begin{syntax}
+%     \cs{property_ref:nnn} \Arg{label} \Arg{property} \Arg{local default}
+%   \end{syntax}
+%  \LaTeXe{}-接口：见 \cs{RefProperty}。\\
+%  展开为 \meta{label} 对应 \meta{property} 的值（若可用），
+%  否则展开为 \meta{local default}。
+%  若 \meta{property} 未用 |\property_new:nnnn| 声明，
+%  则发出错误。若引用无法解析，该命令会置起一个内部的、
+%  可展开的局部标志。
+% \end{function}
+% 
+% \begin{function}[EXP,added=2026-05-01]{\property_item:nnn,\property_item:een}
+%   \begin{syntax}
+%      \cs{property_item:nnn} \Arg{label} \Arg{property} \Arg{local default}
+%   \end{syntax}
+%      
+%   取出 \meta{label} 对应 \meta{property} 的值（若可用），否则取
+%   \meta{local default}，但结果被 |\unexpanded| 原语
+%   （|\exp_not:n|）包裹，这意味着当 \meta{value} 出现在
+%   \texttt{e} 型或 \texttt{x} 型参数展开中时不会进一步展开。
+%   例如，这允许处理包含在展开上下文中不安全的用户命令的值。
+% \end{function}
+%
+% \begin{function}{\property_ref_undefined_warn:}
+%   \begin{syntax}
+%     \cs{property_ref_undefined_warn:}
+%   \end{syntax}
+%  \LaTeXe{}-接口：不提供。\\
+%  在文档末尾触发标准警告
+%  \\
+%  \hspace*{1em}\texttt{LaTeX Warning: There were undefined references.}
+%  \\
+%  若最近有一次 \cs{property_ref:nn} 或 \cs{property_ref:nnn}
+%  无法解析并因此置起了标志。\enquote{最近}指在同一组中
+%  或某个外层组中！
+%
+% \end{function}
+%
+% \begin{function}{\property_ref_undefined_warn:n,\property_ref_undefined_warn:e}
+%   \begin{syntax}
+%     \cs{property_ref_undefined_warn:n} \Arg{label}
+%   \end{syntax}
+%  \LaTeXe{}-接口：不提供。\\
+%  在文档末尾触发标准警告\\
+%  \hspace*{1em}\texttt{LaTeX Warning: There were undefined references.}
+%  \\
+%  若 \meta{label} 未知。在调用处它还会发出警告\\
+%  \hspace*{1em}%
+%  \texttt{Reference~`\meta{label}'~on~page~\meta{page}\space undefined}.
+%
+% \end{function}
+% 
+% \begin{function}{\property_ref_undefined_warn:nn,\property_ref_undefined_warn:ee}
+%   \begin{syntax}
+%     \cs{property_ref_undefined_warn:nn} \Arg{label} \Arg{property}
+%   \end{syntax}
+%  \LaTeXe{}-接口：见 \cs{RefUndefinedWarn}。\\
+%  在文档末尾触发标准警告\\
+%  \hspace*{1em}%
+%  \texttt{LaTeX Warning: There were undefined references.}\\
+%  若引用无法解析。
+%  在调用处它还会发出警告\\
+%  \hspace*{1em}%
+%  \texttt{Reference~`\meta{label}'~on~page~\meta{page} undefined}\\
+%   若标签未知，或更具体的\\
+%  \hspace*{1em}%
+%  \texttt{Property `\meta{property}' undefined for reference
+%    `\meta{label}' on page \meta{page}}\\
+%
+%  若标签已知但未为所请求的属性提供值。
+% \end{function}
+% 
+% \begin{function}[pTF]{\property_if_exist:n,\property_if_exist:e}
+%   \begin{syntax}
+%     \cs{property_if_exist_p:n} \Arg{property}
+%     \cs{property_if_exist:nTF} \Arg{property} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%  \LaTeXe{}-接口：\cs{IfPropertyExistsTF}。\\
+%   测试 \meta{property} 是否已声明。
+% \end{function}
+%
+% \begin{function}[pTF]{\property_if_recorded:n,\property_if_recorded:e}
+%   \begin{syntax}
+%     \cs{property_if_recorded_p:n} \Arg{label} 
+%     \cs{property_if_recorded:nTF} \Arg{label} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%  \LaTeXe{}-接口：\cs{IfLabelExistsTF}\\
+%   测试 \meta{label} 是否已知。若标签是用标准 \cs{label} 命令
+%   设置的，此测试同样为真。
+% \end{function}
+%
+% \begin{function}[pTF]{\property_if_recorded:nn,\property_if_recorded:ee}
+%   \begin{syntax}
+%     \cs{property_if_recorded_p:nn} \Arg{label} \Arg{property}
+%     \cs{property_if_recorded:nnTF} \Arg{label} \Arg{property} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   \LaTeXe{}-接口：\cs{IfPropertyRecordedTF}。\\
+%   测试标签 \meta{label} 是否已知，以及它是否提供了 \meta{property} 的值。
+% \end{function}
+%
+% \section{辅助文件接口}
+%
+% \begin{function}{\new@label@record}
+%   \begin{syntax}
+%      \cs{new@label@record} \Arg{label} \Arg{data}
+%   \end{syntax}
+%   这是一个仅供 |.aux| 文件使用的命令。它加载 \meta{data} 的
+%   键值列表，使其对 \meta{label} 可用。
+% \end{function}
+%
+% \section{\LaTeXe{} 接口}
+% 
+% \LaTeXe{} 接口总会展开标签和属性参数。
+% 这意味着在名字中使用活动字符或命令时必须小心。
+% UTF-8 字符受保护，应当安全，与大多数 babel 简写类似。
+% 
+% \begin{function}{\NewProperty,\SetProperty}
+%   \begin{syntax}
+%     \cs{NewProperty} \Arg{property} \Arg{setpoint} \Arg{default} \Arg{code}
+%     \cs{SetProperty} \Arg{property} \Arg{setpoint} \Arg{default} \Arg{code}
+%   \end{syntax}
+%   将 \meta{property} 设置为具有指定的 \meta{default}，并在
+%   \meta{setpoint}（|now| 或 |shipout|）处把 \meta{code} 的结果
+%   写为标签的一部分。\meta{code} 应当可展开。
+% \meta{code} 的展开结果（即属性的值）被写入 |.aux| 文件，
+% 并在下一次编译时读回（届时通常
+% 标准 \LaTeX{} catcode 机制生效，且 |@| 为字母）。
+%   
+% \end{function}
+% 
+% \begin{function}{\RecordProperties}
+%   \begin{syntax}
+%      \cs{RecordProperties} \Arg{label} \Arg{clist}
+%   \end{syntax}
+%   把 \meta{clist} 给出的属性列表写入 |.aux| 文件，
+%   并附上指定的 \meta{label}。与标准 \cs{label} 命令类似，
+%   参数会被展开。因此 \meta{clist} 可以是包含属性列表的宏。
+%   同样与标准 \cs{label} 命令类似，该命令被一对
+%   \cs{@bsphack}/\cs{@esphack} 包裹以保留间距。
+% \end{function}
+%
+% \begin{function}[EXP]{\RefProperty}
+%   \begin{syntax}
+%      \cs{RefProperty} \oarg{local default} \Arg{label} \Arg{property}
+%   \end{syntax}
+%   展开为 \meta{label} 对应 \meta{property} 的值（若可用），
+%   否则展开为该属性的默认值，或——若给出——
+%   展开为 \meta{local default}。
+%   若 \Arg{property} 未声明，则发出错误。
+% \end{function}
+% 
+% \begin{function}{\IfPropertyExistsTF,\IfPropertyExistsT,\IfPropertyExistsF}
+%   \begin{syntax}
+%     \cs{IfPropertyExistsTF} \Arg{property} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{property} 是否已声明。
+% \end{function}
+%
+% \begin{function}{\IfLabelExistsTF,\IfLabelExistsT,\IfLabelExistsF}
+%   \begin{syntax}
+%     \cs{IfLabelExistsTF} \Arg{label} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{label} 是否已记录。若标签是用标准 \cs{label} 命令
+%   设置的，此测试同样为真。
+% \end{function}
+% 
+% \begin{function}{\IfPropertyRecordedTF,\IfPropertyRecordedT,\IfPropertyRecordedF}
+%   \begin{syntax}
+%     \cs{IfPropertyRecordedTF} \Arg{label} \Arg{property} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试标签以及 \meta{label} 对应 \meta{property} 的值是否都已知。
+% \end{function}
+%
+% \begin{function}{\RefUndefinedWarn}
+%   \begin{syntax}
+%      \cs{RefUndefinedWarn} \Arg{label} \Arg{property}
+%   \end{syntax}
+%  在文档末尾触发标准警告\\
+%  \hspace*{1em}%
+%  \texttt{LaTeX Warning: There were undefined references.}\\
+%  若 \meta{label} 和 \meta{property} 的引用无法解析。
+%
+%  在调用处它还会发出警告\\
+%  \hspace*{1em}%
+%  \texttt{Reference `\meta{label}' on page \meta{page} undefined}\\
+%  若标签未知，或更具体的\\
+%  \hspace*{1em}%
+%  \texttt{Property `\meta{property}' undefined for reference
+%  `\meta{label}' on page \meta{page}}
+%  若标签已知但未为所请求的属性提供值。
+% \end{function}
+%
+% \section{预声明的属性}
+%
+% \begin{variable}{abspage}
+%   （shipout）当前页的绝对值：从 $1$ 开始，
+%   每次 shipout 单调递增。
+% \end{variable}
+%
+% \begin{variable}{page}
+%   （shipout）由 \cs{thepage} 给出的当前页：根据当前样式，
+%   它可能是数值也可能不是。与 \cs{abspage} 对照。
+%   用标准 \cs{label}/\cs{pageref} 也能得到此值。
+% \end{variable}
+%
+% \begin{variable}{pagenum}
+%   （shipout）以阿拉伯数字表示的当前页。适合整数运算和比较。
+%
+% \end{variable}
+% 
+% \begin{variable}{label}
+%   （now）\cs{@currentlabel} 的内容。这也是用标准
+%   \cs{label}/\cs{ref} 得到的值。
+% \end{variable}
+% 
+% \begin{variable}{title}
+%    （now）\cs{@currentlabelname} 的内容。
+%   该命令由 \pkg{nameref} 宏包和某些类（如 \pkg{memoir}）
+%   等填充。
+% \end{variable}
+% 
+% \begin{variable}{target}
+%   （now）\cs{@currentHref} 的内容。
+%   该命令通常由例如 \pkg{hyperref} 填充，
+%   给出它最近创建的目的地的名字。
+% \end{variable}
+% 
+% \begin{variable}{pagetarget}
+%   （shipout）\cs{@currentHpage} 的内容。
+%   该命令由例如较新版本的 \pkg{hyperref} 填充，
+%   给出它最近创建的页面目的地的名字。
+%
+% \end{variable}
+% 
+% \begin{variable}{counter}
+%   （now）\cs{@currentcounter} 的内容。
+%   在 \cs{refstepcounter} 之后，该命令包含计数器的名字。
+% \end{variable}
+% 
+% \begin{variable}{xpos,ypos}
+%   （shipout）存储先前用 \cs{pdfsavepos}/\cs{savepos} 保存的
+%   某点的 $x$ 和 $y$ 坐标。
+%   例如（若使用 bidi，可能需要在标签前后都保存位置）：
+%
+%   \begin{verbatim}
+%     \tex_savepos:D 
+%     \property_record:nn{myposition}{xpos,ypos}
+%     \tex_savepos:D 
+%   \end{verbatim}  
+% \end{variable}
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{实现}
+%
+%    \begin{macrocode}
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%    \begin{macrocode}
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=property>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\NewModuleRelease{2023/11/01}{ltproperties}
+%<latexrelease>                 {Cross-referencing~properties}
+%    \end{macrocode}
+%
+% \changes{v1.0m}{2026-03-12}{在 expl3 代码中从 \texttt{x} 型改为
+%   \texttt{e} 型展开}
+%
+% 此处的做法紧密基于 \pkg{zref}：把属性列表和属性本身分开，
+% 使后者可以被多次使用并以不同组合出现。
+%
+% 不过并非全部照抄。首先，我们把属性列表视为简单的逗号列表：
+% 这使我们既能使用已保存的列表，也能使用动态列表，
+% 并避免另一种数据结构。代价是错误在使用点才被检测到，
+% 但在任何真实场景中本来也应如此（对 \tn{zref@labelbyprop} 也成立）。
+% 其次，我们允许属性具有任意名字，
+% 因为代码不要求它们能被 token 化为控制序列。
+%
+%
+%
+% \begin{macro}{\property_new:nnnn, \property_gset:nnnn, \@@_gset:nnnn}
+%   由于属性可以被重置，它们不是常量。但它们也有
+%   各种必需的数据。因此我们采用与颜色相同的做法，
+%   把它们做成声明。在数据上，我们需要实现细节、
+%   默认值以及一个标志，以表明代码是立即执行还是在 shipout 时执行。
+%   最后一项用文本实现，因此需要检查。
+%   这里本可以用一组 |prop|，但由于我们从不需要映射或复制列表，
+%   使用散列表可以获得性能。
+%   \changes{v1.0j}{2025-08-01}{修正 shipout 布尔量的名字}
+%    \begin{macrocode}
+\cs_new_protected:Npn \property_new:nnnn #1#2#3#4
+  {
+    \cs_if_free:cTF { @@_code_ #1 : }
+      {
+        \exp_args:Ne \@@_gset:nnnn { \tl_to_str:n {#1} }
+         {#2} {#3} {#4}
+      }
+      {
+        \msg_error:nn { property }{ exists }{#1}
+      }   
+  }
+\cs_new_protected:Npn \property_gset:nnnn #1#2#3#4
+  {
+    \@@_gset:ennn { \tl_to_str:n {#1} }
+      {#2} {#3} {#4}
+  }
+\cs_new_protected:Npn \@@_gset:nnnn #1#2#3#4
+  {
+    \cs_gset:cpn { @@_code_ #1 : } {#4}
+    \tl_gclear_new:c { g_@@_default_ #1 _tl }
+    \tl_gset:cn { g_@@_default_ #1 _tl } {#3}
+    \bool_if_exist:cF { g_@@_shipout_ #1 _bool }
+      { \bool_new:c { g_@@_shipout_ #1 _bool } }
+    \str_case:nnF {#2}
+      {
+        { now } { { \bool_gset_false:c { g_@@_shipout_ #1 _bool } } }
+        { shipout }
+          { \bool_gset_true:c { g_@@_shipout_ #1 _bool } }
+      }
+      { \msg_error:nnnn { property } { unknown-setpoint } {#1} {#2} }
+  }
+\cs_generate_variant:Nn \@@_gset:nnnn {ennn}
+%    \end{macrocode}
+% \end{macro}
+% 
+% \begin{macro}{\NewProperty,\SetProperty}
+% 为保持一致，我们展开属性名，但这不值得为 L3 命令
+% 新增变体。
+% \changes{v1.0c}{2023-09-20}{使用 \cs{protected@edef}}
+%    \begin{macrocode}
+\cs_new_protected:Npn \NewProperty #1#2#3#4
+  {
+    \protected@edef\reserved@a{#1}
+    \exp_args:No \property_new:nnnn {\reserved@a} {#2}{#3}{#4}
+  }  
+\cs_new_protected:Npn \SetProperty #1#2#3#4
+  {
+    \protected@edef\reserved@a{#1}
+    \exp_args:No \property_gset:nnnn {\reserved@a} {#2}{#3}{#4}
+  }    
+%    \end{macrocode}
+% \end{macro}
+% 
+% \begin{macro}{\property_record:nN}
+% \begin{macro}
+%   {
+%     \property_record:nn,
+%     \property_record:nV,
+%     \property_record:ee,
+%     \property_record:oo,
+%     \@@_record:nn,
+%     \@@_record:en
+%   }
+% \begin{macro}[EXP]
+%   {\@@_record_value:n, \@@_record_value_aux:n, \@@_record_value_aux:e}
+%   在打标签时写数据意味着在此阶段展开，之后可能还要再展开一次。
+%   用 \pkg{expl3} 做这些都很简单：我们接受列表末尾多余的逗号，
+%   因为这比整理掉它更容易处理，而且没有实际坏处。
+%
+% \changes{v1.0d}{2024-01-17}{使用 \cs{protected@write}}%
+% \changes{v1.0f}{2024-09-05}{移除 \cs{if@filesw} 测试，以与 \cs{label} 一致，
+%   tagging-project issue 696}%
+%    \begin{macrocode}
+\cs_new_protected:Npn \property_record:nN #1#2
+  { \property_record:nV {#1} #2 }
+\cs_new_protected:Npn \property_record:nn #1#2
+  { \@@_record:en { \tl_to_str:n {#1} } {#2} }
+\cs_generate_variant:Nn \property_record:nn { nV , ee, oo }
+\cs_new_protected:Npn \@@_record:nn #1#2
+  {
+    \protected@write \@auxout {}
+      {
+        \token_to_str:N \new@label@record 
+          {#1}
+          { \clist_map_function:nN {#2} \@@_record_value:n }
+      }
+  }
+\cs_generate_variant:Nn \@@_record:nn { e }
+\cs_new:Npn \@@_record_value:n #1
+  { \@@_record_value_aux:e { \tl_to_str:n {#1} } }
+\cs_new:Npn \@@_record_value_aux:n #1
+  {
+    \cs_if_exist:cTF { @@_code_ #1 : }
+      {
+        {#1}
+        {
+          \bool_if:cTF { g_@@_shipout_ #1 _bool }
+            { \exp_not:c }
+            { \use:c }
+              { @@_code_ #1 : }
+        }
+      }
+      { \msg_expandable_error:nnn { property } { not-declared } {#1} }
+  }
+\cs_generate_variant:Nn \@@_record_value_aux:n { e }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\RecordProperties}
+% \changes{v1.0c}{2023-09-20}{使用 \cs{protected@edef} 以更安全地处理活动字符。} %
+%    \begin{macrocode}
+\NewDocumentCommand\RecordProperties { m m }
+  {
+    \@bsphack
+    \protected@edef\reserved@a{#1}
+    \protected@edef\reserved@b{#2}
+    \property_record:oo {\reserved@a}{\reserved@b}
+    \@esphack
+  }  
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{引用命令}
+%
+% \begin{variable}{ l_@@_ref_flag }
+%   当引用无法解析时被置起的标志。
+%    \begin{macrocode}
+\flag_new:n { l_@@_ref_flag }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\property_ref:nn,\property_ref:ee}
+%   查找标签/属性组合，若未找到则回退到该属性的默认值。
+%
+%    \begin{macrocode}
+\cs_new:Npn \property_ref:nn #1#2
+  { 
+    \@@_ref:een 
+      { \tl_to_str:n {#1} } 
+      { \tl_to_str:n {#2} }
+      { \tl_use:c { g_@@_default_ #2 _tl } } 
+  }
+\cs_generate_variant:Nn \property_ref:nn {ee}  
+%    \end{macrocode}
+% \end{macro}
+% 
+% \begin{macro}[EXP]{\property_ref:nnn,\property_ref:een, \@@_ref:nnn, \@@_ref:een}
+%   这允许设置一个局部默认值，覆盖该属性的默认值。
+%
+%    \begin{macrocode}
+\cs_new:Npn \property_ref:nnn #1#2#3
+  {
+    \@@_ref:een
+      { \tl_to_str:n {#1} }
+      { \tl_to_str:n {#2} }
+      {#3}
+  }
+\cs_new:Npn \@@_ref:nnn #1#2#3
+  {
+    \tl_if_exist:cTF { g_@@_label_ #1 _ #2 _tl }
+      { \tl_use:c { g_@@_label_ #1 _ #2 _tl } }
+      {
+        \flag_if_raised:nF 
+          { l_@@_ref_flag } { \flag_raise:n { l_@@_ref_flag } }
+%    \end{macrocode}
+%   我们仅通过检查属性的默认值来判断该属性是否已声明。
+%
+%    \begin{macrocode}
+        \tl_if_exist:cTF { g_@@_default_ #2 _tl }
+          { #3 }
+          { \msg_expandable_error:nnn { property } { not-declared } {#2} }
+      }
+  }
+\cs_generate_variant:Nn \@@_ref:nnn { ee }
+\cs_generate_variant:Nn \property_ref:nnn {een} 
+%    \end{macrocode}
+% \end{macro}
+% 
+% \begin{macro}{\property_item:nn,\property_item:ee}
+% 取出值，但用 \cs{exp_not:n} 包裹以避免进一步展开。
+% \changes{v1.0l}{2025-11-20}{添加 \cs{property_item:nn}，gh1194}
+%    \begin{macrocode}
+\cs_new:Npn \property_item:nn #1#2
+ {
+  \tl_if_exist:cTF { g_@@_label_ \tl_to_str:n {#1} _ \tl_to_str:n {#2} _tl }
+   {
+     \exp_not:v { g_@@_label_ \tl_to_str:n {#1} _ \tl_to_str:n {#2} _tl }
+   }
+   { \tl_use:c { g_@@_default_ \tl_to_str:n {#2} _tl } }
+ }
+\cs_generate_variant:Nn \property_item:nn {ee}
+%    \end{macrocode}
+% \end{macro}
+% \begin{macro}{\property_item:nnn,\property_item:een}
+% 与 \cs{property_item:nn} 相同，但允许设置局部默认值。
+% \changes{v1.0n}{2026-05-01}{添加 \cs{property_item:nnn}，gh2018}
+%    \begin{macrocode}
+\cs_new:Npn \property_item:nnn #1#2#3
+ {
+  \tl_if_exist:cTF { g_@@_label_ \tl_to_str:n {#1} _ \tl_to_str:n {#2} _tl }
+   {
+     \exp_not:v { g_@@_label_ \tl_to_str:n {#1} _ \tl_to_str:n {#2} _tl }
+   }
+   {
+     \tl_if_exist:cTF { g_@@_default_ \tl_to_str:n {#2} _tl }
+       { #3 }
+       { \msg_expandable_error:nnn { property } { not-declared } {#2} }
+   }
+ }
+\cs_generate_variant:Nn \property_item:nnn {ee}
+%    \end{macrocode}
+% \end{macro}
+% \begin{macro}[EXP]{\RefProperty}
+%   查找标签/属性组合，若未找到则回退到该属性的默认值
+%   或给定的默认值。
+%    \begin{macrocode}
+\NewExpandableDocumentCommand \RefProperty { o m m }
+  {
+    \IfNoValueTF {#1}
+      {
+        \property_ref:ee {#2}{#3}
+      }
+      {
+        \property_ref:een {#2}{#3}{#1}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% 
+% \begin{macro}{\new@label@record}
+% \begin{macro}{\@@_data:nnn}
+%   一个标准的递归循环。
+%    \begin{macrocode}
+\cs_new_protected:Npn \new@label@record #1#2
+  {
+    \tl_if_exist:cTF { r@#1 }
+      {
+        \gdef \@multiplelabels
+          { \@latex@warning@no@line { There~were~multiply-defined~labels } }
+        \@latex@warning@no@line { Label~`#1'~multiply~defined }
+      }
+      {
+        \tl_new:c { r@#1 }
+        \tl_gset:cn { r@#1 }{#2}
+      }
+    \@@_data:nnn {#1} #2 { \q_recursion_tail } { ? } \q_recursion_stop
+  }
+\cs_new_protected:Npn \@@_data:nnn #1#2#3
+  {
+    \quark_if_recursion_tail_stop:n {#2}
+    \tl_gclear_new:c { g_@@_label_ \tl_to_str:n {#1} _ \tl_to_str:n {#2} _tl }
+    \tl_gset:cn { g_@@_label_ \tl_to_str:n {#1} _ \tl_to_str:n {#2} _tl } {#3}
+    \@@_data:nnn {#1}
+  }  
+%    \end{macrocode}
+%
+% 该命令在 \cs{enddocument} 中用于测试某些标签值是否已改变。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@kernel@new@label@record@testdef #1 #2
+  {
+    \tl_if_eq:cnF { r@#1 } {#2} 
+      { \@tempswatrue }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{测试与警告}
+%
+% \begin{macro}[pTF]{\property_if_exist:n}
+%   测试属性是否已声明。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \property_if_exist:n #1 { p , T , F,  TF }  
+  % #1 property
+  {
+    \cs_if_exist:cTF { @@_code_ #1 : }
+      {
+        \prg_return_true:
+      }
+      {
+        \prg_return_false:
+      }
+  }
+\prg_generate_conditional_variant:Nnn \property_if_exist:n {e} { p , T , F,  TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\IfPropertyExistsTF,\IfPropertyExistsT,\IfPropertyExistsF}
+% \changes{v1.0e}{2024-04-17}{将 \cs{IfPropertyExistTF} 重命名为
+%                             \cs{IfPropertyExistsTF}（gh/1262）}
+%    \begin{macrocode}
+\cs_new_eq:NN \IfPropertyExistsTF \property_if_exist:eTF  
+\cs_new:Npn   \IfPropertyExistsT #1#2 {\property_if_exist:eTF {#1}{#2}{} }  
+\cs_new:Npn   \IfPropertyExistsF #1   {\property_if_exist:eTF {#1}{} }  
+%    \end{macrocode}
+% \end{macro}
+% 
+% \begin{macro}[pTF]{\property_if_recorded:n}
+%   测试标签是否已设置。
+%   随后可用于设置例如重新编译消息。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \property_if_recorded:n #1 { p , T , F,  TF }  
+  % #1 label 
+  {
+    \tl_if_exist:cTF { r@#1 }
+      {
+        \prg_return_true:
+      }
+      {
+        \prg_return_false:
+      }
+  }
+\prg_generate_conditional_variant:Nnn \property_if_recorded:n {e} { p , T , F,  TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\IfLabelExistsTF,\IfLabelExistsT,\IfLabelExistsF}
+% \changes{v1.0e}{2024-04-17}{将 \cs{IfLabelExistTF} 重命名为
+%                             \cs{IfLabelExistsTF}（gh/1262）}
+% \changes{v1.0g}{2024-09-25}{修正 \cs{IfLabelExistsT}
+%                                              和 \cs{IfLabelExistsF} 的定义}
+%    \begin{macrocode}
+\cs_new_eq:NN \IfLabelExistsTF \property_if_recorded:eTF  
+\cs_new:Npn   \IfLabelExistsT #1#2 {\property_if_recorded:eTF {#1}{#2}{} }  
+\cs_new:Npn   \IfLabelExistsF #1   {\property_if_recorded:eTF {#1}{} }  
+%    \end{macrocode}
+% \end{macro} 
+%
+% \begin{macro}[pTF]{\property_if_recorded:nn}
+% 测试标签/属性组合是否已设置
+% 随后可用于设置例如重新编译消息。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \property_if_recorded:nn #1#2 { p , T , F,  TF }  
+  % #1 label #2 property
+  {
+    \tl_if_exist:cTF { g_@@_label_ \tl_to_str:n {#1} _ \tl_to_str:n {#2} _tl }
+      {
+        \prg_return_true:
+      }
+      {
+        \prg_return_false:
+      }
+  }
+\prg_generate_conditional_variant:Nnn \property_if_recorded:nn {ee} { p , T , F,  TF }       
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\IfPropertyRecordedTF,\IfPropertyRecordedT,\IfPropertyRecordedF}
+% \changes{v1.0h}{2024-10-21}{定义 \cs{IfPropertyRecordedT}、\cs{IfPropertyRecordedF}}
+%    \begin{macrocode}
+\cs_new_eq:NN \IfPropertyRecordedTF \property_if_recorded:eeTF
+\cs_new:Npn \IfPropertyRecordedT #1#2#3 { \property_if_recorded:eeTF {#1}{#2}{#3}{} }
+\cs_new:Npn \IfPropertyRecordedF #1#2#3 { \property_if_recorded:eeTF {#1}{#2}{}{#3} }
+%    \end{macrocode}
+% \end{macro}
+% 
+% \begin{macro}{\property_ref_undefined_warn:}
+% \cs{G@refundefinedtrue} 在 \texttt{ltxref} 中定义，它会重定义一条警告消息。
+%    \begin{macrocode}
+\cs_new_protected:Npn \property_ref_undefined_warn:
+ {
+   \flag_if_raised:nT { l_@@_ref_flag }
+    {
+      \G@refundefinedtrue
+    }
+ }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\property_ref_undefined_warn:n,
+%               \property_ref_undefined_warn:e}
+%   \changes{v1.0k}{2025-09-05}{补上缺失的 |e| 变体（gh/1854）}
+%    \begin{macrocode}
+\cs_new_protected:Npn \property_ref_undefined_warn:n #1 %#1 label
+  {
+   \property_if_recorded:nF {#1}
+    {
+       \G@refundefinedtrue
+       \@latex@warning{Reference~`#1'~on~page~\thepage\space undefined}%
+    }         
+  }
+\cs_generate_variant:Nn \property_ref_undefined_warn:n {e}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\property_ref_undefined_warn:nn,
+%               \property_ref_undefined_warn:ee,
+%               \RefUndefinedWarn}
+%    \begin{macrocode}
+\cs_new_protected:Npn \property_ref_undefined_warn:nn #1#2 %#1 label, #2 property
+ {
+   \property_if_recorded:nTF {#1}
+    {
+      \property_if_recorded:nnF {#1}{#2}
+        {
+          \G@refundefinedtrue
+          \@latex@warning
+           { Property~`#2'~undefined~for~reference~`#1'~on~page~\thepage }
+        }
+    }
+    {
+       \G@refundefinedtrue
+       \@latex@warning { Reference~`#1'~on~page~\thepage\space undefined }%
+    }         
+ }
+\cs_generate_variant:Nn \property_ref_undefined_warn:nn {ee}
+\cs_set_eq:NN \RefUndefinedWarn \property_ref_undefined_warn:ee
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{预声明的属性}
+%
+% \begin{variable}{abspage}
+%    \begin{macrocode}
+\property_new:nnnn { abspage } { shipout }
+  { 0 } { \int_use:N \g_shipout_readonly_int }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{page}
+%    \begin{macrocode}
+\property_new:nnnn  { page } { shipout } { 0 } { \thepage }
+%    \end{macrocode}
+% \end{variable}
+% 
+% \begin{variable}{pagenum}
+%    \begin{macrocode}
+\property_new:nnnn  { pagenum } { shipout } { 0 } { \the \value { page } }
+%    \end{macrocode}
+% \end{variable}
+% 
+% \begin{variable}{label}
+%    \begin{macrocode}
+\property_new:nnnn  { label } { now } { ?? } { \@currentlabel }
+%    \end{macrocode}
+% \end{variable}
+% 
+% \begin{variable}{title}
+%    \begin{macrocode}
+\property_new:nnnn  { title } { now } 
+  { \exp_not:n { \textbf { ?? } } } { \@currentlabelname }
+%    \end{macrocode}
+% \end{variable}
+% 
+% \begin{variable}{target}
+%    \begin{macrocode}
+\property_new:nnnn  { target } { now } { } { \@currentHref }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{pagetarget}
+%    \begin{macrocode}
+\newcommand\@currentHpage{}
+\property_new:nnnn  { pagetarget } { shipout } { } { \@currentHpage }
+%    \end{macrocode}
+% \end{variable}
+
+% \begin{variable}{counter}
+%    \begin{macrocode}
+\property_new:nnnn  { counter } { now }  { } { \@currentcounter }
+%    \end{macrocode}
+% \end{variable}
+% 
+% \begin{variable}{xpos,ypos}
+%    \begin{macrocode}
+\property_new:nnnn  { xpos } { shipout } { 0} { \int_use:N \tex_lastxpos:D }
+\property_new:nnnn  { ypos } { shipout } { 0} { \int_use:N \tex_lastypos:D } 
+%    \end{macrocode}
+% \end{variable}
+%  
+%  \subsection{Messages}
+%    \begin{macrocode}
+\msg_new:nnnn { property } { exists }
+    { Property~'#1'~ has~ already~ been~ declared. }
+    { There~ already~ exists~ a~ property~ declaration~ with~ this~
+      name.\\
+      Please~ use~ a~ different~ name~ for~ your~ property.}
+      
+\msg_new:nnnn { property } { not-declared }
+  { Property~'#1'~not~declared. }
+  {
+    LaTeX~has~been~asked~to~use~property~'#1',~but~this~
+    name~has~not~been~declared.
+  }
+\msg_new:nnnn { property } { unknown-setpoint }
+  { Unknown~keyword~'#2'~for~setting~property~'#1'. }
+  {
+    LaTeX~has~been~asked~to~set~the~property~'#1',~but~the~keyword~
+    '#2'~is~not~one~of~the~two~known~values:~'now'~or~'shipout'.
+  }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%
+%<latexrelease>\IncludeInRelease{0000/00/00}{ltproperties}
+%<latexrelease>                 {cross-referencing~properties~(undo)}%
+%<latexrelease>
+%<latexrelease>\let \NewProperty  \@undefined
+%<latexrelease>\let \SetProperty \@undefined
+%<latexrelease>
+%<latexrelease>\let \RecordProperties  \@undefined
+%<latexrelease>\let \RefProperty \@undefined
+%<latexrelease>\let \RefUndefinedWarn  \@undefined
+%<latexrelease>
+%<latexrelease>\let \IfPropertyExistsTF \@undefined
+%<latexrelease>\let \IfLabelExistsTF \@undefined
+%<latexrelease>\let \IfPropertyRecordedTF  \@undefined
+%<latexrelease>
+%<latexrelease>\let\new@label@record \@undefined
+%<latexrelease>\let\@kernel@new@label@record@testdef\@undefined
+%<latexrelease>\EndModuleRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\ExplSyntaxOff
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    恢复模块前缀：
+%    \begin{macrocode}
+%<@@=>
+%    \end{macrocode}
+%
+%
+% \end{implementation}
+%
+% \Finale

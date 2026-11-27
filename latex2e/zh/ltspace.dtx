@@ -1,0 +1,1543 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+%
+% \iffalse
+%%% From File: ltspace.dtx
+%<*driver>
+% \fi
+\ProvidesFile{ltspace.dtx}
+             [2026-06-01 v1.3t LaTeX Kernel (spacing)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltspace.dtx}
+\title{\filename}
+\date{\filedate}
+ \author{%
+  Johannes Braams\and
+  David Carlisle\and
+  Alan Jeffrey\and
+  Leslie Lamport\and
+  Frank Mittelbach\and
+  Chris Rowley\and
+  Rainer Sch\"opf}
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \changes{v1.1a}{1994/05/16}{(ASAJ) 从 ltinit.dtx 拆出。}
+% \changes{v1.2f}{1995/05/25}{宏移至 ltlists.dtx}
+% \changes{v1.2n}{1996/04/22}{文档改进}
+% \changes{v1.2o}{1996/06/22}{添加问题文档}
+% \changes{v1.2q}{1996/07/27}{进一步记录问题}
+% \changes{v1.2r}{1996/07/27}{修正问题文档}
+% \changes{v1.2w}{1998/08/17}{文档修正。}
+% \changes{v1.3j}{2019/08/27}{将若干命令改为健壮}
+% \changes{v1.3l}{2020/03/07}{将 \cs{thinspace}、\cs{negthinspace}
+%    和 \cs{,} 移至 ltmath.dtx（gh/303）}
+%
+%
+% \section{间距}
+%
+% 本节讨论间距以及断行、分页。
+%
+% \subsection{用户命令}
+%
+% \DescribeMacro\nopagebreak\oarg{i}：\meta{i} = 0,...,4。
+%
+% 默认参数 = 4。在竖直列表中输出一个惩罚，如下：\\
+%                   0：penalty = 0\\
+%                   1：penalty = |\@lowpenalty|\\
+%                   2：penalty = |\@medpenalty|\\
+%                   3：penalty = |\@highpenalty|\\
+%                   4：penalty = 10000
+%                   4 : penalty = 10000
+%
+% \DescribeMacro\pagebreak\oarg{i}：
+%          与 \nopagebreak 相同，但惩罚为其负值。
+%
+% \DescribeMacro\linebreak\oarg{i}：同上的类比。
+%
+% \DescribeMacro\nolinebreak\oarg{i}：同上的类比。
+%
+% \DescribeMacro\samepage：
+% 通过把以下惩罚设为 10000，在大多数地方禁止分页：\\
+%                    |\interlinepenalty|\\
+%                    |\predisplaypenalty|\\
+%                    |\postdisplaypenalty|\\
+%                    |\interdisplaylinepenalty|\\
+%                    |\@beginparpenalty|\\
+%                    |\@endparpenalty|\\
+%                    |\@itempenalty|\\
+%                    |\@secpenalty|\\
+%                    |\interfootnotelinepenalty|
+%                    |\interfootnotelinepenalty|
+%
+% \DescribeMacro{\\}：初始定义为 |\newline|
+%
+% |\\|\oarg{length}：初始定义为
+%              |\vspace|\marg{length}|\newline|\\
+%              注意：|\\*| 会添加 |\vadjust{\penalty 10000}|
+%
+% 已废弃命令（从未写入手册）：
+%
+% |\obeycr|：定义 <CR> == |\\\relax|\\
+% |\restorecr|：把 <CR> 恢复为通常含义。
+%
+%
+% \MaybeStop{}
+%
+% \subsection{Chris 的注释}
+%
+% 水平模式下对空格的处理有若干方面不一致，或在某些情况下
+% 不能良好工作。这些主要关系到忽略那些本会排出词间空格的
+% 空格 token 的效果。
+
+%
+% 抵消这类空格 token 的效果由两种机制实现：
+% mechanisms:
+% \begin{itemize}
+% \item |\unskip| 用于移除刚刚由一个已经起作用的空格添加的 glue；
+% 它有时在对 |\lastskip| 做 |\ifdim| 测试之后被调用（见下）；
+% 在对 |\lastskip| 的 |\ifdim| 测试后调用（见下文）；
+% \item |\ignorespaces| 用于忽略尚未到来的空格 token。
+% \end{itemize}
+%
+% 对 |\lastskip| 的测试有时是判断是否等于零，有时是判断是否为正。
+% 还要记住，该测试只针对 glue 的自然长度，且无法把没有 glue
+% 与自然长度为零的 glue 区分开：总之，这是一个相当糟糕的测试。
+
+% 不清楚为什么这些测试不都相同；我认为它们都应测试相等。
+% |\unskip| 常用的一处是在 |\par| 之前（|\par| 内部本身也做一次 |\unskip|），
+% 而一段代码（在 |\@item| 中）甚至在 |\par| 之前做了两次 |\unskip|。
+% 这些用法可能是化石代码，但如果确实必要，也许用 |\@killglue| 更安全。
+
+
+%
+% 用 |\unskip| 这样移除 glue 有时会得到错误结果，
+% 它移除的可能不是空格 token 产生的 glue，而是其他显式 glue；
+% 这有时并非本意。
+%
+% 防止这种移除的常见做法是在不应被移除的 glue 之后加一个
+% |\hskip\z@|。这能保护该 glue 不被一次无测试的 |\unskip| 移除，
+% 但不能防止多次。它对\`测试过的 |\unskip|'确实有效。
+
+% |\hspace*| 使用它，而 |\hspace| 不使用；这是不一致的，
+% 因为星号本应只防止在行首被移除，而不是在行尾或表格中等处。
+
+%
+% 若移除 glue 的唯一考虑就是这个原因，那么一个\`测试过的 |\unskip|'
+% 加上用 |\hskip\z@| 保护就足够了，但需要一致地实现。
+
+%
+% 然而，不可见命令和环境这一类还想更聪明：其中一个会在其前后
+% 各有一个空格时，只留下一个词间空格；而且做得相当好。
+
+
+%
+% 但当其两侧没有空格 token 时就会出问题；特别地，当一个不可见物
+% 出现在一段文字的开头或结尾时，该方法仍留下一个空格 token，
+% 而通常这些情况下不应留下任何空格。
+
+%
+% 此外，当多个这样的命令由空格 token 分隔、连续出现时，
+% 现行规则也不能良好工作；它会在每隔一个不可见物之间留下 glue。
+
+%
+% 还有一个问题：当这些命令紧挨着并非来自空格 token、而是来自
+% 例如 |\hspace| 的空格时，应如何处理。它们仍应产生\`恰好一个空格'吗？
+% 若是，哪一个？值得注意的是，手册对不可见物已经足够谨慎，
+% 我们没有义务让任何东西都工作。
+
+
+%
+% 另一个值得探索的方向是：|\hspace{...}| 两侧的空格 token 是否应被忽略。
+
+%
+% 人们常建议的现行算法的一种替代方案是：把不可见物周围的所有 glue
+% 合并为其后的一个空格（通常不说明应放多少 glue）。
+% |\nolinebreak| 命令就是这样实现的（|\linebreak| 也应如此）。
+% 这对以下常见情况不能正确工作：
+% |\linebreak| 也应该是）。这在以下常见情形中不能正确工作：
+% following common case:
+% \begin{verbatim}
+%   ... 一些文本
+%   \index{some-word}
+%   some-word 和更多文本。
+% \end{verbatim}
+% 这是最优写法，因为在跨页的词的起始页为其建立索引是正常做法。
+% 另一方面，这会修复现行系统另一个常见的（且已记录的）失败：
+% 当不可见物是段落中最后一个东西时，它前面的空格不会被移除，
+% 更糟的是，它还会对段落结束机制隐藏，从而在段落末尾产生一个
+% \`空'行。
+
+
+%
+% 我认为现行系统的另一个缺陷是：下面这段被视为 |\index| 命令位于
+% 两段之间，这可能并非作者本意（因为其后没有空行）。
+% 段落，这可能不是作者预期的（因为其后没有空行）。
+% there is no empty line after it).
+% \begin{verbatim}
+%
+%   \index{beginnings}
+%   段落开头...
+% \end{verbatim}
+%
+% 我不知道有哪种算法能令人满意地处理哪怕是所有最常见情况；
+% 注意，对不同不可见物，最佳算法可能不同，因为例如 |\index|、
+% |\marginpar|、|\linebreak|、|\pagebreak| 和 |\vspace| 的常见用法
+% 与期望行为多少有些不同。[例如，|\vspace| 是否曾在段落中间使用？]
+
+
+
+%
+% 一种（正在使用的）让不可见命令在文字开头使用时不产生空格的方法，
+% 是放入一些 glue，它们在各方面几乎等同于无 glue 或零长度 glue，
+% 只是在\`是否恰好等于零'的精确测试上不同；这类 glue 的例子有
+% |\hskip 1sp|，以及可能更好但更复杂的 |\hskip -1sp \hskip 1sp|。
+% 但这只有在已知用户文字即将开始时才有效。
+
+
+%
+% 类似的顾虑也适用于竖直模式下对空格和惩罚的处理；这里还有一个
+% 额外障碍：|\unskip| 对主竖直列表不起作用。|\addvspace| 所做测试的
+% 复杂性从未被解释清楚。
+
+%
+% 竖直模式下空格技巧等的实现是另一个需要进一步关注的主要领域；
+% 我早先的实验相对当前不能令人满意的状况并没有带来多少改进。
+
+
+%
+% 一个特别的问题是：当使用下面这种非常自然的写法时会发生什么
+%（这里部分问题在于它看起来像水平模式问题，但其实不是）：
+% 像 hmode 问题，但不是）：
+% \begin{verbatim}
+%   ... 文本结尾。
+%
+%   \begin{enumerate}
+%     \item \label{item:xxx} Item text.
+%   \end{enumerate}
+% \end{verbatim}
+%
+% \subsection{一些当务之急}
+%
+% \begin{itemize}
+% \item 修复 |\linebreak| 中的 bug。
+% \item 修复 |\\*| 中的 bug。
+% \item 重新实现 |\\| 等，移除多余的 |\vadjust| 并获得更好的错误捕获
+%（这似乎涉及多得多的 token）。
+% \item 调查 |\\| 等在竖直模式下是否应为错误；我认为它们可以是空操作
+%（也许带一个警告）。
+% \item 让所有(?) |\unskip| 都包含对零 skip 的测试
+%（而不是其他测试或不测试）。
+% \item 考虑用更好的东西替换 |\hskip 1sp|（此处称为\`无穷小' skip）。
+
+% \item 检查所有 |\hskip\z@|（或类似），看是否应改为\`无穷小' skip。
+
+% \item 解决 |\hspace| 与 |\hspace*| 之间的不一致。
+% \item 移除不必要的 |\unskip|。
+% \item 调查并理顺\`newline'代码。
+% \item 为各种东西寻找更好的算法，或者（也许更容易？）
+% 修复 \TeX{} 本身。
+% \end{itemize}
+%
+% \subsection{代码}
+%
+%    \begin{macrocode}
+%<*2ekernel>
+\message{spacing,}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\pagebreak}{Make commands robust}%
+%    \end{macrocode}
+%
+%  \begin{macro}{\pagebreak}
+%  \begin{macro}{\nopagebreak}
+% \changes{v1.2h}{1995/07/05}{二者均用 \cs{@no@pgbk} 重新实现}
+% \changes{v1.2j}{1995/10/16}{(DPC) 使用 \cs{@testopt} /1911}
+%    \begin{macrocode}
+\DeclareRobustCommand\pagebreak{\@testopt{\@no@pgbk-}4}
+\DeclareRobustCommand\nopagebreak{\@testopt\@no@pgbk4}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%  \begin{macro}{\linebreak}
+%  \begin{macro}{\nolinebreak}
+% \changes{v1.2u}{1996/10/29}{二者均用 \cs{@no@lnbk} 重新实现}
+% \changes{v1.2j}{1995/10/16}{(DPC) 使用 \cs{@testopt} /1911}
+%    \begin{macrocode}
+\DeclareRobustCommand\linebreak{\@testopt{\@no@lnbk-}4}
+\DeclareRobustCommand\nolinebreak{\@testopt\@no@lnbk4}
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%  \begin{macro}{\samepage}
+% \changes{v1.3p}{2023/03/22}{添加 \cs{predisplaypenalty} 设置（gh/1022）}
+%    \begin{macrocode}
+\DeclareRobustCommand\samepage{\interlinepenalty\@M
+   \predisplaypenalty\@M
+   \postdisplaypenalty\@M
+   \interdisplaylinepenalty\@M
+   \@beginparpenalty\@M
+   \@endparpenalty\@M
+   \@itempenalty\@M
+   \@secpenalty\@M
+   \interfootnotelinepenalty\@M}
+%    \end{macrocode}
+%  \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\pagebreak}{Make commands robust}%
+%<latexrelease>
+%<latexrelease>\kernel@make@fragile\pagebreak
+%<latexrelease>\kernel@make@fragile\nopagebreak
+%<latexrelease>\kernel@make@fragile\linebreak
+%<latexrelease>\kernel@make@fragile\nolinebreak
+%<latexrelease>\kernel@make@fragile\samepage
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%
+%
+%  \begin{macro}{\@no@pgbk}
+% \changes{v1.2h}{1995/07/05}{宏替换 \cs{@pgbk}
+%                 和 \cs{@nopgbk}}
+%    \begin{macrocode}
+\def\@no@pgbk #1[#2]{%
+  \ifvmode
+    \penalty #1\@getpen{#2}%
+  \else
+    \@bsphack
+    \vadjust{\penalty #1\@getpen{#2}}%
+    \@esphack
+  \fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@no@lnbk}
+% \changes{v1.2u}{1996/10/29}{宏替换 \cs{@lnbk}
+%                 和 \cs{@nolnbk}}
+%    \begin{macrocode}
+\def\@no@lnbk #1[#2]{%
+  \ifvmode
+    \@nolnerr
+  \else
+    \@tempskipa\lastskip
+    \unskip
+    \penalty #1\@getpen{#2}%
+    \ifdim\@tempskipa>\z@
+      \hskip\@tempskipa
+      \ignorespaces
+    \fi
+  \fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\\}
+% \changes{v1.2a}{1994/11/11}{(DPC) 改为健壮}
+% \changes{v1.2d}{1994/11/14}{(DPC) 修改宏}
+%
+% \changes{v1.2u}{1996/10/29}{修正并理顺代码}
+% 新代码的目的是修复几个 bug；不过它还尝试按优先级优化以下几点：
+
+%     \begin{enumerate}
+%       \item 普通 |\\| 的高效执行；
+%       \item |\\[...]| 的高效执行；
+%       \item 内存使用；
+%       \item 命名空间使用。
+%     \end{enumerate}
+% 这些改动应对排版输出没有影响。
+% 在此处使用 |\reserved@e| 和 |\reserved@f| 似乎是安全的
+%（其他保留宏多少会带来灾难）。
+%
+% 这些改动使 |\newline| 比以前更不健壮，因此现在它像 |\\| 一样
+% 被显式设为健壮。
+%  \begin{macro}{\@normalcr}
+% |\\| 的\`正常'定义的内部形式。
+% \changes{v1.3k}{2019/11/02}{同样让 \cs{@normalcr} 健壮}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/02/02}%
+%<latexrelease>                 {\@normalcr}{Make robust}%
+\protected\def\@normalcr{%
+  \let \reserved@e \relax
+  \let \reserved@f \relax
+  \@ifstar{\let \reserved@e \vadjust \let \reserved@f \nobreak
+             \@xnewline}%
+  \@xnewline}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\let\\\@normalcr
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@normalcr}{Make robust}%
+%<latexrelease>
+%<latexrelease>\DeclareRobustCommand\\{%
+%<latexrelease>   \let \reserved@e \relax
+%<latexrelease>   \let \reserved@f \relax
+%<latexrelease>   \@ifstar{\let \reserved@e \vadjust \let \reserved@f \nobreak
+%<latexrelease>             \@xnewline}%
+%<latexrelease>  \@xnewline}
+%<latexrelease>\expandafter\let\expandafter\@normalcr
+%<latexrelease>     \csname\expandafter\@gobble\string\\ \endcsname
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%
+%
+% \begin{macro}{\@vspace@calcify}
+%    辅助命令，用于产生一个先经过 \cs{setlength} 处理的 \cs{vskip}。
+%    这样 \texttt{calc} 宏包就能作用于参数值。
+
+% \changes{v1.3m}{2020/04/21}{支持 calc 语法（gh/152）}
+% \changes{v1.3o}{2022/11/28}{在不分组的情况下支持 calc 语法（gh/967）}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@vspace@calcify}{Add calc support}%
+\def\@vspace@calcify#1{\setlength\sp@ce@skip{#1}\vskip\sp@ce@skip}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@vspace@calcify}{Add calc support}%
+%<latexrelease>
+%<latexrelease>\let\@vspace@calcify\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%    
+%
+
+
+%  \begin{macro}{\newline}
+% |\\| 的\`正常'定义的一个简单形式。
+% \changes{v1.2v}{1997/05/07}{完全改为健壮。}
+%    \begin{macrocode}
+\DeclareRobustCommand\newline{\@normalcr\relax}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@xnewline}
+%    \begin{macrocode}
+\def\@xnewline{\@ifnextchar[% ] bracket matching
+                  \@newline
+                 {\@gnewline\relax}}
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\@newline}
+% \changes{v1.3m}{2020/04/21}{支持 calc 语法（gh/152）}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@newline}{\newline calc support}%
+\def\@newline[#1]{\let \reserved@e \vadjust
+                   \@gnewline {\@vspace@calcify{#1}}}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@newline}{\newline calc support}%
+%<latexrelease>
+%<latexrelease>\def\@newline[#1]{\let \reserved@e \vadjust
+%<latexrelease>                   \@gnewline {\vskip #1}}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%  \begin{macro}{\@gnewline}
+% \changes{v1.2u}{1996/10/29}{添加宏}
+% 添加 |\nobreak| 是为了在 |\\| 结束一个溢出行时防止空行。
+% 改动于 1989 年 5 月 24 日，由 Frank Mittelbach 和 Rainer Sch\"opf 建议。
+
+% \changes{v1.2h}{1995/07/05}{使用 \cs{break}}
+%    \begin{macrocode}
+\def\@gnewline #1{%
+  \ifvmode
+    \@nolnerr
+  \else
+    \unskip \reserved@e {\reserved@f#1}\nobreak \hfil \break
+  \fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{macro}{\@getpen}
+%    \begin{macrocode}
+\def\@getpen#1{\ifcase #1 \z@ \or \@lowpenalty\or
+         \@medpenalty \or \@highpenalty
+         \else \@M \fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{macro}{\if@nobreak}
+% \changes{v1.2p}{1996/07/26}{把 \cs{global} 放入定义内}
+% 用于避免节标题后由 |\label| 等引起分页的开关。它应在
+%      |\nobreak| 之后被\textbf{全局}置真，并由下一次 |\everypar|
+%      的调用\textbf{全局}置假。
+
+%
+%      重置 |\everypar| 的命令应在适当时全局将其置假。
+%      appropriate.
+%    \begin{macrocode}
+\def\@nobreakfalse{\global\let\if@nobreak\iffalse}
+\def\@nobreaktrue {\global\let\if@nobreak\iftrue}
+\@nobreakfalse
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+% \begin{macro}{\@savsk}
+% \begin{macro}{\@savsf}
+% 用于保存 space factor 和 last skip 的寄存器。
+%    \begin{macrocode}
+\newdimen\@savsk
+\newcount\@savsf
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\@bsphack}
+% \changes{LaTeX2e}{1993/12/08}
+%         {命令重新实现；给 Chris 的迟到生日礼物}
+% \changes{LaTeX2e}{1993/12/08}{命令重新实现}
+% \changes{LaTeX2e}{1993/12/16}{修正优化}
+%  |\@bsphack| 和 |\@esphack|
+%  供 |\index| 等宏以及 |\begin{@float}| \ldots |\end{@float}| 使用，
+% 它们希望是不可见的——即在文字中间使用时不留下任何额外空格。
+
+% 这样的宏应以 |\@bsphack| 开始，以 |\@esphack| 结束。
+% 该宏不应产生任何文字，也不应改变模式。
+
+%  mode.
+%
+% 在给出当前定义之前，我们先给出一个扩展定义，它目前未被使用
+%（因为它并不像宣称的那样有效:-）
+%
+%    这些是通用技巧，试图在\`不可见命令'也出现在竖直模式时做出合理处理。
+
+%
+%    它们需要同时处理水平模式（加 spacefactor）和竖直模式下的空格，
+%    以及断行等。在竖直模式下，这意味着要确保后续的 |\addvspace| 等
+%    在 |\lastskip| 中看到正确的 glue。
+
+%
+%    事实上，这些改进版本应用于其他应当不可见的\`whatsit、thingy 等'。
+%    它们只用于命令，不用于环境（参见关于 |\@Esphack| 的注释）。
+
+%
+%    顺便问一句，有人知道为什么标准技巧用 |\ifmmode\else| 包裹，
+%    而不是简单的 |\ifhmode| 吗？
+%
+%    还有，保存 spacefactor 在某些情况下是否必不可少？
+%    我有一些扩展确实需要它，但在标准用法中似乎并非如此。
+%    在标准使用中看起来如此。
+%\begin{verbatim}
+%\def \@bsphack{%
+%  \relax \ifvmode
+%    \@savsk \lastskip
+%    \ifdim \lastskip=\z@
+%    \else
+%      \vskip -\lastskip
+%    \fi
+%  \else
+%    \ifhmode
+%      \@savsk \lastskip
+%      \@savsf \spacefactor
+%    \fi
+%  \fi
+%}
+%\end{verbatim}
+%    我认为在竖直模式下，最安全的做法是在这类东西之后立即放一个
+%    |\nobreak|，因为 write、insert 等后面跟 glue 会给出有效的断点，
+%    而且一般来说，产生断点是可能的，消除断点却不可能。
+%    一般来说，可以创建断点但不能销毁它们。
+%    destroy them.
+%\begin{verbatim}
+%\def \@esphack{%
+%   \relax \ifvmode
+%     \nobreak
+%     \ifdim \@savsk=\z@
+%     \else
+%       \vskip\@savsk
+%     \fi
+%   \else
+%     \ifhmode
+%       \spacefactor \@savsf
+%       \ifdim \@savsk>\z@
+%         \ignorespaces
+%       \fi
+%     \fi
+%   \fi
+%}
+%\end{verbatim}
+%    目前我们将忽略竖直版本，直到它们正确为止。
+%    它们是正确的。
+% \changes{LaTeX2e}{1993/12/19}{自制生日礼物似乎有问题}
+
+%    \begin{macrocode}
+\def\@bsphack{%
+  \relax
+  \ifhmode
+    \@savsk\lastskip
+    \@savsf\spacefactor
+  \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@esphack}
+%   |\@bsphack| 的配对命令。若该命令未与 |\@bsphack| 正确配对，
+%   可能会得到底层 \TeX{} 错误：``BAD spacefactor''。
+%   一种可能原因是在竖直模式调用 |\@bsphack|，然后做某些事
+%   （有时）进入水平模式，最后才调用 |\@esphack|。即使不产生错误，
+%   这也是错的，因为 |\@esphack| 届时会使用早先某次 |\@bsphack| 调用
+%   为 |\@savsk| 和 |\@savsf| 保存的值，而那与当前情况毫无关系。
+
+
+
+% \changes{v1.3d}{2015/01/11}{允许断词（Donald Arseneau pr/3498）（latexrelease）}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2026/06/01}%
+%<latexrelease>                 {\@esphack}{chained space hacks}%
+%<*2ekernel|latexrelease>
+\def\@esphack{%
+  \relax
+  \ifhmode
+    \spacefactor\@savsf
+    \ifdim\@savsk>\z@
+%    \end{macrocode}
+% \changes{v1.3f}{2015/11/07}
+%         {仅当 hlist 末尾无空格时才加空格 latex/4443}
+%    \begin{macrocode}
+      \ifdim\lastskip=\z@
+%    \end{macrocode}
+%    若有多个空格技巧连续出现（中间隔一个空格），\LaTeX{} 仍会得到
+%    多于一个空格，因为 \cs{z@skip} 阻止第二个空格技巧识别出
+%    不应再加空格。为避免这一点，我们添加一个特殊的\`零'空格，
+%    它在 \cs{lastskip} 看来像一个正空格。
+
+
+%      
+%    不过有一个副作用：若空格技巧是段落中最后一个东西，
+%    \texttt{1sp} 会被丢弃，实际上我们允许最后一行超出 1sp，
+%    但这比过去引入的额外空格要好。
+
+% \changes{v1.3t}{2025/12/17}
+%         {链接调用时防止产生额外空格（gh/1910）}
+%    \begin{macrocode}
+        \nobreak
+%        \hskip\z@skip
+        \hskip-1sp\relax\hskip1sp\relax
+      \fi
+      \ignorespaces
+    \fi
+%    \end{macrocode}
+% \changes{v1.3i}{2018/10/10}
+%         {当 @nobreak 为真且在节之后时不引入断点}
+%    \begin{macrocode}
+  \else
+    \ifvmode
+      \if@nobreak\nobreak\else\if@noskipsec\nobreak\fi\fi
+    \fi
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+  \fi
+}%
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2018/10/10}%
+%<latexrelease>                 {\@esphack}{hyphenation and nobreak after space hack}%
+
+%<latexrelease>\def\@esphack{%
+%<latexrelease>  \relax
+%<latexrelease>  \ifhmode
+%<latexrelease>    \spacefactor\@savsf
+%<latexrelease>    \ifdim\@savsk>\z@
+%<latexrelease>      \ifdim\lastskip=\z@
+%<latexrelease>        \nobreak \hskip\z@skip
+%<latexrelease>      \fi
+%<latexrelease>      \ignorespaces
+%<latexrelease>    \fi
+%<latexrelease>  \else
+%<latexrelease>    \ifvmode
+%<latexrelease>      \if@nobreak\nobreak\else\if@noskipsec\nobreak\fi\fi
+%<latexrelease>    \fi
+%<latexrelease>  \fi}%
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2015/10/01}%
+%<latexrelease>                 {\@esphack}{hyphenation and nobreak after space hack}%
+%<latexrelease>\def\@esphack{%
+%<latexrelease>  \relax
+%<latexrelease>  \ifhmode
+%<latexrelease>    \spacefactor\@savsf
+%<latexrelease>    \ifdim\@savsk>\z@
+%<latexrelease>      \ifdim\lastskip=\z@
+%<latexrelease>        \nobreak \hskip\z@skip
+%<latexrelease>      \fi
+%<latexrelease>      \ignorespaces
+%<latexrelease>    \fi
+%<latexrelease>  \fi}%
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>                 {\@esphack}{hyphenation and nobreak after space hack}%
+%<latexrelease>\def\@esphack{%
+%<latexrelease>  \relax
+%<latexrelease>  \ifhmode
+%<latexrelease>    \spacefactor\@savsf
+%<latexrelease>    \ifdim\@savsk>\z@
+%<latexrelease>      \nobreak \hskip\z@skip
+%<latexrelease>      \ignorespaces
+%<latexrelease>    \fi
+%<latexrelease>  \fi}%
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@esphack}{hyphenation and nobreak after space hack}%
+%<latexrelease>\def\@esphack{%
+%<latexrelease>  \relax
+%<latexrelease>  \ifhmode
+%<latexrelease>    \spacefactor\@savsf
+%<latexrelease>    \ifdim\@savsk>\z@
+%<latexrelease>      \ignorespaces
+%<latexrelease>    \fi
+%<latexrelease>  \fi}%
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@Esphack}
+% |\@esphack| 的一个变体，它把 |@ignore| 开关置为
+%     真（像 |\@esphack| 过去那样）。
+% 它目前仅用于浮动体及类似环境。
+% \changes{v1.2s}{1996/08/02}{在 \cs{@ignore...} 前移除 \cs{global}}
+% \changes{v1.3d}{2015/01/11}{允许断词（Donald Arseneau pr/3498）（latexrelease）}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>                 {\@Esphack}{hyphenation after space hack}%
+%<*2ekernel|latexrelease>
+\def\@Esphack{%
+  \relax
+  \ifhmode
+    \spacefactor\@savsf
+    \ifdim\@savsk>\z@
+      \nobreak \hskip\z@skip
+      \@ignoretrue
+      \ignorespaces
+    \fi
+   \fi}%
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@Esphack}{hyphenation after space hack}%
+%<latexrelease>\def\@Esphack{%
+%<latexrelease>  \relax
+%<latexrelease>  \ifhmode
+%<latexrelease>    \spacefactor\@savsf
+%<latexrelease>    \ifdim\@savsk>\z@
+%<latexrelease>      \@ignoretrue
+%<latexrelease>      \ignorespaces
+%<latexrelease>    \fi
+%<latexrelease>   \fi}%
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%  \begin{macro}{\@vbsphack}
+% \changes{LaTeX2e}{1993/12/08}{添加命令}
+%    另一个变体，适用于不应在竖直模式中存在的不可见物
+%（有些人对边注就持这种看法）。
+%
+%    若它出现在竖直模式，则进入水平模式，并确保 |\@savsk| 非零，
+%    以便稍后放入 |\ignorespaces|。它目前未被使用。
+%    目前未使用。
+% \changes{v1.2f}{1995/05/25}{(CAR) 未被使用，故\`移除'。}
+%\begin{verbatim}
+% \def \@vbsphack{ %
+%    \relax \ifvmode
+%      \leavevmode
+%      \@savsk 1sp
+%      \@savsf \spacefactor
+%    \else
+%      \ifhmode
+%        \@savsk \lastskip
+%        \@savsf \spacefactor
+%      \fi
+%    \fi
+% }
+%\end{verbatim}
+%  \end{macro}
+%
+%
+% \subsection{竖直间距}
+%
+%
+% \LaTeX\ 支持 plain \TeX\ 命令
+% |\smallskip|、|\medskip| 和 |\bigskip|。
+% 不过它用 |\vspace| 而非 |\vskip| 重定义它们。
+%
+% 额外竖直间距由命令
+% |\addvspace|\marg{skip}
+% 添加，它向文档添加 \meta{skip} 的竖直 skip。序列\\
+
+%         |\addvspace|\marg{s1} |\addvspace|\marg{s2}
+% 等价于\\
+%         |\addvspace|\marg{s1, s2 的最大值}。
+%
+% |\addvspace| 只应在竖直模式中使用，否则会报错。
+% 若 |@minipage| 为真，|\addvspace| \emph{不会}添加竖直间距。
+% minipage 环境用它来禁止在开头添加额外竖直间距。
+% this to inhibit the addition of extra vertical space at the beginning.
+%
+% 惩罚通过命令
+% |\addpenalty|\marg{penalty}
+% 放入竖直列表。当 |\addpenalty| 与 |\addvspace| 混合使用时，
+% 它能正确工作。
+%
+% |@nobreak| 开关在竖直模式且不应分页时置真。
+%（目前它只被节标题命令使用，以禁止标题后分页。）
+% heading commands to inhibit page breaking after a heading.)
+%
+%
+% \begin{macro}{\@xaddvskip}
+% 内部宏，供 |\vspace| 处理此前已添加过间距的情况。
+% previously been added.
+%    \begin{macrocode}
+\def\@xaddvskip{%
+  \ifdim\lastskip<\@tempskipb
+    \vskip-\lastskip
+    \vskip\@tempskipb
+  \else
+    \ifdim\@tempskipb<\z@
+      \ifdim\lastskip<\z@
+      \else
+        \advance\@tempskipb\lastskip
+        \vskip-\lastskip
+        \vskip \@tempskipb
+      \fi
+    \fi
+  \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%  \begin{macro}{\addvspace}
+% \changes{v1.2b}{1994/11/12}{修正错误信息}
+% \changes{v1.2c}{1994/11/13}{再次修正错误信息}
+% 如上所述，添加竖直间距时考虑已添加的间距。
+
+% \changes{v1.3m}{2020/04/21}{支持 calc 语法（gh/152）}
+% \changes{v1.3s}{2024/09/10}{移除不必要的 \cs{@noitemerr}，
+%    若处于受限水平模式则改为产生 \cs{@LRmoderr}（gh/1460）}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2024/11/01}%
+%<latexrelease>                 {\addvspace}{drop unnecessary no-item error}%
+\protected\def\addvspace#1{%
+%    \end{macrocode}
+%    当在水平模式遇到此命令时，我们检查是否处于 hbox 中，若是则
+%    产生一个 \LaTeX{} 错误，否则会导致一堆底层错误。
+%    在非受限水平模式中，我们简单地通过发出 \cs{par} 切回竖直模式。
+
+%    \begin{macrocode}
+  \ifhmode \ifinner \@LRmoderr \else \par \fi \fi
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+  \if@minipage\else
+    \ifdim \lastskip =\z@
+      \@vspace@calcify{#1}%
+    \else
+    \setlength\@tempskipb{#1}%
+      \@xaddvskip
+    \fi
+  \fi
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\addvspace}{\addvspace calc support}%
+%<latexrelease>\def\addvspace#1{%
+%<latexrelease>  \ifvmode
+%<latexrelease>     \if@minipage\else
+%<latexrelease>       \ifdim \lastskip =\z@
+%<latexrelease>         \@vspace@calcify{#1}%
+%<latexrelease>       \else
+%<latexrelease>       \setlength\@tempskipb{#1}%
+%<latexrelease>         \@xaddvskip
+%<latexrelease>       \fi
+%<latexrelease>     \fi
+%<latexrelease>  \else
+%<latexrelease>    \@noitemerr
+%<latexrelease>  \fi}
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\addvspace}{\addvspace calc support}%
+%<latexrelease>
+%<latexrelease>\def\addvspace#1{%
+%<latexrelease>  \ifvmode
+%<latexrelease>     \if@minipage\else
+%<latexrelease>       \ifdim \lastskip =\z@
+%<latexrelease>         \vskip #1\relax
+%<latexrelease>       \else
+%<latexrelease>       \@tempskipb#1\relax
+%<latexrelease>         \@xaddvskip
+%<latexrelease>       \fi
+%<latexrelease>     \fi
+%<latexrelease>  \else
+%<latexrelease>    \@noitemerr
+%<latexrelease>  \fi}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%  \begin{macro}{\addpenalty}
+% \changes{v1.2b}{1994/11/12}{修正错误信息}
+% \changes{v1.2c}{1994/11/13}{再次修正错误信息}
+% \changes{v1.1h}{2015/01/09}{Donald Arseneau 来自 PR/377703 的修复（latexrelease）}
+% \changes{v1.3s}{2024/09/10}{移除不必要的 \cs{@noitemerr}，
+%    若处于受限水平模式则改为产生 \cs{@LRmoderr}（gh/1460）}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2024/11/01}%
+%<latexrelease>                 {\addpenalty}{\addpenalty drop error}%
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%    \begin{macrocode}
+\protected\def\addpenalty#1{%
+%    \end{macrocode}
+%    下一行代码的文档见 \cs{addvspace} 的描述。
+
+%    \begin{macrocode}
+  \ifhmode \ifinner \@LRmoderr \else \par \fi \fi
+%    \end{macrocode}
+%   修复由 Donald 提供（虽然原修复还不够好）。2005 年 Plamen Tanovski
+%   发现该修复也不够好，因为当多个 \cs{addpenalty} 连续出现时，
+%   \cs{vskip} 会不断变大。Donald 又好心提供了新修复。
+
+
+%    \begin{macrocode}
+  \if@minipage
+  \else
+    \if@nobreak
+    \else
+      \ifdim\lastskip=\z@
+        \penalty#1\relax
+      \else
+        \@tempskipb\lastskip
+%    \end{macrocode}
+%    我们必须确保 \TeX\ 看到的最终 \cs{vskip} 是正确的，即 \cs{@tempskipb}。
+%    不过在放置惩罚时可能需要按 \cs{prevdepth} 调整；
+%    这不影响我们传给 \TeX 的 skip。
+
+% \changes{v1.3e}{2015/01/14}{避免添加多余的 skip（DPC）}
+%    \begin{macrocode}
+        \begingroup
+          \@tempskipa\@tempskipb
+          \advance \@tempskipb
+            \ifdim\prevdepth>\maxdepth\maxdepth\else
+%    \end{macrocode}
+%    若 |\prevdepth| 因 |\nointerlineskip| 而为 -1000pt，我们最好
+%    不要加它！
+%    \begin{macrocode}
+               \ifdim \prevdepth = -\@m\p@ \z@ \else \prevdepth \fi
+             \fi
+           \vskip -\@tempskipb
+           \penalty#1%
+           \ifdim\@tempskipa=\@tempskipb
+%    \end{macrocode}
+% 若 |\prevdepth| 检查未做调整，则什么都不做。
+%    \begin{macrocode}
+           \else
+%    \end{macrocode}
+% 把 prevdepth 调整合并为单个 skip。
+%    \begin{macrocode}
+             \advance\@tempskipb -\@tempskipa
+             \vskip \@tempskipb
+           \fi
+%    \end{macrocode}
+% 最终 skip 始终是指定的长度。
+%    \begin{macrocode}
+           \vskip \@tempskipa
+        \endgroup
+      \fi
+    \fi
+  \fi
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>                 {\addpenalty}{\addpenalty}%
+%<latexrelease>\def\addpenalty#1{%
+%<latexrelease>  \ifvmode
+%<latexrelease>    \if@minipage
+%<latexrelease>    \else
+%<latexrelease>      \if@nobreak
+%<latexrelease>      \else
+%<latexrelease>        \ifdim\lastskip=\z@
+%<latexrelease>          \penalty#1\relax
+%<latexrelease>        \else
+%<latexrelease>          \@tempskipb\lastskip
+%<latexrelease>          \begingroup
+%<latexrelease>            \@tempskipa\@tempskipb
+%<latexrelease>            \advance \@tempskipb
+%<latexrelease>              \ifdim\prevdepth>\maxdepth\maxdepth\else
+%<latexrelease>                 \ifdim \prevdepth = -\@m\p@ \z@ \else \prevdepth \fi
+%<latexrelease>               \fi
+%<latexrelease>             \vskip -\@tempskipb
+%<latexrelease>             \penalty#1%
+%<latexrelease>             \ifdim\@tempskipa=\@tempskipb
+%<latexrelease>             \else
+%<latexrelease>               \advance\@tempskipb -\@tempskipa
+%<latexrelease>               \vskip \@tempskipb
+%<latexrelease>             \fi
+%<latexrelease>             \vskip \@tempskipa
+%<latexrelease>          \endgroup
+%<latexrelease>        \fi
+%<latexrelease>      \fi
+%<latexrelease>    \fi
+%<latexrelease>  \else
+%<latexrelease>    \@noitemerr
+%<latexrelease>  \fi}%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\addpenalty}{\addpenalty}%
+%<latexrelease>\def\addpenalty#1{%
+%<latexrelease>  \ifvmode
+%<latexrelease>    \if@minipage
+%<latexrelease>    \else
+%<latexrelease>      \if@nobreak
+%<latexrelease>      \else
+%<latexrelease>        \ifdim\lastskip=\z@
+%<latexrelease>          \penalty#1\relax
+%<latexrelease>        \else
+%<latexrelease>          \@tempskipb\lastskip
+%<latexrelease>          \vskip -\lastskip
+%<latexrelease>          \penalty#1%
+%<latexrelease>          \vskip\@tempskipb
+%<latexrelease>        \fi
+%<latexrelease>      \fi
+%<latexrelease>    \fi
+%<latexrelease>  \else
+%<latexrelease>    \@noitemerr
+%<latexrelease>  \fi}%
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+% \begin{macro}{\vspace}
+% \changes{v1.2m}{1996/01/20}{改为健壮}
+% \begin{macro}{\@vspace}
+% \begin{macro}{\@vspacer}
+% \changes{v1.2f}{1995/05/25}
+%         {(CAR) 修改宏以提高效率}
+% \changes{v1.2f}{1995/05/25}{(CAR) 添加 \cs{@restorepar}，以避免
+%   参数笔误引起的无限尾递归。}
+%    这些命令的新代码依赖以下事实：
+%    \begin{itemize}
+%      \item prevdepth 的值只在创建盒子或规则并加入竖直列表时改变；
+
+%      \item prevdepth 的值只在创建盒子并加入竖直列表时使用；
+
+%      \item prevdepth 的值始终是构建一个竖直列表时的局部值。
+
+%    \end{itemize}
+%    \begin{macrocode}
+\DeclareRobustCommand\vspace{\@ifstar\@vspacer\@vspace}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@vspace}{Support calc in \vspace}%
+%    \end{macrocode}
+%    我们在参数中支持 calc 语法，因此使用 \cs{setlength}。
+% \changes{v1.3m}{2020/04/21}{支持 calc 语法（gh/152）}
+%    \begin{macrocode}
+\def\@vspace #1{%
+  \ifvmode
+    \@vspace@calcify{#1}%
+    \vskip\z@skip
+   \else
+     \@bsphack
+     \vadjust{\@restorepar
+              \@vspace@calcify{#1}%
+              \vskip\z@skip
+              }%
+     \@esphack
+   \fi}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\@vspacer#1{%
+  \ifvmode
+    \dimen@\prevdepth
+    \hrule \@height\z@
+    \nobreak
+    \@vspace@calcify{#1}%
+    \vskip\z@skip
+    \prevdepth\dimen@
+  \else
+    \@bsphack
+    \vadjust{\@restorepar
+             \hrule \@height\z@
+             \nobreak
+             \@vspace@calcify{#1}%
+             \vskip\z@skip}%
+    \@esphack
+  \fi}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@vspace}{Support calc in \vspace}%
+%<latexrelease>
+%<latexrelease>\def\@vspace #1{%
+%<latexrelease>  \ifvmode
+%<latexrelease>    \vskip #1
+%<latexrelease>    \vskip\z@skip
+%<latexrelease>   \else
+%<latexrelease>     \@bsphack
+%<latexrelease>     \vadjust{\@restorepar
+%<latexrelease>              \vskip #1
+%<latexrelease>              \vskip\z@skip
+%<latexrelease>              }%
+%<latexrelease>     \@esphack
+%<latexrelease>   \fi}
+%<latexrelease>\def\@vspacer#1{%
+%<latexrelease>  \ifvmode
+%<latexrelease>    \dimen@\prevdepth
+%<latexrelease>    \hrule \@height\z@
+%<latexrelease>    \nobreak
+%<latexrelease>    \vskip #1
+%<latexrelease>    \vskip\z@skip
+%<latexrelease>    \prevdepth\dimen@
+%<latexrelease>  \else
+%<latexrelease>    \@bsphack
+%<latexrelease>    \vadjust{\@restorepar
+%<latexrelease>             \hrule \@height\z@
+%<latexrelease>             \nobreak
+%<latexrelease>             \vskip #1
+%<latexrelease>             \vskip\z@skip}%
+%<latexrelease>    \@esphack
+%<latexrelease>  \fi}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\smallskip}
+% \begin{macro}{\medskip}
+% \begin{macro}{\bigskip}
+%    \begin{macrocode}
+\def\smallskip{\vspace\smallskipamount}
+\def\medskip{\vspace\medskipamount}
+\def\bigskip{\vspace\bigskipamount}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\smallskipamount}
+% \begin{macro}{\medskipamount}
+% \begin{macro}{\bigskipamount}
+%    \begin{macrocode}
+\newskip\smallskipamount \smallskipamount=3pt plus 1pt minus 1pt
+\newskip\medskipamount   \medskipamount  =6pt plus 2pt minus 2pt
+\newskip\bigskipamount   \bigskipamount =12pt plus 4pt minus 4pt
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%
+%
+% \subsection{水平间距（以及断点）}
+%
+% \begin{macro}{\nobreakdashes}
+% \changes{v1.3}{2004/02/04}{添加宏}
+% \changes{v1.3a}{2004/02/15}{添加 spacefactor 设置}
+%    这个想法借自 \textsf{amsmath} 宏包，但
+%    这里我们定义一个健壮命令。
+%
+%    这是一个低层命令，设计为只在连字符或破折号前使用
+%（如 |-|、|--| 或 |---|）。
+%
+%    它或许可以实现得更好：可能需要自己的私有 token 寄存器和临时命令。
+
+%
+%    把连字符放入盒子再开箱，意味着其后不会添加正常的惩罚——
+%    若没有惩罚就不会断行（除非后面跟显式惩罚或 glue，
+%    因此最后用 \verb=\nobreak=）。
+
+%
+%    注意，即使其后不跟 `-',它仍会离开竖直模式并设置 spacefactor；
+%    所以要小心使用！
+%
+%    \begin{macrocode}
+\DeclareRobustCommand{\nobreakdashes}{%
+  \leavevmode
+  \toks@{}%
+  \def\reserved@a##1{\toks@\expandafter{\the\toks@-}%
+                     \futurelet\@let@token \reserved@b}%
+  \def\reserved@b   {\ifx\@let@token -%
+                        \expandafter\reserved@a
+                     \else
+                       \setbox\z@ \hbox{\the\toks@\nobreak}%
+                       \unhbox\z@
+                       \spacefactor\sfcode`\-
+                     \fi}%
+  \futurelet\@let@token \reserved@b
+}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\nobreakspace}
+% \changes{v1.2k}{1995/12/04}{添加宏}
+% \changes{v1.3r}{2023/10/26}{为波浪号提供受保护定义}
+% \begin{macro}{\@xobeysp}
+% \changes{v1.2t}{1996/09/28}{从 ltmiscen.dtx 移来，并重定义为
+%                 使用 \cs{nobreakspace} }
+%
+%   这是一个健壮命令，产生一个水平间距，
+%   在段落模式下其中不能断行。我们随后定义活动字符 |~| 展开为它，
+%   因为这是 |~| 的文档化行为。引入它的一个原因是，
+%   某些 8 位输入编码为这种空格预留了位置，而我们不希望把活动字符
+%   用作 \LaTeX{} 的内部命令。
+
+%
+%   |~| 定义中的花括号是必要的，以确保在向内部文件读写时，
+%   其后的空格被保留。
+% \changes{v1.2l}{1995/12/04}{为波浪号定义添加花括号}
+%
+%   我们需要保留 \cs{@xobeysp}，因为它被广泛使用；
+%   因此此处将其 let 到非健壮命令 \cs{nobreakspace}。
+%
+%   |~| 的脆弱版本需要在 \cs{nobreakspace} 后加一个花括号组，
+%   以防止在展开上下文中丢失空格。更新后的 \cs{protected} 定义
+%   没有这个问题，因此我们缩短代码，避免它。
+
+%    \begin{macrocode}
+\DeclareRobustCommand{\nobreakspace}{%
+   \leavevmode\nobreak\ }
+\catcode `\~=13
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2023/11/01}%
+%<latexrelease>                 {\tilde}{Protected tilde}%
+%<*2ekernel|latexrelease>
+\protected\edef~{%
+  \noexpand\ifincsname\noexpand\expandafter\string~%
+  \noexpand\else
+    \noexpand\expandafter\noexpand\nobreakspace
+  \noexpand\fi
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\tilde}{Protected tilde}%
+%<latexrelease>\def~{\nobreakspace{}}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+\expandafter\let\expandafter\@xobeysp\csname nobreakspace \endcsname
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@xobeytab}
+% \changes{v1.3q}{2023/06/14}{添加宏}
+%   等价于默认设置下的空格情形。
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2023/11/01}%
+%<latexrelease>                 {\@xobeytab}{Obeyed tabs}%
+%<*2ekernel|latexrelease>
+\let\@xobeytab\@xobeysp
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@xobeytab}{Obeyed tabs}%
+%<latexrelease>\let\@xobeytab\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\@}
+%     放在句号前，使其成为句末句号。对其他标点符号也做正确处理。
+%     做法是把 spacefactor 设为 1000。
+
+% \changes{v1.3b}{2014/12/30}{\cs{@} 在移动时丢弃空格
+%             （pr3039）（latexrelease）}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2015/01/01}%
+%<latexrelease>                 {\@}{Space after \@}%
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%    \begin{macrocode}
+\def\@{\spacefactor\@m{}}%
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@}{Space after \@}%
+%<latexrelease>\def\@{\spacefactor\@m}%
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\hspace}
+% \changes{v1.0o}{1994/05/11}{使用 \cs{DeclareRobustCommand}。ASAJ。}
+%    \begin{macrocode}
+\DeclareRobustCommand\hspace{\@ifstar\@hspacer\@hspace}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@hspace}
+% \changes{LaTeX2e}{1993/08/05}
+%    {(RmS) 按 CAR 建议，移除 \cs{@hspace} 和
+%               \cs{@hspacer} 中多余的 \cs{leavevmode}。}
+% \changes{v1.3m}{2020/04/21}{支持 calc 语法（gh/152）}
+% \changes{v1.3o}{2022/11/28}{正确支持 calc 语法（gh/967）}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2020/10/01}%
+%<latexrelease>                 {\@hspace}{Support calc with \hspace}%
+%    \end{macrocode}
+%    我们使用一个私有寄存器来计算间距（若使用 \pkg{calc}）。
+%    以前我们用组，但这会导致：
+%    若 \cs{hspace} 开始一个段落，\cs{everypar} 等会在组内执行。
+%    这是一个 bug 修复，因此
+%    我们不回退到那个不正确的中间版本。
+%    \begin{macrocode}
+\newskip\sp@ce@skip
+\def\@hspace#1{\setlength\sp@ce@skip{#1}\hskip\sp@ce@skip}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\@hspace}{Support calc with \hspace}%
+
+%<latexrelease>
+%<latexrelease>\def\@hspace#1{\hskip #1\relax}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\@hspacer}
+% 额外的 |\hskip 0pt| 添加于 1985/17/12，用于防止
+% 其后的 |\unskip|
+% |\relax| 添加于 88 年 10 月 13 日，针对通常的 \TeX\ 损失
+% 91 年 11 月 27 日用 |\hskip\z@skip| 替换了这两处改动。
+%    \begin{macrocode}
+\def\@hspacer#1{\vrule \@width\z@\nobreak
+                \@hspace{#1}\hskip \z@skip}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+% \begin{macro}{\fill}
+%    \begin{macrocode}
+\newskip\fill
+\fill = 0pt plus 1fill
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+% \begin{macro}{\stretch}
+%    \begin{macrocode}
+\def\stretch#1{\z@ \@plus #1fill\relax}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2018/12/01}%
+%<latexrelease>                 {\thinspace}{Start LR-mode}%
+%    \end{macrocode}
+%
+% \begin{macro}{\enspace}
+% \changes{v1.3h}{2018/09/24}{必要时进入 LR 模式（gh/49）}
+%    \begin{macrocode}
+\DeclareRobustCommand\enspace{\leavevmode@ifvmode\kern.5em }
+%    \end{macrocode}
+% \end{macro}
+%
+%  \begin{macro}{\leavevmode@ifvmode}
+%    离开竖直模式，但仅当确实在竖直模式时；否则展开为空
+%（默认定义并非如此）。
+% \changes{v1.3h}{2018/09/24}{添加宏（gh/49）}
+%    \begin{macrocode}
+\protected\def\leavevmode@ifvmode{\ifvmode\expandafter\indent\fi}
+%    \end{macrocode}
+%  \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\thinspace}{Start LR-mode}%
+%<latexrelease>\def\thinspace{\kern .16667em }
+%<latexrelease>\def\negthinspace{\kern-.16667em }
+%<latexrelease>\def\enspace{\kern.5em }
+%<latexrelease>\let\leavevmode@ifvmode\@undefined
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%
+%
+% \begin{macro}{\enskip}
+% \begin{macro}{\quad}
+% \begin{macro}{\qquad}
+%    \begin{macrocode}
+\def\enskip{\hskip.5em\relax}
+\def\quad{\hskip1em\relax}
+\def\qquad{\hskip2em\relax}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \changes{v1.3n}{2020/05/06}{在 TU 引擎中将软连字符设为活动字符}
+%
+%   对 Unicode 引擎，把 Unicode 软连字符做成活动字符，
+%   定义为 \cs{-}。
+%
+%    \begin{macrocode}
+\ifx\Umathcode\@undefined\else
+  \catcode "AD=13
+  \def^^ad{\-}
+\fi
+%    \end{macrocode}
+%
+% \begin{macro}{\obeycr}
+% \begin{macro}{\restorecr}
+% 以下定义可能很快会被删除或移至
+% 兼容模式。
+%
+% \changes{v1.2g}{1995/06/11}
+%                {(CAR) 添加 \cs{relax} 以停止悄悄吞掉 *。}
+%    \begin{macrocode}
+{\catcode`\^^M=13 \gdef\obeycr{\catcode`\^^M13 \def^^M{\\\relax}%
+    \@gobblecr}%
+{\catcode`\^^M=13 \gdef\@gobblecr{\@ifnextchar
+\@gobble\ignorespaces}}
+\gdef\restorecr{\catcode`\^^M5 }}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</2ekernel>
+%    \end{macrocode}
+%
+% \Finale
+\endinput

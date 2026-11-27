@@ -1,0 +1,2234 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+% \iffalse
+%%% From File: ltfssdcl.dtx
+%% Copyright (C) 1989-1998 Frank Mittelbach and Rainer Sch\"opf,
+%% all rights reserved.
+%
+%<*driver>
+% \fi
+%
+%
+\ProvidesFile{ltfssdcl.dtx}
+            [2026-06-26 v3.1f LaTeX Kernel (NFSS Declarative Interface)]
+% \iffalse
+\documentclass{ltxdoc}
+\begin{document}
+\DocInput{ltfssdcl.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \iffalse
+%<+checkmem>\def\CHECKMEM{\tracingstats=2
+%<+checkmem>  \newlinechar=`\^^J
+%<+checkmem>  \message{^^JMemory usage: \filename}\shipout\hbox{}}
+%<+checkmem>\CHECKMEM
+% \fi
+%
+%
+%
+% \GetFileInfo{ltfssdcl.dtx}
+% \title{\TeX{} 宏包的新字体选择方案\\
+%       （声明式接口）\thanks
+%       {本文件的版本号为
+%       \fileversion，日期 \filedate}}
+%
+% \author{Frank Mittelbach \and Rainer Sch\"opf}
+%
+% \MaintainedByLaTeXTeam{latex}
+% \maketitle
+%
+% 本文件包含字体选择
+% 方案命令的主要实现。参见 \LaTeX\ 发行版的其他部分，或
+% \emph{The \LaTeX\ Companion} 以获取这些命令的更高级文档。
+% commands.
+%
+% \begin{quote}
+%   \textbf{警告：}
+%  宏文档基本上仍是第一版 NFSS 发布时的文档，
+%  因此在某些情况下可能不完全
+%  准确。
+% \end{quote}
+%
+% \MaybeStop{}
+%
+% \section{接口命令}
+%
+% \changes{v3.0i}{1998/08/17}
+%      {(RmS) 修正 changes 条目中的小瑕疵。}
+% \changes{v3.0b}{1995/06/15}
+%      {(DPC) 文档小改动}
+% \changes{v3.0a}{1995/05/24}
+%      {(DPC) 由先前文件 latint.dtx 1995/05/21 v2.1t 生成}
+% \changes{v3.0p}{2015/02/21}
+%         {移除自动加载代码}
+% \changes{v3.1f}{2026-03-12}{在 expl3 代码中从 \texttt{x} 型改为 \texttt{e}-型
+%   展开}
+%
+%
+% \changes{v2.1o}{1994/11/22}
+%         {折行长行}
+% \changes{v2.1m}{1994/11/17}
+%         {\cs{@tempa} 改为 \cs{reserved@a}}
+% \changes{v2.1j}{1994/05/29}{使用新的错误命令}
+% \changes{v2.1h}{1994/05/13}{移除文件标识 typeout}
+% \changes{v2.1g}{1994/05/12}{允许声明已 \cs{relax} 的命令}
+% \changes{v2.1g}{1994/05/12}{允许 \cs{relax} 作为未定义命令}
+% \changes{v2.1e}{1994/04/28}{在十六进制数字解析宏中移除所有 \cs{uppercase}
+%                             }
+% \changes{v2.1d}{1994/04/18}{移除多余的 \cs{no@alphabet@error}
+%                             （见 fam.dtx）}
+%
+%
+%
+% \changes{v2.1f}{1994/05/03}{将 \cs{@@DeclareMathDelimiter} 重命名为
+%                             \cs{@DeclareMathDelimiter}}
+% \changes{v2.1c}{1994/03/13}{添加 2ekernel 模块以省略重复代码}
+%
+%    \begin{macrocode}
+%<*2ekernel>
+\message{NFSS declarative interface,}
+%    \end{macrocode}
+%    
+%
+% \begin{macro}{\in@}
+% \changes{v3.0m}{2009/10/20}{感谢 Heiko，更加健壮。}
+% \changes{v3.0n}{2011/05/08}{感谢 Bruno，简化。}
+% \begin{macro}{\ifin@}
+%    |\@in| 是一个带两个参数的工具宏。它判断
+%    第一个参数是否出现在第二个参数中，并相应设置
+%    开关 |\ifin@|。第一个参数不得
+%    含花括号或 |#|（更准确地说，是类别码为
+%    1、2 或 6 的 token）。
+%    \begin{macrocode}
+\def\in@#1#2%
+ {%
+   \begingroup
+     \def\in@@##1#1{}%
+     \toks@\expandafter{\in@@#2{}{}#1}%
+     \edef\in@@{\the\toks@}%
+   \expandafter\endgroup
+   \ifx\in@@\@empty
+     \in@false
+   \else
+     \in@true
+   \fi
+ }
+\newif\ifin@
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% 在正文开始之前，可以声明若干
+% \meta{数学版本} 和 \meta{数学字母标识}。
+% 
+% 原则上，每个版本/字母对应应恰好声明一个字族/字重/字形
+% 组合。
+% 但我们也希望允许默认值，以便自动
+% 填补空缺。
+%
+% 在构建数学字母标识和数学版本表时，我们保留以下列表：
+% versions we keep several lists:
+% \begin{itemize}
+%   \item 所有数学版本的列表 |\version@list|，
+%         每个条目以前缀控制序列 |\version@elt| 开头，
+%         即该列表具有如下形式
+%         \begin{quote}
+%           |\version@elt|\meta{版本$_1$}^^A
+%           |\version@elt|\meta{版本$_2$}\ldots\\\hspace*{\fill}^^A
+%           |\version@elt|\meta{版本$_n$}
+%         \end{quote}
+%   \item 所有数学字母标识的列表。每个
+%         条目形式为：\\[2pt]
+%         \hspace*{\MacroIndent}
+%         |\group@elt|\meta{数学组号}\\
+%         \hspace*{\MacroIndent}
+%         |{{|\meta{默认字族}^^A
+%         |}{|\meta{默认字重}^^A
+%         |}{|\meta{默认字形}|}}|。
+%   \item 每个已定义的数学字母标识持有一个列表，包含它所
+%         定义的各个{\em 版本\/}的信息。该列表结构更复杂，
+%         如下所示：
+%         looks as follows:
+%         \begin{quote}
+%           |\set@alpha|\meta{字母标识本身}\\
+%           \hspace*{\MacroIndent}
+%             |\reserved@c|\meta{数学版本}\meta{字体信息}\\
+%           \hspace*{\MacroIndent}\ldots\\
+%           |\@nil|
+%         \end{quote}
+%         其中 \meta{字体信息} 要么是 |\reserved@e|
+%         （若该组合尚未定义），要么是
+%         \begin{quote}
+%           |{{|\meta{字族}|}{|\meta{字重}^^A
+%           |}{|\meta{字形}|}}|
+%         \end{quote}
+% \end{itemize}
+%
+% \begin{macro}{\version@list}
+%    我们将版本列表初始化为空。
+%    \begin{macrocode}
+\let\version@list=\@empty
+\@onlypreamble\version@list
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\version@elt}
+%    \begin{macrocode}
+\let\version@elt\relax
+\@onlypreamble\version@elt
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\new@mathversion}
+%    宏 |\new@mathversion| 以版本控制序列
+%    作为参数被调用。
+%    \begin{macrocode}
+%\def\new@mathversion#1{%
+%    \end{macrocode}
+%    该宏首先检查版本
+%    标识是否已存在于 |\version@list| 中。
+%    我们用花括号括起 |\version@list|，因为它可能为空
+%    （若尚未定义任何{\em 版本\/}）。但这意味着
+%    我们需要适当数量的 |\expandafter| 原语。
+%    \begin{macrocode}
+%  \expandafter\in@\expandafter#1\expandafter{\version@list}%
+%  \ifin@
+%    \end{macrocode}
+%    若已存在，则打印错误信息。
+%    |\next| 宏用于去掉 |\mv@| 这四个字符，
+%    否则它们会出现在错误信息中版本名的
+%    开头。
+%    \begin{macrocode}
+%    \@latex@error{Math version
+%               `\expandafter\@gobblefour\string#1'
+%               already defined}\@eha
+%    \end{macrocode}
+%    否则这是一个新版本，我们可以继续
+%    将其录入表中。
+%    把它加入 |\version@list|。这很简单：
+%    我们定义 |\version@elt|（它是
+%    |\version@list| 中的分隔符），使其保护自身及后续 token
+%    不被展开，然后简单地重定义 |\version@list|。
+%    \begin{macrocode}
+%  \else
+%     \global\expandafter\newcount\csname c@\expandafter
+%                                 \@gobble\string#1\endcsname
+%     \global\csname c@\expandafter
+%                                 \@gobble\string#1\endcsname\@ne
+%     \def\version@elt{\noexpand\version@elt\noexpand}%
+%     \edef\version@list{\version@list\version@elt#1}%
+%    \end{macrocode}
+%    然后准备将新版本录入所有数学
+%    字母标识列表。记住这些列表
+%    使用 |\reserved@c| 作为分隔符，并且存在
+%    不得展开的控制序列 |\reserved@e|。
+%    因此我们采取适当的预防措施。
+%    \begin{macrocode}
+%     \def\reserved@c{\noexpand\reserved@c\noexpand}%
+%     \let\reserved@e\relax
+%    \end{macrocode}
+%    现在遍历 |\alpha@list| 以依次处理每个
+%    \meta{数学字母标识}。
+%    由于该列表以 |\group@elt| 为分隔符，我们定义
+%    该控制序列。它有三个参数，因为每个
+%    条目由三项组成（如上所述）。
+%    \begin{macrocode}
+%     \def\group@elt##1##2##3{%
+%    \end{macrocode}
+%    第一个参数是 \meta{数学字母
+%    标识}。我们通过在其所含列表末尾
+%    追加新版本的信息来重定义它。
+%    但有一个微妙之处：上面定义的
+%    |\reserved@c| 和 |\reserved@e| 阻止了列表主体
+%    被展开。但我们仍需
+%    处理列表头和列表尾。为此，我们
+%    用宏 |\remove@nil| 去掉列表尾，
+%    它同时保护列表头不被展开。其
+%    定义在下面给出。现在我们可以准备添加
+%    新版本了。
+%    \begin{macrocode}
+%          \edef##1{\expandafter\remove@nil##1%
+%                   \reserved@c
+%                   #1%
+%                   \reserved@e
+%                   \noexpand\@nil}}%
+%    \end{macrocode}
+%    最后调用 |\alpha@list|，它将为每个已定义的 \meta{数学
+%    字母标识}执行一次宏 |\group@elt|。暂时就这些。
+%    \begin{macrocode}
+%     \alpha@list
+%  \fi}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\alpha@list}
+%    如上所述，|\alpha@list| 中的每个条目
+%    形式为\\[2pt]
+%    |\alpha@elt|\\\meta{字母标识}\meta{内部
+%    组号}\meta{默认字体赋值}\ldots\\[2pt]
+%    我们将其初始化为 |\@empty|。
+%    \begin{macrocode}
+\let\alpha@list\@empty
+\@onlypreamble\alpha@list
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\alpha@elt}
+%    \begin{macrocode}
+\let\alpha@elt\relax
+\@onlypreamble\alpha@elt
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%  \begin{macro}{\newgroup}
+% 组（fam）分配从 0 开始。（不应放在此处。）
+%    \begin{macrocode}
+\count18=-1
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\stepcounter}
+% \changes{v3.0f}{1997/11/13}
+%      {(DPC) 移除，因从未使用。在 ltcounts 中（重）定义}
+% \end{macro}
+%
+% \begin{macro}{\select@group}
+%    我们用花括号括起 |\select@group|，使使用它的函数
+%    可以直接在 |_| 或 |^| 之后使用。
+% \changes{v2.1p}{1994/12/10}{用花括号括起（添加第四个参数）}
+%    然而，如果我们使用旧式语法，即数学字母
+%    不带参数（即 |\math@bgroup| 不是 |\bgroup|），则我们
+%    需要去掉多余的组。
+% \changes{v2.1q}{1995/04/02}{修复 pr/1275 问题}
+% \changes{v3.0g}{1997/11/20}
+%      {(DPC) 内联使用 \cs{stepcounter}（更快，且每个数学版本节省一个 csname，
+%       因无重置列表）}
+% \changes{v3.0q}{2015/03/18}{引入 \cs{e@mathgroup@top}}
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2015/01/01}
+%<latexrelease>                 {\select@group}{\select@group}%
+%<*2ekernel|latexrelease>
+\def\select@group#1#2#3#4{%
+ \ifx\math@bgroup\bgroup\else\relax\expandafter\@firstofone\fi
+ {%
+ \ifmmode
+  \ifnum\csname c@mv@\math@version\endcsname<\e@mathgroup@top
+     \begingroup
+       \escapechar\m@ne
+       \getanddefine@fonts{\csname c@mv@\math@version\endcsname}#3%
+       \globaldefs\@ne  \math@fonts
+     \endgroup
+     \init@restore@version
+     \xdef#1{\noexpand\use@mathgroup\noexpand#2%
+             {\number\csname c@mv@\math@version\endcsname}}%
+     \global\advance\csname c@mv@\math@version\endcsname\@ne
+   \else
+     \let#1\relax
+     \@latex@error{Too many math alphabets used in
+                   version \math@version}%
+        \@eha
+   \fi
+ \else \expandafter\non@alpherr\fi
+ #1{#4}%
+ }%
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}
+%<latexrelease>                 {\select@group}{\select@group}%
+%<latexrelease>\def\select@group#1#2#3#4{%
+%<latexrelease> \ifx\math@bgroup\bgroup\else\relax\expandafter\@firstofone\fi
+%<latexrelease> {%
+%<latexrelease> \ifmmode
+%<latexrelease>  \ifnum\csname c@mv@\math@version\endcsname<\sixt@@n
+%<latexrelease>     \begingroup
+%<latexrelease>       \escapechar\m@ne
+%<latexrelease>       \getanddefine@fonts
+%<latexrelease>         {\csname c@mv@\math@version\endcsname}#3%
+%<latexrelease>       \globaldefs\@ne  \math@fonts
+%<latexrelease>     \endgroup
+%<latexrelease>     \init@restore@version
+%<latexrelease>     \xdef#1{\noexpand\use@mathgroup\noexpand#2%
+%<latexrelease>             {\number\csname c@mv@\math@version\endcsname}}%
+%<latexrelease>     \global\advance\csname c@mv@\math@version\endcsname\@ne
+%<latexrelease>   \else
+%<latexrelease>     \let#1\relax
+%<latexrelease>     \@latex@error{Too many math alphabets used in
+%<latexrelease>                   version \math@version}%
+%<latexrelease>        \@eha
+%<latexrelease>   \fi
+%<latexrelease> \else \expandafter\non@alpherr\fi
+%<latexrelease> #1{#4}%
+%<latexrelease> }%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\@onlypreamble\restore@mathversion
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\init@restore@version}
+% \changes{v3.0e}{1996/07/26}{移除 \cs{ifrestore@version} 开关，
+%          替换为 \cs{init@restore@version}}
+%    \begin{macrocode}
+\def\init@restore@version{%
+        \global\let\init@restore@version\relax
+        \xdef\restore@mathversion
+             {\expandafter\noexpand\csname mv@\math@version\endcsname
+              \global\csname c@mv@\math@version\endcsname
+              \number\csname c@mv@\math@version\endcsname\relax}%
+        \aftergroup\dorestore@version
+}
+\@onlypreamble\init@restore@version
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\non@alpherr}
+% \changes{v3.0c}{1995/10/10}
+%         {(DPC) 自动加载错误信息}
+% \changes{v3.0j}{2005/07/27}
+%         {(MH) 更改，因为命令现在已正确健壮}
+%    \begin{macrocode}
+\gdef\non@alpherr#1{\@latex@error{%
+%    \end{macrocode}
+% 此处命令名末尾会有一个空格，因此我们确保
+% 不插入额外的空格。
+%    \begin{macrocode}
+    \string#1allowed only in math mode}\@ehd}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\dorestore@version}
+%    \begin{macrocode}
+\def\dorestore@version
+ {\ifmmode
+    \aftergroup\dorestore@version
+  \else
+    \gdef\init@restore@version{%
+        \global\let\init@restore@version\relax
+        \xdef\restore@mathversion
+             {\expandafter\noexpand\csname mv@\math@version\endcsname
+              \global\csname c@mv@\math@version\endcsname
+              \number\csname c@mv@\math@version\endcsname\relax}%
+        \aftergroup\dorestore@version
+    }%
+    \begingroup
+      \let\getanddefine@fonts\@gobbletwo
+      \restore@mathversion
+    \endgroup
+  \fi}%
+\@onlypreamble\dorestore@version
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\c@localmathalphabets}
+% \changes{v3.0x}{2021/09/26}{为 (gh/676) 添加计数器}
+%    为避免触及“没有可用数学族”的 16 个上限，我们
+%    保持一定数量的数学字母为灵活/局部的。如果必须
+%    分配其中任何一个，则在公式结束后回滚该分配，
+%    使下一个公式可以在这些槽位中使用其他字母。
+%    这会使处理稍慢，若你正处于极限，
+%    但这比“内存不足”而崩溃要好。
+%    \begin{macrocode}
+%</2ekernel>
+%<latexrelease>\IncludeInRelease{2021/11/15}
+%<latexrelease>  {\document@select@group}{\document@select@group}%
+%<*2ekernel|latexrelease>
+%    \end{macrocode}
+%    我们在回滚时并不真正撤销声明（因为那样
+%    难以维护），因此向前回滚时
+%    需要检查该声明是否已做出。
+%    \begin{macrocode}
+\ifx\c@localmathalphabets\@undefined
+%    \end{macrocode}
+%    无需将此计数器纳入检查点，
+%    因为在文档中途更改其
+%    设置意义不大。我们只希望能够
+%    使用 \cs{setcounter} 接口更改它。
+%
+%    默认我们保持两个数学族为灵活的。
+%    \begin{macrocode}
+  \newcount\c@localmathalphabets
+  \setcounter{localmathalphabets}{2}
+\fi
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%
+% \begin{macro}{\document@select@group}
+%    \cs{document@select@group} 命令是
+%    \cs{select@group}（在数学版本内）在
+%    文档正文中用于设置数学字母（若使用）的版本。
+%
+% \changes{v3.0g}{1997/11/20}
+%      {(DPC) 内联使用 \cs{stepcounter}（更快，且每个数学版本节省一个 csname，
+%       因无重置列表）}
+% \changes{v3.0q}{2015/03/18}{引入 \cs{e@mathgroup@top}}
+%    \begin{macrocode}
+\def\document@select@group#1#2#3#4{%
+ \ifx\math@bgroup\bgroup\else\relax\expandafter\@firstofone\fi
+ {%
+ \ifmmode
+%    \end{macrocode}
+%    我们首先检查是否还有空间分配另一个
+%    数学组。若有，则检查它能否全局分配，
+%    还是已达到由
+%    \cs{e@mathgroup@top} 减去 \cs{c@localmathalphabets} 给出的上限。
+% 
+% \changes{v3.0x}{2021/09/26}{测试是否应冻结版本 (gh/676)}
+%    \begin{macrocode}
+   \ifnum\csname c@mv@\math@version\endcsname<\e@mathgroup@top
+     \ifnum \numexpr\e@mathgroup@top-\c@localmathalphabets
+              >\csname c@mv@\math@version\endcsname
+     \else
+%    \end{macrocode}
+%    如果我们已越过此点，则冻结数学
+%    版本的当前状态，以便在公式结束后
+%    返回它。当然，这只应做一次，因此我们检查
+%    \cs{mv@\meta{version}@frozen} 是否已存在。
+%    \begin{macrocode}
+       \ifcsname mv@\math@version @frozen\endcsname \else
+%    \end{macrocode}
+%    我们必须传递 \cs{math@version} 的当前值而非
+%    宏本身，因为部分处理被延迟到
+%    值可能再次改变的时刻——不这样做曾在某种设置下
+%    导致令人困惑的错误。
+%    \begin{macrocode}
+         \expandafter\freeze@math@version\expandafter{\math@version}%
+       \fi
+     \fi
+     \begingroup
+       \escapechar\m@ne
+       \getanddefine@fonts{\csname c@mv@\math@version\endcsname}#3%
+       \globaldefs\@ne  \math@fonts
+     \endgroup
+     \expandafter\extract@alph@from@version
+         \csname mv@\math@version\expandafter\endcsname
+         \expandafter{\number\csname
+                       c@mv@\math@version\endcsname}%
+          #1%
+     \global\advance\csname c@mv@\math@version\endcsname\@ne
+   \else
+     \let#1\relax
+     \@latex@error{Too many math alphabets used in
+                   version \math@version}%
+        \@eha
+  \fi
+%    \end{macrocode}
+%    额外的 \cs{expandafter} 用于去掉下面添加的 \cs{expandafter}
+% \changes{v3.0w}{2021/02/15}{修复 (gh/501)}
+%    \begin{macrocode}
+ \else \expandafter\expandafter\expandafter\non@alpherr\fi
+%    \end{macrocode}
+%    我们用花括号括起 |\select@group|，使使用它的函数
+%    可以直接在 |_| 或 |^| 之后使用。
+% \changes{v2.1p}{1994/12/10}{用花括号括起（添加第四个参数）}
+% \changes{v2.1q}{1995/04/02}{修复 pr/1275 问题}
+%
+%    如果使用旧接口，例如 \verb=$\sf -1$=，则数学
+%    字母 \verb=#1= 不带参数，因此我们最好不要
+%    用花括号括起 \verb=#4=，因为那样会把
+%    \verb={\relax}= 放入公式并引入额外的 Ord
+%    原子。两种情况可通过查看
+%    \cs{math@bgroup} 的当前值来区分。
+% \changes{v3.0u}{2020/03/19}{修复 (gnats/3357)}
+%    \begin{macrocode}
+ \expandafter#1\ifx\math@bgroup\bgroup{#4}\else#4\fi
+ }%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2020/10/01}
+%<latexrelease>  {\document@select@group}{\document@select@group}%
+%<latexrelease>
+%<latexrelease>\def\document@select@group#1#2#3#4{%
+%<latexrelease> \ifx\math@bgroup\bgroup\else\relax\expandafter\@firstofone\fi
+%<latexrelease> {%
+%<latexrelease> \ifmmode
+%<latexrelease>   \ifnum\csname c@mv@\math@version\endcsname<\e@mathgroup@top
+%<latexrelease>     \begingroup
+%<latexrelease>       \escapechar\m@ne
+%<latexrelease>       \getanddefine@fonts{\csname c@mv@\math@version\endcsname}#3%
+%<latexrelease>       \globaldefs\@ne  \math@fonts
+%<latexrelease>     \endgroup
+%<latexrelease>     \expandafter\extract@alph@from@version
+%<latexrelease>         \csname mv@\math@version\expandafter\endcsname
+%<latexrelease>         \expandafter{\number\csname
+%<latexrelease>                       c@mv@\math@version\endcsname}%
+%<latexrelease>          #1%
+%<latexrelease>     \global\advance\csname c@mv@\math@version\endcsname\@ne
+%<latexrelease>   \else
+%<latexrelease>     \let#1\relax
+%<latexrelease>     \@latex@error{Too many math alphabets used
+%<latexrelease>                   in version \math@version}%
+%<latexrelease>        \@eha
+%<latexrelease>  \fi
+%<latexrelease> \else \expandafter\expandafter\expandafter\non@alpherr\fi
+%<latexrelease> \expandafter#1\ifx\math@bgroup\bgroup{#4}\else#4\fi
+%<latexrelease> }%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2015/01/01}
+%<latexrelease>  {\document@select@group}{\document@select@group}%
+%<latexrelease>
+%<latexrelease>\def\document@select@group#1#2#3#4{%
+%<latexrelease> \ifx\math@bgroup\bgroup\else\relax\expandafter\@firstofone\fi
+%<latexrelease> {%
+%<latexrelease> \ifmmode
+%<latexrelease>   \ifnum\csname c@mv@\math@version\endcsname<\e@mathgroup@top
+%<latexrelease>     \begingroup
+%<latexrelease>       \escapechar\m@ne
+%<latexrelease>       \getanddefine@fonts{\csname c@mv@\math@version\endcsname}#3%
+%<latexrelease>       \globaldefs\@ne  \math@fonts
+%<latexrelease>     \endgroup
+%<latexrelease>     \expandafter\extract@alph@from@version
+%<latexrelease>         \csname mv@\math@version\expandafter\endcsname
+%<latexrelease>         \expandafter{\number\csname
+%<latexrelease>                       c@mv@\math@version\endcsname}%
+%<latexrelease>          #1%
+%<latexrelease>     \global\advance\csname c@mv@\math@version\endcsname\@ne
+%<latexrelease>   \else
+%<latexrelease>     \let#1\relax
+%<latexrelease>     \@latex@error{Too many math alphabets used
+%<latexrelease>                   in version \math@version}%
+%<latexrelease>        \@eha
+%<latexrelease>  \fi
+%<latexrelease> \else \expandafter\non@alpherr\fi
+%<latexrelease> #1{#4}%
+%<latexrelease> }%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>
+%<latexrelease>\IncludeInRelease{0000/00/00}
+%<latexrelease>  {\document@select@group}{\document@select@group}%
+%<latexrelease>
+%<latexrelease>\def\document@select@group#1#2#3#4{%
+%<latexrelease> \ifx\math@bgroup\bgroup\else\relax\expandafter\@firstofone\fi
+%<latexrelease> {%
+%<latexrelease> \ifmmode
+%<latexrelease>   \ifnum\csname c@mv@\math@version\endcsname<\sixt@@n
+%<latexrelease>     \begingroup
+%<latexrelease>       \escapechar\m@ne
+%<latexrelease>       \getanddefine@fonts
+%<latexrelease>         {\csname c@mv@\math@version\endcsname}#3%
+%<latexrelease>       \globaldefs\@ne  \math@fonts
+%<latexrelease>     \endgroup
+%<latexrelease>     \expandafter\extract@alph@from@version
+%<latexrelease>         \csname mv@\math@version\expandafter\endcsname
+%<latexrelease>         \expandafter{\number\csname
+%<latexrelease>                       c@mv@\math@version\endcsname}%
+%<latexrelease>          #1%
+%<latexrelease>     \global\advance\csname c@mv@\math@version\endcsname\@ne
+%<latexrelease>   \else
+%<latexrelease>     \let#1\relax
+%<latexrelease>     \@latex@error{Too many math alphabets used
+%<latexrelease>                   in version \math@version}%
+%<latexrelease>        \@eha
+%<latexrelease>  \fi
+%<latexrelease> \else \expandafter\non@alpherr\fi
+%<latexrelease> #1{#4}%
+%<latexrelease> }%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+%
+%
+%  \begin{macro}{\freeze@math@version}
+% \changes{v3.0x}{2021/09/26}{为 (gh/676) 添加宏}
+% \changes{v3.1a}{2022/09/17}{冻结数学版本的新逻辑 (gh/921)}
+%    此命令保存数学版本的当前状态，并设置
+%    此后每个公式结束后返回该状态。我们使用
+%    L3 编程层代码来设置。
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/11/01}%
+%<latexrelease>                 {\freeze@math@version}{freeze math version}%
+\ExplSyntaxOn
+\cs_new_protected:Npn\freeze@math@version #1 {
+%    \end{macrocode}
+%    保存当前 \cs{mv@\meta{version}} 代码及其内
+%    已分配数学组的数量。
+%    \begin{macrocode}
+  \@font@info{Freeze~ math~ alphabet~ allocation~ in~ version~
+              #1.\MessageBreak
+              Allocated~math~groups:~\int_use:c{ c@mv@ #1 }~ 
+              (local:~  \int_use:N\c@localmathalphabets)      }
+  \cs_gset_eq:cc { mv@#1@frozen }{ mv@#1 }
+  \tl_gset:ce { g__nfss_frozen_mv_ #1 _tl }{ \int_use:c { c@mv@#1 } }
+%    \end{macrocode}
+%    下面是 \cs{mv@\meta{version}@reset} 的定义。如果
+%    没有新的数学字母分配，则重置只会
+%    造成大量不必要的处理，因此我们先做一个
+%    快速检查。
+%    \begin{macrocode}
+  \cs_gset:cpn{mv@#1@reset}
+     {
+%    \end{macrocode}
+%    如果我们回到顶层，或更准确地说在任何
+%    （嵌套）数学之外，则可能需要将数学版本重置回其
+%    冻结版本（若存在且分配的字母较少）。
+% \changes{v3.1d}{2024/11/27}{必要时重置数学版本 (gh/1101 和 gh/1028)}
+%    \begin{macrocode}
+       \int_compare:nNnTF \@math@level = 0
+       {
+         \int_compare:nNnTF { \int_use:c{c@mv@#1} } > 
+                            { \tl_use:c{g__nfss_frozen_mv_ #1 _tl} }
+             {
+               \@font@info{ Undo~ math~ alphabet~ allocation~ in~ version~ #1 }
+%    \end{macrocode}
+%    如果需要撤销，我们恢复 \cs{mv@\meta{version}} 代码。
+%    \begin{macrocode}
+               \cs_gset_eq:cc { mv@#1 }{ mv@#1@frozen }
+               \int_gset:cn { c@mv@#1 }{ \tl_use:c {g__nfss_frozen_mv_ #1 _tl} }
+%    \end{macrocode}
+%    但我们也应撤销对顶层数学字母
+%    定义的更改。因此我们用修改后的
+%    \cs{getanddefine@fonts} 定义运行此代码，因为无需
+%    对永久分配的符号字体做任何处理。
+%    但我们仅在重置针对当前
+%    数学版本时这样做，否则我们会把顶层
+%    定义设为最后一个被重置的数学版本的值
+%    （例如，若只有两个则为粗体）。
+% \changes{v3.1d}{2024/11/27}{仅对当前数学版本重置顶层字母定义
+%    (gh/1101 和 gh/1028)}
+%    \begin{macrocode}
+               \tl_if_eq:NnTF \math@version {#1}
+               {
+                 \group_begin:
+                   \cs_set_eq:NN \getanddefine@fonts \use_none:nn
+                   \use:c {mv@ \math@version }
+                 \group_end:
+               }
+               {
+%    \end{macrocode}
+%    一旦触及边界而必须恢复到冻结版本，
+%    这种情况会经常发生，但通常只针对
+%    常规版本。因此，最好仅在不恢复
+%    顶层定义时才报告，因为这是例外情况，
+%    仅在并行使用多个数学版本时发生。
+%    \begin{macrocode}
+                 \@font@info{ ...~ but~ do~ not~ reset~ the~
+                      top-level~ math~ alphabet~ definitions }
+               }
+             }
+             {
+%    \end{macrocode}
+%    如果没有变化，我们在日志中报告（但这个
+%    分支可以完全去掉）。
+%    \begin{macrocode}
+               \@font@info{ No~ math~ alphabet~ change~
+                            to~ frozen~ version~ #1 }
+             }
+       }
+       {
+         \@font@info{ Nested~ math:~ keeping~ math~ alphabet~
+                      allocation~ in~ version~ #1}
+       }
+%    \end{macrocode}
+%    如果这在数学显示后执行，我们可能需要
+%    忽略空格，因为如果上面的 token 介入，
+%    它们现在会被隐藏。这由 2e
+%    开关 \texttt{@ignore} 发出信号，它在 \cs{frozen@everymath} 和
+%    \cs{frozen@everydisplay} 中设置。
+%
+%    这都是 2e 代码，因此使用该语法。
+% \changes{v3.0z}{2022/07/04}{必要时忽略空格 (gh/886)}
+%    \begin{macrocode}
+         \if@ignore \ignorespaces \fi
+    }
+}
+\ExplSyntaxOff
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{2021/11/15}
+%<latexrelease>                 {\freeze@math@version}{freeze math version}%
+%<latexrelease>
+%<latexrelease>\ExplSyntaxOn
+%<latexrelease>\cs_set_protected:Npn\freeze@math@version #1 {
+%<latexrelease>  \@font@info{Freeze~ math~ alphabet~ allocation~ in~ version~
+%<latexrelease>              #1.\MessageBreak
+%<latexrelease>              Allocated~math~groups:~\int_use:c{ c@mv@ #1 }~
+%<latexrelease>              (local:~  \int_use:N\c@localmathalphabets)      }
+%<latexrelease>  \cs_gset_eq:cc { mv@#1@frozen }{ mv@#1 }
+%<latexrelease>  \tl_gset:cx { g__nfss_frozen_mv_ #1 _tl }{ \int_use:c { c@mv@#1 } }
+%<latexrelease>  \group_insert_after:N \__nfss_init_mv_freeze:N
+%<latexrelease>  \exp_after:wN \group_insert_after:N \cs:w mv@#1@reset \cs_end:
+%<latexrelease>  \tl_gput_right:No \check@mathfonts
+%<latexrelease>       {
+%<latexrelease>         \exp_after:wN \group_insert_after:N \cs:w mv@#1@reset \cs_end:
+%<latexrelease>       }
+%<latexrelease>  \cs_gset:cpn{mv@#1@reset}
+%<latexrelease>     {
+%<latexrelease>         \int_compare:nNnTF { \int_use:c{c@mv@#1} } >
+%<latexrelease>                            { \tl_use:c{g__nfss_frozen_mv_ #1 _tl} }
+%<latexrelease>             {
+%<latexrelease>               \@font@info{Undo~ math~ alphabet~ allocation~ in~ version~ #1}
+%<latexrelease>               \cs_gset_eq:cc { mv@#1 }{ mv@#1@frozen }
+%<latexrelease>               \int_gset:cn { c@mv@#1 }{ \tl_use:c {g__nfss_frozen_mv_ #1 _tl} }
+%<latexrelease>               \group_begin:
+%<latexrelease>                 \cs_set_eq:NN \getanddefine@fonts \use_none:nn
+%<latexrelease>                 \use:c {mv@#1}
+%<latexrelease>               \group_end:
+%<latexrelease>             }
+%<latexrelease>             {
+%<latexrelease>               \@font@info{No~ math~ alphabet~ change~ to~ frozen~ version~ #1}
+%<latexrelease>             }
+%<latexrelease>         \if@ignore \ignorespaces \fi
+%<latexrelease>    }
+%<latexrelease>}
+%<latexrelease>\cs_set_protected:Npn \__nfss_init_mv_freeze:N #1 {%
+%<latexrelease>  \mode_if_math:T { \group_insert_after:N \__nfss_init_mv_freeze:N
+%<latexrelease>                    \group_insert_after:N } #1
+%<latexrelease>}
+%<latexrelease>\ExplSyntaxOff
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{macro}{\process@table}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2025/11/01}%
+%<latexrelease>                 {\process@table}{Support metafamily}%
+\def\process@table{%
+    \def\cdp@elt##1##2##3##4{%
+        \@font@info{Checking defaults for
+                  ##1/##2/##3/##4}%
+        \expandafter
+        \ifx\csname##1/##2/##3/##4\endcsname\relax
+%    \end{macrocode}
+%    分组很重要，原因有二：第一，若 |\Declare...| 函数在
+%    外部 |.fd| 文件中执行，|\cdp@elt| 会被重定义；
+%    第二，|\try@load@fontshape| 会更改许多 catcode
+%    而自身不用组包围。
+%    \begin{macrocode}
+          \begingroup
+           \def\f@encoding{##1}\def\f@family{##2}%
+           \try@load@fontshape
+          \endgroup
+        \fi
+        \expandafter
+        \ifx\csname##1/##2/##3/##4\endcsname\relax
+             \@latex@error{This NFSS system isn't set up properly}%
+                       {For encoding scheme ##1 the defaults
+                        ##2/##3/##4 do not form a valid font shape}%
+        \else
+             \@font@info{... okay}%
+        \fi}%
+    \cdp@list
+%    \end{macrocode}
+%    现在我们确保 |\error@fontshape| 是正常的。
+%    \begin{macrocode}
+    \begingroup
+       \escapechar\m@ne
+       \error@fontshape
+       \expandafter\ifx\csname \curr@fontshape\endcsname\relax
+          \begingroup
+            \try@load@fontshape
+           \endgroup
+       \fi
+       \expandafter\ifx\csname \curr@fontshape\endcsname\relax
+         \@latex@error{This NFSS system isn't set up properly}%
+            {The system maintainer forgot to specify a suitable
+             substitution
+             font shape using the \noexpand\DeclareErrorFont
+             command}%
+       \fi
+    \endgroup
+%    \end{macrocode}
+%    将 |\select@group| 设为其在文档正文中使用的含义。
+%    \begin{macrocode}
+    \let\select@group\document@select@group
+%    \end{macrocode}
+%    安装当前指向错误字体面的默认字体属性。
+%    我们可以通过直接使用 \cs{edef} 来加速，
+%    从而避免各种额外处理。
+%    不要为此使用 |\reset@font|，因为那会触发
+%    |\selectfont|，而是运行 \texttt{normalfont} 钩子，因为这
+%    正是我们在此所做的（除了
+%    \cs{selectfont}=。
+% \changes{v3.0v}{2020/04/13}{小幅速度优化。}
+%    \begin{macrocode}
+    \fontencoding\encodingdefault
+    \edef\f@family{\familydefault}%
+    \edef\f@series{\seriesdefault}%
+    \edef\f@shape{\shapedefault}%
+%    \end{macrocode}
+% \changes{v3.1e}{2025/09/15}{运行 \cs{set@current@meta@family} 和
+%    \texttt{normalfont} 钩子}
+%    \begin{macrocode}
+    \set@current@meta@family
+    \UseHook{normalfont}%
+%    \end{macrocode}
+%    丢弃不再需要的内容。
+%    \begin{macrocode}
+ \everyjob{}%
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\process@table}{Support metafamily}%
+%<latexrelease>
+%<latexrelease>\def\process@table{%
+%<latexrelease>    \def\cdp@elt##1##2##3##4{%
+%<latexrelease>        \@font@info{Checking defaults for
+%<latexrelease>                  ##1/##2/##3/##4}%
+%<latexrelease>        \expandafter
+%<latexrelease>        \ifx\csname##1/##2/##3/##4\endcsname\relax
+%<latexrelease>          \begingroup
+%<latexrelease>           \def\f@encoding{##1}\def\f@family{##2}%
+%<latexrelease>           \try@load@fontshape
+%<latexrelease>          \endgroup
+%<latexrelease>        \fi
+%<latexrelease>        \expandafter
+%<latexrelease>        \ifx\csname##1/##2/##3/##4\endcsname\relax
+%<latexrelease>             \@latex@error{This NFSS system isn't set up properly}%
+%<latexrelease>                       {For encoding scheme ##1 the defaults
+%<latexrelease>                        ##2/##3/##4 do not form a valid font shape}%
+%<latexrelease>        \else
+%<latexrelease>             \@font@info{... okay}%
+%<latexrelease>        \fi}%
+%<latexrelease>    \cdp@list
+%<latexrelease>    \begingroup
+%<latexrelease>       \escapechar\m@ne
+%<latexrelease>       \error@fontshape
+%<latexrelease>       \expandafter\ifx\csname \curr@fontshape\endcsname\relax
+%<latexrelease>          \begingroup
+%<latexrelease>            \try@load@fontshape
+%<latexrelease>           \endgroup
+%<latexrelease>       \fi
+%<latexrelease>       \expandafter\ifx\csname \curr@fontshape\endcsname\relax
+%<latexrelease>         \@latex@error{This NFSS system isn't set up properly}%
+%<latexrelease>            {The system maintainer forgot to specify a suitable
+%<latexrelease>             substitution
+%<latexrelease>             font shape using the \noexpand\DeclareErrorFont
+%<latexrelease>             command}%
+%<latexrelease>       \fi
+%<latexrelease>    \endgroup
+%<latexrelease>    \let\select@group\document@select@group
+%<latexrelease>    \fontencoding\encodingdefault
+%<latexrelease>    \edef\f@family{\familydefault}%
+%<latexrelease>    \edef\f@series{\seriesdefault}%
+%<latexrelease>    \edef\f@shape{\shapedefault}%
+%<latexrelease> \everyjob{}%
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+\@onlypreamble\process@table
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%\@onlypreamble\set@mathradical
+%    \end{macrocode}
+%
+% \begin{macro}{\DeclareMathVersion}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/11/01}%
+%<latexrelease>                 {\DeclareMathVersion}{local alphabets}%
+\def\DeclareMathVersion#1{%
+%    \end{macrocode}
+%    声明新数学版本时，我们需要实例化一个 L3
+%    变量，用于冻结版本时（因分配了过多
+%    字母）。若不这样做，L3 编程层
+%    在检查模式下运行时会报错。
+% \changes{v3.0y}{2021/10/15}{初始化冻结数学版本的变量
+%       (gh/676)}
+%    \begin{macrocode}
+  \@namedef{g__nfss_frozen_mv_#1_tl}{}%
+%    \end{macrocode}
+%    我们还扩展 \cs{check@mathfonts}，使其在公式结束后
+%    调用版本重置（一旦冻结）。
+% \changes{v3.1a}{2022/09/17}{冻结数学版本的新逻辑 (gh/921)}
+%    \begin{macrocode}
+  \expandafter\ifx\csname mv@#1\endcsname \relax
+    \expandafter \g@addto@macro \expandafter \check@mathfonts
+         \expandafter {\expandafter \aftergroup \csname mv@#1@reset\endcsname}%
+%    \end{macrocode}
+%    初始时此宏不做任何事。但重要的是
+%    它不阻止任何 \cs{ignorespaces}，因此我们使其可展开，
+%    而不是 \cs{relax}。
+%    \begin{macrocode}
+    \@namedef{mv@#1@reset}{}%
+  \fi
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+  \expandafter\new@mathversion\csname mv@#1\endcsname}
+\@onlypreamble\DeclareMathVersion
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{2021/11/15}%
+%<latexrelease>                 {\DeclareMathVersion}{local alphabets}%
+%<latexrelease>\def\DeclareMathVersion#1{%
+%<latexrelease>  \@namedef{g__nfss_frozen_mv_#1_tl}{}%
+%<latexrelease>  \expandafter\new@mathversion\csname mv@#1\endcsname}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\DeclareMathVersion}{local alphabets}%
+%<latexrelease>\def\DeclareMathVersion#1{%
+%<latexrelease>  \expandafter\new@mathversion\csname mv@#1\endcsname}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\new@mathversion}
+% \changes{v3.0o}{2011/09/03}
+%      {(Will) 在 \cs{newcount} 之前移除 \cs{global}（不必要且导致 etex 错误）。}
+%    \begin{macrocode}
+\def\new@mathversion#1{%
+  \expandafter\in@\expandafter#1\expandafter{\version@list}%
+  \ifin@
+    \@font@info{Redeclaring math version
+               `\expandafter\@gobblefour\string#1'}%
+  \else
+    \expandafter\newcount\csname c@\expandafter
+                                \@gobble\string#1\endcsname
+    \def\version@elt{\noexpand\version@elt\noexpand}%
+    \edef\version@list{\version@list\version@elt#1}%
+  \fi
+%    \end{macrocode}
+%    |\toks@| 用于收集数学版本的所有 token。
+%    |\count@| 用于统计我们添加到此
+%    版本的数学组数量。
+%    \begin{macrocode}
+  \toks@{}%
+  \count@\z@
+%    \end{macrocode}
+%    现在遍历 |\group@list|，将迄今定义的所有数学组
+%    添加到该版本，同时计数。
+%    \begin{macrocode}
+  \def\group@elt##1##2{%
+       \advance\count@\@ne
+       \addto@hook\toks@{\getanddefine@fonts##1##2}%
+       }%
+  \group@list
+%    \end{macrocode}
+%    我们将此数学版本的计数器设为在
+%    |\group@list| 中找到的数学组数量。
+%    \begin{macrocode}
+  \global\csname c@\expandafter\@gobble\string#1\endcsname\count@
+%    \end{macrocode}
+%    现在遍历 |\alpha@list|，添加迄今已知的所有
+%    数学字母。我们必须区分默认情况下字母在新版本中
+%    应产生错误的情况。
+%    \begin{macrocode}
+  \def\alpha@elt##1##2##3{%
+       \ifx##2\no@alphabet@error
+         \toks@\expandafter{\the\toks@\install@mathalphabet##1%
+             {\no@alphabet@error##1}}%
+       \else
+         \toks@\expandafter{\the\toks@\install@mathalphabet##1%
+             {\select@group##1##2##3}}%
+       \fi
+          }%
+  \alpha@list
+%    \end{macrocode}
+%    最后定义数学版本展开为
+%    |\toks@| 的内容。
+% \changes{v2.0e}{1993/08/18}{在 \cs{SetSymbolFont} 的警告
+%              信息中交换编码名称。}
+%    \begin{macrocode}
+  \xdef#1{\the\toks@}%
+}
+\@onlypreamble\new@mathversion
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\DeclareSymbolFont}
+%    首先从字重参数中去掉多余的 \texttt{m}，然后
+%    执行自 1994 年以来一直做的事。
+% \changes{v3.1b}{2022/09/20}{去掉字重参数中多余的 'm' (gh/918)}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/11/01}%
+%<latexrelease>                 {\DeclareSymbolFont}{maybe drop m}%
+\def\DeclareSymbolFont #1#2#3#4#5{%
+ \def\reserved@a{\DeclareSymbolFont@m@dropped{#1}{#2}{#3}}%
+ \edef\reserved@b{#4}%
+ \series@maybe@drop@one@m\reserved@b\reserved@b
+ \expandafter\reserved@a\expandafter{\reserved@b}{#5}%
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\def\DeclareSymbolFont@m@dropped #1#2#3#4#5{%
+ \@tempswafalse
+ \edef\reserved@b{#2}%
+ \def\cdp@elt##1##2##3##4{\def\reserved@c{##1}%
+      \ifx\reserved@b\reserved@c \@tempswatrue\fi}%
+ \cdp@list
+ \if@tempswa
+   \@ifundefined{sym#1}{%
+%    \end{macrocode}
+%
+% \changes{v3.0q}{2015/03/18}{将符号字体限制为 0-15}
+%    \begin{macrocode}
+      \ifnum\count18<15 %
+        \expandafter\new@mathgroup\csname sym#1\endcsname
+        \expandafter\new@symbolfont\csname sym#1\endcsname
+                        {#2}{#3}{#4}{#5}%
+      \else
+         \@latex@error{Too many symbol fonts declared}\@eha
+      \fi
+     }%
+     {%
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+      \@font@info{Redeclaring symbol font `#1'}%
+%    \end{macrocode}
+% \changes{v3.0f}{1997/11/13}
+%      {(DPC) 真正更新 \cs{group@list}，不要
+%         将新版本留在 \cs{toks@} 中。latex/2661}
+% 更新组列表。
+%    \begin{macrocode}
+      \def\group@elt##1##2{%
+           \noexpand\group@elt\noexpand##1%
+           \expandafter\ifx\csname sym#1\endcsname##1%
+             \expandafter\noexpand\csname#2/#3/#4/#5\endcsname
+           \else
+               \noexpand##2%
+           \fi}%
+      \xdef\group@list{\group@list}%
+%    \end{macrocode}
+% 更新版本列表。
+%    \begin{macrocode}
+      \def\version@elt##1{%
+          \expandafter
+          \SetSymbolFont@\expandafter##1\csname#2/#3/#4/#5\expandafter
+              \endcsname \csname sym#1\endcsname
+          }%
+      \version@list
+     }%
+  \else
+    \@latex@error{Encoding scheme  `#2' unknown}\@eha
+  \fi
+  }
+\@onlypreamble\DeclareSymbolFont
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\DeclareSymbolFont}{maybe drop m}%
+%<latexrelease>
+%<latexrelease>\let\DeclareSymbolFont\DeclareSymbolFont@m@dropped
+%<latexrelease>\let\DeclareSymbolFont@m@dropped\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\group@list}
+%    \begin{macrocode}
+\let\group@list\@empty
+\@onlypreamble\group@list
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\group@elt}
+%    \begin{macrocode}
+\let\group@elt\relax
+\@onlypreamble\group@elt
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\new@symbolfont}
+%    \begin{macrocode}
+\def\new@symbolfont#1#2#3#4#5{%
+    \toks@\expandafter{\group@list}%
+    \edef\group@list{\the\toks@\noexpand\group@elt\noexpand#1%
+                     \expandafter\noexpand\csname#2/#3/#4/#5\endcsname}%
+    \def\version@elt##1{\toks@\expandafter{##1}%
+                   \edef##1{\the\toks@\noexpand\getanddefine@fonts
+                   #1\expandafter\noexpand\csname#2/#3/#4/#5\endcsname}%
+                  \global\advance\csname c@\expandafter
+                                 \@gobble\string##1\endcsname\@ne
+                 }%
+    \version@list
+}
+\@onlypreamble\new@symbolfont
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\SetSymbolFont}
+%    首先从字重参数中去掉多余的 \texttt{m}，然后
+%    执行自 1994 年以来一直做的事。
+% \changes{v3.1b}{2022/09/20}{去掉字重参数中多余的 'm' (gh/918)}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/11/01}%
+%<latexrelease>                 {\SetSymbolFont}{maybe drop m}%
+\def\SetSymbolFont #1#2#3#4#5#6{%
+ \def\reserved@a{\SetSymbolFont@m@dropped{#1}{#2}{#3}{#4}}%
+ \edef\reserved@b{#5}%
+ \series@maybe@drop@one@m\reserved@b\reserved@b
+ \expandafter\reserved@a\expandafter{\reserved@b}{#6}%
+}
+%    \end{macrocode}
+%    
+%    \begin{macrocode}
+\def\SetSymbolFont@m@dropped#1#2#3#4#5#6{%
+ \@tempswafalse
+ \edef\reserved@b{#3}%
+ \def\cdp@elt##1##2##3##4{\def\reserved@c{##1}%
+      \ifx\reserved@b\reserved@c \@tempswatrue\fi}%
+ \cdp@list
+ \if@tempswa
+  \expandafter\SetSymbolFont@
+    \csname mv@#2\expandafter\endcsname\csname#3/#4/#5/#6\expandafter
+    \endcsname \csname sym#1\endcsname
+ \else
+  \@latex@error{Encoding scheme  `#3' unknown}\@eha
+ \fi
+}
+\@onlypreamble\SetSymbolFont
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\SetSymbolFont}{maybe drop m}%
+%<latexrelease>
+%<latexrelease>\let\SetSymbolFont\SetSymbolFont@m@dropped
+%<latexrelease>\let\SetSymbolFont@m@dropped\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\SetSymbolFont@}
+% \changes{v3.0l}{2007/08/31}{字体警告改为信息
+%    针对编码更改 (pr/3975)}
+%    \begin{macrocode}
+\def\SetSymbolFont@#1#2#3{%
+  \expandafter\in@\expandafter#1\expandafter{\version@list}%
+  \ifin@
+    \expandafter\in@\expandafter#3\expandafter{\group@list}%
+    \ifin@
+      \begingroup
+        \expandafter\get@cdp\string#2\@nil\reserved@a
+        \toks@{}%
+        \def\install@mathalphabet##1##2{%
+             \addto@hook\toks@{\install@mathalphabet##1{##2}}%
+            }%
+        \def\getanddefine@fonts##1##2{%
+          \ifnum##1=#3%
+             \addto@hook\toks@{\getanddefine@fonts#3#2}%
+             \expandafter\get@cdp\string##2\@nil\reserved@b
+             \ifx\reserved@a\reserved@b\else
+                \@font@info{Encoding `\reserved@b' has changed
+                    to `\reserved@a' for symbol font\MessageBreak
+                   `\expandafter\@gobblefour\string#3' in the
+                    math version `\expandafter
+                    \@gobblefour\string#1'}%
+             \fi
+             \@font@info{%
+                Overwriting symbol font
+                `\expandafter\@gobblefour\string#3' in
+                 version `\expandafter
+                \@gobblefour\string#1'\MessageBreak
+                \@spaces \expandafter\@gobble\string##2 -->
+                         \expandafter\@gobble\string#2}%
+          \else
+             \addto@hook\toks@{\getanddefine@fonts##1##2}%
+          \fi}%
+         #1%
+         \xdef#1{\the\toks@}%
+      \endgroup
+    \else
+       \@latex@error{Symbol font `\expandafter\@gobblefour\string#3'
+                  not defined}\@eha
+    \fi
+  \else
+    \@latex@error{Math version `\expandafter\@gobblefour\string#1'
+       is not
+       defined}{You probably misspelled the name of the math
+       version.^^JOr you have to specify an additional package.}%
+  \fi
+}
+\@onlypreamble\SetSymbolFont@
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\get@cdp}
+%    \begin{macrocode}
+\def\get@cdp#1#2/#3\@nil#4{\def#4{#2}}
+\@onlypreamble\get@cdp
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\DeclareMathAlphabet}
+%         {(MH) 使文档命令健壮}
+%         {(MH) Make document commands robust}
+%    \begin{macrocode}
+\def\DeclareMathAlphabet#1#2#3#4#5{%
+ \@tempswafalse
+ \edef\reserved@b{#2}%
+ \def\cdp@elt##1##2##3##4{\def\reserved@c{##1}%
+      \ifx\reserved@b\reserved@c \@tempswatrue\fi}%
+ \cdp@list
+ \if@tempswa
+   \expandafter\ifx
+   \csname\expandafter\@gobble\string#1\endcsname
+   \relax
+      \new@mathalphabet#1{#2}{#3}{#4}{#5}%
+   \else
+%    \end{macrocode}
+%    检查它是否已是一个数学字母。
+%    \begin{macrocode}
+     \edef\reserved@a{\noexpand\in@{\string\select@group}%
+         {\expandafter\meaning\csname \expandafter
+          \@gobble\string#1\space\endcsname}}%
+     \reserved@a
+     \ifin@
+       \@font@info{Redeclaring math alphabet \string#1}%
+       \def\version@elt##1{%
+         \expandafter\SetMathAlphabet@\expandafter
+            ##1\csname#2/#3/#4/#5\expandafter\endcsname
+%    \end{macrocode}
+% \changes{???}{1994/04/18}{传递正确参数（2 而非 3）}
+%    \begin{macrocode}
+            \csname M@#2\expandafter\endcsname
+            \csname \expandafter\@gobble\string#1\space\endcsname#1}%
+       \version@list
+     \else
+%    \end{macrocode}
+%    检查它是否是通过
+%    |\DeclareSymbolFontAlphabet| 定义的数学字母。
+%    \begin{macrocode}
+       \edef\reserved@a{\noexpand\in@{\string\use@mathgroup}%
+         {\expandafter\meaning\csname \expandafter
+          \@gobble\string#1\space\endcsname}}%
+       \reserved@a
+       \ifin@
+%    \end{macrocode}
+%    那种情况下覆盖很简单，因为数学版本宏中
+%    没有插入任何内容。
+%    \begin{macrocode}
+         \@font@info{Redeclaring math alphabet \string#1}%
+         \new@mathalphabet#1{#2}{#3}{#4}{#5}%
+%    \end{macrocode}
+%    否则报错。
+%    \begin{macrocode}
+       \else
+         \@latex@error{Command `\string#1' already defined}\@eha
+       \fi
+     \fi
+  \fi
+ \else
+  \@latex@error{Encoding scheme  `#2' unknown}\@eha
+ \fi
+  }
+\@onlypreamble\DeclareMathAlphabet
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\new@mathalphabet}
+%         {(MH) 使文档命令健壮}
+%         {(MH) Make document commands robust}
+%    \begin{macrocode}
+\def\new@mathalphabet#1#2#3#4#5{%
+    \toks@\expandafter{\alpha@list}%
+    \edef#1{\expandafter\noexpand\csname \expandafter
+            \@gobble\string#1\space\endcsname
+            \if/#5/%
+               \noexpand\no@alphabet@error
+               \noexpand\no@alphabet@error
+            \else
+               \expandafter\noexpand\csname M@#2\endcsname
+               \expandafter\noexpand\csname#2/#3/#4/#5\endcsname
+            \fi
+           }%
+    \toks2\expandafter{#1}%
+    \edef\alpha@list{\the\toks@\noexpand\alpha@elt\the\toks2}%
+    \def\version@elt##1{\toks@\expandafter{##1}%
+                   \edef##1{\the\toks@\install@mathalphabet
+                            \expandafter\noexpand
+                            \csname \expandafter\@gobble
+                               \string#1\space\endcsname
+                           {\if/#5/%
+                             \noexpand\no@alphabet@error
+                             \noexpand#1%
+                            \else
+                             \noexpand\select@group\the\toks2
+                            \fi}}%
+                 }%
+    \version@list
+    \expandafter\edef\csname \expandafter\@gobble
+                \string#1\space\endcsname{\if/#5/%
+              \noexpand\no@alphabet@error
+              \noexpand#1%
+            \else
+              \noexpand\select@group\the\toks2
+            \fi}%
+    \edef#1{\noexpand\protect
+            \expandafter\noexpand\csname \expandafter
+            \@gobble\string#1\space\endcsname}%
+}
+\@onlypreamble\new@mathalphabet
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\SetMathAlphabet}
+%         {(MH) 使文档命令健壮}
+%         {(MH) Make document commands robust}
+%    \begin{macrocode}
+\def\SetMathAlphabet#1#2#3#4#5#6{%
+ \@tempswafalse
+ \edef\reserved@b{#3}%
+ \def\cdp@elt##1##2##3##4{\def\reserved@c{##1}%
+      \ifx\reserved@b\reserved@c \@tempswatrue\fi}%
+ \cdp@list
+ \if@tempswa
+  \expandafter\SetMathAlphabet@
+    \csname mv@#2\expandafter\endcsname\csname#3/#4/#5/#6\expandafter
+    \endcsname \csname M@#3\expandafter\endcsname
+    \csname \expandafter\@gobble\string#1\space\endcsname#1%
+ \else
+  \@latex@error{Encoding scheme  `#3' unknown}\@eha
+ \fi
+}
+\@onlypreamble\SetMathAlphabet
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\SetMathAlphabet@}
+%    \begin{macrocode}
+\def\SetMathAlphabet@#1#2#3#4#5{%
+  \expandafter\in@\expandafter#1\expandafter{\version@list}%
+  \ifin@
+    \expandafter\in@\expandafter#4\expandafter{\alpha@list}%
+    \ifin@
+      \begingroup
+        \toks@{}%
+        \def\getanddefine@fonts##1##2{%
+             \addto@hook\toks@{\getanddefine@fonts##1##2}%
+            }%
+        \def\reserved@c##1##2##3##4{%                % for message below
+            \expandafter\@gobble\string##4}%
+        \def\install@mathalphabet##1##2{%
+          \ifx##1#4%
+             \addto@hook\toks@
+                {\install@mathalphabet#4{\select@group#4#3#2}}%
+             \@font@info{Overwriting math alphabet
+                `\string#5' in version `\expandafter
+                 \@gobblefour\string#1'\MessageBreak
+                 \@spaces \reserved@c##2 -->
+                        \expandafter\@gobble\string#2}%
+          \else
+             \addto@hook\toks@{\install@mathalphabet##1{##2}}%
+          \fi
+          }%
+        #1%
+        \xdef#1{\the\toks@}%
+      \endgroup
+    \else
+%    \end{macrocode}
+%    如果数学字母是通过 |\DeclareSymbolFontAlphabet| 定义的，
+%    我们必须移除其外部定义并将其作为普通
+%    数学字母添加到每个版本中，然后再尝试在某一
+%    版本中更改它。
+% \changes{v2.1b}{1994/03/11}{在临时宏中更改参数模板，
+%          以捕获下面的添加检查。}
+%    \begin{macrocode}
+       \edef\reserved@a{%
+         \noexpand\in@{\string\use@mathgroup}{\meaning#4}}%
+       \reserved@a
+       \ifin@
+         \def\reserved@b##1\use@mathgroup##2##3{%
+             \def\reserved@b{##3}\def\reserved@c{##2}}%
+         \expandafter\reserved@b#4%
+         \begingroup
+           \def\install@mathalphabet##1##2{%
+               \addto@hook\toks@{\install@mathalphabet##1{##2}}%
+               }%
+            \def\getanddefine@fonts##1##2{%
+              \addto@hook\toks@{\getanddefine@fonts##1##2}%
+              \ifnum##1=\reserved@b
+                 \expandafter
+                 \addto@hook\expandafter\toks@
+                 \expandafter{\expandafter\install@mathalphabet
+                 \expandafter#4\expandafter
+                       {\expandafter\select@group\expandafter
+                         #4\reserved@c##2}}%
+              \fi
+                      }%
+           \def\version@elt##1{%
+               \toks@{}%
+               ##1%
+               \xdef##1{\the\toks@}%
+              }%
+           \version@list
+         \endgroup
+%    \end{macrocode}
+%    用默认'错误'将其放入 |\alpha@list|
+%    \begin{macrocode}
+         \expandafter\gdef\expandafter\alpha@list\expandafter
+             {\alpha@list
+              \alpha@elt #4\no@alphabet@error \no@alphabet@error}%
+         \gdef#4{\no@alphabet@error #5}% fake things :-)
+%    \end{macrocode}
+%    然后再次调用内部设置例程：
+%    \begin{macrocode}
+         \SetMathAlphabet@{#1}{#2}{#3}#4#5%
+       \else
+         \@latex@error{Command `\string#5' not defined as a
+                       math alphabet}%
+            {Use \noexpand\DeclareMathAlphabet to define it.}%
+       \fi
+    \fi
+  \else
+    \@latex@error{Math version `\expandafter\@gobblefour\string#1'
+       is not
+       defined}{You probably misspelled the name of the math
+       version.^^JOr you have to specify an additional package.}%
+  \fi
+}
+\@onlypreamble\SetMathAlphabet@
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\DeclareMathAccent}
+%    可以做更多检查，例如允许 |#4| 中单个数字、
+%    |#4| 中小写字母等
+% \changes{v3.0r}{2016/02/18}
+%         {检查 mathaccent 而非 \cs{mathaccemt}}
+% \changes{v3.0s}{2019/08/27}{使数学重音健壮}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {DeclareMathAccent}{Make math accents robust}%
+\def\DeclareMathAccent#1#2#3#4{%
+  \expandafter\in@\csname sym#3\expandafter\endcsname
+     \expandafter{\group@list}%
+  \ifin@
+    \begingroup
+      \count\z@=#4\relax
+      \count\tw@\count\z@
+      \divide\count\z@\sixt@@n
+      \count@\count\z@
+      \multiply\count@\sixt@@n
+      \advance\count\tw@-\count@
+      \if\relax\noexpand#1% is command?
+        \edef\reserved@a{\noexpand\in@
+          {\expandafter\@gobble\string\mathaccent}
+          {\expandafter\meaning
+           \csname\expandafter\@gobble\string#1\space\endcsname}}%
+        \reserved@a
+        \ifin@
+          \expandafter\let
+            \csname\expandafter\@gobble\string#1\space\endcsname
+            \@undefined
+          \expandafter\set@mathaccent
+             \csname sym#3\endcsname#1#2%
+             {\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+          \@font@info{Redeclaring math accent \string#1}%
+        \else
+          \expandafter\ifx
+          \csname\expandafter\@gobble\string#1\endcsname
+          \relax
+            \expandafter\set@mathaccent
+               \csname sym#3\endcsname#1#2%
+               {\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+          \else
+            \@latex@error{Command `\string#1' already defined}\@eha
+          \fi
+        \fi
+      \else
+       \@latex@error{Not a command name: `\noexpand#1'}\@eha
+      \fi
+    \endgroup
+  \else
+    \@latex@error{Symbol font `#3' is not defined}\@eha
+  \fi
+}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {DeclareMathAccent}{Make math accents robust}%
+%<latexrelease>\def\DeclareMathAccent#1#2#3#4{%
+%<latexrelease>  \expandafter\in@\csname sym#3\expandafter\endcsname
+%<latexrelease>     \expandafter{\group@list}%
+%<latexrelease>  \ifin@
+%<latexrelease>    \begingroup
+%<latexrelease>      \count\z@=#4\relax
+%<latexrelease>      \count\tw@\count\z@
+%<latexrelease>      \divide\count\z@\sixt@@n
+%<latexrelease>      \count@\count\z@
+%<latexrelease>      \multiply\count@\sixt@@n
+%<latexrelease>      \advance\count\tw@-\count@
+%<latexrelease>      \if\relax\noexpand#1% is command?
+%<latexrelease>        \edef\reserved@a{\noexpand\in@
+%<latexrelease>           {\expandafter\@gobble\string\mathaccent}{\meaning#1}}%
+%<latexrelease>        \reserved@a
+%<latexrelease>        \ifin@
+%<latexrelease>          \expandafter\set@mathaccent
+%<latexrelease>             \csname sym#3\endcsname#1#2%
+%<latexrelease>             {\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+%<latexrelease>          \@font@info{Redeclaring math accent \string#1}%
+%<latexrelease>        \else
+%<latexrelease>          \expandafter\ifx
+%<latexrelease>          \csname\expandafter\@gobble\string#1\endcsname
+%<latexrelease>          \relax
+%<latexrelease>            \expandafter\set@mathaccent
+%<latexrelease>               \csname sym#3\endcsname#1#2%
+%<latexrelease>               {\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+%<latexrelease>          \else
+%<latexrelease>            \@latex@error{Command `\string#1' already defined}\@eha
+%<latexrelease>          \fi
+%<latexrelease>        \fi
+%<latexrelease>      \else
+%<latexrelease>       \@latex@error{Not a command name: `\noexpand#1'}\@eha
+%<latexrelease>      \fi
+%<latexrelease>    \endgroup
+%<latexrelease>  \else
+%<latexrelease>    \@latex@error{Symbol font `#3' is not defined}\@eha
+%<latexrelease>  \fi
+%<latexrelease>}
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\@onlypreamble\DeclareMathAccent
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\set@mathaccent}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\set@mathaccent}{makemath accents robust}%
+\def\set@mathaccent#1#2#3#4{%
+  \xdef#2{\mathaccent"\mathchar@type#3\hexnumber@#1#4\relax}%
+  \MakeRobust#2%
+}
+\@onlypreamble\set@mathaccent
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\set@mathaccent}{makemath accents robust}%
+%<latexrelease>
+%<latexrelease>\def\set@mathaccent#1#2#3#4{%
+%<latexrelease>  \xdef#2{\mathaccent"\mathchar@type#3\hexnumber@#1#4\relax}}
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\DeclareMathSymbol}
+% \changes{v3.0r}{2016/02/18}
+%         {检查 mathchar 而非 \cs{mathchar}}
+% \changes{v3.0s}{2019/09/09}{如果数学符号已是健壮命令，
+%                             则允许定义}
+%    \begin{macrocode}
+\def\DeclareMathSymbol#1#2#3#4{%
+  \expandafter\in@\csname sym#3\expandafter\endcsname
+     \expandafter{\group@list}%
+  \ifin@
+    \begingroup
+      \count\z@=#4\relax
+      \count\tw@\count\z@
+      \divide\count\z@\sixt@@n
+      \count@\count\z@
+      \multiply\count@\sixt@@n
+      \advance\count\tw@-\count@
+      \if\relax\noexpand#1% is command?
+%    \end{macrocode}
+%    将命令名附带一个空格存储在
+%    \cs{reserved@@b} 中，以防我们看到的是健壮定义。
+%    \begin{macrocode}
+        \edef\reserved@b{\expandafter\noexpand
+                         \csname\expandafter\@gobble\string#1\space\endcsname}%
+%    \end{macrocode}
+%    同时测试 \verb=#1= 和 \verb*=#1 = 是否包含 \texttt{mathchar}。
+%    \begin{macrocode}
+        \edef\reserved@a
+          {\noexpand\in@{\expandafter\@gobble\string\mathchar}%
+                        {\meaning#1\expandafter\meaning\reserved@b}}%
+        \reserved@a
+%    \end{macrocode}
+%    去掉 \verb*=#1 =（如果之前已定义）。
+%    \begin{macrocode}
+        \global\expandafter\let\reserved@b\@undefined
+        \ifin@
+          \expandafter\set@mathsymbol
+             \csname sym#3\endcsname#1#2%
+             {\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+          \@font@info{Redeclaring math symbol \string#1}%
+        \else
+          \expandafter\ifx
+            \csname\expandafter\@gobble\string#1\endcsname
+            \relax
+            \expandafter\set@mathsymbol
+               \csname sym#3\endcsname#1#2%
+               {\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+          \else
+            \@latex@error{Command `\string#1' already defined}\@eha
+          \fi
+        \fi
+      \else
+        \expandafter\set@mathchar
+          \csname sym#3\endcsname#1#2
+          {\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+      \fi
+    \endgroup
+  \else
+    \@latex@error{Symbol font `#3' is not defined}\@eha
+  \fi
+}
+\@onlypreamble\DeclareMathSymbol
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\set@mathchar}
+%    \begin{macrocode}
+\def\set@mathchar#1#2#3#4{%
+  \global\mathcode`#2="\mathchar@type#3\hexnumber@#1#4\relax}
+\@onlypreamble\set@mathchar
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\set@mathsymbol}
+%    \begin{macrocode}
+\def\set@mathsymbol#1#2#3#4{%
+  \global\mathchardef#2"\mathchar@type#3\hexnumber@#1#4\relax}
+\@onlypreamble\set@mathsymbol
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%\def\mathsymbol#1#2#3{%
+%  \@tempcnta=#3\relax
+%  \@tempcntb\@tempcnta
+%  \divide\@tempcnta\sixt@@n
+%  \count@\@tempcnta
+%  \multiply\count@\sixt@@n
+%  \advance\@tempcntb-\count@
+%  \mathchar"\mathchar@type#1\hexnumber@#2%
+%             \hexnumber@\@tempcnta\hexnumber@\@tempcntb\relax}
+%
+%\def\DeclareMathAlphabetCharacter#1#2#3{%
+%  \DeclareMathSymbol{#1}7{#2}{#3}}
+%    \end{macrocode}
+%
+% \begin{macro}{\DeclareMathDelimiter}
+% \changes{v2.1m}{1994/11/18}
+%         {(DPC) 使用 \cs{expandafter} 而非 \cs{next}}
+%    \begin{macrocode}
+\def\DeclareMathDelimiter#1{%
+  \if\relax\noexpand#1%
+    \expandafter\@DeclareMathDelimiter
+  \else
+    \expandafter\@xxDeclareMathDelimiter
+  \fi
+  #1}
+\@onlypreamble\DeclareMathDelimiter
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xxDeclareMathDelimiter}
+% \changes{v3.0h}{1998/04/15}{添加宏 (pr/2662)}
+%    此宏检查第二个参数是否为“数学类型”，
+%    如 |\mathopen|。未文档化的原始代码在分隔符为单个
+%    字母时不使用数学类型。
+%    因此编码有些奇怪，因为它试图
+%    出于兼容原因支持未文档化的语法。
+%    \begin{macrocode}
+\def\@xxDeclareMathDelimiter#1#2#3#4{%
+%    \end{macrocode}
+%    7 是当 |\mathchar@type|
+%    收到意外内容（如数学符号字体名）时返回的默认值。
+%    我们局部地把 |\mathalpha| 移开，以便若使用它，
+%    就走正确分支。但如果使用显式
+%    数字 |7|，仍会失败！
+%    \begin{macrocode}
+   \begingroup
+    \let\mathalpha\mathord
+    \ifnum7=\mathchar@type{#2}%
+      \endgroup
+%    \end{macrocode}
+%    如果走此分支，则为旧式语法（5 个参数）。
+%    \begin{macrocode}
+      \expandafter\@firstofone
+    \else
+%    \end{macrocode}
+%    如果走此分支，则 |\mathchar@type| 不等于 7，因此
+%    我们假定为新式语法。此时我们还使用参数
+%    将该字母设为数学符号，以防它不被用作
+%    分隔符。
+%    \begin{macrocode}
+      \endgroup
+      \DeclareMathSymbol#1{#2}{#3}{#4}%
+%    \end{macrocode}
+%    然后安排 |\@xDeclareMathDelimiter| 只接收 |#1|、
+%    |#3|、|#4| \ldots，因为它不期望数学类型作为参数。
+%    \begin{macrocode}
+      \expandafter\@firstoftwo
+    \fi
+    {\@xDeclareMathDelimiter#1}{#2}{#3}{#4}}
+\@onlypreamble\@xxDeclareMathDelimiter
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@DeclareMathDelimiter}
+% \changes{v3.0r}{2016/02/18}
+%         {检查 delimiter 而非 \cs{delimiter}}
+%    \begin{macrocode}
+\def\@DeclareMathDelimiter#1#2#3#4#5#6{%
+  \expandafter\in@\csname sym#3\expandafter\endcsname
+     \expandafter{\group@list}%
+  \ifin@
+    \expandafter\in@\csname sym#5\expandafter\endcsname
+       \expandafter{\group@list}%
+    \ifin@
+      \begingroup
+        \count\z@=#4\relax
+        \count\tw@\count\z@
+        \divide\count\z@\sixt@@n
+        \count@\count\z@
+        \multiply\count@\sixt@@n
+        \advance\count\tw@-\count@
+        \edef\reserved@c{\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+      %
+        \count\z@=#6\relax
+        \count\tw@\count\z@
+        \divide\count\z@\sixt@@n
+        \count@\count\z@
+        \multiply\count@\sixt@@n
+        \advance\count\tw@-\count@
+        \edef\reserved@d{\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+      %
+        \edef\reserved@a{\noexpand\in@
+            {\expandafter\@gobble\string\delimiter}{\meaning#1}}%
+        \reserved@a
+        \ifin@
+          \expandafter\set@mathdelimiter
+             \csname sym#3\expandafter\endcsname
+             \csname sym#5\endcsname#1#2%
+             \reserved@c\reserved@d
+          \@font@info{Redeclaring math delimiter \string#1}%
+        \else
+            \expandafter\ifx
+            \csname\expandafter\@gobble\string#1\endcsname
+            \relax
+            \expandafter\set@mathdelimiter
+              \csname sym#3\expandafter\endcsname
+              \csname sym#5\endcsname#1#2%
+              \reserved@c\reserved@d
+          \else
+            \@latex@error{Command `\string#1' already defined}\@eha
+          \fi
+        \fi
+      \endgroup
+    \else
+      \@latex@error{Symbol font `#5' is not defined}\@eha
+    \fi
+  \else
+    \@latex@error{Symbol font `#3' is not defined}\@eha
+  \fi
+}
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\@onlypreamble\@DeclareMathDelimiter
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@xDeclareMathDelimiter}
+%    \begin{macrocode}
+\def\@xDeclareMathDelimiter#1#2#3#4#5{%
+  \expandafter\in@\csname sym#2\expandafter\endcsname
+     \expandafter{\group@list}%
+  \ifin@
+    \expandafter\in@\csname sym#4\expandafter\endcsname
+       \expandafter{\group@list}%
+    \ifin@
+      \begingroup
+        \count\z@=#3\relax
+        \count\tw@\count\z@
+        \divide\count\z@\sixt@@n
+        \count@\count\z@
+        \multiply\count@\sixt@@n
+        \advance\count\tw@-\count@
+        \edef\reserved@c{\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+      %
+        \count\z@=#5\relax
+        \count\tw@\count\z@
+        \divide\count\z@\sixt@@n
+        \count@\count\z@
+        \multiply\count@\sixt@@n
+        \advance\count\tw@-\count@
+        \edef\reserved@d{\hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+        \expandafter\set@@mathdelimiter
+           \csname sym#2\expandafter\endcsname\csname sym#4\endcsname#1%
+           \reserved@c\reserved@d
+      \endgroup
+    \else
+      \@latex@error{Symbol font `#4' is not defined}\@eha
+    \fi
+  \else
+    \@latex@error{Symbol font `#2' is not defined}\@eha
+  \fi
+}
+\@onlypreamble\@xDeclareMathDelimiter
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\set@mathdelimiter}
+%    我们必须用空格结束 |\lfloor| 等数学分隔符的定义，
+%    而不是像以前那样用 |\relax|，因为
+%    否则涉及 |\abovewithdelims| 的构造会过早
+%    结束 (pr/1329)
+%
+% \changes{v2.1q}{1995/04/02}{修复 pr/1329}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2019/10/01}%
+%<latexrelease>                 {\set@mathdelimiter}{make delimiters robust}%
+\def\set@mathdelimiter#1#2#3#4#5#6{%
+%    \end{macrocode}
+%    我们使用 \cs{protected} 而非 \cs{MakeRobust}，以便
+%    \verb=\bigl\lfoor= 等在 \cs{protected@edef} 的参数内工作。
+% \changes{v3.0s}{2019/08/27}{使数学分隔符健壮}
+% \changes{v3.0t}{2020/01/20}{修复 gh/251}
+%    \begin{macrocode}
+  \protected
+  \xdef#3{\delimiter"\mathchar@type#4\hexnumber@#1#5%
+    \hexnumber@#2#6 }%
+%  \MakeRobust#3%
+}
+\@onlypreamble\set@mathdelimiter
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\set@mathdelimiter}{make delimiters robust}%
+%<latexrelease>
+%<latexrelease>\def\set@mathdelimiter#1#2#3#4#5#6{%
+%<latexrelease>  \xdef#3{\delimiter"\mathchar@type#4\hexnumber@#1#5%
+%<latexrelease>    \hexnumber@#2#6 }}
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\set@@mathdelimiter}
+%    \begin{macrocode}
+\def\set@@mathdelimiter#1#2#3#4#5{%
+  \global\delcode`#3="\hexnumber@#1#4\hexnumber@#2#5\relax}
+\@onlypreamble\set@@mathdelimiter
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\DeclareMathRadical}
+%    \begin{macrocode}
+\def\DeclareMathRadical#1#2#3#4#5{%
+%    \end{macrocode}
+%    下面是一个粗略修复，使此宏在 |#1| 未定义
+%    或为 |\relax| 时也能工作。应改进！
+% \changes{v2.1t}{1995/05/21}{允许未定义的 cs 名}
+% \changes{v3.0r}{2016/02/18}
+%         {检查 radical 而非 \cs{radical}}
+%    \begin{macrocode}
+  \expandafter\ifx
+       \csname\expandafter\@gobble\string#1\endcsname
+       \relax
+     \let#1\radical
+  \fi
+  \edef\reserved@a{\noexpand\in@
+       {\expandafter\@gobble\string\radical}{\meaning#1}}%
+  \reserved@a
+  \ifin@
+    \expandafter\in@\csname sym#2\expandafter\endcsname
+       \expandafter{\group@list}%
+    \ifin@
+      \expandafter\in@\csname sym#4\expandafter\endcsname
+         \expandafter{\group@list}%
+      \ifin@
+        \begingroup
+          \count\z@=#3\relax
+          \count\tw@\count\z@
+          \divide\count\z@\sixt@@n
+          \count@\count\z@
+          \multiply\count@\sixt@@n
+          \advance\count\tw@-\count@
+          \edef\reserved@c{%
+            \hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+          \count\z@=#5\relax
+          \count\tw@\count\z@
+          \divide\count\z@\sixt@@n
+          \count@\count\z@
+          \multiply\count@\sixt@@n
+          \advance\count\tw@-\count@
+          \edef\reserved@d{%
+            \hexnumber@{\count\z@}\hexnumber@{\count\tw@}}%
+%    \end{macrocode}
+%    内联编码而非使用 |\set@mathradical|
+%    \begin{macrocode}
+%          \expandafter\set@mathradical
+%             \csname sym#2\expandafter\endcsname
+%             \csname sym#4\endcsname#1%
+%             \reserved@c\reserved@d
+          \xdef#1{\radical"\expandafter\hexnumber@
+                                \csname sym#2\endcsname\reserved@c
+                             \expandafter\hexnumber@
+                                \csname sym#4\endcsname\reserved@d
+                  \relax}%
+        \endgroup
+      \else
+        \@latex@error{Symbol font `#4' is not defined}\@eha
+      \fi
+    \else
+      \@latex@error{Symbol font `#2' is not defined}\@eha
+    \fi
+  \else
+    \@latex@error{Command `\string#1' already defined}\@eha
+  \fi
+}
+\@onlypreamble\DeclareMathRadical
+%    \end{macrocode}
+% \end{macro}
+%
+% 下面的定义是错误的，它包含 |\delimiter|！
+%
+%\begin{verbatim}
+%\def\set@mathradical#1#2#3#4#5{%
+%  \xdef#3{\radical"\hexnumber@#1#4\hexnumber@#2#5\relax}}
+%\end{verbatim}
+%
+% \begin{macro}{\mathalpha}
+% 目前只是一个哑元
+%    \begin{macrocode}
+\let\mathalpha\relax
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\mathchar@type}
+%    \begin{macrocode}
+\def\mathchar@type#1{%
+  \ifodd 2#11 #1\else             % is this non-negative number?
+    \ifx#1\mathord 0\else
+     \ifx#1\mathop   1\else
+       \ifx#1\mathbin 2\else
+         \ifx#1\mathrel 3\else
+           \ifx#1\mathopen 4\else
+             \ifx#1\mathclose 5\else
+               \ifx#1\mathpunct 6\else
+                   7%             % anything else is variable ord
+               \fi
+             \fi
+           \fi
+         \fi
+       \fi
+     \fi
+    \fi
+  \fi}
+\@onlypreamble\mathchar@type
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\DeclareSymbolFontAlphabet}
+% \changes{v3.0j}{2005/07/27}
+%         {(MH) 使文档命令健壮}
+%    \begin{macrocode}
+\def\DeclareSymbolFontAlphabet#1#2{%
+   \expandafter\DeclareSymbolFontAlphabet@
+     \csname \expandafter\@gobble\string#1\space\endcsname{#2}#1}
+\@onlypreamble\DeclareSymbolFontAlphabet
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\DeclareSymbolFontAlphabet@}
+%    \begin{macrocode}
+\def\DeclareSymbolFontAlphabet@#1#2#3{%
+%    \end{macrocode}
+%    我们使用开关 |\if@tempswa| 来决定是否可以声明此
+%    符号字体字母。
+%    \begin{macrocode}
+    \@tempswatrue
+%    \end{macrocode}
+%    首先检查 |#2| 是否已知为符号字体
+%    \begin{macrocode}
+  \expandafter\in@\csname sym#2\expandafter\endcsname
+     \expandafter{\group@list}%
+  \ifin@
+%    \end{macrocode}
+%    检查 |#1| 是否被定义为通过以下方式定义的数学字母：
+%    |\DeclareMathAlphabet|：
+%    \begin{macrocode}
+    \expandafter\in@\expandafter#1\expandafter{\alpha@list}%
+    \ifin@
+%    \end{macrocode}
+%    若是，从 |\alpha@list| 和所有数学版本
+%    宏中移除该数学字母。
+%    \begin{macrocode}
+      \@font@info{Redeclaring math alphabet \string#3}%
+      \toks@{}%
+      \def\alpha@elt##1##2##3{%
+          \ifx##1#1\else\addto@hook\toks@{\alpha@elt##1##2##3}\fi}%
+      \alpha@list
+      \xdef\alpha@list{\the\toks@}%
+%    \end{macrocode}
+%    现在遍历所有版本并移除该数学字母：
+%    \begin{macrocode}
+      \def\version@elt##1{%
+          \begingroup
+            \toks@{}%
+            \def\getanddefine@fonts####1####2{%
+               \addto@hook\toks@{\getanddefine@fonts####1####2}}%
+            \def\install@mathalphabet####1####2{%
+               \ifx####1#1\else
+                 \addto@hook\toks@{\install@mathalphabet
+                                    ####1{####2}}\fi}%
+            ##1%
+            \xdef##1{\the\toks@}%
+          \endgroup
+          }%
+      \version@list
+    \else
+%    \end{macrocode}
+%    如果 |#3| 未定义为数学字母，检查它是否根本已定义：
+%    at all:
+%    \begin{macrocode}
+      \expandafter\ifx
+      \csname\expandafter\@gobble\string#1\space\endcsname
+      \relax
+%    \end{macrocode}
+%    若未定义，很好；否则检查它是否为通过以下方式定义的数学字母：
+%    \\ |\DeclareSymbolFontAlphabet|：
+%    \begin{macrocode}
+      \else
+        \edef\reserved@a{%
+          \noexpand\in@{\string\use@mathgroup}{\meaning#1}}%
+        \reserved@a
+        \ifin@
+          \@font@info{Redeclaring math alphabet \string#3}%
+        \else
+%    \end{macrocode}
+%    由于命令 |#3| 被定义为非数学字母的内容，
+%    我们必须跳过重定义它。
+%    \begin{macrocode}
+          \@tempswafalse
+          \@latex@error{Command `\string#3' already defined}\@eha
+        \fi
+      \fi
+    \fi
+   \else
+%    \end{macrocode}
+%    由于符号字体未知，我们最好跳过定义此
+%    字母。
+%    \begin{macrocode}
+     \@tempswafalse
+     \@latex@error{Unknown symbol font `#2'}\@eha
+   \fi
+   \if@tempswa
+%    \end{macrocode}
+%    到达此处时，我们被允许将 |#1| 定义为
+%    符号字体数学字母。这意味着我们必须将其设为
+%    \begin{quote}
+%      |\use@mathgroup| \meta{数学设置} |\sym|\meta{名称}
+%    \end{quote}
+%    \meta{数学设置} 是用于 |\sym|\meta{名称} 所指向的
+%    字体面中使用的编码的设置。
+%    这意味着我们必须从 |\group@list| 中存储的
+%    信息获取它。因此我们以适当方式定义
+%    |\group@elt| 后遍历该列表。
+% \changes{v2.1b}{1994/03/11}{添加检查以防止在数学模式外使用字母开关。}
+%    \begin{macrocode}
+     \def\group@elt##1##2{%
+        \expandafter\ifx\csname sym#2\endcsname##1%
+        \expandafter\reserved@a\string##2\@nil
+        \fi}%
+     \def\reserved@a##1##2/##3\@nil{%
+        \def\reserved@a{##2}}%
+     \group@list
+     \toks@{\relax\ifmmode \else \non@alpherr#1\fi}%
+     \edef#1{\the\toks@
+             \noexpand\use@mathgroup
+             \expandafter\noexpand\csname M@\reserved@a\endcsname
+             \csname sym#2\endcsname}%
+     \def#3{\protect#1}%
+   \fi
+}
+\@onlypreamble\DeclareSymbolFontAlphabet@
+%</2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+% \Finale
+%

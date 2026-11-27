@@ -1,0 +1,481 @@
+% \iffalse meta-comment
+%
+% Copyright (C) 1993-2026
+% The LaTeX Project and any individual authors listed elsewhere
+% in this file.
+%
+% This file is part of the LaTeX base system.
+% -------------------------------------------
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008 or later.
+%
+% This file has the LPPL maintenance status "maintained".
+%
+% The list of all files belonging to the LaTeX base distribution is
+% given in the file `manifest.txt'. See also `legal.txt' for additional
+% information.
+%
+% The list of derived (unpacked) files belonging to the distribution
+% and covered by LPPL is defined by the unpacking scripts (with
+% extension .ins) which are part of the distribution.
+%
+% \fi
+% \iffalse
+%%% From File: ltbibl.dtx
+%
+%<*driver>
+% \fi
+\ProvidesFile{ltbibl.dtx}
+             [2022/03/10 v1.1t LaTeX Kernel (Bibliography)]
+% \iffalse
+\documentclass{ltxdoc}
+\GetFileInfo{ltbibl.dtx}
+\title{\filename}
+\date{\filedate}
+ \author{%
+  Johannes Braams\and
+  David Carlisle\and
+  Alan Jeffrey\and
+  Leslie Lamport\and
+  Frank Mittelbach\and
+  Chris Rowley\and
+  Rainer Sch\"opf}
+
+\begin{document}
+ \MaintainedByLaTeXTeam{latex}
+ \maketitle
+ \DocInput{\filename}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \section{参考文献生成}
+%
+%  参考文献由 |thebibliography| 环境生成，它会产生诸如``References''
+%  这样的标题，以及一条条目列表。
+%  BIB\TeX{} 程序会生成一个包含该环境的文件，再由 |\bibliography|
+%  命令读入。配合 BIB\TeX，会用到下面的命令。
+%
+%
+% \DescribeMacro{\bibliography}
+%  |\bibliography|\marg{file1,file2, \ldots ,filen} : 指定
+%     参考文献数据文件。它在 |.aux| 文件中写入一条 |\bibdata| 记录，
+%     并尝试读入 |mainfile.bbl|。
+%
+% \DescribeMacro{\bibliographystyle}
+%  |\bibliographystyle|\marg{style} :
+%     在 |.aux| 文件中写入一条 |\bibstyle| 记录。
+%
+% \DescribeEnv{thebibliography}
+%  |thebibliography| 环境是一个列表环境。为省去一个额外的计数器，
+%  它应当使用 |enumiv| 作为条目计数器。
+%
+%  参考文献中的条目不用 |\item| 产生，而是由下面的命令生成：\\
+%
+%    |\bibitem|\marg{name}    : 产生一个带编号的条目，以
+%    \meta{name} 作为引用名。\\
+%    |\bibitem|\oarg{label}\marg{name} : 产生一个条目，其标签为
+%    \meta{Label}，引用名为 \meta{name}。
+%
+%  前者用于形如 [1]、[2] 等引用的参考文献；
+%  后者用于形如 [Knuth82] 的引用。
+%
+%
+%  文档类必须定义 thebibliography 环境。该环境只有一个参数，
+%  即最宽的参考文献标签——例如，若 [Knuth67] 是最宽的条目，则此
+%  参数应为 Knuth67。|\thebibliography| 命令必须开始一个列表环境，
+%  并由 |\endthebibliography| 命令结束它。
+%
+%
+% \DescribeMacro{\cite}
+%  条目用命令 |\cite|\marg{name} 引用。
+%
+% \DescribeMacro{\nocite}
+% |\nocite|\marg{citations}
+% 在 |.aux| 文件中写入信息，使
+% \BibTeX{} 把 \marg{citations} 列表纳入参考文献，
+% 但正文中不产生任何内容。
+%
+% |\nocite{*}| 比较特殊：它告诉 \BibTeX{} 把整个参考文献集
+% 全部纳入参考文献。
+%
+% \MaybeStop{}
+%
+%
+% \changes{v1.0a}{1994/03/31}{ltidxbib.dtx 的初始版本，
+%                             从 ltherest.dtx 拆分而来}
+% \changes{v1.1a}{1994/05/19}{ltbibl.dtx 的初始版本，
+%                             从 ltidxbib.dtx 拆分而来}
+% \changes{v1.1b}{1994/05/21}{使用新的警告命令}
+% \changes{v1.1c}{1994/11/10}{修复 \cs{nocite}\texttt{\char`\{*\char`\}}}
+%
+%    \begin{macrocode}
+%<*2ekernel>
+\message{bibliography,}
+%    \end{macrocode}
+%
+%
+% \begin{oldcomments}
+%  参数
+%
+%   \@cite   : 这样的一个宏：\@cite{LABEL1,LABEL2}{NOTE}
+%              产生 \cite[NOTE]{FOO1,FOO2} 命令的输出，
+%              其中条目 FOOi 由 \bibitem[LABELi]{FOOi} 定义。
+%              若存在可选参数 NOTE，开关 @tempswa 为真。
+%
+%              其默认定义为：
+%                \@cite{LABELS}{NOTE} ==
+%                   BEGIN [LABELS
+%                         IF @tempswa = T THEN , NOTE FI
+%                         ]
+%                   END
+%
+%   \@biblabel : 用于产生参考文献条目中标签的宏。
+%                对于 \bibitem[LABEL]{NAME}，标签由
+%                \@biblabel{LABEL} 生成。其默认定义为
+%                \@biblabel{LABEL} -> [LABEL]。
+%  约定
+%
+%  \b@FOO : 由 \cite{FOO} 产生的引用的名称或编号
+%           例如，若 \cite{FOO} -> [17]，则 \b@FOO -> 17。
+%
+% \end{oldcomments}
+%
+% \begin{macro}{\bibitem}
+% \changes{v1.1g}{1995/05/08}{移除不必要的花括号}
+%    \begin{macrocode}
+\def\bibitem{\@ifnextchar[\@lbibitem\@bibitem}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@lbibitem}
+% \changes{LaTeX2.09}{1992/02/26}{添加 \cs{hfill} 以恢复
+%        alpha 风格下参考文献标签的左对齐}
+%    \begin{macrocode}
+\def\@lbibitem[#1]#2{\item[\@biblabel{#1}\hfill]\if@filesw
+      {\let\protect\noexpand
+       \immediate
+       \write\@auxout{\string\bibcite{#2}{#1}}}\fi\ignorespaces}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}{\@bibitem}
+% \changes{LaTeX2.09}{1991/11/13}{将计数器 enumi 改为 enumiv，
+%               正如上面注释所述}
+% \changes{LaTeX2.09}{1992/01/10}{将 \cs{c@enumiv} 改为 \cs{@listctr} 的
+%       \cs{value}}
+%    \begin{macrocode}
+\def\@bibitem#1{\item\if@filesw \immediate\write\@auxout
+       {\string\bibcite{#1}{\the\value{\@listctr}}}\fi\ignorespaces}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\bibcite}
+% \changes{v1.1f}{1995/04/24}
+%   {将 \cs{@onlypreamble} 用于 /1388。}
+% \changes{v1.1h}{1995/06/19}
+%   {调用 \cs{@newl@bel}，使重复的键产生更合适的警告。}
+% \changes{v1.1i}{1995/07/14}
+%   {移除 \cs{@onlypreamble}，使其在新的 \cs{enddocument} 中仍有定义}
+%    \begin{macrocode}
+\def\bibcite{\@newl@bel b}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\citation}
+%    \begin{macrocode}
+\let\citation\@gobble
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\cite}
+% \changes{v1.1j}{1995/10/16}{(DPC) 改为健壮}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2022/06/01}%
+%<latexrelease>                 {\cite}{check for blank}%
+\DeclareRobustCommand\cite{%
+  \@ifnextchar [{\@tempswatrue\@citex@checkblank}{\@tempswafalse\@citex@checkblank[]}}
+%    \end{macrocode}
+%    由于 \cs{@citex} 中所用 \cs{@for} 的行为方式，给 \cs{cite} 一个
+%    空参数并不会对缺失的引用给出任何警告。因此我们现在在调用
+%    \cs{@citex} 之前插入一个命令，由它替我们做检查。检查不直接放在
+%    \cs{@citex} 内部，是因为该命令会被许多宏包/类改写；这样做，
+%    检查更有可能保留下来。
+%
+% \changes{v1.1t}{2022/03/10}{确保空参数会产生
+%    一条警告（gh/790）}
+%    \begin{macrocode}
+\def\@citex@checkblank[#1]#2{%
+   \IfBlankTF {#2}%
+     {\@citex[#1]{\space}}%
+     {\@citex[#1]{#2}}%
+}
+%</2ekernel|latexrelease>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\EndIncludeInRelease
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\cite}{check for blank}%
+%<latexrelease>
+%<latexrelease>\DeclareRobustCommand\cite{%
+%<latexrelease>  \@ifnextchar [{\@tempswatrue\@citex}{\@tempswafalse\@citex[]}}
+%<latexrelease>\let\@citex@checkblank\@undefined
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\@citex}
+% 在 |\@citex| 的定义中加入 |\penalty\@m|，以便在形如
+% [Jones80,Smith77] 的引用中，逗号之后允许换行
+% （添加于 86 年 10 月 23 日）
+%
+% 在逗号之后加入空格（87 年 11 月 21 日）
+%
+% \changes{LaTeX2.09}{1991/10/25}
+%      {添加 \cs{reset@font}，由 Bernd Raichle 建议。}
+% \changes{LaTeX2.09}{1991/11/06}
+%     {添加代码以去除前导空白}
+% \changes{LaTeX2.09}{1992/08/14}
+%      {补上 \cs{hbox} 周围缺失的参数花括号，
+%               由 Ed Sznyter 发现}
+% \changes{LaTeX2.09}{1992/08/17}
+%       {简化去除引用键前导空白的代码
+%               （由 Frank Jensen 和
+%               Kresten Krab Thorup 提出）}
+% \changes{LaTeX2.09}{1993/08/06}
+%  {把写入 .aux 文件的操作移到遍历引用键的循环中，
+%               使前导空白也在那里被去除。}
+% \changes{v1.0c}{1994/05/05}{设置用于结束运行时警告的开关。}
+% \changes{v1.1e}{1995/04/24}
+%   {在未定义的情形中加入 \cs{mbox}：latex/1239。}
+% \changes{v1.1g}{1995/05/08}{使用 \cs{@firstofone}}
+% \changes{v1.1k}{1995/10/20}{移除 refundefined 标志}
+% \changes{v1.1l}{1995/12/07}{恢复 \cs{G@refundefinedtrue} 的名称}
+% \changes{v1.1m}{1997/04/24}{用 \cs{@empty} 避免空引用键时
+%    的原语错误。latex/2432}
+% \changes{v1.1n}{2002/12/13}{在引用位于段落开头时加入
+%    \cs{leavevmode}（pr/3486）}
+%    \begin{macrocode}
+\def\@citex[#1]#2{\leavevmode
+  \let\@citea\@empty
+  \@cite{\@for\@citeb:=#2\do
+    {\@citea\def\@citea{,\penalty\@m\ }%
+     \edef\@citeb{\expandafter\@firstofone\@citeb\@empty}%
+     \if@filesw\immediate\write\@auxout{\string\citation{\@citeb}}\fi
+%    \end{macrocode}
+%    由于上面有 |\leavevmode|，用 |\hbox| 代替 |\mbox| 没有问题。
+%    事实上，在我（FMi）看来，在引用内容外面套一个盒子本身就很
+%    值得怀疑；但在 2e 中出于兼容性我必须保留它，否则可能会改变
+%    太多现有文档。它的主要作用是避免诸如 [FOOB89] 这样的标签被
+%    断成 [FOO- B89]，因此在某些风格下是有道理的；
+%    但例如在作者-年份式引用中，它就变得非常可疑了。
+%
+%
+%
+%    于是 Chris 在这里又加了一个钩子，这至少是 Donald Arseneau
+%    建议的。注意这个钩子位于 |\@cite| 钩子的第一个参数内部。
+%    这样就把引用的顶层排版与这里处理的其他事务细节解耦了。
+%    所有这些其实都需要彻底重新设计，才能得到恰当的模块化。
+%
+%
+%
+% \changes{v1.1q}{2004/02/15}{改为使用一个钩子，其默认值为
+%     \cs{hbox}}
+%    \begin{macrocode}
+     \@ifundefined{b@\@citeb}{\hbox{\reset@font\bfseries ?}%
+       \G@refundefinedtrue
+       \@latex@warning
+         {Citation `\@citeb' on page \thepage \space undefined}}%
+       {\@cite@ofmt{\csname b@\@citeb\endcsname}}}}{#1}}
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \begin{macro}{\bibdata}
+% \begin{macro}{\bibstyle}
+%    \begin{macrocode}
+\let\bibdata=\@gobble
+\let\bibstyle=\@gobble
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+%
+% \begin{macro}{\bibliography}
+% \changes{LaTeX2e}{1994/01/18}
+%         {使用 \cs{@input@}，以便列出被包含的文件。}
+% \changes{LaTeX2e}{2018/11/09}
+%         {去掉参数中的空格，因为 BibTeX 不支持空格（github/88）}
+%    \begin{macrocode}
+\def\bibliography#1{%
+  \if@filesw
+    \immediate\write\@auxout{\string\bibdata{\zap@space#1 \@empty}}%
+  \fi
+  \@input@{\jobname.bbl}}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\bibliographystyle}
+% \changes{v1.1d}{1994/12/09}{(DPC) 允许在导言中使用。}
+%    \begin{macrocode}
+\def\bibliographystyle#1{%
+  \ifx\@begindocumenthook\@undefined\else
+    \expandafter\AtBeginDocument
+  \fi
+    {\if@filesw
+       \immediate\write\@auxout{\string\bibstyle{#1}}%
+     \fi}}
+%    \end{macrocode}
+% \end{macro}
+%
+%
+%  \begin{macro}{\nocite}
+%    （添加于 85 年 6 月 14 日）
+% \changes{v1.1c}{1994/11/10}{修复 \cs{nocite}\texttt{\char`\{*\char`\}}}
+%
+%    它在 |.aux| 文件中写入信息，使
+%    \BibTeX{} 把引用列表纳入参考文献，
+%    但正文中不产生任何内容。
+%
+% RmS 93/08/06: 把 |\nocite| 的循环做得和 |\@citex| 一样，
+%               以去掉前导空格。
+% \changes{v1.0b}{1994/05/03}{让 \cs{nocite} 对未定义的引用键
+%            发出警告。}
+% \changes{v1.0c}{1994/05/05}{不要在 \cs{nocite} 的警告信息中
+%            写入页码。}
+% \changes{v1.0c}{1994/05/05}{设置用于结束运行时警告的开关。}
+% \changes{v1.1g}{1995/05/08}{使用 \cs{@firstofone}}
+% \changes{v1.1k}{1995/10/20}{移除 refundefined 标志}
+%    \begin{macrocode}
+%</2ekernel>
+%<*2ekernel|latexrelease>
+%<latexrelease>\IncludeInRelease{2021/06/01}%
+%<latexrelease>                 {\nocite}{Allow nocite in preamble}%
+\def\nocite#1{\@bsphack
+%    \end{macrocode}
+%    按照早在 \LaTeX\,2.09 中就设计好的实现，|\nocite| 命令在
+%    在文档开始命令之前不起作用，因为它试图写入 |.aux| 文件，
+%    而该文件在此之前尚未打开。结果是“reference”只会出现在终端上，
+%    除此之外什么也不会发生。
+%
+%
+%    [这本来很容易修复，但那样一来，使用了该修复的文档在旧版
+%    \LaTeX{} 上会静默失败，丢失所有用 |\nocite| 做的引用。
+%    因此我们只生成一条错误信息，而把修复留给 \LaTeXe{} 的后继版本。]
+%
+%  
+%    鉴于我们使用 \LaTeXe{} 已有四分之一个世纪，已没有理由再
+%    受 2.09 的顾虑所限。因此现在，若 \cs{nocite} 在导言中发出，
+%    我们就直接推迟它。
+%
+%
+% \changes{v1.1o}{2003/05/18}{检查是否已在 \cs{document} 之后}
+% \changes{v1.1p}{2004/01/04}{修改错误信息}
+%    \begin{macrocode}
+  \ifx\@onlypreamble\document
+%    \end{macrocode}
+%    既然已过文档开始，我们就可以进行引用：
+%    \begin{macrocode}
+    \@for\@citeb:=#1\do{%
+      \edef\@citeb{\expandafter\@firstofone\@citeb}%
+      \if@filesw\immediate\write\@auxout{\string\citation{\@citeb}}\fi
+      \@ifundefined{b@\@citeb}{\G@refundefinedtrue
+          \@latex@warning{Citation `\@citeb' undefined}}{}}%
+  \else
+%    \end{macrocode}
+%    但在文档开始之前，过去我们会抛出一条错误信息，
+%    而从 2021/05 起不再这样做。
+%    \begin{macrocode}
+%    \@latex@error{Cannot be used in preamble}\@eha
+%    \end{macrocode}
+%    取而代之，我们把该声明推迟到文档开头执行。
+%    为此我们必须使用一个较晚的钩子，使它在 \texttt{.aux} 文件
+%    打开写入之后、并在 \cs{@preamblecmds} 执行之后运行——
+%    后者会改变上面的测试。因此 \cs{AtBeginDocument} 仍然太早。
+%
+% \changes{v1.1s}{2020/12/10}{把导言中的 \cs{nocite} 推迟，
+%    而不是抛出错误}
+%    \begin{macrocode}
+    \AddToHook{begindocument/end}[kernel]{\nocite{#1}}%
+  \fi
+  \@esphack}
+%</2ekernel|latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<latexrelease>\IncludeInRelease{0000/00/00}%
+%<latexrelease>                 {\nocite}{Allow nocite in preamble}%
+%<latexrelease>
+%<latexrelease>\def\nocite#1{\@bsphack
+%<latexrelease>  \ifx\@onlypreamble\document
+%<latexrelease>    \@for\@citeb:=#1\do{%
+%<latexrelease>      \edef\@citeb{\expandafter\@firstofone\@citeb}%
+%<latexrelease>      \if@filesw\immediate\write\@auxout{\string\citation{\@citeb}}\fi
+%<latexrelease>      \@ifundefined{b@\@citeb}{\G@refundefinedtrue
+%<latexrelease>          \@latex@warning{Citation `\@citeb' undefined}}{}}%
+%<latexrelease>  \else
+%<latexrelease>    \@latex@error{Cannot be used in preamble}\@eha
+%<latexrelease>  \fi
+%<latexrelease>  \@esphack}
+%<latexrelease>
+%<latexrelease>\EndIncludeInRelease
+%<*2ekernel>
+%    \end{macrocode}
+%
+%    由于 |\nocite{*}| 不应对未定义的引用键发出警告（见 PR 557），
+%    我们需要把控制序列 `|\b@*|' 设为 |\relax| 以外的值。
+%    这样一来 |\cite{*}| 也不会警告了（不过它本来就无法与
+%    \BibTeX{} 协同工作）。
+%
+%    \begin{macrocode}
+\expandafter\let\csname b@*\endcsname\@empty
+%    \end{macrocode}
+%  \end{macro}
+%
+%
+% \subsection{默认定义}
+%
+%    这个钩子决定了带注释引用的两个逻辑部分之间的“相对排版”。
+%
+% \begin{macro}{\@cite}
+%    \begin{macrocode}
+\def\@cite#1#2{[{#1\if@tempswa , #2\fi}]}
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\@cite@ofmt}
+% \changes{v1.1q}{2004/02/15}{添加默认值为 \cs{hbox} 的钩子}
+%    一般来说，这是一个看似只有一个参数的命令；在内核中，其值是
+%    单个控制序列，其名称为 |b@\@citeb| 的展开结果；该控制序列的
+%    展开通常是一些 hmode 内容，用于产生仅针对引用本身的精细排版。
+%
+%
+%    \begin{macrocode}
+\let\@cite@ofmt\hbox
+%    \end{macrocode}
+%  \end{macro}
+%
+% \begin{macro}{\@biblabel}
+% \changes{LaTeX2.09}{1992/01/14}{移除 \cs{hfill}}
+%    \begin{macrocode}
+\def\@biblabel#1{[#1]}
+%</2ekernel>
+%    \end{macrocode}
+%  \end{macro}
+%
+% \Finale
+%
