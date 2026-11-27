@@ -1,0 +1,355 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{Petri 网绘图库}
+
+\begin{tikzlibrary}{petri}
+    本宏包提供用于绘制 Petri 网的形状和样式。
+\end{tikzlibrary}
+
+
+\subsection{库所}
+
+本宏包定义了用于绘制 Petri 网库所（place）的样式。
+
+\begin{stylekey}{/tikz/place}
+    该样式表明节点是 Petri 网的库所。通常节点文字应为空，因为库所不含
+    任何文字；应使用 |label| 选项在节点外侧添加名称或容量等文字。使用
+    第~\ref{section-tokens}节介绍的 |tokens| 选项在库所内部添加令牌
+    （token）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri,positioning}}]
+\begin{tikzpicture}
+  \node[place,label=above:$p_1$,tokens=2]        (p1) {};
+  \node[place,label=below:$p_2\ge1$,right=of p1] (p2) {};
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{stylekey}{/tikz/every place}
+        该样式由 |place| 样式调用。修改它即可改变库所的外观。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{petri,positioning}}]
+\begin{tikzpicture}
+  [every place/.style={draw=blue,fill=blue!20,thick,minimum size=9mm}]
+  \node[place,tokens=7,label=above:$p_1$]  (p1) {};
+  \node[place,structured tokens={3,2,9},
+        label=below:$p_2\ge1$,right=of p1] (p2) {};
+\end{tikzpicture}
+\end{codeexample}
+    \end{stylekey}
+\end{stylekey}
+
+
+\subsection{变迁}
+
+变迁（transition）也是节点，应使用下面的样式绘制：
+
+\begin{stylekey}{/tikz/transition}
+    该样式表明节点是变迁。与库所一样，变迁的文字应为空，标签应使用
+    |label| 选项添加。
+
+    要把变迁连接到库所，可像下面示例那样使用 |edge| 命令：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri,positioning}}]
+\begin{tikzpicture}
+  \node[place,tokens=2,label=above:$p_1$]        (p1) {};
+  \node[place,label=above:$p_2\ge1$,right=of p1] (p2) {};
+
+  \node[transition,below right=of p1,label=below:$t_1$] {}
+    edge[pre]                 (p1)
+    edge[post] node[auto] {2} (p2);
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{stylekey}{/tikz/every transition}
+        该样式由 |transition| 样式调用。
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/pre}
+        该样式用于\emph{从}变迁\emph{到}库所的路径，表示该库所位于
+        变迁的前置集中。默认该样式为 |<-,shorten <=1pt|，可随意重新
+        定义。
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/post}
+        同样用于\emph{从}变迁\emph{到}库所的路径，但此时库所位于变迁的
+        后置集中。可随意重新定义。
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/pre and post}
+        该样式用于表示某库所同时位于变迁的前置集和后置集中。
+    \end{stylekey}
+\end{stylekey}
+
+
+\subsection{令牌}
+\label{section-tokens}
+
+有趣的是，用 \tikzname 绘制 Petri 网最复杂的环节竟是令牌的摆放。
+
+先从单个令牌说起。令牌也是节点，并有一个简单样式用于排版。
+
+\begin{stylekey}{/tikz/token}
+    该样式表明节点是令牌。默认它使节点成为一个小黑圆。与库所和变迁
+    不同，为令牌节点提供文字\emph{是}有意义的：文字以极小字号、黑底
+    白字排版（当然，你可以通过设置 |every token| 样式轻松改变这一点）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri,positioning}}]
+\begin{tikzpicture}
+  \node[place,label=above:$p_1$]             (p1) {};
+  \node[token] at (p1) {};
+
+  \node[place,label=above:$p_2$,right=of p1] (p2) {};
+  \node[token] at (p2) {$y$};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    \begin{stylekey}{/tikz/every token}
+        修改该样式即可改变令牌的外观。
+    \end{stylekey}
+\end{stylekey}
+
+上面的示例中，令牌节点需要额外一条命令，颇为繁琐；更麻烦的是，当一个
+节点上有\emph{两个}令牌时，很难把两个节点互不重叠地放进该节点内部。
+
+Petri 库为此提供了解决方案：|children are tokens| 样式。
+
+\begin{stylekey}{/tikz/children are tokens}
+    该样式的思路是利用树机制摆放令牌。库所上的每个令牌都被视为该
+    节点的子节点。通常这会使令牌被放在库所下方并用一条边连接到库所；
+    而 |children are tokens| 样式重新定义了树的生长函数，把子节点并排
+    放在库所节点内部（更准确地说是叠在其上），此外不绘制来自父节点的
+    边。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\begin{tikzpicture}
+  \node[place,label=above:$p_1$] {}
+  [children are tokens]
+  child {node [token] {1}}
+  child {node [token] {2}}
+  child {node [token] {3}};
+\end{tikzpicture}
+\end{codeexample}
+
+    具体过程如下：树生长函数告诉 \tikzname 应把子节点放在何处，函数会
+    收到节点的子节点总数以及当前待放置子节点的序号。令牌专用的树生长
+    函数对子节点数（最多九个）的每种可能都有专门的映射，该映射为每个
+    子节点决定它在库所上方的位置。例如，单个子节点直接放在库所正上方；
+    两个子节点并排摆放，间距为 |token distance|；三个子节点摆成边长为
+    |token distance| 的三角形；如此类推，直到九个令牌。若要在一个库所
+    上放置超过九个令牌，就必须自己编写摆放代码。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\begin{tikzpicture}
+  \node[place,label=above:$p_2$] {}
+  [children are tokens]
+  child {node [token] {1}}
+  child {node [token,fill=red] {2}}
+  child {node [token,fill=red] {2}}
+  child {node [token] {1}};
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{key}{/tikz/token distance=\meta{距离}}
+        它指定在 |children are tokens| 选项的排布中，各令牌圆心之间的
+        距离。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\begin{tikzpicture}
+  \node[place,label=above:$p_3$] {}
+  [children are tokens,token distance=1.1ex]
+  child {node [token] {}}
+  child {node [token,red] {}}
+  child {node [token,blue] {}}
+  child {node [token] {}};
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{stylekey}
+
+|children are tokens| 选项灵活但用起来略繁琐。为此有一些在常见情形下
+提供便利的选项。它们内部都使用 |children are tokens|，因此对（例如）
+|every token| 样式的任何改动都会影响这些选项绘制令牌的方式。
+
+\begin{key}{/tikz/tokens=\meta{数量}}
+    该选项传给 |place| 节点，而不是 |token| 节点。其效果是向库所添加
+    \meta{数量} 个子节点，每个都采用 |token| 样式。因此下面两段代码
+    效果相同：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\tikz
+  \node[place] {}
+  [children are tokens]
+  child {node [token] {}}
+  child {node [token] {}}
+  child {node [token] {}};
+\tikz
+  \node[place,tokens=3] {};
+\end{codeexample}
+    %
+    写 |tokens=0| 是合法的，此时不绘制任何令牌。该选项不能正确处理
+    十个或更多令牌；如果需要这么多令牌，必须自己编写代码。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\begin{tikzpicture}[every place/.style={minimum size=9mm}]
+
+  \foreach \x/\y/\tokennumber in {0/2/1,1/2/2,2/2/3,
+                                  0/1/4,1/1/5,2/1/6,
+                                  0/0/7,1/0/8,2/0/9}
+    \node [place,tokens=\tokennumber] at (\x,\y) {};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/colored tokens=\meta{颜色列表}}
+    该选项同样必须在创建库所节点时给出，参数为一个颜色列表。它会向
+    库所添加与列表中颜色数量相同的令牌，并分别填充对应颜色。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\tikz  \node[place,colored tokens={black,black,red,blue}] {};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/structured tokens=\meta{令牌文字}}
+    该选项同样传给库所，参数为令牌文字列表；每个文字都会向库所添加
+    一个新令牌。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\tikz  \node[place,structured tokens={$x$,$y$,$z$}] {};
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\begin{tikzpicture}[every place/.style={minimum size=9mm}]
+
+  \foreach \x/\y/\tokennumber in {0/2/1,1/2/2,2/2/3,
+                                  0/1/4,1/1/5,2/1/6,
+                                  0/0/7,1/0/8,2/0/9}
+    \node [place,structured tokens={1,...,\tokennumber}] at (\x,\y) {};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    如果使用大量结构化令牌，考虑重新定义 |every token| 样式，把令牌
+    放大一些。
+\end{key}
+
+
+\subsection{示例}
+
+\begin{codeexample}[preamble={\usetikzlibrary{petri}}]
+\begin{tikzpicture}[yscale=-1.6,xscale=1.5,thick,
+  every transition/.style={draw=red,fill=red!20,minimum size=3mm},
+  every place/.style={draw=blue,fill=blue!20,minimum size=6mm}]
+
+  \foreach \i in {1,...,6} {
+    \node[place,label=left:$p_\i$] (p\i) at (0,\i) {};
+    \node[place,label=right:$q_\i$] (q\i) at (8,\i) {};
+  }
+  \foreach \name/\var/\vala/\valb/\height/\x in
+      {m1/m_1/f/t/2.25/3,m2/m_2/f/t/2.25/5,h/\mathit{hold}/1/2/4.5/4} {
+    \node[place,label=above:{$\var = \vala$}] (\name\vala) at (\x,\height) {};
+    \node[place,yshift=-8mm,label=below:{$\var = \valb$}] (\name\valb) at (\x,\height) {};
+  }
+  \node[token] at (p1) {};   \node[token] at (q1) {};
+  \node[token] at (m1f) {};  \node[token] at (m2f) {};
+  \node[token] at (h1) {};
+
+  \node[transition] at (1.5,1.5) {}  edge [pre] (p1)  edge [post] (p2);
+  \node[transition] at (1.5,2.5) {}  edge [pre] (p2)  edge[pre]   (m1f)
+                                     edge [post](p3)  edge[post]  (m1t);
+  \node[transition] at (1.5,3.3) {}  edge [pre] (p3)  edge [post] (p4)
+                                     edge [pre and post] (h1);
+  \node[transition] at (1.5,3.7) {}  edge [pre] (p3)  edge [pre] (h2)
+                                     edge [post] (p4) edge [post] (h1.west);
+  \node[transition] at (1.5,4.3) {}  edge [pre] (p4)  edge [post] (p5)
+                                     edge [pre and post] (m2f);
+  \node[transition] at (1.5,4.7) {}  edge [pre] (p4)  edge [post] (p5)
+                                     edge [pre and post] (h2);
+  \node[transition] at (1.5,5.5) {}  edge [pre] (p5)  edge [pre] (m1t)
+                                     edge [post] (p6) edge [post] (m1f);
+  \node[transition] at (1.5,6.5) {}  edge [pre] (p6)  edge [post] (p1.south east);
+  \node[transition] at (6.5,1.5) {}  edge [pre] (q1)  edge [post] (q2);
+  \node[transition] at (6.5,2.5) {}  edge [pre] (q2)  edge [pre] (m2f)
+                                     edge [post] (q3) edge [post] (m2t);
+  \node[transition] at (6.5,3.3) {}  edge [pre] (q3)  edge [post] (q4)
+                                     edge [pre and post] (h2);
+  \node[transition] at (6.5,3.7) {}  edge [pre] (q3)  edge [pre] (h1)
+                                     edge [post] (q4) edge [post] (h2.east);
+  \node[transition] at (6.5,4.3) {}  edge [pre] (q4)  edge [post] (q5)
+                                     edge [pre and post] (m1f);
+  \node[transition] at (6.5,4.7) {}  edge [pre] (q4)  edge [post] (q5)
+                                     edge [pre and post] (h1);
+  \node[transition] at (6.5,5.5) {}  edge [pre] (q5)  edge [pre] (m2t)
+                                     edge [post] (q6) edge [post] (m2f);
+  \node[transition] at (6.5,6.5) {}  edge [pre] (q6)  edge [post] (q1.south west);
+\end{tikzpicture}
+\end{codeexample}
+
+下面再次给出同一个网，但改动了这些样式：
+%
+\begin{codeexample}[code only]
+\begin{tikzpicture}[yscale=-1.1,thin,>=stealth,
+  every transition/.style={fill,minimum width=1mm,minimum height=3.5mm},
+  every place/.style={draw,thick,minimum size=6mm}]
+\end{codeexample}
+
+\begin{tikzpicture}[yscale=-1.1,thin,>=stealth,
+  every transition/.style={fill,minimum width=1mm,minimum height=3.5mm},
+  every place/.style={draw,thick,minimum size=6mm}]
+
+  \foreach \i in {1,...,6} {
+    \node[place,label=left:$p_\i$] (p\i) at (0,\i) {};
+    \node[place,label=right:$q_\i$] (q\i) at (8,\i) {};
+  }
+  \foreach \name/\var/\vala/\valb/\height/\x in
+      {m1/m_1/f/t/2.25/3,m2/m_2/f/t/2.25/5,h/\mathit{hold}/1/2/4.5/4} {
+    \node[place,label=above:{$\var = \vala$}] (\name\vala) at (\x,\height) {};
+    \node[place,yshift=-8mm,label=below:{$\var = \valb$}] (\name\valb) at (\x,\height) {};
+  }
+  \node[token] at (p1) {};   \node[token] at (q1) {};
+  \node[token] at (m1f) {};  \node[token] at (m2f) {};
+  \node[token] at (h1) {};
+
+  \node[transition] at (1.5,1.5) {}  edge [pre]  (p1) edge [post] (p2);
+  \node[transition] at (1.5,2.5) {}  edge [pre]  (p2) edge [pre]  (m1f)
+                                     edge [post] (p3) edge [post] (m1t);
+  \node[transition] at (1.5,3.3) {}  edge [pre]  (p3) edge [post] (p4)
+                                     edge [pre and post]          (h1);
+  \node[transition] at (1.5,3.7) {}  edge [pre]  (p3) edge [pre]  (h2)
+                                     edge [post] (p4) edge [post] (h1.west);
+  \node[transition] at (1.5,4.3) {}  edge [pre]  (p4) edge [post] (p5)
+                                     edge [pre and post]          (m2f);
+  \node[transition] at (1.5,4.7) {}  edge [pre]  (p4) edge [post] (p5)
+                                     edge [pre and post]          (h2);
+  \node[transition] at (1.5,5.5) {}  edge [pre]  (p5) edge [pre]  (m1t)
+                                     edge [post] (p6) edge [post] (m1f);
+  \node[transition] at (1.5,6.5) {}  edge [pre]  (p6) edge [post] (p1.south east);
+  \node[transition] at (6.5,1.5) {}  edge [pre]  (q1) edge [post] (q2);
+  \node[transition] at (6.5,2.5) {}  edge [pre]  (q2) edge [pre]  (m2f)
+                                     edge [post] (q3) edge [post] (m2t);
+  \node[transition] at (6.5,3.3) {}  edge [pre]  (q3) edge [post] (q4)
+                                     edge [pre and post]          (h2);
+  \node[transition] at (6.5,3.7) {}  edge [pre]  (q3) edge [pre]  (h1)
+                                     edge [post] (q4) edge [post] (h2.east);
+  \node[transition] at (6.5,4.3) {}  edge [pre]  (q4) edge [post] (q5)
+                                     edge [pre and post]          (m1f);
+  \node[transition] at (6.5,4.7) {}  edge [pre]  (q4) edge [post] (q5)
+                                     edge [pre and post]          (h1);
+  \node[transition] at (6.5,5.5) {}  edge [pre]  (q5) edge [pre]  (m2t)
+                                     edge [post] (q6) edge [post] (m2f);
+  \node[transition] at (6.5,6.5) {}  edge [pre]  (q6) edge [post] (q1.south west);
+\end{tikzpicture}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

@@ -1,0 +1,436 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{为数据可视化提供数据}
+\label{section-dv-formats}
+
+\subsection{概述}
+
+数据可视化系统需要一串数据点作为输入。这些数据点可以通过反复调用|\pgfdatapoint|命令直接生成，但通常数据是以某种特定（文本）格式提供的，而人们希望可视化这些数据。本节说明如何把某种特定格式的数据喂给数据可视化系统。
+
+本节先解释主要概念，然后在参考部分列出标准格式。也可以定义新格式，但这是一个高级概念，需要理解第~\ref{section-dv-parsing}节所述解析机制的一些内部原理，以及第~\ref{section-dv-declaring-formats}节所述一个相当底层命令的用法。
+
+
+\subsection{概念}
+
+为便于本节讨论，我们把\emph{数据格式}称为书写一串数据点的某种标准化方式。数据格式的一个简单例子是\textsc{csv}格式（该缩写代表\emph{逗号分隔值}），其中每行包含一个数据点，由逗号分隔的各个值指定。另一种格式是\emph{键--值格式}，其中数据点由键--值对列表指定。复杂得多的格式是蛋白质数据库用于描述分子的\textsc{pdb}格式。
+
+数据可视化系统不使用任何特定格式。相反，每当数据被数据可视化系统读取时，你必须指定一个格式解析器（或者由系统自动为你选择）。解析器的职责是读取（解析）数据行并把它们转换为数据点，也就是设置|/data point/|的适当子键。
+
+举一个具体例子，假设一个文件包含以下各行：
+%
+\begin{codeexample}[code only]
+x, y, z
+0, 0, 0
+1, 1, 0
+1, 1, 0.5
+0, 1, 0.5
+\end{codeexample}
+%
+该文件采用\textsc{csv}格式。此格式可由|table|解析器读取（之所以叫这个名字而不叫“|csv|”，是因为它也能读取列由分号或空格之类分隔的文件）。然后|table|格式会读取数据，并为数据的每一行（当然，标题行除外）生成一个数据点。例如，对于最后一个数据点，键|/data point/x|被设为|0|，键|/data point/y|被设为|1|，键|/data point/z|被设为|0.5|。
+
+所有解析器基本上都是面向行的。这意味着通常输入数据的每行应包含一个数据点。这条规则并非总是适用，例如空行通常被忽略，有时一个数据点也可能跨多行；但偏离“每行一个数据点”的规则会使解析器更难编写。
+
+
+\subsection{参考：内置格式}
+
+当未指定|format=...|时，以下格式为默认格式。
+
+\begin{dataformat}{table}
+    此格式用于解析按以下方式排版的数据：基本上，每行由若干\emph{值}构成，这些值由逗号或空格之类的\emph{分隔符}分隔。各个值存储在不同的\emph{属性}中，即|/data point|的子键，如|/data point/x|。要决定某个给定值应存入哪个属性，标题行很重要。标题行是表格的第一个非空行，其排版方式与普通数据行相同（值由分隔符分隔），但值的含义不同：标题行中的第一个值是属性名，后续各行的第一个值每次都应存入该属性；类似地，标题行中的第二个值是后续各行第二个值所存入的属性名，其余依此类推。
+
+    一个简单例子如下：
+    %
+\begin{codeexample}[code only]
+angle, radius
+0, 1
+45, 2
+90, 3
+135, 4
+\end{codeexample}
+    %
+    标题行声明第一列的值应存入|angle|属性（确切地说是|/data point/angle|），第二列的值应存入|radius|属性。此数据集包含四个数据点。
+
+    该格式容忍一行中值过少或过多。若一行中的值比标题行少，末尾的属性就留空。若一行中的值比标题行多，多余的值存入名为|/data point/attribute |\meta{column number}的属性，其中一行的第一个值对应\meta{column number}为|1|，其余依此类推。
+
+    |table|格式可使用以下选项配置：
+    %
+    \begin{key}{/pgf/data/separator=\meta{character} (initially ,)}
+        用此键更改标题行和数据行中用于分隔值的字符。要把分隔符设为空格，可把此键设为空值，或写|separator=\space|。请注意，如果你想把分隔符（重新）设为空格，必须用花括号把逗号括起来。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes, visualize as line]
+    data [separator=\space] {
+      x y
+      0 0
+      1 1
+      2 1
+      3 0
+    }
+    data [separator=;] {
+      x; y; z
+      3; 1; 0
+      2; 2; 0
+    };
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/data/headline=\meta{headline}}
+        当此键设为非空值时，\meta{headline}的值被用作标题行，数据的第一行被当作普通行处理，而不是标题行。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes, visualize as line]
+    data [headline={x, y}] {
+      0, 0
+      1, 1
+      2, 1
+      3, 0
+    };
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{dataformat}
+
+\begin{dataformat}{named}
+    基本上，数据的每行必须由逗号分隔的属性--值对序列构成，如|x=5, lo=500|。这会把属性|/data point/x|设为|5|，把|/data point/lo|设为|500|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes, visualize as line]
+    data [format=named] {
+      x=0, y=0
+      x=1, y=1
+      x=2, y=1
+      x=3, y=0
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+    不过，除了像|x=5|那样为属性指定单个值外，你也可以像|x={1,2,3}|那样指定一整组值。在这种情况下会创建三个数据点，列表中每个值对应一个。事实上，这里使用|\foreach|语句遍历值列表，所以你可以写|x={1,...,5}|之类的形式。
+
+    也允许为多个属性分别指定值列表。在这种情况下，不同列表中各个值的每一种可能组合都会创建一个数据点：
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization}},
+]
+\tikz \datavisualization
+  [scientific axes=clean,
+   visualize as scatter/.list={a,b,c},
+   style sheet=cross marks]
+data [format=named] {
+  x=0,       y={1,2,3},        set=a
+  x={2,3,4}, y={3,4,5,7},      set=b
+  x=6,       y={5,7,...,15},   set=c
+};
+\end{codeexample}
+    %
+\end{dataformat}
+
+\begin{dataformat}{TeX code}
+    此格式会直接执行数据的每一行，每行应包含一些普通的\TeX{}代码。请注意，每行结束时控制权都会返回格式处理器，因此例如一个命令的参数不能分散到多行。不过，并非每行都必须产生一个数据点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes, visualize as line]
+    data [format=TeX code] {
+      \pgfkeys{/data point/.cd,x=0, y=0} \pgfdatapoint
+      \pgfkeys{/data point/.cd,x=1, y=1} \pgfdatapoint
+      \pgfkeys{/data point/x=2}          \pgfdatapoint
+      \pgfkeyssetvalue{/data point/x}{3}
+      \pgfkeyssetvalue{/data point/y}{0} \pgfdatapoint
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{dataformat}
+
+
+\subsection{参考：高级格式}
+
+\begin{tikzlibrary}{datavisualization.formats.functions}
+    此库定义了下文所述的格式，它们允许你间接指定数据点，即通过一个待求值的函数来指定。
+
+    \begin{dataformat}{function}
+        此格式允许你指定一个函数，随后对其求值以创建所需的数据点。换言之，数据行并不包含数据本身，而是包含数据的函数式描述。
+
+        指定函数所用的格式如下：数据的每个非空行至少应包含一个\emph{变量声明}或一个\emph{函数声明}。变量声明表示某个属性将在给定区间内取值。函数声明随后会针对该区间内的值求值。变量声明的语法为以下之一：
+        %
+        \begin{enumerate}
+            \item |var |\declare{\meta{variable}}| : interval[|\meta{low}|:|\meta{high}|]|
+                \opt{|samples |\meta{number}}|;|
+            \item |var |\declare{\meta{variable}}| : interval[|\meta{low}|:|\meta{high}%
+                |] step |\meta{step}|;|
+            \item |var |\declare{\meta{variable}}| : {|\meta{values}|};|
+        \end{enumerate}
+        %
+        第一种情况下，若省略可选的|samples|部分，|samples|的数量取自以下键中存储的值：
+        %
+        \begin{key}{/pgf/data/samples=\meta{number} (initially 25)}
+            设置未指定采样数量时使用的采样数。
+        \end{key}
+        %
+        声明一个变量在|interval|上取值，其含义是：名为\meta{variable}的属性，即键|/data point/|\meta{variable}，将在区间$[\meta{low},\meta{high}]$上取值。若给出了|samples|数量（直接或间接），该区间被均分为\meta{number}个点，属性依次被设为这些值。类似地，指定\meta{step}时，就用该步长从\meta{low}开始迭代递增，直到仍小于或等于\meta{high}的最大值。
+
+        用\meta{values}列表声明变量，其含义是：该变量直接用|\foreach|遍历这些值。
+
+        你可以指定多个变量。在这种情况下，每个变量独立于其他变量变化。例如，若你声明一个$x$变量在区间$[0,1]$内以$25$步取值，又声明一个$y$变量在同一区间内取值，总共会得到$625$个值对。
+
+        变量声明指定哪些（输入）变量取哪些值。\emph{函数声明}的职责是指定如何计算某些附加属性。函数声明的语法如下：
+        %
+        \begin{quote}
+            |func |\declare{\meta{attribute}}| = |\meta{expression}|;|
+        \end{quote}
+        %
+        这种声明的含义如下：对输入变量（用|var|声明指定的变量）的每一种取值组合，使用 \tikzname\ 的标准数学解析器对\meta{expression}求值，所得值存入|/data point/|\meta{attribute}。
+
+        在\meta{expression}内部，你可以使用以下命令引用数据点属性，该命令仅在此类表达式内部定义：
+        %
+        \begin{command}{\value\marg{variable}}
+            展开为键|/data point/|\meta{variable}的当前值。
+        \end{command}
+
+        一个数据规范中可以有多个函数声明。在这种情况下，对输入变量的每一种取值组合，所有这些函数都会被求值。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz
+  \datavisualization [school book axes, visualize as smooth line]
+    data [format=function] {
+      var x : interval [-1.5:1.5];
+
+      func y = \value x * \value x;
+    };
+\end{codeexample}
+        %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization [
+  school book axes,
+  all axes={unit length=5mm, ticks={step=2}},
+  visualize as smooth line]
+data [format=function] {
+  var t : interval [0:2*pi];
+
+  func x = \value t * cos(\value t r);
+  func y = \value t * sin(\value t r);
+};
+\end{codeexample}
+        %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization [
+  scientific axes=clean,
+  y axis={ticks={style={
+        /pgf/number format/fixed,
+        /pgf/number format/fixed zerofill,
+        /pgf/number format/precision=2}}},
+  x axis={ticks={tick suffix=${}^\circ$}},
+  visualize as smooth line/.list={1,2,3,4,5,6},
+  style sheet=vary hue]
+data [format=function] {
+  var set : {1,...,6};
+  var x : interval [0:50];
+  func y = sin(\value x * (\value{set}+10))/(\value{set}+5);
+};
+\end{codeexample}
+    \end{dataformat}
+\end{tikzlibrary}
+
+
+\subsection{高级：数据解析过程}
+\label{section-dv-parsing}
+
+每当数据被喂给数据可视化系统，都会由|datavisualization|模块中声明的|\pgfdata|命令处理。该命令既用于解析存储在外部来源中的数据（即外部文件，或通过调用外部命令即时产生的数据），也用于解析内联给出的数据。数据格式无需知道数据来自文件还是内联给出，|\pgfdata|命令会处理这一切。
+
+由于 \TeX\ 总是按行读取文件，数据也总是以这种方式喂给数据格式解析器。因此，即使某种格式忽略换行更合理，解析器仍必须逐行处理给出的数据。
+
+现在我们来看|\pgfdata|如何工作。
+
+\begin{command}{\pgfdata\opt{\oarg{options}\marg{inline data}}}
+    此命令用于把数据喂给可视化流水线。只有在数据可视化对象已正确搭建后才能使用此命令，见第~\ref{section-dv-main-setup}节。
+
+
+    \medskip
+    \textbf{基本选项。}
+    |\pgfdata|命令后可跟\meta{options}，这些选项以路径|/pgf/data/|执行。根据这些选项，\meta{options}之后要么跟\meta{inline data}，要么不存在\meta{inline data}，数据从外部来源读取。
+
+    第一个重要选项是\meta{source}，它决定适用上述两种情形中的哪一种：
+    %
+    \begin{key}{/pgf/data/read from file=\meta{filename} (initially \normalfont empty)}
+        若把|read from file|属性设为非空的\meta{filename}，数据将从该文件读取。在这种情况下，不得出现\meta{inline data}，连空花括号也不应提供。若|read from file|为空，数据必须直接作为\meta{inline data}紧随其后。
+        %
+\begin{codeexample}[code only]
+% Data is read from two external files:
+\pgfdata[format=table, read from file=file1.csv]
+\pgfdata[format=table, read from file=file2.csv]
+\end{codeexample}
+        %
+\begin{codeexample}[code only]
+% Data is given inline:
+\pgfdata[format=table]
+{
+  x, y
+  1, 2
+  2, 3
+}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/data/inline}
+        这是|read from file={}|的简写。你可以加上它，让读者更清楚数据是内联给出的。
+    \end{key}
+    %
+    第二个重要的键是|format|，用于指定数据格式：
+    %
+    \begin{key}{/pgf/data/format=\meta{format} (initially table)}
+        用此键局部设置用于解析数据的格式。\meta{format}必须是此前用|\pgfdeclaredataformat|命令声明过的格式。预定义格式列表见参考部分。
+    \end{key}
+    %
+    如果你的全部数据都采用某种格式，你可能希望在文件开头某处统一设置上述键。或者，你可以使用以下样式来设置|format|键以及可能与数据格式有关的其他键：
+    %
+    \begin{stylekey}{/pgf/every data}
+        此样式由|\pgfdata|在解析\meta{options}之前执行。
+
+        请注意，此键的路径只是|/pgf/|，不是|/pgf/data/|。还要注意，\tikzname\ 在内部以这样一种方式设置此键的值：使键|/tikz/every data|以及|/tikz/data visualization/every data|都被执行。归根结底，使用 \tikzname\ 时你不应直接设置此键，而应设置|/tikz/every data|。
+    \end{stylekey}
+
+    \medskip
+    \textbf{数据的收集。}
+    一旦确定了数据格式和来源，数据就被“收集”。在此阶段，数据并未被详细解析，而只是被收集起来，以便稍后在可视化期间解析。收集数据有两种不同方式：
+    %
+    \begin{itemize}
+        \item 若你指定了外部来源，就会（通过调用|add data|方法）告知数据可视化对象：它应（稍后）使用|format|键指定的格式，从|source|键指定的文件读取数据。此时并不读取文件，只在稍后实际可视化期间读取。
+        \item 另一种情形，即数据内联给出时，根据所用格式，某些 catcode 会被改变。这是必要的，因为 \TeX\ 的特殊字符在某种格式中往往并不那么特殊。
+
+            与格式无关，行尾字符（回车）被设为活动字符。
+
+            最后，\meta{inline data}作为普通参数被读取，并告知数据可视化对象稍后应使用给定格式解析器解析这些数据。请注意，在这种情况下，数据可视化对象必须在内部存储全部数据。
+    \end{itemize}
+    %
+    在两种情形中，“数据可视化对象”都是存储在|/pgf/data visualization/obj|键中的对象。
+
+
+    \medskip
+    \textbf{数据的解析。}
+    在实际数据可视化期间，通过|add data|方法添加到数据可视化对象的所有代码都会被执行若干次。这些代码的职责是为数据中出现的每个数据点调用|\pgfdatapoint|方法。
+
+    当|\pgfdata|方法调用|add data|时，传给数据可视化对象的代码只是对|\pgfdata|内部宏的调用，这些宏能够解析存储在外部文件或内联数据中的数据。无论数据存储在何处，这些宏总是执行以下操作：
+    %
+    \begin{enumerate}
+        \item 按数据格式的要求设置 catcode。
+        \item 调用格式特定的启动代码，它可以初始化解析过程的内部变量。（catcode 改变不属于启动代码，因为为了读取内联数据，|\pgfdata|必须能够临时设置解析器稍后所需的 catcode；但此时不进行读取，所以不应调用启动代码。）
+        \item 对数据的每一行，调用一个取决于数据格式的格式特定代码处理器。该处理器以当前行为输入，应为该行编码的每个数据点调用一次|\pgfdatapoint|（一行可能定义多个数据点，也可能一个都不定义）。空行由特殊的格式特定代码处理。
+        \item 最后执行格式特定的结束代码。
+    \end{enumerate}
+    %
+    其工作方式示例见|\pgfdeclaredataformat|命令的说明。
+
+
+    \medskip
+    \textbf{数据集。}
+    有三个选项允许你创建\emph{数据集}。这样的数据集本质上是一个宏，存储一组预解析的数据，可在后续多次可视化中（甚至同一次可视化中）重复使用。
+    %
+    \begin{key}{/pgf/data/new set=\meta{name}}
+        创建一个名为\meta{name}的空数据集。若同名数据集已存在，它被覆盖并清空。数据集是全局的。
+    \end{key}
+    %
+    \begin{key}{/pgf/data/store in set=\meta{name}}
+        当此键设为任意非空\meta{name}，且该\meta{name}此前已与|new set|键一起使用过时，会发生以下情况：对于当前|\pgfdata|命令，所有解析出的数据都不传给渲染流水线，而是追加到数据集\meta{name}中。这包括解析给|\pgfdata|命令的所有选项，因此此键和上一个键都不应作为选项传给|\pgfdata|命令。
+    \end{key}
+    %
+    \begin{key}{/pgf/data/use set=\meta{name}}
+        其工作方式类似于|read from file|。当此键与|\pgfdata|命令一起使用时，后面不得跟内联数据，而使用数据集\meta{name}中存储的数据。
+    \end{key}
+\end{command}
+
+
+\subsection{高级：定义新格式}
+\label{section-dv-declaring-formats}
+
+要定义新的数据格式，可以使用以下命令，它是在|datavisualization|模块中定义的基础层命令：
+
+\begin{command}{\pgfdeclaredataformat\marg{format name}\marg{catcode
+    code}\marg{startup code}\marg{line arguments}\\\marg{line
+    code}\marg{empty line code}\marg{end code}%
+}
+    此命令定义一个名为\meta{format name}的新数据格式，随后可在|\pgfdata|命令中使用。（\tikzname\ 的|data|直接映射到|\pgfdata|，因此以下内容也适用于 \tikzname{}。）
+
+    如|\pgfdata|命令说明中所述，当解析按\meta{format name}格式化的数据时，会发生以下情况：
+    %
+    \begin{enumerate}
+        \item 执行\meta{catcode code}。此代码只应包含 catcode 改变。读取内联数据时也会执行\meta{catcode code}。
+        \item 接着执行\meta{startup code}。
+        \item 接着，对数据的每个非空行，把该行传给一个宏，其参数表由\meta{line arguments}给出，其函数体由\meta{line code}给出。思路是你可以利用 \TeX\ 强大的模式匹配能力解析非空行。另见下文例子。
+        \item 空行不由\meta{line code}处理，而由\meta{empty line code}处理。通常空行可以直接忽略，这时可以让此参数为空。
+        \item 数据结束时执行\meta{end code}。
+    \end{enumerate}
+
+    作为例子，我们现在定义一个简单数据格式，用于读取按以下方式排版的文件：每行应包含一个如|(1.2,3.2)|的坐标对，即两个数字由逗号分隔、并用括号括起。为增加趣味性，假设井号符号可用于表示注释。下面是一些按此格式给出的数据例子：
+    %
+\begin{codeexample}[code only]
+# This is some data formatted according to the "coordinates" format
+(0,0)
+(0.5,0.25)
+(1,1)
+(1.5,2.25)
+(2,4)
+\end{codeexample}
+
+    此格式的解析器可定义如下：
+    %
+\begin{codeexample}[code only]
+\pgfdeclaredataformat{coordinates}
+% First comes the catcode argument. We turn the hash mark into a comment character.
+{\catcode`\#=14\relax}
+% Second comes the startup code. Since we do not need to setup things, we can leave
+% it empty. Note that we could also set it to something like \begingroup, provided we
+% put an \endgroup in the end code
+{}
+% Now comes the arguments for non-empty lines. Well, these should be of the form
+% (#1,#2), so we specify that:
+{(#1,#2)}
+% Now we must do something with a line of this form. We store the #1 argument in
+% /data point/x and #2 in /data point/y. Then we call \pgfdatapoint to create a data point.
+{
+  \pgfkeyssetvalue{/data point/x}{#1}
+  \pgfkeyssetvalue{/data point/y}{#2}
+  \pgfdatapoint
+}
+% We ignore empty lines:
+{}
+% And we also have no end-of-line code.
+{}
+\end{codeexample}
+    %
+    此格式现在可以如下使用：
+    %
+\begin{codeexample}[code only]
+\begin{tikzpicture}
+  \datavisualization[school book axes, visualize as smooth line]
+  data [format=coordinates] {
+    # This is some data formatted according
+    # to the "coordinates" format
+    (0,0)
+    (0.5,0.25)
+    (1,1)
+    (1.5,2.25)
+    (2,4)
+  };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}

@@ -1,0 +1,677 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{绘图处理器库}
+\label{section-library-plothandlers}
+
+\begin{pgflibrary}{plothandlers}
+    本库定义附加绘图处理器，绘图处理器的介绍见
+    第~\ref{section-plot-handlers}节。附加处理器在下文介绍。
+
+    本库由 \tikzname 自动加载。
+\end{pgflibrary}
+
+
+\subsection{曲线绘图处理器}
+
+\begin{command}{\pgfplothandlercurveto}
+    该处理器对绘图的每个点（\emph{可能}第一个点除外）发出一条
+    |\pgfpathcurveto| 命令。与 line-to 处理器一样，第一个点的处理方式
+    可用 |\pgfsetmovetofirstplotpoint| 或 |\pgfsetlinetofirstplotpoint|
+    指定。
+
+    显然，|\pgfpathcurveto| 命令除路径上的点外还需要一些控制点。这些
+    点用一种相当“朴素”的算法自动生成：假设曲线上有 $x$、$y$、$z$
+    三点，且 $y$ 位于 $x$ 与 $z$ 之间：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlercurveto
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    为确定曲线在点 $y$ 处的控制点，处理器计算向量 $z-x$ 并按张力因子
+    （见下文）缩放，记所得向量为 $s$，则 $y+s$ 和 $y-s$ 就是 $y$ 两侧
+    的控制点。曲线起点处的第一个控制点再次取为起点本身；同理，最后
+    一个控制点取为终点本身。
+\end{command}
+
+\begin{command}{\pgfsetplottension\marg{值}}
+    设置曲线绘图处理器用于决定控制点与所控制点距离的因子。曲线点处
+    曲率越高，该值应越大。值为 $1$ 时，圆上四等分处的四个点将被用圆
+    连接。默认值为 $0.5$。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfsetplottension{0.75}
+  \pgfplothandlercurveto
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerclosedcurve}
+    该处理器与 curve-to 绘图处理器类似，只是它会向当前路径添加一段
+    穿过各绘图点的闭合曲线。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerclosedcurve
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\begin{command}{\pgfplothandlermonotone}
+    该处理器对绘图的每个点（\emph{可能}第一个点除外）发出一条
+    |\pgfpathcurveto| 命令。与 line-to 处理器一样，第一个点的处理方式
+    可用 |\pgfsetmovetofirstplotpoint| 或 |\pgfsetlinetofirstplotpoint|
+    指定。
+
+    显然，|\pgfpathcurveto| 命令除路径上的点外还需要控制点，这些点用
+    Fritsch-Carlson 单调三次插值算法计算，大致步骤如下：
+
+    \begin{enumerate}
+        \item 把每个输入点处的切线斜率初始化为相邻割线斜率的平均值。
+        \item 若相邻割线符号相反（即此处为局部极值），把切线斜率设为
+            $0$，得到水平切线并防止过冲；若某条相邻割线水平，同样
+            处理。
+        \item 调整切线斜率以保证严格单调。
+        \item 把控制点放在算出的切线上，距离为割线 $x$ 间距的三分之一：
+            若 $a$、$b$、$c$ 为三个连续输入点，$m$ 为在 $B$ 处算出的
+            斜率，则 $b$ 两侧的控制点为 $u$ 和 $v$，其中
+            $x_u = x_b - \frac{1}{3}(x_b-x_a)$，
+            $y_u = y_b - \frac{1}{3} m (x_b-x_a)$，
+            $x_v = x_b + \frac{1}{3}(x_c-x_b)$ 且
+            $y_v = y_b + \frac{1}{3} m (x_c-x_b)$。
+    \end{enumerate}
+\end{command}
+
+
+
+\subsection{常量绘图处理器}
+
+有若干绘图处理器在相邻点之间生成分段常量插值：
+
+\begin{command}{\pgfplothandlerconstantlineto}
+    与 line-to 绘图处理器类似，只是它生成一条相连的分段常量路径来
+    连接各点。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerconstantlineto
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerconstantlinetomarkright}
+    |\pgfplothandlerconstantlineto| 的变体，把标记放在线段右端。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerconstantlinetomarkright
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerconstantlinetomarkmid}
+    |\pgfplothandlerconstantlineto| 的变体，把标记放在线段中点。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerconstantlinetomarkmid
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    该绘图处理器总是这样连接两个数据点：从前一个数据点画水平线，接着
+    在两点中点处画竖线，再从中点画水平线到当前数据点。这样得到一个对
+    等宽网格对称的常量绘图处理器。
+\end{command}
+
+\begin{command}{\pgfplothandlerjumpmarkleft}
+    与 line-to 绘图处理器类似，只是它生成一条不相连的分段常量路径来
+    连接各点。若有绘图标记，会放在左侧开口段上。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerjumpmarkleft
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerjumpmarkright}
+    与 line-to 绘图处理器类似，只是它生成一条不相连的分段常量路径来
+    连接各点。若有绘图标记，会放在右侧开口段上。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerjumpmarkright
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerjumpmarkmid}
+    该处理器与 |\pgfplothandlerconstantlinetomarkmid| 类似，但生成
+    不相连的分段常量路径来连接各点。若有绘图标记，会放在水平线段
+    中点。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerjumpmarkmid
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    详见 |\pgfplothandlerconstantlinetomarkmid|。
+\end{command}
+
+
+\subsection{梳状绘图处理器}
+
+有三个“梳状”绘图处理器，名称源于它们生成的图看起来（大致）像梳子。
+
+\begin{command}{\pgfplothandlerxcomb}
+    该处理器把绘图流中的每个点转换成一条从 $y$ 轴到该点坐标的线，
+    形成“水平梳”。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerxcomb
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerycomb}
+    该处理器把绘图流中的每个点转换成一条从 $x$ 轴到该点坐标的线，
+    形成“竖直梳”。
+
+    该处理器便于创建“条形图”。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerycomb
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerpolarcomb}
+    该处理器把绘图流中的每个点转换成一条从原点到该点坐标的线。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerpolarcomb
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\pgfname 的条形或梳状图通常从零画到当前绘图坐标。“零”偏移可用一个
+输入流改变，该流为每个处理过的坐标依次返回所需偏移。
+
+这样的流有两个，可独立配置。第一个为坐标 $x$ 返回“零”，第二个为
+坐标 $y$ 返回“零”。用法如下。
+%
+\begin{codeexample}[code only]
+\pgfplotxzerolevelstreamstart
+\pgfplotxzerolevelstreamnext % assigns \pgf@x
+\pgfplotxzerolevelstreamnext
+\pgfplotxzerolevelstreamnext
+\pgfplotxzerolevelstreamend
+\end{codeexample}
+%
+\begin{codeexample}[code only]
+\pgfplotyzerolevelstreamstart
+\pgfplotyzerolevelstreamnext % assigns \pgf@x
+\pgfplotyzerolevelstreamend
+\end{codeexample}
+%
+覆盖这些宏即可实现不同的零电平流。
+
+\begin{command}{\pgfplotxzerolevelstreamconstant\marg{长度量}}
+    该零电平流总是返回 \marg{长度量}，而不是 $x=0$pt，用于 |xcomb|
+    和 |xbar|。
+\end{command}
+
+\begin{command}{\pgfplotyzerolevelstreamconstant\marg{长度量}}
+    该零电平流总是返回 \marg{长度量}，而不是 $y=0$pt，用于 |ycomb|
+    和 |ybar|。
+\end{command}
+
+
+\subsection{条形绘图处理器}
+\label{section-plotlib-bar-handlers}
+
+梳状处理器用 line-to 操作生成梳子，而条形处理器采用矩形形状，从而
+支持填充条（或图案条）。
+
+\begin{command}{\pgfplothandlerybar}
+    该处理器把绘图流中的每个点转换成一个从 $x$ 轴到该点坐标的矩形，
+    矩形以 $x$ 轴为中心放置。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerybar
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerxbar}
+    该处理器把绘图流中的每个点转换成一个从 $y$ 轴到该点坐标的矩形，
+    矩形以 $y$ 轴为中心放置。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlerxbar
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\label{key-bar-width}%
+\begin{key}{/pgf/bar width=\marg{长度量} (initially 10pt)}
+\keyalias{tikz}
+    把 |\pgfplothandlerxbar| 和 |\pgfplothandlerybar| 的宽度设为
+    \marg{长度量}。参数 \marg{长度量} 用数学解析器求值。
+\end{key}
+
+\label{key-bar-shift}%
+\begin{key}{/pgf/bar shift=\marg{长度量} (initially 0pt)}
+\keyalias{tikz}
+    设置 |\pgfplothandlerxbar| 和 |\pgfplothandlerybar| 使用的平移量
+    为 \marg{长度量}。效果与 |xshift| 相同，但只作用于这些条形图。
+    参数 \marg{长度量} 用数学解析器求值。
+\end{key}
+
+\begin{command}{\pgfplotbarwidth}
+    展开为 |/pgf/bar width| 的值。
+\end{command}
+
+\begin{command}{\pgfplothandlerybarinterval}
+    该处理器是 |\pgfplothandlerybar| 的变体，处理区间而非点。条形
+    绘制在相邻输入坐标之间，宽度相对区间长度确定。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,2) node {$x_1$} (1,1) node {$x_2$} (2,.5) node {$x_3$} (4,0.7) node {$x_4$};
+  \pgfplothandlerybarinterval
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{2cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreampoint{\pgfpoint{4cm}{0.7cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    更详细地说，若 $(x_i,y_i)$ 与 $(x_{i+1},y_{i+1})$ 为相邻输入
+    坐标，条形放在区间 $[x_i,x_{i+1}]$ 上方，中心位于
+    %
+        \[ x_i + \text{\meta{bar interval shift}} \cdot (x_{i+1} - x_i) \]
+    %
+    宽度为
+    %
+        \[ \text{\meta{bar interval width}} \cdot (x_{i+1} - x_i). \]
+    %
+    其中 \meta{bar interval shift} 和 \meta{bar interval width} 为
+    相应选项的当前值。
+
+    若有 $N+1$ 个输入点，将得到 $N$ 个条形（每个区间一个）。最后一个
+    点的 $y$ 值被忽略。
+\end{command}
+
+\begin{command}{\pgfplothandlerxbarinterval}
+    与 |\pgfplothandlerybarinterval| 类似，该处理器提供相对大小和
+    偏移的条形图，每个 $y$ 坐标区间一个条形。
+\end{command}
+
+\begin{key}{/pgf/bar interval shift=\marg{因子} (initially 0.5)}
+\label{key-bar-interval-shift}%
+\keyalias{tikz}
+    把 |\pgfplothandlerxbarinterval| 和 |\pgfplothandlerybarinterval|
+    的\emph{相对}平移设为 \meta{因子}。与 |/pgf/bar interval width|
+    一样，参数相对于输入坐标的区间长度。
+
+    参数 \marg{scale} 用数学解析器求值。
+\end{key}
+
+\begin{key}{/pgf/bar interval width=\marg{比例} (initially 1)}
+\label{key-bar-interval-width}%
+\keyalias{tikz}
+    把 |\pgfplothandlerxbarinterval| 和 |\pgfplothandlerybarinterval|
+    的\emph{相对}宽度设为 \marg{比例}。对 $y$ 条形图，参数相对于
+    $(x_{i+1} - x_i)$；对 $x$ 条形图，相对于 $(y_{i+1}-y_i)$。
+
+    参数 \marg{scale} 用数学解析器求值。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[bar interval width=0.5]
+  \draw[gray]
+    (0,3) -- (0,-0.1)
+    (1,3) -- (1,-0.1)
+    (2,3) -- (2,-0.1)
+    (4,3) -- (4,-0.1);
+  \pgfplothandlerybarinterval
+  \begin{scope}[bar interval shift=0.25,fill=blue]
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{2cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreampoint{\pgfpoint{4cm}{0.7cm}}
+  \pgfplotstreamend
+  \pgfusepath{fill}
+  \end{scope}
+  \begin{scope}[bar interval shift=0.75,fill=red]
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{3cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{0.2cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.7cm}}
+  \pgfplotstreampoint{\pgfpoint{4cm}{0.2cm}}
+  \pgfplotstreamend
+  \pgfusepath{fill}
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    请注意条形总是居中，因此必须用平移 $0.25$ 和 $0.75$，而不是
+    $0$ 和 $0.5$。
+\end{key}
+
+
+\subsection{间隙绘图处理器}
+\label{section-plot-gapped}
+
+\begin{command}{\pgfplothandlergaplineto}
+    该处理器用直线段连接绘图点，但线段首尾各留一个小间隙，大小由
+    下面的键给出：
+    %
+    \begin{key}{/pgf/gap around stream point=\meta{长度量} (initially 1.5pt)}
+        相邻流点之间的线段在首尾被缩短的 \meta{长度量}。
+    \end{key}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \pgfplothandlergaplineto
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlergapcycle}
+    与 |\pgfplothandlergaplineto| 类似，但最后一个点以同样方式连回
+    第一个点：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \pgfplothandlergapcycle
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{标记绘图处理器}
+\label{section-plot-marks}
+
+\begin{command}{\pgfplothandlermark\marg{标记代码}}
+    该命令对绘图中的某些点执行 \marg{标记代码}，每次都会把坐标变换
+    矩阵设置为原点位于待绘点位置。这样，若 \marg{标记代码} 在原点
+    周围画一个小圆，就会在绘图的某些点处画出小圆。
+
+    默认在所有点处绘制标记，但有两个参数 $r$ 和 $p$ 会影响：第一，
+    只绘制第 $r$ 个标记；第二，第一个绘制的标记是第 $p$ 个。可用
+    下面的命令调整这两个参数。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlermark{\pgfpathcircle{\pgfpointorigin}{4pt}\pgfusepath{stroke}}
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    通常 \marg{代码} 为 |\pgfuseplotmark{|\meta{绘图标记名}|}|，其中
+    \meta{绘图标记名} 是预定义绘图标记的名称。
+\end{command}
+
+\begin{command}{\pgfsetplotmarkrepeat\marg{重复}}
+    把参数 $r$ 设为 \meta{重复}，即只绘制第 $r$ 个标记。
+\end{command}
+
+\begin{command}{\pgfsetplotmarkphase\marg{相位}}
+    把参数 $p$ 设为 \meta{相位}，即第一个绘制的标记是第 $p$ 个，随后
+    是第 $(p+r)$ 个、第 $(p+2r)$ 个，依此类推。
+\end{command}
+
+\begin{command}{\pgfplothandlermarklisted\marg{标记代码}\marg{索引列表}}
+    该命令与上一个类似，但只在给定 \marg{索引列表} 中的索引处放置
+    标记。列表语法与 |\foreach| 语句相同。例如，给出列表
+    |1,3,...,25| 时，只在每隔一个点处放置标记；同理，
+    |1,2,4,8,16,32| 只在 2 的幂次点处放置标记。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlermarklisted
+    {\pgfpathcircle{\pgfpointorigin}{4pt}\pgfusepath{stroke}}
+    {1,3}
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfuseplotmark\marg{绘图标记名}}
+    在原点绘制给定的 \marg{绘图标记名}。该名称必须事先用
+    |\pgfdeclareplotmark| 声明。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlermark{\pgfuseplotmark{pentagon}}
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfdeclareplotmark\marg{绘图标记名}\marg{代码}}
+    声明一个绘图标记，供以后用 |\pgfuseplotmark| 命令使用。
+    %
+\begin{codeexample}[]
+\pgfdeclareplotmark{my plot mark}
+  {\pgfpathcircle{\pgfpoint{0cm}{1ex}}{1ex}\pgfusepathqstroke}
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfplothandlermark{\pgfuseplotmark{my plot mark}}
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetplotmarksize\marg{长度量}}
+    该命令把 \TeX 长度量 |\pgfplotmarksize| 设为 \marg{长度量}。该
+    长度量是给绘图标记代码的“建议”尺寸，标记代码也可完全忽略它。
+    对圆，\marg{长度量} 应为半径；对其他形状，约为宽/高的一半。
+
+    预定义绘图标记都会考虑该长度量。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[gray] (0,0) node {x} (1,1) node {y} (2,.5) node {z};
+  \pgfsetplotmarksize{1ex}
+  \pgfplothandlermark{\pgfuseplotmark{*}}
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{0.5cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{textoken}{\pgfplotmarksize}
+    一个 \TeX 长度量，是绘图标记尺寸的“建议值”。
+\end{textoken}
+
+以下绘图标记已预定义（填充色设为黄色）：
+
+\medskip
+\begin{tabular}{lc}
+    \plotmarkentry{*}
+    \plotmarkentry{x}
+    \plotmarkentry{+}
+\end{tabular}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

@@ -1,0 +1,1096 @@
+% Copyright 2019 by Christian Feuersaenger
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{外部化库}
+\label{section-libs-external}
+
+{
+\pgfkeys{
+    /pdflinks/search key prefixes in/.add={/tikz/external/,}{}
+}
+{\noindent {\emph{by Christian Feuersänger}}}
+
+\begin{tikzlibrary}{external}
+    本库为 \tikzname 图片提供高层的自动或半自动导出功能。其目的是把
+    每幅图片转换为单独的 \pdf，而不改变文档本身。
+
+    它还使用辅助文件把 |\label| 信息（以及其他与 aux 文件相关的内容）
+    外部化。
+\end{tikzlibrary}
+
+
+\subsection{概述}
+
+至少为某些图片使用外部图像，有以下几个理由：
+%
+\begin{enumerate}
+    \item 较大的图片需要相当多的时间，而每次编译都要付出这一时间。
+        然而，在多次运行之间只有少数图像会改变。把完成的图像导出并作为
+        最终图形直接包含进来，可以简单地节省时间。
+    \item 对某些图形，可能希望得到最终图像，例如把它们包含到第三方
+        程序中或以电子方式传递。
+    \item 可能需要在没有 \pgfname 和 \tikzname 的环境中排版某个文件。
+        这种情况下，外部图像是确保兼容性的唯一途径。
+\end{enumerate}
+%
+本库的目的是提供一种方法，在不改变主文档的前提下，把任意
+\tikzname 图片导出为单独的 \pdf（或 \eps）图像。它实际上只是
+\pgfname 的 |\beginpgfgraphicnamed| $\dotsc$ |\endpgfgraphicnamed|
+框架的一个简单用户界面，该框架在第~\ref{section-external}节中讨论。
+
+
+\subsection{前提条件}
+
+对大多数用户而言，本库无需特别关注，因为前提条件本来就满足。它收集
+|\begin{tikzpicture}| 与其后下一个 |\end{tikzpicture}| 之间的所有
+记号，并用相应图形替换它们，或者采取步骤生成这样的图像。
+%For \hologo{ConTeXt} and \hologo{plainTeX} users, the appropriate begin and end picture
+%statements apply.
+
+在此步骤中它不能展开宏，因此唯一的要求是：每幅图片的结尾都能从其开头
+直接到达，无需进一步的宏展开。此外，本库假定所有 \LaTeX 图片都以
+|\end{tikzpicture}| 结束。
+%In \hologo{ConTeXt}, the end command is assumed to be |\stoptikzpicture| and for
+%\hologo{plainTeX} it is |\endtikzpicture|.
+
+本库总是搜索\emph{下一个}图片的结尾 |\end{tikzpicture}|。因此，不能
+直接使用嵌套图片。你\emph{可以}嵌套图片，但必须避免在内层图片的
+|\end| 命令被找到之前先找到外层 |\end| 命令（例如使用括号构造，或把
+内层图片写入单独的宏调用）。
+
+如果想跳过某些不满足前提条件的图片，可考虑使用 |\tikzexternaldisable|
+方法。
+
+
+\subsection{关于 \hologo{ConTeXt} 与 \Hologo{plainTeX} 的说明}
+
+目前，基础层后端 |\beginpgfgraphicnamed| $\dotsc$
+|\endpgfgraphicnamed| 只依赖 \LaTeX，因此外部化目前仅支持 \LaTeX。
+%The library comes in three different versions, one for \LaTeX, one for \hologo{ConTeXt}
+%and one for \hologo{plainTeX}. For reasons of simplicity, examples in this manual
+%only refer to \LaTeX\ (especially |pdflatex|).
+
+
+\subsection{外部化图形}
+
+加载本库后，需要调用 |\tikzexternalize| 来激活外部化。
+%
+\begin{codeexample}[code only]
+\documentclass{article}
+% main document, called main.tex
+\usepackage{tikz}
+
+\usetikzlibrary{external}
+\tikzexternalize % activate!
+
+\begin{document}
+\begin{tikzpicture}
+  \node {root}
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+
+A simple image is \tikz \fill (0,0) circle[radius=5pt];.
+\end{document}
+\end{codeexample}
+
+该方法的工作方式如下：如果文档按正常方式排版，本库会为每幅图片搜索
+替换图像。默认配置下文件名自动生成。在本例中，两个文件名是
+|main-figure0| 和 |main-figure1|。如果它们存在，就直接包含这些图像，
+图片本身不再处理。如果图形文件不存在，则采取步骤生成缺失的文件。由于
+（目前）只能设置一个输出文件，每张缺失图像都需要由一次单独的 \LaTeX
+运行来生成，运行时把 |\jobname| 设为期望的图像文件名。在默认配置
+|mode=convert with system call| 下，这些命令会通过 |\write18| 方法调用
+系统命令而自动发出。也可以输出所有所需文件名或生成一个 |makefile|；
+用户需要手动（或用 |make|）发出所需命令。可能最方便的方式是使用默认
+配置并配合
+%
+\begin{codeexample}[code only, tikz syntax=false]
+pdflatex -shell-escape main
+\end{codeexample}
+%
+\noindent 它授权 |pdflatex| 递归调用自身来生成图像。完成后，所有图像
+都已生成，文档也已包含它们。
+
+从这时起，后续的 \LaTeX 运行将使用最终图形文件，图片本身不再被使用。
+第~\ref{section-libs-external-nopgf}节详细说明如何把这样的文件提交到
+没有 \pgfname 的环境中。
+
+\begin{command}{\tikzexternalize\oarg{optional arguments}}
+    此命令激活外部化。它安装用于替换每幅 \tikzname 图片的命令。它必须在
+    |\begin{document}| 之前调用，因为它可能需要安装自己独立的输出
+    （shipout）例程。
+
+    \meta{optional arguments} 可以是下文描述的任意键。
+
+    请注意，在外部化单张图像期间，通常会抑制 |.aux|、|.toc| 等辅助文件
+    的生成/修改（|\label| 支持的细节见后文）。
+
+    如果参数由花括号界定，也可以写成
+    |\tikzexternalize|\marg{main job name}。这种形式主要用于向后兼容，
+    已不再必要。由于它在少数情形下可能有用，第~\ref{sec:external:detail}
+    节对其作了说明。
+
+    外部化过程的详细描述见第~\ref{sec:external:detail}节。
+
+    \begin{command}{\tikzexternalrealjob}
+        加载本库后，此宏\emph{始终}包含正确的主作业名（在上例中为
+        |main|）。外部化生效时，应当用它代替 |\jobname|。
+    \end{command}
+    %
+    \begin{command}{\pgfactualjobname}
+        调用 |\tikzexternalize| 之后，|\pgfactualjobname| 包含当前正在
+        生成的输出文件名（在上例中可能是 |main|、|main-figure0| 或
+        |main-figure1|）。
+    \end{command}
+    %
+    \begin{command}{\jobname}
+        |\jobname| 的值取决于配置，为 |\tikzexternalrealjob| 或
+        |\pgfactualjobname| 之一。简言之：如果辅助文件支持（|\label| 和
+        |\ref|）被激活，则 |\jobname=\tikzexternalrealjob|（因为那是辅助
+        文件的基础文件名）。
+    \end{command}
+\end{command}
+
+\begin{key}{/tikz/external/system call=\marg{template}}
+\label{extlib:systemcall:option}
+    用于生成系统调用的模板字符串。在 \marg{template} 内部，宏 |\image|
+    可用作待生成图像的占位符，而 |\texsource| 包含主文件名（实际上它
+    包含 |\input|\marg{main file name}，但这不重要）。
+
+    The default depends on the value of |\pgfsysdriver|. For
+    |pgfsys-pdftex.def|, it is
+    %
+\begin{codeexample}[code only]
+\tikzset{external/system call={pdflatex \tikzexternalcheckshellescape -halt-on-error
+    -interaction=batchmode -jobname "\image" "\texsource"}}
+\end{codeexample}
+    %
+    \noindent 其中 \declareandlabel{\tikzexternalcheckshellescape} 仅当当前
+    文档是以 |-shell-escape| 排版时，才插入配置键 |shell escape| 的值%
+    \footnote{请注意，对默认配置而言这始终成立。这一安全考虑主要适用于
+    \texttt{mode=list and make}，它在\emph{没有} shell escape 的情况下也能
+    工作。}。
+
+    其他驱动程序会产生略有不同的调用。已支持 |lualatex|、|xelatex| 和
+    |dvips|。一旦你尝试编译文档，确切的值就会写入 |.log| 文件。
+
+    参数 \marg{template} 会用 |\edef| 展开，因此所有控制序列都会被展开。
+    在求值过程中，`|\\|' 会变成普通反斜杠 `|\|'。此外，如果某个宏包
+    把双引号 `|"|'、单引号 `|'|'、分号和连字符 `|-|' 用作宏，它们会被
+    转换为普通字符。例如，这保证了与 |german| 宏包的兼容性。
+\end{key}
+
+\begin{key}{/tikz/external/shell escape=\marg{command-line arg} (initially -shell-escape)}
+    包含为 |latex| 启用 |\write18| 功能的命令行选项。对 \TeX-Live，这是
+    |-shell-escape|。对 \hologo{MiKTeX}，应使用
+    |\tikzexternalize[shell escape=-enable-write18]|。
+\end{key}
+
+
+\subsubsection{外部文件中标签与引用的支持}
+
+|external| 库额外支持外部文件内部的 |\label| 和 |\ref|（以及其他通常把
+信息存入 |.aux| 文件的命令）。
+
+具体而言，它支持以下两种使用情形：
+%
+\begin{enumerate}
+    \item[a)] 在外部化图形内部 |\ref| 引用主文档中的内容，或
+    \item[b)] 在外部化图形中放置 |\label|，再由主文档引用它。
+\end{enumerate}
+
+唯一的限制是：与通常的引用一样，你需要多次编译文档。
+
+\paragraph{注意：}
+对 a) 的支持在 \pgfname 3.0.1 及更早版本中不可用。
+
+\begin{key}{/tikz/external/aux in dpth=\marg{boolean} (initially true)}
+    启用或禁用把引用和标签作为图像外部化一部分来处理的功能。禁用它可以
+    节省一个 |\newwrite| 命令，即一个写入寄存器。
+
+    另见 |disable dependency files| 功能。
+
+    下面向希望了解细节的读者说明外部图形内部/外部引用的实现细节：
+
+    对于情形 a)，外部化图形内部的 |\ref| 通过读取主文档的 |.aux| 文件
+    工作。为此，标准的 |mode=convert with system call| 会检测到这类引用，
+    并把外部化重新调度到 |\end{document}.|%
+    \footnote{请注意，这需要 \texttt{atveryend} 宏包。重新调度外部化的
+    目的是访问主作业的 aux 文件，但必须等到它被完整写完之后。}
+    其他 |mode| 值只需尝试外部化图片一次。
+
+    请注意，|\pageref| 不受支持（抱歉）。
+
+    情形 b) 的工作方式如下：外部化图形内部的 |\label| 会使 |external|
+    库为每张外部图像生成单独的辅助文件。这些文件名为
+    \meta{imagename}|.dpth|。扩展名 |.dpth| 表示该文件还包含图像的深度
+    （\tikzname 的 |baseline| 键）。此外，原本会写入 |.aux| 文件的所有
+    内容都会被重定向到 |.dpth| 文件——但仅限出现在外部化 |tikzpicture|
+    环境内部的内容。主文档加载图像时，会把 |.dpth| 文件复制到主
+    |.aux| 文件中。于是，主文档后续的编译就包含了外部 |\label| 信息。
+    换言之，外部图形中的 |\label| 需要以下工作流程：
+    %
+    \begin{enumerate}
+        \item 外部图形需要连同其 |.dpth| 一起生成（通常由 \tikzname
+            自动完成）。
+        \item 主文档包含该外部图形，并把 |.dpth| 内容复制进自己的主
+            |.aux| 文件。
+        \item 主文档需要再翻译一次，以重新读取其 |.aux| 文件%
+            \footnote{请注意，在 \LaTeX 中无法在
+            \texttt{\textbackslash begin\{document\}} 之后激活辅助文件的
+            内容。}。
+    \end{enumerate}
+
+    如果 |\label|/|\ref| 组合本身由一个 |tikzpicture| 实现（这是
+    |pgfplots| 提供的功能），这种方式同样有效。
+\end{key}
+
+
+\subsubsection{自定义生成的文件名}
+
+外部化图形的默认文件名为 `\meta{real file name}|-figure_|\meta{number}'，
+其中 \meta{number} 从 $0$ 开始，按需递增。不过，有几种方法可以改变生成的
+文件名：
+%
+\begin{itemize}
+    \item 用 |prefix| 改变整体文件名，
+    \item 用 |\tikzsetnextfilename| 改变单幅图的文件名，
+    \item 用 |figure name| 改变一组受限图的文件名。
+\end{itemize}
+
+\begin{key}{/tikz/external/prefix=\marg{file name prefix} (initially empty)}
+    |\tikzsetexternalprefix|\marg{file name prefix} 的快捷方式，见下文。
+\end{key}
+
+\begin{command}{\tikzsetexternalprefix\marg{file name prefix}}
+    为所有文件名指定一个公共前缀。例如，
+    %
+\begin{codeexample}[code only]
+\tikzsetexternalprefix{figures/}
+\end{codeexample}
+    %
+    会在每个外部图形文件名前加上 |figures/|。
+
+    请注意，如果你要为没有安装 \pgfname 的环境准备文档（见
+    第~\ref{section-libs-external-nopgf}节），|\tikzsetexternalprefix|
+    是指定前缀的\emph{唯一}途径。
+\end{command}
+
+\begin{command}{\tikzsetnextfilename\marg{file name}}
+    为\emph{下一幅} \tikzname 图片或 |\tikz| 简短命令设置文件名。它
+    \emph{只}用于下一幅图片。
+
+    未显式设置文件名（或下一个文件名为空）的图片将得到自动生成的
+    文件名。
+
+    请注意，|prefix| 仍会被加到 \marg{file name} 之前。
+    %
+\begin{codeexample}[code only]
+\documentclass{article}
+% main document, called main.tex
+\usepackage{tikz}
+
+\usetikzlibrary{external}
+\tikzexternalize[prefix=figures/] % activate
+
+\begin{document}
+
+\tikzsetnextfilename{trees}
+\begin{tikzpicture} % will be written to 'figures/trees.pdf'
+  \node {root}
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+
+\tikzsetnextfilename{simple}
+A simple image is \tikz \fill (0,0) circle[radius=5pt];. % will be written to 'figures/simple.pdf'
+
+\begin{tikzpicture} % will be written to 'figures/main-figure0.pdf'
+   \draw[help lines] (0,0) grid (5,5);
+\end{tikzpicture}
+\end{document}
+\end{codeexample}
+    %
+\begin{codeexample}[code only, tikz syntax=false]
+pdflatex -shell-escape main
+\end{codeexample}
+    %
+\end{command}
+
+\begin{key}{/tikz/external/figure name=\marg{name}}
+    与 |\tikzsetfigurename|\marg{name} 相同。
+\end{key}
+
+\begin{command}{\tikzsetfigurename\marg{name}}
+    改变\emph{此后所有}图的名称。在文档中可以用
+    |\tikzset{external/figure name|=\marg{name}|}| 或本命令改变
+    |figure name|。每个不同的 \marg{name} 使用一个独立计数器，每个
+    计数器都从 $0$ 开始。
+
+    |prefix| 的值会在 |figure name| 求值之后再应用。
+    %
+\begin{codeexample}[code only]
+\documentclass{article}
+% main document, called main.tex
+\usepackage{tikz}
+
+\usetikzlibrary{external}
+\tikzexternalize % activate
+
+\begin{document}
+
+\begin{tikzpicture} % will be written to 'main-figure0.pdf'
+  \node {root}
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+
+{
+  \tikzsetfigurename{subset_}
+  A simple image is \tikz \fill (0,0) circle[radius=5pt];. % will be written to 'subset_0.pdf'
+
+  \begin{tikzpicture} % will be written to 'subset_1.pdf'
+     \draw[help lines] (0,0) grid (5,5);
+  \end{tikzpicture}
+}% here, the old file name will be restored:
+
+\begin{tikzpicture} % will be written to 'main-figure1.pdf'
+   \draw (0,0) -- (5,5);
+\end{tikzpicture}
+\end{document}
+\end{codeexample}
+    %
+    |figure name| 的作用域到下一个闭合花括号为止。
+
+    备注：使用 |\tikzset{external/figure name/.add={prefix_}{_suffix_}}|
+    可以为 |figure name| 的当前值加上 |prefix_| 和 |_suffix_|。
+\end{command}
+
+\begin{command}{\tikzappendtofigurename\marg{suffix}}
+    把 \meta{suffix} 追加到 |figure name| 的当前值之后。
+
+    它是 |\tikzset{external/figure name/.add={}|\marg{suffix}|}| 的快捷
+    方式（即使未安装 \tikzname 也支持此快捷方式，见下文）。
+\end{command}
+
+
+\subsubsection{重新生成图或跳过图}
+
+\begin{command}{\tikzpicturedependsonfile\marg{file name}}
+    为即将被外部化的\emph{下一幅}图添加一个依赖。如果该命令在图片环境
+    内部被调用，则为外层图片添加依赖。依赖会以如下格式写入
+    \meta{target file}|.dep|：
+
+    \meta{target file}|.\tikzexternalimgextension: |\meta{file name}。
+
+    其效果是：如果 \meta{file name} 发生变化，与该图片关联的外部图形
+    应当被重新生成。
+
+    此命令使用 \declareandlabel{\tikzexternalimgextension} 的内容来查找
+    图形。如果你在图像扩展名上遇到困难，可考虑（在 |\tikzexternalize|
+    之后）重新定义此宏。
+
+    \paragraph{限制：}
+    此命令目前仅对 |mode=list and make| 和生成的 |makefile| 支持。
+\end{command}
+
+\begin{command}{\tikzexternalfiledependsonfile\marg{external graphics}\marg{file name}}
+    |\tikzpicturedependsonfile| 的一个变体，为某个 \meta{external graphics}
+    添加依赖。参数 \meta{external graphics} 必须是 |external| 库本会
+    生成的路径，即不带文件扩展名，但包含所有前缀。
+\end{command}
+
+\begin{key}{/tikz/external/disable dependency files}
+    允许（不可逆地）禁用文件依赖的生成。禁用它可以节省一个 |\newwrite|
+    命令，即一个写入寄存器。请注意，只有在真正使用过该功能时才会分配
+    写入寄存器。此键需要作为参数提供给 |\tikzexternalize|（或在调用
+    |\tikzexternalize| 之前设置）。
+
+    另见 |aux in dpth| 键。
+\end{key}
+
+\begin{key}{/tikz/external/force remake=\marg{boolean} (default true)}
+    一个布尔值，用于自定义此后所有图的最新性检查。每次最新性检查都会
+    失败，从而自动重新生成此后的每一幅图。
+    %
+\begin{codeexample}[code only]
+\tikzset{external/force remake}
+\begin{tikzpicture}
+    \draw (0,0) circle[radius=5pt];
+\end{tikzpicture}
+\end{codeexample}
+    %
+    你也可以在一个局部 \TeX 分组内部使用 |force remake|，只重新生成选中
+    的图片。下面的示例
+    %
+\begin{codeexample}[code only]
+\tikz \draw (0,0) -- (1,1);
+
+{
+\tikzset{external/force remake}
+\begin{tikzpicture}
+   \draw (0,0) circle[radius=5pt];
+\end{tikzpicture}
+}
+
+\tikz \draw (0,0) -- (1,1);
+\end{codeexample}
+    只会把 |force remake| 应用于第二幅图。
+
+    最新性检查适用于 |mode=convert with system call| 以及由
+    |mode=list and make| 生成的 makefile。
+\end{key}
+
+\begin{key}{/tikz/external/remake next=\marg{boolean} (default true)}
+    |force remake| 的一个变体，只应用于下一张图像。
+\end{key}
+
+\begin{key}{/tikz/external/export next=\marg{boolean} (default true)}
+    一个布尔值，可用于禁用单张图片的导出机制。
+\end{key}
+
+\begin{key}{/tikz/external/export=\marg{boolean} (initially true)}
+    一个布尔值，可用于禁用当前 \TeX 作用域内所有图片的导出机制。
+    %
+\begin{codeexample}[code only]
+\begin{document}
+\begin{tikzpicture} % will be exported
+    ...
+\end{tikzpicture}
+
+{
+\tikzset{external/export=false}
+\begin{tikzpicture} % won't be exported
+    ...
+\end{tikzpicture}
+...
+}
+
+\begin{tikzpicture} % will be exported
+    ...
+\end{tikzpicture}
+\end{document}
+\end{codeexample}
+    %
+    For \LaTeX, the feature lasts until the next |\end|\marg{$\cdot$} (this
+    holds for every call to |\tikzset|).
+\end{key}
+
+\begin{key}{/tikz/external/up to date check=\marg{choice} (initially md5)}
+    |external| 库必须判断某幅已存在的图何时是最新的。最新时可直接使用而
+    不必重新生成；过时的图片会被重新生成。
+
+    键 |up to date check| 允许在若干启发式策略中选择，这些策略旨在捕捉
+    需要重新生成图的最重要原因。
+
+    |up to date check| 可以被 |force remake| 或 |remake next| 键覆盖：
+    只要其中之一为真，图就不是最新的。
+
+    选项 \declare{simple} 基于文件是否存在：当且仅当文件存在时，它是
+    最新的。
+
+    选项 \declare{md5} 为正在做最新性检查的图片生成 MD5 校验和。该
+    MD5 与上一次运行的 MD5 比较，后者会被写入一个扩展名为 |.md5| 的
+    附加文件。当且仅当 MD5 比较出现差异时，该文件才会被修改。MD5 计算
+    基于 \hologo{pdfTeX} 的方法 |\pdfmdfivesum|。若它因某种原因不可用，
+    则改用选项 |diff|。
+
+    选项 \declare{diff} 与 MD5 相同——只不过它直接比较图片内容本身，
+    而不是哈希值。|.md5| 文件用于把旧版本与当前版本比较——但其内容是
+    供内部使用的图片“规格化”版本。
+
+    \paragraph{注意：}
+    基于内容的策略 |md5| 和 |diff| 作用于图片内容——且只作用于图片
+    内容。这里“图片内容”只包含顶层记号；不做展开，包含进来的文件也
+    不在策略之内。如果你改变了前言样式，必须手动重建图（例如删除生成
+    的图形文件）。如果有包含文件，可考虑使用 |\tikzpicturedependsonfile|
+    及其变体。由于此键提供的是启发式策略，在最终发布文档之前，应始终
+    重新生成所有图。例如，假设有一幅依赖于命令 |\mycommand| 的图片：
+    %
+\begin{codeexample}[code only]
+\def\mycommand{My comment}
+
+\begin{tikzpicture}
+
+\node at (0,0) {\mycommand};
+
+\end{tikzpicture}
+\end{codeexample}
+    %
+    如果把“My comment”改成“My super comment”，会发生什么？|external|
+    \emph{不会}察觉这一变化，需要手动处理。但是，如果你修改了
+    |\begin{tikzpicture}| 与 |\end{tikzpicture}| 之间的任何内容，|external|
+    库\emph{会}察觉并重新生成图片。
+
+    |up to date check| 适用于 |mode=convert with system call| 和
+    |mode=list and make|。
+\end{key}
+
+\begin{command}{\tikzexternaldisable}
+    允许禁用整个外部化。虽然 |export next| 仍会收集图片环境的内容，但
+    此命令会完全卸载 |external| 库的钩子。因此，嵌套图片环境，或
+    |\end{tikzpicture}| 无法直接到达的环境，不会产生编译失败——只是
+    无法自动外部化它们。
+
+    外部化保持禁用，直到下一个 \TeX 分组（或环境）结束，或下一次调用
+    |\tikzexternalenable|。
+\end{command}
+
+\begin{command}{\tikzexternalenable}
+    在 |\tikzexternaldisable| 之后重新启用先前运行中的外部化。
+\end{command}
+
+
+\subsubsection{自定义外部化}
+
+\begin{key}{/tikz/external/figure list=\marg{boolean} (initially true)}
+    一个布尔值，配置是否生成图列表。图列表是一个名为
+    \marg{jobname}|.figlist| 的输出文件，每行填入一幅图的文件名。
+
+    \TeX 不再使用此文件；它的目的是让你手动（或在脚本中）发出所需的
+    转换命令 |pdflatex -jobname |\marg{picture file name} \marg{main file}。
+    关于预期系统调用的细节见第~\ref{sec:external:detail}节（或者激活
+    |mode=convert with system call| 并查看日志文件）。
+    %
+\begin{codeexample}[code only]
+\documentclass{article}
+% main document, called main.tex
+\usepackage{tikz}
+
+\usetikzlibrary{external}
+\tikzexternalize[
+   mode=graphics if exists,
+   figure list=true,
+   prefix=figures/]
+
+\begin{document}
+
+\tikzsetnextfilename{trees}
+\begin{tikzpicture}
+  \node {root}
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+
+\tikzsetnextfilename{simple}
+A simple image is \tikz \fill (0,0) circle[radius=5pt];.
+
+\begin{tikzpicture}
+   \draw[help lines] (0,0) grid (5,5);
+\end{tikzpicture}
+\end{document}
+\end{codeexample}
+
+\begin{codeexample}[code only, tikz syntax=false]
+pdflatex main
+\end{codeexample}
+    %
+    会生成包含以下内容的 |main.figlist|：
+    %
+\begin{codeexample}[code only, tikz syntax=false]
+figures/trees
+figures/simple
+figures/main-figure0
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/external/mode=\marg{choice} (initially convert with system call)}
+    配置如何处理 \tikzname 图片（除非当前正在外部化某一张特定图像，
+    此时这些模式被忽略）。
+
+    预配置模式 |convert with system call| 检查外部图形文件是否最新，若
+    是则包含它们。任何不是最新的图片都会通过系统调用自动生成。系统调用
+    可用 |system call| 模板配置。最新性检查按 |up to date check| 键应用。
+    一旦设置了 |convert with system call|，|figure list| 会被禁用——不需要
+    这样的文件。如果你仍需要它，可以在设置 |mode| 之后启用。
+
+    请注意，出于安全原因系统调用可能被禁用。对 pdflatex，可以使用
+    以下选项启用：
+    %
+\begin{codeexample}[code only, tikz syntax=false]
+pdflatex -shell-escape
+\end{codeexample}
+    %
+    而其他 \TeX 变体可能需要别的开关。该功能有时称为 |\write18|。
+
+    选项 |only graphics| 总是尝试用外部图形替换图片。如果图形文件不存在，
+    就是错误。
+
+    选项 |no graphics|（等价地，|only pictures|）直接排版 \tikzname 图片，
+    不检查外部图形。
+
+    混合模式是 |graphics if exists|：它检查合适的图形文件是否存在，若存在
+    则包含；若不存在，则用 \TeX 排版图片。
+
+    模式 |list only| 跳过每幅 \tikzname 图片；它只生成
+    \marg{main file}|.figlist| 文件，其中包含每幅图的文件名；任何图片
+    环境的内容都被丢弃，并显示一段替换文本。这隐含 |figure list=true|。
+    另见 |list and make| 模式，它会包含可用的图形。
+
+    模式 |list and make| 与 |list only| 类似：它生成同一个
+    \marg{main file}|.figlist| 文件，但已存在的图像会作为图形被包含，
+    而不是被忽略。此外，此模式还生成一个附加文件
+    \marg{main file}.makefile。这使得可以使用如下工作流程：
+    %
+\begin{codeexample}[code only, tikz syntax=false]
+% step 1: generate main.makefile:
+pdflatex main
+% step 2: generate ALL graphics on 2 processors:
+make -j 2 -f main.makefile
+% step 3: include the graphics:
+pdflatex main
+\end{codeexample}
+    %
+    \noindent 最后这种 make 方式是可选的：|list and make| 只是假定图像
+    会以某种方式生成（不一定用生成的 makefile）。生成的 makefile 允许在
+    多核系统上并行外部化图形，并支持用 |\tikzpicturedependsonfile| 配置
+    的任何文件依赖。此外，它尊重 |force remake| 和 |remake next| 键。
+\end{key}
+
+\begin{key}{/tikz/external/verbose IO=\marg{boolean} (initially true)}
+    一个布尔值，配置是否把 I/O 操作列入日志文件。
+\end{key}
+
+\begin{key}{/tikz/external/verbose optimize=\marg{boolean} (initially true)}
+    一个布尔值，配置是否把优化操作列入日志文件。
+\end{key}
+
+\begin{key}{/tikz/external/verbose=\marg{boolean} (initially true)}
+    把所有详细级别标志设为 \meta{boolean}。
+\end{key}
+
+\begin{key}{/tikz/external/optimize=\marg{boolean} (initially true)}
+    配置是否优化转换过程。这只影响 |\jobname| 与主文件名不同的情形，
+    即转换单张图片时。
+
+    此时，主文件照常编译——但除选中图片外的一切都被丢弃。若启用优化，
+    其他所有图片根本不会被处理。此外，对选中图片没有贡献的昂贵命令也会
+    被丢弃。
+
+    默认实现会丢弃\emph{不在}选中图片内部的 |\includegraphics| 命令，
+    以缩短转换时间。
+
+    可以添加应被优化掉的命令，见下文。
+\end{key}
+
+\begin{key}{/tikz/external/optimize command away=\meta{\textbackslash command}\marg{required argument count}}
+    安装用于把 \meta{\textbackslash command} 优化掉的命令。如上所述，
+    优化适用于转换单张图片的情形：通常不需要处理对选中图片没有贡献的
+    （可能很昂贵的）命令。
+
+    参数 \marg{required argument count} 要么为空，要么是 $0$ 到 $9$ 之间的
+    非负整数。它表示在 \meta{\textbackslash command} 之后应当消费的参数
+    个数。无论如何，命令之后的一个方括号参数也会被识别。更准确地说，
+    支持 \meta{\textbackslash command} 参数的以下情形：
+    %
+    \begin{enumerate}
+        \item 如果 \marg{required argument count} 为空（默认），
+            \meta{\textbackslash command} 可以带一个方括号可选参数和一个
+            花括号参数（后者也是可选的）。
+        \item 如果 \marg{required argument count} 非空，
+            \meta{\textbackslash command} 可以带一个方括号可选参数。此外，
+            它期望后面恰好跟 \marg{required argument count} 个参数。
+    \end{enumerate}
+
+    示例：
+    %
+\begin{codeexample}[code only]
+\tikzset{external/optimize command away=\includegraphics}
+\end{codeexample}
+
+\begin{codeexample}[code only]
+\newcommand{\myExpensiveMacro}[1]{Very expensive!}
+
+\tikzset{external/optimize command away=\myExpensiveMacro}
+\end{codeexample}
+
+\begin{codeexample}[code only]
+\newcommand{\myExpensiveMacroWithThreeArgs}[3]{Very expensive!}
+
+\tikzset{external/optimize command away={\myExpensiveMacroWithThreeArgs}{3}}
+\end{codeexample}
+
+\begin{codeexample}[code only]
+% A command with optional argument:
+\newcommand{\aFurtherExample}[3][]{Very expensive!}
+
+% consume only two arguments: the first optional one will be processed
+% anyway:
+\tikzset{external/optimize command away={\myExpensiveMacroWithThreeArgs}{2}}
+\end{codeexample}
+    %
+    参数 \meta{\textbackslash command} 必须是单个宏的名字。此宏的任何
+    出现处连同其参数都会被移除。
+    %
+\begin{codeexample}[code only]
+\begin{tikzpicture}
+    % this picture is currently converted!
+\end{tikzpicture}
+
+This here is outside of the converted picture and contains \myExpensiveMacro. It will be discarded.
+
+This call: \myExpensiveMacro[argument=value]{Argument} as well.
+And this here: \myExpensiveMacro{Argument} also.
+\end{codeexample}
+
+    默认把 |\includegraphics| 优化掉。
+
+    此键实际上是一个样式，它设置 |optimize/install| 和
+    |optimize/restore| 键。
+\end{key}
+
+\begin{key}{/tikz/external/optimize/install}
+    一个命令键，包含安装优化的代码。如需修改优化，可以在此追加代码（或
+    清空该宏）。
+\end{key}
+
+\begin{key}{/tikz/external/optimize/restore}
+    一个命令键，包含撤销优化的代码。如需修改优化，可以在此追加代码（或
+    清空该宏）。
+\end{key}
+
+\begin{key}{/tikz/external/only named=\marg{boolean} (initially false)}
+    启用后，只考虑用 |\tikzsetnextfilename| 显式设置了文件名的图片，不
+    自动生成文件名。
+\end{key}
+
+\begin{key}{/pgf/images/include external (initially \textbackslash pgfimage\{\#1\})}
+\index{External Graphics!Bounding Box Issues}
+    此命令键构成替换图像包含所用 |\includegraphics| 命令的公开接口。可以
+    用 |include external/.code=|\marg{\TeX\ code} 覆盖它。
+
+    其描述见基础层相应文档第~\pageref{pgf:includeexternalkey}页。
+
+    这里仅举一例：可以使用
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/pgf/images/include external/.code={\includegraphics[viewport=0 0 211.28 175.686]{#1}}}
+\end{codeexample}
+    %
+    来手动改变所包含图形的视口（边界框）。
+
+    另一个例子（用处可能有限）是
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/pgf/images/include external/.code={\href{file:#1}{\pgfimage{#1}}}}
+\end{codeexample}
+    %
+    \noindent 它会在图像周围生成一个可点击的超链接。点击它会打开单独
+    导出的文件%
+    \footnote{这要求所有外部图形文件与主 |.pdf| 文件位于同一基础目录
+    中。}。
+
+    如果只想把此键的效果限制在一幅外部化图上，可以使用
+    %
+\begin{codeexample}[code only]
+{
+  \pgfkeys{/pgf/images/include external/.code={\includegraphics[viewport=0 0 211.28 175.686]{#1}}}
+  \begin{tikzpicture}
+     ...
+  \end{tikzpicture}
+}% this brace ends the effect of `include external'
+\end{codeexample}
+    %
+\end{key}
+
+\begin{command}{\tikzifexternalizing\marg{true code}\marg{false code}}
+    此命令可用于检查当前是否正在把某张图像写入它单独的图形文件（即
+    “抓取”过程是否正在运行）。若是，则执行 \marg{true code}。否则
+    （即主文档正在按正常方式排版），调用 \marg{false code}。
+
+    此命令必须在 |\tikzexternalize|\emph{之后}使用。
+\end{command}
+
+\begin{command}{\tikzifexternalizingnext\marg{true code}\marg{false code}}
+    与 |\tikzifexternalizing| 相同，但这个变体还会检查紧随其后的下一幅
+    图是否就是即将被写入单独图形文件的那一幅。
+\end{command}
+
+
+\subsubsection{Details About The Process}
+\label{sec:external:detail}
+
+标准运行 |pdflatex |\meta{main document} 会使 |external| 库检查每一处
+|\begin{tikzpicture}| 和每个 |\tikz| 简短命令。如果找到一幅应导出的图片，
+它查询相应文件名并检查该文件是否已存在。若存在，就包含该外部图形；若
+不存在，就需要外部化，这可以自动完成（默认）、半自动完成（用
+|mode=list and make|）或手动完成（以某种方式发出所需系统调用）。
+
+本库可以检测自己是否运行在“转换模式”，即是否只应处理单张图像。为此，
+它检查内部宏 \declareandlabel{\tikzexternalrealjob} 是否存在。若存在，
+其内容被假定为 \meta{main document}（不带 |.tex| 后缀）。通常，该宏由
+转换系统调用设置，
+%
+\begin{codeexample}[code only, tikz syntax=false]
+pdflatex -jobname "main-figure0" "\def\tikzexternalrealjob{main}\input{main}"
+\end{codeexample}
+%
+\noindent 其中 |main-figure0| 是当前正在外部化的图片，|main.tex| 是主
+文档。
+
+一旦检测到“转换模式”，\pgfname 就会改变输出例程。整个 |main.tex| 文件
+照常处理，但只有期望图片的那一部分会写入输出文件（本例中为
+|main-figure0.pdf|）。文档其余部分被静默丢弃。当然，这样的转换过程
+相当昂贵，因为每幅图片都要做一次。由于除当前图片外的一切都被丢弃，
+本库会跳过所有其他图片。此外，转换后的 \tikzname 图片之外的任何
+|\includegraphics| 命令也会被跳过。因此，转换过程应当比排版整个文档
+快得多，但仍需要时间。最终，|\input{main}| 调用返回，图片就绪。从这时
+起，就会使用外部图形。
+
+还有另一种方式把 \meta{main document} 告知执行外部化的子进程：即在文档
+中写入 `|\tikzexternalize{main}|'。此时转换系统调用为
+%
+\begin{codeexample}[code only, tikz syntax=false]
+pdflatex -jobname "main-figure0" "main"
+\end{codeexample}
+%
+\noindent 而 |\tikzexternalrealjob| 的内容会被自动设置。这种情形由
+|\tikzexternalize| 检测到，|system call| 会自动更新（通过修补其
+|\texsource| 模板参数）。无需手动修改 |system call|。
+
+系统调用的执行顺序，以及是否自动发出它们，由 |mode| 键决定，细节见其
+文档。
+
+
+\subsection{在未安装 \textmd{\pgfname} 的情况下使用外部图形}
+\label{section-libs-external-nopgf}
+
+在每幅图片都已正确导出之后，可能希望在没有安装 \pgfname 和 \tikzname
+的情况下编译某个文件。\tikzname 附带一个极简宏包，它包含恰好足够的
+命令，用相应的外部图形替换每个 |tikzpicture| 环境和 |\tikz| 简短命令。
+它位于
+%
+\begin{codeexample}[code only, tikz syntax=false]
+latex/pgf/utilities/tikzexternal.sty
+\end{codeexample}
+%
+\noindent 需要用它代替 |\usepackage{tikz}|。于是，我们注释掉
+|\usepackage{tikz}| 和 |\usetikzlibrary{external}|，加载 |graphicx| 和
+|tikzexternal| 宏包，最终开头的例子变成
+%
+\begin{codeexample}[code only]
+\documentclass{article}
+% main document, called main.tex
+%\usepackage{tikz}
+
+\usepackage{graphicx}
+\usepackage{tikzexternal}
+
+%\usetikzlibrary{external}
+\tikzexternalize
+
+\begin{document}
+\begin{tikzpicture}
+  \node {root}
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+
+A simple image is \tikz \fill (0,0) circle[radius=5pt];.
+
+Furthermore, we might want to draw \tikz[baseline]\draw (0,-1) rectangle (1,1);
+\end{document}
+\end{codeexample}
+%
+\noindent 编译该文档需要以下文件：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+tikzexternal.sty
+main.tex
+main-figure0.pdf
+main-figure1.pdf
+main-figure2.pdf
+\end{codeexample}
+%
+\noindent 如果存在任何 `|.dpth|' 文件（例如 |main-figure2.dpth|），这些
+文件也是必需的。它们包含 \tikzname |baseline| 选项所需的信息（或外部
+图形内部的 |\label|）。
+
+只需把 |.sty| 文件复制到你的 |main.tex| 所在目录，并把它作为文档的
+一部分使用。
+
+请记住，在外部化框架内只有 |tikzpicture| 环境和 |\tikz| 简短图像可用。
+此外，调用 |\tikzset| 和 |\pgfkeys| 不会导致编译错误，因为它们会被直接
+忽略。但由于 |pgfkeys| 不可用，提供给 |\tikzexternalize| 的任何选项都会被
+\emph{忽略}。
+
+\paragraph{注意：}
+由于简单替换 |\usepackage{tikzexternal}| 不支持键--值接口，在这种
+情形下 |\tikzset| 不可用，因此\emph{必须}用 |\tikzsetexternalprefix| 代替
+|prefix| 选项，用 |\tikzsetfigurename| 代替 |figure name| 选项。
+
+\paragraph{备注：}
+本库的某些功能主要用于提高后续文档编译的速度。换言之：在这种情形下
+无法使用全部功能，保持简单即可。
+
+
+\subsection{\texttt{eps} 图形导出}
+
+也可以使用 \eps 图形代替 \pdf 文件。产生它们有不同方式，例如使用
+|pdflatex|，然后调用 |pdftops -eps |\marg{pdf file} \marg{eps file}。
+你可以把这条命令加到 |system call| 选项中。
+
+或者，也可以像 |system call| 选项所说明的那样，用 |latex| 和 |dvips|
+做图像转换，见第~\pageref{extlib:systemcall:option}页。其他驱动程序的
+限制见第~\ref{section-external}节中基础层外部化的文档。
+
+
+\subsection{位图图形导出}
+
+偶尔，你可能有一幅极大的图形，渲染耗时很长。生成一张位图（光栅）图像
+可能很有意义，它显示得快得多（例如在演示文稿中）。我曾用此功能加快
+大型渐变的显示。
+
+|external| 库可以被定制为导出位图图像——借助外部程序。由于依赖外部
+程序，你可能需要手动调整这些命令。例如，我的电脑上安装了 ImageMagick
+套件，它附带 |convert| 工具。结合 |pdflatex|，我可以定义如下样式：
+%
+\begin{codeexample}[code only]
+\tikzset{
+    % Defines a custom style which generates BOTH, .pdf and .png export
+    % but prefers the .png on inclusion.
+    %
+    % This style is not pre-defined, you may need to copy-paste and
+    % adjust it.
+    png export/.style={
+        external/system call/.append=
+            {; convert -density 300 -transparent white "\image.pdf" "\image.png"},
+        %
+        /pgf/images/external info,
+        /pgf/images/include external/.code={%
+            \includegraphics
+                [width=\pgfexternalwidth,height=\pgfexternalheight]
+                {##1.png}%
+        },
+    }
+}
+\end{codeexample}
+%
+\noindent 上面的例子定义了一个名为 `|png export|' 的新样式；在文档
+某处用 |\tikzset{png export}| 设置它时，它会同时修改文件生成和文件包含
+的配置。文件生成通过把 ImageMagick 命令追加到 |system call|（按 Linux
+惯例用 `|;|' 分隔）来修改。原则上这已足以生成 |.png| 文件。|include external| 命令被覆盖为使用 |.png| 文件而非 |.pdf| 文件（上面的配置中
+|.pdf| 同样存在）。但由于 |.png| 文件的分辨率可能远高于期望的图像尺寸，
+必须显式添加 |width| 和 |height|。通常，|external| 库不提供尺寸信息
+（对 |.pdf| 或 |.eps| 这没有必要，因为这些格式自带边界框信息）。要启用
+尺寸信息，该样式使用 |external info| 键，后者进一步提供
+|\pgfexternalwidth| 和 |\pgfexternalheight| 命令。
+
+现在既可以在整个文档范围使用 |\tikzset{png export}|，也可以只用于某一
+张特定图像。配置一直有效，直到当前环境结束（或直到下一个闭合花括号
+`|}|'）。
+
+\begin{key}{/pgf/images/external info=\marg{boolean} (initially false)}
+    启用此键后，任何外部化图像的尺寸都会显式存入关联的 |.dpth| 文件。
+
+    当文件由 |\pgfincludeexternalgraphics| 包含（或由 |external| 库自动
+    包含）时，宽度可通过 \declareandlabel{\pgfexternalwidth} 获取，高度可
+    通过 \declareandlabel{\pgfexternalheight} 获取。
+\end{key}
+
+
+\subsection{兼容性问题}
+
+\subsubsection{外部图片中的引用}
+
+图片中可以包含引用，例如 |\tikz \node {Reference to \ref{a:label}};|。
+
+只有一个问题：如果主作业正在编译，其 |.aux| 文件尚未处于最终状态（更糟
+的是，可能根本不可读）。而图片外部化需要主 |.aux| 文件来查询引用。
+
+因此，对任何包含引用的图像，\emph{都需要手动}调用
+|pdflatex -jobname |\meta{image}| |\meta{mainfile}。
+
+这个问题只出现在 |mode=convert with system call|。此时，|external| 库
+会创建一个特殊的 |\jobname.auxlock| 文件，用来检查主 |.aux| 文件当前
+是否可用。
+
+
+\subsubsection{与其他库或宏包的兼容性}
+
+|external| 库有以下兼容性问题：
+%
+\begin{enumerate}
+    \item |external| 库为 |\usetikzlibrary{fadings}| 提供了专门支持：
+        |fadings| 库可能定义局部图片，这些图片会被外部化（尽管本不该
+        如此）。如果 |\tikzexternalize| 在 |\usetikzlibrary{fadings}|
+        \emph{之后}调用，或者所有淡出都在 |\tikzexternalize|\emph{之前}
+        定义，则有专门处理来抑制这个问题。
+    \item 有报告称，把 |\tikzexternalize|（或基础层外部化）与
+        |\usepackage{glossary}| 一起使用会出问题。如果
+        |\tikzexternalize| 在 |\usepackage{glossary}|\emph{之前}调用，
+        该问题消失。
+    \item 与 |\usepackage{pdfpages}| 和 |\usepackage{vmargin}| 的问题：
+        |external| 库在外部化期间会替换 \TeX 当前的输出（shipout）例程。
+        这可能与其他同样操纵输出例程的宏包（如上面提到的这些）产生
+        冲突。要修复这些问题，使用
+        %
+\begin{codeexample}[code only]
+
+\usetikzlibrary{external}
+
+\tikzifexternalizing{%
+    % don't include package XYZ here
+}{%
+    \usepackage{pdfpages}
+    \usepackage{vmargin}
+    ...
+}%
+\end{codeexample}
+        %
+        这样会为本文档使用所需宏包，但不为单独导出的图形使用它们。
+\end{enumerate}
+
+一般而言，可以用 |\tikzifexternalizing| 功能解决宏包冲突，用
+|\tikzexternaldisable| 和 |\tikzexternalenable| 功能解决单张图片的问题。
+
+
+\subsubsection{与边界框限制的兼容性}
+
+把边界框限制与 \eps 图形一起使用没有问题。但它们对 |pdflatex| 会造成
+问题，因此如果同时使用边界框限制和外部化，可能需要使用 |latex|/|dvips|
+组合。目前，边界框限制与 |pdflatex| 并存的唯一办法是组合使用
+|trim left|/|trim right|/|baseline|：这些键并不\emph{真正}截断边界框，
+只存储水平和竖直偏移（另见此语境下的 |trim lowlevel| 键）。
+
+
+\subsubsection{与基础层外部化的互操作性}
+
+本库与 |\beginpgfgraphicnamed|$\dotsc$|\endpgfgraphicnamed| 环境完全兼容。
+不过，需要使用 |export next=false| 键来避免冲突：
+%
+\begin{codeexample}[code only]
+\beginpgfgraphicnamed{picture4}
+\tikzset{external/export next=false}
+\begin{tikzpicture}
+   \draw (0,0) -- (4,4);
+\end{tikzpicture}
+\endpgfgraphicnamed
+\end{codeexample}
+%
+请记住，文件前缀不适用于基础层。
+}

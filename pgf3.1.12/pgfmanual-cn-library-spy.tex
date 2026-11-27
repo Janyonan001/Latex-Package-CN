@@ -1,0 +1,416 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{Spy 库：放大图片的局部}
+\label{section-library-spy}
+
+\begin{tikzlibrary}{spy}
+    本宏包定义了若干选项，用于创建这样的图片：图片的某个局部以放大的方式
+    在另一区域重复出现（仿佛你正透过一个放大镜观看，库名由此而来）。
+\end{tikzlibrary}
+
+
+\subsection{放大图片的局部}
+
+|spy| 库背后的想法是：让你能够轻松创建高密度图片，其中某些重要局部在别处
+重复出现，但被放大，仿佛你正透过放大镜观看：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}
+  [spy using outlines={circle, magnification=4, size=2cm, connect spies}]
+
+  \draw [help lines] (0,0) grid (3,2);
+
+  \draw [decoration=Koch curve type 1]
+    decorate { decorate{ decorate{ decorate{ (0,0) -- (2,0) }}}};
+
+  \spy [red] on (1.6,0.3)
+             in node [left] at (3.5,-1.25);
+
+  \spy [blue, size=1cm] on (1,1)
+              in node [right] at (0,-1.25);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}[spy using overlays={size=12mm}]
+  \draw [decoration=Koch snowflake]
+    decorate { decorate{ decorate{ decorate{ (0,0) -- (2,0) }}}};
+
+  \spy [green,magnification=3] on (0.6,0.1) in node at (-0.3,-1);
+  \spy [blue,magnification=5]  on (1,0.5)   in node at (1,-1);
+  \spy [red,magnification=10]  on (1.6,0.1) in node at (2.3,-1);
+\end{tikzpicture}
+\end{codeexample}
+
+注意，这种放大使用的是本手册所称的\emph{画布变换}：一切都会被放大，包括
+线宽和文字。
+
+要让“间谍观察”生效，图片显然必须被绘制多次：先以正常尺寸绘制一次，然后
+为每个“放大镜”再绘制一次。若干键和命令协同工作以实现这一点：
+%
+\begin{itemize}
+    \item 你需要让 \tikzname 知道某个图片（或仅某个作用域）要被放大。
+        做法是把特殊键 |spy scope| 加到 |{scope}| 或 |{tikzpicture}|
+        （它其实也只是一个作用域）上。某些特殊键（如 |spy using outlines|）
+        会隐式设置 |spy scope|。
+    \item 在此作用域内部，你就可以使用命令 |\spy|，它仅在此类作用域内
+        可用（因此你不用担心会误在作用域外使用此命令）。该命令有特殊
+        语法，并会（在某个时刻）创建两个节点：一个显示放大图片的节点
+        （称为\emph{spy-in 节点}，即放大镜内节点），另一个标出原图中被
+        放大的是哪个局部（称为\emph{spy-on 节点}，即被观察节点）。
+        spy-in 节点实际上是一个普通节点，因此它可以具有你喜欢的任何形状
+        或边框，你也可以把 \tikzname 的全部高级特性应用于它。与普通
+        节点相比，唯一的区别是：它里面不是某些“文字”，而是被裁剪到节点
+        尺寸的放大版图片。
+
+        |\spy| 命令不会立即创建这些节点。相反，这些节点的创建会推迟到
+        使用 |\spy| 命令的 |spy scope| 结束时。这是必要的：为了在包含
+        放大版的节点内部重复整个作用域，创建该节点时必须能拿到整张图片。
+\end{itemize}
+
+任何“放大事物”的库都必须解决一个基本问题：如何指定图片的哪个局部要被
+放大（spy-on 节点），以及这个放大局部在哪里显示（spy-in 节点）。有两种
+可能的方式：
+%
+\begin{enumerate}
+    \item 你指定 spy-on 节点的尺寸和位置。于是 spy-in 节点的尺寸由
+        spy-on 节点的尺寸和放大倍数决定——你仍可决定 spy-in 节点放在
+        哪里，但不能决定其尺寸。
+    \item 或者，你指定 spy-in 节点的尺寸和位置。于是与第一种情况类似，
+        spy-on 节点的尺寸被隐式确定，你只能决定 spy-on 节点放在哪里，
+        而不能决定其尺寸。
+\end{enumerate}
+
+|spy| 库采用第二种方式：你指定 spy-in 节点的尺寸和位置，spy-on 节点的
+尺寸随后自动计算。
+
+
+\subsection{Spy 作用域}
+
+\begin{key}{/tikz/spy scope=\meta{options} (default \normalfont empty)}
+    此选项可用于 |{scope}|，或任何内部创建此类作用域的环境（如
+    |{tikzpicture}|）。它具有以下效果：
+    %
+    \begin{itemize}
+        \item 它会重置若干图形状态参数，包括颜色、线型等。这是出于
+            技术上的必要。
+        \item 它告诉 \tikzname：该作用域的内容应在内部保存到一个特殊
+            盒子中。
+        \item 它定义命令 |\spy|，使其可在作用域内使用。
+        \item 在作用域结束时，创建属于作用域内各 |\spy| 命令的节点。
+        \item \meta{options} 被保存到一个内部样式中。每次使用 |\spy|
+            时都会使用这些 \meta{options}。
+        \item 定义了三个提供有用快捷方式的键：
+            %
+            \begin{key}{/tikz/size=\meta{dimension}}
+                在 |spy scope| 内部，这是 |minimum size| 的快捷方式。
+            \end{key}
+            %
+            \begin{key}{/tikz/height=\meta{dimension}}
+                在 |spy scope| 内部，这是 |minimum height| 的快捷方式。
+            \end{key}
+            %
+            \begin{key}{/tikz/width=\meta{dimension}}
+                在 |spy scope| 内部，这是 |minimum width| 的快捷方式。
+            \end{key}
+    \end{itemize}
+    %
+    |spy scope| 允许嵌套。在这种情况下，内层 |spy scope| 中的所有
+    |\spy| 命令只对该作用域内的内容生效，而位于内层 |spy scope| 之外、
+    外层 |spy scope| 之内的 |\spy| 命令则让你能够“观察观察者”。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}
+  [spy using outlines={rectangle, red, magnification=5,
+                       size=1.5cm, connect spies}]
+
+  \begin{scope}
+    [spy using outlines={circle, blue,
+                         magnification=3, size=1.5cm, connect spies}]
+    \draw [help lines] (0,0) grid (3,2);
+
+    \draw [decoration=Koch curve type 1]
+      decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+    \spy on (1.6,0.3) in node (zoom) [left] at (3.5,-1.25);
+  \end{scope}
+
+  \spy on (zoom.north west) in node [right] at (0,-1.25);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{spy 命令}
+
+\begin{command}{\spy \opt{\oarg{options}} |on| \meta{coordinate} \texttt{in node} \meta{node options}|;|}
+    此命令只能在 |spy scope| 内部使用。我们先从语法讲起：
+    %
+    \begin{itemize}
+        \item |\spy| 命令不是 |\path| 的特例。相反，它有自己的一个小
+            解析器。
+        \item 在可选的 \meta{options} 之后，必须写 |on|，后跟一个坐标。
+            该坐标将是待放大区域的中心。
+        \item 在 \meta{coordinate} 之后，必须写 |in node|，后跟若干
+            \meta{node options}。这些选项的语法与普通 |node| 路径命令
+            相同，例如 |[left]| 或 |(foo) [red] at (bar)|。\emph{但是}，
+            \meta{node options} 后面\emph{不}跟花括号；相反，
+            \meta{node options} 必须直接以分号结尾。
+    \end{itemize}
+    %
+    此命令的效果如下：\meta{options}、\meta{coordinate} 和
+    \meta{node options} 在内部保存，直到当前 |spy scope| 结束。这尤其
+    意味着，你可以引用 |spy scope| 内的任何节点，即使给出 |\spy| 命令
+    时该节点尚未定义。在当前 |spy scope| 结束时，创建两个节点，分别
+    称为\emph{spy-in 节点}和\emph{spy-on 节点}。
+    %
+    \begin{itemize}
+        \item \emph{spy-in 节点}是包含图片放大局部的节点（我们\emph{在}
+            其中看到所观察对象的节点）。该节点实际上是一个普通的
+            \tikzname 节点，因此你可以使用所有标准选项来设置其样式。
+            特别是，你可以指定形状、边框颜色、投影等等。此节点唯一特殊
+            之处在于：它的“文字”不是普通文字，而是放大后的图片。
+
+            准确地说，|spy scope| 的图片按下面讨论的 |lens| 或
+            |magnification| 选项指定的某个因子缩放，并平移到使
+            \meta{coordinate} 位于 spy-on 节点中心的位置。
+        \item \emph{spy-on 节点}是以 \meta{coordinate} 为中心的节点，
+            其尺寸恰好反映 spy-in 节点内部显示的区域（包含我们所观察
+            \emph{对象}的节点）。
+    \end{itemize}
+
+    下面详细说明创建这两个节点时发生的事情：
+    %
+    \begin{enumerate}
+        \item 启动一个作用域。两组选项用于该作用域：先是传给外层
+            |spy scope| 的选项，然后是 \meta{options}（因此后者会
+            覆盖 |spy scope| 的选项）。
+        \item 然后创建 spy-on 节点。不过我们先讨论 spy-in 节点。
+        \item spy-in 节点在 spy-on 节点之后创建（因此若二者重叠，
+            spy-in 节点会盖住 spy-on 节点）。创建此节点时，除了
+            \meta{options} 和 |{spy scope}| 选项产生的效果外，还会使用
+            \meta{node options}。此外，还使用以下样式：
+            %
+            \begin{stylekey}{/tikz/every spy in node}
+                此样式用于每个 spy-in 节点。
+            \end{stylekey}
+            %
+            节点的位置（|at| 选项）默认设为 \meta{coordinate}，使其
+            覆盖待放大区域。你可以自行提供 |at| 选项来改变这一点：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}
+  [spy using outlines={circle, magnification=3, size=1cm}]
+
+  \draw [decoration=Koch curve type 1]
+    decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+  \spy [red]  on (1.6,0.3) in node;
+  \spy [blue] on (1,1)     in node at (1,-1);
+\end{tikzpicture}
+\end{codeexample}
+            %
+            不能为该节点指定“文字”。相反，此节点内部显示的“文字”是
+            当前 |spy scope| 的图片，但按下面的键进行画布变换：
+            %
+            \begin{key}{/tikz/lens=\meta{options}}
+                \meta{options} 应包含像 |scale| 或 |rotate| 这样的变换
+                命令。这些变换在图片显示于 spy-on 节点内部时应用于图片。
+            \end{key}
+            %
+            由于最常见的变换无疑是简单缩放，为此提供了一个专用样式：
+            %
+            \begin{key}{/tikz/magnification=\meta{number}}
+                其效果等同于 |lens={scale=|\meta{number}|}|。
+            \end{key}
+            %
+            通常，节点尺寸的确定方式是让它“包住”节点文字。对 spy-on
+            节点来说这不是好办法，因为该节点的“文字”会包含“整张
+            图片”。因此，\tikzname 会表现得好像节点的“文字”尺寸为零。
+            这时你必须使用 |minimum size| 之类的键来让节点具有一定
+            尺寸。注意，在 spy 作用域内，键 |size| 是 |minimum size|
+            的缩写。
+
+            你可以用通常的方式为 spy-on 节点命名。此外，该节点（还）
+            总是被命名为 |tikzspyinnode|。在 spy 作用域之后，你可以像
+            使用任何其他节点一样使用此节点：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}
+  \begin{scope}
+    [spy using outlines={circle, magnification=3, size=2cm, connect spies}]
+
+    \draw [decoration=Koch curve type 1]
+      decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+    \spy [red] on (1.6,0.3) in node (a) [left] at (3.5,-1.25);
+
+    \spy [blue, size=1cm] on (1,1) in node (b) [right] at (0,-1.25);
+  \end{scope}
+  \draw [ultra thick, green!50!black] (b) -- (a.north west);
+\end{tikzpicture}
+\end{codeexample}
+            %
+        \item 两个节点都创建完成后，使用下面这个键的当前值来连接
+            它们：
+            %
+            \begin{key}{/tikz/spy connection path=\meta{code} (initially \normalfont empty)}
+                \meta{code} 在 spy-on 节点和 spy-in 节点刚创建完成后
+                执行。在此 \meta{code} 内部，两个节点可分别以
+                |tikzspyinnode| 和 |tikzspyonnode| 访问。例如，键
+                |connect spies| 把此命令设为
+                %
+\begin{codeexample}[code only]
+\draw[thin] (tikzspyonnode) -- (tikzspyinnode);
+\end{codeexample}
+            \end{key}
+    \end{enumerate}
+    %
+    回到 spy-in 节点的创建：此节点以 \meta{coordinate} 为中心（更
+    准确地说，其锚点设为 |center|，|at| 选项设为 \meta{coordinate}）。
+    它的尺寸和形状最初以与 spy-on 节点相同的方式确定（当然，除非你在
+    局部显式为 spy-on 节点等指定不同形状，而这其实不是好主意）。然后，
+    此外还应用 |lens| 选项所做变换的\emph{逆}变换，得到一个尺寸和形状
+    恰好对应于 spy-on 节点中所显示图片区域的节点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}
+  [spy using outlines={lens={scale=3,rotate=20}, size=2cm, connect spies}]
+
+  \draw [decoration=Koch curve type 1]
+    decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+  \spy [red] on (1.6,0.3) in node at (2.5,-1.25);
+\end{tikzpicture}
+\end{codeexample}
+
+    与 spy-in 节点一样，也可以用样式来设置 spy-on 节点的格式：
+    %
+    \begin{stylekey}{/tikz/every spy on node}
+        此样式用于每个 spy-on 节点。
+    \end{stylekey}
+    %
+    spy-on 节点被命名为 |tikzspyonnode|（但与往常一样，此节点只在
+    spy 作用域结束后可用）。如果你有多个 spy-on 节点并想访问全部，
+    需要在 |every spy on node| 样式内部使用 |name| 键。
+
+    spy-in 节点和 spy-on 节点的 |inner sep| 与 |outer sep| 都被设为
+    |0pt|。
+\end{command}
+
+
+\subsection{预定义的 spy 样式}
+
+有一些预定义样式可让 |spy| 库更易用。下面两个样式可替代 |spy scope|
+使用，它们把自己的 \meta{options} 直接传给 |spy scope|。此外，它们还
+以某种特殊方式设置用于 spy-in 节点和 spy-on 节点的图形样式。
+
+\begin{key}{/tikz/spy using outlines=\meta{options} (default \normalfont empty)}
+    此键创建一个 |spy scope|：其中 spy-in 节点用粗线绘制但不填充；
+    spy-on 节点用极细的线绘制但不填充。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}
+  [spy using outlines={circle, magnification=3, size=1cm, connect spies}]
+
+  \draw [decoration=Koch curve type 1]
+    decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+  \spy [red] on (1.6,0.3) in node at (3,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/spy using overlays=\meta{options} (default \normalfont empty)}
+    此键创建一个 |spy scope|：其中 spy-in 节点和 spy-on 节点都被填充，
+    但填充不透明度设为 20\%。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}
+  [spy using overlays={circle, magnification=3, size=1cm, connect spies}]
+
+  \draw [decoration=Koch curve type 1]
+    decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+  \spy [green] on (1.6,0.3) in node at (3,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+下面这个样式可用于连接 spy-in 节点和 spy-on 节点：
+
+\begin{key}{/tikz/connect spies}
+    用一条细线连接 spy-in 节点和 spy-on 节点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,spy}}]
+\begin{tikzpicture}
+  [spy using overlays={circle, magnification=3, size=1cm}]
+
+  \draw [decoration=Koch curve type 2]
+    decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+  \spy [green] on (1.6,0.1) in node at (3,1);
+  \spy [red,connect spies] on (0.5,0.4) in node at (1,1.5);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{示例}
+
+通常，spy-in 节点和 spy-on 节点应具有相同形状。不过，你也可能希望
+spy-on 节点使用 |circle| 形状，而 spy-in 节点使用 |magnifying glass|
+形状：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,shadows,shapes.symbols,spy}}]
+\tikzset{spy using mag glass/.style={
+    spy scope={
+      every spy on node/.style={
+        circle,
+        fill, fill opacity=0.2, text opacity=1},
+      every spy in node/.style={
+        magnifying glass, circular drop shadow,
+        fill=white, draw, ultra thick, cap=round},
+      #1
+    }}}
+\begin{tikzpicture}[spy using mag glass={magnification=3, size=1cm}]
+  \draw [decoration=Koch curve type 2]
+    decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+  \spy [green!50!black] on (1.6,0.1) in node at (2.5,-0.5);
+\end{tikzpicture}
+\end{codeexample}
+
+使用放大镜形状时，你还可以把它放到图片本身的“上面”：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals,shadows,shapes.symbols,spy}}]
+\begin{tikzpicture}
+  [spy scope={magnification=4, size=1cm},
+   every spy in node/.style={
+     magnifying glass, circular drop shadow,
+     fill=white, draw, ultra thick, cap=round}]
+
+  \draw [decoration=Koch curve type 2]
+    decorate{ decorate{ decorate{ (0,0) -- (2,0) }}};
+
+  \spy on (1.6,0.1) in node;
+\end{tikzpicture}
+\end{codeexample}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

@@ -1,0 +1,971 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{系统层命令}
+
+\makeatletter
+
+\subsection{系统命令流的开始与结束}
+
+\pgfname{}系统层的“用户”（如基础层或前端）通过调用一串以|\pgfsys@|开头的命令与系统层对接。从系统层的角度看，这些命令构成一条长流。在两次调用系统层之间，控制权回到用户。
+
+驱动文件通过插入|\special|命令来实现系统层命令，这些|\special|实现所需操作。例如，|\pgfsys@stroke|会被|pdftex|的驱动文件映射为|\special{pdf: S}|。
+
+对许多驱动而言，当这样一串 specials 开始时，有必要安装合适的变换，并可能执行一些例行事务。因此，每条流都以|\pgfsys@beginpicture|开始，以对应的结束命令结束。
+
+\begin{command}{\pgfsys@beginpicture}
+    在|{pgfpicture}|开头调用。此命令应“搭建好环境”。
+
+    大多数驱动都需要实现此命令。
+\end{command}
+
+\begin{command}{\pgfsys@endpicture}
+  在|{pgfpicture}|末尾调用。
+
+  大多数驱动都需要实现此命令。
+\end{command}
+
+\begin{command}{\pgfsys@typesetpicturebox\marg{box}}
+    在|{pgfpicture}|被排版\emph{之后}调用。图形已被放入框\meta{box}。此命令应将该框插入普通正文。框\meta{box}仍是一个“原始”框，其中只包含构成图形描述的|\special|。此命令的任务是根据基线偏移和框的尺寸调整\meta{box}的大小并平移它。
+
+    此命令有默认实现，驱动文件不必实现它。
+\end{command}
+
+\begin{command}{\pgfsys@beginpurepicture}
+    这是|\pgfsys@beginpicture|图形命令的另一个版本，可用于保证不包含任何转义框（见下文）的图形。在这种情况下，驱动可以提供一个更紧凑的命令版本。
+
+    此命令有默认实现，驱动文件不必实现它。
+\end{command}
+
+\begin{command}{\pgfsys@endpurepicture}
+    在“纯”|{pgfpicture}|末尾调用。
+
+    此命令有默认实现，驱动文件不必实现它。
+\end{command}
+
+在一条流内部，有时需要“转义”回普通排版模式；例如插入一些普通文字，同时保留所有当前变换与裁剪仍然生效。这种转义使用以下命令：
+
+\begin{command}{\pgfsys@hbox\marg{box number}}
+    用于在|{pgfpicture}|内部插入一个（水平）\TeX{}框。
+
+    大多数驱动都需要（重新）实现此命令。
+\end{command}
+
+\begin{command}{\pgfsys@hboxsynced\marg{box number}}
+    用于在|{pgfpicture}|内部插入一个（水平）\TeX{}框，但会将当前坐标变换矩阵与画布变换矩阵同步。
+
+    此命令的效果应等同于先使用|\pgflowlevelsynccm|再使用|\pgfsys@hbox|。不过，此命令的默认实现会对变换矩阵的平移部分使用“\TeX{}-平移”。这至少能保证超链接在平移下“存活”。另一方面，驱动也可以选择回退到更简单的实现。例如\textsc{svg}实现就是这样做的，因为在那里\TeX-平移没有意义。
+\end{command}
+
+\begin{command}{\pgfsys@pictureboxsynced\marg{box number}}
+    基本上，此命令应等同于先做一次（受作用域限制的）低层同步，再把框\meta{box number}直接插入输出流。不过，默认实现使用|\pgfsys@hboxsynced|配合|\pgfsys@beginpicture|，以尽可能保证超链接在\textsc{pdf}中存活。对“图中套图”作用域敏感的驱动应将此实现替换为
+    %
+\begin{codeexample}[code only]
+\pgfsys@beginscope\pgflowlevelsynccm\box#1\pgfsys@endscope
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{系统命令的作用域}
+
+作用域命令用于使图形状态的更改保持局部。
+
+\begin{command}{\pgfsys@beginscope}
+    将当前图形状态保存到图形状态栈上。对|\pgfsys@stroke|和|\pgfsys@fill|所述图形状态参数的所有更改都只作用于当前图形状态，使用|\pgfsys@endscope|后旧值将被恢复。
+
+    \emph{警告：}\pdf{}与PostScript在“当前路径是否属于图形状态”这一问题上存在差异。因此，除非当前路径为空，否则绝不应使用此命令。例如，在此命令之前先用|\pgfsys@discardpath|可能是个好主意。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@endscope}
+  恢复最近保存的图形状态。
+
+  此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+
+\subsection{路径构造系统命令}
+
+\begin{command}{\pgfsys@moveto\marg{x}\marg{y}}
+    此命令用于在特定点$(x,y)$处开始一条路径，或将当前路径的当前点移动到$(x,y)$，而在描边时不绘制任何东西（当前路径被“中断”）。
+
+    \meta{x}和\meta{y}都以\TeX{}长度给出。由驱动负责将它们变换到后端坐标系。通常这意味着把\TeX{}长度换算为$\frac{1}{72}\mathrm{in}$的无量纲倍数。函数|\pgf@sys@bp|可辅助完成这一换算。
+
+    \example 从$(10\mathrm{pt},10\mathrm{pt})$向图形原点画一条线。
+    %
+\begin{codeexample}[code only]
+\pgfsys@moveto{10pt}{10pt}
+\pgfsys@lineto{0pt}{0pt}
+\pgfsys@stroke
+\end{codeexample}
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@lineto\marg{x}\marg{y}}
+    用一条直线将当前路径延续到$(x,y)$。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@curveto\marg{$x_1$}\marg{$y_1$}\marg{$x_2$}\marg{$y_2$}\marg{$x_3$}\marg{$y_3$}}
+    用一条贝塞尔曲线将当前路径延续到$(x_3,y_3)$，该曲线的两个控制点为$(x_1,y_1)$和$(x_2,y_2)$。
+
+    \example 绘制四分之一圆的良好近似：
+    %
+\begin{codeexample}[code only]
+\pgfsys@moveto{10pt}{0pt}
+\pgfsys@curveto{10pt}{5.55pt}{5.55pt}{10pt}{0pt}{10pt}
+\pgfsys@stroke
+\end{codeexample}
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@rect\marg{x}\marg{y}\marg{width}\marg{height}}
+    向当前路径追加一个矩形，其左下角位于$(x,y)$，宽和高（单位为大磅/bp）由\meta{width}和\meta{height}给出。
+
+    此命令可以“映射回”|\pgfsys@moveto|和|\pgfsys@lineto|命令，但之所以收录它，是因为\pdf{}对此命令有一个专门的快速版本。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@closepath}
+    闭合当前路径。这会把路径的当前点与上一次|\pgfsys@moveto|操作指定的点连接起来。通常，这比用|\pgfsys@lineto|连到上一次|\pgfsys@moveto|指定的点更好，因为|\pgfsys@closepath|会把从该点出发的线段和进入该点的线段平滑地连接起来。
+
+    \example 考虑
+    %
+\begin{codeexample}[code only]
+\pgfsys@moveto{0pt}{0pt}
+\pgfsys@lineto{10bp}{10bp}
+\pgfsys@lineto{0bp}{10bp}
+\pgfsys@closepath
+\pgfsys@stroke
+\end{codeexample}
+    %
+    以及
+    %
+\begin{codeexample}[code only]
+\pgfsys@moveto{0bp}{0bp}
+\pgfsys@lineto{10bp}{10bp}
+\pgfsys@lineto{0bp}{10bp}
+\pgfsys@lineto{0bp}{0bp}
+\pgfsys@stroke
+\end{codeexample}
+
+    上面两者的区别在于：第二个三角形在原点处的角会出错；它只是两条方向不同的线叠加在一起，而不是一个尖锐的角。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+
+\subsection{画布变换系统命令}
+
+\begin{command}{\pgfsys@transformcm\marg{a}\marg{b}\marg{c}\marg{d}\marg{e}\marg{f}}
+    将画布变换矩阵与由\meta{a}至\meta{f}各值给出的矩阵相乘（连接），细节见\pdf{}或PostScript手册。\meta{a}至\meta{d}为无量纲因子，\meta{e}和\meta{f}为\TeX{}长度。
+
+    \example |\pgfsys@transformcm{1}{0}{0}{1}{1cm}{1cm}|。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@transformshift\marg{x displacement}\marg{y displacement}}
+    此命令将把画布原点移动到$(x,y)$。
+
+    此命令有默认实现，驱动文件不必实现它。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@transformxyscale\marg{x scale}\marg{y scale}}
+    此命令将在$x$方向以\meta{x scale}、在$y$方向以\meta{y scale}缩放画布（以及所有被绘制的内容）。注意，这会作用于一切内容，包括直线。因此缩放后的线宽度会不同；若两个方向缩放比例不同，线沿$x$轴方向和沿$y$轴方向时宽度甚至可能不一样。通常你不希望这样。
+
+    此命令有默认实现，驱动文件不必实现它。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@viewboxmeet\marg{$x_1$}\marg{$y_1$}\marg{$x_2$}\marg{$y_2$}%
+    \marg{$x'_1$}\marg{$y'_1$}\marg{$x'_2$}\marg{$y'_2$}%
+}
+    开启一个“视框（view box）”作用域，稍后必须用|\pgfsys@endviewbox|结束它（作用域须匹配）。
+
+    此命令的效果如下：考虑矩形$R$（左下角$(x_1,y_1)$、右上角$(x_2,y_2)$）和$R'$（角点$(x'_1,y'_1)$和$(x'_2,y'_2)$）。该命令将安装一个画布平移和等比缩放，使$R'$随后与$R$有相同的中心，并且$R'$在保持完整落入$R$内的前提下达到最大尺寸。（可以理解为透过$R$“观看”$R'$，保持宽高比不变。）
+
+    此命令有默认实现。它的主要用途是支持视框的动画；对于静态绘图，最好直接计算所需变换。
+\end{command}
+
+\begin{command}{\pgfsys@viewboxslice\marg{$x_1$}\marg{$y_1$}\marg{$x_2$}\marg{$y_2$}%
+    \marg{$x'_1$}\marg{$y'_1$}\marg{$x'_2$}\marg{$y'_2$}%
+}
+    工作方式与上一命令相同，但此时$R'$达到能完整包住$R$的最小尺寸。
+\end{command}
+
+\begin{command}{\pgfsys@endviewbox}
+    结束此前用|\pgfsys@viewboxmeet|或|...slice|变体开启的视框。
+\end{command}
+
+
+\subsection{描边、填充与裁剪系统命令}
+
+\begin{command}{\pgfsys@stroke}
+    描边当前路径（如同用笔绘制）。有若干图形状态参数会影响它，这些参数可用后文介绍的相应系统命令设置。
+    %
+    \begin{description}
+        \item[线宽] 线的“粗细”。宽度为0是设备可渲染的最细宽度。在高分辨率打印机上这可能变得不可见，应避免使用。一个好的选择是0.4pt，即默认值。
+        \item[描边颜色] 此专用颜色用于描边。若未设置，则使用当前颜色。
+        \item[线帽（Cap）] 线帽描述线的端点如何绘制。圆帽在端点加一个小半圆。方头（butt）帽恰好在线的端点（或起点）处结束，不添加任何东西。矩形帽与方头帽类似地结束线，但线会沿厚度方向超出端点。（另见\pdf{}手册。）若路径已闭合，则不绘制线帽。
+        \item[连接（Join）] 描述路径中的弯折（连接点）如何渲染。圆角连接用小圆弧绘制弯折。斜角（bevel）连接只画出两条线，然后最小程度地填充连接点使其成为凸形。尖角（miter）连接把两条线延伸成一个尖锐角，但只在某个尖角限度（miter limit）内如此。（再次参见\pdf{}手册。）
+        \item[虚线] 线可按虚线模式画成虚线。
+        \item[裁剪区域] 若建立了裁剪区域，则只有路径位于裁剪区域内的部分会被绘制。
+    \end{description}
+
+    除描边外，路径在描边后还可用于裁剪：若在此命令之前使用了|\pgfsys@clipnext|，就会发生这种情况，详见该处。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@closestroke}
+    此命令的效果应等同于先闭合路径再描边。
+
+    此命令有默认实现，驱动文件不必实现它。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+
+\begin{command}{\pgfsys@fill}
+    此命令填充当前路径包围的区域。若路径尚未闭合，会在填充前先闭合。路径本身不被描边。对于自相交路径或由多段组成的路径，使用非零环绕数规则判断某点在路径内部还是外部；但若|\ifpgfsys@eorule|成立，则应使用奇偶规则。（细节见\pdf{}或PostScript手册。）
+
+    以下图形状态参数影响填充：
+    %
+    \begin{description}
+        \item[内部规则] 若设置|\ifpgfsys@eorule|，使用奇偶规则，否则使用非零环绕数规则。
+        \item[填充颜色] 若未专门设置填充颜色，则使用当前颜色。
+        \item[裁剪区域] 若建立了裁剪区域，则只有填充区域位于裁剪区域内的部分会被绘制。
+    \end{description}
+
+    除填充路径外，若在此命令之前使用了|\pgfsys@clipnext|，路径还将用于裁剪。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@fillstroke}
+    先填充路径，再描边路径。若填充色与描边色相同（或未指定而使用当前颜色），效果与|\pgfsys@fill|几乎相同。但由于描边路径有线条粗细，填充并描边的区域会略大一些。
+
+    除描边和填充路径外，若在此命令之前使用了|\pgfsys@clipnext|，路径还将用于裁剪。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@discardpath}
+    通常，此命令应“丢弃”当前路径。但在调用|\pgfsys@clipnext|之后，当前路径随后应被用于裁剪。详见|\pgfsys@clipnext|。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@clipnext}
+    此命令应在路径构造完成之后、描边和/或填充或丢弃之前发出。使用此命令时，下一条描边/填充/丢弃命令会先正常执行。随后，刚使用过的路径将用于后续裁剪。若已存在裁剪区域，该区域会与新裁剪路径取交（裁剪范围不会变大）。根据|\ifpgfsys@eorule|是否成立，使用非零环绕数规则或奇偶规则判断某点在裁剪区域内部还是外部。
+\end{command}
+
+
+\subsection{图形状态选项系统命令}
+
+\begin{command}{\pgfsys@setlinewidth\marg{width}}
+    将描边线宽设为\meta{width}，它必须是\TeX{}长度。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@buttcap}
+    将线帽设为方头帽。见|\pgfsys@stroke|。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@roundcap}
+    将线帽设为圆帽。见|\pgfsys@stroke|。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@rectcap}
+    将线帽设为矩形帽。见|\pgfsys@stroke|。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@miterjoin}
+    将连接设为尖角连接。见|\pgfsys@stroke|。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@setmiterlimit\marg{factor}}
+    将线的尖角限度设为\meta{factor}。尖角限度是什么，细节见\pdf{}或PostScript。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@roundjoin}
+    将连接设为圆角连接。见|\pgfsys@stroke|。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@beveljoin}
+    将连接设为斜角连接。见|\pgfsys@stroke|。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@setdash\marg{pattern}\marg{phase}}
+    设置虚线模式。\meta{pattern}应为一个由逗号分隔的\TeX{}长度列表。\meta{phase}应为单个长度。
+
+    \example |\pgfsys@setdash{3pt,3pt}{0pt}|
+
+    \meta{pattern}中的值列表用于确定虚线“实”段和“空”段的长度。例如，若\meta{pattern}为|3bp,4bp|，则虚线模式为“先3bp实、再4bp空，再3bp实、再4bp空，如此循环”。模式|.5pt,4pt,3pt,1.5pt|表示“.5pt实、4pt空、3pt实、1.5pt空、.5pt实，\dots”。若条目数为奇数，最后一条会被使用两次，所以|3pt|表示“3pt实、3pt空、3pt实、3pt空、\dots”。空列表表示“始终为实”。
+
+    第二个参数确定模式的“相位”。例如，对模式|3bp,4bp|、相位|1bp|，模式将这样开始：“2bp实、4bp空、3bp实、4bp空、3bp实、4bp空、\dots”。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+{\let\ifpgfsys@eorule=\relax
+\begin{command}{\ifpgfsys@eorule}
+    决定填充和裁剪是否使用奇偶规则。
+\end{command}
+}
+
+
+\subsection{颜色系统命令}
+
+\pgfname{}系统层提供若干用于设置颜色的系统命令。这些命令与|color|和|xcolor|宏包的命令共存，后者功能类似。不过，|color|宏包不支持为描边和填充设置两种不同颜色，而这正是\pgfname{}支持的有用特性。因此\pgfname{}系统层提供分别设置这些颜色的命令。此外，\hologo{plainTeX}也能从\pgfname{}可设置颜色这一点中受益。
+
+对\pdf{}而言，实现这些颜色命令很容易，因为\pdf{}直接支持不同的描边色和填充色。对PostScript则需要更复杂的办法：颜色需存入特殊的PostScript变量，每当执行描边或填充操作时再设置这些变量。
+
+\begin{command}{\pgfsys@color@rgb\marg{red}\marg{green}\marg{blue}}
+    将用于描边和填充操作的颜色设为给定的红/绿/蓝三元组（0到1之间的数值）。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@rgb@stroke\marg{red}\marg{green}\marg{blue}}
+    将用于描边操作的颜色设为给定的红/绿/蓝三元组（0到1之间的数值）。
+
+    \example 将描边文字设为深红色：|\pgfsys@color@rgb@stroke{0.5}{0}{0}|
+
+    专用描边色只有在上一次|\color|或|\pgfsys@color@...|命令之后设置过描边色时才被使用。因此，每条|\color|命令都会通过调用|\pgfsys@color@reset|同时重置描边色和填充色。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@rgb@fill\marg{red}\marg{green}\marg{blue}}
+    将用于填充操作的颜色设为给定的红/绿/蓝三元组（0到1之间的数值）。该颜色可与描边色不同。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@cmyk\marg{cyan}\marg{magenta}\marg{yellow}\marg{black}}
+    将用于描边和填充操作的颜色设为给定的cmyk三元组（0到1之间的数值）。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@cmyk@stroke\marg{cyan}\marg{magenta}\marg{yellow}\marg{black}}
+    将用于描边操作的颜色设为给定的cmyk三元组（0到1之间的数值）。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@cmyk@fill\marg{cyan}\marg{magenta}\marg{yellow}\marg{black}}
+    将用于填充操作的颜色设为给定的cmyk三元组（0到1之间的数值）。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@cmy\marg{cyan}\marg{magenta}\marg{yellow}}
+    将用于描边和填充操作的颜色设为给定的cmy三元组（0到1之间的数值）。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@cmy@stroke\marg{cyan}\marg{magenta}\marg{yellow}}
+    将用于描边操作的颜色设为给定的cmy三元组（0到1之间的数值）。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@cmy@fill\marg{cyan}\marg{magenta}\marg{yellow}}
+    将用于填充操作的颜色设为给定的cmy三元组（0到1之间的数值）。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@gray\marg{black}}
+    将用于描边和填充操作的颜色设为给定的黑度值，其中0表示黑、1表示白。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@gray@stroke\marg{black}}
+    将用于描边操作的颜色设为给定的黑度值，其中0表示黑、1表示白。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@gray@fill\marg{black}}
+    将用于填充操作的颜色设为给定的黑度值，其中0表示黑、1表示白。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@color@reset}
+    使用|\color|命令时会调用此命令。它应清除描边色和填充色的任何内部设置。此次调用之后，直到下次使用|\pgfsys@color@rgb@fill|一类命令之前，都应使用|\color|命令安装的当前颜色。
+
+    若\TeX-if|\pgfsys@color@reset@inorder|被设为真，此命令可以“假定”任何设置填充色或描边色的颜色命令调用都发生在调用本命令“之前”，并据此尝试优化输出。
+
+    一个错误的“乱序”调用例子：在一个用|\setbox|构造的框开头使用|\pgfsys@color@reset|。那么构造该框时可能没有生效的专用填充色或描边色；但稍后该框被插入某处时，专用填充色可能已经设置。在这种情况下，不能保证此命令正确重置颜色。
+\end{command}
+
+\begin{command}{\pgfsys@color@reset@inordertrue}
+    设置为优化后的“按序”颜色重置版本。这是默认值。
+\end{command}
+
+\begin{command}{\pgfsys@color@reset@inorderfalse}
+    关闭优化的颜色重置。
+\end{command}
+
+\begin{command}{\pgfsys@color@unstacked\marg{\LaTeX\ color}}
+    这个略费解的命令用于欺骗颜色栈。调用时，它应把当前颜色设为\meta{\LaTeX\ color}，而不引起颜色栈的任何变化。
+
+    \example |\pgfsys@color@unstacked{red}|
+\end{command}
+
+
+\subsection{图案系统命令}
+
+\begin{command}{\pgfsys@declarepattern
+    \marg{name}\marg{$x_1$}\marg{$y_1$}\marg{$x_2$}\marg{$y_2$}%
+    \marg{$x$ step}\marg{$y$ step}%
+    \marg{$a$}\marg{$b$}\marg{$c$}\marg{$d$}\allowbreak\marg{$e$}\marg{$f$}%
+    \marg{code}\marg{flag}%
+}
+    此命令声明一个新的彩色或无色图案，取决于\meta{flag}是|0|（表示无色）还是|1|（表示彩色）。无色图案本身没有颜色，颜色在设置时提供；彩色图案则自带颜色。
+
+    \meta{name}是名称，供日后显示该图案时使用。点对$(x_1,y_1)$和$(x_2,y_2)$必须描述图案\meta{code}的边界框。
+
+    图案的平铺步距由\meta{$x$ step}和\meta{$y$ step}给出。
+
+    参数\meta{$a$}至\meta{$f$}是施加于图案的变换矩阵的元素，更多信息见|\pgfsys@patternmatrix|。
+
+    \example
+    %
+\begin{codeexample}[code only]
+\pgfsys@declarepattern
+    {hori}{-.5pt}{0pt}{.5pt}{3pt}{3pt}{3pt}%
+    {1.0}{0.0}{0.0}{1.0}{0.0pt}{0.0pt}%
+    {\pgfsys@moveto{0pt}{0pt}\pgfsys@lineto{0pt}{3pt}\pgfsys@stroke}
+    {0}
+\end{codeexample}
+    %
+\end{command}
+
+
+\begin{command}{\pgfsys@patternmatrix}
+    为方便起见，\pgfname{}把施加于所有用|\pgfdeclarepatternformonly|和|\pgfdeclarepatterninherentlycolored|定义的图案的变换矩阵定义在一个宏中。这可作为对现有图案进行临时变换的扩展点。默认定义为单位矩阵：
+    %
+\begin{codeexample}[code only]
+\def\pgfsys@patternmatrix{{1.0}{0.0}{0.0}{1.0}{0.0pt}{0.0pt}}
+\end{codeexample}
+    %
+    所附数组
+    |{|\meta{$a$}|}{|\meta{$b$}|}{|\meta{$c$}|}{|\meta{$d$}|}{|\meta{$e$}|}{|\meta{$f$}|}|
+    的元素是变换矩阵的元素，其对应关系见下面的变换规定：
+    \begin{equation*}
+        \begin{pmatrix}
+            x' \\
+            y' \\
+            1 \\
+        \end{pmatrix}
+        =
+        \begin{pmatrix}
+            a & c & e \\
+            b & d & f \\
+            0 & 0 & 1 \\
+        \end{pmatrix}
+        \begin{pmatrix}
+            x \\
+            y \\
+            1 \\
+        \end{pmatrix} .
+    \end{equation*}
+    完成矩阵乘法后得到如下方程组
+    \begin{align*}
+        x' &= a x + c y + e , \\
+        y' &= b x + d y + f .
+    \end{align*}
+    显然，参数\marg{$a$}至\marg{$d$}必须无量纲，因为它们是缩放因子；而参数\marg{$e$}和\marg{$f$}是偏移量，因此必须带单位。
+\end{command}
+
+\begin{command}{\pgfsys@setpatternuncolored\marg{name}\marg{red}\marg{green}\marg{blue}}
+    将填充色设为名为\meta{name}的图案。该图案此前必须已用\meta{flag}为|0|声明。图案颜色以通常方式由\meta{red}、\meta{green}、\meta{blue}参数给出。
+
+    填充色“图案”将持续生效，直到下一条修改填充色的颜色命令。
+\end{command}
+
+\begin{command}{\pgfsys@setpatterncolored\marg{name}}
+    将填充色设为名为\meta{name}的图案。该图案必须已用|1|标志声明。
+\end{command}
+
+
+\subsection{图像系统命令}
+
+系统层提供若干用于包含图像的命令。
+
+\begin{command}{\pgfsys@imagesuffixlist}
+    此宏应展开为一个由冒号分隔的后缀列表，搜索图像时将依次尝试这些后缀。
+
+    \example |\def\pgfsys@imagesuffixlist{eps:epsi:ps}|
+\end{command}
+
+\begin{command}{\pgfsys@defineimage}
+    在需要定义一幅图像时调用。
+
+    此命令不带任何参数。相反，调用此命令时会预先设置好某些宏的相应取值，包括：
+    %
+    \begin{itemize}
+        \item\declare{|\pgf@filename|} 待定义图像的文件名。
+        \item\declare{|\pgf@imagewidth|} 将被设为图像所需的（缩放后）宽度。
+        \item\declare{|\pgf@imageheight|} 将被设为图像所需的（缩放后）高度。
+
+            若此宏与高度宏都为空，图像应使用其“自然”尺寸。
+
+            若只指定其中一个，则缩放图像以保持宽高比不变，另一个取值留空。
+
+            若两者都设置，则图像在两个方向上独立缩放，可能改变宽高比。
+    \end{itemize}
+
+    以下宏大概主要对能处理\pdf{}的驱动有意义：
+    %
+    \begin{itemize}
+        \item \declare{|\pgf@imagepage|} 要从多页“图像”中提取的所需页码。
+        \item\declare{|\pgf@imagemask|} 若设置，将设为|/SMask x 0 R|，其中|x|是要应用于图像的柔化蒙版（soft mask）的\pdf{}对象编号。
+        \item\declare{|\pgf@imageinterpolate|} 若设置，将设为|/Interpolate true|或|/Interpolate false|，表示是否应在\pdf{}中对图像做插值。
+    \end{itemize}
+
+    此命令现在应设置好宏|\pgf@image|，使调用该宏时完成图像排版。因此|\pgf@image|是此命令的“返回值”。
+
+    此命令有默认实现，驱动文件不必实现它。
+\end{command}
+
+
+\subsection{渐变系统命令}
+
+\begin{command}{\pgfsys@horishading\marg{name}\marg{height}\marg{specification}}
+    声明一个水平渐变供日后使用。此命令的效果应是定义一个名为|\@pgfshading|\meta{name}|!|的宏（更准确地说是|\csname @pdfshading|\meta{name}|!\endcsname|）。调用此新宏时，应在当前位置插入一个渐变。
+
+    \meta{name}是渐变名称，也用于输出宏名。\meta{height}是渐变高度，必须以\TeX{}长度给出，如|2cm|或|10pt|。\meta{specification}是第~\ref{section-shadings}节所述的渐变颜色规定。渐变规定隐式地固定了渐变宽度。
+
+    调用|\@pgfshading|\meta{name}|!|时，它应插入一个高度为\meta{height}、宽度由渐变声明隐式给出的框。
+\end{command}
+
+\begin{command}{\pgfsys@vertshading\marg{name}\marg{width}\marg{specification}}
+    与水平版本类似，只是用于竖直渐变。这一次，渐变高度由\meta{specification}隐式给出，宽度由\meta{width}给出。
+\end{command}
+
+\begin{command}{\pgfsys@radialshading\marg{name}\marg{starting point}\marg{specification}}
+    声明一个径向渐变。与前述宏一样，此命令应设置好宏|\@pgfshading|\meta{name}|!|，调用时插入一个尺寸由\meta{specification}隐式给出的径向渐变。
+
+    参数\meta{starting point}是一个\pgfname{}点，指定渐变的内部起点。
+\end{command}
+
+\begin{command}{\pgfsys@functionalshading\marg{name}\marg{lower left corner}\meta{upper right corner}\marg{type 4 function}}
+    使用一个类PostScript函数声明渐变，该函数为每个点提供颜色。与前述宏一样，此命令应设置好宏|\@pgfshading|\meta{name}|!|，使其产生一个包含所需渐变的框。
+
+    参数\meta{name}是渐变名称。参数\meta{type 4 function}是一个类PostScript函数（PDF规范的类型4函数），如PDF规范1.7版第3.9.4节所述。参数\meta{lower left corner}和\meta{upper right corner}是\pgfname{}点，分别指定渐变的左下角和右上角。
+
+    求值\meta{type 4 function}时，当前点坐标将以bp单位位于（虚拟的）PostScript栈上。函数求值后，栈应由三个数字（不是整数！——Apple的PDF渲染器在这方面有缺陷，必要时在末尾加cvrs）组成，表示颜色的红、绿、蓝分量。
+
+    一个有缺陷的函数会在渲染期间导致\emph{完全不可预测的混乱}。
+\end{command}
+
+
+\subsection{透明度系统命令}
+
+\begin{command}{\pgfsys@opacity\marg{value}}
+    设置所有操作的不透明度，把描边和填充视为一个透明度组。有些驱动支持此操作，另一些不支持而分别设置填充和描边。两者的区别只有在同时描边并填充一条路径时才能看出：当绘制和填充不透明度分别设置时，同时填充并绘制一条路径的效果等同于先填充路径再绘制它。反之，若用此命令设置不透明度，其效果应更接近于：先在离屏区域以无任何不透明度填充再绘制路径，然后以\meta{value}的均匀不透明度把结果复制到目标区域。
+
+    由于\textsc{pdf}不支持这种形式的不透明度，此命令只存在于系统层，基础层不支持。
+\end{command}
+
+\begin{command}{\pgfsys@stroke@opacity\marg{value}}
+    设置描边操作的不透明度。
+\end{command}
+
+\begin{command}{\pgfsys@fill@opacity\marg{value}}
+    设置填充操作的不透明度。
+\end{command}
+
+\begin{command}{\pgfsys@blend@mode\marg{value}}
+    设置混合模式，见\textsc{pdf}规范1.7版第7.2.4节。
+\end{command}
+
+\begin{command}{\pgfsys@transparencygroupfrombox\marg{box}}
+    取一个\TeX{}框并将其转换为透明度组。这意味着任何透明度设置都作用于整个框。例如，若一个框包含两个重叠的黑色圆，你正常以50\%透明度绘制该框（即两个圆），则重叠处会比其余部分更深。相比之下，若两个圆属于一个透明度组，重叠处将与其余部分颜色相同。
+\end{command}
+
+一个透明度组可以是\emph{隔离（isolated）}组和/或\emph{挖空（knockout）}组（见\textsc{pdf}规范1.7版第7.3.4和7.3.5节）。属于哪种情况由以下两个条件标志的当前设置决定，必须在调用上述命令之前设置好：
+
+{\let\ifpgfsys@transparency@group@isolated=\relax
+\begin{command}{\ifpgfsys@transparency@group@isolated}
+    决定透明度组是否应被隔离。
+\end{command}
+}
+
+{\let\ifpgfsys@transparency@group@knockout=\relax
+\begin{command}{\ifpgfsys@transparency@group@knockout}
+    决定透明度组是否为挖空组。
+\end{command}
+}
+
+\begin{command}{\pgfsys@fadingfrombox\marg{name}\marg{box}}
+    声明淡入淡出（fading）\meta{name}。\meta{box}是一个\TeX{}框。其内容的亮度决定所得淡入淡出的不透明度。这意味着框内某个像素越亮，该位置的淡入淡出就越不透明。
+\end{command}
+
+\begin{command}{\pgfsys@usefading\meta{name}\marg{a}\marg{b}\marg{c}\marg{d}\marg{e}\marg{f}}
+    在当前图形状态中安装此前声明的淡入淡出\meta{name}。此后所有绘制都将被该淡入淡出遮罩。淡入淡出应以原点为中心并保持原始尺寸，只是参数\meta{a}至\meta{f}指定一个在安装前额外施加于淡入淡出的变换矩阵。不过该变换不应作用于后续图形。
+\end{command}
+
+\pagebreak[2]
+\begin{command}{\pgfsys@clipfading}
+    此命令有默认实现，除|pgfsys-dvips.def|外驱动文件不必实现它。该宏在基础层的
+    \begin{quote}
+      |\pgfsetfadingforcurrentpath|和|\pgfsetfadingforcurrentpathstroked|
+    \end{quote}
+    中被调用，它在把渐变安装为淡入淡出的不透明度遮罩之前，先用当前路径裁剪该渐变。默认实现实际上是空操作，但在|dvips|中它按上述方式用于裁剪淡入淡出。
+\end{command}
+
+\begin{command}{\pgfsys@definemask}
+    此命令基于一幅图像声明一个淡入淡出（在此语境下称为柔化蒙版/soft mask），供图像使用。它的工作方式类似|\pgfsys@defineimage|：调用命令时设置某些宏。结果应是把宏|\pgf@mask|设为一个pdf对象编号，随后可作为透明度蒙版使用。调用此命令时会设置以下宏：
+    %
+    \begin{itemize}
+        \item \declare{|\pgf@filename|}
+            待定义蒙版的文件名。
+        \item \declare{|\pgf@maskmatte|}
+            蒙版的所谓matte（细节见\pdf{}文档）。matte是一个由1、3或4个0到1之间数字组成的颜色规定。数字个数取决于图像（不是蒙版！）的颜色通道数。将假定图像已用此颜色预混合。
+    \end{itemize}
+\end{command}
+
+
+\subsection{动画命令}
+
+动画系统层命令（|\pgfsys@anim...|）在单独的第~\ref{section-pgfsys-anim}节中介绍。
+
+
+\subsection{对象识别系统命令}
+\label{section-sys-id}
+
+系统层提供为图形中不同对象添加识别标签（id）的命令。这些标签可用于超链接，例如在配合动画时就需要它。
+
+可以被分配id的“对象”有：
+%
+\begin{enumerate}
+    \item 图形作用域（即调用|\pgfsys@begin@idscope|时），
+    \item 视框（即调用|\pgfsys@viewboxmeet|或|\pgfsys@viewboxslice|时），
+    \item 路径（即调用|\pgfsys@fill|、|\pgfsys@stroke|等时），
+    \item 文本框（即调用|\pgfsys@hbox|或|\pgfsys@hboxsynced|时），以及
+    \item 动画（即调用|\pgfsys@animate|时）。
+\end{enumerate}
+
+创建和使用id分两步。首先用|\pgfsys@new@id|创建id，它把一个全新id存入某个宏。此后你可以传递、克隆这个id。然后在某个时刻，你希望上述某个对象真正获得这个id。为此，在对象\emph{之前}使用|\pgfsys@use@id|，因为此命令总是影响\emph{下一个}对象。
+
+使用\emph{id类型}后，基础的id管理会更强大。思路如下：实际上，上述对象被分配的不只是一个id，而是一个id与类型的组合——你可以独立于id设置类型。例如，这用于在动画中方便访问节点的不同部分：每个节点只有一个id，但由若干图形对象组成（通常至少有一个背景路径和一段文本）。它们都使用节点同一个底层id，但路径的类型是|path|（实际为|background.path|），文本的类型是|text|。优点是每个节点只需存储一个id，而不必为节点众多可能的部分各存一个id。
+
+\begin{command}{\pgfsys@new@id\marg{macro}}
+    创建一个新id供日后使用，并将其存入\meta{macro}。它是驱动创建的内部文本，不得更改或修改。
+\end{command}
+
+\begin{command}{\pgfsys@use@id\marg{id}}
+    “使用”此前用|\pgfsys@new@id|创建的id。这会使\emph{下一个}图形对象获得该\meta{id}（不是当前对象）。一旦使用，该id-类型对就变为\emph{无效}，不会再附加到任何其他图形对象。不过尝试这样做并不报错。若\meta{id}为空，则不向下一个对象附加任何id-类型对。
+\end{command}
+
+\begin{command}{\pgfsys@use@type\marg{type}}
+    修改用于下一个图形对象的类型。如前所述，分配给下一个对象的id实际上是由当前使用的id和当前使用的类型组成的对。
+\end{command}
+
+\begin{command}{\pgfsys@append@type\marg{text}}
+    将\meta{text}追加到当前类型之后。
+\end{command}
+
+\begin{command}{\pgfsys@push@type}
+    把当前类型压入一个全局“类型栈”，而不开启\TeX{}作用域。这在你希望临时更改类型（例如向其追加内容）、但又无法新建作用域时很有用。
+\end{command}
+
+\begin{command}{\pgfsys@pop@type}
+    恢复最近压入的类型。
+\end{command}
+
+\begin{command}{\pgfsys@begin@idscope}
+    开启一个（图形）作用域，其唯一目的是为其分配一个id-类型对，以便日后引用。注意，此命令并不总是产生图形作用域：若当前没有使用中的id，或该id-类型对已被使用，则是否创建图形作用域由驱动决定（但总会创建一个\TeX{}作用域）。这使驱动得以最小化创建的图形作用域数量。
+
+    创建id作用域时，任何用|\pgfsys@attach@to@id|“附加”到它的代码都会被执行，见该命令。
+
+    注意|\pgfsys@beginscope|并不使用当前id-类型对。你需要调用本命令才能把id附加到一个组。
+\end{command}
+
+\begin{command}{\pgfsys@end@idscope}
+    结束由|\pgfsys@begin@idscope|开启的图形id作用域。它必须与其他图形作用域和\TeX{}作用域正确嵌套。
+\end{command}
+
+\begin{command}{\pgfsys@attach@to@id\marg{id}\marg{type}\marg{begin code}\marg{end code}\marg{setup code}}
+    向\meta{id}-\meta{type}-对附加代码，其中\meta{id}必须已用|\pgfsys@new@id|创建。效果是：在创建该对的id作用域之前，先执行\meta{setup code}，然后开启作用域，接着在开头执行\meta{begin code}，最后在作用域结束之前执行\meta{end code}。多次调用此宏会累积。
+\end{command}
+
+
+\subsection{资源描述框架注释（RDFa）}
+\label{section-sys-rdf}
+
+在某些输出格式下（尤其是\textsc{svg}），你可以按照\emph{资源描述框架（resource description framework，\textsc{rdf}）}制定的标准向输出文件插入注释。关于资源描述和本体的介绍，请查阅\textsc{rdf}相关文献。
+
+在\pgfname{}中，对\textsc{rdf}注释的支持方式如下：在创建id作用域（使用|\pgfsys@begin@idscope|）之前使用以下命令。随后这些命令设置的属性会作为注释添加到该对象。例子如下：
+%
+\begin{codeexample}[code only]
+\pgfsys@rdf@resource{/fruits/apple}
+\pgfsys@begin@idscope
+  ...
+\pgfsys@end@idscope
+\end{codeexample}
+
+若生成\textsc{svg}输出，\textsc{svg}文件中将得到如下代码：
+%
+\begin{codeexample}[code only]
+<g resource="/fruits/apple">
+  ...
+</g>
+\end{codeexample}
+
+注意，调用|\pgfsys@begin@idscope|会添加所有已设置的属性，随后（在全局）清除这些设置。因此你应在创建id作用域前差不多正好设置好所有属性。对这些命令中的大多数，若在开始id作用域前多次调用，“后调用者胜出”，即后值覆盖前值。相反，对于|\pgfsys@rdf@property|、|\pgfsys@rdf@rel|、|\pgfsys@rdf@rev|以及|\pgfsys@rdf@typeof|，调用会累积，即每次调用传入的文本都会被加入输出，并适当分隔成值列表。例如考虑：
+%
+\begin{codeexample}[code only]
+\pgfsys@rdf@resource{/fruits/apple}
+\pgfsys@rdf@resource{/fruits/watermelon}
+\pgfsys@rdf@property{http://foo.com/props/juicy}
+\pgfsys@rdf@property{http://foo.com/props/green}
+\pgfsys@begin@idscope
+  ...
+\pgfsys@end@idscope
+\end{codeexample}
+
+在所得id作用域中，我们将得到：
+%
+\begin{codeexample}[code only]
+<g resource="/fruits/watermelon"
+   property="http://foo.com/props/juicy http://foo.com/props/green">
+  ...
+</g>
+\end{codeexample}
+
+\begin{command}{\pgfsys@rdf@about\marg{text}}
+    向下一个id作用域添加\textsc{rdf}属性|about="|\meta{text}|"|（关于|about|在资源描述框架语境下的语义细节，见\textsc{rdf}a规范）。
+\end{command}
+
+以下命令工作方式与上述命令相同，只是设置的属性不同。这些属性的细节见\textsc{rdf}a规范。注意，|\pgfsys@rdf@inlist|命令是唯一不带参数的。
+
+\begin{command}{\pgfsys@rdf@content\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@datatype\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@href\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@inlist}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@prefix\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@property\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@rel\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@resource\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@rev\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@src\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@typeof\marg{text}}
+\end{command}
+
+\begin{command}{\pgfsys@rdf@vocab\marg{text}}
+\end{command}
+
+
+\subsection{可复用对象系统命令}
+
+\begin{command}{\pgfsys@invoke\marg{literals}}
+    此命令接收已记录进协议的字面量，并用合适的|\special|将其插入|.pdf|或|.dvi|文件。
+\end{command}
+
+\begin{command}{\pgfsys@defobject\marg{name}\marg{lower left}\marg{upper right}\marg{code}}
+    声明一个对象供日后使用。思路是该对象可以被某种方式预缓存，从而在多次使用时渲染得更快。例如，可以用这种方式定义并预渲染一个箭头头部。
+
+    参数\meta{name}是供日后使用的名称。\meta{lower left}和\meta{upper right}是指定对象边界框的\pgfname{}点。\meta{code}是对象的代码。代码不宜过于复杂。
+
+    此命令有默认实现，驱动文件不必实现它。
+\end{command}
+
+\begin{command}{\pgfsys@useobject\marg{name}\marg{extra code}}
+    渲染此前声明的对象。第一个参数是对象名称。第二个参数是在渲染对象\emph{之前}应立即执行的额外代码。通常这会是一些变换代码。
+
+    此命令有默认实现，驱动文件不必实现它。
+\end{command}
+
+\begin{command}{\pgfsys@marker@declare\marg{macro}\marg{code}}
+    声明一个\emph{标记（marker）}符号供日后使用。此命令与|\pgfsys@defobject|非常相似，但用途略有不同：用\meta{code}定义的图形对象被存储起来，使其可在动画中用作\emph{箭头尖端标记符号}。\meta{macro}被设为一个标识符，日后可通过它引用该标记。
+
+    此命令有默认实现，驱动文件不必实现它。
+\end{command}
+
+\begin{command}{\pgfsys@marker@use\marg{macro}}
+    把\meta{macro}引用的标记对象添加到当前输出。
+
+    此命令有默认实现，驱动文件不必实现它。
+\end{command}
+
+
+\subsection{不可见系统命令}
+
+以下两条命令调用之间的所有绘制、描边或文本渲染都应被抑制。用裁剪到空区域也可达到类似效果，但以下命令不开启图形作用域，并且可以与其他作用域“正交地”开启和关闭。
+
+\begin{command}{\pgfsys@begininvisible}
+    在此命令与结束命令|\pgfsys@endinvisible|之间，所有输出都应被抑制。什么都不应绘制，包括所有路径、图像和渐变。不过，此命令不应开启任何组（既不开启\TeX{}组，也不开启图形状态组）。
+
+    此命令有默认实现，驱动文件不必实现它。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+\begin{command}{\pgfsys@endinvisible}
+    结束不可见区段，除非不可见块被嵌套。此时只有“最后一个”不可见块恢复可见性。
+
+    此命令有默认实现，驱动文件不必实现它。
+
+    此命令被记录进协议，见第~\ref{section-protocols}节。
+\end{command}
+
+
+\subsection{页面尺寸命令}
+
+以下命令可用于以“可移植”方式设置文档页面尺寸。但要注意，许多宏包也会（尝试）设置页面尺寸。
+
+这些命令通常不在|{pgfpicture}|内部给出，而在编译的外层给出。
+
+\begin{command}{\pgfsys@papersize\marg{width}\marg{height}}
+    向输出流插入当前驱动所需的|\special|，以“局部”改变页面尺寸。能否实现这种“局部”改变，很大程度上取决于驱动。例如，|dvips|只采用 shipped-out 文档中对本命令的第一次调用，忽略其他所有用法。相比之下，|pdftex|对每一页都使用当前纸张尺寸值，此外，设置纸张尺寸在当前\TeX{}组内是局部的。
+\end{command}
+
+\begin{command}{\pgfsys@global@papersize\marg{width}\marg{height}}
+    与上一命令相同，只是针对“设置纸张尺寸参数属于\TeX{}组局部操作”的驱动：在设置页面尺寸时加上|\global|前缀。
+\end{command}
+
+\begin{command}{\pgfsys@thepageheight}
+    若使用\LaTeX，此宏展开为当前页高度；否则返回一个最佳猜测（当前为|\the\vsize|）。
+\end{command}
+
+\begin{command}{\pgfsys@thepagewidth}
+    同上。
+\end{command}
+
+
+\subsection{位置追踪命令}
+
+以下命令用于确定文本在页面上的位置。一般来说这是一个相当复杂的过程，因为在\TeX{}读取文本的时刻，最终位置尚无法确定。例如，文本可能被放入一个框，该框稍后被放入页眉、页脚，甚至另一个页面。
+
+因此，位置追踪通常是两阶段过程。第一阶段，你通过\emph{标记}来指明某个位置值得关注。这将（取决于后端驱动的细节）在页面输出时把该位置的页面坐标写入|.aux|文件；位置也可能在更晚的阶段才确定。然后在\TeX{}第二次运行时，从|.aux|文件读回该位置并加以使用。
+
+\begin{command}{\pgfsys@markposition\marg{name}}
+    在页面上标记一个位置。此命令应在正常排版过程中给出，如
+    %
+\begin{codeexample}[code only]
+The value of $x$ is \pgfsys@markposition{here}important.
+\end{codeexample}
+    %
+    它使位置|here|在页面输出时被保存。
+\end{command}
+
+\begin{command}{\pgfsys@getposition\marg{name}\marg{macro}}
+    此命令取回在本文件此前一次\TeX{}运行中标记过的位置。\meta{macro}必须是一个宏名，如|\mymacro|。它将被重定义为
+    %
+    \begin{itemize}
+        \item 要么只是|\relax|，要么
+        \item 一个|\pgfpoint...|命令。
+    \end{itemize}
+    %
+    第一种情况发生在该位置根本未被标记、或文件首次排版（坐标尚不可用）时。
+
+    第二种情况下，执行\meta{macro}得到页面上的该位置，解释如下：坐标|\pgfpoint{2cm}{3cm}|表示“从页面原点向右2cm、向上3cm”。页面原点的位置不保证位于左下角，只保证同一页上所有图形使用同一个原点。
+
+    要确定页面左下角，可调用|\pgfsys@getposition|，把\meta{name}设为特殊名称|pgfpageorigin|。把所有位置按此调用返回的量平移，即可在页面上绝对定位事物。
+
+    \example 引用页面上的一点：
+    %
+\begin{codeexample}[code only]
+The value of $x$ is \pgfsys@markposition{here}important.
+
+Lots of text.
+
+\hbox{\pgfsys@markposition{myorigin}%
+\begin{pgfpicture}
+  % Switch of size protocol
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfusepath{use as bounding box}
+
+  \pgfsys@getposition{here}{\hereposition}
+  \pgfsys@getposition{myorigin}{\thispictureposition}
+
+  \pgftransformshift{\pgfpointscale{-1}{\thispictureposition}}
+  \pgftransformshift{\hereposition}
+
+  \pgfpathcircle{\pgfpointorigin}{1cm}
+  \pgfusepath{draw}
+\end{pgfpicture}}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{内部换算命令}
+
+系统命令以\TeX{}长度作为输入，但插入\pdf{}和PostScript文件的长度需要是无量纲数值，按$\frac{1}{72}\mathrm{in}$的倍数解释。例如，\TeX{}长度$2bp$应作为|2|插入\pdf{}文件，\TeX{}长度$10\mathrm{pt}$应作为|9.9626401|插入。为便于这一换算，以下命令可能有用：
+
+\begin{command}{\pgf@sys@bp\marg{dimension}}
+    把\meta{dimension}等于多少个$\frac{1}{72}\mathrm{in}$的倍数插入当前协议流（缓冲）。
+
+    \example |\pgf@sys@bp{\pgf@x}|或|\pgf@sys@bp{1cm}|。
+\end{command}
+
+注意，此命令\emph{不是}需要/可被驱动覆盖的系统命令。
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

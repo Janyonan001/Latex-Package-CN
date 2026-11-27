@@ -1,0 +1,852 @@
+% Copyright 2019 by Till Tantau and Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{装饰}
+\label{section-base-decorations}
+
+\begin{pgfmodule}{decorations}
+    创建装饰所用的命令定义在本模块中，因此需要加载本模块才能使用装饰。
+    各个装饰库会自动加载本模块。
+\end{pgfmodule}
+
+
+\subsection{概述}
+
+装饰是一种通过“沿路径移动”来创建图形的通用方式：在移动过程中，
+要么绘制某些东西，要么构造一条新路径。它可以简单到用一条“锯齿”线
+延伸路径……
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations,decorations.pathmorphing}}]
+\tikz \draw decorate[decoration=zigzag] {(0,0) -- (3,0)};
+\end{codeexample}
+%
+……也可以复杂到沿路径排版文字：
+%
+{\catcode`\|12
+\begin{codeexample}[preamble={\usetikzlibrary{decorations,decorations.text}}]
+\tikz \path decorate [decoration={text along path,
+     text={Some text along a path}}]
+   { (0,2) .. controls (2,2) and (1,0) .. (3,0) };
+\end{codeexample}
+}
+
+使用装饰的工作流程如下：
+%
+\begin{enumerate}
+    \item 使用 |\pgfdeclaredecoration| 命令定义一个装饰。许多有用的装饰
+        已经在 |decorations.shapes| 等库中声明好了。
+    \item 使用 |\pgfpathlineto| 等常规路径构造命令构造一条路径。我们把
+        这条路径称为\emph{待装饰}路径。
+    \item 把路径构造命令放在 |{pgfdecoration}| 环境内部。该环境以先前
+        声明的装饰名称作为参数。随后它开始“沿”待装饰路径“行走”。在此
+        过程中，一个称为\emph{装饰自动机}的特殊有限自动机产生新的路径
+        命令作为输出（甚至可以产生其他形式的输出）。这些输出取代待装饰
+        路径；事实上，待装饰路径被完全走完后就会被丢弃，只有自动机的
+        输出会保留下来。
+\end{enumerate}
+
+本节先解释装饰自动机的工作过程，然后介绍声明装饰自动机以及使用它们的
+命令。
+
+
+\subsection{装饰自动机}
+
+装饰自动机（以及密切相关的元装饰自动机）是一种“沿路径”创建图形的通用
+概念。对于直线，这一想法最早由 Till Tantau 在较早版本的 \pgfname 中
+提出；将其推广到任意路径的想法由 Mark Wibrow 提出并实现。“元装饰”
+提供了进一步的通用性，它们是用装饰来装饰一条路径的自动机。
+
+本小节介绍装饰自动机背后的各种概念。
+
+
+\subsubsection{不同的路径}
+
+为避免混淆不同类型的路径（被延伸的路径、被装饰的路径以及被创建的
+路径），采用以下约定：
+%
+\begin{itemize}
+    \item \emph{已有}路径指装饰环境之前就已存在的当前路径。（这条路径
+        可能是由更早使用的另一个装饰创建的，但在这种情况下我们仍称它
+        为已有路径。）
+    \item \emph{输入}路径指装饰自动机沿之移动的待装饰路径。输入路径
+        可能由许多直线段和曲线输入段组成（例如一个圆或椭圆由四条曲线
+        构成）。它在装饰环境内部指定。
+    \item \emph{输出}路径指装饰创建的路径。根据装饰的不同，这条路径
+        可能为空，也可能不为空（装饰也可以选择使用副作用而不产生输出
+        路径）。输入路径总会被装饰自动机消耗掉，也就是说，装饰自动机
+        结束后，它不再以任何方式可用。
+\end{itemize}
+
+装饰环境的效果如下：在环境内部指定的输入路径被构造并保存。这个过程
+不会以任何方式改变已有路径。随后启动装饰自动机（稍后描述），它产生
+一条输出路径（可能为空）。每当输出路径的一部分被产生出来，它就被拼接
+到已有路径之后。环境结束后，当前路径将等于原始已有路径后面接上输出
+路径。
+
+装饰中允许发出 |\pgfusepath| 命令。与通常一样，这会导致当前路径被
+填充或描画，或执行其他操作，然后当前路径被置为空路径。如上所述，装饰
+自动机启动时，当前路径就是已有路径；随着自动机推进，当前路径不断被
+输出路径延伸。这意味着在装饰中第一次使用 |\pgfusepath| 命令时，已有
+路径是该命令所操作路径的一部分；在后续调用中，只使用自上一次
+|\pgfusepath| 命令以来构造的那部分输出路径。
+
+可以利用这一机制，在同一个装饰内部用不同颜色、线宽、填充和渐变描画或
+填充输出路径的不同部分。或者，装饰也可以选择完全不产生输出路径：
+|text| 装饰只是沿路径排版文字。
+
+
+\subsubsection{段与状态}
+
+装饰最常见的用途是“沿路径重复某个东西”（例如 |zigzag| 装饰沿路径重复
+%
+\tikz\draw decorate[decoration=zigzag] {(0,0)--(\pgfdecorationsegmentlength,0)};
+%
+一段）。然而，被重复的东西不一定只有一种：一个装饰可以由不同的部分，
+即\emph{段}，按特定顺序重复组成。
+
+声明装饰时，需要描述其各个段如何被渲染。描述每个段时，应当假设该段的
+“$x$ 轴”就是路径在某一点处的切线，且该点是该段的原点。因此，例如
+|zigzag| 装饰的段可以用如下代码定义：
+%
+\begin{codeexample}[code only]
+\pgfpathlineto{\pgfpoint{5pt}{5pt}}
+\pgfpathlineto{\pgfpoint{15pt}{-5pt}}
+\pgfpathlineto{\pgfpoint{20pt}{0pt}}
+\end{codeexample}
+
+\pgfname 会在段被渲染时确保设置好适当的坐标变换，使段确实指向正确的
+方向。此外，后续段会被变换为“沿路径更靠前”、朝向路径末端的位置。所有
+变换都会自动设置。
+
+注意，我们没有在段代码开头使用 |\pgfpathmoveto{\pgfpointorigin}|。那样
+做会把路径细分为大量子路径。相反，我们假设上一个段已经使当前点位于
+原点。
+
+段的宽度可以（且必须）显式指定。\pgfname 用这个宽度来确定下一段的起点
+和正确的旋转角。你提供的宽度不必是段的“真实”宽度，这允许装饰段相互
+重叠，或者彼此间隔很远。
+
+|zigzag| 装饰只有一个被反复重复的段。然而，我们也可能希望使用\emph{不同
+的}段，并用规则描述该在何处使用哪个段。例如，我们可能在起点和终点使用
+特殊的段。
+
+装饰使用计算机科学理论中称为\emph{有限状态自动机}的机制来描述在某一点
+使用哪个段。思路如下：第一段从一个称为\emph{初始状态}的特殊\emph{状态}
+开始。在这个状态中（以及之后所有其他状态中），\pgfname 先计算输入路径
+上还剩多少空间，也就是跟踪到输入路径末端的剩余距离。每个状态都附带
+一组如下形式的规则：“如果输入路径上的剩余距离小于 $x$，切换到状态
+$q$。”\pgfname 逐一检查这些规则是否适用，若适用就立即切换到状态 $q$。
+
+只有当所有规则都没有要求切换到另一个状态时，\pgfname 才会执行该状态的
+代码。这段代码通常会向输出路径添加一个段。除规则外，每个状态还附带一个
+宽度参数。随后 \pgfname 按这个宽度平移坐标系，并减少输入路径上的剩余
+距离。然后，根据状态附带的另一个属性，\pgfname 要么停留在当前状态，
+要么切换到另一个状态。
+
+整个过程在到达一个称为 |final| 的特殊状态时停止。该状态的段会被立即
+添加到输出路径中（不过它通常为空），然后过程结束。
+
+
+\subsection{声明装饰}
+
+以下命令用于声明一个装饰。本质上，该命令描述的就是装饰自动机。
+
+\begin{command}{\pgfdeclaredecoration\marg{name}\marg{initial state}\marg{states}}
+    本命令声明一个名为 \meta{name} 的新装饰。\meta{states} 参数包含
+    装饰自动机各状态及其之间转移的描述。\meta{initial state} 是自动机
+    启动时所处的状态。
+
+    之后自动机被应用到一条输入路径时，它会跟踪输入路径上的某个位置。
+    这个当前点会“沿路径行进”，每次移动一段距离。即使路径不是直线，
+    这也同样有效，也就是说，允许路径以锐角转弯或偏折。此外，在沿输入
+    路径行进时，允许当前输入段结束、新的输入段开始。在这种情况下，从
+    第一个输入段上剩余的距离中减去 \meta{dimension}，然后沿第二个
+    输入段行进剩余的距离。该输入段也可能提前结束，此时就沿下一个输入
+    段行进，依此类推。注意，不可能走过输入路径的末端，因为那样会立即
+    触发切换到 |final| 状态。
+
+    注意，受 \TeX 较弱的数学能力限制，路径长度的计算精度较低。使用
+    装饰时不要指望高精度对齐（除非输入路径只由水平线和竖直线组成）。
+
+    \meta{states} 参数应由 |\state| 命令组成，装饰自动机的每个状态对应
+    一条。|\state| 命令只在执行 \meta{states} 参数时才定义。
+
+    \begin{command}{\state\marg{name}\oarg{options}\marg{code}}
+        本命令在当前装饰自动机内部声明一个新状态。该状态名为
+        \meta{name}。
+
+        当装饰自动机处于状态 \meta{name} 时，会发生以下事情：
+        %
+        \begin{enumerate}
+            \item 解析 \meta{options}。这可能导致状态切换，见下文。
+                一旦发生切换，后续步骤不再执行。\meta{options} 按给定
+                顺序依次执行。如果某个选项导致状态切换，该切换是立即
+                发生的，即使后面的选项可能导致切换到不同的状态。
+            \item 在一个 \TeX 组中执行 \meta{code}，当前变换矩阵被设置为
+                使原点位于输入路径上的当前点（即至今已行进的距离对应的
+                点），坐标系旋转为：正 $x$ 轴指向输入路径在当前点处切线
+                的方向，正 $y$ 轴指向该切线的左侧。
+
+                如前所述，\meta{code} 可以产生两种不同效果：如果它只包含
+                路径构造命令，装饰就会产生输出路径，也就是延伸已有路径。
+                示例如下：
+                %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations}}]
+\pgfdeclaredecoration{example}{initial}
+{
+  \state{initial}[width=10pt]
+  {
+    \pgfpathlineto{\pgfpoint{0pt}{5pt}}
+    \pgfpathlineto{\pgfpoint{5pt}{5pt}}
+    \pgfpathlineto{\pgfpoint{5pt}{-5pt}}
+    \pgfpathlineto{\pgfpoint{10pt}{-5pt}}
+    \pgfpathlineto{\pgfpoint{10pt}{0pt}}
+  }
+  \state{final}
+  {
+    \pgfpathlineto{\pgfpointdecoratedpathlast}
+  }
+}
+\tikz[decoration=example]
+{
+  \draw [decorate]     (0,0) -- (3,0);
+  \draw [red,decorate] (0,0) to [out=45,in=135] (3,0);
+}
+\end{codeexample}
+
+                或者，\meta{code} 也可以包含 |\pgfusepath| 命令。这将按
+                常规方式使用路径，其中“路径”在第一次调用时是已有路径
+                加上输出路径的一部分，在后续调用时是输出路径的其余不同
+                部分。示例如下：
+                %
+\begin{codeexample}[pre={\pgfmathsetseed{1}},preamble={\usetikzlibrary{decorations,shapes.geometric}}]
+\pgfdeclaredecoration{stars}{initial}{
+  \state{initial}[width=15pt]
+  {
+    \pgfmathparse{round(rnd*100)}
+    \pgfsetfillcolor{yellow!\pgfmathresult!orange}
+    \pgfsetstrokecolor{yellow!\pgfmathresult!red}
+    \pgfnode{star}{center}{}{}{\pgfusepath{stroke,fill}}
+  }
+  \state{final}
+  {
+    \pgfpathmoveto{\pgfpointdecoratedpathlast}
+  }
+}
+\tikz\path[decorate, decoration=stars, star point ratio=2, star points=5,
+           inner sep=0, minimum size=rnd*10pt+2pt]
+  (0,0) .. controls (0,2)  and (3,2)  .. (3,0)
+        .. controls (3,-3) and (0,0)  .. (0,-3)
+        .. controls (0,-5) and (3,-5) .. (3,-3);
+\end{codeexample}
+                %
+            \item 在 \meta{code} 执行完毕后（如果使用了 |repeat state|
+                选项，可能执行不止一次），状态切换到 \meta{options} 中用
+                |next state| 选项指定的状态。如果没有指定 |next state|，
+                则状态保持不变。
+        \end{enumerate}
+
+        \meta{options} 执行时的键路径被设置为 |/pgf/decoration automaton|。
+        定义了以下键：
+        %
+        \begin{key}{/pgf/decoration automaton/switch if less than=\meta{dimension}\texttt{ to }\meta{new state}}
+            遇到本键时，\pgfname 检查到输入路径末端的剩余距离是否小于
+            \meta{dimension}。若是，则立即切换到 \meta{new state}。
+        \end{key}
+        %
+        \begin{key}{/pgf/decoration automaton/switch if input segment less than=\\\meta{dimension}\texttt{ to }\meta{new state}}
+            遇到本键时，\pgfname 检查到输入路径当前输入段末端的剩余距离
+            是否小于 \meta{dimension}。若是，则立即切换到
+            \meta{new state}。
+        \end{key}
+        %
+        \begin{key}{/pgf/decoration automaton/width=\meta{dimension}}
+            首先，如果输入路径上的剩余距离小于 \meta{dimension}，本
+            选项会导致立即切换到 |final| 状态。其效果等同于在 |width|
+            选项之前先写上 |switch if less than=|\meta{dimension}
+            | to final|。
+
+            如果没有发生切换，本选项告诉 \pgfname 段的宽度。当前点将沿
+            输入路径（如前所述）行进这个距离。
+        \end{key}
+        %
+        \begin{key}{/pgf/decoration automaton/repeat state=\meta{repetitions} (initially 0)}
+            告诉 \pgfname 自动机“正常”地在当前状态停留多久。每当某个
+            |switch if| 键导致状态切换时，这个计数都被重置为
+            \meta{repetitions}。如果没有发生状态切换，就执行
+            \meta{code} 并将重复计数器减一。随后，再次有机会由任何
+            \meta{options} 引起状态变化。如果没有重复发生，就再执行一次
+            \meta{code}，计数器再减一。当计数器到达零时，再执行一次
+            \meta{code}，随后进入由 |next state| 选项指定的另一个状态。
+
+            注意，该状态被执行的最多次数为 $\meta{repetitions}+1$。
+        \end{key}
+        %
+        \begin{key}{/pgf/decoration automaton/next state=\meta{new state}}
+            状态的 \meta{code} 最后一次执行完毕后，切换到
+            \meta{new state}。如果未给出本选项，下一个状态与当前状态
+            相同。
+        \end{key}
+
+        \begin{key}{/pgf/decoration automaton/if input segment is closepath=\meta{options}}
+            本键检查当前输入段是否为 closepath 操作。若是，则执行
+            \meta{options}；否则什么都不做。可以用本选项以某种特殊方式
+            处理 closepath，例如切换到一个会执行 |\pgfpathclose| 的新
+            状态。
+        \end{key}
+
+        \begin{key}{/pgf/decoration automaton/auto end on length=\meta{dimension}}
+            本键只是为了方便而提供，它所能做到的都可以用前面的选项实现。
+            效果如下：如果剩余输入路径的长度至多为 \meta{dimension}，
+            则用一条直线把被装饰路径接到输入路径的末端，并且可能将其
+            闭合（即输入路径以 closepath 操作结尾时）。否则，检查当前
+            输入段是否为 closepath 段，以及当前输入段上的剩余距离是否
+            至多为 \meta{distance}。若是，则用 closepath 操作闭合被
+            装饰路径，自动机留在当前状态继续处理下一个子路径。
+
+            在所有其他情况下，什么都不发生。
+        \end{key}
+
+        \begin{key}{/pgf/decoration automaton/auto corner on length=\meta{dimension}}
+            本键的效果如下：首先，如果 \TeX-if |\ifpgfdecoratepathhascorners|
+            为假，则什么都不发生。否则，测试当前输入段上的剩余距离是否
+            至多为 \meta{dimension}。若是，则用一次 |lineto| 操作到达该
+            输入段的末端，自动机进入下一个输入段，但仍停留在当前状态。
+
+            本选项背后的主要想法是避免装饰段“越过”一个拐角。
+        \end{key}
+
+        有时你可能希望在当前段的变换 \TeX 组之外做一些计算，以便这些
+        计算结果在下一个状态中可用。为此，以下两个选项很有用：
+
+        \begin{key}{/pgf/decoration automaton/persistent precomputation=\meta{precode}}
+            当状态的 \meta{code} 被执行时，先执行 \meta{precode}，且它
+            在 \meta{code} 的 \TeX 组之外执行。注意，执行 \meta{precode}
+            时变换矩阵尚未设置。
+        \end{key}
+
+        \begin{key}{/pgf/decoration automaton/persistent postcomputation=\meta{postcode}}
+            工作方式与 |persistent precomputation| 选项相同，只是
+            \meta{postcode} 在主 \meta{code} 的 \TeX 组之后执行（同样在
+            该组之外）。
+        \end{key}
+
+        装饰自动机内部还有一些可能有用的宏和长度。以下宏可用：
+
+        \begin{command}{\pgfdecoratedpathlength}
+            输入路径的长度。如果输入路径由若干输入段组成，这个数是
+            各输入段长度之和。
+        \end{command}
+
+        \begin{command}{\pgfdecoratedinputsegmentlength}
+            输入路径当前输入段的长度。“当前输入段”指当前点所在的输入段。
+        \end{command}
+
+        \begin{command}{\pgfpointdecoratedpathlast}
+            输入路径的末端点。
+        \end{command}
+
+        \begin{command}{\pgfpointdecoratedinputsegmentlast}
+            输入路径当前输入段的末端点。
+        \end{command}
+
+        \begin{command}{\pgfdecoratedangle}
+            当前段\emph{原点}处被装饰路径切线的角度。在一个状态开始时
+            应用的变换矩阵包含一个与该角度等价的旋转。
+        \end{command}
+
+        自动机内部还提供以下 \TeX 长度寄存器：
+
+        \begin{command}{\pgfdecoratedremainingdistance}
+            输入路径上的剩余距离。
+        \end{command}
+
+        \begin{command}{\pgfdecoratedcompleteddistance}
+            输入路径上已经走完的距离。
+        \end{command}
+
+        \begin{command}{\pgfdecoratedinputsegmentremainingdistance}
+            输入路径当前输入段上的剩余距离。
+        \end{command}
+
+        \begin{command}{\pgfdecoratedinputsegmentcompleteddistance}
+            输入路径当前输入段上已经走完的距离。
+        \end{command}
+
+        装饰库还定义并使用了更多键和宏，见 Section~\ref{section-library-decorations}。
+
+        下面的例子展示如何使用这些选项：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations}}]
+\pgfdeclaredecoration{complicated example decoration}{initial}
+{
+  \state{initial}[width=5pt,next state=up]
+  { \pgfpathlineto{\pgfpoint{5pt}{0pt}} }
+
+  \state{up}[width=5pt,next state=down]
+  {
+    \ifdim\pgfdecoratedremainingdistance>\pgfdecoratedcompleteddistance
+      % Growing
+      \pgfpathlineto{\pgfpoint{0pt}{\pgfdecoratedcompleteddistance}}
+      \pgfpathlineto{\pgfpoint{5pt}{\pgfdecoratedcompleteddistance}}
+      \pgfpathlineto{\pgfpoint{5pt}{0pt}}
+    \else
+      % Shrinking
+      \pgfpathlineto{\pgfpoint{0pt}{\pgfdecoratedremainingdistance}}
+      \pgfpathlineto{\pgfpoint{5pt}{\pgfdecoratedremainingdistance}}
+      \pgfpathlineto{\pgfpoint{5pt}{0pt}}
+    \fi%
+  }
+  \state{down}[width=5pt,next state=up]
+  {
+    \ifdim\pgfdecoratedremainingdistance>\pgfdecoratedcompleteddistance
+      % Growing
+      \pgfpathlineto{\pgfpoint{0pt}{-\pgfdecoratedcompleteddistance}}
+      \pgfpathlineto{\pgfpoint{5pt}{-\pgfdecoratedcompleteddistance}}
+      \pgfpathlineto{\pgfpoint{5pt}{0pt}}
+    \else
+      % Shrinking
+      \pgfpathlineto{\pgfpoint{0pt}{-\pgfdecoratedremainingdistance}}
+      \pgfpathlineto{\pgfpoint{5pt}{-\pgfdecoratedremainingdistance}}
+      \pgfpathlineto{\pgfpoint{5pt}{0pt}}
+    \fi%
+  }
+  \state{final}
+  {
+    \pgfpathlineto{\pgfpointdecoratedpathlast}
+  }
+}
+\begin{tikzpicture}[decoration=complicated example decoration]
+  \draw decorate{ (0,0) -- (3,0)};
+  \fill [red!50,rounded corners=2pt]
+    decorate {(.5,-2) -- ++(2.5,-2.5)} -- (3,-5) -| (0,-2) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    \end{command}
+\end{command}
+
+
+\subsubsection{预定义装饰}
+
+|\moveto|、|\lineto| 和 |\curveto| 三个装饰是预定义的，“始终可用”。它们
+主要在与元装饰结合使用时有用。它们与其他装饰一同记录在
+Section~\ref{section-library-decorations}。
+
+
+\subsection{使用装饰}
+
+声明好一个装饰之后，就可以使用它了。
+
+\begin{environment}{{pgfdecoration}\marg{decoration list}}
+    \meta{environment contents} 应包含创建一条路径的命令。这条路径是
+    \meta{decoration list} 中各装饰的\emph{输入路径}的基础。具体发生
+    以下事情：
+    %
+    \begin{enumerate}
+        \item 保存尚未使用的已有路径。
+        \item 执行 \meta{environment contents} 中指定的路径命令，保存
+            得到的路径。然后该路径被按如下方式划分为不同的\emph{输入
+            路径}：\marg{decoration list} 中每一项的格式为
+            %
+            \begin{quote}
+                \marg{decoration}\marg{length}\opt{\marg{before code}\marg{after code}}
+            \end{quote}
+            %
+            \meta{before code} 和 \meta{after code} 是可选的。输入路径
+            按如下方式划分：第一条输入路径由 \meta{environment contents}
+            指定路径的最初若干直线段组成，直到达到 \meta{decoration list}
+            第一个元素的 \meta{length}。如果该长度在一条直线段中间被
+            达到，这条线段就在该精确位置断开。然后第二条输入路径具有
+            \meta{decoration list} 第二个元素的 \meta{length}，由
+            \meta{environment contents} 路径接下来 \meta{length} 长的
+            部分组成，依此类推。
+
+            如果 \meta{decoration list} 中的各长度之和不等于
+            \meta{environment contents} 中路径的总长度：若总和大于
+            \meta{environment contents} 的长度，则丢弃一些装饰；若总和
+            较小，则输入路径未被完全使用。
+        \item 重新装回已有路径。
+        \item 各装饰自动机沿输入路径移动，从而创建（并可能使用）输出
+            路径。这些输出路径延伸当前路径（除非它们被使用掉）。
+    \end{enumerate}
+
+    关于本环境的使用，需要注意以下几点：
+    %
+    \begin{itemize}
+        \item 如果 \meta{environment contents} 不是以
+            |\pgfpathmoveto| 开头，则以已有路径上最后一个已知点作为
+            起点。
+        \item \meta{environment contents} 中任何连续的若干 moveto
+            命令，除最后一个外都被丢弃。
+        \item \meta{environment contents} 末尾的任何 moveto 命令都被
+            忽略。
+        \item 输入路径上的任何 closepath 命令都被解释为直线。内部实现
+            要稍复杂一些，但输入路径上的闭合路径对输出路径没有影响，
+            只会使自动机沿直线走向输入路径上最后一个 moveto 命令的
+            位置。
+        \item 尽管输入路径的切线计算使用已有路径上的最后一个点，但
+            不会为输出路径自动发出 moveto 操作。如果在已有路径为空时
+            输出路径以 lineto 或 curveto 开头，应在装饰开始前插入一个
+            适当的 moveto 命令。
+        \item 如果某个装饰使用自己的路径，第一次发生这种情况时，已有
+            路径是此时被使用路径的一部分。
+    \end{itemize}
+
+    在各自动机开始“处理”各自的输入路径之前，执行 \meta{before code}。
+    装饰自动机结束后，执行 \meta{after code}。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations,decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration={segment length=5pt}]
+  \draw [help lines] grid (3,2);
+  \begin{pgfdecoration}{{curveto}{1cm},{zigzag}{2cm},{curveto}{1cm}}
+    \pgfpathmoveto{\pgfpointorigin}
+    \pgfpathcurveto
+      {\pgfpoint{0cm}{2cm}}{\pgfpoint{3cm}{2cm}}{\pgfpoint{3cm}{0cm}}
+  \end{pgfdecoration}
+\pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    计算各长度时，长度 |\pgfdecoratedremainingdistance| 保存整条被装饰
+    路径上的剩余距离，|\pgfdecoratedpathlength| 保存路径的总长度。因此
+    可以指定像 |\pgfdecoratedpathlength/3| 这样的长度。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations,decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration={segment length=5pt}]
+  \draw [help lines] grid (3,2);
+  \begin{pgfdecoration}{
+      {curveto}{\pgfdecoratedpathlength/3},
+      {zigzag}{\pgfdecoratedpathlength/3},
+      {curveto}{\pgfdecoratedremainingdistance}
+    }
+    \pgfpathmoveto{\pgfpointorigin}
+    \pgfpathcurveto
+      {\pgfpoint{0cm}{2cm}}{\pgfpoint{3cm}{2cm}}{\pgfpoint{3cm}{0cm}}
+  \end{pgfdecoration}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    执行 \meta{before code} 时，以下宏很有用：
+    %
+    \begin{command}{\pgfpointdecoratedpathfirst}
+        返回对应当前输入路径起点的点。
+    \end{command}
+    %
+    执行 \meta{after code} 时，可以使用以下宏：
+    %
+    \begin{command}{\pgfpointdecoratedpathlast}
+        返回对应当前输入路径末端的点。
+    \end{command}
+    %
+    这意味着如果装饰不使用自己的路径，就可以对它们做一些处理，并从
+    正确的位置继续。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations,decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \begin{pgfdecoration}{
+      {curveto}{\pgfdecoratedpathlength/3}
+      {}
+      {
+        \pgfusepath{stroke}
+      },
+      {zigzag}{\pgfdecoratedpathlength/3}
+      {
+        \pgfpathmoveto{\pgfpointdecoratedpathfirst}
+        \pgfdecorationsegmentlength=5pt
+      }
+      {
+        \pgfsetstrokecolor{red}
+        \pgfusepath{stroke}
+        \pgfpathmoveto{\pgfpointdecoratedpathlast}
+        \pgfsetstrokecolor{black}
+      },
+      {curveto}{\pgfdecoratedremainingdistance}
+    }
+    \pgfpathmoveto{\pgfpointorigin}
+    \pgfpathcurveto
+      {\pgfpoint{0cm}{2cm}}{\pgfpoint{3cm}{2cm}}{\pgfpoint{3cm}{0cm}}
+  \end{pgfdecoration}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    |{decoration}| 环境结束后，以下宏可用：
+
+    \begin{command}{\pgfdecorateexistingpath}
+        进入环境之前的已有路径。
+    \end{command}
+
+    \begin{command}{\pgfdecoratedpath}
+        （整条）输入路径（即环境内容创建的路径）。
+    \end{command}
+
+    \begin{command}{\pgfdecorationpath}
+        输出路径。如果该路径被使用掉，本宏只包含输出路径最后一段未被
+        使用的部分。
+    \end{command}
+
+    \begin{command}{\pgfpointdecoratedpathlast}
+        输入路径的末端点。
+    \end{command}
+
+    \begin{command}{\pgfpointdecorationpathlast}
+        输出路径的末端点。
+    \end{command}
+
+    每次使用装饰时都会执行以下样式。可以用它为装饰设置默认选项。
+    %
+    \begin{stylekey}{/pgf/every decoration (initially \normalfont empty)}
+        本样式对每个装饰执行。
+    \end{stylekey}
+\end{environment}
+
+\begin{plainenvironment}{{pgfdecoration}\marg{name}}
+    |{pgfdecoration}| 环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfdecoration}\marg{name}}
+    |{pgfdecoration}| 环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+为方便起见，以下宏为装饰提供了一种“简写”（内部都使用
+|{pgfdecoration}| 环境）。
+
+\begin{command}{\pgfdecoratepath\marg{name}\marg{path commands}}
+    用装饰 \meta{name} 装饰由 \meta{path commands} 描述的路径。这等价于
+    %
+\begin{codeexample}[code only]
+\pgfdecoration{{name}{\pgfdecoratedpathlength}
+               {\pgfdecoratebeforecode}{\pgfdecorateaftercode}}
+  // the path commands.
+\endpgfdecoration
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfdecoratecurrentpath\marg{name}}
+    用装饰 \meta{name} 装饰已有路径。
+\end{command}
+
+以上两个命令都使用以下宏的当前定义：
+
+\begin{command}{\pgfdecoratebeforecode}
+    作为 \meta{before code} 执行的代码，见 |\pgfdecoration| 的说明。
+\end{command}
+
+\begin{command}{\pgfdecorateaftercode}
+    作为 \meta{after code} 执行的代码，见 |\pgfdecoration| 的说明。
+\end{command}
+
+有时为装饰的每一段添加一个额外变换可能很有用。以下命令允许你定义这样
+的“最后一刻变换”。
+
+\begin{command}{\pgfsetdecorationsegmenttransformation\marg{code}}
+    \meta{code} 将在每一段的最开头执行。注意，应用多个装饰时，该设置
+    会在各装饰之间被重置，因此需要为每一段分别指定。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations,decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \begin{pgfdecoration}{
+      {curveto}{\pgfdecoratedpathlength/3},
+      {zigzag}{\pgfdecoratedpathlength/3}
+      {
+        \pgfdecorationsegmentlength=5pt
+        \pgfsetdecorationsegmenttransformation{\pgftransformyshift{.5cm}}
+      },
+      {curveto}{\pgfdecoratedremainingdistance}
+    }
+    \pgfpathmoveto{\pgfpointorigin}
+    \pgfpathcurveto
+      {\pgfpoint{0cm}{2cm}}{\pgfpoint{3cm}{2cm}}{\pgfpoint{3cm}{0cm}}
+  \end{pgfdecoration}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{元装饰}
+\label{section-base-meta-decorations}
+
+元装饰提供了用多个装饰装饰一条路径的另一种方式。本质上，它是一个用
+装饰自动机装饰输入路径的自动机。但总体而言，最终效果仍然是用其他
+路径装饰一条路径，应把输入路径想象为被划分为若干子输入路径，每个子
+输入路径各有自己的装饰。与普通装饰一样，元装饰必须先声明才能使用。
+
+
+\subsubsection{声明元装饰}
+
+\begin{command}{\pgfdeclaremetadecorate\marg{name}\marg{initial state}\marg{states}}
+    本命令声明一个名为 \meta{name} 的新元装饰。\meta{states} 参数包含
+    元装饰自动机各状态及其之间转移的描述。\meta{initial state} 是自动机
+    启动时所处的状态。
+
+    |\state| 命令与装饰声明中的类似，形式相同：
+
+    \begin{command}{\state\marg{name}\oarg{options}\marg{code}} 在当前
+        元装饰自动机内部声明状态 \meta{name}。与装饰不同，元装饰中的
+        状态不在一个组内执行，因此持久计算选项在这里是多余的。可以
+        考虑使用一个 |width=0pt| 的初始状态做预计算，以加快元装饰的
+        执行。
+
+        \meta{options} 执行时的键路径被设置为
+        |/pgf/meta-decorations automaton/|，并为该路径定义了以下键：
+
+        \begin{key}{/pgf/meta-decoration automaton/switch if less than=\meta{dimension}| to |\meta{new state}}
+            这使 \pgfname 检查到输入路径末端的剩余距离是否小于
+            \meta{dimension}，若是则立即切换到状态 \meta{new state}。
+            计算本键时，宏 |\pgfmetadecoratedpathlength| 被定义为装饰
+            路径的总长度，从而可以使用 |\pgfmetadecoratedpathlength/8|
+            这样的值。
+        \end{key}
+
+        \begin{key}{/pgf/meta-decoration automaton/width=\meta{dimension}}
+            与往常一样，如果输入路径上的剩余距离小于 \meta{dimension}，
+            本选项会导致立即切换到 |final| 状态。
+
+            否则，本选项告诉 \pgfname“元段”的宽度，也就是由
+            \meta{code} 中指定的装饰自动机所装饰的子输入路径的长度。
+        \end{key}
+
+        \begin{key}{/pgf/meta-decoration automaton/next state=\meta{new state}}
+            一个状态的代码执行完毕后，切换到 \meta{new state}。如果
+            未给出本选项，下一个状态与当前状态相同。
+        \end{key}
+
+        \meta{code} 中的代码与装饰状态中的代码大不相同。几乎在所有
+        情况下，只需要以下三个宏：
+
+        \begin{command}{\decoration\marg{name}}
+            将当前状态的装饰设置为 \meta{name}。如果省略本命令，将使用
+            |moveto| 装饰。
+        \end{command}
+
+        \begin{command}{\beforedecoration\marg{before code}}
+            将 \meta{before code} 定义为（通常是）在装饰应用到当前段之前
+            执行的 \pgfname 命令。本命令可以省略。如果希望设置某些装饰
+            特有的参数，例如段长度或段振幅，就可以在 \meta{before code}
+            中设置。
+        \end{command}
+
+        \begin{command}{\afterdecoration\marg{after code}}
+            将 \meta{after code} 定义为在装饰应用到当前段之后执行的
+            命令。本命令可以省略。
+        \end{command}
+
+        创建元装饰时还有一些可能有用的宏（注意它们都是宏）：
+
+        \begin{command}{\pgfpointmetadecoratedpathfirst}
+            执行 \meta{before code} 时，本宏保存当前子输入路径上的第
+            一个点。
+        \end{command}
+
+        \begin{command}{\pgfpointmetadecoratedpathlast}
+            执行 \meta{after code} 时，本宏保存当前子输入路径上的最后
+            一个点。
+        \end{command}
+
+        \begin{command}{\pgfmetadecoratedpathlength}
+            整条输入路径的总长度。
+        \end{command}
+
+        \begin{command}{\pgfmetadecoratedcompleteddistance}
+            整条输入路径上已经走完的距离。
+        \end{command}
+
+        \begin{command}{\pgfmetadecoratedremainingdistance}
+            整条输入路径上的剩余距离。
+        \end{command}
+
+        \begin{command}{\pgfmetadecoratedinputsegmentcompleteddistance}
+            整条输入路径当前输入段上已经走完的距离。
+        \end{command}
+
+        \begin{command}{\pgfmetadecoratedinputsegmentremainingdistance}
+            整条输入路径当前输入段上的剩余距离。
+        \end{command}
+    \end{command}
+
+    下面是一个完整的元装饰示例：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations,decorations.pathmorphing}}]
+\pgfdeclaremetadecoration{arrows}{initial}{
+  \state{initial}[width=0pt, next state=arrow]
+  {
+    \pgfmathdivide{100}{\pgfmetadecoratedpathlength}
+    \let\factor\pgfmathresult
+    \pgfsetlinewidth{1pt}
+    \pgfset{/pgf/decoration/segment length=4pt}
+  }
+  \state{arrow}[
+    switch if less than=\pgfmetadecorationsegmentlength to final,
+    width=\pgfmetadecorationsegmentlength/3,
+    next state=zigzag]
+  {
+    \decoration{curveto}
+    \beforedecoration
+    {
+      \pgfmathparse{\pgfmetadecoratedcompleteddistance*\factor}
+      \pgfsetcolor{red!\pgfmathresult!yellow}
+      \pgfpathmoveto{\pgfpointmetadecoratedpathfirst}
+    }
+  }
+  \state{zigzag}[width=\pgfmetadecorationsegmentlength/3, next state=end arrow]
+  {
+    \decoration{zigzag}
+  }
+  \state{end arrow}[width=\pgfmetadecorationsegmentlength/3, next state=move]
+  {
+    \decoration{curveto}
+    \beforedecoration{\pgfpathmoveto{\pgfpointmetadecoratedpathfirst}}
+    \afterdecoration
+    {
+      \pgfsetarrowsend{to}
+      \pgfusepath{stroke}
+    }
+  }
+  \state{move}[width=\pgfmetadecorationsegmentlength/2, next state=arrow]{}
+  \state{final}{}
+}
+
+\tikz\draw[decorate,decoration={arrows,meta-segment length=2cm}]
+  (0,0) .. controls (0,2)   and (3,2)   .. (3,0)
+        .. controls (3,-2)  and (0,-2)  .. (0,-4)
+        .. controls (0,-6)  and (3,-6)  .. (3,-8)
+        .. controls (3,-10) and (0,-10) .. (0,-8);
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{预定义元装饰}
+
+\pgfname{} 没有随附任何预定义元装饰。
+
+
+\subsubsection{使用元装饰}
+
+使用元装饰比使用普通装饰“更简单”，因为每条路径只能使用一个元装饰。
+
+\begin{environment}{{pgfmetadecoration}\marg{name}}
+    本环境用元装饰 \meta{name} 装饰由 \meta{environment contents} 描述的
+    输入路径。
+\end{environment}
+
+\begin{plainenvironment}{{pgfmetadecoration}\marg{name}}
+    该环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfmetadecoration}\marg{name}}
+    该环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}

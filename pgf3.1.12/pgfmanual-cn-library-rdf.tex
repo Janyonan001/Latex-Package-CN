@@ -1,0 +1,948 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{资源描述框架库}
+\label{section-library-rdf}
+\label{section-tikz-rdf}
+
+在 \todosp{why two labels? Both don't seem to be used.} 某些输出格式
+下（尤其是 \textsc{svg}），\tikzname\ 可以向输出文件添加\emph{语义
+标注}。以有限自动机的绘制为例。在你的 \TeX 代码中，可能有如下对自动机
+的良好描述：
+%
+\begin{codeexample}[code only]
+\tikz[automaton] \graph { a[state, initial] ->[transition] b [state] ->[transition] c[state, final] };
+\end{codeexample}
+%
+这段自动机描述携带大量“语义信息”，例如节点 |a| 不只是普通节点，而
+实际上是自动机的初始状态，|c| 则是终止状态。遗憾的是，在
+\tikzname 产生的输出中，这些信息通常会“丢失”：输出里 |a| 只是一小段
+文字，外面可能画了个圆；但没有任何信息表明\emph{这段}文字与\emph{这个}
+圆共同构成自动机的一个状态。
+
+作为人（更确切地说，作为计算机科学家），你或许能“看出”文字与圆构成
+一个状态，但大多数软件很难从输出中取回这些语义信息。尤其不可能设计出
+这样一个搜索引擎：你能向它查询文档中“所有含三个状态的自动机”。
+
+这正是\emph{语义标注}的用武之地。它们是\emph{输出}中的小标签或“提示”，
+告诉（你，更重要的是告诉程序）这段文字与这个圆共同构成自动机的一个
+状态。规范这类标注有一个标准（“资源描述框架标注”，缩写 \textsc{rdf}a），
+\tikzname 提供了一种方式，用 |rdf engine| 键向输出文件添加此类标注，
+稍后介绍。但请注意，输出格式必须支持此类标注；目前 \tikzname\ 只支持
+\textsc{svg}。
+
+
+\subsection{启动 RDF 引擎}
+
+\begin{tikzlibrary}{rdf}
+    需要加载本库才能使用下文描述的键。不过，即使加载了本库，也只有在
+    设置了下面这个键的作用域内，才会把 \textsc{rdf} 信息写入输出：
+    %
+    \begin{key}{/tikz/rdf engine on}
+        为当前 \TeX 作用域“开启”\textsc{rdf} 信息的生成。其思路是：
+        库内部可以大量使用 |rdf engine| 键（见下文），以便在需要时
+        在输出中提供良好的语义信息，又不必担心会使输出文件膨胀，因为
+        用户必须显式使用本键才会在输出中包含语义信息。
+    \end{key}
+\end{tikzlibrary}
+
+\begin{key}{/tikz/rdf engine=\meta{rdf keys}}
+    本键仅在调用了 |rdf engine on| 时生效，否则参数被静默忽略。
+    \meta{rdf keys} 在当前作用域开始处（对节点而言，在节点作用域
+    开始处）以路径前缀 |/tikz/rdf engine| 执行。根据所用的键，语义
+    信息被加入输出。
+
+    注意，不能直接使用带 |/tikz/rdf engine| 路径前缀的键，因为它们
+    必须在 \tikzname 处理作用域的特定时刻执行。始终通过本键调用这些
+    键。
+\end{key}
+
+下面这个键便于为大量标注统一设置前缀：
+
+\begin{key}{/tikz/rdf engine/prefix=\meta{prefix: iri}}
+    在当前作用域内，可在 curie（紧凑通用资源标识符表达式，见
+    \textsc{rdfa} 规范）中用 \meta{prefix}|:| 作为 \meta{iri} 的
+    缩写。（效果与 \textsc{rdf}a 中的 |prefix| 属性相同。）对给定
+    作用域可多次使用本键。
+    %
+\begin{codeexample}[code only]
+\scoped [rdf engine = {
+  prefix = {rdf: http://www.w3.org/1999/02/22-rdf-syntax-ns\tikzrdfhashmark},
+  prefix = {automata: http://www.tcs.uni-luebeck.de/ontologies/2016/04/28/automata/},
+  statement = { ..., predicate = rdf:type, object = automata:state },
+  statement = { ..., predicate = rdf:type, object = automata:final },
+  }] ...
+\end{codeexample}
+    %
+    上述内容也可更冗长地写成
+    %
+\begin{codeexample}[code only]
+\scoped [rdf engine = {
+  statement = { ...,
+    predicate = http://www.w3.org/1999/02/22-rdf-syntax-ns\tikzrdfhashmark type,
+    object = http://www.tcs.uni-luebeck.de/ontologies/2016/04/28/automata/state }
+  },
+  statement = { ...,
+    predicate = http://www.w3.org/1999/02/22-rdf-syntax-ns\tikzrdfhashmark type,
+    object = http://www.tcs.uni-luebeck.de/ontologies/2016/04/28/automata/final }
+  }] ...
+\end{codeexample}
+
+    使用命令 |\tikzrdfhashmark| 是必要的，因为 \TeX 给井号赋予了特殊
+    含义。该命令只是展开为供文本使用的“普通”井号。
+    %
+    \begin{command}{\tikzrdfhashmark}
+        展开为 catcode 11 的 |#|。
+    \end{command}
+\end{key}
+
+
+\subsection{创建陈述}
+
+\tikzname 向输出添加语义信息的方法，基于\emph{资源描述框架}
+（\textsc{rdf}）背后的原理。在该框架中，所有语义信息都用一张由节点
+和连接它们的有向边组成的大图来编码，其中节点称为\emph{资源}，边称为
+\emph{陈述}。资源由一个 \textsc{iri}（\emph{国际化资源标识符}）标识，
+它看起来基本等同于熟知的 \textsc{url}，但允许使用更多 Unicode 字符。
+注意，这些 \textsc{iri} 不必指向“真实”网页，只是在概念上唯一、永久地
+标识资源的一种方式。同理，\textsc{rdf} 图的每条边（陈述）也附带这样
+一个 \textsc{iri}，用于标识该弧线的“类型”。
+
+在“数学”图中，每条边有“尾”顶点、“头”顶点和一个标签；但在资源描述
+框架语境中，这些概念有不同称呼：如前所述，边称为\emph{陈述}，边的尾
+称为\emph{主语}，头称为\emph{宾语}（语言学意义上），标签称为\emph{谓词}。
+因此，陈述恰好就是一个“主语—谓词—宾语”三元组。
+
+注意，在 \textsc{rdf} 框架中，\emph{所有}语义信息都必须用这种固定形式
+的陈述编码。许多语义概念很容易这样存储，例如“Albert Einstein 是
+physicist”（“Albert Einstein”是主语，“was”是谓词，“a physicist”是
+宾语）；但另一些概念不适合，如“该自动机有状态 $q_1$、$q_2$、$q_a$ 和
+$q_b$”，因为陈述中有多个宾语。尽管如此，所有信息仍必须编码为单主语、
+单谓词、单宾语的简单陈述。
+
+用下面这个键向输出文件添加一条 \textsc{rdf} 陈述：
+
+\begin{key}{/tikz/rdf engine/statement=\marg{选项}}
+    每次使用本键都会向输出文件添加一条 \textsc{rdf} 陈述。\meta{选项}
+    以路径前缀 |/tikz/rdf engine/statements| 执行，必须使用 |subject|、
+    |predicate|、|object| 三个键指定陈述的三个组成部分（不过这些键可由
+    样式在内部调用，因此并非所有陈述都会显式设置这三个键）。注意，
+    \emph{三者必须始终全部设置}，不可能只为某个作用域设置一个主语、
+    然后省略作用域内陈述的主语。（但借助样式，可以让若干陈述共用某个
+    主语。）
+    %
+\begin{codeexample}[code only]
+\tikz [rdf engine = {
+  statement = {
+    subject   = http://www.example.org/persons/Einstein,
+    predicate = http://www.example.org/predicates/isA,
+    object    = http://www.example.org/professions/physicist
+  },
+  statement = {
+    subject   = http://www.example.org/persons/Curie,
+    predicate = http://www.example.org/predicates/isA,
+    object    = http://www.example.org/professions/physicist
+  }}] { ... }
+\end{codeexample}
+
+    陈述通常添加在使用 |rdf engine| 命令的作用域开始处（|object| 为
+    |scope content| 时除外，稍后解释）。这意味着在 |rdf engine| 命令内
+    使用 |prefix| 时，它适用于所有陈述，与顺序无关。
+
+    \begin{key}{/tikz/rdf engine/statements/subject=\meta{subject}}
+        设置待创建陈述的主语。\meta{subject} 可以是以下两种格式之一：
+        %
+        \begin{enumerate}
+            \item 一个 curie（\emph{紧凑通用资源标识符表达式}，详见
+                \textsc{rdfa} 规范）。例子可以是 |http://www.example.org|
+                这样的标准 \textsc{url}，也可以是 |#my_automaton| 这样
+                的文字。注意，要在 curie 中包含井号，应使用命令
+                |\tikzrdfhashmark|，它展开为一个井号（\TeX 以特殊方式
+                处理井号，所以这里用该命令）。
+            \item 当 \meta{subject} 以左括号、即“|(|”开头时，
+                \meta{subject} 必须形如
+                |(|\meta{node or scope name}|)|。此时
+                \meta{node or scope name} 必须是已存在节点的名称（当前
+                节点或作用域在此视为“已存在”）。随后以 curie
+                |#|\meta{id} 作为主语，其中 \meta{id} 是该节点唯一的
+                内部标识符。
+
+                举例来说，若想指定某节点以另一节点为子节点，可以这样写：
+                %
+\begin{codeexample}[code only]
+\tikz [ rdf engine = { prefix = { rels: http://www.example.org/relations/} } ] {
+  \node (fritz)          { Fritz };
+  \node (heinz) at (2,0) { Heinz };
+  \draw [->] (fritz) -- (heinz)
+        [rdf engine = {
+          statement = {
+            subject = (fritz),
+            predicate = rels:isSonOf,
+            object  = (heinz)
+          } } ];
+}
+\end{codeexample}
+        \end{enumerate}
+        %
+        可以把宏用作 \meta{subject}，它会在上述语法检查之前被展开。
+
+        若在单个 |statement| 命令内多次使用 |subject| 键，（仅）最后
+        一个主语生效。
+    \end{key}
+
+    \begin{key}{/tikz/rdf engine/statements/predicate=\meta{predicate}}
+        设置陈述的谓词。语法与主语完全相同。与主语不同，可在单个
+        陈述内多次使用谓词键，各次使用会“累积”并创建多条陈述，即对
+        |statement| 使用内指定的主语和宾语，每用一次 |predicate| 就
+        创建一条陈述。这种行为不太系统（违反“每个 |statement| 一条
+        陈述”的规则），通常每用一次 |predicate| 键就应单独使用一次
+        |statement|。但在与宾语 |scope content| 配合时，必须允许这种
+        行为。
+  \end{key}
+
+    \begin{key}{/tikz/rdf engine/statements/object=\meta{object}}
+        设置陈述的宾语。\meta{object} 允许的语法如下：
+        %
+        \begin{enumerate}
+            \item 与 |subject|、|predicate| 一样，此处可用 curie。除非
+                采用下列特殊情形之一，否则这是默认方式。
+            \item 与 |subject|、|predicate| 一样，可用语法
+                |(|\meta{name of node or scope}|)| 为该节点或作用域创建
+                并使用 curie。
+            \item 若 \meta{object} 以 |"| 开头且形如
+                |"|\meta{literals}|"|，陈述的宾语不是 curie（不是普通
+                “资源”），而是所给的 \meta{literals} 字符串。
+            \item 若 \meta{object} 为文字“|scope content|”，陈述的
+                宾语实际上是该陈述所附着作用域的全部内容。
+            \item 最后，若 \meta{object} 形如
+                |"|\meta{literals}|" and scope content|，作用域内容
+                “通常”是宾语，但被 \meta{literals}“覆盖”。形式上宾语
+                是 \meta{literals}，但预期语义是宾语为作用域内容，只是
+                为便于进一步处理才把它视为 \meta{literals}。典型例子：
+                作用域内容是文字“January 1st, 2000”，而
+                \meta{literals} 设为 |2000-01-01|，后者更便于软件处理：
+                %
+\begin{codeexample}[code only]
+\node [rdf engine = {
+  statement = {
+    subject = ...,
+    predicate = dc:Date,
+    object = "2000-01-01" and scope content
+  } } ] { January 1st, 2000 };
+\end{codeexample}
+        \end{enumerate}
+        %
+        对后两种情形，每个以 |scope content| 为宾语的作用域只能给出
+        一条陈述；若给出多条，最后一条生效。这就是允许在一个
+        |statement| 内多次使用 |predicate| 的原因。
+    \end{key}
+
+    \begin{key}{/tikz/rdf engine/statements/has type=\meta{type}}
+        本样式是 |predicate=rdf:type| 与 |object=|\meta{type} 的简写。
+    \end{key}
+\end{key}
+
+
+\subsection{创建资源}
+
+在 \textsc{rdf} 陈述中，当可以用括号包裹的 \tikzname 作用域或节点名
+时，输出会插入一个引用该作用域或节点的 curie。这便于描述已有节点之间
+的关系，但在库代码中（\textsc{rdf} 生成代码加入库样式并作为“副产品”
+执行），有两种情形此方法不够用：
+%
+\begin{enumerate}
+    \item 有时希望在 \textsc{rdf} 图中创建附加资源，它们在
+        \tikzname 图中没有任何具体节点或作用域来表示。例如，有限
+        自动机有一个状态集合和一个变迁集合，但这两个“容器”在输出中
+        都没有具体表示。当然可以为此创建“哑作用域”，但在库的样式
+        内部这样做相当困难。
+    \item 在库代码中可能不知道当前作用域的名称。例如 |state| 这样的
+        样式（可加到节点上表明该节点应是有限自动机的一个状态），可能
+        包含如下代码：
+        %
+\begin{codeexample}[code only]
+state/.style = {
+  draw, circle, minimum size = ...,
+  rdf engine = {
+    subject   = ???,
+    predicate = rdf:type,
+    object    = automata:state
+  }
+}
+\end{codeexample}
+        %
+        问题当然是该向 |subject| 传什么。我们甚至不能写
+        |(\tikz@fig@name)| 这样的形式，因为状态可能根本没设置名称。
+\end{enumerate}
+
+上述每个问题都由一个专门的键解决：
+
+\begin{key}{/tikz/rdf engine/get new resource curie=\meta{macro}}
+    \meta{macro} 被设置为一个新的唯一 curie，可在任何允许 curie 的
+    地方使用。下面是一个例子：如何向自动机添加状态容器和变迁容器，
+    二者在 \tikzname 中都没有对应作用域。
+    %
+\begin{codeexample}[code only]
+\tikz [ name = my automaton,
+        rdf engine = {
+          get new resource curie = \statecurie,
+          get new resource curie = \transitioncurie,
+          statement = {
+            subject   = (my automaton),
+            predicate = automata:hasStateSet,
+            object    = \statecurie },
+          statement = {
+            subject   = \statecurie,
+            hat type  = automata:stateSet },
+          statement = {
+            subject   = (my automaton),
+            predicate = automata:hasTransitionSet,
+            object    = \transitioncurie },
+          statement = {
+            subject   = \transitioncurie,
+            hat type  = automata:transitionSet } } ] { ... }
+\end{codeexample}
+    %
+    \meta{macro} 在整个作用域内有效。
+\end{key}
+
+\begin{key}{/tikz/rdf engine/get scope curie=\meta{macro}}
+    \meta{macro} 被设置为代表该作用域或节点的唯一 curie。若作用域已
+    命名（用 |name| 键或节点的特殊括号语法），且该名称稍后在另一陈述
+    中被引用，将生成同一个 curie。注意下面代码没有给自动机命名，这
+    意味着整段 \textsc{rdf} 代码可以移入 |finite automaton| 之类的
+    样式中。
+    %
+\begin{codeexample}[code only]
+\tikz [ rdf engine = {
+          get new resource curie = \statecurie,
+          get new resource curie = \transitioncurie,
+          get scope curie = \automatoncurie,
+          statement = {
+            subject   = \automatoncurie,
+            predicate = automata:hasStateSet,
+            object    = \statecurie },
+          statement = {
+            subject   = \statecurie,
+            hat type  = automata:stateSet },
+          statement = {
+            subject   = \automatoncurie,
+            predicate = automata:hasTransitionSet,
+            object    = \transitioncurie },
+          statement = {
+            subject   = \transitioncurie,
+            hat type  = automata:transitionSet } } ] { ... }
+\end{codeexample}
+    %
+    \meta{macro} 在整个作用域内有效。
+\end{key}
+
+下面这个键建立在上述键之上：
+%
+\begin{key}{/tikz/rdf engine/scope is new context}
+    本键执行 |get scope curie=\tikzrdfcontext|，从而把宏
+    |\tikzrdfcontext| 设置为当前作用域。思路是：本键用于“主要资源”，
+    若未显式给出主语，各键可用该宏作为陈述的 |subject|。例如，|title|
+    键可定义如下：
+    %
+\begin{codeexample}[code only]
+title/.style = {
+  rdf engine = { statement = {
+      subject   = \tikzrdfcontext,
+      predicate = dc:Title,
+      object    = "#1"
+} } }
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{创建容器}
+
+\emph{容器}是表示一组或一系列元素的资源。在 \textsc{rdf} 中，建模
+方式是：先有一条陈述说明该资源的类型是 |rdf:Seq| 之类的特殊类型，
+再为容器的每个成员资源加一条陈述，说明容器的第 $i$ 个成员就是该成员
+资源。下面是一个含两个元素的容器示例：
+%
+\begin{codeexample}[code only]
+\tikz {
+  \node (safe) { Safe }
+  child { node (coins) {Coins} }
+  child { node (gold)  {Gold} };
+
+  \scoped [rdf engine = {
+    statement = {
+      subject   = (safe),
+      has type  = rdf:Seq
+    },
+    statement = {
+      subject   = (safe),
+      predicate = rdf:_1,
+      object    = (coins)
+    },
+    statement = {
+      subject   = (safe),
+      predicate = rdf:_2,
+      object    = (gold)
+    } }];
+}
+\end{codeexample}
+
+但上述代码容易出错，也难以与样式和库整合。为此，\tikzname\ 提供了
+一些有助于创建容器的样式：
+
+\begin{key}{/tikz/rdf engine/statements/is a container}
+    把本键加到陈述上，告诉 \tikzname 应为该陈述的主语设置一个专用
+    计数器，跟踪容器的子成员。
+\end{key}
+
+\begin{key}{/tikz/rdf engine/statements/has as member}
+    本键只能加到这样的陈述上：其主语此前已作为另一条含 |is a container|
+    键陈述的主语。此时内部计数器加一，谓词设为 |rdf:_|\meta{count}。
+    于是上面的代码可写成：
+    %
+\begin{codeexample}[code only]
+\tikz { ...
+
+  \scoped [rdf engine = {
+    statement = {
+      subject   = (safe),
+      has type  = rdf:Seq,
+      is a container,
+    },
+    statement = {
+      subject   = (safe),
+      has as member,
+      object    = (coins)
+    },
+    statement = {
+      subject   = (safe),
+      has as member,
+      object    = (gold)
+    } }];
+}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/rdf engine/statements/is a sequence}
+    这是 |predicate = rdf:Seq, is a container| 的简写。上例中可写为：
+    %
+\begin{codeexample}[code only]
+\tikz { ...
+
+  \scoped [rdf engine = {
+    statement = {
+      subject   = (safe),
+      is a sequence
+    },
+    ... } ]; }
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/rdf engine/statements/is a bag}
+    这是 |predicate = rdf:Bag, is a container| 的简写。
+\end{key}
+
+\begin{key}{/tikz/rdf engine/statements/is an alternative}
+    这是 |predicate = rdf:Alt, is a container| 的简写。
+\end{key}
+
+
+\subsection{在样式与库内部创建语义信息}
+
+\begingroup
+
+\textsc{rdf} 库的设计使普通文档作者无需显式使用本库的键，至多在开头
+某处说一句 |rdf engine on|。相反，应由库作者加入生成 \textsc{rdf}
+信息所需的命令，这些信息随后自动进入输出。此外，若作者不“开启”
+\textsc{rdf} 信息生成，所有 |rdf engine| 的使用都会被静默忽略，
+编译速度与生成文件大小都不受影响。
+
+
+\subsubsection{绘制有限自动机的示例库}
+
+下面看看如何用 \textsc{rdf} 生成键扩充一个库。被扩充的是一个（虚构的）
+绘制有限自动机的库，提供以下样式：
+%
+\begin{enumerate}
+    \item |dfa|、|nfa| 可加到作用域上，表明该作用域包含确定性或
+        非确定性有限自动机。
+    \item |state| 可加到节点上，表明该节点是自动机中的一个状态。
+    \item |initial|、|final| 用于表明某状态是初始状态或终止状态，
+        应以特殊方式渲染。
+    \item |transition| 可加到边上，表明自动机中存在从第一个状态到
+        第二个状态的变迁。该样式带一个参数，即自动机读取的符号。
+\end{enumerate}
+
+下面是这些键的若干（暂不生成 \textsc{rdf} 信息的）可行定义：
+%
+\begin{codeexample}[code only, setup code]
+\tikzset {
+  dfa/.style        = { semithick, > = To [sep] },
+  nfa/.style        = { semithick, > = To [sep] },
+  state/.style      = { circle, draw, minimum size = 1cm },
+  final/.style      = { double },
+  initial/.style    = { draw = red }, % to keep things simple
+  transition/.style = { edge label = {$#1$} } }
+\end{codeexample}
+
+该库可这样使用：
+%
+\begin{codeexample}[width=5cm,preamble={\usetikzlibrary{graphs,rdf}}]
+\tikz [dfa]
+  \graph [math nodes, grow right = 1.5cm] {
+    q_0 [state, initial] -> [transition = a]
+    q_1 [state]          -> [transition = b, loop above]
+    q_1                  -> [transition = a]
+    q_2 [state, final]
+  };
+\end{codeexample}
+
+
+\subsubsection{添加关于自动机整体的语义信息}
+
+我们修改各键，让它们向输出添加 \textsc{rdf} 信息。为此，先需要一个
+定义“state”“deterministic finite automaton”等概念的本体。就本例
+而言，直接假设这样的本体存在于
+|http://www.tcs.uni-luebeck.de/ontologies/automata/|。|dfa| 键的新
+定义可如下开头（稍后再扩展）：
+%
+\begin{codeexample}[code only]
+dfa/.style = {
+  semithick, > = To [sep], % as before,
+  rdf engine = {
+    %
+    % Setup prefix:
+    prefix = { automata: http://www.tcs.uni-luebeck.de/ontologies/automata/ },
+    %
+    % Get the curie of the automaton and store it in a macro for later use:
+    get scope curie = \mylibAutomatonCurie,
+    %
+    % Make a statement that the resource is, indeed, an automaton:
+    statement = {
+      subject     = \mylibAutomatonCurie,
+      has type    = automata:types/automaton },
+    %
+    % Make a statement that the automaton is deterministic:
+    statement = {
+      subject     = \mylibAutomatonCurie,
+      predicate   = automata:properties/deterministic,
+      object      = "yes" } } }
+\end{codeexample}
+
+|nfa| 样式的定义与 |dfa| 完全相同，当然最后一条陈述的宾语为 |"no"|。
+注意，原样式 |dfa| 与 |nfa| 的定义相同，因为二者确实没有“视觉”差异；
+相比之下，\textsc{rdf} 信息把这一区别存入输出。
+
+
+\subsubsection{添加关于状态的语义信息}
+
+接着扩充创建状态、并把状态标记为终止或初始的样式。可以这样做（注意
+我们不设置前缀，因为外层 |dfa| 或 |nfa| 键已经设置过）：
+%
+\begin{codeexample}[code only]
+state/.style = {
+  circle, draw, minimum size = 1cm, % as before,
+  rdf engine = {
+    get scope curie = \mylibStateCurie,
+    statement = {
+      subject     = \mylibStateCurie,
+      has type    = automata:types/state },
+    statement = {
+      subject     = \mylibStateCurie,
+      predicate   = rdf:value,
+      object      = scope content } } }
+\end{codeexample}
+
+第一条陈述告诉我们：带内容的这个圆是一个状态（而不只是“随便一个”
+漂亮的圆）。第二条陈述告诉我们：该状态的“值”就是其内容。有人可能
+主张，值应只是编号本身（如“$q_0$”，或仅“$0$”），或应改用另一个
+属性（如 |automata:stateNumber| 之类）。但这些是本体建模问题，与
+\textsc{rdf} 引擎的使用无关。
+
+上述定义明确缺少自动机资源与状态资源之间的链接。注意，状态的渲染代码
+位于自动机作用域内部，所以在某种意义上输出中状态“在”自动机“内部”。
+但作用域嵌套\emph{不是}\textsc{rdf} 图的一部分，必须用陈述显式表达
+这些关系。一种实现方式是向 |state| 样式加入以下内容：
+%
+\begin{codeexample}[code only]
+    statement = {
+      subject     = \mylibAutomatonCurie,
+      predicate   = automata:hasAsAState,
+      object      = \mylibStateCurie }
+\end{codeexample}
+
+注意这里可以访问宏 |\mylibAutomatonCurie|，因为它已由外层 |dfa| 或
+|nfa| 键设置。上述做法可行且正当，但稍后会看到用容器的更好方案
+（“更好”指本体模型更易被软件处理）。
+
+|final|、|initial| 两个样式很容易扩充：
+%
+\begin{codeexample}[code only]
+final/.style = {
+  double, % as before,
+  rdf engine = {
+    get scope curie = \mylibStateCurie,
+    statement = {
+      subject     = \mylibStateCurie,
+      has type    = automata:properties/final } } }
+\end{codeexample}
+
+注意，写 |node [state, final] ...| 时，该状态现在有两个类型：
+|automata:types/state| 和 |automata:properties/final|，这完全正当。
+还要注意，我在上述定义中加入了 |get scope curie|，看似多余，因为
+|state| 样式已执行该键为状态资源取得 curie；但用户应能自由地写
+|node [final, state] ...|，此时 |final| 键会先执行。
+
+|initial| 的样式与 |final| 相同，只是类型不同。
+
+
+\subsubsection{添加关于变迁的语义信息}
+
+变迁本质上是从一个状态到另一状态的带标签边。似乎很想把它们建模为
+这样的陈述：第一状态为主语、第二状态为宾语、变迁符号为标签（以某种
+适当方式转成 curie）。但仔细考察会发现这不是建模变迁的好办法：本质上，
+\textsc{rdf} 图恰好是有向图，而我们用它描述的对象（自动机）也可视为
+有向图，这只是巧合。例如考虑变迁可涉及两个以上状态的交替自动机，
+这种简单模型就失效了。
+
+建模变迁的“正确”方式，是把变迁本身当作一个资源，再做出“该变迁以这个
+状态为旧状态”之类的陈述。这实现起来相对容易：
+%
+\begin{codeexample}[code only]
+transition/.style = {
+  edge label = {#1}, % as before,
+  rdf engine = {
+    get scope curie = \mylibTransitionCurie,
+    statement = {
+      subject     = \mylibTransitionCurie,
+      has type    = automata:types/transition },
+    statement = {
+      subject     = \mylibTransitionCurie,
+      predicate   = automata:properties/symbolReadFromTape,
+      object      = "#1" },
+    statement = {
+      subject     = \mylibTransitionCurie,
+      predicate   = automata:relations/oldState,
+      object      = (\tikztostart) },
+    statement = {
+      subject     = \mylibTransitionCurie,
+      predicate   = automata:relations/newState,
+      object      = (\tikztotarget) } } }
+\end{codeexample}
+
+
+\subsubsection{使用容器}
+
+作为最后一步，希望用容器组织状态和变迁。如前所述，我们可以轻易添加
+把自动机链接到各状态、各变迁的陈述，但 \textsc{rdf} 标准有一套指定
+一组资源构成逻辑序列的标准方式：容器。
+
+若自动机\emph{只}含状态，可把自动机本身设为容器、状态为其元素。但
+自动机既有状态又有变迁，本例希望把二者放在不同容器中。因此必须创建
+两个容器，再做出自动机包含这两个容器的陈述。由于这些容器没有任何
+伴随的视觉表示，我们用 |get new resource curie| 键创建纯属
+\textsc{rdf} 图内描述用途的新资源：
+%
+\begin{codeexample}[code only]
+dfa/.style = {
+  semithick, > = To [sep], % as before,
+  rdf engine = {
+    prefix = { automata: http://www.tcs.uni-luebeck.de/ontologies/automata/ },
+    get scope curie = \mylibAutomatonCurie,
+    statement = { ... as before that automaton has type automata:types/automaton ... },
+    statement = { ... as before that automaton is deterministic ... },
+    get new resource curie = \mylibStateContainerCurie,
+    statement = {
+      subject    = \mylibStateContainerCurie,
+      is a sequence },
+    statement = {
+      subject    = \mylibAutomatonCurie,
+      predicate  = automata:relations/hasAsStateContainer,
+      object     = \mylibStateContainerCurie },
+    get new resource curie = \mylibTransitionContainerCurie,
+    statement = {
+      subject    = \mylibTransitionContainerCurie,
+      is a sequence },
+    statement = {
+      subject    = \mylibAutomatonCurie,
+      predicate  = automata:relations/hasAsTransitionContainer,
+      object     = \mylibTransitionContainerCurie } } }
+\end{codeexample}
+
+现在可把 |state| 样式修改如下：
+%
+\begin{codeexample}[code only]
+state/.style = {
+  circle, draw, minimum size = 1cm, % as before,
+  rdf engine = {
+    get scope curie = \mylibStateCurie,
+    statement = { ... as before ... },
+    statement = { ... as before ... },
+    statement = {
+      subject     = \mylibStateContainerCurie,
+      has as member,
+      object      = \mylibStateCurie } } }
+\end{codeexample}
+
+|transition| 样式的修改类似：
+%
+\begin{codeexample}[code only]
+transition/.style = {
+  edge label = {#1}, % as before,
+  rdf engine = {
+    get scope curie = \mylibTransitionCurie,
+    statement = { ... as before ... },
+    statement = { ... as before ... },
+    statement = { ... as before ... },
+    statement = { ... as before ... },
+    statement = {
+      subject     = \mylibTransitionContainerCurie,
+      has as member,
+      object      = \mylibTransitionCurie } } }
+\end{codeexample}
+
+
+\subsubsection{所得 RDF 图}
+
+综合起来，得到如下库代码：
+%
+\begin{codeexample}[setup code, multipage]
+\tikzset {
+  dfa/.style = {
+    semithick, > = To [sep], % as before,
+    rdf engine = {
+      prefix = { automata: http://www.tcs.uni-luebeck.de/ontologies/automata/ },
+      get scope curie = \mylibAutomatonCurie,
+      statement = {
+        subject     = \mylibAutomatonCurie,
+        has type    = automata:types/automaton },
+      statement = {
+        subject     = \mylibAutomatonCurie,
+        predicate   = automata:properties/deterministic,
+        object      = "yes" },
+      get new resource curie = \mylibStateContainerCurie,
+      statement = {
+        subject    = \mylibStateContainerCurie,
+        is a sequence },
+      statement = {
+        subject    = \mylibAutomatonCurie,
+        predicate  = automata:relations/hasAsStateContainer,
+        object     = \mylibStateContainerCurie },
+      get new resource curie = \mylibTransitionContainerCurie,
+      statement = {
+        subject    = \mylibTransitionContainerCurie,
+        is a sequence },
+      statement = {
+        subject    = \mylibAutomatonCurie,
+        predicate  = automata:relations/hasAsTransitionContainer,
+        object     = \mylibTransitionContainerCurie } } },
+  state/.style = {
+    circle, draw, minimum size = 1cm, % as before,
+    rdf engine = {
+      get scope curie = \mylibStateCurie,
+      statement = {
+        subject     = \mylibStateCurie,
+        has type    = automata:types/state },
+      statement = {
+        subject     = \mylibStateCurie,
+        predicate   = rdf:value,
+        object      = scope content },
+      statement = {
+        subject     = \mylibStateContainerCurie,
+        has as member,
+        object      = \mylibStateCurie } } },
+  initial/.style = {
+    draw = red, % as before,
+    rdf engine = {
+      get scope curie = \mylibStateCurie,
+      statement = {
+        subject     = \mylibStateCurie,
+        has type    = automata:properties/initial } } },
+  final/.style = {
+    double, % as before,
+    rdf engine = {
+      get scope curie = \mylibStateCurie,
+      statement = {
+        subject     = \mylibStateCurie,
+        has type    = automata:properties/final } } },
+  transition/.style = {
+    edge label = {$#1$}, % as before,
+    rdf engine = {
+      get scope curie = \mylibTransitionCurie,
+      statement = {
+        subject     = \mylibTransitionCurie,
+        has type    = automata:types/transition },
+      statement = {
+        subject     = \mylibTransitionCurie,
+        predicate   = automata:properties/symbolReadFromTape,
+        object      = "#1" },
+      statement = {
+        subject     = \mylibTransitionCurie,
+        predicate   = automata:relations/oldState,
+        object      = (\tikztostart) },
+      statement = {
+        subject     = \mylibTransitionCurie,
+        predicate   = automata:relations/newState,
+        object      = (\tikztotarget) },
+    statement = {
+      subject     = \mylibTransitionContainerCurie,
+      has as member,
+      object      = \mylibTransitionCurie } } }
+}
+\end{codeexample}
+
+\emph{使用}这段代码仍“和以前一样简单”，事实上，创建自动机的代码完全
+不变：
+%
+\begin{codeexample}[width=5cm,preamble={\usetikzlibrary{graphs,rdf}}]
+\tikzset { rdf engine on }
+\tikz [dfa]
+  \graph [math nodes, grow right = 1.5cm] {
+    q_0 [state, initial] -> [transition = a]
+    q_1 [state]          -> [transition = b, loop above]
+    q_1                  -> [transition = a]
+    q_2 [state, final]
+  };
+\end{codeexample}
+
+现在看看结果。若用 \TeX 处理上述内容并转换为 \textsc{svg} 代码，
+结果如下（重新排版并略作简化）：
+%
+\begin{codeexample}[multipage]
+<g id="pgf3"  prefix=" automata: http://www.tcs.uni-luebeck.de/ontologies/automata/ ">
+  <!-- The automaton -->
+  <g about="#pgf3" property="rdf:type" resource="automata:types/automaton" />
+  <g about="#pgf3" property="automata:properties/deterministic" content="yes" />
+  <g about="#pgf4" property="rdf:type" resource="rdf:Seq" />
+  <g about="#pgf3" property="automata:relations/hasAsStateContainer" resource="#pgf4" />
+  <g about="#pgf5" property="rdf:type" resource="rdf:Seq" />
+  <g about="#pgf3" property="automata:relations/hasAsTransitionContainer" resource="#pgf5" />
+  <g id="pgf6"  about="#pgf6" property="rdf:value">
+    <!-- State $q_0$ -->
+    <g about="#pgf6" property="rdf:type" resource="automata:types/state" />
+    <g about="#pgf4" property="rdf:_1" resource="#pgf6" />
+    <g about="#pgf6" property="rdf:type" resource="automata:properties/initial" />
+    <g stroke="#f00">    <!-- Red Line -->
+      <path id="pgf6bp" d="M 14.22636 0.0 C 14.22636 7.8571 7.8571 14.22636 0.0 14.22636 ..." />
+      ...
+    </g>
+  </g>
+  <g id="pgf7"  about="#pgf7" property="rdf:value">
+    <!-- State $q_1$ -->
+    <g about="#pgf7" property="rdf:type" resource="automata:types/state" />
+    <g about="#pgf4" property="rdf:_2" resource="#pgf7" />
+    <path id="pgf7bp" d="M 56.90549 0.0 C 56.90549 7.8571 50.53622 14.22636 42.67912 14.22636 ..." />
+    ...
+  </g>
+  <g id="pgf8" >
+    <!-- Transition from $q_0$ to $q_1$ -->
+    <g about="#pgf8" property="rdf:type" resource="automata:types/transition" />
+    <g about="#pgf8" property="automata:properties/symbolReadFromTape" content="a" />
+    <g about="#pgf8" property="automata:relations/oldState" resource="#pgf6" />
+    <g about="#pgf8" property="automata:relations/newState" resource="#pgf7" />
+    <g about="#pgf5" property="rdf:_1" resource="#pgf8" />
+    <path id="pgf8p" d="M 14.52637 0.0 L 26.49275 0.0"/>
+    ...
+  </g>
+  <g id="pgf11" >
+    <!-- Transition loop at $q_1$ -->
+    <g about="#pgf11" property="rdf:type" resource="automata:types/transition" />
+    <g about="#pgf11" property="automata:properties/symbolReadFromTape" content="b" />
+    <g about="#pgf11" property="automata:relations/oldState" resource="#pgf7" />
+    <g about="#pgf11" property="automata:relations/newState" resource="#pgf7" />
+    <g about="#pgf5" property="rdf:_2" resource="#pgf11" />
+    <path id="pgf11p" d="M 38.91211 14.05888 C 33.07051 35.8591 51.00113 36.72765 47.05392 16.66444"/>
+    ...
+  </g>
+  <g id="pgf12"  about="#pgf12" property="rdf:value">
+    <!-- State $q_2$ -->
+    <g about="#pgf12" property="rdf:type" resource="automata:types/state" />
+    <g about="#pgf4" property="rdf:_3" resource="#pgf12" />
+    <g about="#pgf12" property="rdf:type" resource="automata:properties/final" />
+    <g stroke-width="1.80002">     <!-- Double Line -->
+      <path id="pgf12bp" d="M 99.58461 0.0 C 99.58461 7.8571 93.21535 14.22636 85.35825 14.22636 ..." />
+      ...
+    </g>
+  </g>
+  <g id="pgf13" >
+    <!-- Transition from $q_1$ to $q_2$ -->
+    <g about="#pgf13" property="rdf:type" resource="automata:types/transition" />
+    <g about="#pgf13" property="automata:properties/symbolReadFromTape" content="a" />
+    <g about="#pgf13" property="automata:relations/oldState" resource="#pgf7" />
+    <g about="#pgf13" property="automata:relations/newState" resource="#pgf12" />
+    <g about="#pgf5" property="rdf:_3" resource="#pgf13" />
+    <path id="pgf13p" d="M 57.20549 0.0 L 69.17188 0.0"/>
+    ...
+  </g>
+</g>
+\end{codeexample}
+
+当某 \textsc{rdf}a 工具处理这段代码时，会得到下图，其中蓝色节点表示
+资源：
+
+\ifluatex
+\else
+    本节示例只能使用 \hologo{LuaTeX} 排版
+    \endgroup\expandafter\endinput
+\fi
+
+{
+  \newbox\myboxa
+  \setbox\myboxa=\hbox{\tiny {\tikz\node[circle, draw=red, fill=white] {$q_0$};}}
+  \newbox\myboxb
+  \setbox\myboxb=\hbox{\tiny {\tikz\node[circle, draw,fill=white] {$q_1$};}}
+  \newbox\myboxc
+  \setbox\myboxc=\hbox{\tiny {\tikz\node[circle, draw,fill=white, double] {$q_2$};}}
+  \catcode`\_=11
+  \begin{tikzpicture}[font=\tiny\ttfamily, > = {Stealth [round, sep]}]
+  \graph [layered layout, sibling sep=1mm, sibling distance=0pt,
+  resource/.style = {align=left,font=\footnotesize\ttfamily, draw = blue, thick, fill=blue!20, rounded corners},
+  predicate/.style = {align=right,font=\scriptsize\ttfamily,fill=black!5,rotate=90,anchor=mid east, rounded corners},
+  tail anchor=south, head anchor=north] {
+    pgf3/\#pgf3[resource]   -- /"rdf:type"[predicate] -> automaton[as={automata:\\types/\\automaton},resource];
+    pgf3/\#pgf3[resource]   -- /"automata:\\properties/deterministic"[predicate] -> /{"yes"}[resource];
+    pgf4/\#pgf4[resource]   -- /"rdf:type"[predicate] -> rdf:Seq[resource];
+    pgf3/\#pgf3[resource]   -- /"automata:\\relations/\\hasAsStateContainer"[predicate] -> pgf4[resource];
+    pgf5/\#pgf5[resource]   -- /"rdf:type"[predicate] -> rdf:Seq[resource];
+    pgf3/\#pgf3[resource]   -- /"atuomata:\\relations/\\hasAsTransitionContainer"[predicate] -> pgf5[resource];
+    pgf6/\#pgf6[resource]   -- /"rdf:value"[predicate] -> /[as={\box\myboxa},resource];
+    pgf6/\#pgf6[resource]   -- /"rdf:type"[predicate] -> state/"automata:\\types/state"[resource];
+    pgf4/\#pgf4[resource]   -- /"rdf:_1"[predicate] -> pgf6[resource];
+    pgf6/\#pgf6[resource]   -- /"rdf:type"[predicate] -> initial/"automata:\\properties/\\initial"[resource];
+    pgf7/\#pgf7[resource]   -- /"rdf:value"[predicate] ->  /[as={\box\myboxb},resource];
+    pgf7/\#pgf7[resource]   -- /"rdf:type"[predicate] -> state/"automata:\\types/state"[resource];
+    pgf4/\#pgf4[resource]   -- /"rdf:_2"[predicate] -> pgf7[resource];
+    pgf12/\#pgf12[resource] -- /"rdf:value"[predicate] -> /[as={\box\myboxc},resource];
+    pgf12/\#pgf12[resource] -- /"rdf:type"[predicate] -> state/"automata:\\types/state"[resource];
+    pgf4/\#pgf4[resource]   -- /"rdf:_3"[predicate] -> pgf12[resource];
+    pgf12/\#pgf12[resource] -- /"rdf:type"[predicate] -> final/"automata:\\properties/\\final"[resource];
+    pgf8/\#pgf8[resource]   -- /"rdf:type"[predicate] -> transition/"automata:\\types/\\transition"[resource];
+    pgf8/\#pgf8[resource]   -- /"automata:\\properties/\\symbolReadFromTape"[predicate] -> /{"a"}[resource];
+    pgf8/\#pgf8[resource]   -- /"automata:\\relations/oldState"[predicate] -> pgf6[resource];
+    pgf8/\#pgf8[resource]   -- /"automata:\\relations/newState"[predicate] -> pgf7[resource];
+    pgf5/\#pgf5[resource]   -- /"rdf:_1"[predicate] -> pgf8[resource];
+    pgf11/\#pgf11[resource] -- /"rdf:type"[predicate] -> transition/"automata:\\types/\\transition"[resource];
+    pgf11/\#pgf11[resource] -- /"automata:\\properties/\\symbolReadFromTape"[predicate] -> /{"b"}[resource];
+    pgf11/\#pgf11[resource] -- /"automata:\\relations/oldState"[predicate] -> pgf7[resource];
+    pgf11/\#pgf11[resource] -- /"automata:\\relations/newState"[predicate] -> pgf7[resource];
+    pgf5/\#pgf5[resource]   -- /"rdf:_2"[predicate] -> pgf11[resource];
+    pgf13/\#pgf13[resource] -- /"rdf:type"[predicate] -> transition/"automata:\\types/\\transition"[resource];
+    pgf13/\#pgf13[resource] -- /"automata:\\properties/\\symbolReadFromTape"[predicate] -> /{"a"}[resource];
+    pgf13/\#pgf13[resource] -- /"automata:\\relations/oldState"[predicate] -> pgf7[resource];
+    pgf13/\#pgf13[resource] -- /"automata:\\relations/newState"[predicate] -> pgf12[resource];
+    pgf5/\#pgf5[resource]   -- /"rdf:_3"[predicate] -> pgf13[resource];
+  };
+\end{tikzpicture}
+}
+
+\endgroup

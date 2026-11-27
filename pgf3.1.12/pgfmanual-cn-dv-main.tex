@@ -1,0 +1,720 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{创建数据可视化}
+\label{section-dv-main}
+\label{section-dv-main-setup}
+
+\subsection{概述}
+
+\todosp{why two labels? The first doesn't seem to be used.}本节说明数据可视化
+是如何在\tikzname 中创建的。为此，你需要引入 |datavisualization| 库，然后使用
+|\datavisualization| 命令，其语法将在本节其余部分讲解。该命令属于下面这个库：
+
+\begin{tikzlibrary}{datavisualization}
+    若希望使用 |\datavisualization| 命令，必须加载本库。它定义了创建基础数据
+    可视化所需的全部样式；更高级的功能则需要加载额外的、更专用的库。
+\end{tikzlibrary}
+
+要完成可视化，基本需要做三件事：
+%
+\begin{enumerate}
+    \item 选择你希望使用的绘图种类（“教科书式绘图”、“科学二维绘图”、
+        “科学球面绘图”等）。做法是向 |\datavisualization| 命令传递一个选项，
+        由它选定这种绘图种类。
+    \item 提供数据点，这通过 |data| 命令完成。
+    \item 此外，你还可以添加选项，以便对可视化外观进行更精细的控制：可以
+        配置刻度与网格线的数量、标签的放置位置、颜色或字体。事实上，由于
+        数据可视化引擎在内部使用\tikzname 样式，你可以对绘图外观进行极其
+        精细的控制。
+\end{enumerate}
+
+|\datavisualization| 命令的语法经过专门设计：只需提供很少的选项，就能创建
+“默认看起来就不错”的绘图。
+
+本节结构如下：首先解释“数据点”“轴”“可视化器”等概念背后的设计思想，
+这些概念将在后续各节进一步详述；随后讲解 |\datavisualization| 命令的语法；
+参考性小节说明有哪些预定义的绘图种类可供使用。
+
+
+\subsection{概念：数据点与数据格式}
+
+如第~\ref{section-dv-intro-data-points}节所述，数据点是数据可视化引擎处理的
+基本实体。要指定数据点，需使用 |data| 命令，其语法在第~\ref{section-dv-data-syntax}节
+中有更详细的说明。|data| 命令既允许你直接在\TeX 文件中“内联”指定点，
+也允许你指定一个包含数据点的文件名。
+
+\medskip
+\textbf{指定数据点。}
+数据点可以有多种格式。例如，在所谓的\emph{逗号分隔值}格式中，每个数据点占
+一行，数据点的各个属性用逗号分隔。另一种常见格式是所谓的\emph{键--值}格式：
+每一行中，数据点的各个属性通过形如 |attribute=value| 的字符串列表（以逗号
+分隔）来设置。
+
+下面给出两个例子，其中相似的数据以不同格式给出：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes, visualize as smooth line]
+    data {
+      x, y
+      -1.5, 2.25
+      -1, 1
+      -.5, .25
+      0, 0
+      .5, .25
+      1, 1
+      1.5, 2.25
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes, visualize as smooth line]
+    data [format=function] {
+      var x : interval [-1.5:1.5] samples 7;
+      func y = \value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+第一个例子无需显式指定格式，因为默认格式就是用于 |data| 关键字之后数据的
+格式：一列逗号分隔的值，其中每行表示一个数据点。
+
+\medskip
+\textbf{数字精度。}\label{section-dv-expressions}
+数据可视化通常要求比\TeX 提供的高得多的精度和数值范围：\TeX 数字的整数部分
+限于 13 位、小数部分限于 16 位。因此，数据可视化引擎不使用\pgfname 标准的
+数字表示和\TeX 尺寸，读取数据点中的数字时也不使用标准解析器，而是使用
+第~\ref{section-library-fpu}节所述的 |fpu|（浮点单元）库来处理数字。
+
+使用 |fpu| 库会带来若干需要数据可视化系统用户了解的影响：
+%
+\begin{enumerate}
+    \item 你可以在数据点中使用 |100000000000000| 或 |0.00000000001|
+        这样的数字。
+    \item 由于 |fpu| 库不支持高级解析，目前你\emph{不能}在数据点数字中写
+        |3+2| 之类的表达式，否则会报错。
+    \item 不过有一个变通途径：如果数据点中的一个“数字”以括号开头，则括号
+        之间的值\emph{会}使用普通解析器解析：
+        %
+        \begin{itemize}
+            \item |100000| 是允许的。
+            \item |2+3| 会报错。
+            \item |(2+3)| 是允许的，求值为 |5|。
+            \item |(100000)| 会报错，因为$100\,000$超出了普通解析器的
+                精度范围。
+        \end{itemize}
+        %
+        结论是：普通计算都应放在圆括号内，而大数不应被括号包裹。希望将来
+        这些限制会被解除。
+\end{enumerate}
+
+第~\ref{section-dv-formats}节深入介绍了可用的数据格式，并说明如何定义新的
+数据格式。
+
+
+\subsection{概念：轴、刻度与网格}
+
+大多数绘图有两到三条轴：一条水平轴，通常称为$x$轴；一条垂直轴，称为$y$轴；
+可能还有一条沿倾斜方向的轴，称为$z$轴。轴通常画成带\emph{刻度}的直线，
+刻度标示轴上值得关注的位置。数据可视化引擎让你可以细致控制这些刻度渲染在
+何处、使用多少个。引擎会非常谨慎地保证默认情况下刻度位置选得恰到好处。
+
+从数据可视化引擎的角度看，轴是比“仅仅”沿某个维度延伸的直线更一般的概念：
+引擎通过改变数据点在平面中的位置，用轴来可视化某个属性的任意变化。例如，
+在极坐标绘图中，有一条用于角度的“轴”，还有一条用于点到中心距离的“轴”。
+显然，这些轴按照数据点的某个属性改变数据点在平面中的位置；但同样显然的是，
+它们并不指向任何“方向”。
+
+这种做法的一大优点是：为指定或自动推断刻度、网格线“良好”位置而设计的
+强大方法，可以适用于各种情形。例如，你可以用它在极坐标绘图中自动把刻度和
+网格线放在精心选择的角度上。
+
+通常你无需显式指定轴，预定义样式会替你处理好：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [
+    scientific axes,
+    x axis={length=3cm, ticks=few},
+    visualize as smooth line
+  ]
+    data [format=function] {
+      var x : interval [-1.5:1.5] samples 7;
+      func y = \value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [
+    scientific axes=clean,
+    x axis={length=3cm, ticks=few},
+    all axes={grid},
+    visualize as smooth line
+  ]
+    data [format=function] {
+      var x : interval [-1.5:1.5] samples 7;
+      func y = \value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+第~\ref{section-dv-axes}节更详细地说明如何选择和配置轴、刻度与网格线。
+
+
+\subsection{概念：可视化器}
+
+数据点和轴指定\emph{可视化什么}以及\emph{在哪里}可视化；而\emph{可视化器}
+指定\emph{如何}可视化。最常见的可视化器之一是\emph{线条可视化器}，它用一条
+线把平面中各数据点的位置连接起来。另一种常见可视化器是\emph{散点图可视化器}，
+它在数据点位置绘制小标记。更高级的可视化器还有（比如说）箱线图可视化器或
+饼图可视化器。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [
+    scientific axes=clean,
+    x axis={length=3cm, ticks=few},
+    visualize as smooth line
+  ]
+    data [format=function] {
+      var x : interval [-1.5:1.5] samples 7;
+      func y = \value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [
+    scientific axes=clean,
+    x axis={length=3cm, ticks=few},
+    visualize as scatter
+  ]
+    data [format=function] {
+      var x : interval [-1.5:1.5] samples 7;
+      func y = \value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+第~\ref{section-dv-visualizers}节提供了关于可视化器的更多信息及参考列表。
+
+
+\subsection{概念：样式表与图例}
+
+一次数据可视化可能使用多个可视化器。例如，若要创建包含若干条线的绘图，
+每条线都会使用一个单独的可视化器。这时会出现两个问题：
+%
+\begin{enumerate}
+    \item 你可能希望让读者容易区分不同的可视化器。例如，一条线用黑色、
+        另一条用红色、第三条用蓝色；或者你希望一条线实线、另一条虚线、
+        第三条点线。
+
+        指定这类样式比想象中棘手；经验表明，许多绘图的样式选择不当且彼此
+        不一致。为此，数据可视化引入了面向可视化器的\emph{样式表}概念，
+        并附带若干设计良好的预定义样式表。
+    \item 你可能希望补充说明不同可视化器各代表什么。这通常通过图例完成，
+        但更好的做法是直接在可视化内部添加标签。两种方式都受支持。
+\end{enumerate}
+
+下面是一个绘制了三个函数并添加图例的例子。这里使用了两个样式表，使
+\emph{颜色}和\emph{线型（虚实）}都发生变化。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}[baseline]
+  \datavisualization [ scientific axes=clean,
+                       y axis=grid,
+                       visualize as smooth line/.list={sin,cos,tan},
+                       style sheet=strong colors,
+                       style sheet=vary dashing,
+                       sin={label in legend={text=$\sin x$}},
+                       cos={label in legend={text=$\cos x$}},
+                       tan={label in legend={text=$\tan x$}},
+                       data/format=function ]
+  data [set=sin] {
+    var x : interval [-0.5*pi:4];
+    func y = sin(\value x r);
+  }
+  data [set=cos] {
+    var x : interval [-0.5*pi:4];
+    func y = cos(\value x r);
+  }
+  data [set=tan] {
+    var x : interval [-0.3*pi:.3*pi];
+    func y = tan(\value x r);
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+第~\ref{section-dv-style-sheets}节详细介绍样式表与图例。
+
+
+\subsection{用法}
+\label{section-dv-data-syntax}
+
+在\tikzname 图片内部，你可以使用 |\datavisualization| 命令创建数据可视化。
+在一张图片中可以多次使用该命令，从而创建包含多个数据可视化的图片。
+
+\begin{command}{\datavisualization\opt{\oarg{data visualization options}}\meta{data specification}|;|}
+    本命令仅在 |{tikzpicture}| 环境内部可用。
+
+    \meta{数据可视化选项}用于配置数据可视化，即如何描绘数据。这些选项以
+    路径前缀 |/tikz/data visualization| 执行。这意味着此处不能使用 |thin|、
+    |red| 之类普通的\tikzname 选项；相反，有大量专门用于数据可视化的选项
+    可用。
+
+    至少应指定两个选项：首先，使用一个选项为你的绘图选择合适的轴系。
+    典型的可选键为 |school book axes| 或 |scientific axes|，详细信息见
+    第~\ref{section-dv-axes}节。
+
+    其次，使用一个选项选择\emph{如何}可视化数据。这通过 |visualize as line|
+    之类的键完成：顾名思义，它用线把平面中的数据点连接起来从而可视化数据；
+    类似地，|visualize as smooth cycle| 会尝试让一条光滑闭合曲线穿过数据点。
+    可选可视化器的详细信息见第~\ref{section-dv-visualizers}节。
+
+    在这些选项之后，用 \meta{数据规范} 提供实际待可视化的数据。其语法与
+    |\path| 等命令略有相似：\meta{数据规范} 是一连串关键字，后接局部选项
+    和参数，以分号结束。（事实上，与 |\path| 命令一样，\meta{数据可视化
+    选项}不必写在开头，额外的方括号选项可以放在 \meta{数据规范} 内部的
+    任意位置。）
+
+    \meta{数据规范} 中各种可能的关键字在下文逐一说明。
+\end{command}
+
+\begin{datavisualizationoperation}{data}{\opt{\oarg{options}}\opt{\marg{inline data}}}
+    本命令用于为数据可视化指定数据。在一次可视化内部可以多次使用它，每次
+    待读取的数据可以有不同格式，但这些数据将被视为在单个 |data| 命令中
+    指定而统一可视化。
+
+    |data| 命令的行为取决于是否给出了 \meta{内联数据}。若未给出，则必须
+    通过 \meta{选项} 指定一个读取数据的源文件；若给出了 \meta{内联数据}，
+    则不使用任何文件，数据应直接放在\TeX 文件中，并写在包裹 \meta{内联数据}
+    的花括号之间。
+
+    \meta{选项}以前缀 |/pgf/data| 执行。以下选项始终可用：
+    %
+    \begin{key}{/pgf/data/read from file=\meta{filename} (initially \normalfont empty)}
+        若把 |source| 属性设置为非空的 \meta{文件名}，数据将从该文件读取。
+        此时不得给出任何 \meta{内联数据}，连空花括号也不要提供。
+        %
+\begin{codeexample}[code only]
+\datavisualization ...
+  data [read from file=file1.csv]
+  data [read from file=file2.csv];
+\end{codeexample}
+        %
+        反过来，若 |read from file| 为空，数据必须直接以 \meta{内联数据}
+        形式紧跟其后。
+        %
+\begin{codeexample}[code only]
+\datavisualization ...
+  data {
+    x, y
+    1, 2
+    2, 3
+  };
+\end{codeexample}
+    \end{key}
+    %
+    第二个重要的键是 |format|，用于指定数据格式：
+    %
+    \begin{key}{/pgf/data/format=\meta{format} (initially table)}
+        用此键局部设置解析数据所用的格式；预定义格式列表见
+        第~\ref{section-dv-formats}节。
+
+        默认格式是 |table| 格式，也称“逗号分隔值”。第一行是用逗号分隔的
+        属性名，其后每一行构成一个数据点，该行中用逗号分隔的值即为各属性。
+    \end{key}
+
+
+    \medskip
+    \textbf{预设属性。}
+    通常，内联数据或外部数据会为每个数据点包含各个属性的值。但有时你也
+    希望为某个数据集的所有数据点把某个属性设为固定值。例如，假设你有两个
+    源文件 |experiment007.csv| 和 |experiment023.csv|，希望第一个文件的
+    所有数据点把属性 |/data point/experiment id| 设为 7，第二个文件的数据点
+    则设为 23。此时可以在 \meta{选项} 中使用绝对路径指定所需设置，其作用域
+    仅限于当前 |data| 命令：
+    %
+\begin{codeexample}[code only]
+\datavisualization...
+  data [/data point/experiment=7,  read from file=experiment007.csv]
+  data [/data point/experiment=23, read from file=experiment023.csv];
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz
+  \datavisualization [school book axes, visualize as line]
+    data [/data point/x=1] {
+      y
+      1
+      2
+    }
+    data [/data point/x=2] {
+      y
+      2
+      0.5
+    };
+\end{codeexample}
+
+
+    \medskip
+    \textbf{为多个 |data| 命令设置选项。}
+    你可能希望一劳永逸地统一设置格式。可使用下面的键：
+    %
+    \begin{stylekey}{/tikz/every data}
+        每个 |data| 命令都会执行此键。
+    \end{stylekey}
+
+    向多个 |data| 命令传递选项的另一种方式是利用下面的机制：每当使用路径为
+    |/tikz/data visualization/data| 的选项时，该路径会被重映射到
+    |/pgf/data|。这尤其意味着，你可以向 |\datavisualization| 命令传递
+    |data/format=table| 这样的选项，从而为本次数据可视化的所有 |data| 命令
+    设置数据格式。
+
+
+    \medskip
+    \textbf{解析内联数据。}
+    内联指定数据时，\TeX 需要“逐行”读取数据，而\TeX 通常会在很大程度上
+    忽略行尾字符。为此，数据可视化系统会临时改变行尾字符的含义。这只有在
+    \TeX 尚未以其他方式（即作为某个宏的参数）处理过该数据时才可能实现。
+
+    结论是：当整个 |\datavisualization| 命令作为参数传给某个未设置好处理
+    “脆弱”代码的宏时，不能使用内联数据。例如，在 \textsc{beamer} 的
+    |frame| 中，若数据可视化包含内联数据，就需要添加 |fragile| 选项。
+
+    指定外部数据 |source| 时不会出现此问题。
+\end{datavisualizationoperation}
+
+\begin{datavisualizationoperation}{data point}{\opt{\oarg{options}}}
+    本命令用于指定单个数据点。\meta{选项}直接以路径 |/data point| 执行，
+    随后创建一个数据点。这意味着你只需在 \meta{选项} 中用键--值语法指定
+    所有属性的值。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [school book axes, visualize as line]
+  data point [x=1, y=1]    data point [x=1, y=2]
+  data point [x=2, y=2]    data point [x=2, y=0.5];
+\end{codeexample}
+    %
+\end{datavisualizationoperation}
+
+\begin{key}{/tikz/data visualization/data point=\meta{options}}
+    此键是上一条命令的“键形式”。区别在于它可以在样式内部使用。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikzdatavisualizationset{
+  horizontal/.style={
+    data point={x=#1, y=1}, data point={x=#1, y=2}},
+}
+\tikz \datavisualization
+[ school book axes, visualize as line,
+  horizontal=1,
+  horizontal=2 ];
+\end{codeexample}
+    %
+\end{key}
+
+\begin{datavisualizationoperation}{data group}{\opt{\oarg{options}}\marg{name}\opt{|+=|\marg{data specifications}}}
+    你可以把整段 \meta{数据规范} 存入一个\emph{数据组}，从而在多处复用数据，
+    而不必把数据写入外部文件。
+
+    本命令有以下三种语法形式：
+    %
+    \begin{itemize}
+        \item |data group| \opt{\oarg{options}} \marg{name} |=| \marg{data
+            specifications}
+        \item |data group| \opt{\oarg{options}} \marg{name} |+=| \marg{data
+            specifications}
+        \item |data group| \opt{\oarg{options}} \marg{name}
+    \end{itemize}
+    %
+    第一种情况下，创建一个名为 \meta{名称} 的新数据组（同名的已有数据组会被
+    擦除），并把后面的 \meta{数据规范} 存入该数据组。数据组不会被送入渲染
+    流水线，但此刻会被解析，仿佛真的送入了一样。定义的数据组是全局的，因此
+    可以在后续可视化中使用。\meta{选项}会随解析后的 \meta{数据规范} 一并
+    保存。
+
+    第二种情况下，把 \meta{数据规范} 添加到一个已存在的数据组，将其扩充。
+
+    第三种情况（通过识别 \meta{名称} 后面既无等号也无加号来判定）下，
+    插入先前定义的数据组 \meta{名称} 的内容，同时也会执行 \meta{选项}。
+
+    现在先创建一个数据组。注意这里什么都不会画出，因为这个“占位”数据
+    可视化是空的，仅用于定义数据组。
+    %
+\begin{codeexample}[setup code]
+\tikz \datavisualization data group {points} = {
+  data {
+    x, y
+    0, 1
+    1, 2
+    2, 2
+    5, 1
+    2, 0
+    1, 1
+  }
+};
+\end{codeexample}
+
+    现在可以在不同绘图中使用这份数据了：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [school book axes,      visualize as line] data group {points};
+\qquad
+\tikz \datavisualization [scientific axes=clean, visualize as line] data group {points};
+\end{codeexample}
+    %
+\end{datavisualizationoperation}
+
+\begin{datavisualizationoperation}{scope}{\opt{\oarg{options}}\marg{data specification}}
+    作用域可用于嵌套分层的数据集。\meta{选项}以路径 |/pgf/data| 执行，且
+    仅适用于 \meta{数据规范} 内部指定的数据集；该 \meta{数据规范} 内部还可以
+    再次包含 |data| 或 |scope| 命令：
+    %
+\begin{codeexample}[code only]
+\datavisualization...
+  scope [/data point/experiment=7]
+  {
+    data [read from file=experiment007-part1.csv]
+    data [read from file=experiment007-part2.csv]
+    data [read from file=experiment007-part3.csv]
+  }
+  scope [/data point/experiment=23, format=foo]
+  {
+    data [read from file=experiment023-part1.foo]
+    data [read from file=experiment023-part2.foo]
+  };
+\end{codeexample}
+    %
+\end{datavisualizationoperation}
+
+\begin{datavisualizationoperation}{info}{\opt{\oarg{options}}\marg{code}}
+    本命令会在一次数据可视化结束时执行普通的\tikzname \meta{代码}。
+    \meta{选项}以普通路径 |/tikz/| 执行。
+
+    本命令与直接把 \meta{代码} 写在数据可视化之后的唯一区别是：在 |info|
+    命令之后的 \meta{代码} 内部，你仍可访问数据可视化的坐标系；而形成
+    鲜明对比的是，写在数据可视化之后的\tikzname 代码将无法再访问该坐标系。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}[baseline]
+  \datavisualization [ school book axes, visualize as line ]
+  data [format=function] {
+    var x : interval [-0.1*pi:2];
+    func y = sin(\value x r);
+  }
+  info {
+    \draw [red] (visualization cs: x={(.5*pi)}, y=1) circle [radius=1pt]
+      node [above,font=\footnotesize] {extremal point};
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+    可以看到，在数据可视化内部可以使用一个特殊的坐标系：
+
+    \begin{coordinatesystem}{visualization}
+        与其他坐标系一样，语法为
+        \declare{|(visualization cs:|\meta{属性--值对列表}|)|}。
+        效果如下：对 \meta{列表} 中的每一对 \meta{属性}|=|\meta{值}，
+        把键 |/data point/|\meta{属性} 设为 \meta{值}；随后计算生成的数据点
+        在画布上“将位于”何处（但不会把该数据点传给可视化器）。
+    \end{coordinatesystem}
+\end{datavisualizationoperation}
+
+\begin{datavisualizationoperation}{info'}{\opt{\oarg{options}}\marg{code}}
+    本命令的工作方式与 |info| 相同，只是 \meta{代码} 在可视化完成\emph{之前}
+    执行，从而允许你把东西画在可视化的\emph{背后}。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}[baseline]
+  \datavisualization [ school book axes, visualize as line ]
+  data [format=function] {
+    var x : interval [-0.1*pi:2];
+    func y = sin(\value x r);
+  }
+  info' {
+    \fill [red] (visualization cs: x={(.5*pi)}, y=1) circle [radius=2mm];
+  };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{datavisualizationoperation}
+
+\label{section-dv-bounding-box}%
+\begin{predefinednode}{data visualization bounding box}
+    这个矩形节点保存当前正在构建的数据可视化的边界框。它在 |info| 命令内部
+    或需要添加标签时可能有用。
+\end{predefinednode}
+
+\begin{predefinednode}{data bounding box}
+    这个矩形节点与 |data visualization bounding box| 类似，但它只跟踪实际
+    数据。网格线、刻度、轴标签、刻度标签以及所有不属于实际数据的其他信息
+    所需的空间都不计入此框。
+\end{predefinednode}
+
+
+\subsection{进阶：在数据可视化过程中执行用户代码}
+\label{section-dv-user-code}
+
+以下键可传给 |\datavisualization| 命令，使你能在数据可视化过程中的特定时刻
+执行某些代码。关于该过程以及各信号在何时发出的细节，见
+第~\ref{section-dv-backend}节。
+
+\begin{key}{/tikz/data visualization/before survey=\meta{code}}
+    \meta{代码}被传给数据可视化对象的 |before survey| 方法，并在合适的时机
+    执行（细节见第~\ref{section-dv-backend}节）。
+
+    以下命令的工作方式与此相同：
+\end{key}
+%
+\begin{key}{/tikz/data visualization/at start survey=\meta{code}}
+\end{key}
+%
+\begin{key}{/tikz/data visualization/at end survey=\meta{code}}
+\end{key}
+%
+\begin{key}{/tikz/data visualization/after survey=\meta{code}}
+\end{key}
+%
+\begin{key}{/tikz/data visualization/before visualization=\meta{code}}
+\end{key}
+%
+\begin{key}{/tikz/data visualization/at start visualization=\meta{code}}
+\end{key}
+%
+\begin{key}{/tikz/data visualization/at end visualization=\meta{code}}
+\end{key}
+%
+\begin{key}{/tikz/data visualization/after visualization=\meta{code}}
+\end{key}
+
+
+\subsection{进阶：创建新对象}
+
+只有在你希望从头创建新的渲染流水线（而不是像通常那样修改已有流水线）时，
+才需要下面这个键。下文假定你已熟悉第~\ref{section-dv-backend}节的概念。
+
+\begin{key}{/tikz/data visualization/new object=\meta{options}}
+    此键有两个用途：
+    %
+    \begin{enumerate}
+        \item 这种方法让你可以方便地把新对象作为渲染流水线的一部分创建，
+            用 \meta{选项} 指定参数，而不必直接调用 |\pgfoonew|。由于可以
+            充分利用键机制的全部能力，例如很容易控制构造函数的参数是否
+            展开。
+        \item 对象不会立即创建，而是在可视化即将开始时才创建。这使得你可以
+            声明必须创建某个对象，但其构造函数的参数值可能依赖于尚未设置的
+            键。一个典型应用是创建轴对象：当你写出 |scientific axes| 时，
+            内部使用 |new object| 命令创建代表这些轴的两个对象；而
+            |x={length=5cm}| 之类的键只能在\emph{之后}用于指定需要传给这些
+            对象构造函数的参数。
+  \end{enumerate}
+
+    以下键可用于 \meta{选项} 内部：
+    %
+    \begin{key}{/tikz/data visualization/class=\meta{class name}}
+        待创建对象的类。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/when=\meta{phase name} (initially before survey)}
+        此键用于指定对象何时创建。如前所述，对象不会立即创建，而是在渲染
+        过程中的某个时刻创建。你可以指定数据可视化对象定义的任意阶段，
+        细节见第~\ref{section-dv-backend}节。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/store=\meta{key name}}
+        若 \meta{键名} 非空，对象创建后会把该对象的句柄存入 \meta{键名}。
+        若 \meta{键名} 中已存有句柄，则不会重复创建该对象。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/before creation=\meta{code}}
+        这段代码在对象最终创建之前执行，可用于计算随后传给构造函数的值。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/after creation=\meta{code}}
+        这段代码在对象刚创建之后执行。刚创建对象的句柄可在 |\tikzdvobj|
+        中取得。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/arg1=\meta{value}}
+        作为第一个参数传给构造函数的值。类似地，|arg2| 到 |arg8| 键指定
+        更多待传参数。自然地，设置了多少个参数就只传多少个实参。例子如下：
+        %
+\begin{codeexample}[code only]
+\tikzdatavisualizationset{
+  new object={
+    class = example class,
+    arg1  = foo,
+    arg2  = \bar
+  }
+}
+\end{codeexample}
+        %
+        会在稍后执行下面的对象创建代码：
+        %
+\begin{codeexample}[code only]
+\pgfoonew \tikzdvobj=new example class(foo,\bar)
+\end{codeexample}
+        %
+        注意，你可以借助 |.expand once| 之类的键机制，传递宏的值而不是宏
+        本身：
+        %
+\begin{codeexample}[code only]
+\tikzdatavisualizationset{
+  new object={
+    class              = example class,
+    arg1               = foo,
+    arg2/.expand once  = \bar
+  }
+}
+\end{codeexample}
+        %
+        现在，若稍后创建对象时 |\bar| 被设为 |This \emph{is} it.|\@，
+        则会执行下面的对象创建代码：
+        %
+\begin{codeexample}[code only]
+\pgfoonew \tikzdvobj=new example class(foo,This \emph{is} it)
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/arg1 from key=\meta{key}}
+        工作方式与 |arg1| 相同，只是传给构造函数的值是对象创建时刻指定
+        \meta{键} 的当前值。
+        %
+\begin{codeexample}[code only]
+\tikzdatavisualizationset{
+  new object={
+    class              = example class,
+    arg1 from key      = /tikz/some key
+  }
+}
+\tikzset{some key/.initial=foobar}
+\end{codeexample}
+        %
+        会执行下面的代码：
+        %
+\begin{codeexample}[code only]
+\pgfoonew \tikzdvobj=new example class(foobar)
+\end{codeexample}
+        %
+        自然地，也提供了 |arg2 from key| 到 |arg8 from key| 这些键。
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/arg1 handle from key=\meta{key}}
+        工作方式与 |arg1 from key| 相同，只是该键必须保存一个对象，传给
+        构造函数的不是对象本身，而是指向该对象的句柄。
+    \end{key}
+\end{key}

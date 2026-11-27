@@ -1,0 +1,356 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{透明度}
+\label{section-transparency}
+
+关于透明度、淡出和透明度组等概念的介绍，请参阅第~\ref{section-tikz-transparency}节。
+
+
+\subsection{指定统一不透明度}
+
+指定描画和/或填充的不透明度非常简单。
+
+\begin{command}{\pgfsetstrokeopacity\marg{value}}
+    设置描画操作的不透明度。\meta{value} 应是 |0| 到 |1| 之间的数字，
+    其中 |1| 表示“完全不透明”，|0| 表示“完全透明”。像 |0.5| 这样的值
+    会使路径以半透明方式描画。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfsetlinewidth{5mm}
+  \color{red}
+  \pgfpathcircle{\pgfpoint{0cm}{0cm}}{10mm} \pgfusepath{stroke}
+  \color{black}
+  \pgfsetstrokeopacity{0.5}
+  \pgfpathcircle{\pgfpoint{1cm}{0cm}}{10mm} \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetfillopacity\marg{value}}
+    设置填充操作的不透明度。与描画一样，\meta{value} 应是 |0| 到~|1|
+    之间的数字。
+
+    “填充透明度”也会应用于文本和图像。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \pgfsetfillopacity{0.5}
+  \fill[red]   (90:1cm)  circle [radius=11mm];
+  \fill[green] (210:1cm) circle [radius=11mm];
+  \fill[blue]  (-30:1cm) circle [radius=11mm];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+请注意下面的效果：如果你为描画或填充设置了某个不透明度，并对同一区域
+描画或填充两次，效果会叠加：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \pgfsetfillopacity{0.5}
+  \fill[red] (0,0) circle [radius=1];
+  \fill[red] (1,0) circle [radius=1];
+\end{tikzpicture}
+\end{codeexample}
+
+通常这正是你想要的，但并非总是如此。你可以使用透明度组（见本节末尾）
+来改变这一行为。
+
+
+\subsection{指定混合模式}
+
+要设置混合模式，请使用下面的命令：
+
+\begin{command}{\pgfsetblendmode\marg{mode}}
+    把混合模式设置为第~\ref{section-blend-modes}节所述值之一。如该节所述，
+    混合模式是 \textsc{pdf} 的一项高级功能，并不总能被正确渲染。
+    %
+\begin{codeexample}[]
+\tikz [transparency group] {
+  \pgfsetblendmode{screen}
+
+  \fill[red!90!black]   ( 90:.6) circle [radius=1];
+  \fill[green!80!black] (210:.6) circle [radius=1];
+  \fill[blue!90!black]  (330:.6) circle [radius=1];
+}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{指定淡出}
+
+\pgfname\ 指定淡出的方法相当通用：你使用任意标准图形命令“绘制”出
+淡出。具体而言：先创建一幅普通图片，其中甚至可以包含文本、图像和渐变；
+然后基于这幅图片创建一个淡出。为此，系统会分析图片每个像素的
+\emph{亮度}（luminosity）：像素越亮，亮度越高——黑色像素的亮度为
+$0$，白色像素的亮度为 $1$，灰色像素以及红色像素则取某个中间值。使用
+淡出时，像素的亮度决定了淡出在该位置的不透明度：图片为黑色的位置将
+完全透明，图片为白色的位置将完全不透明；图片中完全未绘制的位置始终
+完全透明。
+
+\begin{command}{\pgfdeclarefading\marg{name}\marg{contents}}
+    此命令声明一个名为 \meta{name} 的淡出，供后续使用。淡出所依据的
+    “图片”由 \meta{contents} 给出。\meta{contents} 通常被排版在一个
+    \TeX\ 盒子中，所得盒子即用作“图片”。特别地，如果希望在
+    \meta{contents} 内部使用 \pgfname\ 命令，必须显式开启一个
+    |{pgfpicture}| 环境。
+
+    先从一个简单例子开始。我们的第一幅淡出图只是一些文字：
+    %
+\begin{codeexample}[]
+\pgfdeclarefading{fading1}{\textcolor{white}{Ti\emph{k}Z}}
+\begin{tikzpicture}
+  \fill [black!20] (0,0) rectangle (2,2);
+  \fill [black!30] (0,0) arc (180:0:1);
+  \pgfsetfading{fading1}{\pgftransformshift{\pgfpoint{1cm}{1cm}}}
+  \fill [red] (0,0) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    这里发生了什么？“淡出图”大部分是透明的，只有组成 Ti\emph{k}Z
+    一词的像素除外。这些像素是\emph{白色}的，因此亮度很高，这又意味着
+    淡出中这些像素高度不透明。因此，大红矩形中只有与这些不透明像素位置
+    重合的像素会“透出来”。
+
+    淡出图中的白色像素在淡出里是不透明的，这多少有些违反直觉。为此，
+    颜色 |pgftransparent| 被定义为与 |black| 相同。这样，淡出图中
+    完全透明的部分可以写 |pgftransparent|，不透明部分写
+    |pgftransparent!0|，透明度为 20\% 的部分则写 |pgftransparent!20|
+    之类。
+
+    此外，颜色 |pgftransparent!0|（与白色相同，对应完全不透明）会在
+    淡出图开始处被设为默认颜色。因此，上面例子中的 |\color{white}|
+    其实并非必需。
+
+    接下来，创建一个从左到右越来越透明的淡出。为此，在淡出图中放置一个
+    渐变，左侧颜色为 |pgftransparent!0|，右侧颜色为
+    |pgftransparent!100|。
+    %
+\begin{codeexample}[]
+\pgfdeclarefading{fading2}
+{\tikz \shade[left color=pgftransparent!0,
+              right color=pgftransparent!100] (0,0) rectangle (2,2);}
+\begin{tikzpicture}
+  \fill [black!20] (0,0) rectangle (2,2);
+  \fill [black!30] (0,0) arc (180:0:1);
+  \pgfsetfading{fading2}{\pgftransformshift{\pgfpoint{1cm}{1cm}}}
+  \fill [red] (0,0) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+
+    最后一个示例中，我们创建一个基于径向渐变的淡出。
+    %
+\begin{codeexample}[]
+\pgfdeclareradialshading{myshading}{\pgfpointorigin}
+{
+  color(0mm)=(pgftransparent!0);
+  color(5mm)=(pgftransparent!0);
+  color(8mm)=(pgftransparent!100);
+  color(15mm)=(pgftransparent!100)
+}
+\pgfdeclarefading{fading3}{\pgfuseshading{myshading}}
+\begin{tikzpicture}
+  \fill [black!20] (0,0) rectangle (2,2);
+  \fill [black!30] (0,0) arc (180:0:1);
+  \pgfsetfading{fading3}{\pgftransformshift{\pgfpoint{1cm}{1cm}}}
+  \fill [red] (0,0) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+声明淡出之后即可使用它。与渐变一样，使用淡出也有不同的命令：
+
+\begin{command}{\pgfsetfading\marg{name}\marg{transformations}}
+    此命令把图形状态参数“fading”设置为先前定义的淡出 \meta{name}。
+    该图形状态与其他图形状态一样，会持续到当前作用域结束，或直到选择了
+    不同的透明度设置为止。
+
+    淡出被安装时，会以其自然尺寸居中于原点。淡出图原始边界框之外的
+    一切都是透明的，因此淡出实际上会被裁剪到该边界框内。
+
+    \meta{transformations} 在淡出使用之前应用于它，其中包含像
+    |\pgftransformshift| 这样的普通 \pgfname\ 变换命令。你也可以用此
+    命令缩放淡出。不过请注意，变换在内部需要求逆，这可能带来误差；如果
+    使用较强的 \meta{transformation}，后续图形可能会略微失真。
+    %
+\begin{codeexample}[]
+\pgfdeclarefading{fading2}
+{\tikz \shade[left color=pgftransparent!0,
+              right color=pgftransparent!100] (0,0) rectangle (2,2);}
+\begin{tikzpicture}
+  \fill [black!20] (0,0) rectangle (2,2);
+  \fill [black!30] (0,0) arc (180:0:1);
+  \pgfsetfading{fading2}{}
+  \fill [red] (0,0) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\pgfdeclarefading{fading2}
+{\tikz \shade[left color=pgftransparent!0,
+              right color=pgftransparent!100] (0,0) rectangle (2,2);}}]
+\begin{tikzpicture}
+  \fill [black!20] (0,0) rectangle (2,2);
+  \fill [black!30] (0,0) arc (180:0:1);
+  \pgfsetfading{fading2}{\pgftransformshift{\pgfpoint{1cm}{1cm}}
+                         \pgftransformrotate{20}}
+  \fill [red] (0,0) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetfadingforcurrentpath\marg{name}\marg{transformations}}
+    此命令的工作方式与 |\pgfsetfading| 类似，但淡出会按以下规则缩放和
+    变换：
+    %
+    \begin{enumerate}
+        \item 如果当前路径为空，此命令效果与 |\pgfsetfading| 相同。
+        \item 否则，假定淡出尺寸为 100bp × 100bp。
+        \item 对淡出进行缩放和平移（使用相应的变换），使位置
+            $(25\mathrm{bp},25\mathrm{bp})$ 落在当前路径的左下角，
+            位置 $(75\mathrm{bp},75\mathrm{bp})$ 落在当前路径的
+            右上角。
+    \end{enumerate}
+    %
+    请注意，这些规则与 |\pgfshadepath| 用于渐变的规则相同。完成这些
+    变换后，再执行 \meta{transformations}（通常是旋转）。
+    %
+\begin{codeexample}[]
+\pgfdeclarehorizontalshading{shading}{100bp}
+{ color(0pt)=(transparent!0);    color(25bp)=(transparent!0);
+  color(75bp)=(transparent!100); color(100bp)=(transparent!100)}
+
+\pgfdeclarefading{fading}{\pgfuseshading{shading}}
+
+\begin{tikzpicture}
+  \fill [black!20] (0,0) rectangle (2,2);
+  \fill [black!30] (0,0) arc (180:0:1);
+
+  \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+  \pgfsetfadingforcurrentpath{fading}{}
+  \pgfusepath{discard}
+
+  \fill [red] (0,0) rectangle (2,1);
+
+  \pgfpathrectangle{\pgfpoint{0cm}{1cm}}{\pgfpoint{2cm}{1cm}}
+  \pgfsetfadingforcurrentpath{fading}{\pgftransformrotate{90}}
+  \pgfusepath{discard}
+
+  \fill [red] (0,1) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetfadingforcurrentpathstroked\marg{name}\marg{transformations}}
+    此命令的工作方式与 |\pgfsetfadingforcurrentpath| 类似，只是当前路径
+    在 $x$ 和 $y$ 两个方向上都按线宽扩大。这正是为补偿以下事实所需的
+    扩大：当当前路径将被描画时，需要在路径边界框四周加上这么多，才能
+    真正容纳描画后的路径。
+    %
+\begin{codeexample}[preamble={\pgfdeclarehorizontalshading{shading}{100bp}
+{ color(0pt)=(transparent!0);    color(25bp)=(transparent!0);
+  color(75bp)=(transparent!100); color(100bp)=(transparent!100)}
+%
+\pgfdeclarefading{fading}{\pgfuseshading{shading}}}]
+\begin{tikzpicture}
+  \pgfsetlinewidth{2mm}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{2cm}{0cm}}
+  \pgfsetfadingforcurrentpathstroked{fading}{}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{透明度组}
+
+透明度组使用下面的命令声明。
+
+\begin{environment}{{pgftransparencygroup}\opt{\oarg{options}}}
+    此环境只应在 |{pgfpicture}| 内部使用。它具有以下效果：
+    %
+    \begin{enumerate}
+        \item \meta{environment contents} 在描画/填充时“忽略任何外部
+            透明度”。也就是说，此前所有透明度设置都被忽略（你仍可以在
+            组内设置透明度，但此处先不展开）。这意味着，如果在
+            \meta{environment contents} 中用黑色描画某个像素三次，它就是
+            纯黑色；随后用白色描画它，就得到白色像素，依此类推。
+        \item 组完成后，会作为一个整体被绘制。此时\emph{填充}透明度设置
+            才应用于所得图片。例如，用黑色画了三次又用白色画了一次的
+            像素，最终只是白色；于是这个白色会与页面上组“背后”的任何
+            内容混合。
+    \end{enumerate}
+
+    可选的 \meta{options} 是进一步配置透明度组的键。目前定义了两个键：
+    %
+    \begin{itemize}
+        \item \declare{|knockout|\opt{|=|\meta{true or false}}} 配置该组
+            是否为抠除组（knockout group；若未给出参数，则假定为
+            |true|；初始时该键始终为 false，即使以嵌套方式使用命令也是
+            如此）。关于抠除组的详情见
+            第~\ref{section-transparency-groups}节。
+        \item \declare{|isolated|\opt{|=|\meta{true or false}}} 类似，
+            但配置该组是否为隔离组（isolated group）。关于隔离组的
+            详情同样见第~\ref{section-transparency-groups}节。
+    \end{itemize}
+
+    请注意，根据驱动程序不同，\pgfname\ 可能需要猜测透明度组内容的
+    尺寸（因为这样的组在 \textsc{pdf} 中被放入一个 XForm，必须提供
+    边界框）。通常 \pgfname\ 会使用透明度组结束时图片边界框的大小，
+    再加上 1cm 的安全边距。正常情况下这能良好工作，因为图片边界框
+    本来就包含所有内容。不过，如果你关闭了图片尺寸跟踪，或者使用了
+    画布变换，就可能需要确保边界框足够大。技巧是：局部创建一幅“足够
+    大”的图片，然后在忽略尺寸的情况下把它插入主图片。下面的示例展示了
+    做法：
+
+% TODO: Nesting tikzpictures is NOT supported
+{\ifpgfmanualexternalize\tikzexternaldisable\fi
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.symbols}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (2,2);
+
+  % Stuff outside the picture, but still in a transparency group.
+  \node [left,overlay] at (0,1) {
+    \begin{tikzpicture}
+      \pgfsetfillopacity{0.5}
+      \pgftransparencygroup
+      \node at (2,0) [forbidden sign,line width=2ex,draw=red,fill=white]
+        {Smoking};
+      \endpgftransparencygroup
+    \end{tikzpicture}
+  };
+\end{tikzpicture}
+\end{codeexample}
+}%
+
+\end{environment}
+
+\begin{plainenvironment}{{pgftransparencygroup}}
+    该环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgftransparencygroup}}
+    该环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

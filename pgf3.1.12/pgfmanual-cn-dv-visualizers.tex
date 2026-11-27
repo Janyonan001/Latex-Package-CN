@@ -1,0 +1,756 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{可视化器}
+\label{section-dv-visualizers}
+
+\subsection{概述}
+
+在数据可视化中，一长串数据点借助\emph{可视化器}被\emph{可视化}。回顾一下：
+如第~\ref{section-dv-axes}节所述，由轴系决定数据点在\emph{何处}可视化；
+而由可视化器决定\emph{如何}可视化。
+
+最基本、最常见的可视化器是\emph{线条可视化器}。它只是用直线把相邻数据点
+连接起来，用以表示线上的点在真实数据点之间插值，或用直线表示数据点出现的
+先后顺序。另一种更“保守”的可视化器是\emph{散点可视化器}或称\emph{标记
+可视化器}，它只在每个数据点处放置一个小标记。这种可视化器不暗示数据点
+之间存在任何插值或顺序关系。
+
+不过，可视化器也可以更复杂。例如，用于箱线图的可视化器可以把一个数据点
+可视化为一个箱子，连同中位数、标准差、离群点和其他信息；矩形可视化器可以
+把数据点可视化为较大的区域；投影可视化器可以把数据点投影到不同轴上；
+等等。
+
+创建新可视化器并不容易，因为需要实现一个新的\pgfname 类。幸运的是，使用
+可视化器要简单得多：每一种可视化器都有一个对应的键，可用于创建该可视化器；
+随后可用更多键配置可视化器并把它连接到数据。
+
+一次数据可视化中可能同时存在多个可视化器。这发生在不同情形下：
+%
+\begin{itemize}
+    \item 一次数据可视化可能包含若干待可视化的独立数据集。可能有一个折线图
+        （使用线条可视化器）和一个散点图（使用散点可视化器）。
+
+        这时，对每个数据点只有一个可视化器会起作用。为此，每个数据点都有
+        一个名为 |visualizer| 的属性，它告诉各可视化器对象是否应当对该
+        数据点“作出反应”。
+    \item 单个数据点可能被可视化多次。例如，散点可视化器可能在数据点在
+        页面上的位置画一个标记，而投影可视化器还可能在投影位置再画一个
+        标记。
+\end{itemize}
+
+
+\subsection{用法}
+
+\subsubsection{使用单个可视化器}
+
+使用可视化器最简单的情形是：只有一个数据集、以一种样式可视化的数据可视化。
+这时，选择可视化器所需做的全部工作，就是在 |\datavisualization| 命令上
+使用一个以 |visualize as ...| 开头的选项：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+% Define a data set:
+\tikz \datavisualization data group {example} = {
+data {
+  x, y
+  0, 0
+  0.5, 2
+  1, 2
+  1.5, 1.5
+  2, 0.5
+}};
+\tikz \datavisualization [school book axes, visualize as line]        data group {example};
+\qquad
+\tikz \datavisualization [school book axes, visualize as smooth line] data group {example};
+\qquad
+\tikz \datavisualization [school book axes, visualize as scatter]     data group {example};
+\end{codeexample}
+
+设置可视化器样式的方法在第~\ref{section-dv-visualizer-styling}节讨论。
+
+
+\subsubsection{使用多个可视化器}
+
+一次数据可视化可能包含多个数据组，而我们可能希望为每个数据集使用不同的
+可视化器。这时需要某种方式告诉数据可视化引擎：不同数据点应当配合哪个
+可视化器使用。
+
+为解决这个问题，你可以给可视化器\emph{命名}。可视化器的名称既可用于配置
+该可视化器，也可用于指明数据点“属于”该可视化器。
+
+给可视化器命名很简单：|visualize as ...| 键实际接受一个参数，即可视化器
+的名称。例如，下面的代码创建三个名为 |sin|、|cos|、|tan| 的可视化器：
+%
+\begin{codeexample}[code only]
+visualize as line=sin,
+visualize as line=cos,
+visualize as scatter=tan
+\end{codeexample}
+
+（若只写 |visualize as line| 而不提供名称，则默认选用名称 |line|；
+|visualize as scatter| 默认名称为 |scatter|，依此类推。）
+
+为指明哪些数据点应由哪个可视化器可视化，下面这个键很重要：
+
+\begin{key}{/data point/set}
+    只有当可视化器的名称与此键的值匹配时，它才会对该数据点起作用。初始时，
+    此键被设为最后创建的可视化器；因此若只有一个可视化器，就无需设置或
+    操心此键。
+\end{key}
+
+由于 |set| 键的路径前缀为 |/data point|，它可以像数据点的任何其他属性那样
+设置：
+%
+\begin{codeexample}[width=7cm,preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization
+ [scientific axes=clean,
+  visualize as line=sin,
+  visualize as line=cos,
+  visualize as scatter=tan]
+data {
+  x, y, set
+  0, 0, sin
+  1, 1, sin
+  2, 0, sin
+  3, -1, sin
+  4, 0, sin
+  0, 1, cos
+  1, 0, cos
+  0, 0, tan
+  1, 1, tan
+  2, 2, tan
+  3, 4, tan
+  2, -1, cos
+  3, 0, cos
+  4, 1, cos
+};
+\end{codeexample}
+
+可以看到，具有相同 |set| 属性的数据点不必连续排列。
+
+上述指定可视化器的方法很好用，但在多数情况下，更自然的做法是把 |set|
+属性排除在数据表之外。借助多个 |data| 并使用下面这个键即可轻松做到：
+
+\begin{key}{/pgf/data/set=\meta{name}}
+    |/data point/set=|\meta{名称} 的简写。
+    %
+\begin{codeexample}[width=7cm,preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization
+ [scientific axes=clean,
+  visualize as line=sin,
+  visualize as line=cos]
+data [set=sin] {
+  x, y
+  0, 0
+  1, 1
+  2, 0
+  3, -1
+  4, 0
+}
+data [set=cos] {
+  x, y
+  0, 1
+  1, 0
+  2, -1
+  3, 0
+  4, 1
+};
+\end{codeexample}
+    %
+\end{key}
+
+当你需要在一张绘图中可视化若干相似对象（例如十条都由 |visualize as line|
+可视化的线）时，写十遍颇为繁琐。这时可以利用 |.list| 键处理器缩短代码：
+把它加到某个键上时，传给该键的“值”会被解析为值的列表，然后对每个值各
+执行一次该键：
+%
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes=clean,
+  visualize as line/.list={sin, cos, tan}]
+data [set=sin, format=function] {
+  var x : interval[0:3*pi];
+  func y = sin(\value x r);
+}
+data [set=cos, format=function] {
+  var x : interval[0:3*pi];
+  func y = cos(\value x r);
+}
+data [set=tan, format=function] {
+  var x : interval[0:pi/2.2];
+  func y = tan(\value x r);
+};
+\end{codeexample}
+
+
+\subsubsection{设置可视化器样式}
+\label{section-dv-visualizer-styling}
+
+要为通过（例如）|visualize as line=|\meta{可视化器名称} 创建的可视化器
+设置样式，可使用下面这个键：
+
+\begin{key}{/tikz/data visualization/\meta{visualizer name}=\meta{options}}
+    对每个可视化器，都会创建一个同名键，路径前缀为
+    |/tikz/data visualization|。此键接受 \meta{选项} 并以路径前缀
+    %
+\begin{codeexample}[code only]
+/tikz/data visualization/visualizer options/
+\end{codeexample}
+    %
+    执行。这些选项随后用于配置当前可视化器的外观（这与向轴传递选项以配置
+    轴的方式非常相似）。可能的选项包括 |style|，还有 |label in legend| 和
+    |label in data|。后两个选项在第~\ref{section-dv-labels-in}节讨论，
+    第一个选项见下文。
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes=clean,
+  visualize as smooth line/.list={sin, cos},
+  sin={style=red},
+  cos={style=blue}]
+data [set=sin, format=function] {
+  var x : interval[0:3*pi];
+  func y = sin(\value x r);
+}
+data [set=cos, format=function] {
+  var x : interval[0:3*pi];
+  func y = cos(\value x r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/style=\meta{options}}
+    传给此键的 \meta{选项} 应为普通的\tikzname 选项，在使用该可视化器时
+    执行。
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes=clean,
+  visualize as smooth line=sin,
+  sin={style={red, densely dotted}},
+  visualize as smooth line=cos,
+  cos={style={mark=x}},
+]
+data [set=sin, format=function] {
+  var x : interval[0:3*pi];
+  func y = sin(\value x r);
+}
+data [set=cos, format=function] {
+  var x : interval[0:3*pi];
+  func y = cos(\value x r);
+};
+\end{codeexample}
+
+    当一次数据可视化中有多个可视化器时，可以像上例那样为每个可视化器使用
+    |style| 选项配置各自不同的外观。不过，通常使用样式表要好得多（也更
+    容易），见第~\ref{section-dv-style-sheets}节。
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes={clean, end labels},
+  x axis={label=$x$}, y axis={grid={major also at=0}},
+  visualize as smooth line/.list={sin,cos,sin 2,cos 2},
+  legend={below, rows=2},
+  sin={label in legend={text=$\sin x$}},
+  cos={label in legend={text=$\cos x$}},
+  sin 2={label in legend={text=$\sin 2x$}},
+  cos 2={label in legend={text=$\cos 2x$}},
+  style sheet=strong colors]
+data [set=sin, format=function] {
+  var x : interval[0:3*pi];
+  func y = sin(\value x r);
+}
+data [set=cos, format=function] {
+  var x : interval[0:3*pi];
+  func y = cos(\value x r);
+}
+data [set=sin 2, format=function] {
+  var x : interval[0:3*pi];
+  func y = sin(2*\value x r);
+}
+data [set=cos 2, format=function] {
+  var x : interval[0:3*pi];
+  func y = cos(2*\value x r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/ignore style sheets}
+    此选项应在一个可视化器创建之后、另一个可视化器创建之前传给前者，它使
+    样式表\emph{不}应用于该可视化器（但 |style| 选项仍然有效）。这让你
+    可以创建用于特殊目的、不“参与”常规样式设置的可视化器。例如，内部可能
+    用一个可视化器描绘回归线，而回归线本身不应参与常规样式设置（例如虚线
+    或不同颜色）。
+\end{key}
+
+除了通过 |style| 传给可视化器的选项外，使用可视化器时还会执行下面这个
+样式：
+
+\begin{stylekey}{/tikz/data visualization/every visualizer}
+    每个可视化器都会使用此样式。注意它应包含普通的\tikzname 键。
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes=clean,
+  every visualizer/.style={dashed},
+  visualize as smooth line]
+data [format=function] {
+  var x : interval[0:3*pi];
+  func y = sin(\value x r);
+};
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsection{参考：基础可视化器}
+
+\subsubsection{用线可视化数据点}
+
+\begin{key}{/tikz/data visualizers/visualize as line=\meta{visualizer name} (default line)}
+    创建一个名为 \meta{可视化器名称} 的新可视化器。基本上，此可视化器用
+    一条按该可视化器样式设置的线，把所有 |/data point/set| 属性等于
+    \meta{可视化器名称} 的数据点连接起来。
+
+    更详细地说，发生以下过程：
+    %
+    \begin{enumerate}
+        \item 创建一个新对象（类为 |plot handler visualizer|），它被配置
+            为收集所有 |set| 属性等于 \meta{可视化器名称} 的数据点在画布上
+            的位置。
+        \item 在数据可视化结束阶段，使用\pgfname 的绘图机制（见
+            第~\ref{section-plots}节）绘制记录下来的这串数据点。
+
+            这意味着原则上\tikzname 中可用的所有绘图处理器都可用于可视化
+            （例如 |smooth| 处理器）。然而，有些绘图处理器（例如 |xcomb|）
+            并不适合，因为它们不支持数据可视化引擎所做的高级轴处理。因此
+            （以及其他原因），你不能直接设置绘图处理器，而必须使用
+            |straight line|、|smooth line| 等下文马上说明的选项之一。
+        \item 此外，可以在收集到的数据点处绘制绘图标记。此处\tikzname
+            用于绘制绘图标记的所有选项都可用；配置标记时，\tikzname 提供的
+            所有标记配置选项（如 |mark repeat|）也都可用：
+            %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes=clean,
+  visualize as line=my data,
+  my data={style={mark=x, mark repeat=3}}]
+data [format=function] {
+  var x : interval [0:pi] samples 10;
+  func y = sin(\value x r);
+};
+\end{codeexample}
+    \end{enumerate}
+
+    线条可视化器还提供了处理线中缺口的方法。以函数 $f(x)=\tan x$ 为例。
+    在区间 $[0,\pi]$ 上绘制该函数时，函数在 $\pi/2$ 处趋向 $\pm\infty$。
+    绘制时，可以先在区间 $[0,\frac{\pi}{2}-\epsilon]$ 上绘制函数，再在
+    区间 $[\frac{\pi}{2}+\epsilon,\pi]$ 上继续。然而，我们不希望坐标
+    $\bigl(\frac{\pi}{2}-\epsilon,\tan(\frac{\pi}{2}-\epsilon)\bigr)$
+    处的点与坐标
+    $\bigl(\frac{\pi}{2}+\epsilon,\tan(\frac{\pi}{2}+\epsilon)\bigr)$
+    处的点用线连接起来；相反，这两个坐标之间应有一个“缺口”或“跳跃”。
+    为此可使用下面这个键：
+    %
+    \begin{key}{/data point/outlier=\meta{value} (default true, initially \normalfont empty)}
+        当此键被设为任何非空值时，可视化器会把该数据点视为“离群点”。
+        对线条可视化器而言，这意味着不显示该点，当前线在上一个数据点处
+        结束，新线从下一个数据点处开始。
+        %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes=clean, x axis={grid={major at=(pi/2)}},
+  visualize as smooth line]
+data [format=function] {
+  var x : interval[0:pi/2-0.1];
+  func y = tan(\value x r);
+}
+data point [outlier]
+data [format=function] {
+  var x : interval[pi/2+0.1:pi];
+  func y = tan(\value x r);
+};
+\end{codeexample}
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/data visualizers/visualize as smooth line=\meta{visualizer name} (default line)}
+    |visualize as line=|\meta{可视化器名称} 后接
+    \meta{可视化器名称}|=smooth line| 的简写。
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/straight line}
+    用直线连接数据点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz [scale=.55] \datavisualization
+ [scientific axes=clean, all axes={ticks=few},
+  visualize as smooth line=my data,  my data={straight line}]
+data [format=function] {
+  var t : interval [0:4] samples 5;
+  func x = cos(\value t r);
+  func y = sin(\value t r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/straight cycle}
+    用多边形连接数据点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz [scale=.55] \datavisualization
+ [scientific axes=clean, all axes={ticks=few},
+  visualize as smooth line=my data,  my data={straight cycle}]
+data [format=function] {
+  var t : interval [0:4] samples 5;
+  func x = cos(\value t r);
+  func y = sin(\value t r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/polygon}
+    这是 |straight cycle| 的别名。
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/smooth line}
+    用在连接处平滑的线连接数据点：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz [scale=.55] \datavisualization
+ [scientific axes=clean, all axes={ticks=few},
+  visualize as smooth line=my data,  my data={smooth line}]
+data [format=function] {
+  var t : interval [0:4] samples 5;
+  func x = cos(\value t r);
+  func y = sin(\value t r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/smooth cycle}
+    用在连接处平滑的闭合线连接数据点：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz [scale=.55] \datavisualization
+ [scientific axes=clean, all axes={ticks=few},
+  visualize as smooth line=my data,  my data={smooth cycle}]
+data [format=function] {
+  var t : interval [0:4] samples 5;
+  func x = cos(\value t r);
+  func y = sin(\value t r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/gap line}
+    此键使数据点由“不太接触”数据点的线连接。它通过使用
+    |\pgfplothandlergaplineto| 实现，见第~\ref{section-plot-gapped}节。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz [scale=.55] \datavisualization
+ [scientific axes=clean, all axes={ticks=few},
+  visualize as smooth line=my data,  my data={gap line}]
+data [format=function] {
+  var t : interval [0:4] samples 5;
+  func x = cos(\value t r);
+  func y = sin(\value t r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/gap cycle}
+    与 |gapped line| 相同，只是使用闭合：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz [scale=.55] \datavisualization
+ [scientific axes=clean, all axes={ticks=few},
+  visualize as smooth line=my data,  my data={gap cycle}]
+data [format=function] {
+  var t : interval [0:4] samples 5;
+  func x = cos(\value t r);
+  func y = sin(\value t r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/visualizer options/no lines}
+    抑制线条。此选项只有在使用 |mark| 选项时才有意义。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz [scale=.55] \datavisualization
+ [scientific axes=clean, all axes={ticks=few},
+  visualize as smooth line=my data,  my data={no lines, style={mark=x}}]
+data [format=function] {
+  var t : interval [0:4] samples 5;
+  func x = cos(\value t r);
+  func y = sin(\value t r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{用标记可视化数据点}
+
+\begin{key}{/tikz/data visualizers/visualize as scatter=\meta{visualizer name} (default scatter)}
+    |visualize as line=|\meta{可视化器名称}、后接
+    \meta{可视化器名称}|=no lines|，并设置可视化器的 |style|，使其使用
+    |mark=x|（外加一些尺寸调整）在数据点处绘制标记的简写。
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes=clean,
+  visualize as scatter]
+data [format=function] {
+  var x : interval [0:pi] samples 10;
+  func y = sin(\value x r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{进阶：创建新可视化器}
+
+创建新可视化器是一个分两阶段的过程，遗憾的是它需要深入了解数据可视化
+后端：
+%
+\begin{enumerate}
+    \item 首先，用 |\pgfooclass| 创建一个新类，其实例对信号
+        |visualize datapoint signal| 作出反应。这需要数据可视化引擎的
+        详细知识，见第~\ref{section-dv-backend}节。
+    \item 其次，在\tikzname 层面提供用于创建所需对象的键。这些键在内部
+        调用 |new visualizer| 键。
+\end{enumerate}
+
+\begin{key}{/tikz/data visualization/new visualizer=\marg{name}\marg{options}\marg{legend entry options}}
+    此键配置一个名为 \meta{名称} 的新可视化器。它包含以下动作：
+    %
+    \begin{itemize}
+        \item 创建键 |/tikz/data visualization/|\meta{名称}。如前所述，
+            可用此键向可视化器传递（例如）|style| 选项。
+        \item 创建样式键
+            |/tikz/data visualization/visualizers/|\meta{名称}|/styling|
+            并清空。|style| 键会把传给可视化器的选项存放在此键中。
+        \item 把样式键
+            |/tikz/data visualization/visualizers/|\meta{名称}|/label in legend options|
+            设为 \meta{图例条目选项}。这些选项用于配置可视化器在图例中的
+            渲染方式，细节见第~\ref{section-dv-legend-entries}节。
+        \item 把键 |/data point/set/|\meta{名称} 设为一个数字，当前数据
+            可视化中每增加一个可视化器该数字递增。此数字对样式表很重要，
+            见第~\ref{section-dv-style-sheets}节。
+        \item 把键 |/data point/|\meta{名称}|/execute at begin| 设为
+            一段代码，它创建一个 |{scope}|，并把以下各项样式作为选项
+            执行：
+            %
+            \begin{enumerate}
+                \item 传给 |new visualizer| 键的 \meta{选项}。
+                \item |every visualizer| 样式。
+                \item 当前活动样式表提供的样式，见
+                    第~\ref{section-dv-style-sheets}节。
+                \item 存放在上述 |styling| 键中的样式。
+            \end{enumerate}
+            %
+        \item 把键 |/data point/|\meta{名称}|/execute at end| 设为
+            一段代码，它结束可视化器可能创建的所有路径并关闭作用域。
+    \end{itemize}
+
+    上述一切在实践中意味着：
+    %
+    \begin{itemize}
+        \item 在新的 |visualize as ...| 键内部，把待创建对象的名称作为
+            第一个参数传给 |new visualizer|，把可视化器的特殊默认样式
+            设置作为第二个参数。
+        \item 新的 |visualize as ...| 键还应使用 |new object| 创建一个
+            可视化器对象。
+        \item 当该对象最终即将进行实际可视化时，应调用可视化器
+            |execute at begin| 和 |execute at end| 键中存放的代码，
+            把代码包裹起来。
+    \end{itemize}
+
+    其余一切通常由 |new visualizer| 键自动处理。
+\end{key}
+
+作为例子，我们创建一个简单的可视化器：它创建一个圆，半径由 |radius|
+属性决定。为简单起见，本例中该属性不可配置。
+
+首先需要可视化器类。本例中我把它精简到了最低限度：
+%
+\begin{codeexample}[code only]
+\pgfooclass{circle visualizer}
+{
+  % Stores the name of the visualizer. This is needed for filtering and configuration
+  \attribute name;
+
+  % The constructor. Just setup the attribute.
+  \method circle visualizer(#1) { \pgfooset{name}{#1} }
+
+  % Connect to visualize signal.
+  \method default connects() {
+    \pgfoothis.get handle(\me)
+    \pgfkeysvalueof{/pgf/data visualization/obj}.connect(\me,visualize,visualize datapoint signal)
+  }
+
+  % This method is invoked for each data point. It checks whether the data point belongs to the correct
+  % visualizer and, if so, calls the macro \dovisualization to do the actual visualization.
+  \method visualize() {
+    \pgfdvfilterpassedtrue
+    \pgfdvnamedvisualizerfilter
+    \ifpgfdvfilterpassed
+      \dovisualization
+    \fi
+  }
+}
+\end{codeexample}
+
+|\dovisualization| 方法现在必须完成正确的可视化。
+%
+\begin{codeexample}[code only]
+\def\dovisualization{
+  \pgfkeysvalueof{/data point/\pgfoovalueof{name}/execute at begin}
+    \pgfpathcircle{\pgfpointdvdatapoint}{\pgfkeysvalueof{/data point/radius}}
+    % \pgfusepath is done by |execute at end|
+  \pgfkeysvalueof{/data point/\pgfoovalueof{name}/execute at end}
+}
+\end{codeexample}
+
+最后，创建一个 |visualize as| 键：
+%
+\begin{codeexample}[code only]
+\tikzdatavisualizationset{
+  visualize as circle/.style={
+    new object={
+      when=after survey,
+      store=/tikz/data visualization/visualizers/#1,
+      class=circle visualizer,
+      arg1=#1
+    },
+    new visualizer={#1}{%
+      color=visualizer color,        % a color setup by the style sheet
+      every path/.style={fill,draw}, % fill and draw the circle by default,
+    }{}, % let's ignore legends in this example
+    /data point/set=#1
+  },
+  visualize as circle/.default=circle
+}
+\end{codeexample}
+
+现在看看它如何工作：
+
+\begin{codeexample}[setup code,hidden]
+\pgfooclass{circle visualizer} {
+  % Stores the name of the visualizer. This is needed for filtering
+  % and configuration
+  \attribute name;
+
+  % The constructor. Just setup the attribute.
+  \method circle visualizer(#1) { \pgfooset{name}{#1} }
+
+  % Connect to visualize signal.
+  \method default connects() {
+    \pgfoothis.get handle(\me)
+    \pgfkeysvalueof{/pgf/data visualization/obj}.connect(\me,visualize,visualize datapoint signal)
+  }
+
+  % This method is invoked for each data point. It checks whether the
+  % data point belongs to the correct visualizer and, if so, calls the
+  % macro \dovisualization to do the actual visualization.
+  \method visualize() {
+    \pgfdvfilterpassedtrue
+    \pgfdvnamedvisualizerfilter
+    \ifpgfdvfilterpassed
+      \dovisualization
+    \fi
+  }
+}
+
+\def\dovisualization{
+  \pgfkeysvalueof{/data point/\pgfoovalueof{name}/execute at begin}
+    \pgfpathcircle{\pgfpointdvdatapoint}{\pgfkeysvalueof{/data point/radius}}
+    % \pgfusepath is done by |execute at end|
+  \pgfkeysvalueof{/data point/\pgfoovalueof{name}/execute at end}
+}
+
+\tikzdatavisualizationset{
+  visualize as circle/.style={
+    new object={
+      when=after survey,
+      store=/tikz/data visualization/visualizers/#1,
+      class=circle visualizer,
+      arg1=#1
+    },
+    new visualizer={#1}{%
+      color=visualizer color,        % a color setup by the style sheet
+      every path/.style={fill,draw}, % fill and draw the circle by default,
+    }{},
+    /data point/set=#1
+  },
+  visualize as circle/.default=circle
+}
+\end{codeexample}
+
+\begin{codeexample}[width=7cm,preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [
+  scientific axes=clean,
+  visualize as circle/.list={a, b, c},
+  style sheet=strong colors]
+data [set=a] {
+  x, y, radius
+  0, 0, 2pt
+  1, 1, 3pt
+  1, 2, 3pt
+  2, 0, 1pt
+}
+data [set=b] {
+  x, y, radius
+  0.5, 0.5, 5pt
+  1, 1.5, 2pt
+  1, 2.5, 3pt
+  0, 2, 4pt
+}
+data [set=c] {
+  x, y, radius
+  3, 2, 3pt
+  2.5, 0.5, 4pt
+};
+\end{codeexample}

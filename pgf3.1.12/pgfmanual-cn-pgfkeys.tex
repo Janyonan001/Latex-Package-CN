@@ -1,0 +1,1291 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{键管理}
+\label{section-keys}
+
+本节描述宏包|pgfkeys|。它由\pgfname{}和\tikzname{}自动加载。
+
+\begin{package}{pgfkeys}
+    此宏包可以独立于\pgfname{}使用。注意无需加载\pgfname{}的任何其他宏包（即既不需要仿真层，也不需要系统层）。若未加载|pgfmod|，\hologo{ConTeXt}缩写为|pgfkey|\todosp{pgfkey --> pgfkeys?}。
+\end{package}
+
+
+\subsection{简介}
+
+\subsubsection{与其他宏包的比较}
+
+|pgfkeys|宏包定义了一个键--值管理系统，在某种意义上类似于更轻量的|keyval|系统和改进版的|xkeyval|系统。不过，|pgfkeys|的理念与这些系统略有不同，并且能与二者和平共存。
+
+|pgfkeys|与|xkeyval|的主要区别如下：
+%
+\begin{itemize}
+    \item |pgfkeys|把键组织成一棵树，而|keyval|和|xkeyval|使用族。在|pgfkeys|中，族对应键树的根条目。
+    \item |pgfkeys|对保存栈没有影响（你需要非常仔细地读《\TeX Book》才能体会这一点的可贵）。
+    \item |pgfkeys|比|keyval|略慢，但慢得不多。
+    \item |pgfkeys|支持样式。这意味着键可以直接代表其他键（这些键又可以代表别的键，或者也只是执行某些代码）。\tikzname{}大量使用这一机制。
+    \item |pgfkeys|支持多参数键代码。不过，这在|keyval|中也可以模拟。
+    \item |pgfkeys|支持处理器。它们是在遇到未知键时被调用的回调。处理器非常灵活，事实上，连以不同方式定义键本身也是由处理器处理的。
+\end{itemize}
+
+
+\subsubsection{键机制使用指南}
+
+下面这份关于\pgfname{}键机制的快速指南只讲解最常用的功能。关于内部原理的深入讨论，请参阅本节其余部分。
+
+键组织在一棵大树中，令人联想到 Unix 文件树。一个典型的键可能是|/tikz/coordinate system/x|，或干脆是|/x|。同样如 Unix 那样，指定键时你可以给出键的完整路径，但通常只需给出键名（对应不带任何路径的文件名），路径会被自动补上。
+
+通常（但非必须）会有一些代码与键关联。要执行这些代码，使用|\pgfkeys|命令。该命令接受一个所谓键--值对的列表，每对形如\meta{key}|=|\meta{value}。对每一对，|\pgfkeys|命令都会执行存储在\meta{key}中的代码，并把参数设为\meta{value}。
+
+下面是|\pgfkeys|命令用法的一个典型例子：
+%
+\begin{codeexample}[code only]
+\pgfkeys{/my key=hallo,/your keys/main key=something\strange,
+         key name without path=something else}
+\end{codeexample}
+
+现在，要设置存储在键中的代码，你不需要学习新命令。相反，|\pgfkeys|命令本身也可以用于设置键的代码。这通过所谓\emph{处理器}完成。它们看起来像键，名字像“Unix 中的隐藏文件”，因为以点开头。设置键代码的处理器恰如其分地叫做|/.code|，用法如下：
+%
+\begin{codeexample}[]
+\pgfkeys{/my key/.code=The value is '#1'.}
+\pgfkeys{/my key=hi!}
+\end{codeexample}
+%
+可以看到，第一行我们定义了键|/my key|的代码，第二行以参数|hi!|执行了这段代码。
+
+定义键的处理器有很多。例如，我们也可以定义一个值实际由多个参数组成的键。
+%
+\begin{codeexample}[]
+\pgfkeys{/my key/.code 2 args=The values are '#1' and '#2'.}
+\pgfkeys{/my key={a1}{a2}}
+\end{codeexample}
+
+我们常常希望：用户未提供值时，键的代码用某个默认值被调用。不出所料，这也由一个处理器完成，这次叫|/.default|。
+%
+\begin{codeexample}[]
+\pgfkeys{/my key/.code=(#1)}
+\pgfkeys{/my key/.default=hello}
+\pgfkeys{/my key=hallo,/my key}
+\end{codeexample}
+
+反过来，也可以用|/.value required|处理器规定\emph{必须}给出值。最后，还可以用|/.value forbidden|规定\emph{不得}给出值。
+
+像\tikzname{}这样的宏包，其所有键都以路径|/tikz|开头。我们显然不希望每次用键都写出这个路径（否则就得写|\draw[/tikz/line width=1cm]|这样的东西）。我们需要的是某种“把默认路径切换到某个位置”的方式。这由|/.cd|处理器（意为“change directory”）完成。一旦在某个键上使用了此处理器，后续所有键（仅限本次|\pgfkeys|调用内）都会在必要时自动加上该路径前缀。
+
+下面是一个例子：
+%
+\begin{codeexample}[code only]
+\pgfkeys{/tikz/.cd,line width=1cm,line cap=round}
+\end{codeexample}
+%
+这让定义|\tikzset|之类的命令变得容易，它可以定义如下（实际定义略快，但效果相同）：
+%
+\begin{codeexample}[code only]
+\def\tikzset#1{\pgfkeys{/tikz/.cd,#1}}
+\end{codeexample}
+
+键被处理时，除了执行某段代码，还可以触发执行其他键。这样的键称为\emph{样式}。本质上，样式就是一个键列表，每当样式被执行时该列表就被执行。下面是一个例子：
+%
+\begin{codeexample}[]
+\pgfkeys{/a/.code=(a:#1)}
+\pgfkeys{/b/.code=(b:#1)}
+\pgfkeys{/my style/.style={/a=foo,/b=bar,/a=#1}}
+\pgfkeys{/my style=wow}
+\end{codeexample}
+%
+如上例所示，样式也可以像普通代码键一样带参数。
+
+作为样式的典型用途，假设我们希望设置键|/tikz|，让它把默认路径切换到|/tikz|。做法如下：
+%
+\begin{codeexample}[code only]
+\pgfkeys{/tikz/.style=/tikz/.cd}
+\pgfkeys{tikz,line width=1cm,draw=red}
+\end{codeexample}
+
+注意，执行|\pgfkeys|时默认路径设为~|/|。这意味着第一个|tikz|会补全为|/tikz|。然后|/tikz|是一个样式，因此被替换为|/tikz/.cd|，把默认路径切换到|/tikz|。于是|line width|被正确地加上|/tikz|前缀。
+
+
+\subsection{键树}
+
+|pgfkeys|宏包把键组织在一棵所谓的\emph{键树}中。用过 Unix 操作系统的人都会对这棵树感到熟悉：键由路径寻址，路径由斜杠分隔的各部分组成。一个典型的键可能是|/tikz/line width|，或只是|/tikz|，或像|/tikz/cs/x/.store in|这样更复杂的形式。
+
+我们再约定一些术语：给定|/a/b/c|这样的键，把最后一个斜杠之前的部分（|/a/b|）称为键的\emph{路径}，把最后一个斜杠之后的所有内容（|c|）称为键的\emph{名称}（在文件系统中这就是文件名）。
+
+我们并不总是希望完整地指定键。相反，通常只指定键的一部分（一般只是名称），然后\emph{默认路径}会被加到键的前面。因此，默认路径为|/tikz|而你引用（部分）键|line width|时，实际使用的键是|/tikz/line width|。判断键是部分键还是完整键有一条简单规则：以斜杠开头就是完整键，不做修改；不以斜杠开头，则自动加上默认路径前缀。
+
+\emph{注：}上述规则实际上是一个定义，因此相应的充分条件成立：即，如果它是完整键，则以斜杠开头；如果它是部分键，则不以斜杠开头。此外，路径总是以斜杠开头。
+
+注意，默认路径不同于搜索路径。特别是，默认路径只是单一一条路径。给出部分键时，只加上这一条默认路径前缀；|pgfkeys|不会尝试在搜索路径的不同部分查找该键。不过，模拟搜索路径是可能的，但必须使用复杂得多的机制。
+
+设置键时（稍后说明），你可以自由混用部分键和完整键，也可以更改默认路径。这使得临时使用键树其他部分的键成为可能（这是一项非常实用的功能）。
+
+每个键都（可能）存储一些\emph{记号}，下文描述了用于设置、获取和更改键中记号的命令。不过你很少会直接使用这些命令。使用键的标准方式是|\pgfkeys|命令，或内部调用它的命令（如|\tikzset|）。因此你可以跳过下面这些命令，直接看下一小节。
+
+\begin{command}{\pgfkeyssetvalue\marg{full key}\marg{token text}}
+    把\meta{token text}存入\meta{full key}。\meta{full key}不能是部分键，因此不会添加默认路径。\meta{token text}可以是任意记号，甚至可以包含|#|或不配对的\TeX{}条件之类的内容。
+    %
+\begin{codeexample}[]
+\pgfkeyssetvalue{/my family/my key}{Hello, world!}
+\pgfkeysvalueof{/my family/my key}
+\end{codeexample}
+
+    键的设置始终局限于当前\TeX{}组。
+\end{command}
+
+\begin{command}{\pgfkeyssetevalue\marg{full key}\marg{token text}}
+    |\pgfkeyssetvalue|的|\edef|版本。
+\end{command}
+
+\begin{command}{\pgfkeyslet\marg{full key}\marg{macro}}
+    执行一条|\let|语句，使\meta{full key}指向\meta{macro}的内容。
+    %
+\begin{codeexample}[]
+\def\helloworld{Hello, world!}
+\pgfkeyslet{/my family/my key}{\helloworld}
+\pgfkeysvalueof{/my family/my key}
+\end{codeexample}
+    %
+    切勿让某个键等于|\relax|。这样的键可能与未定义键无法区分，也可能可以区分。
+\end{command}
+
+\begin{command}{\pgfkeysgetvalue\marg{full key}\marg{macro}}
+    取回存储在\meta{full key}中的记号，并使\meta{macro}等于这些记号。若该键未被设置，\meta{macro}将等于|\relax|。
+    %
+\begin{codeexample}[]
+\pgfkeyssetvalue{/my family/my key}{Hello, world!}
+\pgfkeysgetvalue{/my family/my key}{\helloworld}
+\helloworld
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfkeysvalueof\marg{full key}}
+    把存储在\meta{full key}中的值在当前位置插入文本。若键未定义，它展开为原始|\relax|的一个别名。
+    %
+\begin{codeexample}[]
+\pgfkeyssetvalue{/my family/my key}{Hello, world!}
+\pgfkeysvalueof{/my family/my key}
+\end{codeexample}
+    %
+    \emph{注意：}对|\pgfkeysvalueof|展开结果赋值是错误的，这不仅在语义上错误，在近期版本的\pgfname{}中逻辑上也是错误的。要设置键的值，\emph{始终}使用相应接口，例如|\pgfkeyssetvalue|。
+\end{command}
+
+\begin{command}{\pgfkeysunexpandedvalueof\marg{full key}}
+    与|\pgfkeysvalueof|相同，但结果会被包裹在|\unexpanded|中。
+\end{command}
+
+\begin{command}{\pgfkeysdetokenizedvalueof\marg{full key}}
+    与|\pgfkeysvalueof|相同，但结果会被包裹在|\detokenize|中。
+\end{command}
+
+\begin{command}{\pgfkeysifdefined\marg{full key}\marg{if}\marg{else}}
+    检查此键此前是否通过|\pgfkeyssetvalue|或|\pgfkeyslet|设置过。若是，执行\meta{if}中的代码；否则执行\meta{else}中的代码。
+    %
+\begin{codeexample}[]
+\pgfkeyssetvalue{/my family/my key}{Hello, world!}
+\pgfkeysifdefined{/my family/my key}{yes}{no}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfkeysifassignable\marg{full key}\marg{if}\marg{else}}
+    检查此键此前是否通过|\pgfkeyssetvalue|、|\pgfkeyslet|、|\pgfkeysdef|或|\pgfkeysdef|的相关命令之一设置过。若是，执行\meta{if}中的代码；否则执行\meta{else}中的代码。
+    %
+\begin{codeexample}[]
+\pgfkeysdef{/my family/my keyA}{\def\mykeyA{#1}}
+\pgfkeyssetvalue{/my family/my keyB}{Hello, world!}
+\pgfkeysifassignable{/my family/my keyA}{yes}{no}
+\pgfkeysifassignable{/my family/my keyB}{yes}{no}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfkeysifempty\marg{full key}\marg{true code}\marg{false code}}
+    测试\meta{full key}中存储的值是否为空。为空则执行\meta{true code}，否则执行\meta{false code}。
+
+    此命令用于存储值的键，例如由|/.initial|处理器或|\pgfkeyssetvalue|创建的键。
+    %
+\begin{codeexample}[]
+\pgfkeys{/my family/label/.initial=}
+
+\pgfkeysifempty{/my family/label}
+  {There is no label.}
+  {The label is `\pgfkeysvalueof{/my family/label}'.}
+
+\pgfkeys{/my family/label=Hello}
+
+\pgfkeysifempty{/my family/label}
+  {There is no label.}
+  {The label is `\pgfkeysvalueof{/my family/label}'.}
+\end{codeexample}
+    %
+    \emph{注意：}若传给此宏的键不存在，行为\emph{未定义}。目前此宏内部使用|\pgfkeysdetokenizedvalueof|，当键不存在时它展开为原始|\relax|的别名——因此\emph{不存在的键被视为非空}。但这些语义未来可能改变，不可依赖。为稳妥起见，先用|\pgfkeysifdefined|检查。
+\end{command}
+
+\subsection{设置键}
+
+设置键通过一条强大的命令|\pgfkeys|完成。该命令接受一个所谓\emph{键--值对}列表，每对形如\meta{key}|=|\meta{value}。基本思路如下：对列表中的每一对，执行某个\emph{动作}。该动作可以是以下之一：
+%
+\begin{enumerate}
+    \item 执行一条命令，其参数为\meta{value}。该命令存储在\meta{key}的一个特殊子键中。
+    \item 把\meta{value}存入\meta{key}本身。
+    \item 如果键名（最后一个斜杠之后的部分）是已知的\emph{处理器}，则由该处理器处理此键。
+    \item 如果键完全未知，则调用若干可能的\emph{未知键处理器}之一。
+\end{enumerate}
+
+此外，若缺少\meta{value}，可能会代入默认值，也可能不会。在深入所有细节之前，先快速看一下命令本身。
+
+\begin{command}{\pgfkeys\marg{key list}}
+    \meta{key list}应为以逗号分隔的键--值对列表。键--值对有两种形式：\meta{key}|=|\meta{value}，或只有\meta{key}。\meta{key}或\meta{value}周围的所有空格都会被移除。允许用花括号把\meta{key}或\meta{value}括起来，花括号也会被移除。尤其经常需要把\meta{value}放入花括号，即每当\meta{value}包含等号或逗号时。
+
+    列表中的键--值对按出现顺序处理。具体如何处理在本节其余部分描述。
+
+    若\meta{key}是部分键，则把默认路径的当前值加到\meta{key}前面，然后使用这个“升级后的”键。处理第一个键时，默认路径只是根路径|/|，但之后可能改变。命令结束时，默认路径恢复为执行此命令之前的值。
+
+    此命令的调用可以嵌套。因此，允许在为某个键执行的代码内部调用|\pgfkeys|。由于|\pgfkeys|调用后默认路径会恢复，在执行键代码时调用|\pgfkeys|不会改变默认路径（这正是你想要的）。
+\end{command}
+
+\begin{command}{\pgfqkeys\marg{default path}\marg{key list}}
+    此命令与|\pgfkeys{|\meta{default path}|/.cd,|\meta{key list}|}|效果相同，只是略快一点。此命令不应在用户代码中使用，而应用于|\tikzset|或|\pgfset|这类被频繁调用的命令。
+\end{command}
+
+\begin{command}{\pgfkeysalso\marg{key list}}
+    此命令与|\pgfkeys|效果完全相同，只是在设置键之前或之后都不修改默认路径。此命令主要供为某个键处理的代码调用。
+\end{command}
+
+\begin{command}{\pgfqkeysalso\marg{default path}\marg{key list}}
+    此命令与|\pgfkeysalso{|\meta{default path}|/.cd,|\meta{key list}|}|效果相同，只是更快。在|\pgfkeyalso|内部更改默认路径很危险，请谨慎使用。比较安全的调用位置是\TeX{}组的开头。
+\end{command}
+
+
+\subsubsection{首字符语法检测}
+\label{sec:pgf:first:char:syntax}
+
+通常，键形如\meta{key}|=|\meta{value}，本节其余部分讨论这类键的处理。不过，也可以为|\pgfkeys|输入的某些部分设置不同的语法。由于这是相当高级的选项，大多数读者初读时可以跳过下面的讨论；之所以在此讨论，是因为处理键时，这种特殊语法检测是最先执行的一步，先于下面任何操作。
+
+|\pgfkeys|命令及其变体把输入分解为以逗号分隔的\meta{string}列表。默认情况下，每个这样的\meta{string}必须是\meta{key}|=|\meta{value}形式，或缺省值部分的\meta{key}形式。不过，你可能希望以不同方式解释其中某些字符串。例如，当\meta{string}形如|"|\meta{text}|"|时，你可能希望把它解释为等同于写成|label text={|\meta{text}|}|。这样，人们就可以写
+%
+\begin{codeexample}[code only]
+\myset{red, "main valve", thick}
+\end{codeexample}
+%
+而不必写繁琐的
+%
+\begin{codeexample}[code only]
+\myset{red, label text=main valve, thick}
+\end{codeexample}
+%
+做这种语法重释的一个例子是|quotes|库，它允许你写
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph { a ->["1" red] b ->["0"] c };
+\end{codeexample}
+%
+\noindent 而不必写稍长的
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { a ->[edge node={node[red,auto]{1}}] b ->[edge label=0] c };
+\end{codeexample}
+
+为检测某个\meta{string}是否具有特殊语法，你可以要求键解析器分析\meta{string}的\emph{首字符}。如果首字符与被标记为特殊字符的某个字符匹配，该\meta{string}就不被解释为常规键--值对，而是作为参数传给一个负责处理该\meta{string}的特殊宏。此宏结束后，解析继续处理列表中的\meta{next string}。
+
+要为以特定字符开头的\meta{string}设置特殊语法处理，需要做两件事：
+%
+\begin{enumerate}
+    \item 首先，必须“打开”整个|first char syntax|检测，因为出于效率原因它默认关闭（不过开销相当小）。通过设置下面的键完成：
+        %
+        \begin{key}{/handlers/first char syntax=\opt{\meta{true or false}} (default true, initially false)}
+        \end{key}
+    \item 其次，要以特殊方式处理以特定\meta{character}开头的字符串，需要把一个宏存入下面的键：
+        %
+        \begin{key}{/handlers/first char syntax/\meta{meaning of character}}
+            \meta{meaning of character}应为：对一个已|\let|到\meta{character}的宏，\TeX{}命令|\meaning|返回的文本。例如，要特殊处理以|"|开头的字符串，\meta{meaning of character}就是字符串|the character "|，因为这正是你写下面代码时\TeX{}输出的内容：
+            %
+\begin{codeexample}[]
+\let\mycharacter="
+\meaning\mycharacter
+\end{codeexample}
+            %
+            现在，键|/handlers/first char syntax/|\meta{meaning of character}应被设置（使用|\pgfkeyssetvalue|或|.initial|处理器）以存储一个\meta{macro name}。
+
+            若如此设置，且\meta{string}以\meta{character}开头（测试前会先删除\meta{string}开头的空白），则以\meta{string}为参数调用\meta{macro name}。
+  \end{key}
+\end{enumerate}
+
+现在看一个例子。我们安装两个处理器，分别用于以|"|开头和以|<|开头的字符串。
+%
+\begin{codeexample}[]
+\pgfkeys{
+  /handlers/first char syntax=true,
+  /handlers/first char syntax/the character "/.initial=\myquotemacro,
+  /handlers/first char syntax/the character </.initial=\mypointedmacro,
+}
+
+\def\myquotemacro#1{Quoted: #1. }
+\def\mypointedmacro#1{Pointed: #1. }
+
+\ttfamily \pgfkeys{"foo", <bar>}
+\end{codeexample}
+
+当然，上面例子中两个处理宏没做什么特别惊人的事。下一个例子中，我们设置一个更精致的宏，模拟|quotes|库行为的一小部分，但只针对单引号：
+%
+\begin{codeexample}[]
+\pgfkeys{
+  /handlers/first char syntax=true,
+  /handlers/first char syntax/the character '/.initial=\mysinglequotemacro
+}
+
+\def\mysinglequotemacro#1{\pgfkeysalso{label={#1}}}
+
+\tikz \node [circle, 'foo', draw] {bar};
+\end{codeexample}
+
+注意，上例中宏|\mysinglequotemacro|收到的是完整字符串，包括单引号。是否需要去掉引号由宏自己负责。
+
+首字符语法检测让你能对键的语法做相当强大的变换——前提是你能把语法“锁定”在首字符上。下面的例子中，你可以在键--值对前面写括号表达式，只有当表达式求值为真时该对才会被执行：
+%
+\begin{codeexample}[]
+\pgfkeys{
+  /handlers/first char syntax=true,
+  /handlers/first char syntax/the character (/.initial=\myparamacro
+}
+
+\def\myparamacro#1{\myparaparser#1\someendtext}
+\def\myparaparser(#1)#2\someendtext{
+  \pgfmathparse{#1}
+  \ifx\pgfmathresult\onetext
+    \pgfkeysalso{#2}
+  \fi
+}
+\def\onetext{1}
+
+\foreach \i in {1,...,4}
+  \tikz \node [draw, thick, rectangle, (pi>\i) circle, (pi>\i*2) draw=red] {x};
+\end{codeexample}
+
+
+\subsubsection{默认参数}
+
+|\pgfkeys|命令的参数可以是\meta{key}|=|\meta{value}形式，或缺省值部分的\meta{key}形式。第二种情况下，|\pgfkeys|会尝试为\meta{value}提供一个\emph{默认值}。若定义了这样的默认值，就像你写成\meta{key}|=|\meta{default value}一样使用它。
+
+下面描述确定默认值的细节；不过通常你应使用第~\ref{section-default-handlers}节所述的|/.default|和|/.value required|处理器，可以跳过以下细节。
+
+当|\pgfkeys|遇到不带等号的\meta{key}时，发生如下事情：
+%
+\begin{enumerate}
+    \item 输入被替换为\meta{key}|=\pgfkeysnovalue|。特别地，命令|\pgfkeys{my key}|与
+        % FIXME: there is a bug in the pretty printer ... fix it and get rid of '||' here:
+        |\pgfkeys{my key=||\pgfkeysnovalue}|效果完全相同；你也可以通过提供值|\pgfkeysnovalue|来“模拟”缺省值，这有时很有用。
+    \item 若\meta{value}是|\pgfkeysnovalue|，则检查子键\meta{key}|/.@def|是否存在。例如，写|\pgfkeys{/my key}|时，会检查键|/my key/.@def|是否存在。
+    \item 若键\meta{key}|/.@def|存在，则把此键中存储的记号用作\meta{value}。
+    \item 若该键不存在，则把|\pgfkeysnovalue|用作\meta{value}。
+    \item 最后，若\meta{value}现在等于|\pgfkeysvaluerequired|，则执行代码（或相当等价的东西）|\pgfkeys{/errors/value required=|\meta{key}|{}}|。因此，通过更改此键，你可以更改打印的错误消息，或以其他方式处理缺省值。
+\end{enumerate}
+
+
+\subsubsection{执行命令的键}
+\label{section-key-code}
+
+经过上一小节描述的变换过程后，我们得到形如\meta{key}=\meta{value}的键，其中\meta{key}是完整键。接下来可能发生不同的事情，但宏|\pgfkeyscurrentkey|总会被设置为展开为当前正在处理的\meta{key}文本。
+
+首先测试键\meta{key}|/.@cmd|是否存在。若存在，则认为此键存储了一个宏的代码，并执行该宏。宏的参数是\meta{value}紧跟|\pgfeov|（表示“值结束”）。\meta{value}不被花括号包裹。此代码执行后，|\pgfkeys|继续处理\meta{key list}中的下一个键。
+
+存储在键\meta{key}|/.@cmd|中的宏并不简单地以参数|{|\meta{value}|}|执行，这看起来可能很奇怪。不过，|pgfkeys|宏包采用的方式提供了更大的灵活性。例如，假设有一个键，期望\meta{value}形如“\meta{text}|+|\meta{more text}”，并希望把\meta{text}和\meta{more text}存入两个不同的宏。做法如下：
+%
+\begin{codeexample}[preamble={\usepackage{shortvrb} \MakeShortVerb{\|}}]
+\def\mystore#1+#2\pgfeov{\def\a{#1}\def\b{#2}}
+\pgfkeyslet{/my key/.@cmd}{\mystore}
+\pgfkeys{/my key=hello+world}
+
+|\a| is `\a', |\b| is `\b'.
+\end{codeexample}
+
+当然，以上述方式定义要存入键的代码太笨拙。下面的命令简化了一些，但设置键代码的常规方式是使用第~\ref{section-code-handlers}节所述的处理器之一。
+
+\begin{command}{\pgfkeysdef\marg{key}\marg{code}}
+    此命令临时定义一个参数列表为|#1\pgfeov|的\TeX{}宏，然后使\meta{key}|/.@cmd|等于该宏。综合效果是：你为键\meta{key}设置好了代码，于是当你写|\pgfkeys{|\meta{key}|=|\meta{value}|}|时，就执行\meta{code}，其中所有|#1|被替换为\meta{value}。（此行为与|keyval|和|xkeyval|的|\define@key|命令十分相似。）
+    %
+\begin{codeexample}[]
+\pgfkeysdef{/my key}{#1, #1.}
+\pgfkeys{/my key=hello}
+\end{codeexample}
+\end{command}
+
+\begin{command}{\pgfkeysedef\marg{key}\marg{code}}
+    此命令的作用与|\pgfkeysdef|相同，但定义键宏时使用|\edef|而非|\def|。若你不知道二者区别，就不需要这条命令；若你知道区别，也就知道何时需要它。
+\end{command}
+
+\begin{command}{\pgfkeysdefnargs\marg{key}\marg{argument count}\marg{code}}
+    作用同|\pgfkeysdef|，但允许给出$0$到$9$（含）之间的任意\meta{argument count}。
+    %
+\begin{codeexample}[preamble={\usepackage{shortvrb} \MakeShortVerb{\|}}]
+\pgfkeysdefnargs{/my key}{2}{\def\a{#1}\def\b{#2}}
+\pgfkeys{/my key=
+    {hello}
+    {world}}
+
+|\a| is `\a', |\b| is `\b'.
+\end{codeexample}
+    %
+    得到的键恰好期望\marg{argument count}个参数。
+\end{command}
+%
+\begin{command}{\pgfkeysedefnargs\marg{key}\marg{argument count}\marg{code}}
+    |\pgfkeysdefnargs|的|\edef|版本。
+\end{command}
+
+\begin{command}{\pgfkeysdefargs\marg{key}\marg{argument pattern}\marg{code}}
+    作用同|\pgfkeysdefnargs|，但允许给出任意\meta{argument pattern}，而不只是参数个数。
+    %
+\begin{codeexample}[preamble={\usepackage{shortvrb} \MakeShortVerb{\|}}]
+\pgfkeysdefargs{/my key}{#1+#2}{\def\a{#1}\def\b{#2}}
+\pgfkeys{/my key=hello+world}
+
+|\a| is `\a', |\b| is `\b'.
+\end{codeexample}
+    %
+    注意，仅需简单参数\emph{个数}时|\pgfkeysdefnargs|\emph{更合适}\footnote{使用得到的键时，\texttt{defnargs}变体允许参数之间有空格，而\texttt{defargs}变体不允许，它把空格视为参数的一部分。}。
+\end{command}
+
+\begin{command}{\pgfkeysedefargs\marg{key}\marg{argument pattern}\marg{code}}
+    |\pgfkeysdefargs|的|\edef|版本。
+\end{command}
+
+
+\subsubsection{存储值的键}
+
+继续看：当|\pgfkeys|处理当前键而子键\meta{key}|/.@cmd|未定义时会怎样。这时检查\meta{key}本身是否存在（此前已通过例如|\pgfkeyssetvalue|被赋值）。若是，则把\meta{key}中存储的记号替换为\meta{value}，|\pgfkeys|继续处理\meta{key list}中的下一个键。
+
+
+\subsubsection{被处理的键}
+\label{section-key-handlers}
+
+如果\meta{key}本身和子键\meta{key}|/.@cmd|都未定义，那么该键无法“独立”处理，而需要一个\meta{handler}。|pgfkeys|的大部分威力都来自恰当地使用这类处理器。
+
+回顾一下，\meta{key}始终是完整键（若原本不是，此时已被升级为完整键）。它被分解为两部分：
+
+\begin{enumerate}
+    \item \meta{key}的\meta{path}（最后一个斜杠之前的所有内容）存入宏|\pgfkeyscurrentpath|。
+    \item \meta{key}的\meta{name}（最后一个斜杠之后的所有内容）存入宏|\pgfkeyscurrentname|。
+
+        建议（非必须）处理器名称以点开头（但不要以|.@|开头），便于读者识别。
+\end{enumerate}
+
+（出于效率原因，这两个宏只在此时设置；因此以“常规”方式为键执行代码时，这些宏不会被设置。）
+
+此时|\pgfkeys|命令检查键|/handlers/|\meta{name}|/.@cmd|是否存在。若存在，它应存储一条命令，该命令按第~\ref{section-key-code}节所述完全相同的方式执行。于是这段代码收到原本给\meta{key}的\meta{value}作为参数，后跟|\pgfeov|。如何利用\meta{value}做有用的事，是处理器的职责。
+
+举个例子，我们写一个把键中存储的值输出到日志文件的处理器，叫|/.print to log|。思路是：当有人尝试使用键|/my key/.print to log|时，该键未定义，于是处理器被执行。处理器可通过宏|\pgfkeyscurrentpath|获得键的路径部分（即|/my key|），然后查找此键中存储的值并打印。
+%
+\begin{codeexample}[code only]
+\pgfkeysdef{/handlers/.print to log}
+{%
+  \pgfkeysgetvalue{\pgfkeyscurrentpath}{\temp}
+  \writetolog{\temp}
+}
+\pgfkeyssetvalue{/my key}{Hi!}
+...
+\pgfkeys{/my key/.print to log}
+\end{codeexample}
+%
+若宏|\writetolog|设置得当，上述代码会在日志中打印|Hi!|。
+
+写一个更有趣的处理器：设置一个键，使该键被使用时执行某段代码，这段代码由\meta{value}给出。处理器要做的只是对键的路径（去掉处理器名的部分）调用|\pgfkeysdef|，并把参数值赋给它。
+%
+\begin{codeexample}[]
+\pgfkeysdef{/handlers/.my code}{\pgfkeysdef{\pgfkeyscurrentpath}{#1}}
+\pgfkeys{/my key/.my code=(#1)}
+\pgfkeys{/my key=hallo}
+\end{codeexample}
+
+被处理的键还有一些参数，在某些（可能罕见的）特殊情形中有用：
+%
+\begin{key}{/handler config=\mchoice{all,only existing,full or existing} (initially all)}
+    更改使用键处理器的初始配置。
+
+    此配置面向高级用户，很少需要。
+    %
+    \begin{description}
+        \item[\texttt{all}] 预配置|all|如上所述工作，对键设置过程不加任何限制。
+        \item[\texttt{only existing}] 值|only existing|按如下方式修改被处理键的算法：处理器\meta{key name}|/.|\meta{handler}只在\meta{key name}是直接存储值的键、或存在|/.@cmd|的命令键时才执行。若\meta{key name}\emph{尚未}存在，则完整字符串\meta{key name}|/.|\meta{handler}被视为未知键，并应用下一节所述过程（针对\meta{key name}的路径）。
+            %
+\begin{codeexample}[]
+% Define a test key and error handlers:
+\pgfkeys{/the/key/.code={Initial definition. }}
+\pgfkeys{/handlers/.unknown/.code={Unknown key `\pgfkeyscurrentkey'. }}
+
+% calling the test key yields 'Initial definition. ':
+\pgfkeys{/the/key}
+
+% Change configuration:
+\pgfkeys{/handler config=only existing}
+
+% allowed: key *re*-definition:
+\pgfkeys{/the/key/.code={Re-Definition. }}
+% calling the key yields 'Re-Definition. ':
+\pgfkeys{/the/key}
+
+% not allowed: definition of new keys:
+% this checks for '/the/other key/.unknown'
+% and '/handlers/.unknown'
+% and yields finally
+% 'Unknown key `/the/other key/.code`'
+\pgfkeys{/the/other key/.code={New definition. }}
+\end{codeexample}
+            %
+            需要把某些键处理器排除在此过程之外。完整过程如下：
+            %
+            \begin{enumerate}
+                \item 遇到|/a path/a key/.a handler=value|这样的被处理键时，检查是否应调用处理器。满足以下条件之一时调用：
+                    %
+                    \begin{itemize}
+                        \item 此键存在|only existing|的例外（见下），
+                        \item 键|/a path/a key|已存在——要么直接是存储键，要么带|.@cmd|后缀。
+                    \end{itemize}
+                    %
+                \item 检查通过时，一切照旧工作。
+                \item 检查失败时，完整键被视为未知键，应用下一节所述的未知键处理。此时，当前键路径设为|/a path|，当前键名设为|key/.a handler|。
+            \end{enumerate}
+
+            此配置的一个结果是：在生效的键搜索路径下，对被处理键的处理更有意义，例子见第~\ref{sec:pgf:unknown:keys}节。
+        \item[\texttt{full or existing}] 最后，选项|full or existing|是|only existing|的变体：对没有完整键路径的键，它的工作方式与|only existing|相同。例如，样式
+
+            |\pgfkeys{/my path/.cd,key/.style={|$\dotsc$|}}|
+
+            只能被重定义：它没有完整路径，所以应用|only existing|机制。而样式
+
+            |\pgfkeys{/my path/key/.style={|$\dotsc$|}}|
+
+            仍可工作。这使用户在明白自己在做什么（并提供完整键路径）时可以覆盖|only existing|特性。
+    \end{description}
+\end{key}
+
+\begin{key}{/handler config/only existing/add exception=\marg{key handler name}}
+    允许为|/handler config=only existing|特性添加例外。初始已为键处理器|/.cd|、|/.try|、|/.retry|、|/.lastretry|和|/.unknown|定义例外。\marg{key handler name}的值应为某个键处理器的名称。
+\end{key}
+
+
+\subsubsection{未知的键}
+\label{sec:pgf:unknown:keys}
+
+对于某些键，键本身、其|.@cmd|子键和处理器都未定义。这时检查键\meta{current path}|/.unknown/.@cmd|是否存在。因此，当你尝试使用键|/tikz/strange|时，会检查|/tikz/.unknown/.@cmd|是否存在。若存在（确实存在），就执行它。这段代码可尝试理解该键的含义。例如，\tikzname{}的处理器会尝试把键名解释为颜色、箭头规格或\pgfname{}选项。
+
+你只需设置键\meta{my path prefix}|/.unknown|的代码，就能为自己的键设置未知键处理器。这也让你能设置“搜索路径”。思路是：你希望键不仅在单个默认路径中搜索，而是在多个路径中搜索。例如，假设希望在|/a|、|/b|和|/b/c|中搜索键。为此设置一个键|/my search path|：
+%
+\begin{codeexample}[code only]
+\pgfkeys{/my search path/.unknown/.code=
+  {%
+    \let\searchname=\pgfkeyscurrentname%
+    \pgfkeysalso{%
+      /a/\searchname/.try=#1,
+      /b/\searchname/.retry=#1,
+      /b/c/\searchname/.retry=#1%
+    }%
+  }%
+}
+\pgfkeys{/my search path/.cd,foo,bar}
+\end{codeexample}
+%
+上述代码中，|foo|和|bar|会在|/a|、|/b|、|/b/c|三个目录中搜索。在你用这种模式实现搜索路径之前，先考虑下面讨论的|/.search also|处理器。
+
+若键\meta{current path}|/.unknown/.@cmd|不存在，则改调用处理器|/handlers/.unknown|，它始终已定义，默认会打印错误消息。
+
+
+\subsubsection{搜索路径与被处理键}
+
+上面的搜索路径例子中存在一个特殊情形：如果我们想更改一个样式，会发生什么？例如，
+%
+\begin{codeexample}[code only]
+\pgfkeys{/my search path/.cd,custom/.style={variables}}
+\end{codeexample}
+%
+\noindent 可能指|/my search path/|、|/a/|、|/b/|甚至|/b/c/|中的某个样式！
+
+根据被处理键的规则，答案是|/my search path/custom/.style={variables}|。修改这种默认行为可能有用。一个有用的做法是：搜索名为|custom|的\emph{已存在}样式并重定义它。例如，若样式|/b/custom|存在，赋值|custom/.style={variables}|大概应该重定义|/b/custom|而非|/my search path/custom|。这可以用|handler config|完成：
+%
+\begin{codeexample}[]
+\pgfkeys{/my search path/.unknown/.code=
+  {%
+    \let\searchname=\pgfkeyscurrentname%
+    \pgfkeysalso{%
+      /a/\searchname/.try=#1,
+      /b/\searchname/.retry=#1,
+      /b/c/\searchname/.retry=#1%
+    }%
+  }%
+}
+
+% Let's define /b/custom here:
+\pgfkeys{/b/custom/.code={This is `\pgfkeyscurrentkey'. }}
+
+% Reconfigure treatment of key handlers:
+\pgfkeys{/handler config=only existing}
+
+% The search path procedure will find /b/custom
+% -> leads to This is `/b/custom'
+\pgfkeys{/my search path/.cd,custom}
+
+% Due to the reconfiguration, this will find /b/custom instead of
+% defining /my search path/custom:
+\pgfkeys{/my search path/.cd,custom/.append code={Modified. }}
+
+% So using the search path, we again find /b/custom which
+% leads to This is `/b/custom' Modified
+\pgfkeys{/my search path/.cd,custom}
+\end{codeexample}
+
+一种略不同的搜索路径做法可用|/.search also|键处理器实现，见下文。
+
+
+\subsection{键处理器}
+
+下面描述默认定义了哪些键处理器。你也可以按第~\ref{section-key-handlers}节所述定义新处理器。
+
+
+\subsubsection{路径管理处理器}
+
+\begin{handler}{{.cd}}
+    此处理器把默认路径设置为\meta{key}。注意，每次|\pgfkeys|调用开始时，默认路径都会重置为~|/|。
+
+    \example |\pgfkeys{/tikz/.cd,...}|
+\end{handler}
+
+\begin{handler}{{.is family}}
+\label{section-is family-handler}
+    此处理器做如下设置：执行\meta{key}时，当前路径被设为\meta{key}。典型用法如下：
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/tikz/.is family}
+\pgfkeys{tikz,line width=1cm}
+\end{codeexample}
+    %
+    此处理器的效果等同于写成\meta{key}|/.style=|\meta{key}|/.cd|，只是|/.is family|处理器生成的代码更快。
+\end{handler}
+
+
+\subsubsection{设置默认值}
+\label{section-default-handlers}
+
+\begin{handler}{{.default}|=|\meta{value}}
+    把\meta{key}的默认值设为\meta{value}。这意味着，只要|\pgfkeys|调用中未提供值，就改用此\meta{value}。
+
+    \example |\pgfkeys{/width/.default=1cm}|
+\end{handler}
+
+\begin{handler}{{.value required}}
+    每当使用\meta{key}而未给值时，此处理器触发错误消息键|/errors/value required|。
+
+    \example |\pgfkeys{/width/.value required}|
+\end{handler}
+
+\begin{handler}{{.value forbidden}}
+    每当使用\meta{key}并带了值时，此处理器触发错误消息键|/errors/value forbidden|。
+
+    此处理器通过向键的代码追加代码来工作，因此必须先定义键，才能使用此处理器。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/my key/.code=I do not want an argument!}
+\pgfkeys{/my key/.value forbidden}
+
+\pgfkeys{/my key}     % Ok
+\pgfkeys{/my key=foo} % Error
+\end{codeexample}
+    %
+\end{handler}
+
+
+\subsubsection{定义键代码}
+\label{section-code-handlers}
+
+定义键代码有若干处理器。
+
+\begin{handler}{{.code}|=|\meta{code}}
+    此处理器以\meta{key}和\meta{code}为参数执行|\pgfkeysdef|。这意味着此后每当使用\meta{key}，就执行\meta{code}。更准确地说，在键列表中遇到\meta{key}|=|\meta{value}时，执行\meta{code}，其中所有|#1|被替换为\meta{value}。照例，若未给\meta{value}，则使用已定义的默认值，或特殊值|\pgfkeysnovalue|。
+
+    允许\meta{code}调用|\pgfkeys|命令，也允许调用|\pgfkeysalso|命令（后者对样式有用，见下文）。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/par indent/.code={\parindent=#1},/par indent/.default=2em}
+\pgfkeys{/par indent=1cm}
+...
+\pgfkeys{/par indent}
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.ecode}|=|\meta{code}}
+    作用同|/.code|，只是使用|\pgfkeysedef|命令。
+\end{handler}
+
+\begin{handler}{{.code 2 args}|=|\meta{code}}
+    作用同|/.code|，只是执行\meta{code}时期望两个参数而非一个。这意味着在键列表中遇到\meta{key}|=|\meta{value}时，\meta{value}应由两个参数组成。例如\meta{value}可以是|{first}{second}|。然后执行\meta{code}，所有|#1|替换为|first|，所有|#2|替换为|second|。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/page size/.code 2 args={\paperheight=#2\paperwidth=#1}}
+\pgfkeys{/page size={30cm}{20cm}}
+\end{codeexample}
+    %
+    由于\meta{value}的特殊解析方式，如果你把\meta{value}设为例如|first|（不带任何花括号），则|#1|被设为|f|、|#2|被设为|irst|。
+\end{handler}
+
+\begin{handler}{{.ecode 2 args}|=|\meta{code}}
+    作用同|/.code 2 args|，只是用|\edef|而非|\def|定义宏。
+\end{handler}
+
+\begin{handler}{{.code n args}|=|\marg{argument count}\marg{code}}
+    也作用同|/.code|，但现在可指定$0$到$9$（含）之间的参数个数。
+    %
+\begin{codeexample}[]
+\pgfkeys{/a key/.code n args={2}{First=`#1', Second=`#2'}}
+\pgfkeys{/a key={A}{B}}
+\end{codeexample}
+    %
+    与|/.code 2 args|不同，这里必须恰好有\meta{argument count}个参数，不多不少，且参数应正确界定。
+\end{handler}
+
+\begin{handler}{{.ecode n args}|=|\marg{argument count}\marg{code}}
+    作用同|/.code n args|，只是用|\edef|而非|\def|定义宏。
+\end{handler}
+
+\begin{handler}{{.code args}|=|\marg{argument pattern}\marg{code}}
+    此处理器是定义|/.code|键最灵活的方式：可以指定任意\meta{argument pattern}。这种模式就是常规的\TeX{}宏模式。例如，假设\meta{argument pattern}为|(#1/#2)|，在键列表中遇到\meta{key}|=|\meta{value}，且\meta{value}为|(first/second)|，则执行\meta{code}，所有|#1|替换为|first|，所有|#2|替换为|second|。也就是说，实际\meta{value}按标准\TeX{}方式与\meta{argument pattern}匹配。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/page size/.code args={#1 and #2}{\paperheight=#2\paperwidth=#1}}
+\pgfkeys{/page size=30cm and 20cm}
+\end{codeexample}
+
+    注意，仅需参数个数时应优先用|/.code n args|（使用得到的键时，|/.code n args|会吞掉参数间空格，而|/.code args|把空格视为参数的一部分）。
+\end{handler}
+
+\begin{handler}{{.ecode args}|=|\marg{argument pattern}\marg{code}}
+    作用同|/.code args|，只是用|\edef|而非|\def|定义宏。
+\end{handler}
+
+还有用于修改已有键的处理器。
+
+\begin{handler}{{.add code}|=|\marg{prefix code}\marg{append code}}
+    此处理器向已有键追加代码。\meta{prefix code}加到\meta{key}|/.@cmd|所存代码的开头，\meta{append code}加到末尾。二者都可为空。此处理器不能更改\meta{code}的参数列表。注意，\meta{prefix code}和\meta{append code}都可以包含|#2|之类的参数。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/par indent/.code={\parindent=#1}}
+\newdimen\myparindent
+\pgfkeys{/par indent/.add code={}{\myparindent=#1}}
+...
+\pgfkeys{/par indent=1cm} % This will set both \parindent and
+                          % \myparindent to 1cm
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.prefix code}|=|\meta{prefix code}}
+    此处理器是\meta{key}|/.add code={|\meta{prefix code}|}{}|的快捷方式，即把\meta{prefix code}加到\meta{key}|/.@cmd|所存代码的开头。
+\end{handler}
+
+\begin{handler}{{.append code}|=|\meta{append code}}
+    此处理器是\meta{key}|/.add code={}{|\meta{append code}|}|的快捷方式。
+\end{handler}
+
+
+\subsubsection{定义样式}
+
+以下处理器让你定义\emph{样式}。样式是一个键列表，每当该样式作为键出现在键列表中时就被处理。因此，样式“代表”某个键值列表。样式也可以像普通代码一样带参数。
+
+\begin{handler}{{.style}|=|\meta{key list}}
+    此处理器做如下设置：每当在键列表中遇到\meta{key}|=|\meta{value}，就改而处理\meta{key list}，其中所有|#1|替换为\meta{value}。照例，未给\meta{value}时使用已定义默认值或特殊值|\pgfkeysnovalue|。
+
+    写成\meta{key}|/.code=\pgfkeysalso{|\meta{key list}|}|可达到相同效果。这特别意味着：键的代码也可以先执行一些常规代码，然后再处理其他键。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/par indent/.code={\parindent=#1}}
+\pgfkeys{/no indent/.style={/par indent=0pt}}
+\pgfkeys{/normal indent/.style={/par indent=2em}}
+\pgfkeys{/no indent}
+...
+\pgfkeys{/normal indent}
+\end{codeexample}
+    %
+    下面的例子展示参数化样式“实战”。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[outline/.style={draw=#1,fill=#1!20}]
+  \node [outline=red]            {red box};
+  \node [outline=blue] at (0,-1) {blue box};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.estyle}|=|\meta{key list}}
+    作用同|/.style|，只是用|\edef|而非|\def|设置\meta{code}。因此，保存样式之前，\meta{code}中的所有宏都会被展开。
+\end{handler}
+
+针对样式，也有与普通代码对应的处理器：
+
+\begin{handler}{{.style 2 args}|=|\meta{key list}}
+    作用同|/.code 2 args|，但用于样式。因此\meta{key list}可同时包含|#1|和|#2|，使用样式时必须给出两个参数作为\meta{value}。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/paper height/.code={\paperheight=#1},/paper width/.code={\paperwidth=#1}}
+\pgfkeys{/page size/.style 2 args={/paper height=#1,/paper width=#2}}
+\pgfkeys{/page size={30cm}{20cm}}
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.estyle 2 args}|=|\meta{key list}}
+    作用同|/.style 2 args|，只是用|\edef|而非|\def|定义宏。
+\end{handler}
+
+\begin{handler}{{.style n args}|=|\marg{argument count}\meta{key list}}
+    作用同|/.code n args|，但用于样式。这里\meta{key list}可依赖全部\meta{argument count}个参数。
+\end{handler}
+
+\begin{handler}{{.add style}|=|\marg{prefix key list}\marg{append key list}}
+    作用同|/.add code|，但用于样式。不过，允许向此前用|/.code|设置的键添加样式（也允许向此前用|/.style|设置的键添加常规\meta{code}）。当你向此前用|/.code|设置的键添加样式时，过程如下：处理\meta{key}时，先处理\meta{prefix key list}，然后处理此前存储在\meta{key}|/.@cmd|中的\meta{code}，最后处理\meta{append key list}中的键。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/par indent/.code={\parindent=#1}}
+\pgfkeys{/par indent/.add style={}{/my key=#1}}
+...
+\pgfkeys{/par indent=1cm} % This will set \parindent and
+                          % then execute /my key=#1
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.style args}|=|\marg{argument pattern}\marg{key list}}
+    作用同|/.code args|，但用于样式。
+\end{handler}
+
+\begin{handler}{{.estyle args}|=|\marg{argument pattern}\marg{code}}
+    作用同|/.ecode args|，但用于样式。
+\end{handler}
+
+\begin{handler}{{.prefix style}|=|\meta{prefix key list}}
+    作用同|/.add style|，但只处理前缀键列表。
+\end{handler}
+
+\begin{handler}{{.append style}|=|\meta{append key list}}
+    作用同|/.add style|，但只处理追加键列表。
+\end{handler}
+
+
+\subsubsection{定义值键、宏键、条件键和选择键}
+
+有些键要执行的代码相当“专门”。例如，键的代码常常只是把某个\TeX{}条件设为真或假。对这些情形，预定义的处理器让安装必要代码更容易。
+
+不过，我们先从管理直接存储在键中的值的处理器讲起。
+
+\begin{handler}{{.initial}|=|\meta{value}}
+    此处理器把\meta{key}的值设为\meta{value}。注意不涉及子键。使用此处理器后，按键的规则，你随后只需写\meta{key}|=|\meta{value}即可更改\meta{key}的值。因此此处理器用于设置键的初始值。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/my key/.initial=red}
+% "/my key" now stores the value "red"
+\pgfkeys{/my key=blue}
+% "/my key" now stores the value "blue"
+\end{codeexample}
+
+    注意，在这种配置下，写|\pgfkeys{/my key}|不会产生你可能预期的效果（即把|blue|插入正文）。相反，|/my key|会被提升为|/my key=\pgfkeysnovalue|，于是|\pgfkeysnovalue|被存入|/my key|。
+
+    要取回键中存储的值，使用|/.get|处理器。
+
+    \medskip
+    \emph{注：}一个键既可以存储值，又可以执行命令%
+    \footnote{此行为在\pgfname{}3.1.6中被部分修改，随后在3.1.7恢复；出于兼容考虑，未来版本不会再更改此行为。}。
+    若是如此，使用\meta{key}将\emph{总是}用传入的值执行命令；未提供值时用默认值|\pgfkeysnovalue|。注意，存储的值永远不会被使用。要更新存储的值，使用|/.initial|处理器或|\pgfkeyssetvalue|命令。
+    %
+\begin{codeexample}[]
+\pgfkeys{/my key/.initial=red}
+\pgfkeys{/my key/.code=#1}
+% "/my key" now both stores the value "red" and executes commands
+\pgfkeys{/my key=blue}
+% "/my key" now still stores the value "red"
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.get}|=|\meta{macro}}
+    执行一条|\let|命令，使\meta{macro}包含\meta{key}中存储的内容。
+    %
+\begin{codeexample}[]
+\pgfkeys{/my key/.initial=red}
+\pgfkeys{/my key=blue}
+\pgfkeys{/my key/.get=\mymacro}
+\mymacro
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.add}|=|\marg{prefix value}\marg{append value}}
+    在\meta{key}所存值的开头加\meta{prefix value}，末尾加\meta{append value}。
+\end{handler}
+
+\begin{handler}{{.prefix}|=|\marg{prefix value}}
+    在\meta{key}所存值的开头加\meta{prefix value}。
+\end{handler}
+
+\begin{handler}{{.append}|=|\marg{append value}}
+    在\meta{key}所存值的末尾加\meta{append value}。
+\end{handler}
+
+\begin{handler}{{.link}|=|\meta{another key}}
+    把|\pgfkeysvalueof{|\meta{another key}|}|的值存入\meta{key}。思路是：展开\meta{key}时，转而展开\meta{another key}的值。这大致对应 Unix 中软链接的概念，故名。
+\end{handler}
+
+下一个处理器适用于常见情形：\meta{key}|=|\meta{value}应把\meta{value}存入某个宏。注意，通常你同样可以把值直接存在键里。
+
+\begin{handler}{{.store in}|=|\meta{macro}}
+    此处理器效果如下：写\meta{key}|=|\meta{value}，执行代码|\def|\meta{macro}|{|\meta{value}|}|，从而把给定值“存”入\meta{macro}。
+    %
+\begin{codeexample}[]
+\pgfkeys{/text/.store in=\mytext}
+\def\a{world}
+\pgfkeys{/text=Hello \a!}
+\def\a{Gruffalo}
+\mytext
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.estore in}|=|\meta{macro}}
+    类似|/.store in|，只是使用代码|\edef|\meta{macro}|{|\meta{value}|}|，因此存入\meta{macro}的是\meta{value}经宏展开后的版本。
+    %
+\begin{codeexample}[]
+\pgfkeys{/text/.estore in=\mytext}
+\def\a{world}
+\pgfkeys{/text=Hello \a!}
+\def\a{Gruffalo}
+\mytext
+\end{codeexample}
+    %
+\end{handler}
+
+另一种常见情形是：用键把一个\TeX{}条件设为真或假。
+
+\begin{handler}{{.is if}|=|\meta{\TeX-if name}}
+    此处理器效果如下：写\meta{key}|=|\meta{value}时，先检查\meta{value}是|true|还是|false|（未给\meta{value}时默认|true|）。若不是，执行错误键|/errors/boolean expected|；否则执行代码|\|\meta{\TeX-if name}\meta{value}，相应设置该\TeX{}条件。
+    %
+\begin{codeexample}[]
+\newif\iftheworldisflat
+\pgfkeys{/flat world/.is if=theworldisflat}
+\pgfkeys{/flat world=false}
+\iftheworldisflat
+  Flat
+\else
+  Round?
+\fi
+\end{codeexample}
+    %
+\end{handler}
+
+下一个处理器处理这样的问题：\meta{key}|=|\meta{value}只对少数可能的\meta{value}有意义。例如，线帽只能是|rounded|、|rect|或|butt|，别无其他。此情形适合用下面的处理器。
+
+\begin{handler}{{.is choice}}
+    此处理器做如下设置：写\meta{key}|=|\meta{value}，执行子键\meta{key}|/|\meta{value}。因此每个可能的选择都应由\meta{key}的一个子键给出。
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/line cap/.is choice}
+\pgfkeys{/line cap/round/.code={\pgfsetroundcap}}
+\pgfkeys{/line cap/butt/.code={\pgfsetbuttcap}}
+\pgfkeys{/line cap/rect/.code={\pgfsetrectcap}}
+\pgfkeys{/line cap/rectangle/.style={/line cap=rect}}
+...
+\draw [/line cap=butt] ...
+\end{codeexample}
+    %
+    若子键\meta{key}|/|\meta{value}不存在，执行错误键|/errors/unknown choice value|。
+\end{handler}
+
+
+\subsubsection{展开值与多值}
+
+写\meta{key}|=|\meta{value}，你通常希望“原样”使用\meta{value}。事实上，手册非常小心地保证你甚至能在\meta{value}中使用|#1|或不配对的\TeX{}条件之类的内容。不过有时你希望\meta{value}在使用前先展开。例如，\meta{value}可能是宏名|\mymacro|，而你不想把|\mymacro|当作宏使用，而想用|\mymacro|的\emph{内容}。也就是说，你希望使用\meta{value}展开后的结果，而非\meta{value}本身。不必用花哨的|\expandafter|技巧，可以使用下面的处理器：
+
+\begin{handler}{{.expand once}|=|\meta{value}}
+    此处理器把\meta{value}展开一次（更准确地说，对\meta{value}的第一个记号执行一条|\expandafter|命令），然后把结果\meta{result}当作你写成\meta{key}|=|\meta{result}来处理。注意，若\meta{key}本身含处理器，该处理器会照常被调用。
+    %
+\begin{codeexample}[]
+\def\a{bottom}
+\def\b{\a}
+\def\c{\b}
+
+\pgfkeys{/key1/.initial=\c}
+\pgfkeys{/key2/.initial/.expand once=\c}
+\pgfkeys{/key3/.initial/.expand twice=\c}
+\pgfkeys{/key4/.initial/.expanded=\c}
+
+\def\a{{\ttfamily\string\a}}
+\def\b{{\ttfamily\string\b}}
+\def\c{{\ttfamily\string\c}}
+
+\begin{tabular}{ll}
+Key 1:& \pgfkeys{/key1} \\
+Key 2:& \pgfkeys{/key2} \\
+Key 3:& \pgfkeys{/key3} \\
+Key 4:& \pgfkeys{/key4}
+\end{tabular}
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.expand twice}|=|\meta{value}}
+    此处理器等同于写成\meta{key}|/.expand once/.expand once=|\meta{value}。
+\end{handler}
+
+\begin{handler}{{.expanded}|=|\meta{value}}
+    此处理器在处理\meta{key}|=|\meta{result}前，先用|\edef|完全展开\meta{value}。
+\end{handler}
+
+\begin{handler}{{.evaluated}|=|\meta{value}}
+    此处理器用|\pgfmathparse|把\meta{value}作为数学表达式求值，并赋值\meta{key}|=\pgfmathresult|。
+    %
+\begin{codeexample}[]
+\pgfkeys{
+  /golden ratio/.initial/.evaluated={(1 + sqrt(5))/2},
+}
+\pgfkeys{/golden ratio}
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.list}|=|\meta{comma-separated list of values}}
+    此处理器使键被重复使用，即对值列表的每个元素使用一次。注意，值列表通常应用花括号括起来，否则\TeX{}无法判断逗号是开始新键还是新值。
+
+    \meta{list of values}用|\foreach|语句处理，因此可以使用|...|记法。
+    %
+\begin{codeexample}[]
+\pgfkeys{/foo/.code=(#1)}
+\pgfkeys{/foo/.list={a,b,0,1,...,5}}
+\end{codeexample}
+    %
+\end{handler}
+
+
+\subsubsection{转发处理器}
+
+\begin{handler}{{.forward to}|=|\meta{another key}}
+    此处理器让\meta{key}把自己的参数“转发”给\meta{another key}。使用\meta{key}时，先执行其常规代码，然后（额外地）把值传给\meta{another key}。若\meta{key}在使用|.forward to|之前尚未定义，则在此定义（它本身什么都不做，只负责转发给\meta{key name}）。\meta{another key}必须是完全限定键名。
+    %
+\begin{codeexample}[]
+\pgfkeys{
+  /a/.code=(a:#1),
+  /b/.code=(b:#1),
+  /b/.forward to=/a,
+  /c/.forward to=/a
+}
+\pgfkeys{/b=1} \pgfkeys{/c=2}
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.search also}=\marg{path list}}
+    一个样式，向\meta{key}安装一个|/.unknown|处理器。此后该|/.unknown|处理器会在\marg{path list}提供的每个路径中搜索未知键。
+    %
+\begin{codeexample}[]
+% define a key:
+\pgfkeys{/secondary path/option/.code={Invoking /secondary path/option with `#1'}}
+
+% set up a search path:
+\pgfkeys{/main path/.search also={/secondary path}}
+
+% try searching for `option=value' in '/main path':
+% -> this finds `/secondary path/option'!
+\pgfkeys{/main path/.cd,option=value}
+\end{codeexample}
+
+    |/.search also|处理器遵循以下策略：
+    %
+    \begin{enumerate}
+        \item 若用户提供了找不到的完全限定键（例如完整字符串|/main path/option|），则认为用户清楚自己在做什么——\emph{不}再在\marg{path list}中继续搜索|option|。
+        \item 若用户只提供键名（例如|option|），且在当前默认路径（上例中为|/main path|）中找不到|option|，则把当前默认路径设为\marg{path list}中的下一个元素（这里是|/secondary path|），重新启动|\pgfkeys|。
+
+            如此迭代，直到找到匹配，或\marg{path list}的所有元素都被测试过。
+        \item 若\marg{path list}的所有元素都检查过而键仍未知，则调用后备处理器|/handlers/.unknown|。
+    \end{enumerate}
+    %
+\begin{codeexample}[]
+% define a key:
+\pgfkeys{/secondary path/option/.code={Invoking /secondary path/option with `#1'}}
+
+% set up a search path:
+\pgfkeys{/main path/.search also={/secondary path}}
+
+% try searching for `option=value' in '/main path':
+% -> this finds `/secondary path/option'!
+\pgfkeys{/main path/.cd,option=value}
+
+% negative example:
+% try searching for fully qualified key /main path/option.
+% This won't be handled by .search also.
+\pgfkeys{/handlers/.unknown/.code={Found unknown option \pgfkeyscurrentkeyRAW={#1}!}}%
+\pgfkeys{/main path/.cd,/main path/option=value}
+\end{codeexample}
+
+    请注意，|/.search also|的策略不同于第~\ref{sec:pgf:unknown:keys}节“未知的键”中给出的第一个例子，因为|/.search also|只适用于非完全限定的键。
+
+    熟悉|\pgfkeys|的读者可能会对|/.search also|的实际实现感兴趣：
+    %
+    \begin{enumerate}
+        \item |\pgfkeys{/path/.search also={/tikz}}|等价于
+            %
+\begin{codeexample}[code only]
+\pgfkeys{/path/.unknown/.code={%
+        \def\pgfkeys@searchalso@temp@value{#1}%
+        \ifpgfkeysaddeddefaultpath
+            \expandafter\pgfkeys@firstoftwo
+        \else
+            \expandafter\pgfkeys@secondoftwo
+        \fi{%
+            % only process keys for which no full path has been
+            % provided:
+            \pgfkeyssuccessfalse
+            \let\pgfkeys@searchalso@name=\pgfkeyscurrentkeyRAW
+            \ifpgfkeyssuccess
+            \else
+                % search with /tikz as default path:
+                \pgfqkeys{/tikz}{\pgfkeys@searchalso@name/.expand once=%
+                  \pgfkeys@searchalso@temp@value}%
+            \fi
+        }{%
+            \pgfkeysgetvalue{/handlers/.unknown/.@cmd}{\pgfkeys@code}%
+            \expandafter\pgfkeys@code\pgfkeys@searchalso@temp@value\pgfeov
+        }%
+    }
+}
+\end{codeexample}
+            %
+        \item |\pgfkeys{/path/.search also={/tikz,/pgf}}|等价于
+            %
+\begin{codeexample}[code only]
+\pgfkeys{/path/.unknown/.code={%
+        \def\pgfkeys@searchalso@temp@value{#1}%
+        \ifpgfkeysaddeddefaultpath
+            \expandafter\pgfkeys@firstoftwo
+        \else
+            \expandafter\pgfkeys@secondoftwo
+        \fi{%
+            \pgfkeyssuccessfalse
+            \let\pgfkeys@searchalso@name=\pgfkeyscurrentkeyRAW
+            \ifpgfkeyssuccess
+            \else
+                % step 1: search in /tikz with .try:
+                \pgfqkeys{/tikz}{\pgfkeys@searchalso@name/.try/.expand once=%
+                  \pgfkeys@searchalso@temp@value}%
+            \fi
+            \ifpgfkeyssuccess
+            \else
+                % step 2: search in /pgf (without .try!):
+                \pgfqkeys{/pgf}{\pgfkeys@searchalso@name/.expand once=\pgfkeys@searchalso@}%
+            \fi
+        }{%
+            \pgfkeysgetvalue{/handlers/.unknown/.@cmd}{\pgfkeys@code}%
+            \expandafter\pgfkeys@code\pgfkeys@searchalso@temp@value\pgfeov
+        }%
+    }
+}
+\end{codeexample}
+    \end{enumerate}
+
+    若还希望搜索样式（或其他被处理键），使用|/.search also|时可考虑把被处理键配置改为|/handler config=full or existing|，即写
+    %
+\begin{codeexample}[code only]
+\pgfkeys{
+   /main path/.search also={/secondary path},
+   /handler config=full or existing}
+\end{codeexample}
+    %
+\end{handler}
+
+
+\subsubsection{测试键的处理器}
+
+\begin{handler}{{.try}|=|\meta{value}}
+    此处理器产生的效果等同于写成\meta{key}|=|\meta{value}。不过，若\meta{key}|/.@cmd|和键本身都未定义，就不调用任何处理器，键的执行就此停止。因此，此处理器会“尝试”使用键，键未定义时不采取进一步动作。
+
+    \TeX{}条件|\ifpgfkeyssuccess|会根据\meta{key}是否成功执行而设置。
+    %
+\begin{codeexample}[]
+\pgfkeys{/a/.code=(a:#1)}
+\pgfkeys{/b/.code=(b:#1)}
+\pgfkeys{/x/.try=hmm,/a/.try=hallo,/b/.try=welt}
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.retry}|=|\meta{value}}
+    此处理器的作用与|/.try|相同，只是当|\ifpgfkeyssuccess|为假时它什么都不做。因此，只有“上次尝试失败”时，此处理器才重试设置键。
+    %
+\begin{codeexample}[]
+\pgfkeys{/a/.code=(a:#1)}
+\pgfkeys{/b/.code=(b:#1)}
+\pgfkeys{/x/.try=hmm,/a/.retry=hallo,/b/.retry=welt}
+\end{codeexample}
+    %
+\end{handler}
+
+\begin{handler}{{.lastretry}|=|\meta{value}}
+    作用同|/.retry|，只是当|\ifpgfkeyssuccess|为假时会调用常规的未知键处理器。因此只有“上次尝试失败”时才尝试设置键。此外，这是最后一次此类尝试。
+\end{handler}
+
+
+\subsubsection{检视键的处理器}
+
+\begin{handler}{{.show value}}
+    对\meta{key}中存储的值执行|\show|命令。主要用于调试。
+
+    \example |\pgfkeys{/my/obscure key/.show value}|
+\end{handler}
+
+\begin{handler}{{.show code}}
+    对\meta{key}|/.@cmd|中存储的代码执行|\show|命令。主要用于调试。
+
+    \example |\pgfkeys{/my/obscure key/.show code}|
+\end{handler}
+
+下面这个键不是处理器，但也常用于检视内容：
+%
+\begin{key}{/utils/exec=\meta{code}}
+    此键直接执行给定的\meta{code}。
+
+    % FIXME: there is a bug in the pretty printer ... fix it!
+    \example \verb|\pgfkeys{some key=some value,/utils/exec=\show\hallo,obscure key=obscure}|
+\end{key}
+
+
+\subsection{错误键}
+
+某些情形下会发生错误，比如使用未定义的键。此时执行错误键。它们应存储一个接收两个参数的宏：第一个是出错的键（可能仅在宏展开后），第二个是作为参数传入的值（也可能仅在宏展开后）。
+
+目前，错误键只是被直接执行。未来也许值得按当前设置的语言执行不同子键，以便用户得到本地化的错误消息。
+
+\begin{key}{/errors/value required=\marg{offending key}\marg{value}}
+    每当实际需要值却未给值而使用\meta{offending key}时，执行此键。
+\end{key}
+
+\begin{key}{/errors/value forbidden=\marg{offending key}\marg{value}}
+    每当实际禁止给值却带了值使用键时，执行此键。
+\end{key}
+
+\begin{key}{/errors/boolean expected=\marg{offending key}\marg{value}}
+    每当用|/.is if|设置的键被以|true|或|false|以外的\meta{value}调用时，执行此键。
+\end{key}
+
+\begin{key}{/errors/unknown choice value=\marg{offending key}\marg{value}}
+    每当把一个选择作为\meta{value}传给用|/.is choice|处理器设置、而该选择未定义的键时，执行此键。
+\end{key}
+
+\begin{key}{/errors/unknown key=\marg{offending key}\marg{value}}
+    每当键未知且未找到专门的|/.unknown|处理器时，执行此键。
+\end{key}
+
+
+\input{pgfmanual-cn-pgfkeysfiltered.tex}

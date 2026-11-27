@@ -1,0 +1,291 @@
+% Copyright 2019 by Till Tantau
+% Copyright 2019 by Jonathan P. Spratte
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{解析器模块}%
+\label{section-module-parser}%
+
+\begin{pgfmodule}{parser}%
+    本模块定义了一些命令，用于创建一个简单的逐字母解析器。
+\end{pgfmodule}
+
+\begin{package}{pgfparser}
+    由于解析器模块几乎独立于 \pgfname 的其余部分，它也可以作为一个
+    依赖极少的独立宏包使用。
+\end{package}
+
+本模块提供用于定义解析器的命令，解析器会逐字母扫描给定文本。对每个字母
+执行一段代码，并可能发生状态切换。每个字母对应的代码可以接受必选或可选
+参数。到达终态时解析过程结束，并可在之后执行一段代码。每个新定义的解析器
+默认忽略空格记号；若想改变这一点，必须显式为空白定义一个动作（用
+|\pgfparserdef|）。
+
+\begin{command}{\pgfparserparse\marg{parser name}\meta{text}}%
+  该命令使用（此前定义的）名为 \meta{parser name} 的解析器解析
+  \meta{text}。
+
+  \meta{text} 不放在花括号中，而是紧随其后的全部文本。文本的结束是
+  隐式确定的，即到达解析器终态之时。如果你用 |\pgfparserdeffinal| 为
+  解析器定义了终态动作，此时会执行它。
+
+  解析器工作方式如下：在任一时刻，它都处于某个\emph{状态}，初始状态
+  名为 |initial|。然后检查 \meta{text} 的第一个字母（使用 |\futurelet|
+  命令）。对每个可能的状态和每个可能的字母，解析器在一张表中存储一段
+  动作代码，随后执行该代码。该代码可以（但不必须）触发一次\emph{状态
+  切换}，从而设置新状态。接着解析器前进到文本的下一个字符并重复整个
+  过程；除非它处于 |final| 状态，这会使解析过程立即停止。
+
+  下面的例子中，解析器统计 \text{text} 中 |a| 的个数，忽略所有 |b|。
+  \meta{text} 在第一个~|c| 处结束。
+  %
+\begin{codeexample}[preamble={\usepgfmodule{parser}}]
+\newcount\mycount
+\pgfparserdef{myparser}{initial}{the letter a}%
+{\advance\mycount by 1\relax}%
+\pgfparserdef{myparser}{initial}{the letter b}%
+{} % do nothing
+\pgfparserdef{myparser}{initial}{the letter c}%
+{\pgfparserswitch{final}}% done!
+
+\pgfparserparse{myparser}aabaabababbbbbabaabcccc
+There are \the\mycount\ a's.
+\end{codeexample}%
+    %
+\end{command}%
+
+\begin{command}%
+  {%
+    \pgfparserdef\marg{parser name}\marg{state}\meta{symbol meaning}%
+    \oarg{arguments}\marg{action}%
+  }%
+  应反复使用该命令来定义名为 \meta{parser name} 的解析器。每次调用指定：
+  当 \meta{parser name} 处于 \meta{state} 状态并读到字母
+  \meta{symbol meaning} 时，执行存储在 \meta{action} 中的代码。
+
+  \meta{symbol meaning} 必须是对给定字符应用 \TeX\ 命令 |\meaning| 后
+  得到的文本。例如，|\meaning a| 得到 |the letter a|，而
+  |\meaning 1| 得到 |the character 1|。空格得到 |blank space  |。
+  另一种方式是直接给出你想要的符号，不必用花括号包裹。因此
+  |\pgfparserdef{myparser}{initial}{the letter a}{foo}|
+  和
+  |\pgfparserdef{myparser}{initial}a{foo}|
+  都会为 |the letter a| 定义一个 \meta{action}。这种简写对大多数记号
+  有效，但对空格无效（此时可使用
+  |\pgfparserdef|\allowbreak|{myparser}|\allowbreak|{initial}|\allowbreak
+  |{blank space}|\allowbreak|{foo}|%
+  ），对开花括号也无效（此时可使用
+  |\pgfparserdef|\allowbreak|{myparser}|\allowbreak|{initial}|\allowbreak
+  |{\meaning\bgroup}|\allowbreak|{foo}|%
+  ，闭花括号也可以优先使用
+  |\pgfparserdef|\allowbreak|{myparser}|\allowbreak|{initial}|\allowbreak
+  |{\meaning\egroup}|\allowbreak|{foo}|
+  ）。你也可以为某个宏的含义定义动作（注意：名字不同的宏可以有相同
+  含义），因此
+  |\pgfparserdef|\allowbreak|{myparser}|\allowbreak|{initial}\texttt{foo}|
+  这样的写法也是可行的。
+
+  \meta{action} 可能需要参数，你可以在可选的 \meta{arguments} 字符串
+  中指定。参数字符串最多可包含九个下列类型的参数规格：
+
+  \begingroup
+  \def\argdesc#1#2%
+    {%
+      \par
+      \begingroup
+      \setbox0\hbox{\texttt #1}\makebox[1.5em][l]{\usebox0}%
+      \ifdim\wd0>1.5em\\\null\hspace{1.5em}\fi
+      \parbox[t]{\dimexpr\linewidth-1.5em\relax}{#2}%
+      \endgroup
+    }%
+    \argdesc{m}%
+      {一个普通的必选参数}%
+    \argdesc{r\meta{delim}}%
+      {一个必选参数，读取直到遇到 \meta{delim}}%
+    \argdesc{o}%
+      {一个位于 |[]| 中的可选参数，缺省为一个特殊标记}%
+    \argdesc{O\marg{default}}%
+      {类似于 |o|，但缺省值为 \meta{default}}%
+    \argdesc{d\meta{delim1}\meta{delim2}}%
+      {%
+        一个位于 \meta{delim1} 与 \meta{delim2} 之间的可选参数，
+        缺省为一个特殊标记%
+      }%
+    \argdesc{D\meta{delim1}\meta{delim2}\marg{default}}%
+      {类似于 |d|，但缺省值为 \meta{default}}%
+    \argdesc{t\meta{token}}%
+      {%
+        测试下一个字母是否为 \meta{token}；若是，则吞掉它，且该参数
+        被设为一个特殊标记。%
+      }%
+  \endgroup
+
+  因此，如果要定义一个接受两个必选参数的 \meta{action}，使用 |[mm]|；
+  如果它应接受一个可选星号、一个方括号中的可选参数（未使用时返回一个
+  标记）、一个必选参数，最后再接受一个圆括号中的可选参数（缺省为
+  |something|），则参数字符串使用 |[t*omD(){something}]|。如果参数
+  应为直到分号为止的任意内容，使用 |[r;]|。参数字符串中参数规格之前
+  的空格会被忽略，因此 |[r m]| 表示一个参数，读取直到遇到 |m|。此外，
+  被解析字母中任意参数之前的空格也被忽略，因此若 |a| 被设置为接受
+  可选参数，|a []| 中也能检测到该参数。与普通 \LaTeXe\ 可选参数一样，
+  必须保护嵌套方括号：|[a[bc]d]| 会被读成 |a[bc| 加上末尾的 |d]|，
+  \emph{而不是} |a[bc]d|。要得到正确结果，必须使用 |[{a[bc]d}]|。
+
+  在 \meta{action} 内部几乎可以执行任何代码。该代码不被作用域包裹，
+  因此解析结束后其效果仍然保留。但每次执行完 \meta{action} 后，控制权
+  都会回到解析器。除非把另一个解析器放进作用域，否则不应在
+  \meta{action} 代码内部启动解析器。
+
+  当把 |all| 用作 \meta{state} 时，无论处于哪个状态，只要遇到
+  \meta{symbol meaning}，都会作为后备执行该 \meta{action}。这意味着：
+  若你没有为某个状态和某个字母显式指定任何内容，但为 |all| 和该字母
+  指定了内容，就会使用指定的 \meta{action}。
+
+  当解析器在当前状态遇到一个未指定任何内容（既未直接指定，也未通过
+  |all| 间接指定）的字母时，会发生错误。此外，可以用
+  |\pgfparserdefunknown| 指定一个在抛出错误后执行的动作。要抑制这些
+  错误（但不抑制用 |\pgfparserdefunknown| 指定的动作），可以使用
+  |/pgfparser/silent| 键，或当前 \meta{parser name} 的 |silent| 键。
+\end{command}%
+
+\begin{command}%
+  {%
+    \pgfparserlet
+    \marg{parser name 1}\marg{state 1}\meta{symbol meaning 1}%
+    \oarg{opt 1}\oarg{opt 2}\meta{symbol meaning 2}%
+  }%
+  在下面的说明中，如果未给出任何可选参数，则 \meta{parser name 2}
+  和 \meta{state 2} 分别与 \meta{parser name 1} 和 \meta{state 1}
+  相同。如果只给出第一个，\meta{state 2} 等于 \meta{opt 1}。如果
+  两个都给出，\meta{parser name 2} 等于 \meta{opt 1}，\meta{state 2}
+  等于 \meta{opt 2}。
+
+  为 \meta{parser name 1} 在 \meta{state 1} 中的 \meta{symbol meaning 1}
+  定义一个动作，使其与 \meta{parser name 2} 在 \meta{state 2} 中针对
+  \meta{symbol meaning 2} 的动作相同。对 \meta{symbol meaning 1} 和
+  \meta{symbol meaning 2} 适用与 |\pgfparserdef| 中 \meta{symbol meaning}
+  相同的解析规则，因此你既可以在花括号中给出含义，也可以只给出符号。
+\end{command}%
+
+\begin{command}{\pgfparserdefunknown\marg{parser name}\marg{state}\marg{action}}%
+  使用该宏，可以为 \meta{parser name} 解析器在 \meta{state} 中定义一个
+  \meta{action}，用于遇到未定义动作的字母时。
+\end{command}%
+
+\begin{command}{\pgfparserdeffinal\marg{parser name}\marg{action}}%
+  每个解析器在状态切换到 |final| 后都可以调用一个终态 \meta{action}。
+  该 \meta{action} 在其他所有内容之后执行，因此如果需要，你可以使用
+  会抓取更多参数的内容。
+\end{command}%
+
+\begin{command}{\pgfparserswitch\marg{state}}%
+  可以在解析器的动作代码内部调用该命令，以切换到 \meta{state} 状态。
+\end{command}%
+
+\begin{command}{\pgfparserifmark\marg{arg}\marg{true}\marg{false}}%
+  还记得某些可选参数类型会设置特殊标记吗？使用 |\pgfparserifmark|
+  可以测试 \meta{arg} 是否就是这样的标记。因此，对于 |o| 和 |d| 类型
+  参数，若没有给出可选参数，就执行 \meta{true} 分支，否则执行
+  \meta{false} 分支。对于 |t| 类型参数，若遇到了该记号，则执行
+  \meta{true} 分支。
+\end{command}%
+
+\begin{command}{\pgfparserreinsert}%
+  可以把它用作 |\pgfparserdef| 或 |\pgfparserdefunknown| 动作中的最后
+  一个宏。其效果是接下来解析 |\pgfparserletter| 的内容。若不做任何
+  重定义，结果就是再次解析最后一个记号。你也可以在 |\pgfparserreinsert|
+  之前修改 |\pgfparserletter| 的定义，以便接下来解析某些特定记号。
+\end{command}%
+
+\begin{command}{\pgfparserstate}%
+  展开为解析器的当前状态。
+\end{command}%
+
+\begin{command}{\pgfparsertoken}%
+  这是通过 |\futurelet| 被让（let）给下一个记号的宏。可以在动作代码
+  内部使用它。
+\end{command}%
+
+\begin{command}{\pgfparserletter}%
+  该宏存储 |\pgfparsertoken| 被让给的那个字母。因此若使用
+  |\pgfparserparse{foo}a|，该宏会被定义为
+  |\def\pgfparserletter{a}|。此定义在任何动作代码执行之前完成。
+  有四种特殊情形：若下一个记号的类别码为 1、2、6 或 10（在标准
+  类别码下即记号 |{|、|}|、|#| 和 \textvisiblespace（空格）），
+  将被区别对待。在这些情形下，该宏分别为类别 1、2、6、10 展开为
+  |\bgroup|、|\egroup|、|##| 和 \textvisiblespace。
+\end{command}%
+
+\begin{command}{\pgfparserset\marg{key list}}%
+  |pgfparser| 模块有几个键，可以通过该宏访问。它只是
+  |\pgfset{/pgfparser/.cd,#1}| 的简写。可用的键列在
+  subsection~\ref{sec:parser:keys} 中。
+\end{command}%
+
+
+\subsection{解析器模块的键}
+\label{sec:parser:keys}
+
+\begin{key}{/pgfparser/silent=\meta{boolean} (initially false)}%
+  若为 |true|，当解析到未指定动作的字母时不会抛出错误，而是静默忽略
+  它。这对每个解析器都成立。
+\end{key}%
+
+\begin{key}{/pgfparser/status=\meta{boolean} (initially false)}%
+  若为 |true|，每个解析器都会为执行的每个动作打印一条状态消息。这
+  或许有助于调试并理解解析器的行为。
+\end{key}%
+
+除这些键之外，对于至少运行过一次 |\pgfparserdef|、|\pgfparserdefunknown|
+或 |\pgfparserlet| 的每个 \meta{parser name}，还会定义下面的键：
+
+\begin{key}{/pgfparser/\meta{parser name}/silent=\meta{boolean} (initially false)}%
+  若为 |true|，解析器 \meta{parser name} 将静默忽略未定义的字母。
+  这是每个已定义解析器各自对应的 |/pgfparser/silent|。
+\end{key}%
+
+
+\subsection{例子}
+
+下面的例子统计一串或多或少随机的字母中出现的不同字母个数。每个字母
+只计数一次，这是通过为每个遇到的未知字母定义一个什么都不做的新动作
+实现的。我们无需知道使用的是哪个字母就能定义这样的规则，因为
+|\pgfparsertoken| 与该字母含义相同。
+%
+\begin{codeexample}[
+    preamble={\usepgfmodule{parser}},
+    pre={\newcount\mycount},
+]
+\mycount=0
+% using the shortcut syntax of just placing ; after the state
+\pgfparserdef{different letters}{all};{\pgfparserswitch{final}}%
+\pgfparserdefunknown{different letters}{all}%
+  {\pgfparserdef{different letters}{all}\pgfparsertoken{}\advance\mycount1}%
+\pgfparserdeffinal{different letters}%
+  {\the\mycount\ different letters found}%
+% don't throw errors for unknown letters
+\pgfparserset{different letters/silent=true}%
+
+\pgfparserparse{different letters}udiaternxqlchudiea;
+\end{codeexample}%
+
+接下来我们想尝试使用若干可用的不同参数类型。
+%
+\begin{codeexample}[preamble={\usepgfmodule{parser}}]
+% using the long syntax of \pgfparserdef
+\pgfparserdef{arguments}{initial}{the letter a}[d()]
+  {\pgfparserifmark{#1}{\textcolor{red}{\textit{use}}}{\textbf{#1}} }%
+% using the shortcut syntax
+\pgfparserdef{arguments}{initial}t[m]{\texttt{#1} }%
+\pgfparserdef{arguments}{initial}c[t*O{blue}m]
+  {\pgfparserifmark{#1}{#3}{\textcolor{#2}{#3}}}%
+\pgfparserdef{arguments}{all};{\pgfparserswitch{final}}%
+
+\pgfparserparse{arguments}t{nobody}a(will)ac[green]{P}c*{arse}c{r};
+\end{codeexample}%

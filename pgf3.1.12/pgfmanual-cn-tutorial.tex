@@ -1,0 +1,1263 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{教程：给卡尔学生的一幅图}
+
+本教程面向 \tikzname 的新用户。它并不穷尽介绍 \tikzname 的全部功能，
+只讲你很可能马上就会用到的那些。
+
+卡尔是一位教数学和化学的高中教师。过去他一直用 \LaTeX 的 |{picture}|
+环境来制作讲义和试卷中的插图。结果虽然还算过得去，但制作插图往往是个
+漫长的过程。此外，直线的角度总有点偏差，圆也似乎很难画准。自然地，
+他的学生才不在乎直线角度是否精确，无论图画得多漂亮，他们都觉得卡尔的
+试卷太难。但卡尔对结果从来都不十分满意。
+
+卡尔的儿子对结果更不满意（毕竟他又不用参加考试），他告诉卡尔不妨试试
+一个用于制作图形的新宏包。有点让人困惑的是，这个宏包似乎有两个名字：
+卡尔先得下载并安装一个叫 \pgfname 的宏包；然后他发现这个宏包里面还有
+另一个叫 \tikzname 的宏包，后者据说代表“\tikzname\ ist \emph{kein}
+Zeichenprogramm”。卡尔觉得这一切有点奇怪，而 \tikzname 这个名字似乎
+表明这个宏包并不能做他需要的事。不过，既然他已经用了相当长时间的
+\textsc{gnu} 软件，而且“\textsc{gnu} 不是 Unix”，看来还是有希望的。
+他儿子向他保证，\tikzname 这个名字意在提醒人们：它不是一个可以用鼠标
+或数位板来画图的程序，而更像一种“图形语言”。
+
+
+\subsection{问题描述}
+
+卡尔想在下一份给学生的讲义上放一幅图。他目前正在教学生正弦和余弦。
+他希望得到的东西（理想情况下）看起来像这样：
+%
+
+\noindent
+\begin{tikzpicture}
+  [scale=3,line cap=round,
+   % Styles
+   axes/.style=,
+   important line/.style={very thick},
+   information text/.style={rounded corners,fill=red!10,inner sep=1ex}]
+
+  % Local definitions
+  \def\costhirty{0.8660256}
+
+  % Colors
+  \colorlet{anglecolor}{green!50!black}
+  \colorlet{sincolor}{red}
+  \colorlet{tancolor}{orange!80!black}
+  \colorlet{coscolor}{blue}
+
+  % The graphic
+  \draw[help lines,step=0.5cm] (-1.4,-1.4) grid (1.4,1.4);
+
+  \draw (0,0) circle [radius=1cm];
+
+  \begin{scope}[axes]
+    \draw[->] (-1.5,0) -- (1.5,0) node[right] {$x$};
+    \draw[->] (0,-1.5) -- (0,1.5) node[above] {$y$};
+
+    \foreach \x/\xtext in {-1, -.5/-\frac{1}{2}, 1}
+      \draw[xshift=\x cm] (0pt,1pt) -- (0pt,-1pt) node[below,fill=white] {$\xtext$};
+
+    \foreach \y/\ytext in {-1, -.5/-\frac{1}{2}, .5/\frac{1}{2}, 1}
+      \draw[yshift=\y cm] (1pt,0pt) -- (-1pt,0pt) node[left,fill=white] {$\ytext$};
+  \end{scope}
+
+  \filldraw[fill=green!20,draw=anglecolor] (0,0) -- (3mm,0pt) arc(0:30:3mm);
+  \draw (15:2mm) node[anglecolor] {$\alpha$};
+
+  \draw[important line,sincolor]
+    (30:1cm) -- node[left=1pt,fill=white] {$\sin \alpha$} +(0,-.5);
+
+  \draw[important line,coscolor]
+    (0,0) -- node[below=2pt,fill=white] {$\cos \alpha$} (\costhirty,0);
+
+  \draw[important line,tancolor] (1,0) --
+    node [right=1pt,fill=white]
+    {
+      $\displaystyle \tan \alpha \color{black}=
+      \frac{{\color{sincolor}\sin \alpha}}{\color{coscolor}\cos \alpha}$
+    } (intersection of 0,0--30:1cm and 1,0--1,1) coordinate (t);
+
+  \draw (0,0) -- (t);
+
+  \draw[xshift=1.85cm] node [right,text width=6cm,information text]
+    {
+      在示例中，{\color{anglecolor}角 $\alpha$} 为 $30^\circ$
+      （即 $\pi/6$ 弧度）。{\color{sincolor}$\alpha$ 的正弦}，也就是红线的高度，为
+      \[
+      {\color{sincolor} \sin \alpha} = 1/2.
+      \]
+      由勾股定理得 ${\color{coscolor}\cos^2 \alpha} +
+      {\color{sincolor}\sin^2\alpha} =1$。因此蓝线的长度，也就是
+      {\color{coscolor}$\alpha$ 的余弦}，必定为
+      \[
+      {\color{coscolor}\cos\alpha} = \sqrt{1 - 1/4} = \textstyle
+      \frac{1}{2} \sqrt 3.
+      \]%
+      这说明{\color{tancolor}$\tan \alpha$}，也就是橙线的高度，为
+      \[
+      {\color{tancolor}\tan\alpha} = \frac{{\color{sincolor}\sin
+          \alpha}}{\color{coscolor}\cos \alpha} = 1/\sqrt 3.
+      \]%
+    };
+\end{tikzpicture}
+
+
+\subsection{搭建环境}
+
+在 \tikzname 中，要绘制一幅图，你需要在图片开头告诉 \TeX 或 \LaTeX
+你要开始一幅图了。在 \LaTeX 中，这通过 |{tikzpicture}| 环境完成；
+在 \hologo{plainTeX} 中，你只需用 |\tikzpicture| 开始图片，用
+|\endtikzpicture| 结束。
+
+
+\subsubsection{在 \LaTeX 中搭建环境}
+
+卡尔是 \LaTeX 用户，于是他按如下方式搭建自己的文件：
+%
+\begin{codeexample}[code only]
+\documentclass{article} % say
+\usepackage{tikz}
+\begin{document}
+We are working on
+\begin{tikzpicture}
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+\end{tikzpicture}.
+\end{document}
+\end{codeexample}
+
+编译执行后，即通过 |pdflatex| 或先 |latex| 再 |dvips| 运行，结果会包含
+类似下面这样的内容：
+%
+\begin{codeexample}[width=7cm]
+We are working on
+\begin{tikzpicture}
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+\end{tikzpicture}.
+\end{codeexample}
+
+诚然，这还远不是完整的图，但我们至少已经把坐标轴立起来了。嗯，也还
+不完全是，不过构成坐标轴的线已经画出来了。卡尔突然心里一沉：这幅图
+离完成还有一段距离。
+
+我们来更仔细地看看代码。首先，加载了 |tikz| 宏包。这个宏包是基础
+\pgfname 系统的一个所谓“前端”。基础层（本手册也有介绍）要更“基础”
+一些，因而更难使用。前端通过提供更简单的语法让事情变得容易。
+
+环境内部有两条 |\draw| 命令。它们的意思是：“把命令之后、直到分号为止
+所指定的路径绘制出来。”第一条路径写成 |(-1.5,0) -- (1.5,0)|，意思是
+“从位置 $(-1.5,0)$ 的点到位置 $(1.5,0)$ 的点画一条直线”。这里的
+位置在一个特殊坐标系中指定，初始时一个单位为 1cm。
+
+卡尔很高兴地注意到，环境会自动预留足够空间来容纳整幅图。
+
+
+\subsubsection{在 \Hologo{plainTeX} 中搭建环境}
+
+卡尔的妻子格尔达也是数学老师，但她不是 \LaTeX 用户，而使用
+\hologo{plainTeX}，因为她更喜欢“老式”做法。她同样可以使用 \tikzname。
+她不写 |\usepackage{tikz}|，而写 |\input{tikz.tex}|；不写
+|\begin{tikzpicture}|，而写 |\tikzpicture|；不写 |\end{tikzpicture}|，
+而写 |\endtikzpicture|。
+
+于是她会这样使用：
+%
+\begin{codeexample}[code only]
+%% Plain TeX file
+\input{tikz.tex}
+\baselineskip=12pt
+\hsize=6.3truein
+\vsize=8.7truein
+We are working on
+\tikzpicture
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+\endtikzpicture.
+\bye
+\end{codeexample}
+
+格尔达可以用 |pdftex|，也可以用 |tex| 配合 |dvips| 来排版这个文件。
+\tikzname\ 会自动辨别她使用的是哪种驱动程序。如果她想在 |tex| 配合下
+使用 |dvipdfm|，要么需要修改 |pgf.cfg| 文件，要么可以在输入
+|tikz.tex| 或 |pgf.tex| \emph{之前}的某处写上
+|\def\pgfsysdriver{pgfsys-dvipdfm.def}|。
+
+
+\subsubsection{在 \hologo{ConTeXt} 中搭建环境}
+
+卡尔的叔叔汉斯使用 \hologo{ConTeXt}。和格尔达一样，汉斯也可以使用
+\tikzname。他不写 |\usepackage{tikz}|，而写 |\usemodule[tikz]|；
+不写 |\begin{tikzpicture}|，而写 |\starttikzpicture|；不写
+|\end{tikzpicture}|，而写 |\stoptikzpicture|。
+
+他的版本示例如下：
+%
+\begin{codeexample}[code only]
+%% ConTeXt file
+\usemodule[tikz]
+
+\starttext
+  We are working on
+  \starttikzpicture
+    \draw (-1.5,0) -- (1.5,0);
+    \draw (0,-1.5) -- (0,1.5);
+  \stoptikzpicture.
+\stoptext
+\end{codeexample}
+
+汉斯接下来会用 |texexec| 或 |context| 按通常方式排版这个文件。
+
+
+\subsection{直线路径构造}
+
+\tikzname 中所有图片的基本构件都是路径。\emph{路径}是一系列相连的
+直线段和曲线（这还不是整幅图，我们暂时先忽略这些复杂之处）。你通过
+在圆括号中指定起点坐标来开始一条路径，如 |(0,0)|。其后跟随一系列
+“路径延伸操作”。最简单的是 |--|，我们已经用过。它后面必须跟随另一个
+坐标，并把路径沿直线延伸到这个新位置。例如，如果我们把坐标轴的两条
+路径合并成一条，结果如下：
+%
+\begin{codeexample}[]
+\tikz \draw (-1.5,0) -- (1.5,0) -- (0,-1.5) -- (0,1.5);
+\end{codeexample}
+
+卡尔有点困惑这里为什么没有 |{tikzpicture}| 环境，而是用了小命令
+|\tikz|。这个命令要么接受一个参数（以花括号开头，如
+|\tikz{\draw (0,0) -- (1.5,0)}|，得到 \tikz{\draw (0,0) --(1.5,0);}），
+要么收集直到下一个分号为止的全部内容，放进一个 |{tikzpicture}|
+环境中。一条经验法则是：所有 \tikzname 的绘图命令都必须作为
+|\tikz| 的参数出现，或位于 |{tikzpicture}| 环境内。幸运的是，命令
+|\draw| 只在这个环境内定义，所以你在这里意外出错的可能性很小。
+
+
+\subsection{曲线路径构造}
+
+卡尔接下来想画圆。显然，直线在这里行不通，我们需要某种画曲线的方法。
+为此，\tikzname 提供了特殊语法，需要一个或两个“控制点”。背后的数学
+并不简单，但基本思路如下：假设你在点 $x$，第一个控制点是 $y$。那么
+曲线开始时“朝 $y$ 的方向离开 $x$”，也就是说，曲线在 $x$ 处的切线
+指向 $y$。接着，假设曲线应终止于 $z$，第二个支撑点是 $w$。那么曲线
+确实终止于 $z$，且曲线在点 $z$ 处的切线经过 $w$。
+
+示例如下（为清晰起见标出了控制点）：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \filldraw [gray] (0,0) circle [radius=2pt]
+                   (1,1) circle [radius=2pt]
+                   (2,1) circle [radius=2pt]
+                   (2,0) circle [radius=2pt];
+  \draw (0,0) .. controls (1,1) and (2,1) .. (2,0);
+\end{tikzpicture}
+\end{codeexample}
+
+以“曲线”方式延伸路径的一般语法是 |.. controls| \meta{first control point}
+|and| \meta{second control point} |..| \meta{end point}。你可以省略
+|and| \meta{second control point}，这时第一个控制点会被使用两次。
+
+于是卡尔现在可以把半圆的上半部分加到图上：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (-1,0) .. controls (-1,0.555) and (-0.555,1) .. (0,1)
+               .. controls (0.555,1) and (1,0.555) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+卡尔对结果满意，但觉得用这种方式指定圆极其别扭。幸运的是，还有一种
+简单得多的方法。
+
+
+\subsection{圆形路径构造}
+
+要画圆，可以使用 |circle| 路径构造操作。此操作后面用方括号给出半径，
+如下例所示（注意：前一个位置被用作圆的\emph{圆心}）：
+%
+\begin{codeexample}[]
+\tikz \draw (0,0) circle [radius=10pt];
+\end{codeexample}
+
+你也可以用 |ellipse| 操作向路径追加一个椭圆。你可以给出两个半径，而
+不是一个：
+%
+\begin{codeexample}[]
+\tikz \draw (0,0) ellipse [x radius=20pt, y radius=10pt];
+\end{codeexample}
+
+要画一个轴不水平、不竖直，而是指向任意方向的椭圆（即“旋转的椭圆”，
+如 \tikz \draw[rotate=30] (0,0) ellipse [x radius=6pt, y radius=3pt];），
+可以使用稍后讲解的变换。这个小椭圆的代码是
+|\tikz \draw[rotate=30] (0,0) ellipse [x radius=6pt, y radius=3pt];|。
+
+回到卡尔的问题，他可以写 |\draw (0,0) circle [radius=1cm];| 来画圆：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+\end{tikzpicture}
+\end{codeexample}
+
+这时卡尔有点慌：他想要的最终图要大得多，而这个圆这么小。他很高兴地
+得知 \tikzname 有强大的变换选项，把所有东西放大三倍非常容易。不过
+为了节省空间，我们暂时先保持尺寸不变。
+
+
+\subsection{矩形路径构造}
+
+接下来我们想要的是背景中的网格。生成网格有好几种方法。例如，可以画
+很多矩形。由于矩形如此常见，为它提供了专门语法：要用 |rectangle|
+路径构造操作向当前路径添加一个矩形。此操作后面应跟随另一个坐标，
+并把一个矩形追加到路径上，使前一个坐标和下一个坐标成为矩形的两个角。
+我们给图加两个矩形：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \draw (0,0) rectangle (0.5,0.5);
+  \draw (-0.5,-0.5) rectangle (-1,-1);
+\end{tikzpicture}
+\end{codeexample}
+
+这在别的场合或许不错，但对卡尔的问题并没有真正的帮助：首先，我们需要
+非常多这样的矩形；其次，外框并不是“闭合”的。
+
+于是卡尔正打算干脆用好用的 |\draw| 命令画四条竖线、四条横线时，他得知
+还有一个 |grid| 路径构造操作。
+
+
+\subsection{网格路径构造}
+
+|grid| 路径操作向当前路径添加一个网格。它会添加构成网格的线，网格填满
+一个矩形：矩形的一个角是当前点，另一个角是 |grid| 操作之后的点。例如，
+代码 |\tikz \draw[step=2pt] (0,0) grid (10pt,10pt);| 生成
+\tikz \draw[step=2pt] (0,0) grid (10pt,10pt);。注意如何用 |\draw| 的
+可选参数指定网格宽度（也有 |xstep| 和 |ystep| 可分别定义步长）。
+卡尔很快就会了解，有\emph{很多}东西都可以用这类选项来影响。
+
+对卡尔来说，可以使用下面的代码：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \draw[step=.5cm] (-1.4,-1.4) grid (1.4,1.4);
+\end{tikzpicture}
+\end{codeexample}
+
+再看一眼想要的图，卡尔注意到网格最好淡一些。（他儿子告诉他，网格若
+不淡，往往会分散注意力。）为了让网格变淡，卡尔给绘制网格的 |\draw|
+命令再加两个选项：首先，网格线用颜色 |gray|；其次，把线宽减为
+|very thin|。最后，他调换命令顺序，使网格先画，其余一切画在上面。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{添一点样式}
+
+卡尔也可以不写选项 |gray,very thin|，而写 |help lines|。\emph{样式}是
+预定义的选项集合，可用来组织图形的绘制方式。写 |help lines| 就表示
+“使用我（或别人）为绘制辅助线设置的样式”。如果卡尔后来决定网格应当
+改用（比方说）颜色 |blue!50| 而不是 |gray| 绘制，他可以在某处提供
+以下选项：
+%
+\begin{codeexample}[code only]
+help lines/.style={color=blue!50,very thin}
+\end{codeexample}
+%
+这个“样式设定器”的效果是：在当前作用域或环境内，|help lines| 选项与
+|color=blue!50,very thin| 效果相同。
+
+使用样式能让你的图形代码更灵活。你可以以一致的方式轻松改变外观。通常，
+样式在一幅图的开头定义。不过，有时你可能希望全局定义一个样式，使文档
+中所有图片都能使用它，这样只需改这一个样式，就能轻松改变所有图形的
+外观。这时可以在文档开头使用 |\tikzset| 命令，如下：
+%
+\begin{codeexample}[code only]
+\tikzset{help lines/.style=very thin}
+\end{codeexample}
+
+要建立样式的层次结构，可以让一个样式使用另一个。因此，为了定义一个基于
+|grid| 样式的样式 |Karl's grid|，卡尔可以写
+%
+\begin{codeexample}[code only]
+\tikzset{Karl's grid/.style={help lines,color=blue!50}}
+...
+\draw[Karl's grid] (0,0) grid (5,5);
+\end{codeexample}
+
+样式还可以通过参数化变得更强大。这意味着，和其他选项一样，样式也可以
+带一个参数使用。例如，卡尔可以把自己的网格参数化，使它默认是蓝色，但
+也可以使用另一种颜色。
+%
+\begin{codeexample}[code only]
+\begin{tikzpicture}
+  [Karl's grid/.style  ={help lines,color=#1!50},
+   Karl's grid/.default=blue]
+
+  \draw[Karl's grid]     (0,0) grid (1.5,2);
+  \draw[Karl's grid=red] (2,0) grid (3.5,2);
+\end{tikzpicture}
+\end{codeexample}
+
+在这个例子中，样式 |Karl's grid| 的定义作为 |{tikzpicture}| 环境的
+可选参数给出。其他元素的额外样式会跟在逗号之后。当生效的样式很多时，
+环境的可选参数很容易比实际内容还长。
+
+\subsection{绘制选项}
+
+卡尔想知道还有哪些选项会影响路径的绘制方式。他已经看到，|color=|\meta{color}
+选项可用于设置线的颜色。选项 |draw=|\meta{color} 作用几乎相同，只是它
+只设置线条颜色，而填充可以使用另一种颜色（卡尔填充角度扇形时会用到
+这一点）。
+
+他看到样式 |very thin| 产生很细的线。卡尔对此并不意外，得知 |thin|
+产生细线、|thick| 产生粗线、|very thick| 产生很粗的线、|ultra thick|
+产生非常非常粗的线、|ultra thin| 产生细到低分辨率打印机和显示器都
+难以显示的线，他也不意外。他想知道什么给出“正常”粗细的线。原来
+|thin| 才是正确选择，因为它给出与 \TeX 的 |\hrule| 命令相同的粗细。
+尽管如此，卡尔想知道 |thin| 和 |thick| 之间是否有“中间档”。有的：
+|semithick|。
+
+对线还能做的另一件有用的事是画成虚线或点线。为此可以使用 |dashed|
+和 |dotted| 两个样式，分别得到 \tikz[baseline]
+\draw[dashed] (0,.5ex) -- ++(2em,0pt); 和 \tikz[baseline] \draw[dotted]
+(0,.5ex) -- ++(2em,0pt);。这两个选项还有疏、密两个版本，分别叫
+|loosely dashed|、|densely dashed|、|loosely dotted| 和
+|densely dotted|。如果卡尔真的真的需要，他还可以用 |dash pattern|
+选项定义复杂得多的虚线图案，但他儿子坚持说虚线要极其谨慎地使用，
+而且大多只会分散注意力。卡尔的儿子声称复杂的虚线图案是罪恶。卡尔的
+学生根本不在乎虚线图案。
+
+
+\subsection{圆弧路径构造}
+
+我们的下一个障碍是画角度的圆弧。为此，|arc| 路径构造操作很有用，
+它绘制圆或椭圆的一部分。此 |arc| 操作后面用方括号给出指定圆弧的选项。
+例如 \texttt{arc[start angle=10, end angle=80, radius=10pt]}，意思
+正如字面所说。卡尔显然需要一段从 $0^\circ$ 到 $30^\circ$ 的圆弧。
+半径应当较小，也许约为圆半径的三分之一。使用圆弧路径构造操作时，
+指定的圆弧会以当前位置作为起点被添加。所以我们得先“到达那里”。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \draw (3mm,0mm) arc [start angle=0, end angle=30, radius=3mm];
+\end{tikzpicture}
+\end{codeexample}
+
+卡尔觉得这确实有点小，而且不学会缩放就无法继续。为此，他可以加上
+|[scale=3]| 选项。他可以把这个选项加到每条 |\draw| 命令上，但那样
+很别扭。于是他把它加到整个环境上，使该选项应用于环境内的一切。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \draw (3mm,0mm) arc [start angle=0, end angle=30, radius=3mm];
+\end{tikzpicture}
+\end{codeexample}
+
+和圆一样，你也可以指定“两个”半径，以得到椭圆弧。
+%
+\begin{codeexample}[]
+  \tikz \draw (0,0)
+    arc [start angle=0, end angle=315,
+         x radius=1.75cm, y radius=1cm];
+\end{codeexample}
+
+
+\subsection{裁剪路径}
+
+为了节省本手册的篇幅，最好把卡尔的图稍微裁剪一下，使我们能聚焦于
+“有趣”的部分。在 \tikzname 中裁剪相当容易。你可以用 |\clip| 命令
+裁剪其后的所有绘制。它的工作方式和 |\draw| 类似，只是不绘制任何东西，
+而是用给定路径裁剪其后的一切。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.1,-0.2) rectangle (1.1,0.75);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \draw (3mm,0mm) arc [start angle=0, end angle=30, radius=3mm];
+\end{tikzpicture}
+\end{codeexample}
+
+你也可以同时做到两者：既绘制\emph{又}裁剪一条路径。为此使用 |\draw|
+命令并加上 |clip| 选项。（这还不是全部：你也可以用 |\clip| 命令并加上
+|draw| 选项。嗯，这也还不是全部：实际上，|\draw| 只是 |\path[draw]|
+的简写，|\clip| 只是 |\path[clip]| 的简写，你也可以写
+|\path[draw,clip]|。）示例如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip[draw] (0.5,0.5) circle [radius=.6cm];
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \draw (3mm,0mm) arc [start angle=0, end angle=30, radius=3mm];
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{抛物线与正弦路径构造}
+
+虽然卡尔的图用不到这些，但他很高兴地得知，有 |parabola|、|sin| 和
+|cos| 路径操作，可向当前路径添加抛物线以及正弦、余弦曲线。对于
+|parabola| 操作，当前点和抛物线操作之后给出的点都落在抛物线上。
+考虑下面的例子：
+%
+\begin{codeexample}[]
+\tikz \draw (0,0) rectangle (1,1)  (0,0) parabola (1,1);
+\end{codeexample}
+
+也可以把拐点放在别处：
+%
+\begin{codeexample}[]
+\tikz \draw[x=1pt,y=1pt] (0,0) parabola bend (4,16) (6,12);
+\end{codeexample}
+
+|sin| 和 |cos| 操作在区间 $[0,\pi/2]$ 内添加一段正弦或余弦曲线，使前一个
+当前点位于曲线起点，曲线终止于给定的终点。两个示例如下：
+%
+\begin{codeexample}[]
+A sine \tikz \draw[x=1ex,y=1ex] (0,0) sin (1.57,1); curve.
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \draw[x=1.57ex,y=1ex] (0,0) sin (1,1) cos (2,0) sin (3,-1) cos (4,0)
+                            (0,1) cos (1,0) sin (2,-1) cos (3,0) sin (4,1);
+\end{codeexample}
+
+
+\subsection{填充与绘制}
+
+回到图，卡尔现在想用很浅的绿色“填充”角度。为此他用 |\fill| 代替
+|\draw|。卡尔的做法如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.1,-0.2) rectangle (1.1,0.75);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \fill[green!20!white] (0,0) -- (3mm,0mm)
+    arc [start angle=0, end angle=30, radius=3mm] -- (0,0);
+\end{tikzpicture}
+\end{codeexample}
+
+颜色 |green!20!white| 表示绿色与白色按 20\% 比 80\% 混合。之所以可以
+写出这样的颜色表达式，是因为 \tikzname 使用 Uwe Kern 的 |xcolor|
+宏包；颜色表达式的细节见该宏包文档。
+
+如果卡尔最后没有用 |--(0,0)|“闭合”路径，会怎样？在这种情况下，路径会
+自动闭合，所以那一步本来可以省略。事实上，甚至写成下面这样更好：
+%
+\begin{codeexample}[code only]
+  \fill[green!20!white] (0,0) -- (3mm,0mm)
+    arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+\end{codeexample}
+%
+|--cycle| 会平滑连接第一个点和最后一个点，从而闭合当前路径（实际上是
+当前路径的当前部分）。要体会其中的差别，考虑下面的例子：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[line width=5pt]
+  \draw (0,0) -- (1,0) -- (1,1) -- (0,0);
+  \draw (2,0) -- (3,0) -- (3,1) -- cycle;
+  \useasboundingbox (0,1.5); % make bounding box higher
+\end{tikzpicture}
+\end{codeexample}
+
+你也可以用 |\filldraw| 命令同时填充并绘制一条路径。它会先绘制路径，
+再填充它。这看起来似乎用处不大，但你可以为填充和描边指定不同颜色。
+它们作为可选参数给出，如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.1,-0.2) rectangle (1.1,0.75);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \filldraw[fill=green!20!white, draw=green!50!black] (0,0) -- (3mm,0mm)
+    arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{渐变}
+
+卡尔短暂地考虑过用\emph{渐变}让角度“更花哨”。它不用单一颜色填充区域，
+而是在不同颜色之间平滑过渡。为此，可以使用 |\shade|，以及用于同时渐变
+和绘制的 |\shadedraw|：
+%
+\begin{codeexample}[]
+  \tikz \shade (0,0) rectangle (2,1)  (3,0.5) circle [radius=.5cm];
+\end{codeexample}
+%
+默认渐变是从灰色到白色的平滑过渡。要指定不同颜色，可以使用选项：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[rounded corners,ultra thick]
+  \shade[top color=yellow,bottom color=black] (0,0) rectangle +(2,1);
+  \shade[left color=yellow,right color=black] (3,0) rectangle +(2,1);
+  \shadedraw[inner color=yellow,outer color=black,draw=yellow] (6,0) rectangle +(2,1);
+  \shade[ball color=green] (9,.5) circle [radius=.5cm];
+\end{tikzpicture}
+\end{codeexample}
+
+对卡尔来说，下面这样或许合适：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.1,-0.2) rectangle (1.1,0.75);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \shadedraw[left color=gray,right color=green, draw=green!50!black]
+    (0,0) -- (3mm,0mm)
+    arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+不过，他明智地决定：渐变通常只会分散注意力，并不会给图增添什么。
+
+
+\subsection{指定坐标}
+
+卡尔现在想添加正弦线和余弦线。他已经知道可以用 |color=| 选项设置线的
+颜色。那么，指定坐标最好的方式是什么？
+
+指定坐标有不同方式。最简单的是写类似 |(10pt,2cm)| 的形式。它表示
+$x$ 方向 10pt、$y$ 方向 2cm。或者，你也可以省略单位，如 |(1,2)|，
+意思是“当前 $x$ 向量的一倍加上当前 $y$ 向量的两倍”。这些向量默认
+分别为 $x$ 方向 1cm、$y$ 方向 1cm。
+
+要用极坐标指定点，使用记号 |(30:1cm)|，表示沿 30 度方向 1cm。这
+显然非常适合“到达圆上的点 $(\cos 30^\circ,\sin 30^\circ)$”。
+
+你可以在坐标前加一个 |+|，或加两个，如 |+(0cm,1cm)| 或
+|++(2cm,0cm)|。这类坐标的解释方式不同：第一种表示“从上一个指定位置
+向上 1cm”，第二种表示“从上一个指定位置向右 2cm，并把它作为新的
+指定位置”。例如，我们可以如下绘制正弦线：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.1,-0.2) rectangle (1.1,0.75);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \filldraw[fill=green!20,draw=green!50!black] (0,0) -- (3mm,0mm)
+      arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+  \draw[red,very thick] (30:1cm) -- +(0,-0.5);
+\end{tikzpicture}
+\end{codeexample}
+
+卡尔利用了 $\sin 30^\circ = 1/2$。不过他很怀疑学生是否知道这一点，
+所以最好能有一种方式指定“从 |(30:1cm)| 竖直向下、落在 $x$ 轴上的
+那个点”。这确实可以用一种特殊语法做到：卡尔可以写
+\verb!(30:1cm |- 0,0)!。一般地，|(|\meta{p}\verb! |- !\meta{q}|)|
+的含义是“过 $p$ 的竖直线与过 $q$ 的水平线的交点”。
+
+接下来画余弦线。一种写法是 \verb!(30:1cm |- 0,0) -- (0,0)!。
+另一种写法如下：我们从正弦线结束的地方“继续”：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.1,-0.2) rectangle (1.1,0.75);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw (-1.5,0) -- (1.5,0);
+  \draw (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \filldraw[fill=green!20,draw=green!50!black] (0,0) -- (3mm,0mm)
+      arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+  \draw[red,very thick]  (30:1cm) -- +(0,-0.5);
+  \draw[blue,very thick] (30:1cm) ++(0,-0.5) -- (0,0);
+\end{tikzpicture}
+\end{codeexample}
+
+注意 |(30:1cm)| 和 |++(0,-0.5)| 之间没有 |--|。具体地说，这条路径
+解释如下：“首先，|(30:1cm)| 让我把笔移动到 $(\cos 30^\circ,1/2)$。
+接着又是一个坐标指定，于是我不画任何东西地把笔移到那里。这个新点
+比上一位置向下半单位，因此在 $(\cos 30^\circ,0)$。最后，我把笔移到
+原点，但这一次要画出东西（因为有 |--|）。”
+
+要体会 |+| 和 |++| 的区别，考虑下面的例子：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \def\rectanglepath{-- ++(1cm,0cm)  -- ++(0cm,1cm)  -- ++(-1cm,0cm) -- cycle}
+  \draw (0,0) \rectanglepath;
+  \draw (1.5,0) \rectanglepath;
+\end{tikzpicture}
+\end{codeexample}
+
+相比之下，使用单个 |+| 时，坐标是不同的：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \def\rectanglepath{-- +(1cm,0cm)  -- +(1cm,1cm)  -- +(0cm,1cm) -- cycle}
+  \draw (0,0) \rectanglepath;
+  \draw (1.5,0) \rectanglepath;
+\end{tikzpicture}
+\end{codeexample}
+
+
+自然，所有这些都可以写得更清晰、更省字，如下所示（用单个或双个 |+|
+都可以）：
+%
+\begin{codeexample}[]
+\tikz \draw (0,0) rectangle +(1,1)  (1.5,0) rectangle +(1,1);
+\end{codeexample}
+
+
+\subsection{路径求交}
+
+卡尔剩下的是 $\tan \alpha$ 那条线，它似乎很难用变换和极坐标来指定。
+他能做的第一件、也是最简单的事，就是直接使用坐标 |(1,{tan(30)})|，
+因为 \tikzname 的数学引擎知道如何计算 |tan(30)| 这类量。注意额外
+添加的花括号，否则 \tikzname 的解析器会认为第一个右括号就结束了
+坐标（一般地，当坐标分量含括号时，你需要给该分量加上花括号）。
+
+不过，卡尔也可以用一种更讲究、也更“几何”的方式计算橙色线的长度：
+他可以把路径交点指定为坐标。$\tan \alpha$ 的线从 $(1,0)$ 出发，
+向上延伸到一个点，该点位于一条竖直向上的线与一条从原点经过
+|(30:1cm)| 的线的交点处。这类计算由 |intersections| 库提供。
+
+卡尔要做的是创建两条在感兴趣位置相交的“不可见”路径。创建不被看见的
+路径可以使用 |\path| 命令，不带 |draw| 或 |fill| 等任何选项。然后，
+卡尔可以给路径加上 |name path| 选项，供以后引用。构造好路径后，卡尔
+可以用 |name intersections| 给交点坐标命名，供以后引用。
+%
+\begin{codeexample}[code only]
+\path [name path=upward line] (1,0) -- (1,1);
+\path [name path=sloped line] (0,0) -- (30:1.5cm); % a bit longer, so that there is an intersection
+
+% (add `\usetikzlibrary{intersections}' after loading tikz in the preamble)
+\draw [name intersections={of=upward line and sloped line, by=x}]
+  [very thick,orange] (1,0) -- (x);
+\end{codeexample}
+
+
+\subsection{添加箭头头部}
+
+卡尔现在想在坐标轴末端加上小箭头。他注意到在很多图里，即使是科学
+期刊上，这些箭头似乎都缺失，大概是因为生成程序画不出来。卡尔认为
+箭头应当位于坐标轴末端。他儿子同意。他的学生不在乎箭头。
+
+事实证明，添加箭头很容易：卡尔给坐标轴的绘制命令加上选项 |->|：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{intersections}}]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.1,-0.2) rectangle (1.1,1.51);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \draw[->] (-1.5,0) -- (1.5,0);
+  \draw[->] (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+  \filldraw[fill=green!20,draw=green!50!black] (0,0) -- (3mm,0mm)
+        arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+  \draw[red,very thick]    (30:1cm) -- +(0,-0.5);
+  \draw[blue,very thick]   (30:1cm) ++(0,-0.5) -- (0,0);
+
+  \path [name path=upward line] (1,0) -- (1,1);
+  \path [name path=sloped line] (0,0) -- (30:1.5cm);
+  \draw [name intersections={of=upward line and sloped line, by=x}]
+        [very thick,orange] (1,0) -- (x);
+\end{tikzpicture}
+\end{codeexample}
+
+如果卡尔用选项 |<-| 代替 |->|，箭头会放在路径起点。选项 |<->| 在
+路径两端都放箭头。
+
+可以添加箭头的路径种类有一定限制。一条经验法则：你只能给单条开放的
+“线”加箭头。例如，不能给矩形或圆加箭头。不过，你可以给曲线路径和
+有多段的路径加箭头，如下例所示：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw [<->] (0,0) arc [start angle=180, end angle=30, radius=10pt];
+  \draw [<->] (1,0) -- (1.5cm,10pt) -- (2cm,0pt) -- (2.5cm,10pt);
+\end{tikzpicture}
+\end{codeexample}
+
+卡尔凑近细看 \tikzname 放在末端的箭头。放大后它看起来是这样：
+\tikz[baseline] \draw[->,line width=1pt]
+(0pt,.5ex) -- ++(10pt,0pt);。这个形状隐约眼熟，事实上，它正是
+$f\colon A \to B$ 这类记号中所用 \TeX 标准箭头的末端。
+
+卡尔喜欢这个箭头，尤其因为它不像许多其他宏包提供的箭头那么“粗”。
+不过他预计，有时可能需要使用别的种类的箭头。为此，卡尔可以写
+|>=|\meta{kind of end arrow tip}，其中 \meta{kind of end arrow tip}
+是一种特殊的箭头规格。例如，卡尔写 |>=Stealth|，就是告诉 \tikzname
+他想要“隐形战机式”的箭头：
+\todosp{remaining instance of bug \#473}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\begin{tikzpicture}[>=Stealth]
+  \draw [->] (0,0) arc [start angle=180, end angle=30, radius=10pt];
+  \draw [<<-,very thick] (1,0) -- (1.5cm,10pt) -- (2cm,0pt) -- (2.5cm,10pt);
+\end{tikzpicture}
+\end{codeexample}
+
+卡尔想，给箭头类型取这样一个军事代号真的有必要吗。当他儿子告诉他
+微软 PowerPoint 也用同一个名字时，他也并没有被安抚。他决定找个机会
+让学生讨论这件事。
+
+除 |Stealth| 外，还有若干其他预定义的箭头种类供卡尔选择，见
+第~\ref{section-arrows} 节。此外，如果需要新的箭头类型，他也可以
+自己定义。
+
+
+\subsection{作用域}
+
+卡尔已经看到，有大量图形选项会影响路径的渲染方式。他常常希望把某些
+选项应用于一整组图形命令。例如，卡尔可能想用 |thick| 笔画画三条路径，
+而其余一切都“正常”绘制。
+
+如果卡尔想为整幅图设置某个图形选项，他只需把该选项交给 |\tikz|
+命令或 |{tikzpicture}| 环境（格尔达把选项交给 |\tikzpicture|，
+汉斯交给 |\starttikzpicture|）。不过，如果卡尔想把图形选项应用于一个
+局部组，就把这些命令放在 |{scope}| 环境内（格尔达用 |\scope| 和
+|\endscope|，汉斯用 |\startscope| 和 |\stopscope|）。这个环境把图形
+选项作为可选参数，这些选项应用于作用域内的一切，但不作用于外部。
+
+示例如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[ultra thick]
+  \draw (0,0) -- (0,1);
+  \begin{scope}[thin]
+    \draw (1,0) -- (1,1);
+    \draw (2,0) -- (2,1);
+  \end{scope}
+  \draw (3,0) -- (3,1);
+\end{tikzpicture}
+\end{codeexample}
+
+作用域还有一个有趣的效果：对裁剪区域的任何改变都局部于该作用域。因此，
+如果你在作用域内某处写 |\clip|，|\clip| 命令的效果在作用域结束时
+终止。这很有用，因为没有别的方法可以“扩大”裁剪区域。
+
+卡尔还已经看到，给 |\draw| 这类命令提供的选项只应用于该命令。事实上，
+情况要稍微复杂一点。首先，给 |\draw| 这类命令的选项其实并不是命令的
+选项，而是“路径选项”，可以在路径上的任何位置给出。因此，不必写
+|\draw[thin] (0,0) -- (1,0);|，也可以写
+|\draw (0,0) [thin] -- (1,0);| 或 |\draw (0,0) -- (1,0) [thin];|，
+效果都相同。这似乎有点奇怪，因为在最后一种写法里，看起来 |thin|
+似乎只应在从 $(0,0)$ 到 $(1,0)$ 的线画完“之后”才生效。不过，大多数
+图形选项只应用于整条路径。事实上，如果在同一条路径上同时写 |thin|
+和 |thick|，最后给出的选项“获胜”。
+
+读到这里，卡尔注意到只有“大多数”图形选项应用于整条路径。事实上，
+所有变换选项\emph{并不}应用于整条路径，而只应用于“路径上其后的
+一切”。我们稍后会更详细地看这一点。尽管如此，在构造一条路径期间
+给出的所有选项都只应用于这条路径。
+
+
+\subsection{变换}
+
+当你指定像 |(1cm,1cm)| 这样的坐标时，它放在页面的哪里？为确定位置，
+\tikzname、\TeX 以及 \textsc{pdf} 或 PostScript 都会对给定坐标应用
+某些变换，以确定页面上的最终位置。
+
+\tikzname 提供众多选项，让你在 \tikzname 自己的坐标系中变换坐标。
+例如，|xshift| 选项让你把其后所有点平移一定量：
+
+\begin{codeexample}[]
+\tikz \draw (0,0) -- (0,0.5) [xshift=2pt] (0,0) -- (0,0.5);
+\end{codeexample}
+
+重要的是，你可以“在一条路径中间”改变变换，这是 \pdf 或 PostScript
+不支持的功能。原因在于 \tikzname 自行维护自己的变换矩阵。
+
+下面是一个更复杂的例子：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[even odd rule,rounded corners=2pt,x=10pt,y=10pt]
+  \filldraw[fill=yellow!80!black] (0,0)   rectangle (1,1)
+        [xshift=5pt,yshift=5pt]   (0,0)   rectangle (1,1)
+                    [rotate=30]   (-1,-1) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+
+最有用的变换有：用于平移的 |xshift| 和 |yshift|；平移到给定点的
+|shift|，如 |shift={(1,0)}| 或 |shift={+(0,0)}|（花括号是必要的，
+以免 \TeX 把逗号误认为分隔选项）；按一定角度旋转的 |rotate|（还有一个
+|rotate around| 用于绕给定点旋转）；按一定因子缩放的 |scale|；只在
+$x$ 或 $y$ 方向缩放的 |xscale| 和 |yscale|（|xscale=-1| 是镜像翻转）；
+以及用于倾斜的 |xslant| 和 |yslant|。如果这些变换，以及我没提到的
+那些，还不够用，|cm| 选项允许你应用任意变换矩阵。顺便说一句，卡尔的
+学生不知道变换矩阵是什么。
+
+
+\subsection{重复操作：for 循环}
+
+卡尔的下一个目标是在坐标轴上位置 $-1$、$-1/2$、$1/2$ 和 $1$ 处加上
+小刻度。为此，最好能使用某种“循环”，尤其因为他希望在每个位置做
+同样的事。做这件事有不同的宏包。\LaTeX 有自己内部的命令；
+|pstricks| 附带强大的 |\multido| 命令。这些都可以与 \tikzname 一起
+使用，所以如果你熟悉它们，尽管使用。\tikzname 又引入了另一个命令，
+叫 |\foreach|，我引入它是因为我总是记不住其他宏包的语法。|\foreach|
+定义在 |pgffor| 宏包中，可以独立于 \tikzname 使用，但 \tikzname 会
+自动包含它。
+
+|\foreach| 命令的基本形式很容易使用：
+%
+\begin{codeexample}[]
+\foreach \x in {1,2,3} {$x =\x$, }
+\end{codeexample}
+
+一般语法是 |\foreach| \meta{variable}| in {|\meta{list of values}|} |\meta{commands}。
+在 \meta{commands} 内部，\meta{variable} 会被
+依次赋给各个不同值。如果 \meta{commands} 不以花括号开头，则直到
+下一个分号为止的全部内容都用作 \meta{commands}。
+
+对于卡尔和坐标轴刻度，他可以使用下面的代码：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.1,-0.2) rectangle (1.1,1.51);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \filldraw[fill=green!20,draw=green!50!black] (0,0) -- (3mm,0mm)
+      arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+  \draw[->] (-1.5,0) -- (1.5,0);
+  \draw[->] (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+
+  \foreach \x in {-1cm,-0.5cm,1cm}
+    \draw (\x,-1pt) -- (\x,1pt);
+  \foreach \y in {-1cm,-0.5cm,0.5cm,1cm}
+    \draw (-1pt,\y) -- (1pt,\y);
+\end{tikzpicture}
+\end{codeexample}
+
+事实上，创建刻度有很多不同方式。例如，卡尔本可以把 |\draw ...;| 放进
+花括号里。他也可以（比方说）使用
+%
+\begin{codeexample}[code only]
+\foreach \x in {-1,-0.5,1}
+  \draw[xshift=\x cm] (0pt,-1pt) -- (0pt,1pt);
+\end{codeexample}
+
+卡尔好奇：在更复杂的情形下，比如有（比方说）20 个刻度，会怎样。在
+|\foreach| 的集合里显式写出所有这些数字似乎很麻烦。事实上，可以在
+|\foreach| 语句内使用 |...| 来遍历大量值（不过这些值必须是无量纲的
+实数），如下例：
+%
+\begin{codeexample}[]
+\tikz \foreach \x in {1,...,10}
+        \draw (\x,0) circle [radius=0.4cm];
+\end{codeexample}
+
+如果在 |...| 之前给出\emph{两个}数字，|\foreach| 语句会用它们的差作为
+步长，但要当心浮点舍入误差：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \foreach \x in {-1,-0.5,...,1}
+    \draw (\x cm,-1pt) -- (\x cm,1pt);
+  \foreach \x in {-1,-0.9,...,0}
+    % tick at 0 is not drawn due to rounding errors
+    \draw (\x cm,-7pt) -- (\x cm,-5pt);
+\end{tikzpicture}
+\end{codeexample}
+
+我们也可以嵌套循环来创造有趣的效果：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \foreach \x in {1,2,...,5,7,8,...,12}
+    \foreach \y in {1,...,5}
+    {
+      \draw (\x,\y) +(-.5,-.5) rectangle ++(.5,.5);
+      \draw (\x,\y) node{\x,\y};
+    }
+\end{tikzpicture}
+\end{codeexample}
+
+|\foreach| 语句还能做更巧妙的事，但以上已经讲清了思路。
+
+
+\subsection{添加文字}
+
+到目前为止，卡尔对图相当满意。然而，最重要的部分——即标签——仍然
+缺失！
+
+\tikzname 提供一套易用而强大的系统，用于在图片的特定位置添加文字，
+更一般地说，添加复杂形状。基本思路如下：当 \tikzname 正在构造一条
+路径、并在路径中间遇到关键字 |node| 时，它读取一个\emph{节点规格}。
+关键字 |node| 后面通常先跟一些选项，然后是花括号中的文字。这段文字
+被放进一个普通 \TeX 盒子（如果节点规格直接跟在一个坐标之后——通常
+都是如此——\tikzname 能施展一些魔法，使盒子内部甚至可以使用
+verbatim 文字），然后放在当前位置，即最后一个指定位置（可能按给定
+选项稍微平移一点）。不过，所有节点都只在路径完全绘制/填充/渐变/
+裁剪/……之后才绘制。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) rectangle (2,2);
+  \draw (0.5,0.5) node [fill=yellow!80!black]
+                       {Text at \verb!node 1!}
+     -- (1.5,1.5) node {Text at \verb!node 2!};
+\end{tikzpicture}
+\end{codeexample}
+
+显然，卡尔不仅想把节点放在最后指定位置\emph{上}，还想放在这些位置的
+左边或右边。为此，你放进图片中的每个节点对象都配备了若干\emph{锚点}。
+例如，|north| 锚点在形状上端的中间，|south| 锚点在底部，|north east|
+锚点在右上角。当你给出选项 |anchor=north| 时，文字会被放置成使这个
+北锚点落在当前位置上，因此文字位于当前位置下方。卡尔用它按如下方式
+画刻度：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.6,-0.2) rectangle (0.6,1.51);
+  \draw[step=.5cm,help lines] (-1.4,-1.4) grid (1.4,1.4);
+  \filldraw[fill=green!20,draw=green!50!black] (0,0) -- (3mm,0mm)
+    arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+  \draw[->] (-1.5,0) -- (1.5,0);   \draw[->] (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+
+  \foreach \x in {-1,-0.5,1}
+    \draw (\x cm,1pt) -- (\x cm,-1pt) node[anchor=north] {$\x$};
+  \foreach \y in {-1,-0.5,0.5,1}
+    \draw (1pt,\y cm) -- (-1pt,\y cm) node[anchor=east] {$\y$};
+\end{tikzpicture}
+\end{codeexample}
+
+这已经相当不错了。利用这些锚点，卡尔现在可以添加大部分其他文字元素。
+不过卡尔认为，虽然“正确”，但为了把东西放在给定点\emph{下方}，却要
+使用\emph{north}锚点，相当反直觉。因此有一个叫 |below| 的选项，
+作用与 |anchor=north| 相同。类似地，|above right| 作用与
+|anchor=south west| 相同。此外，|below| 接受一个可选的长度参数。
+给出后，形状还会额外向下平移给定距离。因此，|below=1pt| 可用于把
+文字标签放在某点下方，并额外向下平移 1pt。
+
+卡尔对刻度不太满意。他希望显示 $1/2$ 或 $\frac{1}{2}$，而不是 $0.5$，
+一方面是为了展示 \TeX 和 \tikzname 的出色能力，另一方面因为对于
+$1/3$ 或 $\pi$ 这样的位置，放“数学”刻度肯定比只放“数值”刻度好得多。
+而他的学生则更喜欢 $0.5$ 而不是 $1/2$，因为他们一般不太喜欢分数。
+
+卡尔现在面临一个问题：对于 |\foreach| 语句，位置 |\x| 仍应以 |0.5|
+给出，因为 \tikzname 不知道 |\frac{1}{2}| 应该在哪里。另一方面，
+排版出的文字确实应当是 |\frac{1}{2}|。为解决这个问题，|\foreach|
+提供了一种特殊语法：卡尔不用一个变量 |\x|，而可以指定两个（甚至
+更多）用斜杠分隔的变量，如 |\x / \xtext|。那么，|\foreach| 遍历的
+集合中的元素也必须是 \meta{first}|/|\meta{second} 的形式。每次
+迭代中，|\x| 被设为 \meta{first}，|\xtext| 被设为 \meta{second}。
+如果没有给出 \meta{second}，就再次使用 \meta{first}。于是，刻度的
+新代码如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3]
+  \clip (-0.6,-0.2) rectangle (0.6,1.51);
+  \draw[step=.5cm,help lines] (-1.4,-1.4) grid (1.4,1.4);
+  \filldraw[fill=green!20,draw=green!50!black] (0,0) -- (3mm,0mm)
+      arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+  \draw[->] (-1.5,0) -- (1.5,0); \draw[->] (0,-1.5) -- (0,1.5);
+  \draw (0,0) circle [radius=1cm];
+
+  \foreach \x/\xtext in {-1, -0.5/-\frac{1}{2}, 1}
+    \draw (\x cm,1pt) -- (\x cm,-1pt) node[anchor=north] {$\xtext$};
+  \foreach \y/\ytext in {-1, -0.5/-\frac{1}{2}, 0.5/\frac{1}{2}, 1}
+    \draw (1pt,\y cm) -- (-1pt,\y cm) node[anchor=east] {$\ytext$};
+\end{tikzpicture}
+\end{codeexample}
+
+卡尔对结果相当满意，但他儿子指出这仍不完全令人满意：网格和圆会干扰
+数字，降低可读性。卡尔并不太在意（他的学生甚至都注意不到），但他
+儿子坚持说有一个简单解法：卡尔可以给文字形状加上 |[fill=white]|
+选项，用白色填充文字形状的背景。
+
+卡尔接下来想添加像 $\sin \alpha$ 这样的标签。为此，他想把标签放在
+“线的中间”。为此，卡尔不在线的某个端点之后直接指定标签
+|node {$\sin\alpha$}|（那样会把标签放在该端点），而可以把标签直接
+放在 |--| 之后、坐标之前。默认情况下，这会把标签放在线的中间，
+但可以用 |pos=| 选项修改。此外，也可以用 |near start| 和 |near end|
+等选项修改这个位置：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{intersections}}]
+\begin{tikzpicture}[scale=3]
+  \clip (-2,-0.2) rectangle (2,0.8);
+  \draw[step=.5cm,gray,very thin] (-1.4,-1.4) grid (1.4,1.4);
+  \filldraw[fill=green!20,draw=green!50!black] (0,0) -- (3mm,0mm)
+    arc [start angle=0, end angle=30, radius=3mm] -- cycle;
+  \draw[->] (-1.5,0) -- (1.5,0) coordinate (x axis);
+  \draw[->] (0,-1.5) -- (0,1.5) coordinate (y axis);
+  \draw (0,0) circle [radius=1cm];
+
+  \draw[very thick,red]
+    (30:1cm) -- node[left=1pt,fill=white] {$\sin \alpha$} (30:1cm |- x axis);
+  \draw[very thick,blue]
+    (30:1cm |- x axis) -- node[below=2pt,fill=white] {$\cos \alpha$} (0,0);
+  \path [name path=upward line] (1,0) -- (1,1);
+  \path [name path=sloped line] (0,0) -- (30:1.5cm);
+  \draw [name intersections={of=upward line and sloped line, by=t}]
+    [very thick,orange] (1,0) -- node [right=1pt,fill=white]
+    {$\displaystyle \tan \alpha \color{black}=
+      \frac{{\color{red}\sin \alpha}}{\color{blue}\cos \alpha}$} (t);
+
+  \draw (0,0) -- (t);
+
+  \foreach \x/\xtext in {-1, -0.5/-\frac{1}{2}, 1}
+    \draw (\x cm,1pt) -- (\x cm,-1pt) node[anchor=north,fill=white] {$\xtext$};
+  \foreach \y/\ytext in {-1, -0.5/-\frac{1}{2}, 0.5/\frac{1}{2}, 1}
+    \draw (1pt,\y cm) -- (-1pt,\y cm) node[anchor=east,fill=white] {$\ytext$};
+\end{tikzpicture}
+\end{codeexample}
+
+你也可以把标签放在曲线上，并通过添加 |sloped| 选项，让标签旋转到与
+线的斜率一致。示例如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) .. controls (6,1) and (9,1) ..
+    node[near start,sloped,above] {near start}
+    node {midway}
+    node[very near end,sloped,below] {very near end} (12,0);
+\end{tikzpicture}
+\end{codeexample}
+
+剩下要做的是在图右侧画说明文字。这里主要的困难在于限制这段相当长的
+文字“标签”的宽度，以便使用换行。幸运的是，卡尔可以用选项
+|text width=6cm| 得到想要的效果。于是，完整代码如下：
+%
+\begin{codeexample}[code only]
+\begin{tikzpicture}
+  [scale=3,line cap=round,
+  % Styles
+  axes/.style=,
+  important line/.style={very thick},
+  information text/.style={rounded corners,fill=red!10,inner sep=1ex}]
+
+  % Colors
+  \colorlet{anglecolor}{green!50!black}
+  \colorlet{sincolor}{red}
+  \colorlet{tancolor}{orange!80!black}
+  \colorlet{coscolor}{blue}
+
+  % The graphic
+  \draw[help lines,step=0.5cm] (-1.4,-1.4) grid (1.4,1.4);
+
+  \draw (0,0) circle [radius=1cm];
+
+  \begin{scope}[axes]
+    \draw[->] (-1.5,0) -- (1.5,0) node[right] {$x$} coordinate(x axis);
+    \draw[->] (0,-1.5) -- (0,1.5) node[above] {$y$} coordinate(y axis);
+
+    \foreach \x/\xtext in {-1, -.5/-\frac{1}{2}, 1}
+      \draw[xshift=\x cm] (0pt,1pt) -- (0pt,-1pt) node[below,fill=white] {$\xtext$};
+
+    \foreach \y/\ytext in {-1, -.5/-\frac{1}{2}, .5/\frac{1}{2}, 1}
+      \draw[yshift=\y cm] (1pt,0pt) -- (-1pt,0pt) node[left,fill=white] {$\ytext$};
+  \end{scope}
+
+  \filldraw[fill=green!20,draw=anglecolor] (0,0) -- (3mm,0pt)
+    arc [start angle=0, end angle=30, radius=3mm];
+  \draw (15:2mm) node[anglecolor] {$\alpha$};
+
+  \draw[important line,sincolor]
+    (30:1cm) -- node[left=1pt,fill=white] {$\sin \alpha$} (30:1cm |- x axis);
+
+  \draw[important line,coscolor]
+    (30:1cm |- x axis) -- node[below=2pt,fill=white] {$\cos \alpha$} (0,0);
+
+  \path [name path=upward line] (1,0) -- (1,1);
+  \path [name path=sloped line] (0,0) -- (30:1.5cm);
+  \draw [name intersections={of=upward line and sloped line, by=t}]
+    [very thick,orange] (1,0) -- node [right=1pt,fill=white]
+    {$\displaystyle \tan \alpha \color{black}=
+      \frac{{\color{red}\sin \alpha}}{\color{blue}\cos \alpha}$} (t);
+
+  \draw (0,0) -- (t);
+
+  \draw[xshift=1.85cm]
+    node[right,text width=6cm,information text]
+    {
+      The {\color{anglecolor} angle $\alpha$} is $30^\circ$ in the
+      example ($\pi/6$ in radians)。{\color{sincolor}$\alpha$ 的正弦}，
+      也就是红线的高度，为
+      \[
+      {\color{sincolor} \sin \alpha} = 1/2.
+      \]
+      由勾股定理……
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{pics：重访角度}
+
+卡尔预计，他创建的图中某些部分的代码可能非常有用，值得将来复用。自然
+的做法是创建 \TeX 宏来存储他想复用的代码。不过，\tikzname 提供了另一种
+直接集成进其解析器的方式：pics！
+
+“pic”是“不算完整图片”的东西，因此得名简短。思路是：pic 就是一些代码，
+你可以用 |pic| 命令把它加到图片的不同位置，其语法几乎与 |node| 命令
+相同。主要区别在于：你不在花括号里指定要显示的文字，而指定一个预定义
+图片的名称来显示。
+
+定义新的 pic 很容易，见第~\ref{section-pics} 节，但现在我们只想使用
+一个预定义 pic：|angle| pic。顾名思义，它是一个角度的小图，由一个
+小扇形、一段圆弧和一些文字组成（下面的例子中卡尔需要加载 |angles|
+库和 |quotes|）。这个 pic 有用之处在于扇形大小会自动计算。
+
+|angle| pic 绘制两条直线 $BA$ 和 $BC$ 之间的角度，其中 $A$、$B$、$C$
+是三个坐标。在我们的例子中，$B$ 是原点，$A$ 在 $x$ 轴上某处，$C$ 在
+$30^\circ$ 方向的一条线上某处。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{angles,quotes}}]
+\begin{tikzpicture}[scale=3]
+  \coordinate (A) at (1,0);
+  \coordinate (B) at (0,0);
+  \coordinate (C) at (30:1cm);
+
+  \draw (A) -- (B) -- (C)
+        pic [draw=green!50!black, fill=green!20, angle radius=9mm,
+             "$\alpha$"] {angle = A--B--C};
+\end{tikzpicture}
+\end{codeexample}
+
+我们来看这里发生了什么。首先，我们用 |\coordinate| 命令指定了三个
+\emph{坐标}。它让我们给图片中的某个坐标命名。然后，开头像普通
+|\draw| 一样，接着出现 |pic| 命令。这个命令带许多选项，而花括号里
+是最关键的一点：我们指定要添加一个 |angle| pic，这个角度应位于我们
+命名为 |A|、|B|、|C| 的点之间（我们也可以用别的名字）。注意，我们
+想在 pic 中显示的文字是在 |pic| 的选项内用引号指定的，而不是放在
+花括号里。
+
+要了解更多关于 pics 的内容，见第~\ref{section-pics} 节。

@@ -1,0 +1,877 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{日历库}
+\label{section-calender}
+
+\begin{tikzlibrary}{calendar}
+    本库定义了 |\calendar| 命令，可用于排版日历。该命令依赖自动加载的
+    |pgfcalendar| 宏包中的 |\pgfcalendar| 命令。
+
+    |\calendar| 命令配置灵活，可以生成各种不同的日历。
+\end{tikzlibrary}
+
+
+\subsection{日历命令}
+
+在 \tikzname\ 中创建日历的核心命令是 |\calendar|。它只能在
+|{tikzpicture}| 环境内使用（类似于 |\draw| 命令）。
+
+\begin{command}{\calendar \meta{calendar specification}|;|}
+    此命令的语法与 |\node| 或 |\matrix| 等命令类似。不过它有完全独立的
+    解析器，只识别下面描述的那些命令，其他一概不认。此外请注意，
+    \meta{calendar specification} 不是路径说明，事实上不会为日历创建
+    任何路径。
+
+
+    \medskip
+    \textbf{说明语法。}
+    \meta{calendar specification} 必须是一系列元素，每个元素具有以下
+    结构之一：
+    %
+    \begin{itemize}
+        \item |[|\meta{options}|]|
+
+            你像 |[red,draw=none]| 这样在方括号中给出 \meta{options}。
+            这些 \meta{options} 可以是任意 \tikzname\ 选项，应用于整个
+            日历。你可以多次给出此元素，效果累加。
+        \item |(|\meta{name}|)|
+
+            效果等同于 |[name=|\meta{name}|]|。给出 \meta{name} 的效果
+            稍后解释。这里先注意：\emph{日历不是节点}，\meta{name}
+            \emph{也不是节点名称}。
+        \item |at (|\meta{coordinate}|)|
+
+            效果等同于 |[at=(|\meta{coordinate}|)]|。
+        \item |if (|\meta{date condition}|)| \meta{options or commands}\opt{|else|\meta{else options or commands}}
+
+            这种 |if| 的效果稍后解释。
+  \end{itemize}
+
+    在每个日历的开头，会使用以下样式：
+    %
+    \begin{stylekey}{/tikz/every calendar (initially \normalfont empty)}
+        每个日历都会使用此样式。
+    \end{stylekey}
+
+
+    \medskip
+    \textbf{日期范围。}
+    |\calendar| 命令的总体效果是：对一个日期范围内的每一天执行代码。
+    该日期范围用以下选项设置：
+    %
+    \begin{key}{/tikz/dates=\meta{start date}| to |\meta{end date}}
+        此选项指定日期范围。起始日期和结束日期的写法在
+        第~\pageref{calendar-date-format} 页说明。简而言之：你可以给出
+        |2006-01-02| 这样的 ISO 格式日期；可以用 |last| 代替日，以表示
+        某月最后一天（因此 |2006-02-last| 等同于 |2006-02-28|）；还可以
+        加一个加号和数字来指定偏移（因此 |2006-01-01+-1| 等同于
+        |2005-12-31|）。
+    \end{key}
+    %
+    为便于后续说明，先固定两个术语：|\calendar| 命令遍历范围内的
+    日期。\emph{当前日期}指命令在遍历时正在处理的日期。对每个当前日期
+    都会执行一段代码，称为\emph{当前日期代码}。当前日期代码由不同部分
+    组成，稍后详述。
+
+    当前日期代码的核心部分是执行代码 |\tikzdaycode|。默认情况下，这段
+    代码只产生一个文字为当月日号的节点。这意味着除非采取进一步操作，
+    日历的所有天都会叠在一起！为避免这一点，必须修改当前日期代码，把
+    各天适当错开。|day list downward| 或 |week list| 等预定义排列会替你
+    完成这件事，你也可以自己定义排列。由于定义排列有些技巧，稍后才
+    解释。眼下，我们先用一个预定义排列生成第一个日历：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-01-31,week list];
+\end{codeexample}
+
+
+    \medskip
+    \textbf{改变间距。}
+    上面日历中，各天之间的间距由许多选项决定。大多数排列不会使用全部
+    选项，只使用自然适用的那些。
+    %
+    \begin{key}{/tikz/day xshift=\meta{dimension} (initially 3.5ex)}
+        指定各天之间的水平平移。这不是天与天之间的间隙，而是它们节点
+        锚点之间的平移量。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-01-31,week list,day xshift=3ex];
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/day yshift=\meta{dimension} (initially 3ex)}
+        指定各天之间的竖直平移。同样，这是它们节点锚点之间的平移量。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-01-31,week list,day yshift=2ex];
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/month xshift=\meta{dimension}}
+        指定不同月份之间额外的水平平移。
+    \end{key}
+    %
+    \begin{key}{/tikz/month yshift=\meta{dimension}}
+        指定不同月份之间额外的竖直平移。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-02-last,week list,
+                month yshift=0pt];
+\end{codeexample}
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-02-last,week list,
+                month yshift=1cm];
+\end{codeexample}
+    \end{key}
+
+
+    \medskip
+    \textbf{改变日历的位置。}
+    日历通常这样放置：第一天标签的锚点位于原点。这可以用 |at| 选项
+    改变。写出 |at={(1,1)}| 时，第一天的这个锚点将位于坐标
+    $(1,1)$。
+
+    一般而言，排列并不总把第一天的锚点放在原点，有时额外的间距规则
+    会造成干扰。解决这个问题有几种不同方式：第一，直接忽略它。由于
+    日历常放在自己的 |{tikzpicture}| 中，且尺寸自动计算，原点的确切
+    位置往往根本无关紧要。第二，可以把日历放进一个节点，如
+    |...node {\tikz \calendar...}|，这样就能用节点锚点以常规方式定位
+    该节点。第三，可以巧妙地使用单格矩阵。其优点是：矩阵允许你把矩阵
+    内任意节点的任意锚点作为整个矩阵的锚点。例如，下面的日历被放置
+    成使 2000-01-20 的中心位于 $(2,2)$：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \matrix [anchor=cal-2000-01-20.center] at (2,2)
+  { \calendar(cal)[dates=2000-01-01 to 2000-01-31,week list]; \\};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    遗憾的是，基于矩阵的定位虽然最干净，却不如其他方法可移植（例如
+    目前它在 \textsc{svg} 驱动程序下不能工作）。
+
+
+    \medskip
+    \textbf{改变天的外观。}
+    如前所述，上面日历中的每一天都由执行一次 |\tikzdaycode| 产生。每次
+    执行这段代码时，坐标系都已适当设置好，以便正确放置当月日号。你可以
+    用以下选项同时改变代码及其外观。
+    %
+    \begin{key}{/tikz/day code=\meta{code} (initially \normalfont see below)}
+        此选项允许你改变为每天执行的代码。默认是创建一个带适当名称的
+        节点，但你可以改变这一点：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-01-31,week list,
+                day code={\fill[blue] (0,0) circle [radius=2pt];}];
+\end{codeexample}
+        %
+        默认代码如下：
+        %
+\begin{codeexample}[code only]
+\node[name=\pgfcalendarsuggestedname,every day]{\tikzdaytext};
+\end{codeexample}
+        %
+        第一部分使天节点可以通过以下名称访问：若 \meta{name} 是通过
+        |name=| 选项或说明元素 |(|\meta{name}|)| 赋予日历的名称，则
+        |\pgfcalendarsuggestedname| 会展开为 \meta{name}|-|\meta{date}，
+        其中 \meta{date} 是当前正在处理的那天的 ISO 格式日期。
+
+        例如，若正在处理 2006 年 1 月 1 日，且日历已命名为 |mycal|，则
+        包含该日期 |1| 的节点名为 |mycal-2006-01-01|。你之后可以引用
+        该节点。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\begin{tikzpicture}
+  \calendar (mycal) [dates=2000-01-01 to 2000-01-31,week list];
+
+  \draw[red] (mycal-2000-01-20) circle [radius=4pt];
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/day text=\meta{text}}
+        此选项改变 |\tikzdaytext| 的设置。默认情况下，这个宏只给出当前
+        当月日号，但你可以随意改变它。下面是一个滑稽的例子：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-01-31,week list,
+                day text=x];
+\end{codeexample}
+        %
+        更有用的例子基于使用 |\%| 命令。该命令在 |\pgfcalendar| 内部被
+        重新定义为与 |\pgfcalendarshorthand| 同义。（|\%| 的原始含义在
+        日历内部会丢失；如果你确实需要它，必须在日历之前先保存。）
+
+        |\%| 以某种格式把当前日/月/年/星期插入文字。|\%| 后的第一个字母
+        选择类型（允许的值为 |d|、|m|、|y|、|w|），第二个字母指定该值
+        如何显示（|-| 表示数字，|=| 表示带前导空格的数字，|0| 表示带
+        前导零的数字，|t| 表示文字形式，|.| 表示缩写的文字形式）。例如
+        |\%d0| 给出带前导零的日号（细节见第~\pageref{pgfcalendarshorthand}
+        页对 |\pgfcalendarshorthand| 的说明）。
+
+        我们重新定义 |day text|，使其给出带前导零的日号：
+        %
+\begin{codeexample}[leave comments,preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-01-31,week list,
+                day text=\%d0];
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/every day (initially {anchor=base east})}
+        默认节点代码对每天执行此样式。|every day| 样式可用于改变天的
+        外观。例如，把所有天设为红色：
+        %
+\begin{codeexample}[leave comments,preamble={\usetikzlibrary{calendar}}]
+\tikz[every day/.style=red]
+  \calendar[dates=2000-01-01 to 2000-01-31,week list];
+\end{codeexample}
+    \end{key}
+
+
+    \medskip
+    \textbf{改变月份和年份标签的外观。}
+    除了日历中的各天，还可以添加月份甚至年份（对非常长的日历而言）的
+    标签。这些标签每月或每年只添加一次，默认并不添加。而是由以
+    |month label| 开头的特殊样式来放置并显示这些标签：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-02-last,week list,
+                month label above centered];
+\end{codeexample}
+
+    以下选项改变月份和年份标签的外观：
+    %
+    \begin{key}{/tikz/month code=\meta{code} (initially \normalfont see below)}
+        此选项允许你指定宏 |\tikzmonthcode| 应展开为什么。
+
+        默认情况下，|\tikzmonthcode| 被设为
+        %
+\begin{codeexample}[code only]
+\node[every month]{\tikzmonthtext};
+\end{codeexample}
+        %
+        注意，此节点默认没有名称。
+    \end{key}
+
+    \begin{key}{/tikz/month text=\meta{text}}
+        此选项允许你改变宏 |\tikzmonthtext|。默认情况下，月份文字是
+        正在排版的当前月份的完整文字形式。
+        %
+\begin{codeexample}[leave comments,preamble={\usetikzlibrary{calendar}}]
+\tikz \calendar[dates=2000-01-01 to 2000-01-31,week list,
+                month label above centered,
+                month text=\textcolor{red}{\%mt} \%y-];
+\end{codeexample}
+    \end{key}
+
+    \begin{stylekey}{/tikz/every month (initially \normalfont empty)}
+        此样式可用于改变月份标签的外观。
+    \end{stylekey}
+
+    \begin{key}{/tikz/year code=\meta{code}}
+        工作方式同 |month code|，但用于年份。
+    \end{key}
+
+    \begin{key}{/tikz/year text=\meta{text}}
+        工作方式同 |month text|，但用于年份。
+    \end{key}
+
+
+    \begin{key}{/tikz/every year}
+        工作方式同 |every month|，但用于年份。
+    \end{key}
+
+
+    \medskip
+    \textbf{日期条件。}
+    |\calendar| 命令的强大之处很大程度上来自条件判断。指定这种条件有
+    两种等价方式。第一种，你可以在 \meta{calendar specification} 中加入
+    文字 |if (|\meta{conditions}|) |\meta{code or options}，后面可接
+    |else|\meta{else code or options}。你可以有多个这样的条件（但不能用
+    这种简单方式嵌套）。第二种方式是使用以下选项：
+    %
+    \begin{key}{/tikz/if=|(|\meta{conditions}|)|\meta{code or options}\opt{|else|\meta{else code or options}}}
+        此选项与在 \meta{calendar specification} 中给出相应 if 效果
+        相同。该选项主要用于 |every calendar| 样式，因为在那里无法以
+        其他方式提供 if 条件。
+    \end{key}
+    %
+    无论如何指定条件，它都有以下效果（对日历中的每个日期各自独立
+    生效）：
+    %
+    \begin{enumerate}
+        \item 检查当前日期是否属于 \meta{conditions} 列出的情形之一。
+            这种条件的一个例子是 |Sunday|。因此，写出
+            |if (Saturday,Sunday) {foo}| 时，|foo| 会对日历中每个是
+            星期六\emph{或}星期日的天执行。
+
+            使用命令 |\ifdate|（即 |\pgfcalendarifdate|）来求值
+            \meta{conditions}，完整的可测试项列表见
+            第~\pageref{pgfcalendarifdate} 页。最有用的测试有：|Monday|
+            之类的星期测试；|workday| 表示周一到周五；|weekend| 表示
+            周六和周日；|equals| 测试当前日期是否等于给定日期；
+            |at least| 等用于把当前日期与给定日期比较。
+        \item 若日期通过检查，则按稍后说明的方式求值 \meta{code or
+            options}；若未通过，则在存在时求值 \meta{else code or
+            options}。
+
+            \meta{code or options} 既可以是一段代码（用花括号包裹表示），
+            也可以是一列 \tikzname\ 选项（用方括号包裹表示）。例如日期
+            测试 |if (Sunday) {\draw...} else {\fill...}| 涉及两段代码；
+            相比之下，|if (Sunday) [red] else [green]| 涉及两个选项。
+
+            若 \meta{code or options} 是代码，就（对当前天）直接执行；
+            若是选项列表，则把这些选项传给包围当前日期的作用域。
+    \end{enumerate}
+    %
+    下面看几个例子。首先，用条件把所有星期日设为红色。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar
+    [dates=2000-01-01 to 2000-01-31,week list]
+    if (Sunday) [red];
+\end{codeexample}
+    %
+    接下来，在某个特定日期上做点什么：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar
+    [dates=2000-01-01 to 2000-01-31,week list]
+    if (Sunday)            [red]
+    if (equals=2000-01-20) {\draw (0,0) circle [radius=8pt];};
+\end{codeexample}
+    %
+    你可能奇怪为什么圆看起来“偏离”了日期。其实它以日期为中心，只是
+    日期标签使用 |base east| 锚点，把标签向上向右移了。为克服这个问题，
+    可以改变锚点：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz [every day/.style={anchor=mid}]
+  \calendar
+    [dates=2000-01-01 to 2000-01-31,week list]
+    if (Sunday)            [red]
+    if (equals=2000-01-20) {\draw (0,0) circle [radius=8pt];};
+\end{codeexample}
+    %
+    然而，单日日期现在又对齐不对了。为此，可以把 day text 改为
+    |\%d=|，它会在单日文字开头加一个空格。
+
+    下面涉及更技术性的信息，多数读者可以跳过。
+
+    \medskip
+    \textbf{当前日期代码。}
+    如前所述，对日历中的每个日期都会执行当前日期代码。这段代码负责
+    错开日期节点、渲染日期节点、绘制月份标签，以及完成绘制日历所需的
+    其他一切工作。
+
+    当前日期代码按以下顺序由各部分组成：
+    %
+    \begin{enumerate}
+        \item 作用域前代码。
+        \item 打开一个作用域。
+        \item 作用域开始时代码。
+        \item 执行 \meta{calendar specification} 中的所有日期条件。
+        \item 作用域结束时代码。
+        \item 关闭作用域。
+        \item 作用域后代码。
+    \end{enumerate}
+    %
+    上述所有代码都可用相应选项改变，见下文。你可能想知道为什么需要
+    这么多：原因是当前日期代码整体并不被作用域或 \TeX\ 组包围。这意味着
+    在作用域前代码和作用域后代码中执行的代码会影响之后的所有天。例如，
+    若作用域后代码通过把一切向下平移来修改变换矩阵，之后所有天都将向下
+    平移。若每天都这样做，就得到一个上下排列的天列表。
+
+    然而，你并不总希望代码影响之后的一切。例如，若某天有日期条件
+    |if (Sunday) [red]|，我们只希望这个星期日变红，而不是之后所有天。
+    类似地，有时相对于固定原点计算某天位置更容易，我们不希望对变换矩阵
+    的任何修改影响到作用域之外。
+
+    通过巧妙调整不同代码，可以实现各种各样的天排列。
+
+    \begin{key}{/tikz/execute before day scope=\meta{code}}
+        对每个日期，\meta{code} 在其他一切之前执行。多次调用此选项
+        效果累加。因此，若使用两次，每天先执行第一次给出的代码，再
+        执行第二次给出的代码。
+    \end{key}
+    %
+    \begin{key}{/tikz/execute at begin day scope=\meta{code}}
+        在当前日期作用域内、其他一切之前执行此代码。效果同样累加。
+    \end{key}
+    %
+    \begin{key}{/tikz/execute at end day scope=\meta{code}}
+        在天作用域即将关闭之前执行此代码。效果同样累加，但顺序相反。
+        这便于在开始代码和结束代码中成对使用（比如）|\scope| 与
+        |\endscope| 命令。
+    \end{key}
+    %
+    \begin{key}{/tikz/execute after day scope=\meta{code}}
+        在当前日期的最后、作用域之外执行。累加顺序也相反。
+    \end{key}
+\end{command}
+
+在后续各小节中，我们看看如何使用不同的作用域代码创建不同的日历排列。
+
+
+\subsubsection{创建简单的天列表}
+
+我们从上下排列的日历天列表开始。为此，只需在每天代码的末尾把坐标系
+向下平移。这个平移必须在天作用域\emph{之外}，因为我们希望天的平移
+累加。因此使用以下代码：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-01 to 2000-01-08,
+             execute after day scope=
+               {\pgftransformyshift{-1em}}];
+\end{codeexample}
+%
+显然，我们可以用这种方法创建向上、向下、向右、向左甚至斜向排列的天
+列表。
+
+
+\subsubsection{添加月份标签}
+
+现在我们想在每个月开头的左侧加一个月份标签。思路是做两件事：
+%
+\begin{enumerate}
+    \item 添加只在每月一号执行的代码。
+    \item 该代码在真正渲染天之前执行。这确保应用于天的选项不会影响
+        月份的渲染。
+\end{enumerate}
+%
+月份代码加在哪里有两个选择：可以加在天作用域开头，也可以加在之前。
+两种都行，但放在作用域内更稳妥，可确保设置不会不经意地“泄漏到外面”。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar
+    [dates=2000-01-01 to 2000-01-08,
+     execute after day scope={\pgftransformyshift{-1em}},
+     execute at begin day scope=
+       {\ifdate{day of month=1}{\tikzmonthcode}{}},
+     every month/.append style={anchor=base east,xshift=-2em}];
+\end{codeexample}
+
+上面代码使用了 |\ifdate|\marg{condition}\marg{then
+code}\marg{else code} 命令，详见第~\pageref{ifdate} 页；它与
+|if (|\meta{condition}|)|\marg{then code}| else |\marg{else code} 效果
+大致相同，但可在普通代码中使用。
+
+
+\subsubsection{创建周列表排列}
+
+现在处理一个更复杂的排列：周列表。这种排列每周占一行。因此天的水平
+位置是：所有星期一上下对齐，所有星期二同样对齐，依此类推。
+
+为排版这种排列，可以采用以下方法：坐标系原点停在每周星期一的锚点处。
+这意味着每周结束时原点向下移动一行。其他所有天，天代码结束时的原点与
+开始时相同。为正确定位每天，我们在天作用域内、开始时代码中按星期几
+水平平移该天。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar
+    [dates=2000-01-01 to 2000-01-20,
+     % each day is shifted right according to the day of week
+     execute at begin day scope=
+       {\pgftransformxshift{\pgfcalendarcurrentweekday em}},
+     % after each week, the origin is shifted downward:
+     execute after day scope=
+       {\ifdate{Sunday}{\pgftransformyshift{-1em}}{}}];
+\end{codeexample}
+
+
+\subsubsection{创建月列表排列}
+
+再举一例，创建每月占一行的排列。这和周一样容易做到，但我们增加以下
+要求：再次要求同一列的所有天具有相同的星期几。由于各月起始的星期
+不同，这意味着每行都要有各自的偏移。
+
+一种可行方法如下：在每月之后（或每月开头）把偏移的竖直位置推进一行。
+水平放置时，在天作用域内按当月日号局部平移该天。此外还必须额外平移，
+以确保月的第一天落在正确的星期列。为此，第一次看到它时记下这个星期
+几。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\newcount\mycount
+\tikz
+  \calendar
+    [dates=2000-01-01 to 2000-02-last,
+     execute before day scope=
+     {
+       \ifdate{day of month=1} {
+         % Remember the weekday of first day of month
+         \mycount=\pgfcalendarcurrentweekday
+         % Shift downward
+         \pgftransformyshift{-1em}
+       }{}
+     },
+     execute at begin day scope=
+     {
+       % each day is shifted right according to the day of month
+       \pgftransformxshift{\pgfcalendarcurrentday em}
+       % and additionally according to the weekday of the first
+       \pgftransformxshift{\the\mycount em}
+     }];
+\end{codeexample}
+
+
+\subsection{排列}
+
+\emph{排列}指定日历的各天在页面上如何排布。|calendar| 库定义了若干
+预定义排列。
+
+先看天沿一长行排列的排列。
+
+\begin{stylekey}{/tikz/day list downward}
+    此样式使一个月的天上下排列。天与天之间的平移由 |day yshift| 给出。
+    月份之间额外加上 |month yshift| 的平移。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-28 to 2000-02-03,
+             day list downward,month yshift=1em];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/day list upward}
+    同上，只是列表向上增长而非向下。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-28 to 2000-02-03,
+             day list upward,month yshift=1em];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/day list right}
+    同样如前，但天列表向右增长。使用 |day xshift| 和 |month xshift|
+    的值，而非 |day yshift| 和 |month yshift|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-28 to 2000-02-03,
+             day list right,month xshift=1em];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/day list left}
+    同上，但列表向左增长。
+\end{stylekey}
+
+下一个排列按周列出天。
+
+\begin{stylekey}{/tikz/week list}
+    此样式为范围内每周创建一行。|day xshift| 的值用于每行内各天之间的
+    距离，|day yshift| 的值用于行与行之间的距离。两种情况下，“距离”
+    都指各天节点锚点之间的距离（更一般地说，是为每天创建的小图原点
+    之间的距离）。
+
+    每周内各天被平移成星期一总在第一个位置（要改变这一点，需要复制
+    并适当修改代码）。若日期范围不是从星期一开始，第一行不会从第一列
+    开始，而是从适合范围内第一个日期的列开始。
+
+    每月开头（范围内第一个月除外）额外加上 |month yshift| 的竖直间距。
+    若设为 |0pt|，就得到连续的天列表。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-01 to 2000-02-last,week list];
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-01 to 2000-02-last,week list,
+             month yshift=0pt];
+\end{codeexample}
+    %
+\end{stylekey}
+
+下面的排列给出整年非常紧凑的视图。
+%
+\begin{stylekey}{/tikz/month list}
+    此排列每月占一行。与 |week list| 一样，水平距离使用 |day xshift|。
+    竖直平移使用 |month yshift|。
+
+    每行中，该月所有天并排列出。但同样保证每列的天落在相同的星期。
+    因此最左一列只含星期一。若某月不是从星期一开始，其各天向右平移，
+    使天落在正确的列上。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\sffamily\scriptsize
+\tikz
+  \calendar [dates=2000-01-01 to 2000-12-31,
+             month list,month label left,month yshift=1.25em]
+            if (Sunday) [black!50];
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsection{月份标签}
+
+对许多日历，你可能想给每个月加标签。|\calendar| 命令的说明中已经讲过
+如何创建和渲染月份节点：用 |month text|、|every month|，必要时还用
+|month code| 来改变月份标签的外观。
+
+尚未讲的是这些标签放在哪里。默认完全不放置，因为没有好的“默认位置”。
+你可以使用以下选项之一来指定标签位置：
+%
+\begin{stylekey}{/tikz/month label left}
+    把月份标签放在该月第一天的左侧。（对 |week list| 和 |month list|，
+    若某月不是从星期一开始，位置按“仿佛”该月从星期一开始来选取——这
+    通常正是你想要的。）
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-28 to 2000-02-03,
+             day list downward,month yshift=1em,
+             month label left];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/month label left vertical}
+    工作方式同上，只是标签逆时针旋转 90 度。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-28 to 2000-02-03,
+             day list downward,month yshift=1em,
+             month label left vertical];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/month label right}
+    此样式把月份标签放在该月第一天所在行的右侧。这意味着：对天列表，
+    标签在第一天右侧；对周列表，标签在第一周右侧；对月列表，标签在
+    整月右侧。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-28 to 2000-02-03,
+             day list downward,month yshift=1em,
+             month label right];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/month label right vertical}
+    工作方式同上，只是标签顺时针旋转 90 度。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-28 to 2000-02-03,
+             day list downward,month yshift=1em,
+             month label right vertical];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/month label above left}
+    此样式把月份标签放在第一天所在行的上方，与最左列左对齐。标签抬高的
+    量固定为 |1.25em|；可用月份节点的 |yshift| 选项修改。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-28 to 2000-02-03,
+             day list right,month xshift=1em,
+             month label above left];
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-20 to 2000-02-10,
+             week list,month label above left];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/month label above centered}
+    同上，只是标签在含第一天的行上方居中。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-02-01 to 2000-02-last,
+             day list right,month label above centered];
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-20 to 2000-02-10,
+             week list,month label above centered];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/month label above right}
+    同上，但右对齐。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-01-20 to 2000-02-10,
+             week list,month label above right];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/month label below left}
+    同 |month label above left|，只是标签放在行下方。这种位置对
+    |week list| 排列用处不大，更适合 |day list right| 或 |month list|
+    排列。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-02-01 to 2000-02-last,
+             day list right,month label below left];
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/month label below centered}
+    同 |month label above centered|，只是在下方。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\tikz
+  \calendar [dates=2000-02-01 to 2000-02-last,
+             day list right,month label below centered];
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsection{示例}
+
+下面展示一些示例日历，它们要么来自真实应用，要么只是好看。
+
+先从 2100 年倒计时开始：随着我们接近这场盛大庆典，把日期划掉。为此，
+对这些日期把形状设为 |strike out|。
+%
+\begin{codeexample}[
+    leave comments,
+    preamble={\usetikzlibrary{calendar,shapes.misc}},
+]
+\begin{tikzpicture}
+  \calendar
+  [
+    dates=2099-12-01 to 2100-01-last,
+    week list,inner sep=2pt,month label above centered,
+    month text=\%mt \%y0
+  ]
+  if (at most=2099-12-29) [nodes={strike out,draw}]
+  if (weekend)            [black!50,nodes={draw=none}]
+  ;
+\end{tikzpicture}
+\end{codeexample}
+
+下一个日历显示一个截止期限，即从当前日期起 10 天后。截止期限前最后
+三天为红色，因为我们那时真的应当完成。所有已无法继续推进项目的天都被
+划掉。
+%
+\begin{codeexample}[
+    leave comments,
+    preamble={\usetikzlibrary{calendar,shapes.misc}},
+]
+\begin{tikzpicture}
+  \calendar
+  [
+    dates=\year-\month-\day+-25 to \year-\month-\day+25,
+    week list,inner sep=2pt,month label above centered,
+    month text=\textit{\%mt \%y0}
+  ]
+  if (at least=\year-\month-\day) {}
+    else [nodes={strike out,draw}]
+  if (at most=\year-\month-\day+7)
+    [green!50!black]
+  if (between=\year-\month-\day+8 and \year-\month-\day+10)
+    [red]
+  if (Sunday)
+    [gray,nodes={draw=none}]
+  ;
+\end{tikzpicture}
+\end{codeexample}
+
+下面的例子是一个全是圆形的未来风格日历：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calendar}}]
+\sffamily
+
+\colorlet{winter}{blue}
+\colorlet{spring}{green!60!black}
+\colorlet{summer}{orange}
+\colorlet{fall}{red}
+
+% A counter, since TikZ is not clever enough (yet) to handle
+% arbitrary angle systems.
+\newcount\mycount
+
+\begin{tikzpicture}
+  [transform shape,
+   every day/.style={anchor=mid,font=\fontsize{6}{6}\selectfont}]
+  \node{\normalsize\the\year};
+  \foreach \month/\monthcolor in
+    {1/winter,2/winter,3/spring,4/spring,5/spring,6/summer,
+     7/summer,8/summer,9/fall,10/fall,11/fall,12/winter}
+  {
+    % Compute angle:
+    \mycount=\month
+    \advance\mycount by -1
+    \multiply\mycount by 30
+    \advance\mycount by -90
+
+    % The actual calendar
+    \calendar at (\the\mycount:6.4cm)
+    [
+      dates=\the\year-\month-01 to \the\year-\month-last,
+    ]
+    if (day of month=1) {\color{\monthcolor}\tikzmonthcode}
+    if (Sunday) [red]
+    if (all)
+    {
+      % Again, compute angle
+      \mycount=1
+      \advance\mycount by -\pgfcalendarcurrentday
+      \multiply\mycount by 11
+      \advance\mycount by 90
+      \pgftransformshift{\pgfpointpolar{\mycount}{1.4cm}}
+    };
+  }
+\end{tikzpicture}
+\end{codeexample}
+
+接下来，把一整年放进一个紧凑的窄列：
+%
+\begin{codeexample}[leave comments,preamble={\usetikzlibrary{calendar}}]
+\begin{tikzpicture}
+  \small\sffamily
+  \colorlet{darkgreen}{green!50!black}
+  \calendar[dates=\year-01-01 to \year-12-31,week list,
+            month label left,month yshift=0pt,
+            month text=\textcolor{darkgreen}{\%m0}]
+           if (Sunday) [black!50];
+\end{tikzpicture}
+\end{codeexample}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

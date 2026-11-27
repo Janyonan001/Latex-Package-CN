@@ -1,0 +1,878 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{矩阵与对齐}
+\label{section-matrices}
+
+\subsection{概述}
+
+创建图片时，人们常常遇到如何正确对齐图片
+各部分的问题。例如，你可能希望某些
+节点的 |baseline| 位于同一条直线上，而另外一些
+节点位于这些节点下方，并且它们的中心位于同一条
+竖直线上。解决这类问题有多种方式。例如，
+巧妙利用锚点几乎可以解决所有这类对齐问题，
+但这往往会导致代码复杂。一个通常更简单的方法是使用
+\emph{矩阵}，其用法在本节讲解。
+
+一个 \tikzname\ 矩阵类似于 \LaTeX\ 的 |{tabular}| 或 |{array}|
+环境，只不过每个单元格中不是文字，而是
+一小幅图片或一个节点。单元格的大小会自动
+调整，使其足以容纳全部单元格内容。
+
+矩阵是一种强大的工具，使用时需要稍加小心。
+给跳过本节其余内容的急躁读者提个醒：你
+\emph{必须}用 |\\| 结束\emph{每一行}。特别是，
+最后一行\emph{必须}以 |\\| 结尾。
+
+\tikzname\ 矩阵支持中实现的许多想法都归功于 Mark
+Wibrow——在此向 Mark 致以衷心的感谢！
+
+
+\subsection{矩阵即节点}
+
+矩阵在许多方面都很特殊，但在大多数用途中，矩阵被当作
+节点对待。这意味着，你使用 |node| 路径命令创建矩阵，
+并且只使用一个特殊选项，即 |matrix| 选项，来表明
+该节点将包含一个矩阵。矩阵会取代构成节点形状
+|text| 部分的常规 \TeX\ 盒子。因此，尤其，
+矩阵可以拥有形状，该形状可以被绘制或填充，
+可以用于树中，等等。此外，你还可以引用矩阵的各个
+锚点。
+
+\begin{key}{/tikz/matrix=\meta{真或假} (default true)}
+    该选项可传给 |node| 路径命令。它表明
+该节点将包含一个矩阵。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (4,2);
+  \node [matrix,fill=red!20,draw=blue,very thick] (my matrix) at (2,1)
+  {
+    \draw (0,0)   circle [radius=4mm]; & \node[rotate=10] {Hello};             \\
+    \draw (0.2,0) circle [radius=2mm]; & \fill[red] (0,0) circle [radius=3mm]; \\
+  };
+
+  \draw [very thick,->] (0,0) |- (my matrix.west);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    矩阵的确切语法将在本节后续内容中讲解。
+    %
+    \begin{stylekey}{/tikz/every matrix (initially \normalfont empty)}
+        此样式用于每个矩阵。
+    \end{stylekey}
+    %
+    \begin{stylekey}{/tikz/every outer matrix (initially \normalfont empty)}
+        |every matrix| 键也作用于矩阵内容，而此
+样式只作用于容纳矩阵的外层节点。
+    \end{stylekey}
+\end{key}
+
+矩阵比节点更常成为路径上唯一的对象。
+因此，创建矩阵有一个专门的缩写命令：
+
+\begin{command}{\matrix}
+    在 |{tikzpicture}| 内部，这是 |\path node[matrix]| 的缩写。
+\end{command}
+
+尽管矩阵是节点，某些选项的效果与普通
+节点并不相同：
+%
+\begin{enumerate}
+    \item 旋转和缩放对矩阵整体无效（不过，
+你仍可以正常变换单元格内容）。在矩阵
+排版之前，变换矩阵中的旋转和缩放部分
+会被重置。
+    \item 对于多部分形状，你只能设置节点的 |text| 部分。
+    \item 所有以 |text| 开头的选项（如 |text width|）均无效。
+    \item 如果你把矩阵放到路径上，矩阵内容会被
+收集到一个宏中并被分词。这意味着 |&| 会
+失去其作为对齐字符的意义，从而导致错误。
+如果需要把矩阵放到路径上，请使用 |ampersand replacement| 来
+规避这个问题。
+\end{enumerate}
+
+
+\subsection{单元格图片}
+\label{section-tikz-cell-pictures}
+
+矩阵由一行行\emph{单元格}组成。每一行（包括最后一行！）
+都以命令 |\\| 结束。字符 |&| 用于分隔单元格。
+在每个单元格内部，你必须放置用于绘制图片的命令，下文称之为
+\emph{单元格图片}。（不过，单元格图片并不包裹
+在完整的 |{pgfpicture}| 环境中，它更轻量一些。主要
+区别在于单元格图片不能拥有层。）无需
+事先指定将有多少行或多少列；如果某一行
+的单元格图片比另一行少，会根据需要
+自动补上空单元格。
+
+
+\subsubsection{单元格图片的对齐}
+
+系统会为每个单元格图片计算一个边界框。这些边界框和
+单元格图片的原点决定了单元格如何对齐。先从
+行开始：考虑第一行上的各单元格图片。每个图片
+都有一个边界框，而该单元格图片的原点位于
+边界框内的某处（原点甚至可能位于边界框
+之外，但我们暂时忽略这个问题）。然后移动
+各单元格图片，使所有原点位于同一条水平
+线上。这可能需要把某些单元格图片上移、另一些
+下移，但这是可以做到的，由此得到该行
+单元格图片的竖直对齐。该行的顶部由行内
+“最高”单元格图片的顶部决定，
+底部由最低单元格图片的底部决定。（更
+准确地说，行高是所有边界框中最大的
+$y$ 值，行深是边界框最小 $y$ 值的相反数。）
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [every node/.style={draw=black,anchor=base,font=\huge}]
+
+  \matrix [draw=red]
+  {
+    \node {a}; \fill[blue] (0,0) circle [radius=2pt]; &
+    \node {X}; \fill[blue] (0,0) circle [radius=2pt]; &
+    \node {g}; \fill[blue] (0,0) circle [radius=2pt]; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+每一行都以这种方式对齐：对每一行，单元格图片
+在竖直方向上对齐，使原点位于同一条
+直线上。然后把第二行放在第一行下方，使
+第一行的底部接触第二行的顶部（除非使用
+|row sep| 添加一点间距）。接着第二行的
+底部接触第三行的顶部，依此类推。通常，
+每一行都有各自独立的高度和深度。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [every node/.style={draw=black,anchor=base}]
+
+  \matrix [draw=red]
+  {
+    \node {a}; & \node {X}; & \node {g}; \\
+    \node {a}; & \node {X}; & \node {g}; \\
+  };
+
+  \matrix [row sep=3mm,draw=red] at (0,-2)
+  {
+    \node {a}; & \node {X}; & \node {g}; \\
+    \node {a}; & \node {X}; & \node {g}; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+现在来看列。任一给定列上图片的对齐
+规则与行对齐非常相似：考虑第一列中的
+所有单元格图片。在水平方向上移动每个
+图片，使原点位于同一条竖直线上。于是，
+该列的左端位于最向左突出的边界框的
+左端，右端位于最向右突出的边界框的
+右端。这就确定了第一列单元格图片的水平对齐，
+其他列的单元格图片也照此处理。然后，
+第一列的右端接触第二列的左端（除非
+使用 |column sep|）。第二列的右端
+接触第三列的左端，依此类推。（内部，实际上使用两列
+来实现所需的水平对齐，但这只是
+实现细节。）
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[every node/.style={draw}]
+  \matrix [draw=red]
+  {
+    \node[left]  {Hallo}; \fill[blue] (0,0) circle [radius=2pt]; \\
+    \node        {X};     \fill[blue] (0,0) circle [radius=2pt]; \\
+    \node[right] {g};     \fill[blue] (0,0) circle [radius=2pt]; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[every node/.style={draw}]
+  \matrix [draw=red,column sep=1cm]
+  {
+    \node {8}; & \node{1}; & \node {6}; \\
+    \node {3}; & \node{5}; & \node {7}; \\
+    \node {4}; & \node{9}; & \node {2}; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{设置与调整列间距和行间距}
+
+设置和调整列间距、行间距有多种方式。
+首先，可以使用选项 |column sep| 和 |row sep| 为所有行和所有
+列设置默认间距。其次，可以给字符
+|&| 和命令 |\\| 添加选项，以调整
+两个特定列或行之间的间距。此外，还可以
+指定两列或两行之间的间距是按列/行中
+各单元格原点之间计算，还是按它们边框之间计算。
+
+\begin{key}{/tikz/column sep=\meta{间距列表}}
+    该选项设置一个默认间距，添加到每两列之间。
+该间距可正可负，默认为零。
+\meta{间距列表}通常只包含一个长度，如 |2pt|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [draw,column sep=1cm,nodes=draw]
+  {
+    \node(a) {123}; & \node (b) {1};   & \node {1}; \\
+    \node    {12};  & \node     {12};  & \node {1}; \\
+    \node(c) {1};   & \node (d) {123}; & \node {1}; \\
+  };
+  \draw [red,thick]  (a.east) -- (a.east |- c)
+                     (d.west) -- (d.west |- b);
+  \draw [<->,red,thick] (a.east) -- (d.west |- b)
+    node [above,midway] {1cm};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    更一般地，\meta{间距列表}可以包含一整串
+用逗号分隔的数字，以及关键字
+|between origins| 和 |between borders| 的出现。
+指定这样一个列表的效果如下：首先，
+列表中出现的所有数字直接相加，得到最终间距。
+其次，关于这两个关键字，最后一次出现的那个关键字
+起决定作用。如果最后出现的是 |between borders|，
+或者两个都没出现，则按常规在两列之间
+插入间距。然而，如果最后出现的是
+|between origins|，则会发生以下情况：调整列间距，
+使第一列所有单元格原点（记住它们都位于同一条
+直线上）与第二列所有单元格原点之间的差
+恰好等于给定距离。
+
+    \emph{|between origins| 选项只能用于第一行中提到的列，
+也就是说，不能为仅在后续行中出现的列指定此选项。}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [draw,column sep={1cm,between origins},nodes=draw]
+  {
+    \node(a) {123}; & \node (b) {1};   & \node {1}; \\
+    \node    {12};  & \node     {12};  & \node {1}; \\
+    \node    {1};   & \node     {123}; & \node {1}; \\
+  };
+  \draw [<->,red,thick] (a.center) -- (b.center) node [above,midway] {1cm};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/row sep=\meta{间距列表}}
+    该选项作用与 |column sep| 相同，只是用于行。
+同样，你可以指定间距是加在第一行
+下端与第二行上端之间，还是按两行
+原点之间计算。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [draw,row sep=1cm,nodes=draw]
+  {
+    \node (a) {123}; & \node {1};   & \node {1}; \\
+    \node (b) {12};  & \node {12};  & \node {1}; \\
+    \node     {1};   & \node {123}; & \node {1}; \\
+  };
+  \draw [<->,red,thick] (a.south) -- (b.north) node [right,midway] {1cm};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [draw,row sep={1cm,between origins},nodes=draw]
+  {
+    \node (a) {123}; & \node {1};   & \node {1}; \\
+    \node (b) {12};  & \node {12};  & \node {1}; \\
+    \node     {1};   & \node {123}; & \node {1}; \\
+  };
+  \draw [<->,red,thick] (a.center) -- (b.center) node [right,midway] {1cm};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+行结束命令 |\\| 允许你提供一个可选参数，它必须
+是一个长度。该长度会被加入 |row sep| 的列表。这
+意味着：第一，你在此参数中列出的任何数字
+都会作为额外行间距，加在正在结束的这一行
+与下一行之间；第二，你可以使用关键字
+|between origins| 和 |between borders|，局部
+覆盖这一对行的标准设置。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [row sep=1mm, radius=2mm]
+  {
+    \draw (0,0) circle; & \draw (0,0) circle; \\
+    \draw (0,0) circle; & \draw (0,0) circle; \\[-1mm]
+    \draw (0,0) coordinate (a) circle; &
+    \draw (0,0) circle; \\[1cm,between origins]
+    \draw (0,0) coordinate (b) circle; &
+    \draw (0,0) circle; \\
+  };
+  \draw [<->,red,thick] (a.center) -- (b.center) node [right,midway] {1cm};
+\end{tikzpicture}
+\end{codeexample}
+
+单元格分隔字符 |&| 也接受一个可选参数，它同样
+必须是间距列表。该间距列表被加入
+|column sep|，效果与行的 |\\| 命令
+选项类似。
+
+这个可选间距列表只能在首次开启新列时
+给出（通常在第一行），后续行中再次
+使用此选项无效。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [draw,nodes=draw,column sep=1mm]
+  {
+    \node {8}; &[2mm] \node{1}; &[-1mm] \node {6}; \\
+    \node {3}; &      \node{5}; &       \node {7}; \\
+    \node {4}; &      \node{9}; &       \node {2}; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [draw,nodes=draw,column sep=1mm]
+  {
+    \node {8}; &[2mm] \node(a){1}; &[1cm,between origins] \node(b){6}; \\
+    \node {3}; &      \node   {5}; &                      \node   {7}; \\
+    \node {4}; &      \node   {9}; &                      \node   {2}; \\
+  };
+  \draw [<->,red,thick] (a.center) -- (b.center) node [above,midway] {11mm};
+\end{tikzpicture}
+\end{codeexample}
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [draw,nodes=draw,column sep={1cm,between origins}]
+  {
+    \node (a) {8}; & \node (b) {1}; &[between borders] \node (c) {6}; \\
+    \node     {3}; & \node     {5}; &                  \node     {7}; \\
+    \node     {4}; & \node     {9}; &                  \node     {2}; \\
+  };
+  \draw [<->,red,thick] (a.center) -- (b.center) node [above,midway] {10mm};
+  \draw [<->,red,thick] (b.east) -- (c.west) node [above,midway] {10mm};
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{单元格样式与选项}
+
+以下样式和选项可用于改变所有
+单元格图片的外观：
+
+\begin{stylekey}{/tikz/every cell=\marg{行}\marg{列} (initially \normalfont empty)}
+    此样式在每个单元格图片的开头被安装，两个
+参数分别是单元格当前的 \meta{行} 和 \meta{列}。注意，
+把此样式设为 |draw| 并\emph{不会}绘制所有节点，
+因为 |draw| 选项必须单独传给每个节点。
+
+    在此样式内部（以及所有单元格内部），当前
+\meta{行} 和 \meta{列} 号还可以通过计数器
+|\pgfmatrixcurrentrow| 和 |\pgfmatrixcurrentcolumn| 访问。
+\end{stylekey}
+
+\begin{key}{/tikz/cells=\meta{选项}}
+    此键把 \meta{选项} 添加到样式 |every cell|。它主要
+只是代码 |every cell/.append style=|\meta{选项} 的简写。
+\end{key}
+
+\begin{key}{/tikz/nodes=\meta{选项}}
+    此键把 \meta{选项} 添加到样式 |every node|。它主要
+只是代码 |every node/.append style=|\meta{选项} 的简写。
+
+    此选项的主要用途是为矩阵\emph{内部}的节点
+安装一些选项，这些选项不应作用于矩阵
+\emph{本身}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [nodes={fill=blue!20,minimum size=5mm}]
+  {
+    \node {8}; & \node{1}; & \node {6}; \\
+    \node {3}; & \node{5}; & \node {7}; \\
+    \node {4}; & \node{9}; & \node {2}; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+下一组样式可用于改变特定行、
+列或单元格的外观。如果定义了其中多个样式，
+它们按以下顺序执行（|every cell|
+样式先于下面所有样式执行）。
+%
+\begin{stylekey}{/tikz/column \meta{编号}}
+    此样式用于第 \meta{编号} 列中的每个单元格。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/every odd column}
+    此样式用于奇数列中的每个单元格。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/every even column}
+    此样式用于偶数列中的每个单元格。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/row \meta{编号}}
+    此样式用于第 \meta{编号} 行中的每个单元格。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/every odd row}
+    此样式用于奇数行中的每个单元格。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/every even row}
+    此样式用于偶数行中的每个单元格。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/row \meta{行号} column \meta{列号}}
+    此样式用于第 \meta{行号} 行、第
+\meta{列号} 列的单元格。
+\end{stylekey}
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [row 1/.style={red},
+   column 2/.style={green!50!black},
+   row 3 column 3/.style={blue}]
+
+  \matrix
+  {
+    \node {8}; & \node{1}; & \node {6}; \\
+    \node {3}; & \node{5}; & \node {7}; \\
+    \node {4}; & \node{9}; & \node {2}; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+你可以使用 |column |\meta{编号} 选项改变
+不同列的对齐方式。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [column 1/.style={anchor=base west},
+   column 2/.style={anchor=base east},
+   column 3/.style={anchor=base}]
+  \matrix
+  {
+    \node {123}; & \node{456}; & \node {789}; \\
+    \node {12}; & \node{45}; & \node {78}; \\
+    \node {1}; & \node{4}; & \node {7}; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+在某些情况下，希望分别对每一列/每一行
+加入一些自动化处理。一个典型例子是：
+给几乎所有列施加条纹图案，仅排除个别列。
+对于这类用例，嵌套这些键可以打开
+大量可能性；下面的例子展示了一张
+“特性比较”表。它有意写得相当
+冗长且略有重复，用以说明列设置和行设置
+如何被逐步覆盖，从而创造特定效果。
+
+\begin{codeexample}[preamble={\usetikzlibrary{matrix,fit}}]
+\begin{tikzpicture}[
+  font=\sffamily,
+  head color/.style args={#1/#2}{
+    row 1 column #1/.append style={nodes={fill=#2}}},
+  % swap order of row and column styles
+  matrix/inner style order={
+    every cell,
+    row, even odd row,
+    column, even odd column,
+    cell
+  }
+]
+
+\matrix [
+   matrix of nodes, nodes in empty cells,
+   nodes={text width=2cm, align=center,
+          minimum height=1.5em, anchor=center},
+   % add striped row style
+   every even row/.style={nodes={fill=olive!50}},
+   % modify the feature column and header row
+   column 1/.style=      {nodes={fill=olive, inner ysep=0}},
+   row 1/.style=         {nodes={text depth=0.2ex, text=white}},
+   row 1 column 1/.style={nodes={fill=none, draw=none}},
+   head color/.list={2/orange,3/teal,4/cyan,5/magenta} % specify header colors
+  ] (m)
+  {
+            & Basic     & Standard   & Professional & Enterprise \\
+  Feature A & $\bullet$ & $\bullet$  & $\bullet$    & $\bullet$  \\
+  Feature B & $\bullet$ & $\bullet$  & $\bullet$    & $\bullet$  \\
+  Feature C &           &            &              & $\bullet$  \\
+  Feature D &           & $\bullet$  & $\bullet$    & $\bullet$  \\
+  Feature E &           &            & $\bullet$    & $\bullet$  \\
+  };
+% Add emphasis on selection by the use of "fit" library
+\node[fit={(m-1-4.north west) (m-6-4.south east)},
+      ultra thick, inner sep=0pt, rounded corners=1mm,
+      draw=cyan, label={[cyan,align=center]270:Popular\\Choice!}]{};
+\end{tikzpicture}
+\end{codeexample}
+
+这些样式的应用顺序是可配置的。你也可以
+安装自己的样式。以下样式（实际上内部是
+|/.code| 键）包装了上一段介绍的样式，
+传入正确参数，并确保它们只在偶数行或
+奇数行被调用。不过，不建议覆盖这些样式。
+
+\begin{stylekey}{/tikz/matrix/inner style/every cell}
+    包装 |/tikz/every cell|。
+\end{stylekey}
+\begin{stylekey}{/tikz/matrix/inner style/column}
+    包装 |/tikz/column |\meta{编号}。
+\end{stylekey}
+\begin{stylekey}{/tikz/matrix/inner style/even odd column}
+    包装 |/tikz/every even column| 和 |/tikz/every odd column|。
+\end{stylekey}
+\begin{stylekey}{/tikz/matrix/inner style/row}
+    包装 |/tikz/row |\meta{编号}。
+\end{stylekey}
+\begin{stylekey}{/tikz/matrix/inner style/even odd row}
+    包装 |/tikz/every even row| 和 |/tikz/every odd row|。
+\end{stylekey}
+\begin{stylekey}{/tikz/matrix/inner style/cell}
+    包装 |/tikz/row |\meta{编号}| column |\meta{编号}。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/matrix/inner style order}
+    这些样式应用于矩阵单元格的顺序
+由此键指定。默认顺序为
+%
+\begin{codeexample}[code only]
+\tikzset{
+  matrix/inner style order={
+    every cell,
+    column,
+    even odd column,
+    row,
+    even odd row,
+    cell,
+  },
+}
+\end{codeexample}
+    %
+    你可以用它在这里安装自己的样式，但此处只允许使用样式
+\emph{名称}。样式定义必须放在
+|matrix/inner style order| 之外；除非它安装在
+|/tikz/matrix/inner style/| 内部，否则必须使用完整限定名。
+    %
+\begin{codeexample}[code only]
+\tikzset{
+  my style/.code={%
+    \ifnum\pgfmatrixcurrentcolumn=2
+        \tikzset{font=\itshape}%
+    \fi
+  },
+  matrix/inner style order={
+      every cell,
+      even odd column,
+      even odd row,
+      column,
+      row,
+      cell,
+      /tikz/my style,
+  },
+}
+\end{codeexample}
+    %
+\end{stylekey}
+
+在许多矩阵中，所有单元格图片的代码
+几乎相同。例如，单元格通常以 |\node{|
+开头、以 |};| 结尾。以下选项允许你
+在所有单元格中执行这类代码：
+
+\begin{key}{/tikz/execute at begin cell=\meta{代码}}
+    该代码在每个非空单元格的开头执行。
+\end{key}
+%
+\begin{key}{/tikz/execute at end cell=\meta{代码}}
+    该代码在每个非空单元格的末尾执行。
+\end{key}
+%
+\begin{key}{/tikz/execute at empty cell=\meta{代码}}
+    该代码在每个空单元格内部执行。
+\end{key}
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [matrix of nodes/.style={
+     execute at begin cell=\node\bgroup,
+     execute at end cell=\egroup;%
+   }]
+  \matrix [matrix of nodes]
+  {
+    8 & 1 & 6 \\
+    3 & 5 & 7 \\
+    4 & 9 & 2 \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [matrix of nodes/.style={
+     execute at begin cell=\node\bgroup,
+     execute at end cell=\egroup;,%
+     execute at empty cell=\node{--};%
+   }]
+  \matrix [matrix of nodes]
+  {
+    8 & 1 &   \\
+    3 &   & 7 \\
+      &   & 2 \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+|matrix| 库定义了若干使用上述选项的样式。
+
+
+\subsection{矩阵的锚定}
+
+由于矩阵是节点，它们可以像通常那样使用
+|anchor| 选项锚定。不过，还有两种方式
+可以进一步影响这种放置。首先，下面这个选项
+常常很有用：
+
+\begin{key}{/tikz/matrix anchor=\meta{锚点}}
+    该选项效果与 |anchor| 相同，但只作用于
+矩阵本身，不作用于内部单元格。如果你直接把
+|anchor=north| 作为矩阵节点的选项，矩阵
+内部的所有节点也都会使用这个锚点，
+除非为每个节点显式设置不同锚点。相比之下，
+|matrix anchor| 设置矩阵的锚点，而内部节点的
+|anchor| 值保持不变。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \matrix [matrix anchor=west] at (0,0)
+  {
+    \node {123}; \\ % still center anchor
+    \node {12}; \\
+    \node {1}; \\
+  };
+  \matrix [anchor=west] at (0,-2)
+  {
+    \node {123}; \\ % inherited west anchor
+    \node {12}; \\
+    \node {1}; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+锚定矩阵的第二种方式是使用
+\emph{矩阵内部某个节点的锚点}。为此，
+|anchor| 选项作为矩阵参数给出时具有特殊效果：
+
+\begin{key}{/tikz/anchor=\meta{锚点或节点.锚点}}
+    通常，此选项的参数指矩阵节点的锚点，
+也就是包含矩阵全部内容的那个节点。不过，
+你也可以提供 \meta{节点}|.|\meta{锚点}
+形式的参数，其中 \meta{节点} 必须是矩阵内部定义的节点，
+\meta{锚点} 是该节点的一个锚点。在这种情况下，
+整个矩阵会被移动，使这个特定节点的
+特定锚点位于矩阵的 |at| 位置。
+|matrix anchor| 同理。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \matrix[matrix anchor=inner node.south,anchor=base,row sep=3mm] at (1,1)
+  {
+    \node {a}; & \node             {b}; & \node {c}; & \node {d}; \\
+    \node {a}; & \node(inner node) {b}; & \node {c}; & \node {d}; \\
+    \node {a}; & \node             {b}; & \node {c}; & \node {d}; \\
+  };
+  \draw (inner node.south) circle [radius=1pt];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{关于活动字符的注意事项}
+
+尽管 \tikzname\ 看似使用 |&| 分隔单元格，实际上
+\pgfname\ 使用另一个命令分隔单元格，即命令
+|\pgfmatrixnextcell|，而直接使用普通 |&|
+字符通常会失败。实际发生的情况是：
+\tikzname\ 把 |&| 变成活动字符，然后把该字符
+定义为等同于 |\pgfmatrixnextcell|。大多数情况下这能
+良好工作，但有时 |&| 无法被设为活动字符；
+例如，矩阵被用于某个宏的参数中，或者矩阵
+包含含有普通 |{tabular}| 环境的节点。这时
+可以使用下面的选项，免去每次键入
+|\pgfmatrixnextcell|：
+
+\begin{key}{/tikz/ampersand replacement=\meta{宏名或留空}}
+    如果提供了宏名，该宏会在矩阵内部被定义为
+等同于 |\pgfmatrixnextcell|，且 |&| 不会被设为活动字符。
+例如，可以写 |ampersand replacement=\&|，
+然后像下面的例子那样使用 |\&| 分隔列：
+    %
+\begin{codeexample}[]
+\tikz
+  \matrix [ampersand replacement=\&]
+  {
+    \draw (0,0)   circle [radius=4mm]; \& \node[rotate=10] {Hello};             \\
+    \draw (0.2,0) circle [radius=2mm]; \& \fill[red] (0,0) circle [radius=3mm]; \\
+  };
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{示例}
+
+以下示例改编自 Mark Wibrow 的代码。前两个
+示例重绘了 Timothy van Zandt 的 PStricks 文档中的图片：
+%
+{\catcode`\|=12
+\begin{codeexample}[preamble={\usetikzlibrary{matrix}}]
+\begin{tikzpicture}
+  \matrix [matrix of math nodes,row sep=1cm]
+  {
+    |(U)| U &[2mm]                       &[8mm]    \\
+            &      |(XZY)| X \times_Z Y  &      |(X)| X \\
+            &      |(Y)|   Y             &      |(Z)| Z \\
+  };
+  \begin{scope}[every node/.style={midway,auto,font=\scriptsize}]
+    \draw [double, dashed] (U)   -- node {$x$} (X);
+    \draw                  (X)   -- node {$p$} (X -| XZY.east)
+                           (X)   -- node {$f$} (Z)
+                                 -- node {$g$} (Y)
+                                 -- node {$q$} (XZY)
+                                 -- node {$y$} (U);
+   \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[
+    preamble={\usetikzlibrary{matrix}},
+    pre={\definecolor{graphicbackground}{rgb}{0.96,0.96,0.8}},
+]
+\begin{tikzpicture}[>=stealth,->,shorten >=2pt,looseness=.5,auto]
+  \matrix [matrix of math nodes,
+           column sep={2cm,between origins},
+           row sep={3cm,between origins},
+           nodes={circle, draw, minimum size=7.5mm}]
+  {
+            & |(A)| A &         \\
+    |(B)| B & |(E)| E & |(C)| C \\
+            & |(D)| D           \\
+  };
+  \begin{scope}[every node/.style={font=\small\itshape}]
+    \draw (A) to [bend left] node [midway]   {g} (B);
+    \draw (B) to [bend left] node [midway]   {f} (A);
+    \draw (D) --             node [midway]   {c} (B);
+    \draw (E) --             node [midway]   {b} (B);
+    \draw (E) --             node [near end] {a} (C);
+    \draw [-,line width=8pt,draw=graphicbackground]
+          (D) to [bend right, looseness=1] (A);
+    \draw (D) to [bend right, looseness=1]
+            node [near start] {b} node [near end] {e} (A);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{matrix}}]
+\begin{tikzpicture}
+  \matrix (network)
+    [matrix of nodes,%
+     nodes in empty cells,
+     nodes={outer sep=0pt,circle,minimum size=4pt,draw},
+     column sep={1cm,between origins},
+     row sep={1cm,between origins}]
+  {
+                  &                &                 & \\
+                  &                &                 & \\
+    |[draw=none]| & |[xshift=1mm]| & |[xshift=-1mm]|   \\
+  };
+  \foreach \a in {1,...,4}{
+    \draw (network-3-2) -- (network-2-\a);
+    \draw (network-3-3) -- (network-2-\a);
+    \draw [-stealth] ([yshift=5mm]network-1-\a.north) -- (network-1-\a);
+    \foreach \b in {1,...,4}
+      \draw (network-1-\a) -- (network-2-\b);
+  }
+  \draw [stealth-] ([yshift=-5mm]network-3-2.south) -- (network-3-2);
+  \draw [stealth-] ([yshift=-5mm]network-3-3.south) -- (network-3-3);
+\end{tikzpicture}
+\end{codeexample}
+
+下面的示例改编自 Kjell Magne Fauske 编写的代码，该代码
+基于以下论文：K.~Bossley、M.~Brown 和 C.~Harris，
+Neurofuzzy identification of an autonomous underwater vehicle，
+\emph{International Journal of Systems Science}，1999，30，901--913。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{arrows,shapes.geometric}}]
+\begin{tikzpicture}
+  [auto,
+   decision/.style={diamond, draw=blue, thick, fill=blue!20,
+                    text width=4.5em,align=flush center,
+                    inner sep=1pt},
+   block/.style   ={rectangle, draw=blue, thick, fill=blue!20,
+                    text width=5em,align=center, rounded corners,
+                    minimum height=4em},
+   line/.style    ={draw, thick, -latex',shorten >=2pt},
+   cloud/.style   ={draw=red, thick, ellipse,fill=red!20,
+                    minimum height=2em}]
+
+  \matrix [column sep=5mm,row sep=7mm]
+  {
+    % row 1
+      \node [cloud] (expert)   {expert}; &
+      \node [block] (init)     {initialize model}; &
+      \node [cloud] (system)   {system}; \\
+    % row 2
+      & \node [block] (identify) {identify candidate model}; & \\
+    % row 3
+      \node [block] (update)   {update model};  &
+      \node [block] (evaluate) {evaluate candidate models}; & \\
+    % row 4
+      & \node [decision] (decide) {is best candidate}; & \\
+    % row 5
+      & \node [block] (stop)      {stop}; & \\
+  };
+  \begin{scope}[every path/.style=line]
+    \path          (init)     -- (identify);
+    \path          (identify) -- (evaluate);
+    \path          (evaluate) -- (decide);
+    \path          (update)   |- (identify);
+    \path          (decide)   -| node [near start] {yes} (update);
+    \path          (decide)   -- node [midway] {no} (stop);
+    \path [dashed] (expert)   -- (init);
+    \path [dashed] (system)   -- (init);
+    \path [dashed] (system)   |- (evaluate);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

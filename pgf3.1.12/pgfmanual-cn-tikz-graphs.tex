@@ -1,0 +1,2788 @@
+% Copyright 2019 by Till Tantau
+% Copyright 2019 by Jannis Pohlmann
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{描述图}
+\label{section-library-graphs}
+
+\subsection{概述}
+
+\tikzname\ 提供一个强大的路径命令，用于指定图中的节点如何由边和弧连接：即 |graph| 路径命令，加载 |graphs| 库后可用。
+
+\begin{tikzlibrary}{graphs}
+    必须加载此宏包才能使用 |graph| 路径命令。
+\end{tikzlibrary}
+
+本节中，所谓\emph{图}指一组节点连同若干条边（有向时有时也称为弧），例如：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { a -> {b, c} -> d };
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph {
+  subgraph I_nm [V={a, b, c}, W={1,...,4}];
+
+  a -> { 1, 2, 3 };
+  b -> { 1, 4 };
+  c -> { 2 [>green!75!black], 3, 4 [>red]}
+};
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz
+  \graph [nodes={draw, circle}, clockwise, radius=.5cm, empty nodes, n=5] {
+    subgraph I_n [name=inner] --[complete bipartite]
+    subgraph I_n [name=outer]
+  };
+\end{codeexample}
+
+\begin{codeexample}[
+    preamble={\usetikzlibrary{graphs}},
+    pre={\definecolor{graphicbackground}{rgb}{0.96,0.96,0.8}},
+]
+\tikz
+  \graph [nodes={draw, circle}, clockwise, radius=.75cm, empty nodes, n=8] {
+    subgraph C_n [name=inner] <->[shorten <=1pt, shorten >=1pt]
+    subgraph C_n [name=outer]
+  };
+\end{codeexample}
+
+\begin{codeexample}[width=6.6cm,preamble={\usetikzlibrary{graphs}}]
+\tikz [>={To[sep]}, rotate=90, xscale=-1,
+       mark/.style={fill=black!50}, mark/.default=]
+  \graph [trie, simple,
+          nodes={circle,draw},
+          edges={nodes={
+              inner sep=1pt, anchor=mid,
+              fill=graphicbackground}}, % yellowish background
+          put node text on incoming edges]
+    {
+      root[mark] -> {
+        a -> n -> {
+          g [mark],
+          f -> a -> n -> g [mark]
+        },
+        f -> a -> n -> g [mark],
+        g[mark],
+        n -> {
+          g[mark],
+          f -> a -> n -> g[mark]
+        }
+      },
+      { [edges=red] % highlight one path
+        root -> f -> a -> n
+      }
+    };
+\end{codeexample}
+
+图的节点是普通的 \tikzname\ 节点，边是在节点之间绘制的普通线条。|graphs| 库中没有什么是用普通 |\node| 和 |edge| 命令做不到的。相反，它的目的是提供一种简洁而强大的方式来\emph{指定}存在哪些节点以及它们如何连接。|graphs| 库只提供指定节点\emph{位置}的简单方法，其主要强项在于原则上指定存在哪些节点和边。为图的节点在“画布上找到好位置”的问题留给\emph{图的绘制算法}解决，这些算法在本手册第~\ref{part-gd}部分介绍，且不属于 |graphs| 库；事实上，这些算法也可用于用 |node| 和 |edge| 命令描述的图。
+%
+\ifluatex
+举例来说，考虑上面这棵 trie 的图，它没有使用图的绘制库。通过加载 |layered| 图的绘制库、写出 |\tikz[layered layout,...|，再使用 \hologo{LuaTeX}，可以在一定程度上改进其布局，得到同一图的如下绘制：
+\medskip
+
+\tikz [layered layout, >={To[sep]}, rotate=90, xscale=-1,
+       mark/.style={fill=black!50}, mark/.default=]
+  \graph [trie, simple, sibling distance=8mm,
+          nodes={circle,draw},
+          edges={nodes={
+              inner sep=1pt, anchor=mid, fill=white}},
+          put node text on incoming edges]
+    {
+      root[mark] -> {
+        a -> n -> {
+          g [mark],
+          f -> a -> n -> g [mark]
+        },
+        f -> a -> n -> g [mark],
+        g[mark],
+        n -> {
+          g[mark],
+          f -> a -> n -> g[mark]
+        }
+      },
+      { [edges=red] % highlight one path
+        root -> f -> a -> n
+      }
+    };
+\medskip
+\fi
+
+|graphs| 库使用的语法与指定节点的普通 \tikzname\ 语法大不相同。原因在于，对于许多中等规模的图，反复使用 |\node| 指定所有节点、再使用大量 |edge| 命令（可能还要配合复杂的 |\foreach| 语句）会相当繁琐。相反，|graphs| 库的语法大致借鉴了 \textsc{dot} 格式（它很适合描述中等规模的图），并在此之上做了一些扩展。
+
+
+\subsection{概念}
+
+本节旨在快速概述 |graph| 命令背后的主要概念。确切语法在后续各节详细解释。
+
+
+\subsubsection{概念：节点链}
+
+描述图的基本方式是写下一条\emph{节点链}，如下面的例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz [every node/.style = draw]
+  \graph { foo -> bar -> blub };
+\end{codeexample}
+
+可以看到，文字 |foo -> bar -> blub| 创建了三个节点：一个文字为 |foo|、一个为 |bar|、一个为 |blub|。这些节点由箭头连接，箭头由节点文字之间的 |->| 产生。这种节点文字及它们之间箭头的序列，下文称为\emph{链}。
+
+一个图内部可以有多条链：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a -> b -> c;
+  d -> e -> f;
+  g -> f;
+};
+\end{codeexample}
+
+多条链用分号或逗号分隔（两者效果完全相同）。如例子所示，当第二次看到某个节点文字时，不会创建新节点，而是连接到已存在的节点。
+
+创建 |f| 这样的节点时，默认节点名与节点文字相同。这并不总是符合需求，可以用 |as| 键改变，也可以在斜杠之后给出另一段文字：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  x1/$x_1$ -> x2 [as=$x_2$, red] -> x34/{$x_3,x_4$};
+  x1 -> [bend left] x34;
+};
+\end{codeexample}
+
+希望使用含逗号或短横线等特殊符号的节点名时，必须用引号把节点名括起来。这使你可以把相当任意的文字用作“节点名”：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  "$x_1$" -> "$x_2$"[red] -> "$x_3,x_4$";
+  "$x_1$" ->[bend left] "$x_3,x_4$";
+};
+\end{codeexample}
+
+
+\subsubsection{概念：链组}
+
+用分号或逗号分隔、并被花括号包围的多条链，构成所谓\emph{链组}，或简称\emph{组}。组本身没有特殊效果。不过，当写下一个节点甚至一整个组，并把它连接到另一个组时，事情就变得有趣了：此时第一个节点或组的“出口点”连接到第二个节点或组的“入口点”：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a -> {
+    b -> c,
+    d -> e
+  } -> f
+};
+\end{codeexample}
+
+链组使创建树结构变得容易：
+%
+\begin{codeexample}[width=10cm,preamble={\usetikzlibrary{graphs}}]
+\tikz
+  \graph [grow down,
+          branch right=2.5cm] {
+  root -> {
+    child 1,
+    child 2 -> {
+      grand child 1,
+      grand child 2
+    },
+    child 3 -> {
+      grand child 3
+    }
+  }
+};
+\end{codeexample}
+
+可以看到，默认放置并不特别美观，可使用图的绘制库中的算法获得更好布局。例如，在上面代码中加入 |tree layout|（并在前言加入 |\usetikzlibrary{graphdrawing}| 与 |\usegdlibrary{trees}|），得到下面更悦目的渲染：
+%
+\ifluatex
+\medskip
+
+\tikz \graph [grow down, branch right=2.5cm, tree layout] {
+  root -> {
+    child 1,
+    child 2 -> {
+      grand child 1,
+      grand child 2
+    },
+    child 3 -> {
+      grand child 3
+    }
+  }
+};
+\else
+    (你需要使用 \hologo{LuaTeX} 排版此图。)
+\fi
+
+
+\subsubsection{概念：边标签与样式}
+
+使用 |->| 或 |--| 等连接符连接节点或整个链组时，通常会创建一条或多条边。直接在这些连接符之后用方括号给出选项，即可轻松设置边的样式：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a ->[red] b --[thick] {c, d};
+};
+\end{codeexample}
+
+使用 quotes 语法（见第~\ref{section-label-quotes}节），甚至可以把标签放在引号中轻松为边添加标签：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph {
+  a ->[red, "foo"] b --[thick, "bar"] {c, d};
+};
+\end{codeexample}
+
+第一条边效果符合预期，但在 |b| 与组 |{c,d}| 之间插入了两条边，选项 |thick| 和标签选项 |"bar"| 同时作用于两者。虽然这是正确且一致的行为，但我们通常希望为从 |b| 到 |c| 的边和从 |b| 到 |d| 的边分别指定不同标签。要实现这一点，就不能再把标签作为 |--| 选项的一部分给出。相反，必须把所需标签传给节点 |c| 和 |d|，但还必须设法表明这些选项实际上“属于”通往节点的那条边。做法是在选项前加大于号：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph {
+  a -> b -- {c [> "foo"], d [> "bar"']};
+};
+\end{codeexample}
+
+对称地，在选项前加 |<|，使选项和标签作用于该节点的“出发”边：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph {
+  a [< red] -> b -- {c [> blue], d [> "bar"']};
+};
+\end{codeexample}
+
+这种语法使你能轻松创建带特殊边标签的树，如下面这棵 treap 的例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz
+  \graph [edge quotes={fill=white,inner sep=1pt},
+          grow down, branch right, nodes={circle,draw}] {
+    "" -> h [>"9"] -> {
+      c [>"4"] -> {
+        a [>"2"],
+        e [>"0"]
+      },
+      j [>"7"]
+    }
+  };
+\end{codeexample}
+
+
+\subsubsection{概念：节点集}
+
+在 |graph| 命令内部写下某个节点文字时，默认会创建一个新节点，除非该节点已在同一 |graph| 命令内创建。特别地，若某节点已在当前 |graph| 命令之外声明，则会创建一个同名新节点。
+
+这并不总是期望行为。很多时候，你希望让 |graph| 命令使用之前已定义好的节点成为图的一部分。为此，只需用圆括号把节点名括起来，这会创建一个对已存在节点的引用：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz {
+  \node (a) at (0,0) {A};
+  \node (b) at (1,0) {B};
+  \node (c) at (2,0) {C};
+
+  \graph { (a) -> (b) -> (c) };
+}
+\end{codeexample}
+
+还可以更进一步：给一组节点都加上选项 |set=|\meta{节点集名}，即可把它们标记为属于某个\emph{节点集}。之后在 |graph| 命令内部，用圆括号括起节点集名，即可统一引用这些节点：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,shapes.geometric}}]
+\tikz [new set=my nodes] {
+  \node [set=my nodes, circle,    draw] at (1,1)   {A};
+  \node [set=my nodes, rectangle, draw] at (1.5,0) {B};
+  \node [set=my nodes, diamond,   draw] at (1,-1)  {C};
+  \node (d)           [star,      draw] at (3,0)   {D};
+
+  \graph { X -> (my nodes) -> (d) };
+}
+\end{codeexample}
+
+
+\subsubsection{概念：图宏}
+
+一个图通常（至少部分地）由标准部件构成。例如，图中可能包含某个规模的环、一条路径或一个团。为便于描述这类图，可以定义\emph{图宏}。定义图宏后，可用图名把该图的一份副本作为当前正在描述的图的一部分：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph { subgraph K_n [n=6, clockwise] };
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph { subgraph C_n [n=5, clockwise] -> mid };
+\end{codeexample}
+
+|graphs.standard| 库定义了若干这类图，包括 $n$ 个节点上的完全团 $K_n$、两侧规模为 $n$ 和 $m$ 的完全二部图 $K_{n,m}$、$n$ 个节点上的环 $C_n$、$n$ 个节点上的路径 $P_n$，以及 $n$ 个节点上的独立集 $I_n$。
+
+
+\subsubsection{概念：图表达式与颜色类}
+
+用 |graph| 命令构造图时，是通过把小图合并成大图递归构造的。在递归合并过程中，图的节点被（概念上）隐式\emph{着色}，你也可以显式为单个节点指定颜色，甚至在描述图的过程中改变颜色。所有颜色相同的节点构成所谓\emph{颜色类}。
+
+颜色类的威力在于：特殊的\emph{连接算子}允许在具有某些颜色的节点之间添加边。例如，在组开头写 |clique=red|，会把所有被标记为（概念上）“红”的节点连成一个团。类似地，写 |complete bipartite={red}{green}| 会在所有红节点与所有绿节点之间加边。更高级的连接器（如 |butterfly|）允许以别致方式在颜色类之间加边。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz [x=8mm, y=6mm, circle]
+  \graph [nodes={fill=blue!70}, empty nodes, n=8] {
+    subgraph I_n [name=A] --[butterfly={level=4}]
+    subgraph I_n [name=B] --[butterfly={level=2}]
+    subgraph I_n [name=C] --[butterfly]
+    subgraph I_n [name=D] --
+    subgraph I_n [name=E]
+  };
+\end{codeexample}
+
+
+\subsection{图路径命令的语法}
+
+\subsubsection{graph 命令}
+
+要构造图，应使用 |graph| 路径命令，它可用于路径上任何可以使用 |plot| 或 |--| 之类命令的位置。
+
+\begin{command}{\graph}
+    在 |{tikzpicture}| 内部，这是 |\path graph| 的缩写。
+\end{command}
+
+\begin{pathoperation}{graph}{\opt{\oarg{选项}}\meta{组描述}}
+    当在路径上遇到此命令时，当前路径的构造被暂停（类似 |edge| 或 |node| 命令）。在局部作用域中，先以键路径 |/tikz/graphs| 执行 \meta{选项}，使用以下命令：
+    %
+    \begin{command}{\tikzgraphsset\marg{选项}}
+        以路径前缀 |/tikz/graphs| 执行 \meta{选项}。
+    \end{command}
+    %
+    除以下解释的键外，本节其余部分还会列出其他可用键。
+
+    \begin{stylekey}{/tikz/graphs/every graph}
+        此样式在每条 |graph| 路径命令开头、\meta{选项} 之前执行。
+    \end{stylekey}
+
+    作用域建立好、\meta{选项} 执行完之后，解析器开始解析 \meta{组描述}。这种组描述的确切语法在第~\ref{section-library-graphs-group-spec}节详细说明。基本上，组描述是用逗号或分号分隔的链描述列表。
+
+    根据 \meta{组描述} 的内容，会发生两件事：
+    %
+    \begin{enumerate}
+        \item 可能创建若干新节点。它们按相同顺序插入图片，就像在使用 |graph| 路径命令处用多个 |node| 路径命令创建的一样。换言之，|graph| 路径命令中创建的所有节点，会绘制在路径中更早创建的节点之上、更晚创建的节点之下。与普通节点一样，新创建的节点总位于当前正在创建的路径之上（该路径常为空，例如使用 |\graph| 命令时）。
+        \item 可能在节点之间添加边。它们按相同顺序加入，就像在使用 |graph| 命令处使用 |edge| 命令一样。
+    \end{enumerate}
+
+    下面看一些可在 \meta{选项} 内使用的常用键：
+    %
+    \begin{key}{/tikz/graphs/nodes=\meta{选项}}
+        此选项使 \meta{选项} 作用于 \meta{组描述} 内每个新创建的节点。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [nodes=red] { a -> b -> c };
+\end{codeexample}
+        %
+        多次使用此键会累积。
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/edges=\meta{选项}}
+        此选项使 \meta{选项} 作用于 \meta{组描述} 内每条新创建的边。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [edges={red,thick}] { a -> b -> c };
+\end{codeexample}
+        %
+        同样，多次使用此键会累积。
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/edge=\meta{选项}}
+        这是 |edges| 的别名。
+    \end{key}
+
+    \begin{key}{/tikz/graphs/edge node=\meta{节点描述}}
+        此键指定把 \meta{节点描述} 作为隐式放置的节点加入每条新创建的边。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [edge node={node [red, near end] {X}}] { a -> b -> c };
+\end{codeexample}
+        %
+        同样，多次使用此键会累积。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [edge node={node [near end] {X}},
+              edge node={node [near start] {Y}}] { a -> b -> c };
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/graphs/edge label=\meta{文字}}
+        此键是 |edge node=node[auto]{|\meta{文字}|}| 的缩写。最终效果是把 |文字| 放在新创建边的旁边。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [edge label=x] { a -> b -> {c,d} };
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/graphs/edge label'=\meta{文字}}
+        此键是 |edge node=node[auto,swap]{|\meta{文字}|}| 的缩写。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [edge label=out, edge label'=in]
+  { subgraph C_n [clockwise, n=5] };
+\end{codeexample}
+    \end{key}
+\end{pathoperation}
+
+
+\subsubsection{组描述的语法}
+\label{section-library-graphs-group-spec}
+
+|graph| 路径命令内部的 \meta{组描述} 语法如下：
+%
+\begin{quote}
+    |{|\opt{\oarg{选项}}\meta{链描述列表}|}|
+\end{quote}
+%
+\meta{链描述} 必须包含若干链描述（其语法在下节详述），用逗号或分号分隔，二者可自由混用。允许用空行（内部映射为 |\par| 命令）在视觉上组织链，解析器会直接忽略它们。
+
+下面例子中，组描述由三条链描述组成，即 |a -> b|、单独的 |c|、以及 |d -> e -> f|：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a -> b,
+  c;
+
+  d -> e -> f
+};
+\end{codeexample}
+%
+上面与更紧凑的组描述 |{a->b,c,d->e->f}| 效果相同。
+
+逗号用于检测链描述在哪里结束。但你常希望在单个节点的选项内部也使用逗号，如下面例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a [red, draw] -> b [blue, draw],
+  c [brown, draw, circle]
+};
+\end{codeexample}
+
+注意上例按预期工作：|a| 选项列表内第一个逗号\emph{不会}被解释为链描述“|a [red|”的结束。相反，方括号内的逗号受到“保护”，不会被解释为组描述的分隔符。
+
+组描述开头可给的 \meta{选项} 局部于该组，以路径前缀 |/tikz/graphs| 执行。注意：对于图最外层的组描述，选项传给 |graph| 命令还是写在该组开头没有区别；但对于嵌套在其他组内的组，二者有区别：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a -> { [nodes=red] % the option is local to these nodes:
+    b, c
+  } ->
+  d
+};
+\end{codeexample}
+
+\medskip
+\textbf{使用 foreach。}
+组内对 |\foreach| 语句有专门支持：可以在组描述中任何通常放 \meta{链描述} 的位置使用该语句。此时会执行 |\foreach| 语句，每次迭代都把语句主体内容作为新的链描述处理并解析。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [math nodes, branch down=5mm] {
+  a -> {
+    \foreach \i in {1,2,3} {
+      a_\i -> { x_\i, y_\i }
+    },
+    b
+  }
+};
+\end{codeexample}
+
+\medskip
+\textbf{使用宏。}
+某些情况下，你希望用宏和 \TeX\ 代码计算组中存在哪些节点和边。在图描述内部不能以普通方式使用宏，因为解析器在扫描组和节点名的起止时不会展开宏。相反，只有在检测到逗号、分号、连字符、且做出所有其他解析决定之后，才会展开宏。此时，当宏展开为 |a,b| 之类，由于解析已完成，并不会创建两个节点。因此需要专门的键来“计算”组中应存在哪些节点。
+
+\begin{key}{/tikz/graph/parse=\meta{文字}}
+    此键只能在 \meta{组描述} 的 \meta{选项} 内使用。效果是把 \meta{文字} 插入当前组开头，就像你在那里输入的一样。自然地，单纯写下静态 \meta{文字} 意义不大，因为你完全可以直接把它放在组开头。此命令真正的威力来自：键机制允许你写 |parse/.expand once| 之类，把某个宏中存储的文字插入组。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\def\mychain{ a -> b -> c; }
+\tikz \graph { [parse/.expand once=\mychain] d -> e };
+\end{codeexample}
+    %
+    下面更精巧的例子用循环创建一条动态长度的链。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\def\mychain#1{
+  \def\mytext{1}
+  \foreach \i in {2,...,#1} {
+    \xdef\mytext{\mytext -> \i}
+  }
+}
+\tikzgraphsset{my chain/.style={
+    /utils/exec=\mychain{#1},
+    parse/.expand once=\mytext}
+}
+\tikz \graph { [my chain=4] };
+\end{codeexample}
+    %
+    多次使用此键会累积，即不同使用处给出的所有 \text{文字} 按给出顺序插入。
+\end{key}
+
+
+\subsubsection{链描述的语法}
+
+\meta{链描述} 语法如下：它由一串 \meta{节点描述} 组成，相邻节点描述之间用 \meta{边描述} 分隔。节点描述通常由某些文字构成，下节更详细讨论。它们通常表示一个单个节点（新建或已存在），但也可以描述一整组节点。
+
+\meta{边描述} 指定边左侧的哪些节点应连接到右侧的哪些节点，并指定连接方向。下面只讨论如何选择方向；选择连接哪些节点背后的强大机制在第~\ref{section-library-graphs-color-classes}节详述。
+
+边描述的语法总是以下五种之一：
+%
+\begin{quote}
+    |->| \opt{\oarg{选项}}\\
+    |--| \opt{\oarg{选项}}\\
+    |<-| \opt{\oarg{选项}}\\
+    |<->| \opt{\oarg{options}}\\
+    |-!-| \opt{\oarg{options}}
+\end{quote}
+
+前四种分别对应有向边、无向边、“反向”有向边和双向边。第五种边描述表示不应有边（可与 |simple| 选项一起用于移除先前添加的边，见第~\ref{section-library-graphs-simple}节）。
+
+设 \meta{左节点} 位于 \meta{边描述} 左侧，\meta{右节点} 位于右侧，并假设在它们之间写了 |->|。接下来发生：
+%
+\begin{enumerate}
+    \item 在局部作用域内以路径 |/tikz/graphs| 执行 \meta{选项}。这些选项可设置连接器算法（见下），也可用 |edge|、|edge label| 等键指定边的外观。为方便起见，每当在路径 |/tikz/graphs| 上遇到未知键，就把该键传给 |edge| 键。这意味着可以直接在 \meta{选项} 内使用 |thick| 或 |red| 之类选项，它们会按预期作用于边。
+    \item 使用所选连接器算法（见第~\ref{section-library-graphs-color-classes}节），计算应从 \meta{左节点} 中的哪一个连到 \meta{右节点} 中的哪一个。设 $(l_1,r_1)$，…，$(l_n,r_n)$ 为所得节点对列表（即 $l_1$ 与 $r_1$ 之间应有一条边，$l_2$ 与 $r_2$ 之间另有一条边，依此类推）。
+    \item 为每一对 $(l_i,r_i)$ 创建一条边。做法是调用以下键（对于边描述 |->|；其他种类的描述执行其他键）：
+        %
+        \begin{key}{/tikz/graphs/new ->=\marg{左节点}\marg{右节点}\marg{边选项}\marg{边节点}}
+            此键会在 |->| 边描述时以以下四个参数被调用：
+            %
+            \begin{enumerate}
+                \item \meta{左节点} 是“左”节点的名称，即 $l_i$ 的名称。
+                \item \meta{右节点} 是右节点的名称。
+                \item \meta{边选项} 是包围该边描述的各组中所有 |/tikz/graph/edges| 调用累积的选项。
+                \item \meta{边节点} 是 |node {A} node {B}| 这样的文字，指定一些节点，用 \tikzname\ 的隐式定位机制作为边标签放置。
+            \end{enumerate}
+            %
+            默认情况下，此键执行以下代码：
+            %
+            \begin{quote}
+                |\path [->,every new ->]|\\
+                \hbox{}\quad|(|\meta{左节点}|\tikzgraphleftanchor) edge [|%
+                \meta{边选项}|]| \meta{边节点}||\\
+                \hbox{}\quad|(|\meta{右节点}|\tikzgraphrightanchor);|
+            \end{quote}
+            %
+            欢迎修改此键背后的代码。
+            %
+            \begin{stylekey}{/tikz/every new ->}
+                此键默认在 |new ->| 时执行。
+            \end{stylekey}
+        \end{key}
+        %
+        \begin{key}{/tikz/graphs/left anchor=\meta{锚点}}
+            此锚点用于边描述左侧的节点。把锚点设为空字符串表示不使用特殊锚点（默认）。\meta{锚点} 存入宏 |\tikzgraphleftanchor|，并带前导点。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  {a,b,c} -> [complete bipartite] {e,f,g}
+};
+\end{codeexample}
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [left anchor=east, right anchor=west] {
+  {a,b,c} -- [complete bipartite] {e,f,g}
+};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/tikz/graphs/right anchor=\meta{锚点}}
+            作用与 |left anchor| 相同，只是针对 |\tikzgraphrightanchor|。
+        \end{key}
+        %
+        其他三种边描述会调用以下键：
+        %
+        \begin{key}{/tikz/graphs/new --=\marg{左节点}\marg{右节点}\marg{边选项}\marg{边节点}}
+            此键在 |--| 时以上述相同参数调用。定义中唯一区别是 |\path| 命令里 |->| 被替换为 |-|。
+            %
+            \begin{stylekey}{/tikz/every new --}
+            \end{stylekey}
+        \end{key}
+        %
+        \begin{key}{/tikz/graphs/new <->=\marg{左节点}\marg{右节点}\marg{边选项}\marg{边节点}}
+            在 |<->| 时以上述相同参数调用。|->| 被替换为 |<-|。
+            %
+            \begin{stylekey}{/tikz/every new <->}
+            \end{stylekey}
+        \end{key}
+        %
+        \begin{key}{/tikz/graphs/new <-=\marg{左节点}\marg{右节点}\marg{边选项}\marg{边节点}}
+            在 |<-| 时以上述相同参数调用.%
+            \footnote{%
+                你可能好奇为什么需要这个键：乍看之下，直接调用 |new edge directed| 并交换前两个参数似乎更合逻辑。不过，布局算法可能希望考虑到边是“反向”而非“正向”的，以改进布局；另外也可能使用不同的箭头头部。
+            }
+            %
+            \begin{stylekey}{/tikz/every new <-}
+            \end{stylekey}
+        \end{key}
+        %
+        \begin{key}{/tikz/graphs/new -\protect\exclamationmarktext-=\marg{左节点}\marg{右节点}\marg{边选项}\marg{边节点}}
+            在 |-!-| 时以上述相同参数调用。默认什么也不做。
+        \end{key}
+\end{enumerate}
+
+下面例子展示各种边描述的默认渲染：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch down=5mm] {
+  a -> b;
+  c -- d;
+  e <- f;
+  g <-> h;
+  i -!- j;
+};
+\end{codeexample}
+
+
+\subsubsection{节点描述的语法}
+\label{section-library-graphs-node-spec}
+
+节点描述是图描述的基本构件。节点描述有三种不同类型，语法各不相同：
+%
+\begin{description}
+    \item[直接节点描述]
+        \ \\
+        \opt{|"|}\meta{节点名}\opt{|"|}\opt{|/|\opt{|"|}\meta{文字}\opt{|"|}} \opt{\oarg{选项}}\\
+        （注意引号可选，仅当 \meta{节点名} 含特殊符号时才需要）
+    \item[引用节点描述]
+        \ \\
+        |(|\meta{节点名或节点集名}|)|
+    \item[组节点描述]
+        \ \\
+        \meta{组描述}
+\end{description}
+
+判断属于哪种类型的规则如下：节点描述以左圆括号开头表示引用节点描述；以左花括号开头表示组描述；其他所有情况都是直接节点描述。
+
+\medskip
+\textbf{直接节点描述。}若读完节点描述第一个符号后判定为\emph{直接}类型，\tikzname\ 会收集到下一个边描述之前的全部文字，存为 \meta{节点名}；但方括号用于表示选项，斜杠结束 \meta{节点名} 并引出一段特殊 \meta{文字}，它代替原始 \meta{节点名} 作为渲染文字。
+
+由于解析方式和节点名的限制，\meta{节点名} 内禁止大多数特殊字符，包括逗号、分号、连字符、花括号、点、圆括号、斜杠、短横线等（但允许空格、单个下划线和脱字符）。要在节点名中使用特殊字符，可选用引号把 \meta{节点名} 和/或 \meta{文字} 括起来，这样就能再次使用所有特殊符号。\meta{节点名} 被引号包围时究竟发生什么，稍后解释；用引号包围 \meta{文字} 与用花括号包围效果基本相同。
+
+确定节点名后，检查当前图内是否已使用同一节点名。若是，则称已存在的节点被\emph{引用}；否则称该节点是\emph{新的}。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a -> b; % both are fresh
+  c -> a; % only c is fresh, a is referenced
+};
+\end{codeexample}
+
+不过，判断节点是新的还是被引用的行为可用以下键修改：
+%
+\begin{key}{/tikz/graphs/use existing nodes=\opt{\meta{true 或 false}} (default true)}
+    此键设为 |true| 时，所有节点都视为被引用，没有节点是新的。若你在使用 |graph| 命令前已创建好图的所有节点、现在只想连接它们，此选项很有用。它还意味着：引用一个此前未定义的节点会报错。
+\end{key}
+
+\begin{key}{/tikz/graphs/fresh nodes=\opt{\meta{true 或 false}} (default true)}
+    此键设为 |true| 时，所有节点都视为新的。在创建例如含许多相同节点的树时，此选项很有用。
+
+    遇到此前已使用过的节点名时，按如下方式选新名：反复追加撇号（|'|），直到找到尚未使用的节点名：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch down=5mm] {
+  { [fresh nodes]
+    a -> {
+      b -> {c, c},
+      b -> {c, c},
+      b -> {c, c},
+    }
+  },
+  b' -- b''
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/number nodes=\opt{\meta{起始号}} (default 1)}
+    此键在作用域内使用时，每个遇到的节点名都被追加一个新编号，从 \meta{起始号} 开始。这通常保证所有节点名不同。原始节点名与追加编号之间会插入以下键的设置：
+    %
+    \begin{key}{/tikz/graphs/number nodes sep=\meta{文字} (initially \normalfont space)}
+    \end{key}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch down=5mm] {
+  { [number nodes]
+    a -> {
+      b -> {c, c},
+      b -> {c, c},
+      b -> {c, c},
+    }
+  },
+  b 2 -- b 5
+};
+\end{codeexample}
+    %
+\end{key}
+
+检测到新节点后，会在一个保护作用域内创建新节点。为此，向当前放置策略询问该节点的默认位置，细节见第~\ref{section-library-graphs-placement}节。然后调用命令
+%
+\begin{quote}
+    |\node (|\meta{完整节点名}|) [|\meta{节点选项}|] {|\meta{文字}|};|
+\end{quote}
+%
+各参数如下：
+%
+\begin{itemize}
+    \item \meta{完整节点名} 通常是前面确定的 \meta{节点名}。但有两个例外：
+
+        第一，若 \meta{节点名} 为空（斜杠前没有 \meta{节点名} 时发生），则创建一个新的内部节点名作为 \meta{完整节点名}。此名保证与本图及任何其他图中用过的节点名都不同。因此，以斜杠开头的直接节点表示一个匿名新节点。
+
+        第二，可用以下键为 \meta{完整节点名} 中的 \meta{节点名} 加前缀：
+
+        \begin{key}{/tikz/graphs/name=\meta{文字}}
+            此键在 \meta{完整节点名} 内所有 \meta{节点名} 前加上 \meta{文字}，后跟一个分隔符号（默认空格）。重复调用此键会累积，形成越来越长的“名路径”：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\begin{tikzpicture}
+  \graph {
+    { [name=first]  1, 2, 3} --
+    { [name=second] 1, 2, 3}
+  };
+  \draw [red] (second 1) circle [radius=3mm];
+\end{tikzpicture}
+\end{codeexample}
+            %
+            注意，上例确实创建了六个节点，尽管第一组和第二组节点有相同的 \meta{节点名}。原因是六个节点的完整名都不同。还要注意，只有 \meta{节点名} 用作节点文字，而非完整名；稍后说明如何改变这一点。
+
+            此键可重复使用，产生越来越长的节点名。
+        \end{key}
+
+        \begin{key}{/tikz/graphs/name separator=\meta{符号} (initially \string\space)}
+            改变用于分隔 \meta{文字} 与 \meta{节点名} 的符号。默认 |\space|，得到空格。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\begin{tikzpicture}
+  \graph [name separator=] { % no separator
+    { [name=first]  1, 2, 3} --
+    { [name=second] 1, 2, 3}
+  };
+  \draw [red] (second1) circle [radius=3mm];
+\end{tikzpicture}
+\end{codeexample}
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\begin{tikzpicture}
+  \graph [name separator=-] {
+    { [name=first]  1, 2, 3} --
+    { [name=second] 1, 2, 3}
+  };
+  \draw [red] (second-1) circle [radius=3mm];
+\end{tikzpicture}
+\end{codeexample}
+        \end{key}
+    \item \meta{节点选项} 为
+        %
+        \begin{enumerate}
+            \item 外层作用域对 |nodes| 的调用累积的选项。
+            \item 局部 \meta{选项}。
+        \end{enumerate}
+        %
+        这些选项以路径前缀 |/tikz/graphs| 执行，但任何未知键以 |/tikz| 前缀执行。本质上，这意味着某些冷僻键在选项内更难使用，且带 |/tikz/graphs| 前缀的键优先于带 |/tikz| 前缀的键。
+    \item 传给 |\node| 命令的 \meta{文字} 按如下计算：首先，可用以下键直接设置 \meta{文字}：
+        %
+        \begin{key}{/tikz/graphs/as=\meta{文字}}
+            \meta{文字} 用作节点文字。这使你能为节点提供与节点名任意不同的文字。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { a [as=$x$] -- b [as=$y_5$] -> c [red, as={a--b}] };
+\end{codeexample}
+            %
+            此键始终优先于下面描述的所有机制。
+        \end{key}
+        %
+        若未使用 |as| 键，按如下选择默认文字：首先，当直接节点描述含斜杠（出于历史原因也接受双下划线）时，把斜杠（或双下划线）右侧文字存入宏 |\tikzgraphnodetext|；若没有斜杠，则把 \meta{节点名} 存入 |\tikzgraphnodetext|。然后用以下键的当前值作为 \meta{文字}：
+        %
+        \begin{key}{/tikz/graphs/typeset=\meta{代码}}
+            此键存储的宏或代码用作节点的 \meta{文字}。\meta{代码} 内部可用以下宏：
+            %
+            \begin{command}{\tikzgraphnodetext}
+                此宏展开为斜杠右侧的 \meta{文字}
+                （直接节点描述中）双下划线或斜杠右侧的 \meta{文字}；若没有斜杠，则为 \meta{节点名}。
+            \end{command}
+            %
+            \begin{command}{\tikzgraphnodename}
+                此宏展开为当前节点的名称（不含路径）。
+            \end{command}
+            %
+            \begin{command}{\tikzgraphnodepath}
+                此宏展开为节点的当前路径。这些路径来自前述 |name| 键的使用。
+            \end{command}
+            %
+            \begin{command}{\tikzgraphnodefullname}
+                此宏包含上述两者的拼接。
+            \end{command}
+        \end{key}
+        %
+        默认时，排版器只设为 |\tikzgraphnodetext|，即节点默认文字就是其名称。但改变这一点可能有用：例如，你可能希望所有图节点的文字都被括号包围：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [typeset=(\tikzgraphnodetext)]
+  { a -> b -> c };
+\end{codeexample}
+        %
+        更高级的宏可以拆开节点文字并以不同方式渲染：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\def\mytypesetter{\expandafter\myparser\tikzgraphnodetext\relax}
+\def\myparser#1 #2 #3\relax{%
+  $#1_{#2,\dots,#3}$
+}
+\tikz \graph [typeset=\mytypesetter, grow down]
+  { a 1 n -> b 2 m -> c 4 nm };
+\end{codeexample}
+        %
+        以下样式安装有用的预定义排版宏：
+        %
+        \begin{key}{/tikz/graphs/empty nodes}
+            只把 |typeset| 设为空，使所有节点文字为空（当然，除非使用 |as| 选项）：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [empty nodes, nodes={circle, draw}] { a -> {b, c} };
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/tikz/graphs/math nodes}
+            把 |typeset| 设为 |$\tikzgraphnodetext$|，使所有节点名以数学模式排版：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [math nodes, nodes={circle, draw}] { a_1 -> {b^2, c_3^n} };
+\end{codeexample}
+        \end{key}
+\end{itemize}
+
+若节点是被引用而非新的，那么它就是将由前一个或后一个边描述连接到其他节点的那个节点。即使对被引用节点也会执行 \meta{选项}，但它们不能改变节点外观（因为节点已存在）。相反，\meta{选项} 只能改变节点的逻辑着色，细节见第~\ref{section-library-graphs-color-classes}节。
+
+\medskip
+\textbf{带引号的节点名。}当节点的 \meta{节点名} 和/或 \meta{文字} 被引号包围时，可以使用各种平时禁止的特殊符号作为文字的一部分：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\begin{tikzpicture}
+  \graph [grow right=2cm] {
+    "Hi, World!"       -> "It's \emph{important}!"[red,rotate=-45];
+    "name"/actual text -> "It's \emph{important}!";
+  };
+  \draw (name) circle [radius=3pt];
+\end{tikzpicture}
+\end{codeexample}
+
+具体地，在节点名或其文字开头遇到引号时发生以下事情：
+%
+\begin{itemize}
+    \item 收集引号之后到下一个单引号为止的全部内容到一个宏 \meta{收集内容}。这里允许各种特殊字符，包括逗号、方括号、短横线，甚至反斜杠。基本上唯一限制是花括号必须平衡。
+    \item 双引号（|""|）不算作“下一个单引号”，而是被替换为单个引号。例如 |"He said, ""Hello world."""| 在 \meta{收集内容} 中存为 |He said, "Hello world."|。但此规则只作用于最外层花括号。因此，在
+%
+\begin{codeexample}[code only]
+"He {said, ""Hello world.""}"
+\end{codeexample}
+        %
+        中，\meta{收集内容} 为 |He {said, ""Hello world.""}|。
+    \item “下一个单引号”指当前花括号层级上的下一个引号，因此在 |"hello {"} world"| 中，下一个引号是 |world| 之后那个。
+\end{itemize}
+
+收集好 \meta{收集内容} 文字后，按如下使用：用作 \meta{文字}（实际显示内容）时，直接“原样”使用。但用作 \meta{节点名} 时发生以下事情：\meta{收集内容} 中每个“特殊字符”被替换为其 Unicode 名称，并用 |@| 包围。例如，若 \meta{收集内容} 为 |Hello, world!|，则 \meta{节点名} 是稍长的文字 |Hello@COMMA@ world@EXCLAMATION MARK@|。诚然，从图外引用这种节点很麻烦，但只要再次使用完全相同的 \meta{收集内容} 文字，就会得到相同的 \meta{节点名}。以下字符视为“特殊”：
+%
+\begin{quote}
+    \texttt{\char`\|}|$&^~_[](){}/.-,+*'`!":;<=>?@#%\{}|%$
+\end{quote}
+%
+它们恰好是十进制码在 33 到 126 之间、既非数字也非字母的 Unicode 字符。
+
+\medskip
+\textbf{引用节点描述。}引用节点描述是以左圆括号开头的节点描述。此时括号必须包围一个 \meta{名称}，如 |(foo)|，其中 |foo| 是 \meta{名称}。接下来发生：
+%
+\begin{enumerate}
+    \item 测试 \meta{名称} 是否是当前活动\emph{节点集}的名称。这种情况稍后讨论。
+    \item 否则，把 \meta{名称} 解释并作为被引用节点处理，无论该节点在当前图中是否已是新的。换言之，节点必须已在图内定义（此时括号多少有些多余），或已在当前图片之外定义。
+
+        被引用节点的处理方式与作为被引用节点的直接节点相同。
+
+        若节点尚不存在，则打印错误信息。
+\end{enumerate}
+
+现在看节点集。在 |{tikzpicture}| 内部，可用以下键局部定义\emph{节点集}：
+%
+\begin{key}{/tikz/new set=\meta{集名}}
+    在当前作用域内建立名为 \meta{集名} 的节点集。作用域内可用 |set| 键把节点加入该节点集。若当前作用域已存在同名节点集，则重置并在本作用域内清空。
+
+    注意此命令路径为 |/tikz|，通常在 |graph| 命令\emph{之外}使用。
+\end{key}
+%
+\begin{key}{/tikz/set=\meta{集名}}
+    此键可作为 |node| 命令的选项。\meta{集名} 必须是先前通过 |new set| 键在某个外层作用域创建的节点集名。效果是把当前节点加入该节点集。
+\end{key}
+
+在定义了某个 \meta{集名} 节点集的作用域内使用 |graph| 命令时，可在该 |graph| 命令内用 |(|\meta{集名}|)| 引用节点集\emph{所有}节点。效果等同于：不引用集名，而是创建一个组描述，其中包含对节点集所有成员节点的引用列表。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\begin{tikzpicture}[new set=red, new set=green, shorten >=2pt]
+  \foreach \i in {1,2,3} {
+    \node [draw, red!80,         set=red]   (r\i) at (\i,1) {$r_\i$};
+    \node [draw, green!50!black, set=green] (g\i) at (\i,2) {$g_\i$};
+  }
+  \graph {
+    root [xshift=2cm] ->
+    (red)             -> [complete bipartite, right anchor=south]
+    (green)
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+引用节点集有个有趣的注意事项：假设在图开头只写 |(foo);|，其中 |foo| 是集名。除非指定特殊选项，否则会发生：创建一个组，成员为节点集 |foo| 的所有节点。这些节点成为被引用节点，但除此之外什么也不发生，因为默认不会自动连接组成员。不过，这些被引用节点已在图内被引用，因此随后可以像在图内定义一样访问它们。下面例子展示如何在 |graph| 命令外创建节点、再在内部连接，如同在内部声明一样：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\begin{tikzpicture}[new set=import nodes]
+  \begin{scope}[nodes={set=import nodes}] % make all nodes part of this set
+    \node [red] (a) at (0,1) {$a$};
+    \node [red] (b) at (1,1) {$b$};
+    \node [red] (d) at (2,1) {$d$};
+  \end{scope}
+
+  \graph {
+    (import nodes);         % "import" the nodes
+
+    a -> b -> c -> d -> e;  % only c and e are new
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+\medskip
+\textbf{组节点描述。}在应放节点描述的位置，也可以改为提供组描述。由于节点描述是链描述的一部分，链描述又是组描述的一部分，这是递归定义。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { a -> {b,c,d} -> {e -> {f,g}, h} };
+\end{codeexample}
+
+如上例所示，当两组节点通过边描述连接时，并不立刻清楚会添加哪些连接边。这在第~\ref{section-library-graphs-color-classes}节详述。
+
+
+\subsubsection{描述 trie}
+
+在计算机科学中，\emph{trie} 是一种特殊的树：对每个节点和字母表的每个符号，该节点至多有一个以此符号标记的子节点。
+
+|trie| 键可用于绘制 trie，但也可用于其他情形。其本质是：把当前链上当前节点\emph{之前}所有节点的节点名，前置加到该节点名称上。这常使描述若干节点标签相同的图更容易、更自然。
+
+\begin{key}{/tikz/graphs/trie=\opt{\meta{true 或 false}} (default true, initially false)}
+    此键设为 |true| 时，链上创建一个节点后，用该节点的 \meta{节点名} 执行 |name| 键。于是此链上之后所有节点都以通向该节点的节点“路径”为名。特别地，这意味着
+    %
+    \begin{enumerate}
+        \item 同一条链不同部分中同名的两个节点是不同的，
+        \item 而若另一条链以相同节点开头，则不会创建新节点。
+    \end{enumerate}
+    %
+    总的来说，这正是对 trie 所期望的行为：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [trie] {
+  a -> {
+    a,
+    c -> {a, b},
+    b
+  }
+};
+\end{codeexample}
+    %
+    甚至可以结合 |simple| 选项在一条路径上“重复遍历”。但此时默认放置策略不起作用，需要图的绘制库的 |layered layout| 之类选项，且需要 \hologo{LuaTeX}。
+    %
+\ifluatex
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}\usegdlibrary{layered}}]
+\tikz \graph [trie, simple, layered layout] {
+  a -> b -> a,
+  a -> b -> c,
+  a -> {d,a}
+};
+\end{codeexample}
+    %
+    下面例子设置 |typeset| 键，使它显示节点完整名：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}\usegdlibrary{layered}}]
+\tikz \graph [trie, simple, layered layout,
+              typeset=\tikzgraphnodefullname] {
+  a -> b -> a,
+  a -> b -> c,
+  a -> {d,a}
+};
+\end{codeexample}
+\fi
+    %
+    也可局部使用 |trie| 键，随后用完整名引用节点：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  { [trie, simple]
+    a -> {
+      b,
+      c -> a
+    }
+  },
+  a b ->[red] a c a
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{快速图}
+\label{section-library-graphs-quick}
+
+图语法功能强大，但这一威力有代价：由 \TeX\ 完成的图语法解析可能耗时。通常解析足够快、你察觉不到，但当图含数百节点（如其他程序算法生成节点时常见）时可能令人困扰。幸运的是，当图描述由另一程序生成时，我们通常不需要图语法的全部威力，只需一个能描述节点和边的小子集即可。因此提供了图语法的专门“快速”版本。
+
+但要注意，使用此语法通常最多把解析图所需时间减半。因此它主要与大型、算法生成的图结合才有意义。
+
+\begin{key}{/tikz/graphs/quick}
+    给图提供此键时，图描述语法受到限制。不再允许使用图语法的某些特性；但所有仍允许的特性，在不给 |quick| 选项时也同样允许。因此省略 |quick| 选项绝无坏处。
+
+    由于语法限制很严，更容易说明图语法哪些方面\emph{仍}有效：
+    %
+    \begin{enumerate}
+        \item 快速图由一串节点、边序列或组组成，用逗号或分号分隔。
+        \item 每个节点形式为
+            %
+            \begin{quote}
+                |"|\meta{节点名}|"|\opt{|/"|\meta{节点文字}|"[|\meta{选项}|]|}
+            \end{quote}
+
+            引号必需。|/"|\meta{节点文字}|"| 部分可省略，此时用节点名作为节点文字。\meta{选项} 也可省略。\meta{节点名} 不得含任何“古怪”字符（与普通 graph 命令不同）。
+        \item 每条链形式为
+            %
+            \begin{quote}
+                \meta{节点描述} \meta{连接符} \meta{节点描述}
+                \meta{连接符} \dots \meta{连接符} \meta{节点描述}|;|
+            \end{quote}
+
+            这里 \meta{节点描述} 即前述节点描述，\meta{连接符} 是 |->|、|<-|、|--|、|<->| 四种之一（不允许连接符 |-!-|，因为 |simple| 选项也不允许）。每个连接符后可跟方括号选项。分号可换成逗号。
+        \item 每个组形式为
+            %
+            \begin{quote}
+                |{ [|\meta{选项}|]| \meta{链与组} |};|
+            \end{quote}
+            %
+            \meta{选项} 必需。分号同样可换成逗号。
+        \item |number nodes| 选项按预期工作。
+    \end{enumerate}
+
+    下面是使用此语法的典型方式：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph [quick] { "a" --["foo"] "b"[x=1] };
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [quick] {
+  "a"/"$a$" -- "b"[x=1] --[red] "c"[x=2];
+  { [nodes=blue] "a" -- "d"[y=1]; };
+};
+\end{codeexample}
+
+    现在看使用 |quick| 选项时\emph{不}起作用的最重要方面：
+
+    \begin{itemize}
+        \item 连接节点与组，如 |a->{b,c}|。
+        \item 不带引号的节点名，如 |a--b|。
+        \item 后续各小节描述的一切，包括子图（图宏）、图集、图颜色类、匿名节点、|fresh nodes| 选项、子布局、简单图、边标注。
+        \item 放置策略——要么必须用 |at=| 或 |x=|、|y=| 显式定义所有节点位置，要么使用 |layered layout| 之类图的绘制算法。
+    \end{itemize}
+\end{key}
+
+
+\subsection{简单图与多重图}
+\label{section-library-graphs-simple}
+
+|graphs| 库允许构造简单图和多重图。简单图中任意两个顶点之间至多一条边，多重图中可以有多条边（因此得名）。|multi| 和 |simple| 两个键用于切换（甚至可在图的某个作用域内部局部切换）正在构造哪类图。默认 |graph| 命令生成多重图，因为构造更快。
+
+\begin{key}{/tikz/graphs/multi}
+    为整个图设置此边（默认）或只为一个组设置（若整图总体是简单图、但某部分是多重图，这很有用）时，若多次指定两节点间的一条边，就会创建多条这样的边：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [multi] { % "multi" is not really necessary here
+  a ->[bend left,  red]  b;
+  a ->[bend right, blue] b;
+};
+\end{codeexample}
+    %
+    若在指定了 |simple| 选项的更大作用域内，为一个局部作用域使用 |multi|，则局部 |multi| 作用域内立即创建边；在决定外层简单图应包含哪些边时，这些边被完全忽略。从外层作用域角度看，就像局部 |multi| 图根本不含边。
+
+    这特别意味着：可以给单条边使用 |multi| 选项，在简单图中“强制”该边存在。
+\end{key}
+
+\begin{key}{/tikz/graphs/simple}
+    与多重图相反，简单图中每对顶点至多创建一条边：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [simple]{
+  a ->[bend left,  red]  b;
+  a ->[bend right, blue] b;
+};
+\end{codeexample}
+    %
+    可以看到第二条边“胜过”第一条。一般规则如下：简单图中，每当多次指定两顶点间的边，只有最后一次描述及其选项真正被执行。
+
+    |simple| 选项真正的威力在于：可以先创建复杂图，之后轻松重定向并修改边：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [simple, grow right=2cm] {
+  {a,b,c,d} ->[complete bipartite] {e,f,g,h};
+
+  { [edges={red,thick}] a -> e -> d -> g -> a };
+};
+\end{codeexample}
+
+    简单图中一种特别有趣的边描述是 |-!-|。回忆一下，它用于表示某些节点之间“不加边”。在多重图中此键通常无效（除非重定义了 |new -!-| 键），相当多余；但在简单图中它算作一种边类型，因此可用它移除先前添加的边：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [simple] {
+  subgraph K_n [n=8, clockwise];
+  % Get rid of the following edges:
+  1 -!- 2;
+  3 -!- 4;
+  6 -!- 8;
+  % And make one edge red:
+  1 --[red] 3;
+};
+\end{codeexample}
+
+    用其他方式创建上面这样的图相当笨拙。
+
+    简单图中，每对无序顶点 $\{u,v\}$ 至多创建一条边。特别地，先写 |a -> b| 后又写 |a <- b|，只创建边 |a <- b|；类似地，先写 |a -> b| 后写 |b -> a|，只创建边 |b -> a|。
+
+    |simple| 命令的威力有一定代价：构造图时创建一个（稀疏）数组，为每条边记录最后一次指定的边。然后在含 |simple| 命令的作用域末尾，为每对顶点创建边。这通过两个嵌套循环遍历所有可能顶点对实现——在例如 1000 顶点的图中可能耗时较长。内部上，|simple| 命令实现为一个运算符，调用时添加边，但正常情况下这不重要。
+\end{key}
+
+
+\subsection{图的边：标签与样式}
+
+当 |graphs| 库在图中两节点间创建边时，外观（在 \tikzname 中称为“样式”）可以用不同方式指定。有时你只想说“这两组节点之间的边应为红色”，有时却想说“这条进入某节点的特定边应为红色”。下面讨论指定这类样式要求的不同方式。注意：从 \tikzname 角度看，给边加标签与给边样式几乎相同，因为二者都用选项指定。
+
+
+\subsubsection{两组之间所有边的选项}
+
+在图描述某处写 |... ->[options] ...|，通常会在 |->| 前链组的节点与紧随其后链组的节点之间创建一条或多条边。|options| 作用于全部这些边。特别地，若使用 |quotes| 库，并在 |options| 内把文字放在引号中，该文字会作为标签加到每条边上：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz
+  \graph [edge quotes=near start] {
+    { a, b } -> [red, "x", complete bipartite] { c, d };
+  };
+\end{codeexample}
+
+如 |quotes| 库更详细记录的那样，可以在闭引号后加选项，轻松修改用 quotes 语法创建的边标签外观：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph {
+  a ->["x"] b ->["y"'] c ->["z" red] d;
+};
+\end{codeexample}
+
+以下选项便于设置这样创建的节点样式：
+%
+\begin{key}{/tikz/graphs/edge quotes=\opt{\meta{选项}}}
+    把样式 |every edge quotes| 设为 \meta{选项} 的简写。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+  \tikz \graph [edge quotes={blue,auto}] {
+  a ->["x"] b ->["y"'] c ->["b" red] d;
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/edge quotes center}
+    |edge quotes| 设为 |anchor=center| 的简写。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph [edge quotes center] {
+  a ->["x"] b ->["y"] c ->["z" red] d;
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/edge quotes mid}
+    |edge quotes| 设为 |anchor=mid| 的简写。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph [edge quotes mid] {
+  a ->["x"] b ->["y"] c ->["z" red] d;
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{修改特定边的选项}
+
+考虑下面这棵树状图：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { a -> {b,c} };
+\end{codeexample}
+
+假设希望指定 |a| 到 |b| 的边为红色、|a| 到 |c| 的边为蓝色。困难在于：\emph{两条}边都由同一个 |->| 算子创建，而我们只能给算子加 |red| 或 |blue| 之一。
+
+有几种解决方法。第一，简单地拆分描述，分别指定两条边：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a -> [red]  b;
+  a -> [blue] c;
+};
+\end{codeexample}
+%
+虽然这很有效，但我们就无法再使用 |graphs| 库漂亮的链组语法。对于相当简单的图 |a->{b,c}| 这不是大问题，但如果描述一棵例如 30 节点的树，能够以“\TeX\ 代码中自然的形式”描述树，而不必显式列出所有边，就非常值得。而且如上例所示，节点放置也会改变，这并不总是想要的。
+
+可用 |simple| 选项绕开此问题：此选项允许先描述图，稍后用其他边替换边，从而提供新选项：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [simple] {
+  a -> {b,c};
+  a -> [red]  b;
+  a -> [blue] c;
+};
+\end{codeexample}
+
+第一行是树的原始描述，接下来两行用带特殊选项的边替换树的某些边（本例中是全部）。虽然此法更慢、上例中代码甚至更长，但在你希望（例如）在大树中高亮一条路径时非常有用：先正常描述树，再用其他边选项“重新描述”该路径。下面例子借此高亮大树的一整棵子树：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [simple] {
+  % The larger tree, no special options in force
+  a -> {
+    b -> {c,d},
+    e -> {f,g},
+    h
+  },
+  { [edges=red] % Now highlight a part of the tree
+    a -> e -> {f,g}
+  }
+};
+\end{codeexample}
+
+
+\subsubsection{入边与出边的选项}
+
+用语法 |... ->[options] ...| 指定选项时，指定的是“两组节点之间连接”的选项。但很多情况下，更自然的是“为通往或来自某节点的边”指定选项，并希望“在节点处”指定这些选项。回到图 |a->{b,c}| 的例子：我们想要 |a| 与 |b| 之间红边、|a| 与 |c| 之间蓝边，这也可表述为：“让通往 |b| 的边为红，让通往 |c| 的边为蓝”。
+
+为此，|graphs| 库提供若干专门键，下面记录。不过多数情况下你不会直接用这些键，而是用第~\ref{section-syntax-outgoing-incoming}节解释的专门语法。
+
+\begin{key}{/tikz/graphs/target edge style=\meta{选项}}
+    此键（只）可用于图描述内的\emph{节点}。使用时，\meta{选项} 会加到由 |->| 之类连接器创建、且该节点为\emph{目标}的每条边上。看下例：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  { a, b } ->
+  { c [target edge style=red], d } ->
+  { e, f }
+};
+\end{codeexample}
+    %
+    例中只有创建 |a| 到 |c| 的边时，|c| 是边的“目标”，因此只有这条边变红。
+
+    若边已直接设置选项，\meta{选项} 在这些直接选项之后执行，从而“覆盖”它们：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  { a, b } -> [blue, thick]
+  { c [target edge style=red], d } ->
+  { e, f }
+};
+\end{codeexample}
+
+    这样设置的 \meta{选项} 会一直附着于节点，因此后来创建的通往该节点的边也会带这些选项：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  { a, b } ->
+  { c [target edge style=red], d } ->
+  { e, f },
+  b -> c
+};
+\end{codeexample}
+
+    多次使用此键会累积。不过你有时也希望为某个键“清除”这些选项，因为稍后不再希望在添加更多边时加入 \meta{选项}。可用以下键实现：
+    %
+    \begin{key}{/tikz/graphs/target edge clear}
+        清除以该节点为目标的边的所有 \meta{选项}，也清除该节点的边标签（见下）。
+    \end{key}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  { a, b } ->
+  { c [target edge style=red], d },
+  b -> c[target edge clear]
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/target edge node=\meta{节点描述}}
+    此键像 |target edge style| 一样工作，只是 \meta{节点描述} 不作为选项加到任何以当前节点为目标的新边上，而是作为节点描述加入。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  { a, b } ->
+  { c [target edge node=node{X}], d } ->
+  { e, f }
+};
+\end{codeexample}
+    %
+    与 |target edge style| 一样，多次使用累积；|target edge clear| 也会清除先前为节点设置的所有目标边节点。
+\end{key}
+
+\begin{key}{/tikz/graphs/source edge style=\meta{选项}}
+    作用与 |target edge style| 完全相同，只是现在 \meta{选项} 只在节点为新创建边的起点时加入：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  { a, b } ->
+  { c [source edge style=red], d } ->
+  { e, f }
+};
+\end{codeexample}
+    %
+    若一条边的起点和目标都指定了 \meta{选项}，选项按以下顺序应用：
+    %
+    \begin{enumerate}
+        \item 首先是边自身的选项。
+        \item 然后是起点节点用此键贡献的选项。
+        \item 然后是目标节点用 |target node style| 贡献的选项。
+    \end{enumerate}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  a [source edge style=red] ->[green]
+  b [target edge style=blue]  % blue wins
+};
+\end{codeexample}
+    %
+\end{key}
+\begin{key}{/tikz/graphs/source edge node=\meta{节点描述}}
+    作用与 |source edge style| 和 |target edge node| 相同。
+\end{key}
+
+\begin{key}{/tikz/graphs/source edge clear=\meta{节点描述}}
+    作用与 |target edge clear| 相同。
+\end{key}
+
+
+\subsubsection{入边与出边选项的专门语法}
+\label{section-syntax-outgoing-incoming}
+
+|target node style| 及其同类键功能强大，但写起来稍繁琐。为此，|graphs| 库引入一种专门语法，基于我所称的键“首字符语法”。在图内节点的选项中，适用以下专门规则：
+%
+\begin{enumerate}
+    \item 每当选项以 |>| 开头，选项其余部分传给 |target edge style|。例如写 |a[>red]|，效果等同于写出
+        %
+\begin{codeexample}[code only]
+a[target edge style={red}]
+\end{codeexample}
+        %
+    \item 每当选项以 |<| 开头，选项其余部分传给 |source edge style|。
+    \item 上述两种情况中，若 |>| 或 |<| 号之后的选项以引号开头，则创建的边标签分别传给 |source edge node| 或 |target edge node|。
+
+        这正是你希望发生的。
+\end{enumerate}
+%
+此外，以下样式提供“清除”目标与起点选项的简写：
+%
+\begin{key}{/tikz/graphs/clear >}
+    |target edge clear| 更易记的简写。
+\end{key}
+%
+\begin{key}{/tikz/graphs/clear <}
+    |source edge clear| 更易记的简写。
+\end{key}
+
+这些机制使创建以某种特殊方式为边加标签的树尤其容易：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz
+  \graph [edge quotes={fill=white,inner sep=1pt},
+          grow down, branch right] {
+    / -> h [>"9"] -> {
+      c [>"4" text=red,] -> {
+        a [>"2", >thick],
+        e [>"0"]
+      },
+      j [>"7"]
+    }
+  };
+\end{codeexample}
+
+
+\subsubsection{把节点文字放在入边上}
+
+通常，节点文字（只）显示在节点内部。某些情况下，例如绘制特定种类的树，节点本身不应获得任何文字，而应给通往该节点的边加标签，如下面例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,quotes}}]
+\tikz \graph [empty nodes]
+{
+  root -> {
+    a [>"a"],
+    b [>"b"] -> {
+      c [>"c"],
+      d [>"d"]
+    }
+  }
+};
+\end{codeexample}
+%
+如例子所示，先给节点加标签、再用入边语法重复指定同一文字，有点繁琐。
+
+对这些情形，更好的做法是：节点文字不随节点使用，而是直接传给入边或出边。以下样式正是如此：
+
+\begin{key}{/tikz/graphs/put node text on incoming edges=\opt{\meta{选项}}}
+    此键用于节点或组时，发生以下事情：
+    %
+    \begin{enumerate}
+        \item 执行命令 |target edge node={node[|\meta{选项}|]{\tikzgraphnodetext}}|。这意味着节点所有入边都获得一个标签，文字就是通常显示在节点中的文字。可以正常使用 |math nodes| 之类键。
+        \item 执行命令 |as={}|。这意味着节点本身什么也不显示。
+    \end{enumerate}
+    %
+    下面例子展示此命令如何使用。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [put node text on incoming edges,
+              math nodes, nodes={circle,draw}]
+  { a -> b -> {c, d} };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/put node text on outgoing edges=\opt{\meta{选项}}}
+    作用与上一键相同，只是把 |target| 换成 |source|。
+\end{key}
+
+
+\subsection{图算子、颜色类与图表达式}
+\label{section-library-graphs-color-classes}
+
+\tikzname 的 |graph| 命令采用一种强大机制，在节点与节点集之间添加边。对图论学者而言，此机制可能称为\emph{图表达式}：从较小图出发，对其施加\emph{算子}形成更大的图，并以不同方式连接、重着色图节点的有色子集。
+
+
+\subsubsection{颜色类}
+\label{section-library-graph-coloring}
+
+\tikzname\ 在构造图时跟踪图的一种\emph{（多）着色}。这并不意味着页面上节点的实际颜色会不同；相反，下面按图论学者的方式谈论“逻辑”颜色。这些“逻辑”颜色只在构造图期间重要，构造结束即被“丢弃”。节点的实际（“物理”）颜色独立于这些逻辑颜色设置。
+
+构造图时，每个节点可属于一个或多个重叠的\emph{颜色类}。因此，与有时所称的\emph{合法着色}不同，\tikzname 跟踪的逻辑着色可以给同一节点赋予多种颜色，且由边连接的两个节点完全可以同色。
+
+颜色类必须先声明再使用。用以下键完成：
+%
+\begin{key}{/tikz/graphs/color class=\meta{颜色类名}}
+    建立一个名为 \meta{颜色类名} 的新颜色类。现在可以用 \meta{颜色类名} 为节点和整组节点着色。这通过以下键完成，它们在当前作用域内可用：
+    %
+    \begin{key}{/tikz/graphs/\meta{颜色类名}}
+        此键内部用 |operator| 命令建立一个算子，使当前组所有节点获得“逻辑颜色”\meta{颜色类名}。节点在所有外层作用域保留此颜色，除非显式改变（见下）或取消（同样见下）。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [color class=red] {
+  [cycle=red]  % causes all "logically" red nodes to be connected in
+               % a cycle
+  a,
+  b [red],
+  { [red] c ->[bend right] d },
+  e
+};
+\end{codeexample}
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [color class=red, color class=green,
+              math nodes, clockwise, n=5] {
+  [complete bipartite={red}{green}]
+  { [red]   r_1, r_2 },
+  { [green] g_1, g_2, g_3 }
+};
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/not \meta{颜色类名}}
+        为当前作用域建立一个算子，使其中所有节点失去颜色 \meta{颜色类名}。也可用 |!|\meta{颜色类名} 作为此键的别名。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [color class=red, color class=green,
+              math nodes, clockwise, n=5] {
+  [complete bipartite={red}{green}]
+  { [red]   r_1, r_2 },
+  { [green] g_1, g_2, g_3 },
+  g_2 [not green]
+};
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/recolor \meta{颜色类名} by=\meta{新颜色}}
+        使所有具有颜色 \meta{颜色类名} 的键改获 \meta{新颜色}。它们失去颜色 \meta{颜色类名}，但其他颜色不受影响。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [color class=red, color class=green,
+              math nodes, clockwise, n=5] {
+  [complete bipartite={red}{green}]
+  { [red]   r_1, r_2 },
+  { [green] g_1, g_2, g_3 },
+  g_2 [recolor green by=red]
+};
+\end{codeexample}
+    \end{key}
+\end{key}
+
+默认可用以下颜色类：
+%
+\begin{itemize}
+    \item 颜色类 |all|。每个节点默认属于此类。这便于访问（子）图的所有节点，因为可直接访问此颜色类的所有节点。
+    \item 颜色类 |source| 和 |target|。这些类用于标识“进入”一组节点的节点，以及路径应“离开”该组的节点。这些颜色如何指定见第~\ref{section-library-graphs-join}节。对节点写 |not source| 或 |not target|，可影响其连接方式：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { a -> { b, c, d } -> e };
+\end{codeexample}
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { a -> { b[not source], c, d[not target] } -> e };
+\end{codeexample}
+        %
+    \item 颜色类 |source'| 和 |target'|。这些是临时颜色，也在第~\ref{section-library-graphs-join}节说明。
+\end{itemize}
+
+
+\subsubsection{节点组上的图算子}
+
+回忆一下，|graph| 命令从嵌套的 \meta{组描述} 递归构造图。每个这样的 \meta{组描述} 描述最终图节点的一个子集。\emph{图算子}是一个算法，以一组节点为输入，并（通常）以某种合理方式在这些节点之间添加边。例如，|clique| 算子 simply 在组内所有节点之间加边。
+
+\begin{key}{/tikz/graphs/operator=\meta{代码}}
+    此键在三处有效：
+    %
+    \begin{enumerate}
+        \item 可用于 \meta{直接节点描述} 的 \meta{选项}。
+        \item 可用于 \meta{组描述} 的 \meta{选项}。
+        \item 可用于 \meta{边描述} 的 \meta{选项}。
+    \end{enumerate}
+    %
+    第一种是第二种的特例，因为它被当作含单个节点的组描述处理。最后一种更复杂，下节讨论。先聚焦第二种。
+
+    尽管组的 \meta{选项} 写在 \meta{组描述} 开头，\meta{代码} 只在组完全解析、所有节点识别完毕后执行。若在 \meta{选项} 中多次使用 |operator|，效果累积，即传给 |operator| 不同调用的所有代码按遇到顺序执行。
+
+    \meta{代码} 可“为所欲为”，但通常是在某些节点之间加边。可用以下键配置创建哪类边（有向、无向等）：
+    %
+    \begin{key}{/tikz/graphs/default edge kind=\meta{值} (initially -\/-)}
+        此键存储五种边类型 |--|、|<-|、|->|、|<->|、|-!-| 之一。算子希望创建新边时，通常应设置
+        %
+\begin{codeexample}[code only]
+\tikzgraphsset{new \pfkeysvalueof{/tikz/graphs/default edge kind}=...}
+\end{codeexample}
+        %
+        虽然可显式设置此键，但使用下面列出的简写键可能更方便。另外，调用连接算子时，此键会自动设为当前 \meta{边描述} 的值，连接算子的讨论见第~\ref{section-library-graphs-join}节。
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/--}
+        把 |default edge kind| 设为 |--|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph { subgraph K_n [--, n=5, clockwise, radius=6mm] };
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/->}
+        把 |default edge kind| 设为 |->|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph { subgraph K_n [->, n=5, clockwise, radius=6mm] };
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/<-}
+        把 |default edge kind| 设为 |<-|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph { subgraph K_n [<-, n=5, clockwise, radius=6mm] };
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/<->}
+        把 |default edge kind| 设为 |<->|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph { subgraph K_n [<->, n=5, clockwise, radius=6mm] };
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/-\protect\exclamationmarktext-}
+        把 |default edge kind| 设为 |-!-|。
+    \end{key}
+
+    执行算子的 \meta{代码} 时，可用以下命令找到应连接的节点：
+    %
+    \begin{command}{\tikzgraphforeachcolorednode\marg{颜色名}\marg{宏}}
+        在 \meta{代码} 内调用此命令时发生：\tikzname 遍历刚描述组内所有具有颜色 \meta{颜色名} 的节点。遍历顺序是它们在组描述中出现的顺序（若节点在描述内多次遇到，只算第一次出现）。然后对每个节点，以节点名为唯一参数执行 \meta{宏}。
+
+        下面例子用一个算子把子组内每个着色为 |all| 的节点连接到节点 |root|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\def\myconnect#1{\tikzset{graphs/new ->={root}{#1}{}{}}}
+
+\begin{tikzpicture}
+  \node (root) at (-1,-1) {root};
+
+  \graph {
+    x,
+    {
+      [operator=\tikzgraphforeachcolorednode{all}{\myconnect}]
+      a, b, c
+    }
+  };
+\end{tikzpicture}
+\end{codeexample}
+    \end{command}
+
+    \begin{command}{\tikzgraphpreparecolor\marg{颜色名}\marg{计数器}\marg{前缀}}
+        此命令用于为随机访问“准备”某颜色的节点。效果如下：统计当前组内具有颜色 \meta{颜色名} 的节点数，结果存入 \meta{计数器}。然后定义名为 \meta{前缀}|1|、\meta{前缀}|2| 等的宏，分别存储第一、第二、第三……个具有颜色 \meta{颜色名} 节点的名称。
+
+        最终效果是：准备好一种颜色后，可以快速遍历它们。同时遍历几种颜色时尤其有用。
+
+        举例，下面创建一个在两个颜色类之间添加锯齿路径的算子：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\newcount\leftshorecount   \newcount\rightshorecount
+\newcount\mycount          \newcount\myothercount
+\def\zigzag{
+  \tikzgraphpreparecolor{left shore}\leftshorecount{left shore prefix}
+  \tikzgraphpreparecolor{right shore}\rightshorecount{right shore prefix}
+  \mycount=0\relax
+  \loop
+    \advance\mycount by 1\relax%
+    % Add the "forward" edge
+    \tikzgraphsset{new ->=
+      {\csname left shore prefix\the\mycount\endcsname}
+      {\csname right shore prefix\the\mycount\endcsname}{}{}}
+    \myothercount=\mycount\relax%
+    \advance\myothercount by1\relax%
+    \tikzgraphsset{new <-=
+      {\csname left shore prefix\the\myothercount\endcsname}
+      {\csname right shore prefix\the\mycount\endcsname}{}{}}
+  \ifnum\myothercount<\leftshorecount\relax
+  \repeat
+}
+\begin{tikzpicture}
+  \graph [color class=left shore, color class=right shore]
+  { [operator=\zigzag]
+    { [left shore, Cartesian placement]                      a, b, c },
+    { [right shore, Cartesian placement, nodes={xshift=1cm}] d, e, f }
+  };
+\end{tikzpicture}
+\end{codeexample}
+        %
+        自然地，要把上面代码变成可用算子，还需要更多代码（如默认值、处理不同规模的两岸）。
+    \end{command}
+\end{key}
+
+有若干预定义算子，如 |clique| 或 |cycle|，完整列表见参考第~\ref{section-library-graphs-reference}节。
+
+
+\subsubsection{连接组的图算子}
+\label{section-library-graphs-join}
+
+用边描述 |->| 连接两个节点 |foo| 和 |bar| 时，该发生什么相当明显：应创建一条从 |(foo)| 到 |(bar)| 的边。但假设在两个节点集（如 |{a,b,c}| 和 |{d,e,f}|）之间使用边描述，这时该创建哪些边就不那么清楚了。有人可能主张应加入第一集任一节点到第二集任一节点的所有可能边；另有人可能主张只创建两集之间的一个匹配。连接更长的节点集链时，事情更含糊。
+
+\tikzname 没有规定两节点集之间如何创建边，而是采取一种更一般、也更复杂的方法，可分两部分。下面假设给出如下链描述：
+%
+\begin{quote}
+    \meta{描述$_1$} \meta{边描述} \meta{描述$_2$}
+\end{quote}
+%
+例子可为 |{a,b,c} -> {d, e->f}|。
+
+\medskip
+\textbf{起点与目标顶点。}先讨论第一个节点集的哪些顶点应连接到第二个节点集的顶点。
+
+为此使用两个预定义特殊颜色类：|source| 和 |target|。对每个组描述，一些顶点被着色为 |source| 顶点，一些为 |target| 顶点（一个节点可同时是目标和起点）。起初每个顶点既是起点也是目标，但稍后会改变。
+
+起点与目标顶点背后的直觉是：在某种意义上，“来自外部”的边经起点顶点进入组、经目标顶点离开组。更准确地说，发生以下事情：
+%
+\begin{enumerate}
+    \item 第一组的目标顶点连接到第二组的起点顶点。
+    \item 由 \meta{描述$_1$} 与 \meta{描述$_2$} 节点合并所得组中，起点顶点只来自第一组，目标顶点只来自第二组。
+\end{enumerate}
+
+按这些规则看例子 |{a,b,c} -> {d, e->f}|。首先每个独立节点起初既是 |source| 也是 |target| 顶点。然后在 |{a,b,c}| 中，所有节点仍既是起点又是目标，因为单纯分组不改变颜色。现在，|e->f| 中第一次出现有趣的事：“组”|e|（即节点 |e|）的目标顶点连接到“组”|f| 的起点顶点，即从 |e| 到 |f| 加一条边。然后在所得组 |e->f| 中，唯一起点顶点是 |e|，唯一目标顶点是 |f|。这意味着在组 |{d,e->f}| 中，起点是 |d| 和 |e|，目标是 |d| 和 |f|。
+
+现在，在 |{a,b,c} -> {d,e->f}| 中，|{a,b,c}| 的目标（三者全部）连接到 |{d,e->f}| 的起点（只有 |d| 和 |e|）。最后，整图中只有 |a|、|b|、|c| 是起点，只有 |d| 和 |f| 是目标。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\def\hilightsource#1{\fill [green, opacity=.25] (#1) circle [radius=2mm]; }
+\def\hilighttarget#1{\fill [red,   opacity=.25] (#1) circle [radius=2mm]; }
+\tikz \graph
+  [operator=\tikzgraphforeachcolorednode{source}{\hilightsource},
+   operator=\tikzgraphforeachcolorednode{target}{\hilighttarget}]
+  { {a,b,c} -> {d, e->f} };
+\end{codeexample}
+
+下一个目标是更精确地说明“第一图的目标”和“第二图的起点”应连接意味着什么。我们已经知道连接图节点的一般方法：算子！因此用一个算子完成此工作。例如，|complete bipartite| 算子从具有某颜色的每个节点向具有另一颜色的每个节点加边。这正是这里所需：第一颜色是“限于第一图节点的颜色 |target|”，第二颜色是“限于第二图节点的颜色 |source|”。
+
+不过，我们无法真正指定只针对某子图节点——|operator| 机制只作用于当前图的所有节点。因此实际发生如下：当 |graph| 命令遇到 \meta{描述$_1$} \meta{边描述} \meta{描述$_2$}，先独立计算并着色第一、第二描述的节点；然后把第一图的 |target| 节点重着色为 |target'|，第二图的 |source| 节点重着色为 |source'|；再把两图合并为一图，执行一个\emph{连接算子}，它应在 |target'| 与 |source'| 之间加边。完成后，擦除颜色 |target'| 和 |source'|。注意，所得图中只有第一图的 |source| 节点仍是 |source| 节点，第二图的 |target| 节点同理。
+
+\medskip
+\textbf{连接算子。}连接算子的任务是在着色为 |target'| 和 |source'| 的节点之间加边。用以下规则确定选择哪个算子完成此工作：
+%
+\begin{enumerate}
+    \item 若 \meta{边描述} 显式把 |operator| 键设为非空（且非 |\relax|），则使用此 |operator| 调用的 \meta{代码}。
+    \item 否则使用以下键的当前值：
+        %
+        \begin{key}{/tikz/graphs/default edge operator=\meta{键} (initially matching and star)}
+            此键存储一个 \meta{键} 的名称，对所有 \meta{选项} 不含 |operator| 键的 \meta{边描述} 执行。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [default edge operator=matching] {
+  {a, b}    ->[matching and star]
+  {c, d, e} --[complete bipartite]
+  {f, g, h} --
+  {i, j, k}
+};
+\end{codeexample}
+        \end{key}
+\end{enumerate}
+
+典型连接算子是 |complete bipartite|。它以两个颜色类名为输入，从第一类所有顶点向第二类所有顶点加边。诀窍在于：|complete bipartite| 键的默认值是 |{target'}{source'}|。因此只写 |->[complete bipartite]|，效果等同于写出
+%
+\begin{quote}
+    |->[complete bipartite={target'}{source'}]|
+\end{quote}
+%
+这正是我们想要的。|matching|、|butterfly| 等其他连接算子也设置了相同默认值。
+
+尽管 |complete bipartite| 之类算子通常与边描述一起使用，也可作为普通算子与组描述一起使用。但此时必须显式命名颜色类：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\begin{tikzpicture}
+  \graph [color class=red, color class=green, math nodes]
+  { [complete bipartite={red}{green}]
+    { [red,   Cartesian placement]                      r_1, r_2, r_3 },
+    { [green, Cartesian placement, nodes={xshift=1cm}]  g_1, g_2, g_3 }
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+预定义连接算子列表见参考第~\ref{section-library-graphs-reference}节。
+
+连接算子也可作为普通算子使用，这带来一个微妙问题：普通算子通常用 |default edge kind| 的当前值决定在识别出的顶点之间放哪类边，而连接算子自然应使用 \meta{边描述} 指定的边类型。解决如下：与普通算子一样，连接算子也应使用 |default edge kind| 当前值作为它产生的边类型。诀窍是：当算子显式出现在边描述 \meta{选项} 中、或隐式出现在 |default edge operator| 中时，该值会自动设为当前 \meta{边描述}。
+
+
+\subsection{图宏}
+\label{section-library-graphs-macros}
+
+\emph{图宏}是一个小图，在某点插入当前正在构造的图中。\tikzname 对这类图宏有专门支持。你可能疑惑为何必要——不能用 \TeX\ 普通宏机制吗？答案是“不能”：普通宏无法向图插入新节点，因为链、组和节点在宏展开前就已确定。因此，在应放某节点文字之处遇到的任何宏，只会在该节点命名、排版时展开。
+
+用以下键声明图宏：
+
+\begin{key}{/tikz/graphs/declare=\marg{图名}\marg{描述}}
+    此键声明 \meta{图名} 随后可作为 \meta{节点名} 的替代。以下凡使用 \meta{图名}，都会插入一个图组，其内容正是 \meta{描述}。若 \meta{图名} 与某些 \meta{选项} 一起使用，这些选项在插入 \meta{描述} 之前执行。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch down=4mm, declare={claw}{1 -- {2,3,4}}] {
+  a;
+  claw;
+  b;
+};
+\end{codeexample}
+    %
+    下例用键配置一个子图：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [ n/.code=\def\n{#1}, branch down=4mm,
+               declare={star}{root -- { \foreach \i in {1,...,\n} {\i} }}]
+{ star [n=5]; };
+\end{codeexample}
+    %
+    实际上，|n| 键内部已为类似目的定义。
+
+    作为最后一例，定义一个稍复杂的图宏。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\newcount\mycount
+\tikzgraphsset{
+  levels/.store in=\tikzgraphlevel,
+  levels=1,
+  declare={bintree}{%
+    [/utils/exec={%
+      \ifnum\tikzgraphlevel=1\relax%
+        \def\childtrees{ / }%
+      \else%
+        \mycount=\tikzgraphlevel%
+        \advance\mycount by-1\relax%
+        \edef\childtrees{
+          / -> {
+            bintree[levels=\the\mycount],
+            bintree[levels=\the\mycount]
+          }}
+      \fi%
+    },
+    parse/.expand once=\childtrees
+    ]
+    % Everything is inside the \childtrees...
+  }
+}
+\tikz \graph [grow down=5mm, branch right=5mm] { bintree [levels=5] };
+\end{codeexample}
+    %
+\end{key}
+
+注意：在同一图内多次使用图宏时，通常需要用 |name| 选项，以便创建子图的不同副本：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch down=4mm, declare={claw}{1 -- {2,3,4}}] {
+  claw [name=left],
+  claw [name=right]
+};
+\end{codeexample}
+
+有用图宏列表见参考第~\ref{section-library-graphs-reference-macros}节。
+
+
+\subsection{在线放置策略}
+\label{section-library-graphs-placement}
+
+|graphs| 库的主要工作是便于指定图中存在哪些节点、如何连接。相反，为图中节点计算好位置\emph{不是}库的主要任务——可使用例如 |\matrix|、“手工”指定好位置，或使用图的绘制设施。尽管如此，简单情形下仍提供一些自动节点放置的基础支持。|graphs| 库会向你提供节点在其组和链内位置的信息。
+
+构造图时，使用\emph{放置策略}在节点创建时确定一个（还算不错的）位置。这些策略获得一些关于 \tikzname 已见已构造节点的信息，但得不到即将创建节点的信息。由于缺乏未来信息，这些策略必须是计算机科学所称的\emph{在线策略}。（相反的是\emph{离线策略}，它们获得整张图及其中所有节点尺寸的信息。图的绘制库采用这类离线策略。）
+
+用 |no placement| 或 |Cartesian placement| 之类键选择策略。允许在图不同部分使用不同策略，尽管不同策略未必总能完美协同。
+
+
+\subsubsection{手工放置}
+\label{section-graphs-xy}
+
+\begin{key}{/tikz/graphs/no placement}
+    此策略简单地“关闭”整个放置机制，使所有节点默认放在原点。手工定位节点时需用此策略。为此可用 |at| 键、|shift| 键：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [no placement]
+{
+  a[at={(0:0)}] -> b[at={(1,0)}] -> c[yshift=1cm];
+};
+\end{codeexample}
+    %
+    由于语法及众多花括号、圆括号稍繁琐，以下两个键也可能有用：
+    %
+    \begin{key}{/tikz/graphs/x=\meta{x 尺寸}}
+        使用此键时，效果等同于写出 |at={(|\meta{x 尺寸}|,|\meta{y 尺寸}|)}|，其中 \meta{y 尺寸} 是用 |y| 键设置的值：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [no placement]
+{
+  a[x=0,y=0] -> b[x=1,y=0] -> c[x=0,y=1];
+};
+\end{codeexample}
+        %
+        注意：可以为整个作用域指定 |x| 或 |y| 键，只变化另一个键：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [no placement]
+{
+  a ->
+  { [x=1] % group option
+    b [y=0] -> c[y=1]
+  };
+};
+\end{codeexample}
+        %
+        注意这些键路径为 |/tikz/graphs/|，因此在 |graph| 内可用，且不会与 \tikzname 通常用于指定向量基本长度的 |x|、|y| 键冲突。
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/y=\meta{y 尺寸}}
+        见上。
+    \end{key}
+\end{key}
+
+
+\subsubsection{网格上放置}
+
+\begin{key}{/tikz/graphs/Cartesian placement}
+    此策略是默认策略。大致工作如下：链上每来一个新节点，推进“逻辑宽度”计数器；组内每来一个新节点，推进“逻辑深度”计数器。当链含一整组时，组所占“逻辑宽度”是组内各链所占逻辑宽度的最大值；对称地，链的逻辑深度是其内各组深度的最大值。
+
+    这个稍费解的解释也许最好用例子说明。下面例子中，两个数字表示 |graphs| 库算出的每个节点逻辑宽度和深度。忽略用于打印这些数字的晦涩代码即可。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz
+  \graph [nodes={align=center, inner sep=1pt}, grow right=7mm,
+          typeset={\tikzgraphnodetext\\[-4pt]
+                   \tiny\mywidth\\[-6pt]\tiny\mydepth},
+          placement/compute position/.append code=
+            \pgfkeysgetvalue{/tikz/graphs/placement/width}{\mywidth}
+            \pgfkeysgetvalue{/tikz/graphs/placement/depth}{\mydepth}]
+{
+  a,
+  b,
+  c -> d -> {
+    e -> f -> g,
+    h -> i
+  } -> j,
+  k -> l
+};
+\end{codeexample}
+    %
+    这些逻辑单位究竟如何计算，详见第~\ref{section-library-graphs-new-online}节。
+
+    尽管我们谈论“宽度”和“深度”，尽管默认图向右、向下“生长”，但这绝非固定。相反，可用以下键改变宽高如何解释：
+    %
+    \begin{key}{/tikz/graphs/chain shift=\meta{坐标} (initially {(1,0)})}
+        在 |Cartesian placement| 策略下，每个节点按当前逻辑宽度乘以此 \meta{坐标} 平移。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [chain shift=(45:1)] {
+  a -> b -> c;
+  d -> e;
+  f -> g -> h;
+};
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/group shift=\meta{坐标} (initially {(0,-1)})}
+        同 |chain shift|，每个节点按当前逻辑深度乘以此 \meta{坐标} 平移。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [chain shift=(45:7mm), group shift=(-45:7mm)] {
+  a -> b -> c;
+  d -> e;
+  f -> g -> h;
+};
+\end{codeexample}
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/graphs/grow up=\meta{距离} (default 1)}
+    把 |chain shift| 设为 |(0,|\meta{距离}|)|，使链“向上生长”。每个新元素中心距前一元素中心的距离为 \meta{距离}。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow up=7mm] { a -> b -> c};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/grow down=\meta{距离} (default 1)}
+    同 |grow up|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow down=7mm] { a -> b -> c};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/grow left=\meta{距离} (default 1)}
+    同 |grow up|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow left=7mm] { a -> b -> c};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/grow right=\meta{距离} (default 1)}
+    同 |grow up|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow right=7mm] { a -> b -> c};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/branch up=\meta{距离} (default 1)}
+    设置 |group shift|，使组“向上分支”。每个新元素中心距前一元素中心的距离为 \meta{距离}。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch up=7mm] { a -> b -> {c, d, e} };
+\end{codeexample}
+    %
+    注意：画树时，|branch ...| 键指定兄弟（或相邻分支）如何排列，而 |grow ...| 键指定分支朝哪个方向“生长”。
+\end{key}
+
+\begin{key}{/tikz/graphs/branch down=\meta{距离} (default 1)}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch down=7mm] { a -> b -> {c, d, e}};
+\end{codeexample}
+%
+\end{key}
+
+\begin{key}{/tikz/graphs/branch left=\meta{距离} (default 1)}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch left=7mm, grow down=7mm] { a -> b -> {c, d, e}};
+\end{codeexample}
+%
+\end{key}
+
+\begin{key}{/tikz/graphs/branch right=\meta{距离} (default 1)}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch right=7mm, grow down=7mm] { a -> b -> {c, d, e}};
+\end{codeexample}
+%
+\end{key}
+
+以下键把节点放在 $N\times M$ 网格中。
+%
+\begin{key}{/tikz/graphs/grid placement}
+    此键与 |Cartesian placement| 类似。该策略下节点逻辑宽度、深度为 1。但计算出的总宽、总深映射到 $N\times M$ 网格。$N$、$M$ 的值取决于图规模和 |wrap after| 的值。列数 $M$ 要么显式设为 |wrap after|，要么自动计算为 $\sqrt{\texttt{\string|V\string|}}$。$N$ 是以 $M$ 列网格布局图所需的行数。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+% An example with 6 nodes, 3 columns and therefore 2 rows
+\tikz \graph [grid placement] { subgraph I_n[n=6, wrap after=3] };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+% An example with 9 nodes with columns and rows computed automatically
+\tikz \graph [grid placement] { subgraph Grid_n [n=9] };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+% Directions can be changed
+\tikz \graph [grid placement, branch up, grow left] { subgraph Grid_n [n=9] };
+\end{codeexample}
+    %
+    若要用 |grid placement| 布局用户自定义图而非预定义 |subgraph|，必须显式指定 |n|：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grid placement] {
+  [n=6, wrap after=3]
+  a -- b -- c -- d -- e -- f
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{考虑节点尺寸的放置}
+
+|grow up| 或 |branch right| 之类选项不考虑待定位节点尺寸——所有节点都相当“呆板”地放在网格位置。事实证明，|Cartesian placement| 也可用于放置节点，同时考虑其高度和/或宽度。但注意，虽然以下选项在很多情形下能给出够用的放置，当需要高级对齐时，应使用 |matrix| 或高级离线策略放置节点。
+
+\begin{key}{/tikz/graphs/grow right sep=\meta{距离} (default 1em)}
+    此键有若干效果，先说结论：链上节点按如下方式放置：新节点左端距前一节点右端 \meta{距离}：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow right sep, left anchor=east, right anchor=west] {
+  start -- {
+    long text -- {short, very long text} -- more text,
+    long -- longer -- longest
+  } -- end
+};
+\end{codeexample}
+    %
+    内部发生：第一，节点的 |anchor| 设为 |west|（或 |north west|、|south west|，见下）。第二，节点逻辑宽度不再是 |1|，而设为节点实际宽度（定义为 |west| 锚点与 |east| 锚点的水平差，单位点）。第三，|chain shift| 设为 |(1pt,0pt)|。
+\end{key}
+
+\begin{key}{/tikz/graphs/grow left sep=\meta{距离} (default 1em)}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow left sep] { long -- longer -- longest };
+\end{codeexample}
+%
+\end{key}
+
+\begin{key}{/tikz/graphs/grow up sep=\meta{距离} (default 1em)}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow up sep] {
+  a / $a=x$ --
+  b / {$b=\displaystyle \int_0^1 x dx$} --
+  c [draw, circle, inner sep=7mm]
+};
+\end{codeexample}
+%
+\end{key}
+
+\begin{key}{/tikz/graphs/grow down sep=\meta{距离} (default 1em)}
+    同上。
+\end{key}
+
+\begin{key}{/tikz/graphs/branch right sep=\meta{距离} (default 1em)}
+    作用与 |grow right sep| 相同，只是影响组而非链。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow down, branch right sep] {
+  start -- {
+    an even longer text -- {short, very long text} -- more text,
+    long -- longer -- longest,
+    some text -- a -- b
+  } -- end
+};
+\end{codeexample}
+    %
+    若同时设置此键和例如 |grow down sep|，会自动选择 |north west| 锚点而非 |west| 锚点。
+\end{key}
+
+\begin{key}{/tikz/graphs/branch left sep=\meta{距离} (default 1em)}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow down sep, branch left sep] {
+  start -- {
+    an even longer text -- {short, very long text} -- more text,
+    long -- longer,
+    some text -- a -- b
+  } -- end
+};
+\end{codeexample}
+%
+\end{key}
+
+\begin{key}{/tikz/graphs/branch up sep=\meta{距离} (default 1em)}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [branch up sep] { a, b, c[draw, circle, inner sep=7mm] };
+\end{codeexample}
+%
+\end{key}
+
+\begin{key}{/tikz/graphs/branch down sep=\meta{距离} (default 1em)}
+\end{key}
+
+
+\subsubsection{圆上放置}
+
+以下键把节点放在圆上。注意，通常不直接用 |circular placement|，而用 |clockwise| 或 |counterclockwise| 两个键之一。
+
+\begin{key}{/tikz/graphs/circular placement}
+    此键与 |Cartesian placement| 相当类似。该策略下节点逻辑宽度、深度为 |1|。但计算出的总宽、总深映射到极坐标而非笛卡尔坐标。
+
+    \begin{key}{/tikz/graphs/chain polar shift=|(|\meta{角度}|:|\meta{半径}|)| (initially {(0:1)})}
+        在 |circular placement| 策略下，链上每个节点按
+        |(|\meta{逻辑宽度}\meta{角度}|:|\meta{逻辑宽度}\meta{角度}|)| 平移。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [circular placement] {
+  a -> b -> c;
+  d -> e;
+  f ->  g -> h;
+};
+\end{codeexample}
+        %
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/group polar shift=|(|\meta{角度}|:|\meta{半径}|)| (initially {(45:0)})}
+        同 |group shift|，链上每个节点按
+        |(|\meta{逻辑深度}\meta{角度}|:|\meta{逻辑深度}\meta{角度}|)| 平移。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [circular placement, group polar shift=(30:0)] {
+  a -> b -> c;
+  d -> e;
+  f -> g -> h;
+};
+\end{codeexample}
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [circular placement,
+              chain polar shift=(30:0),
+              group polar shift=(0:1cm)] {
+  a -- b -- c;
+  d -- e;
+  f -- g -- h;
+};
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/radius=\meta{尺寸} (initially 1cm)}
+        这是一个初始值：计算出节点极位移后，加到总计算半径上。本质上，此键可设置最内圆的 \meta{半径}。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [circular placement, radius=5mm] { a, b, c, d };
+\end{codeexample}
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [circular placement, radius=1cm] { a, b, c, d };
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/phase=\meta{角度} (initially 90)}
+        这是一个初始值：计算出节点极位移后，加到总计算角度上。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [circular placement] { a, b, c, d };
+\end{codeexample}
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [circular placement, phase=0] { a, b, c, d };
+\end{codeexample}
+    \end{key}
+\end{key}
+
+\label{key-graphs-clockwise}%
+\begin{key}{/tikz/graphs/clockwise=\meta{数} (default \string\tikzgraphVnum)}
+    此键设置 |group shift|，使组内恰有 \meta{数} 个节点时它们构成一个完整圆。若不给 \meta{数}，使用 |\tikzgraphVnum| 当前值，这正是使用 |subgraph K_n| 等预定义图宏时想要的。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [clockwise=4] { a, b, c, d };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [clockwise] { subgraph K_n [n=5] };
+\end{codeexample}
+    %
+\end{key}
+
+\label{key-graphs-counterclockwise}%
+\begin{key}{/tikz/graphs/counterclockwise=\meta{数} (default \string\tikzgraphVnum)}
+    作用同 |clockwise|，只是方向相反。
+\end{key}
+
+
+\subsubsection{层级与层级样式}
+
+解析图时，|graph| 命令跟踪一个称为节点\emph{层级}的参数。若图确实以树状方式构造，层级恰好等于该节点在树中的层级。
+
+\begin{key}{/tikz/graphs/placement/level}
+    此键存储一个数字：链上每个元素递增，但组末尾重置：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [ branch down=5mm, typeset=
+    \tikzgraphnodetext:\pgfkeysvalueof{/tikz/graphs/placement/level}]
+{
+  a -> {
+    b,
+    c -> {
+      d,
+      e -> {f,g},
+      h
+    },
+    j
+  }
+};
+\end{codeexample}
+    %
+    与下节描述的参数 |depth|、|width| 不同，键 |level| 始终可用。
+\end{key}
+
+除跟踪 |level| 键值外，|graph| 命令每次创建节点时还执行以下键：
+
+\begin{stylekey}{/tikz/graph/level=\meta{层级}}
+    每个新创建节点都会执行此键，\meta{层级} 设为节点当前层级。可用此键（例如）重新配置节点间距或节点颜色。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/graph/level \meta{层级}}
+    每个新创建节点也会执行此键，\meta{层级} 设为节点当前层级。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [
+  branch down=5mm,
+  level 1/.style={nodes=red},
+  level 2/.style={nodes=green!50!black},
+  level 3/.style={nodes=blue}]
+{
+  a -> {
+    b,
+    c -> {
+      d,
+      e -> {f,g},
+      h
+    },
+    j
+  }
+};
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [
+  branch down=5mm,
+  level 1/.style={grow right=2cm},
+  level 2/.style={grow right=1cm},
+  level 3/.style={grow right=5mm}]
+{
+  a -> {
+    b,
+    c -> {
+      d,
+      e -> {f,g},
+      h
+    },
+    j
+  }
+};
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsubsection{定义新的在线放置策略}
+\label{section-library-graphs-new-online}
+
+下面解释如何定义新放置策略的细节。多数读者可跳过本节。
+
+解析图描述时，|graphs| 库跟踪若干标识节点位置的数字。先看链上发生什么。首先，链上每个元素递增以下计数器：
+%
+\begin{key}{/tikz/graphs/placement/element count}
+    此键存储一个数字，告知节点在当前链上的位置。不过，只能在传给宏 |compute position| 的代码内访问此值，该宏稍后解释。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [
+  grow right sep, typeset=\tikzgraphnodetext:\mynum,
+  placement/compute position/.append code=
+    \pgfkeysgetvalue{/tikz/graphs/placement/element count}{\mynum}]
+{
+  a -> b -> c,
+  d -> {e, f->h} -> j
+};
+\end{codeexample}
+    %
+    可以看到，每个组都会重置元素计数器。
+\end{key}
+
+计算出的第二个值解释更复杂，但也提供更有趣的信息：
+%
+\begin{key}{/tikz/graphs/placement/width}
+    此键存储当前组或链中到目前为止已解析节点的“逻辑宽度”（更准确地说，是自外层组上次调用 |place| 以来解析的节点）。这不一定是节点的“总物理宽度”，而是表示当前元素之前的元素“多大”的数字。它\emph{可能}是宽度，也可能是高度甚至数量（顺便说，这是默认）。可用 |width| 对待创建节点进行平移或旋转（稍后解释）。
+
+    逻辑宽度递归定义如下。首先，单节点宽度通过调用以下键计算：
+    %
+    \begin{key}{/tikz/graphs/placement/logical node width=\meta{完整节点名}}
+        调用此键计算节点 \meta{完整节点名} 的物理或逻辑宽度。可修改此键代码。代码应在宏 |\pgfmathresult| 中返回计算值。默认返回 |1|。
+    \end{key}
+    %
+    链的宽度是其各元素宽度之和；组的宽度是其各元素宽度的最大值。
+
+    要体会上述规则在实践中意味着什么，先看一个每个节点逻辑宽、高均为 |1|（默认）的例子。代码开头晦涩的选项只是做准备，使每个节点计算出的宽度、深度显示在节点底部。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz
+  \graph [nodes={align=center, inner sep=1pt}, grow right=7mm,
+          typeset={\tikzgraphnodetext\\[-4pt]
+                   \tiny\mywidth\\[-6pt]\tiny\mydepth},
+          placement/compute position/.append code=
+            \pgfkeysgetvalue{/tikz/graphs/placement/width}{\mywidth}
+            \pgfkeysgetvalue{/tikz/graphs/placement/depth}{\mydepth}]
+{
+  a,
+  b,
+  c -> d -> {
+    e -> f -> g,
+    h -> i
+  } -> j,
+  k -> l
+};
+\end{codeexample}
+    %
+    下例中，“逻辑”宽、深实际上与“物理”宽、高匹配。这由 |grow right sep| 选项造成，它内部设置 |logical node width| 键，使其以点返回参数宽度。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz
+  \graph [grow right sep, branch down sep, nodes={align=left, inner sep=1pt},
+          typeset={\tikzgraphnodetext\\[-4pt] \tiny Width: \mywidth\\[-6pt] \tiny Depth: \mydepth},
+          placement/compute position/.append code=
+            \pgfkeysgetvalue{/tikz/graphs/placement/width}{\mywidth}
+            \pgfkeysgetvalue{/tikz/graphs/placement/depth}{\mydepth}]
+{
+  a,
+  b,
+  c -> d -> {
+    e -> f -> g,
+    h -> i
+  } -> j,
+  k -> l
+};
+\end{codeexample}
+    %
+\end{key}
+
+与链对称地，构造组时，可获得当前组迄今遇到的链数计数器，以及当前组逻辑深度：
+%
+\begin{key}{/tikz/graphs/placement/chain count}
+    此键存储一个数字，告知当前组中链的序号。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [
+  grow right sep, branch down=5mm, typeset=\tikzgraphnodetext:\mynum,
+  placement/compute position/.append code=
+    \pgfkeysgetvalue{/tikz/graphs/placement/chain count}{\mynum}]
+{
+  a -> b -> {c,d,e},
+  f,
+  g -> h
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/placement/depth}
+    与 |width| 键类似，此键存储当前组或链中迄今已解析节点的“逻辑深度”；同样，此键可能与当前节点实际深度/高度相关，也可能无关。与 |width| 一样，精确定义如下：单节点深度由以下键计算：
+    %
+    \begin{key}{/tikz/graphs/placement/logical node depth=\meta{完整节点名}}
+        此键背后的代码应在宏 |\pgfmathresult| 中返回节点 \meta{完整节点名} 的“逻辑高度”。
+    \end{key}
+    %
+    第二，组的深度是其各元素深度之和。第三，链的深度是其各元素深度的最大值。
+\end{key}
+
+|width|、|depth|、|element count|、|chain count| 键自动更新，但本身无效。这要靠以下两个键：
+
+\begin{key}{/tikz/graphs/placement/compute position=\meta{代码}}
+    |graph| 命令在创建新节点之前调用 \meta{代码}（调用此键的确切时刻在 |place| 键描述中详述）。调用 \meta{代码} 时，上述所有键都持有按前述方式算出的数字。
+
+    \meta{代码} 的任务是适当设置节点选项，使待创建节点被正确放置。因此 \meta{代码} 通常应设置键 |nodes={shift=|\meta{坐标}|}|，其中 \meta{坐标} 是为节点算出的位置。\meta{代码} 也可设置其他选项，例如根据深度设置节点颜色。
+
+    下面例子向 |compute position| 的标准代码追加一些代码，使树中“更深”的节点更浅。（自然，用 |level| 键可轻松得多地达到同样效果。）
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\newcount\mycount
+\def\lightendeepernodes{
+  \pgfmathsetcount{\mycount}{
+    100-20*\pgfkeysvalueof{/tikz/graphs/placement/width}
+  }
+  \edef\mydepth{\the\mycount}
+  \tikzset{nodes={fill=red!\mydepth,circle,text=white}}
+}
+\tikz
+  \graph [placement/compute position/.append code=\lightendeepernodes]
+   {
+     a -> {
+       b -> c -> d,
+       e -> {
+         f,
+         g
+       },
+       h
+     }
+   };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/placement/place}
+    执行此键有两个效果：第一，调用 |compute position| 键为未来节点计算好位置（通常这些“未来节点”只是立即创建的单个节点）。第二，重置上述所有计数器（如 |depth|、|width|，但不包括 |level|）。
+
+    此键有两个合理调用位置：第一，创建节点之前，这自动发生。第二，切换在线策略时。此时，一个策略算出的宽、深值在另一策略中通常无意义，因此新策略应“全新开始”。此时 |compute position| 的隐式调用确保新策略获得旧策略最后会用的位置作为起点，而其位置计算现在相对此新起点。
+
+    因此，调用 |Cartesian placement| 之类在线策略时，会隐式调用此键。除定义新在线策略外，你很少需要直接调用它。
+\end{key}
+
+
+\subsection{参考：预定义元素}
+\label{section-library-graphs-reference}
+
+\subsubsection{图宏}
+\label{section-library-graphs-reference-macros}
+
+\begin{tikzlibrary}{graphs.standard}
+    此库定义文献中常用的若干图宏。向此集合新增图时，将遵循 Mathematica 程序中的定义，见 \url{mathworld.wolfram.com/topics/SimpleGraphs.html}。
+\end{tikzlibrary}
+
+\begin{graph}{subgraph I\_n}
+    此图只由 $n$ 个互不相连的顶点组成。用以下键指定这些顶点的集合：
+    %
+    \begin{key}{/tikz/graphs/V=\marg{顶点列表}}
+        为 |subgraph I_n| 等图及其他图设置顶点名列表。此列表在宏 |\tikzgraphV| 中可用，列表元素数在 |\tikzgraphVnum| 中可用。
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/n=\meta{数}}
+        是 |V={1,...,|\meta{数}|}, name shore V/.style={name=V}| 的缩写。
+    \end{key}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [branch right, nodes={draw, circle}]
+  { subgraph I_n [V={a,b,c}] };
+\end{codeexample}
+    %
+    此图本身并不特别精彩，但常用来向图中引入节点，再如下例连接：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [clockwise, clique] { subgraph I_n [n=4] };
+\end{codeexample}
+    %
+\end{graph}
+
+\begin{graph}{subgraph I\_nm}
+    此图由两组顶点组成：先 $n$ 个互不相连顶点，再 $m$ 个互不相连顶点。第一组由键 |V| 设置的顶点组成，另一组由键 |W| 设置的顶点组成。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph { subgraph I_nm [V={1,2,3}, W={a,b,c}] };
+\end{codeexample}
+    %
+    为设置两组的图路径名，执行以下键：
+    %
+    \begin{stylekey}{/tikz/graphs/name shore V (initially \normalfont empty)}
+        把此样式设为例如 |name=my V set|，为 |V| 集设置名称。
+    \end{stylekey}
+    %
+    \begin{stylekey}{/tikz/graphs/name shore W (initially \normalfont empty)}
+        同 |name shore V|。
+    \end{stylekey}
+    %
+    \begin{key}{/tikz/graphs/W=\marg{顶点列表}}
+        设置 |W| 集的顶点列表。元素及其数量分别在宏 |\tikzgraphW| 和 |\tikzgraphWnum| 中可用。
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/m=\meta{数}}
+        是 |W={1,...,|\meta{数}|}, name shore W/.style={name=W}| 的缩写。
+    \end{key}
+    %
+    此子图的主要用途是设置二部图中的节点：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph {
+  subgraph I_nm [n=3, m=4];
+
+  V 1 -- { W 2, W 3 };
+  V 2 -- { W 1, W 3 };
+  V 3 -- { W 1, W 4 };
+};
+\end{codeexample}
+    %
+\end{graph}
+
+\begin{graph}{subgraph K\_n}
+    此图是 |V| 键给出顶点上的完全团。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [clockwise] { subgraph K_n [n=7] };
+\end{codeexample}
+    %
+\end{graph}
+
+\begin{graph}{subgraph K\_nm}
+    此图是以 |V| 和 |W| 两岸为两侧的完全二部图，同 |subgraph I_nm|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [branch right, grow down]
+  { subgraph K_nm [V={6,...,9}, W={b,...,e}] };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [simple, branch right, grow down]
+{
+  subgraph K_nm [V={1,2,3}, W={a,b,c,d}, ->];
+  subgraph K_nm [V={2,3},   W={b,c},     <-];
+};
+\end{codeexample}
+    %
+\end{graph}
+
+\begin{graph}{subgraph P\_n}
+    此图是 |V| 中顶点上的路径。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [branch right] { subgraph P_n [n=3] };
+\end{codeexample}
+    %
+\end{graph}
+
+\begin{graph}{subgraph C\_n}
+    此图是 |V| 中顶点上的环。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [clockwise] { subgraph C_n [n=7, ->] };
+\end{codeexample}
+    %
+\end{graph}
+
+\begin{graph}{subgraph Grid\_n}
+    此图是 |V| 中顶点构成的网格。
+    %
+    \begin{key}{/tikz/graphs/wrap after=\meta{数}}
+        定义网格单行放置的节点数。此值也隐式定义网格列数。下例用 |grid placement|，配合不同 |wrap after| 值可视化 |Grid_n| |subgraph| 节点间创建的边。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [grid placement] { subgraph Grid_n [n=3,wrap after=1] };
+\tikz \graph [grid placement] { subgraph Grid_n [n=3,wrap after=3] };
+\end{codeexample}
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [grid placement] { subgraph Grid_n [n=4,wrap after=2] };
+\tikz \graph [grid placement] { subgraph Grid_n [n=4] };
+\end{codeexample}
+  \end{key}
+\end{graph}
+
+% TODO: Implement the Grid_nm subgraph described here:
+%
+%\begin{graph}{subgraph Grid\_nm}
+%  This graph is a grid built from the cartesian product of the two node
+%  sets |V| and |W| which are either defined using the keys
+%  |/tikz/graphs/V| and |/tikz/graphs/W| or |/tikz/graphs/n| and
+%  |/tikz/graphs/m| or a mixture of both.
+%
+%  The resulting |Grid_nm| subgraph has $n$ ``rows'' and $m$ ``columns'' and
+%  the nodes are named |V i W j| with $1\le i\le n$ and $1\le j\le n$.
+%  The names of the two shores |V| and |W| can be changed as described in
+%  the documentation of the keys |/tikz/graphs/name shore V| and
+%  |/tikz/graphs/name shore W|.
+%  \begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+%\tikz \graph [grid placement] { subgraph Grid_nm [V={1,2,3}, W={4, 5, 6}] };
+%  \end{codeexample}
+%\end{graph}
+
+
+\subsubsection{组算子}
+
+以下键用 |operator| 键建立算子，以特定方式连接当前组中具有某颜色的顶点。
+
+\begin{key}{/tikz/graphs/clique=\meta{颜色} (default all)}
+    在当前组中具有（逻辑）颜色 \meta{颜色} 的所有顶点之间加边。由于默认此颜色设为 |all|（所有节点默认获得的颜色），不指定任何内容时所有节点都会被连接。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [clockwise, n=5] {
+  a,
+  b,
+  {
+    [clique]
+    c, d, e
+  }
+};
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [color class=red, clockwise, n=5] {
+  [clique=red, ->]
+  a, b[red], c[red], d, e[red]
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/induced independent set=\meta{颜色} (default all)}
+    此键是 |clique| 的“反面”：移除当前组中属于颜色类 \meta{颜色} 的所有边。更准确地说，为每对顶点加一条 |-!-| 类型的边。这意味着只有指定 |simple| 选项时边才会被移除。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [simple] {
+  subgraph K_n [<->, n=7, clockwise]; % create lots of edges
+
+  { [induced independent set] 1, 3, 4, 5, 6 }
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/cycle=\meta{颜色} (default all)}
+    以环的方式连接着色为 \meta{颜色} 的节点。顺序是它们在整个图描述中出现的顺序。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [clockwise, n=6, phase=60] {
+  { [cycle, ->] a, b, c },
+  { [cycle, <-] d, e, f }
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/induced cycle=\meta{颜色} (default all)}
+    |cycle| 命令只加边，而此键在构造 |simple| 图时还会移除环节点之间所有其他边。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [simple] {
+  subgraph K_n [n=7, clockwise]; % create lots of edges
+
+  { [induced cycle, ->, edge=red] 2, 3, 4, 6, 7 },
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/path=\meta{颜色} (default all)}
+    作用同 |cycle|，只是没有从最后一个顶点到第一个顶点的边。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [clockwise, n=6] {
+  { [path, ->] a, b, c },
+  { [path, <-] d, e, f }
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/induced path=\meta{颜色} (default all)}
+    作用同 |induced cycle|，只是没有从最后一个顶点到第一个顶点的边。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [simple] {
+  subgraph K_n [n=7, clockwise]; % create lots of edges
+
+  { [induced path, ->, edges=red] 2, 3, 4, 6, 7 },
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{连接算子}
+
+以下键通常用作 \meta{边描述} 的选项，但也可在组描述中调用（不过那时需显式设置颜色）。
+
+\begin{key}{/tikz/graphs/complete bipartite=\meta{起点颜色}\meta{目标颜色} (default \char`\{source'\char`\}\char`\{target'\char`\})}
+    从每个具有颜色 \meta{起点颜色} 的节点向每个具有颜色 \meta{目标颜色} 的节点添加所有可能边：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { {a, b}       ->[complete bipartite]
+               {c, d, e}    --[complete bipartite]
+               {g, h, i, j} --[complete bipartite]
+               k };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [color class=red, color class=green, clockwise, n=6] {
+  [complete bipartite={red}{green}, ->]
+  a [red], b[red], c[red], d[green], e[green], f[green]
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/induced complete bipartite}
+    作用同 |complete bipartite| 算子，但在 |simple| 图中，移除两岸顶点之间的任何边（更准确地说，替换为 |-!-| 边）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [simple] {
+  subgraph K_n [n=5, clockwise];  % Lots of edges
+
+  {2, 3} ->[induced complete bipartite] {4, 5}
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/matching=\meta{起点颜色}\meta{目标颜色} (default \char`\{source'\char`\}\char`\{target'\char`\})}
+    此连接算子在分别具有颜色 \meta{起点颜色} 和 \meta{目标颜色} 的两组节点之间构成一个最大\emph{匹配}。起点集第一个节点连接到目标集第一个节点，起点集第二个连接到目标集第二个，依此类推。若两集规模相同，结果就是图论学者所称的\emph{完美匹配}；否则只得到最大但非完美匹配。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph {
+  {a, b, c} ->[matching]
+  {d, e, f} --[matching]
+  {g, h}    --[matching]
+  {i, j, k}
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/graphs/matching and star=\meta{起点颜色}\meta{目标颜色} (default \char`\{source'\char`\}\char`\{target'\char`\})}
+    |matching and star| 连接器作用同 |matching| 连接器，只是当两个待连接集规模不同时行为不同。此时，所有多余节点连接到另一集的最后一个节点，结果就是图论中所称的\emph{星}。这条简单规则可产生一些强大效果（由于此连接器是初始默认设置，无需在此添加）：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph { a -> {b, c} -> {d, e} -- f};
+\end{codeexample}
+    %
+    |matching and star| 连接器也便于创建树和串并联图。
+\end{key}
+
+\begin{key}{/tikz/graphs/butterfly=\opt{\meta{选项}}}
+    |butterfly| 连接器用于创建所谓\emph{蝴蝶网络}各层之间存在的那种连接。与其他连接器一样，连接两组节点，默认是具有颜色 |target'| 和 |source'| 的节点。在\emph{层级 $l$} 连接中，第一集前 $l$ 个节点连接到第二集后 $l$ 个节点，第一集后 $l$ 个节点连接到第二集前 $l$ 个节点。然后对两集接下来的 $2l$ 个节点安装类似连接。此外，每个节点还与另一集中同索引的对应节点连接（如同 |matching|）：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs.standard}}]
+\tikz \graph [left anchor=east, right anchor=west,
+              branch down=4mm, grow right=15mm] {
+  subgraph I_n [n=12, name=A] --[butterfly={level=3}]
+  subgraph I_n [n=12, name=B] --[butterfly={level=2}]
+  subgraph I_n [n=12, name=C]
+};
+\end{codeexample}
+    %
+    与多数连接算子不同，第一集和第二集节点的颜色不作为参数传给 |butterfly| 键，而可用 \meta{选项} 设置，这些选项以路径前缀 |/tikz/graphs/butterfly| 执行。
+    %
+    \begin{key}{/tikz/graphs/butterfly/level=\meta{层级} (initially 1)}
+        设置连接的层级 $l$。
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/butterfly/from=\meta{颜色} (initially target')}
+        设置起点节点的颜色类。
+    \end{key}
+    %
+    \begin{key}{/tikz/graphs/butterfly/to=\meta{颜色} (initially source')}
+        设置目标节点的颜色类。
+    \end{key}
+\end{key}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

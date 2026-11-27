@@ -1,0 +1,595 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{面向对象编程}
+\label{section-oop}
+
+本节描述 |oo| 模块。
+
+\begin{pgfmodule}{oo}
+    本模块定义了一组规模较小的 \TeX\ 命令，用于按面向对象编程的含义
+    定义类、方法、属性和对象。
+\end{pgfmodule}
+
+本章假设你熟悉 Java、C++ 或 Eiffel 这类典型面向对象编程语言的基础知识。
+
+
+\subsection{概述}
+
+\TeX\ 不支持面向对象编程，这大概是因为它诞生于这种编程风格尚未“流行”
+的年代。习惯了面向对象思维方式后，\TeX\ 中的一些编程构造往往显得过于
+复杂。\pgfname\ 的面向对象编程模块或许能在此提供帮助。它完全用简单的
+\TeX\ 宏编写，因此具有完美的可移植性。但这也意味着它速度并不特别快
+（不过也不至于太慢），因此只应把它用于对时间不敏感的场合。
+
+基本上，oo 系统支持\emph{类}（面向对象意义上的类，与 \LaTeX 类毫无
+关系）、\emph{方法}、\emph{构造函数}、\emph{属性}、\emph{对象}、
+\emph{对象标识}，以及（感谢 Sa\v so \v Zivanovi\'c）\emph{继承}和
+\emph{重载}。
+
+第一步是用宏 |\pgfooclass| 定义一个类（\pgfname 面向对象系统中所有
+普通宏都以 |\pgfoo| 开头）。该宏接收一个类名，并在其体内定义若干
+\emph{方法}。这些方法用 |\method| 宏定义（该宏只在这类类定义内部定义），
+看起来有点像 Java 中的方法定义。对象属性用 |\attribute| 命令声明，该
+命令同样只在类定义内部定义。
+
+类定义好之后，就可以创建该类的对象。对象用 |\pgfoonew| 创建。这样的
+对象具备普通面向对象编程语言中对象的许多特征：每个对象都有一个
+\emph{唯一标识}，因此当你再创建另一个对象时，它与所有其他对象完全
+不同。每个对象还有一组私有属性，这些属性可随时间改变。例如，假设我们
+有一个 |point| 类，那么创建该类的新对象（称为实例）通常会有一个
+|x| 属性和一个 |y| 属性，它们可随时间改变。再创建 |point| 类的另一个
+实例，就会得到另一个拥有自己 |x|、|y| 属性的对象。
+
+有了对象之后，就可以为它调用方法。在方法内部，可以访问被调用方法所属
+对象的属性。
+
+对象的生命总是在其被创建的 \TeX\ 作用域结束时终结。但属性值的改变
+并不局限于作用域：无论你在哪里改变某个属性，这一改变都会持续到对象
+生命结束，或直到该属性被再次改变。
+
+
+\subsection{贯穿全文的例子：stamp 类}
+
+作为贯穿全文的例子，我们将开发一个 |stamp| 类和若干 |stamp| 对象。
+思路是：stamp 对象能够在图片上“盖印”。这意味着 stamp 对象有一个存储
+“印文”的属性，并有一个方法要求对象把这段文字放到画布上的某处。该方法
+可反复调用；可以有多个不同的 stamp 对象，每个产生不同的文字。stamp
+对象既可以在需要时动态创建，也可以由某个库在外层作用域中定义许多这样
+的对象。
+
+这类印章与 \pgfname\ 中已有的许多东西类似，比如箭头头部、图案或渐变；
+事实上，这些本来都可以用这种面向对象方式实现（那样或许更好，只不过
+面向对象子系统是 \pgfname 中相当新的补充）。
+
+
+\subsection{类}
+
+我们从定义 |stamp| 类开始，使用 |\pgfooclass| 宏：
+
+\begin{command}{\pgfooclass\opt{|(|\meta{list of superclasses}|)|}\marg{class name}\marg{body}}
+    该命令定义一个名为 \meta{class name} 的类。类名可包含空格和大多数
+    其他字符，但不能包含句点。因此，|MyClass|、|my class| 或
+    |Class_C++_emulation??1| 都是合法类名。\meta{list of superclasses}
+    是可选的，包裹它的圆括号同样可选。
+
+    \meta{body} 实际上只是被执行，因此这里允许任何普通 \TeX 代码。
+    不过，在执行 \meta{body} 期间，宏 |\method| 和 |\attribute| 会被
+    设置好，以便为该类定义方法和属性（执行完毕后恢复其原始含义）。
+
+    类的定义局限于定义该类的作用域。
+    %
+\begin{codeexample}[code only]
+\pgfooclass{stamp}{
+  % This is the class stamp
+
+  \attribute text;
+  \attribute rotation angle=20;
+
+  \method stamp(#1) { % The constructor
+    ...
+  }
+
+  \method apply(#1,#2) { % Causes the stamp to be shown at coordinate (#1,#2)
+    ...
+  }
+}
+
+% We can now create objects of type "stamp"
+\end{codeexample}
+
+    关于基类列表：方法解析顺序（\textsc{mro}）使用 Python 2.3 及更高
+    版本中同样使用的 C3 算法计算。该算法计算出的线性化同时满足局部
+    优先级排序和单调性。方法与属性的解析都取决于 \textsc{mro}：当在
+    类 $C$ 的对象上调用某个方法名时，系统从 $C$ 的 \textsc{mro} 中
+    第一个定义了该方法名的类调用该方法；创建对象时，每个属性 |attr|
+    被初始化为 $C$ 的 \textsc{mro} 中第一个声明属性 |attr| 的类所
+    指定的值。
+\end{command}
+
+类的 \meta{body} 通常只由对宏 |\attribute| 和 |\method| 的调用构成，
+后面各节将更详细地讨论它们。
+
+
+\subsection{对象}
+
+类声明好之后，就可以开始为它创建对象。为此可使用 |\pgfoonew| 命令，
+它的语法比较特殊：
+
+\begin{command}{\pgfoonew\opt{\meta{object handle or attribute}|=|}|new |\meta{class name}|(|\meta{constructor arguments}|)|}
+    创建一个新对象。对象的类为 \meta{class name}，它此前必须已用
+    |\pgfooclass| 声明。对象创建后，会用参数列表
+    \meta{constructor arguments} 调用该对象的构造函数方法。
+
+    生成的对象在内部存储，其生命周期恰好在当前作用域结束时终止。
+
+    下面是一个创建三个 stamp 对象的例子。
+    %
+\begin{codeexample}[code only]
+\pgfoonew \firststamp=new stamp()
+\pgfoonew \secondstamp=new stamp()
+{
+  \pgfoonew \thirdstamp=new stamp()
+  ...
+}
+% \thirdstamp no longer exists, but \firststamp and \secondstamp do
+% even if you try to store \thirdstamp in a global variable, trying
+% to access it will result in an error.
+\end{codeexample}
+
+    可选的 \meta{object handle or attribute} 可以是 \meta{object handle}，
+    也可以是 \meta{attribute}。若给出 \meta{object handle}，它必须是
+    一个普通 \TeX\ 宏名，将“指向”该对象（句柄在
+    Section~\ref{section-identities} 中详细讨论）。你可以用该宏调用
+    对象的方法，如下一节所述。若给出 \meta{attribute}，它必须放在
+    花括号中（花括号用于检测属性的存在）。此时，指向新创建对象的句柄
+    会存入该属性。
+    %
+\begin{codeexample}[code only]
+\pgfooclass{foo}
+{
+  \attribute stamp obj;
+  \attribute another object;
+
+  \method foo() {
+    \pgfoonew{stamp obj}=new stamp()
+    \pgfoonew{another object}=new bar()
+  }
+  ...
+}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfoogc}
+    该命令触发调用“垃圾回收器”。这个垃圾回收器的工作是释放“死亡”对象
+    （生命周期已结束的对象）所使用的全局 \TeX 宏。每当创建过对象的
+    作用域结束后，该宏都会被自动调用，因此通常不需要自己调用它。
+\end{command}
+
+
+\subsection{方法}
+
+方法在类的体内使用下面这个命令定义：
+
+\begin{command}{\method \meta{method name}|(|\meta{parameter list}|)|\marg{method body}}
+    该宏只在类定义内部定义，用于定义一个名为 \meta{method name} 的
+    新方法。与类名一样，方法名可包含空格和其他字符，因此
+    |put_stamp_here| 或 |put stamp here| 这样的 \meta{method names}
+    都是合法的。
+
+    有三个方法名是特殊的：首先，与类同名、或名为 |init| 的方法称为
+    该类的\emph{构造函数}。（目前）没有析构函数；对象在其被创建的
+    作用域结束时直接变为“未定义”。另外两个方法名为 |get id| 和
+    |get handle|，它们总是自动定义，且不能重新定义。它们在
+    Section~\ref{section-identities} 中讨论。
+
+    不能通过不同参数个数来重载方法，也就是说，单个类内部出现两个
+    同名方法是非法的（即使参数列表可能不同）。不过，两个不同的类可以
+    包含同名方法，也就是说，类为方法构成命名空间。此外，类可以（重新）
+    实现超类的某个方法。
+
+    \meta{method name} 后面必须紧跟圆括号中的 \meta{parameter list}，
+    即使参数列表为空也必须保留。\meta{parameter list} 实际上是一个
+    普通 \TeX 参数列表，在方法调用时与圆括号内的参数匹配，因此可以
+    是 |#1#2 foo #3 bar.| 这样的形式，但 |#1,#2,#3| 这样的列表更
+    常见。把参数列表只设为 |#1|，并在方法开头调用例如
+    |\pgfkeys{#1}|，就可以实现类似 Objective-C 的具名参数。
+
+    调用方法时，会执行方法的 \meta{body}。与普通宏的主要区别在于：
+    在执行 \meta{body} 期间，会设置一个名为 |\pgfoothis| 的特殊宏，
+    使其引用执行该方法的对象。
+\end{command}
+
+要为对象调用方法，首先需要创建该对象并取得它的一个句柄。为该对象
+调用方法时使用一种类似 Java 或 C++ 语法的特殊语法：
+
+\begin{pgfmanualentry}
+    \pgfmanualentryheadline{\meta{object handle}\opt{|.|\meta{super class}}|.|\meta{method name}|(|\meta{parameters}|)|}%
+    \pgfmanualbody
+    这会为 \meta{object handle} 引用的对象调用方法 \meta{method name}。
+    该方法取自对象类中定义的方法；若该处未定义，则取对象类的超类中
+    定义的方法（若有多个超类定义了同一方法，则用方法解析顺序决定
+    调用哪一个）。若指定了可选的 \meta{super class}，将使用该类的
+    方法实现，而不是对象类中的实现。\meta{parameters} 与方法的参数
+    匹配，随后执行方法体。方法体的执行\emph{不在}作用域内进行，因此
+    方法体的效果会持续保留。
+    %
+\begin{codeexample}[code only]
+\pgfooclass{stamp}{
+  % This is the class stamp
+
+  \method stamp() { % The constructor
+  }
+
+  \method apply(#1,#2) { % Causes the stamp to be shown at coordinate (#1,#2)
+    % Draw the stamp:
+    \node [rotate=20,font=\huge] at (#1,#2) {Passed};
+  }
+}
+
+\pgfoonew \mystamp=new stamp()
+
+\begin{tikzpicture}
+  \mystamp.apply(1,2)
+  \mystamp.apply(3,4)
+\end{tikzpicture}
+\end{codeexample}
+
+    在方法内部可以调用其他方法。若持有另一个对象的句柄，直接按上述
+    方式调用即可。要调用当前对象的方法，可以使用特殊对象句柄
+    |\pgfoothis|。
+
+    \begin{command}{\pgfoothis}
+        该对象句柄只在方法执行期间有定义。此时它被设置为指向正在被
+        调用方法的对象，从而可以为同一对象调用另一个方法。
+        %
+\begin{codeexample}[code only]
+\pgfooclass{stamp}{
+  % This is the class stamp
+
+  \method stamp() {}
+
+  \method apply(#1,#2) {
+    \pgfoothis.shift origin(#1,#2)
+
+    % Draw the stamp:
+    \node [rotate=20,font=\huge] {Passed};
+  }
+
+  % Private method:
+  \method shift origin(#1,#2) {
+    \tikzset{xshift=#1,yshift=#2}
+  }
+}
+\end{codeexample}
+    \end{command}
+\end{pgfmanualentry}
+
+\begin{command}{\pgfoosuper|(|\meta{class},\meta{object handle}|).|\meta{method name}|(|\meta{arguments}|)|}
+    在多重继承的情况下，该宏让你能更精细地控制调用哪个方法。该宏
+    调用 \meta{object handle} 指定对象的 \meta{method name}，但调用
+    哪个实现按如下方式确定：它将是 \meta{class} 之后（按方法解析顺序）
+    第一个定义 \meta{method name} 的类中的实现。
+\end{command}
+
+
+\subsection{属性}
+
+每个对象都有一组可随时间改变的属性。属性用 |\attribute| 命令声明，
+与 |\method| 命令一样，它只在 |\pgfooclass| 作用域内部定义。属性只能
+由方法修改。以 |stamp| 为例，|stamp| 对象的一个属性可能就是调用
+|apply| 方法时应盖印的文字。
+
+改变属性时，这一改变\emph{不}局限于当前 \TeX 组。改变会持续到对象
+生命结束，或直到该属性再次被改变。
+
+声明属性应使用 |\attribute| 命令：
+%
+\begin{command}{\attribute \meta{attribute name}\opt{|=|\meta{initial value}}|;|}
+    该命令只能放在 |\pgfooclass| 命令的体内。它声明名为
+    \meta{attribute name} 的属性。与方法名或类名一样，该名字可以
+    相当随意，但不应包含句点。合法名字如 |an_attribute?| 或
+    |my attribute|。
+
+    你可以可选地为属性指定 \meta{initial value}；若未给出，则自动
+    使用空字符串。初始值是对象刚创建之后、调用构造函数之前属性所
+    具有的值。
+    %
+\begin{codeexample}[code only]
+\pgfooclass{stamp}{
+  % This is the class stamp
+
+  \attribute text;
+  \attribute rotation angle = 20;
+
+  \method stamp(#1) {
+    \pgfooset{text}{#1} % Set the text
+  }
+
+  \method apply(#1,#2) {
+    \pgfoothis.shift origin(#1,#2)
+
+    % Draw the stamp:
+    \node [rotate=\pgfoovalueof{rotation angle},font=\huge]
+      {\pgfoovalueof{text}};
+  }
+
+  \method shift origin(#1,#2) { ... }
+
+  \method set rotation (#1) {
+    \pgfooset{rotation angle}{#1}
+  }
+}
+\end{codeexample}
+    %
+\end{command}
+
+属性只能在方法内部设置和读取，无法通过对象句柄这样做。用传统面向
+对象编程的话说，属性始终是私有的。若希望读取或修改属性，需要定义
+getter 和 setter 方法。
+
+属性的读写不使用方法调用所用的“点记法”。这主要出于效率原因。取而
+代之的是使用一组特殊宏，它们都\emph{只能在方法内部使用}。
+
+\begin{command}{\pgfooset\marg{attribute}\marg{value}}
+    把当前对象的 \meta{attribute} 设为 \meta{value}。
+    %
+\begin{codeexample}[code only]
+\method set rotation (#1) {
+  \pgfooset{rotation angle}{#1}
+}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfooeset\marg{attribute}\marg{value}}
+    执行与 |\pgfooset| 相同的操作，但在 |\edef| 完全展开上下文中进行。
+\end{command}
+
+\begin{command}{\pgfooappend\marg{attribute}\marg{value}}
+    该方法把给定 \meta{value} 追加到 \meta{attribute} 的末尾。
+\end{command}
+
+\begin{command}{\pgfooprefix\marg{attribute}\marg{value}}
+    该方法把给定 \meta{value} 添加到 \meta{attribute} 的开头。
+\end{command}
+
+\begin{command}{\pgfoolet\marg{attribute}\marg{macro}}
+    使用 \TeX 的 |\let| 命令，把当前对象的 \meta{attribute} 设为
+    \meta{macro} 的当前值。
+    %
+\begin{codeexample}[code only]
+\method foo () {
+  \pgfoolet{my func}\myfunc
+  % Changing \myfunc now has no effect on the value of attribute my func
+}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfoovalueof\marg{attribute}}
+    （最终）展开为当前对象 \meta{attribute} 的当前值。
+    %
+\begin{codeexample}[code only]
+\method apply(#1,#2) {
+  \pgfoothis.shift origin(#1,#2)
+
+  \node [rotate=\pgfoovalueof{rotation angle},font=\huge]
+    {\pgfoovalueof{text}};
+}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfooget\marg{attribute}\marg{macro}}
+    读取 \meta{attribute} 的当前值，并把结果存入 \meta{macro}。
+    %
+\begin{codeexample}[code only]
+...
+  \method get rotation (#1) {
+    \pgfooget{rotation angle}{#1}
+  }
+...
+
+\mystamp.get rotation(\therotation)
+``\therotation'' is now ``20'' (or whatever).
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{标识}
+\label{section-identities}
+
+每个对象都有一个唯一标识，它就是一个整数。可以用 |get id| 方法（下面
+讨论）取回对象 id，但通常无需这样做，因为 id 本身不能用于访问对象。
+相反，你通过对象的方法访问对象，而这些方法又只能通过对象句柄调用。
+
+对象句柄有四种创建方式：
+%
+\begin{enumerate}
+    \item 调用 |\pgfoonew|\meta{object handle}|=...| 会使
+        \meta{object handle} 成为指向新创建对象的句柄。
+    \item 使用 |\let| 为已有对象句柄创建别名：若 |\mystamp| 是句柄，
+        |\let\myotherstamp=\mystamp| 会为同一对象创建第二个句柄。
+    \item |\pgfooobj|\marg{id} 可用作指向给定 \meta{id} 对象的对象
+        句柄。
+    \item 使用 |get handle| 方法为给定对象创建句柄。
+\end{enumerate}
+
+下面看看后两种方式。
+
+\begin{command}{\pgfooobj\marg{id}}
+    只要 \meta{id} 是一个已存在对象（生命周期尚未到期的对象）的 id，
+    调用该命令就会得到指向该对象的句柄。随后可用该句柄调用方法：
+    %
+\begin{codeexample}[code only]
+% Create a new object:
+\pgfoonew \mystamp=new stamp()
+
+% Get the object's id and store it in \myid:
+\mystamp.get id(\myid)
+
+% The following two calls have the same effect:
+\mystamp.apply(1,1)
+\pgfooobj{\myid}.apply(1,1)
+\end{codeexample}
+    %
+\end{command}
+
+|get id| 方法可用于取回对象的 id。该方法为每个类预定义，你不应自己
+尝试定义这个名字的方法。
+
+\begin{predefinedmethod}{get id(\meta{macro})}
+    调用 \meta{obj}|.get id(|\meta{macro}|)| 会把对象 \meta{obj}
+    的 id 存入 \meta{macro}。这主要用于：你希望较长期保存一个对象，
+    又无法保证手头该对象的任何句柄以后仍然可用。
+
+    以后使用取回的 id 的唯一方式是调用 |\pgfooobj|。
+
+    存活的不同对象（仍在其被创建的作用域内）总是有不同的 id，因此
+    可以用 id 测试对象是否相等。但对象因其作用域结束而销毁后，同一个
+    id 可能被再次用于新创建的对象。
+
+    下面是一个需要调用该方法的典型应用：你希望收集一个对象列表，并
+    时不时为它们调用某个特定方法。在收集过程中，你希望提供一个名为
+    |\addtoobjectlist| 的宏，它以对象句柄为参数。把这个句柄存到某处
+    很容易，但句柄终究只是句柄。通常，在调用 |\addtoobjectlist| 后
+    不久，即使对象仍然存在，该句柄也不再有效甚至不复存在。这时你希望
+    保存对象 id 而不是句柄。因此，对于传给 |\addtoobjectlist| 的对象，
+    调用 |get id| 方法并保存得到的 id，而不是句柄。
+\end{predefinedmethod}
+
+还有第二个预定义方法，名为 |get handle|，同样用于创建对象句柄。
+
+\begin{predefinedmethod}{get handle(\marg{macro name})}
+    为对象调用该方法会使 \meta{macro name} 成为指向给定对象的句柄。
+    对于任意对象句柄 |\obj|（|\pgfoothis| 除外），下面两者效果相同：
+    %
+    \begin{enumerate}
+        \item |\let|\meta{macro name}|=\obj|
+        \item |\obj.get handle(|\meta{macro name}|)|
+    \end{enumerate}
+
+    第一种方式更简单也更快。但对于 |\pgfoothis| 存在区别：调用
+    |\pgfoothis.get handle(|\meta{macro name}|)| 会使
+    \meta{macro name} 成为指向当前对象的对象句柄，即使方法结束后也
+    持续如此。相比之下，|\let|\meta{macro name}|=\pgfoothis| 会使
+    |\obj| 等同于非常特殊的宏 |\pgfoothis|，因此 |\obj| 始终引用
+    当前对象，而当前对象可能随时间改变。
+\end{predefinedmethod}
+
+
+\subsection{object 类}
+\label{section-object}
+
+面向对象模块预定义了一个基础类 |object|，可在不同场合用作基类。
+
+\begin{ooclass}{object}
+    该类目前只实现一个方法：
+
+    \begin{method}{copy(\meta{handle})}
+        创建一个新对象，并把其（已声明）属性的值初始化为原对象的值。
+        该方法接受一个参数：一个接收副本句柄的控制序列。
+    \end{method}
+\end{ooclass}
+
+
+\subsection{signal 类}
+\label{section-signals}
+
+除了定义和使用类与对象的基本机制之外，还预定义了 |signal| 类。它
+实现了所谓的信号--槽机制。
+
+\begin{ooclass}{signal}
+    该类用于实现简单的信号--槽机制。思路如下：时不时会发生一些特殊
+    事件，需要通知若干对象。可能发生不同的事件，不同对象会对这些事件
+    感兴趣。|signal| 对象可用于发出“某类特殊事件已发生”的信号。
+    例如，一个信号对象可用于发出“一页已输出”的事件信号；另一个信号
+    可用于发出“一个图形即将排版”的信号，等等。
+
+    对象可以“接入”信号：把自己的一个方法（此时称为\emph{槽}）
+    \emph{连接}到信号。此后每当信号被\emph{发射}，被连接对象的方法
+    就会被调用。只要参数列表匹配，不同对象可以把不同槽连接到同一
+    信号。例如，用于发出“已到达页面末尾”信号的对象，发射信号时可能
+    以成品页所在的盒子编号为参数（实际上，成品页总在盒子 255 中）。
+    于是一个对象可以把方法 |handle page(#1)| 连接到该信号，另一个
+    对象可以把方法 |emergency action(#1)| 连接到该信号，等等。
+
+    目前无法从信号中“注销”或“分离”槽，也就是说，对象一旦连接到信号，
+    就会持续接收该信号的发射，直到信号生命周期结束。即使对象已不存在
+    （但信号还在）也是如此，因此必须注意：信号对象应总是在监听它的
+    对象之后创建。
+
+    \begin{method}{signal()}
+        构造函数什么也不做。
+    \end{method}
+
+    \begin{method}{connect(\meta{object handle},\meta{method name})}
+        该方法以一个 \meta{object handle} 和该对象的一个
+        \meta{method name} 为参数。它会把对象--方法对排入一个内部
+        列表；每当信号发射内容时，就调用该对象的该方法。
+
+        注意不要把 |\pgfoothis| 作为 \meta{object handle} 传入，那会
+        使信号对象连接到自身。相反，若希望把信号连接到当前对象的
+        方法，需要先用 |get handle| 方法创建一个别名：
+        %
+\begin{codeexample}[code only]
+\pgfooclass{some class}{
+  \method some class() {
+    \pgfoothis.get handle(\me)
+    \somesignal.connect(\me,foo)
+    \anothersignal.connect(\me,bar)
+  }
+  \method foo () {}
+  \method bar (#1,#2) {}
+}
+\pgfoonew \objA=new some class()
+\pgfoonew \objB=new some class()
+\end{codeexample}
+    \end{method}
+
+    \begin{method}{emit(\meta{arguments})}
+        该方法向所有已连接的槽发射信号。这意味着：对于此前通过调用
+        |connect| 连接的所有对象，会用给定 \meta{arguments} 调用
+        调用 |connect| 时指定的方法（槽）。
+        %
+\begin{codeexample}[code only]
+\anothersignal.emit(1,2)
+% will call \objA.bar(1,2) and \objB.bar(1,2)
+\end{codeexample}
+    \end{method}
+\end{ooclass}
+
+
+\subsection{实现说明}
+
+供好奇者参考，下面是关于 oo 系统如何实现的一些说明：
+%
+\begin{itemize}
+    \item 有一个对象 id 计数器，每次创建对象时递增。但该计数器局限于
+        当前作用域，也就是说每个作用域结束时都会重置，这对应于：作用域
+        结束时，该作用域内创建的所有对象都失效。于是新创建的对象会与
+        “已删除”对象拥有相同的 id。
+    \item 属性全局存储。每个对象的每个属性都有一个宏，其名字由对象
+        id 和属性名组合而成。对象属性的改变始终是全局的。
+    \item 调用垃圾回收器会执行一个循环，尝试寻找对象编号大于当前存活
+        对象最大编号的对象。随后通过调用这些（死亡）对象的一个特殊
+        内部方法，释放这些对象的全局属性（设为 |\relax|）。垃圾回收器
+        在每个创建过对象的组之后用 |\aftergroup| 自动调用。
+    \item 调用方法时，在方法调用之前会执行一段代码，把存储当前对象
+        id 的全局计数器设为被调用对象的 id；方法调用之后插入一段代码，
+        把全局计数器恢复为原值。这一过程不使用作用域，因此需要一些
+        巧妙的 |\expandafter| 技巧。请注意，由于这一过程，不能在方法
+        末尾使用 |\pgfutil@ifnextchar| 这样的命令。
+    \item 对象句柄只包含把当前对象编号设置为被调用对象编号、以及随后
+        恢复编号的代码。
+\end{itemize}

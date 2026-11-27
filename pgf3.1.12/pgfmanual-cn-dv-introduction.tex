@@ -1,0 +1,68 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{数据可视化简介}
+
+\emph{数据可视化}是把通常由多个数值构成的\emph{数据点}转换为图形表示的过程。例子包括广为人知的函数绘图，但饼图、柱状图、箱线图或向量场也都是数据可视化的例子。
+
+\pgfname\ 的数据可视化子系统采用一种通用、开放的方法进行数据可视化。与 \pgfname\ 中的其他部分一样，数据可视化系统也包含一个功能强大但不那么易用的基础层，以及一个灵活性较低但易用得多的前端层。本节概述数据可视化系统背后的基本思想。
+
+
+\subsection{概念：数据点}
+\label{section-dv-intro-data-points}
+
+数据可视化最重要的输入始终是原始数据。这些数据通常以不同格式存在，数据可视化子系统提供了读取这些格式的方法，也提供了定义新输入格式的方法。然而，抛开输入格式不谈，我们可以问：数据可视化子系统应当能够处理什么样的数据？对于二维绘图，我们需要实数对的列表；对于柱状图，我们通常需要一个数字列表，可能还附带一些颜色和标签；对于曲面图，我们需要实数三元组构成的矩阵；对于向量场，我们需要更加复杂的数据。
+
+数据可视化子系统不对所处理的数据类型做任何假设。相反，整个“渲染流水线”都围绕一个称为\emph{数据点}的概念展开。从概念上讲，数据点是一个任意复杂的记录，表示一条需要被可视化的数据。数据点\emph{并不仅是}平面上的坐标或待可视化的数值；相反，它们表示待可视化数据的基本单位。
+
+请看下面的例子：在一次实验中，我们让一辆汽车沿道路行驶，并安装了各种测量仪器。我们测量汽车的位置、时间、速度、行驶方向、加速度，可能还有一些其他值。一个数据点将由这样一条记录构成：时间戳连同汽车当前位置（大概两三个数字）、速度向量（又两三个数字）、加速度（又两三个数字），也许还有当前实验的标签文字。
+
+数据点应当“信息丰富”。它们甚至可能包含比实际可视化内容更多的信息。渲染流水线的职责是挑出与某一次特定数据可视化相关的信息——对同一数据的另一次可视化可能选取数据点的不同侧面，从而有望带来对数据的新洞察。
+
+从技术上讲，数据点没有专门的数据结构。相反，当调用名为|\pgfdatapoint|的特殊宏时，当前作用域内所有已设置、带|/data point/|前缀的键的“全体”便构成了该数据点。这种方法既非常通用又相当快速，因为无需创建额外的数据结构。
+
+
+\subsection{概念：可视化流水线}
+
+\emph{可视化流水线}是对待可视化数据执行的一系列操作。数据以一长串复杂数据点的形式提交给可视化流水线。可视化流水线会对这串数据点进行若干遍处理。在第一遍（或前几遍）——称为\emph{考察阶段}——中，系统收集关于数据点的信息，例如最小值和最大值，这对于把数据自动适配到给定区域很有用。在遍历数据的主遍——称为\emph{可视化阶段}——中，数据点才被真正可视化，例如以线条或点的形式。
+
+与数据点一样，可视化流水线不对期望何种可视化做任何假设。事实上，甚至可以用它生成一个纯文本表格。这种灵活性通过大量使用对象和信号来实现：当一次数据可视化开始时，会初始化若干信号（信号的介绍见第~\ref{section-signals}节）。然后，会创建许多监听这些信号的“可视化对象”。这些对象都参与处理数据点。例如，一个|interval mapper|对象的职责是把数据点的一个属性（如汽车速度）映射到另一个属性（如绘图的$y$轴）。对每个数据点，不同信号按一定顺序被触发，各个可视化对象便有机会为实际可视化准备该数据点。沿用上面的例子：由于要求的是对数图，可能还有第二个|interval mapper|，它取计算出的$y$位置并对其取对数。接着，可能使用另一个映射器——这次是|polar mapper|——把一切映射到极坐标。在此之后，一个|plot mark visualizer|可能会在计算出的位置真正绘制出一些东西。
+
+渲染流水线背后的整体思路是：理想情况下，只需向可视化流水线添加一两个新对象，就能实现新种类的数据可视化。此外，不同种类的绘图还能以新颖的方式组合起来，而这在其他做法中通常非常困难。例如，可视化流水线让创建（比如说）极坐标半对数箱线图变得容易。乍一看，这类新绘图可能显得无关紧要，但数据可视化的全部意义就在于从尽可能多的不同角度获得对数据的洞察。
+
+当然，为渲染流水线创建新类和新对象并非易事，因此大多数用户只会使用现有类，这些类因而应当尽可能灵活。但即便只打算使用现有类，要正确搭建流水线仍然棘手，因为各对象的顺序显然很重要，而且轴、刻度之类的东西都需要配置和照料。出于这个原因，前端库提供了预配置好的渲染流水线，使用户只需简单地声明某次数据可视化应当呈现为带|school book axes|的|line plot|，或带|scientific axes|的|line plot|；这会自动选出适合此类绘图的某条可视化流水线：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}[scale=.7]
+  \datavisualization [school book axes, visualize as smooth line]
+  data [format=function] {
+    var x : interval [-2:2];
+    func y = \value x*\value x + 1;
+  };
+\end{tikzpicture}
+\end{codeexample}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}[scale=.7]
+  \datavisualization [scientific axes, visualize as smooth line]
+  data [format=function] {
+    var x : interval [-2:2];
+    func y = \value x*\value x + 1;
+  };
+\end{tikzpicture}
+\end{codeexample}
+%
+使用者仍需配置这样的绘图（选择样式和主题，并指定应使用数据点的哪些属性），但总体而言，指定绘图是相当简单的。
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

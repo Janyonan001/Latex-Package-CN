@@ -1,0 +1,537 @@
+%% codeexample.sty
+%%
+%% Standalone LaTeX package providing the 'codeexample' environment from
+%% the PGF/TikZ manual.
+%%
+%% Source: pgfmanual-en-macros.tex (PGF manual macro engine).
+%% Copyright of the extracted code: 2019 by Till Tantau.
+%% License of the original code: LPPL 1.3 / GNU FDL / GNU GPL -- see
+%%   doc/generic/pgf/licenses/LICENSE in the PGF distribution.
+%%
+%% Extracted code ranges (line numbers refer to pgfmanual-en-macros.tex):
+%%   lines   16-18  : background colours required by the environment
+%%   lines 1517-1653: codeexample infrastructure
+%%                    (e-TeX check, \find@example catcode trick, comment
+%%                     handling, TAB handling, the /codeexample key set)
+%%   lines 1654-1872: environment body
+%%                    (file reading, \codeexample, \endofcodeexample,
+%%                     \endcodeexample, \pgfmanualdolisting)
+%%   lines 1892-1943: syntax highlighting style and colours
+%%                    (/codeexample/syntax hilighting,
+%%                     \pgfmanualswitchoncolors, \pgfmanualwordstartup,
+%%                     \noligs, \pgfmanualnoligs)
+%%
+%% Adaptations for standalone use (each marked [ADAPT] in the code):
+%%   [ADAPT] \PackageError{pgfmanual-macros}{...} changed to {codeexample}
+%%   [ADAPT] `\usepackage{pgfmanual}` (orig. line 1876) replaced by loading
+%%           pgfmanual.code.tex below, with a plain-listing fallback when
+%%           the pgfmanual support files are not installed.
+%%   [ADAPT] stray \makeatletter/\makeatother toggles, the commented-out
+%%           "autoxref" block and the editor trailer are omitted.
+%%   [ADAPT] v1.1: `width/.code` and `\code@width` now use \dimexpr. The
+%%           manual's originals use plain \setlength arithmetic
+%%           ("4cm+7pt" / "\linewidth-12pt-\codeexamplewidth"), which is
+%%           only evaluable because the manual preamble loads the calc
+%%           package (pgfmanual-en-main-preamble.tex). Without calc,
+%%           native \setlength leaks "+7pt" as text and rejects an
+%%           internal dimension after "-" ("Missing number"). \dimexpr is
+%%           an e-TeX primitive, behaves identically and needs no calc.
+%%
+%% Requirements (loaded automatically):
+%%   tikz (pgfkeys, pgffor, pgfutil), xcolor, graphicx, hyperref, calc,
+%%   and the pgfmanual support files pgfmanual.code.tex / pgfmanual.prettyprinter.
+%%   code.tex / pgfmanual.pdflinks.code.tex (they must be on the \input
+%%   path; they ship next to this file in the PGF manual sources).
+%%   calc is loaded for compatibility with the manual, but no longer
+%%   required by the environment internals (see [ADAPT] v1.1 above).
+%%
+%% The /codeexample keys (= the environment options) are documented in the
+%% comment block right above the \pgfqkeys{/codeexample}{...} definition.
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{codeexample}[2026/10/26 v1.2 codeexample environment from pgfmanual-en-macros]
+
+\RequirePackage{tikz}      % pgfkeys, pgffor, pgfutil, xcolor (loaded by pgf)
+\RequirePackage{xcolor}    % \colorbox, \colorlet, \textcolor, \definecolor
+\RequirePackage{graphicx}  % \scalebox (animation snapshots)
+\RequirePackage{hyperref}  % \hypertarget (pdflinks auto cross references)
+\RequirePackage{calc}      % \setlength arithmetic: \code@width uses
+                           % \linewidth-12pt-\codeexamplewidth (the manual
+                           % itself loads calc in its preamble)
+
+% Load the pretty-printer / pdflinks support exactly as the manual does
+% (pgfmanual.sty -> pgfmanual.code.tex -> prettyprinter + pdflinks).
+% [ADAPT] fallback added for standalone use when the support files are
+% not installed: listings are then typeset verbatim without highlighting.
+\IfFileExists{pgfmanual.code.tex}{%
+  \input{pgfmanual.code.tex}%
+}{%
+  \PackageWarningNoLine{codeexample}{pgfmanual.code.tex not found -- code listings will be typeset without syntax highlighting}%
+  \pgfkeys{%
+    /codeexample/typeset listing/.code={#1},
+    /codeexample/prettyprint/base color/.initial=,
+    /pdflinks/render hyperlink/.code={#1},
+  }%
+}
+
+\makeatletter
+%%% ================ extracted code (verbatim, see header) ================
+\definecolor{graphicbackground}{rgb}{0.96,0.96,0.8}
+\definecolor{codebackground}{rgb}{0.9,0.9,1}
+\definecolor{animationgraphicbackground}{rgb}{0.96,0.96,0.8}
+\ifx\scantokens\@undefined
+  \PackageError{codeexample}{You need to use extended latex
+    (elatex) or (pdfelatex) to process this document}{}
+\fi
+
+\begingroup
+\catcode`|=0
+\catcode`[= 1
+\catcode`]=2
+\catcode`\{=12
+\catcode `\}=12
+\catcode`\\=12 |gdef|find@example#1\end{codeexample}[|endofcodeexample[#1]]
+|endgroup
+
+% define \returntospace.
+%
+% It should define NEWLINE as {}, spaces and tabs as \space.
+\begingroup
+\catcode`\^=7
+\catcode`\^^M=13
+\catcode`\^^I=13
+\catcode`\ =13%
+\gdef\returntospace{\catcode`\ =13\def {\space}\catcode`\^^I=13\def^^I{\space}}
+\gdef\showreturn{\show^^M}
+\endgroup
+
+\begingroup
+\catcode`\%=13
+\catcode`\^^M=13
+\gdef\commenthandler{\catcode`\%=13\def%{\@gobble@till@return}}
+\gdef\@gobble@till@return#1^^M{}
+\gdef\@gobble@till@return@ignore#1^^M{\ignorespaces}
+\gdef\typesetcomment{\catcode`\%=13\def%{\@typeset@till@return}}
+\gdef\@typeset@till@return#1^^M{{\def%{\char`\%}\textsl{\char`\%#1}}\par}
+\endgroup
+
+% Define tab-implementation functions
+%   \codeexample@tabinit@replacementchars@
+% and
+%   \codeexample@tabinit@catcode@
+%
+% They should ONLY be used in case that tab replacement is active.
+%
+% This here is merely a preparation step.
+%
+% Idea:
+% \codeexample@tabinit@catcode@ will make TAB active
+% and
+% \codeexample@tabinit@replacementchars@ will insert as many spaces as
+% /codeexample/tabsize contains.
+{
+\catcode`\^^I=13
+% ATTENTION: do NOT use tabs in these definitions!!
+\gdef\codeexample@tabinit@replacementchars@{%
+ \begingroup
+ \count0=\pgfkeysvalueof{/codeexample/tabsize}\relax
+ \toks0={}%
+ \loop
+ \ifnum\count0>0
+  \advance\count0 by-1
+  \toks0=\expandafter{\the\toks0\ }%
+ \repeat
+ \xdef\codeexample@tabinit@replacementchars@@{\the\toks0}%
+ \endgroup
+ \let^^I=\codeexample@tabinit@replacementchars@@
+}%
+\gdef\codeexample@tabinit@catcode@{\catcode`\^^I=13}%
+}%
+
+% Called after any options have been set. It assigns
+%   \codeexample@tabinit@catcode
+% and
+%   \codeexample@tabinit@replacementchars
+% which are used inside of 
+%\begin{codeexample}
+% ...
+%\end{codeexample}
+%
+% \codeexample@tabinit@catcode  is either \relax or it makes tab
+% active.
+%
+% \codeexample@tabinit@replacementchars is either \relax or it inserts
+% a proper replacement sequence for tabs (as many spaces as
+% configured)
+\def\codeexample@tabinit{%
+  \ifnum\pgfkeysvalueof{/codeexample/tabsize}=0\relax
+    \let\codeexample@tabinit@replacementchars=\relax
+    \let\codeexample@tabinit@catcode=\relax
+  \else
+    \let\codeexample@tabinit@catcode=\codeexample@tabinit@catcode@
+    \let\codeexample@tabinit@replacementchars=\codeexample@tabinit@replacementchars@
+  \fi
+}
+
+\newif\ifpgfmanualtikzsyntaxhilighting
+
+\pgfqkeys{/codeexample}{%
+  width/.code=  {\setlength\codeexamplewidth{\dimexpr#1\relax}},% [ADAPT] 原为 \setlength\codeexamplewidth{#1}：手册环境靠 calc 宏包支持算术表达式 4cm+7pt；\dimexpr 为 e-TeX 原语，使独立宏包不依赖 calc 加载时序也能正确求值
+  graphic/.code=  {\colorlet{graphicbackground}{#1}},
+  code/.code=  {\colorlet{codebackground}{#1}},
+  execute code/.is if=code@execute,
+  hidden/.is if=code@hidden,
+  code only/.code=  {\code@executefalse},
+  setup code/.code=  {\pgfmanual@setup@codetrue\code@executefalse},
+  multipage/.code=  {\code@executefalse\pgfmanual@multipage@codetrue},
+  pre/.store in=\code@pre,
+  post/.store in=\code@post,
+  % #1 is the *complete* environment contents as it shall be
+  % typeset. In particular, the catcodes are NOT the normal ones.
+  % [ADAPT] typeset listing 键已从本键区移除：prettyprinter（pgfmanual.code.tex）
+  % 会将它设置为 \pgfmanualprettyprintcode{#1}。若在此处重复定义 {#1}，
+  % 会因加载顺序问题覆盖 prettyprinter 的设置，导致代码失去语法高亮。
+  %（手册中 pgfmanual.code.tex 在 en-macros 键定义区之后加载，故无此问题。）
+  render instead/.store in=\code@render,
+  vbox/.code=  {\def\code@pre{\vbox\bgroup\setlength{\hsize}{\linewidth-6pt}}\def\code@post{\egroup}},
+  ignorespaces/.code=  {\let\@gobble@till@return=\@gobble@till@return@ignore},
+  leave comments/.code=  {\def\code@catcode@hook{\catcode`\%=12}\let\commenthandler=\relax\let\typesetcomment=\relax},
+  tabsize/.initial=0,% FIXME : this here is merely used for indentation. It is just a TAB REPLACEMENT.
+  every codeexample/.style={width=4cm+7pt, tikz syntax=true},
+  from file/.code={\codeexamplefromfiletrue\def\codeexamplesource{#1}},
+  tikz syntax/.is if=pgfmanualtikzsyntaxhilighting,
+  animation list/.store in=\code@animation@list,
+  animation pre/.store in=\code@animation@pre,
+  animation post/.store in=\code@animation@post,
+  animation scale/.store in=\pgfmanualanimscale,
+  animation bb/.style={
+    animation pre={
+      \tikzset{
+        every picture/.style={
+          execute at begin picture={
+            \useasboundingbox[clip] #1;}
+        }
+      }
+    }
+  },
+  preamble/.store in=\code@preamble,
+}
+
+\def\pgfmanualanimscale{.5}
+
+\newread\examplesource
+
+
+% Opening, reading and closing the results file
+
+\def\opensource#1{
+  \immediate\openin\examplesource=#1
+}
+\def\do@codeexamplefromfile{%
+  \immediate\openin\examplesource\expandafter{\codeexamplesource}%
+  \def\examplelines{}%
+  \readexamplelines
+  \closein\examplesource
+  \expandafter\endofcodeexample\expandafter{\examplelines}%
+  \global\let\endcodeexample\codeexample@fromfile@endcodeexample%
+}
+
+\def\readexamplelines{
+  \ifeof\examplesource%
+  \else
+    \immediate\read\examplesource to \exampleline
+    \expandafter\expandafter\expandafter\def\expandafter\expandafter\expandafter\examplelines\expandafter\expandafter\expandafter{\expandafter\examplelines\exampleline}
+    \expandafter\readexamplelines%
+  \fi
+}
+
+\let\code@animation@pre\pgfutil@empty
+\let\code@animation@post\pgfutil@empty
+\let\code@animation@list\pgfutil@empty
+
+\let\code@pre\pgfutil@empty
+\let\code@post\pgfutil@empty
+\let\code@render\pgfutil@empty
+\let\code@preamble\pgfutil@empty
+\def\code@catcode@hook{}
+
+\newif\ifpgfmanual@multipage@code
+\newif\ifpgfmanual@setup@code
+\newif\ifcodeexamplefromfile
+\newdimen\codeexamplewidth
+\newif\ifcode@execute
+\newif\ifcode@hidden
+\newbox\codeexamplebox
+\def\codeexample[#1]{%
+  \global\let\pgfmanual@do@this\relax%
+  \aftergroup\pgfmanual@do@this%
+  \begingroup%
+  \code@executetrue
+  \pgfqkeys{/codeexample}{every codeexample,#1}%
+  \pgfmanualswitchoncolors%
+  \ifcodeexamplefromfile\begingroup\fi
+  \codeexample@tabinit% assigns \codeexample@tabinit@[catcode,replacementchars]
+  \parindent0pt
+  \begingroup%
+  \par% this \par is not inside \ifcode@hidden because we want to switch to vmode
+  \ifcode@hidden\else
+    \medskip%
+  \fi
+  \let\do\@makeother%
+  \dospecials%
+  \obeylines%
+  \@vobeyspaces%
+  \catcode`\%=13%
+  \catcode`\^^M=13%
+  \code@catcode@hook%
+  \codeexample@tabinit@catcode
+  \relax%
+  \ifcodeexamplefromfile%
+    \expandafter\do@codeexamplefromfile%
+  \else%
+    \expandafter\find@example%
+  \fi}
+\def\endofcodeexample#1{%
+  \endgroup%
+  \ifpgfmanual@setup@code%
+    \gdef\pgfmanual@do@this{%
+      {%
+        \returntospace%
+        \commenthandler%
+        % ensures the active ^^M is protected thus won't be expanded in the
+        % following \xdef\code@temp{#1}
+        \obeylines%
+        \xdef\code@temp{#1}% removes returns and comments
+      }%
+      \edef\pgfmanualmcatcode{\the\catcode`\^^M}%
+      \catcode`\^^M=9\relax%
+      \expandafter\scantokens\expandafter{\code@temp}%
+      \catcode`\^^M=\pgfmanualmcatcode%
+    }%
+  \fi%
+  \ifcode@hidden\else
+    \ifcode@execute%
+      \setbox\codeexamplebox=\hbox{%
+        \ifx\code@render\pgfutil@empty%
+        {%
+          {%
+            \returntospace%
+            \commenthandler%
+            % ensures the active ^^M is protected thus won't be expanded in the
+            % following \xdef\code@temp{#1}
+            \obeylines%
+            \xdef\code@temp{#1}% removes returns and comments
+          }%
+          \catcode`\^^M=9%
+          \colorbox{graphicbackground}{\color{black}\ignorespaces%
+            \code@pre\expandafter\scantokens\expandafter{\code@temp\ignorespaces}\code@post\ignorespaces}%
+        }%
+        \else%
+          \global\let\code@temp\code@render%
+          \colorbox{graphicbackground}{\color{black}\ignorespaces%
+            \code@render}%
+        \fi%
+      }%
+      \ifx\code@animation@list\pgfutil@empty%
+      \else%
+      \setbox\codeexampleboxanim=\vbox{%
+        \rightskip0pt\leftskip0pt plus1filll%
+        \ifdim\wd\codeexamplebox>\codeexamplewidth%
+        \else%
+          \hsize\codeexamplewidth%
+          \advance\hsize by2cm%
+        \fi%
+        \leavevmode\catcode`\^^M=9%
+        \foreach \pgfmanualtime/\pgfmanualtimehow in\code@animation@list{%
+          \setbox\codeexampleboxanim=\hbox{\colorbox{animationgraphicbackground}{%
+              \tikzset{make snapshot of=\pgfmanualtime}%
+              \scalebox{\pgfmanualanimscale}{\color{black}\ignorespaces%
+                \code@animation@pre\expandafter\scantokens\expandafter{\code@temp\ignorespaces}\code@animation@post\ignorespaces}%
+            }}%
+          \space\raise4pt\hbox to0pt{\vrule width0pt height1em\hbox
+            to\wd\codeexampleboxanim{\hfil\scriptsize$t{=}\pgfmanualtimehow \mathrm s$\hfil}\hss}%
+          \lower\ht\codeexampleboxanim\box\codeexampleboxanim\hfil\penalty0\hskip0ptplus-1fil%
+        }%
+      }%
+      \setbox\codeexampleboxanim=\hbox{\hbox{}\hskip-2cm\box\codeexampleboxanim}%
+      \fi%
+      \ifdim\wd\codeexamplebox>\codeexamplewidth%
+        \def\code@start{\par}%
+        \def\code@flushstart{}\def\code@flushend{}%
+        \def\code@mid{\parskip2pt\par\noindent}%
+        \def\code@width{\linewidth-6pt}%
+        \def\code@end{}%
+      \else%
+        \def\code@start{%
+          \linewidth=\textwidth%
+          \parshape \@ne 0pt \linewidth
+          \leavevmode%
+          \hbox\bgroup}%
+        \def\code@flushstart{\hfill}%
+        \def\code@flushend{\hbox{}}%
+        \def\code@mid{\hskip6pt}%
+        \def\code@width{\dimexpr\linewidth-12pt-\codeexamplewidth\relax}% [ADAPT] 原为 \linewidth-12pt-\codeexamplewidth，TeX 维度赋值中内部维度不能作为加减链项，窄内容默认执行模式下会报 Missing number；改用 \dimexpr 行为等价且合法
+        \def\code@end{\egroup}%
+      \fi%
+      \code@start%
+      \noindent%
+      \begin{minipage}[t]{\codeexamplewidth}\raggedright
+        \hrule width0pt%
+        \footnotesize\vskip-1em%
+        \code@flushstart\box\codeexamplebox\code@flushend%
+        \vskip0pt%
+        \leavevmode%
+        \box\codeexampleboxanim%
+        \vskip-1ex
+        \leavevmode%
+      \end{minipage}%
+    \else%
+      \def\code@mid{\par}
+      \def\code@width{\linewidth-6pt}
+      \def\code@end{}
+    \fi%
+    \code@mid%
+      \ifpgfmanual@multipage@code%
+        {%
+          \pgfkeysvalueof{/codeexample/prettyprint/base color}%
+          \pgfmanualdolisting{#1}%
+        }%
+      \else%
+        \colorbox{codebackground}{%
+          \pgfkeysvalueof{/codeexample/prettyprint/base color}%
+          \begin{minipage}[t]{\code@width}%
+            \pgfmanualdolisting{#1}%
+          \end{minipage}}%
+      \fi%
+    \code@end%
+    \par%
+    \medskip
+  \fi
+  \endcodeexample\endgroup%
+}
+
+\def\endcodeexample{\endgroup}
+
+%% [ADAPT] from-file group-balance fix (v1.1): upstream's \do@codeexamplefromfile
+%% reads the file and calls \endofcodeexample directly, so the source-level
+%% \end{codeexample} is NOT consumed by a grab as in the normal path. By the
+%% time LaTeX's \end processes it, \endofcodeexample's tail has already closed
+%% the environment's groups; \@currenvir then reverts to 'document' and the
+%% run dies with a LaTeX Error about \begin{document} ended by \end{codeexample}.
+%% (The PGF manual itself never uses the from file key, so this never surfaced
+%% upstream.) The fix lets the trailing \end{codeexample} run LaTeX's \end
+%% machinery with \@currenvir still equal to codeexample: \endcodeexample is
+%% temporarily turned into a no-op that restores itself, so the \endgroup in
+%% \end's tail closes the \begin group while \@checkend still passes.
+\let\codeexample@orig@endcodeexample\endcodeexample
+\def\codeexample@fromfile@endcodeexample{%
+  \global\let\endcodeexample\codeexample@orig@endcodeexample%
+}
+\newbox\codeexampleboxanim
+
+\def\pgfmanualdolisting#1{%
+      {%
+        \let\do\@makeother
+        \dospecials
+        \frenchspacing\@vobeyspaces
+        \normalfont\ttfamily\footnotesize
+        \typesetcomment%
+        \codeexample@tabinit@replacementchars
+        \@tempswafalse
+        \def\par{%
+          \if@tempswa
+          \leavevmode \null \@@par\penalty\interlinepenalty
+          \else
+          \@tempswatrue
+          \ifhmode\@@par\penalty\interlinepenalty\fi
+          \fi}%
+        \obeylines
+        \everypar \expandafter{\the\everypar \unpenalty}%
+        \ifx\code@preamble\pgfutil@empty\else
+          \pgfutil@tempdima=\hsize
+          \vbox{\hsize=\pgfutil@tempdima
+              \raggedright\scriptsize\detokenize\expandafter{\code@preamble}}%
+        \fi
+        \pgfkeysvalueof{/codeexample/typeset listing/.@cmd}{#1}\pgfeov
+      }%
+}
+\newdimen\pgfmanualcslinkpreskip
+
+% Styling of the pretty printer
+\pgfkeys{
+  /codeexample/syntax hilighting/.style={
+    /codeexample/prettyprint/key name/.code={\textcolor{keycolor}{\pgfmanualpdfref{##1}{\noligs{##1}}}},
+    /codeexample/prettyprint/key name with handler/.code 2 args={\textcolor{keycolor}{\pgfmanualpdfref{##1}{\noligs{##1}}}/\textcolor{blue!70!black}{\pgfmanualpdfref{/handlers/##2}{\noligs{##2}}}},
+    /codeexample/prettyprint/key value display only/.code={\textcolor{keycolor}{{\itshape{\let\pgfmanualwordstartup\relax\pgfmanualprettyprintcode{##1}}}}},
+    /codeexample/prettyprint/cs/.code={\textcolor{cscolor}{\pgfmanualcslinkpreskip4.25pt\pgfmanualpdfref{##1}{\noligs{##1}}}},
+    /codeexample/prettyprint/cs with args/.code 2 args={\textcolor{black}{\pgfmanualcslinkpreskip4.25pt\pgfmanualpdfref{##1}{\noligs{##1}}}\{\textcolor{black}{\pgfmanualprettyprintcode{##2}}\pgfmanualclosebrace},
+    /codeexample/prettyprint/cs arguments/pgfkeys/.initial=1,
+    /codeexample/prettyprint/cs/pgfkeys/.code 2 args={\textcolor{black}{\pgfmanualcslinkpreskip4.25pt\pgfmanualpdfref{##1}{\noligs{##1}}}\{\textcolor{black}{\pgfmanualprettyprintpgfkeys{##2}}\pgfmanualclosebrace},
+    /codeexample/prettyprint/cs arguments/begin/.initial=1,
+    /codeexample/prettyprint/cs/begin/.code 2 args={\textcolor{black}{##1}\{\textcolor{cscolor}{\pgfmanualpdfref{##2}{\noligs{##2}}}\pgfmanualclosebrace},
+    /codeexample/prettyprint/cs arguments/end/.initial=1,
+    /codeexample/prettyprint/cs/end/.code 2 args={\textcolor{black}{##1}\{\textcolor{cscolor}{\pgfmanualpdfref{##2}{\noligs{##2}}}\pgfmanualclosebrace},
+    /codeexample/prettyprint/word/.code={\pgfmanualwordstartup{\begingroup\pgfkeyssetvalue{/pdflinks/search key prefixes in}{}\pgfmanualpdfref{##1}{\noligs{##1}}\endgroup}},
+    /codeexample/prettyprint/point/.code={\textcolor{pointcolor}{\noligs{##1}}},%
+    /codeexample/prettyprint/point with cs/.code 2 args={\textcolor{pointcolor}{(\pgfmanualpdfref{##1}{\noligs{##1}}:\noligs{##2}}},%
+    /codeexample/prettyprint/comment font=\itshape,
+    /codeexample/prettyprint/base color/.initial=\color{basecolor},
+    /pdflinks/render hyperlink/.code={%
+      {\setbox0=\hbox{##1}%
+        \rlap{{\color{linkcolor}\dimen0\wd0\advance\dimen0by-\pgfmanualcslinkpreskip\hskip\pgfmanualcslinkpreskip\vrule width\dimen0 height-1pt depth1.6pt}}%
+        \box0%
+      }%
+    }
+  },/codeexample/syntax hilighting
+}
+
+\colorlet{keycolor}{black}
+\colorlet{cscolor}{black}
+\colorlet{pointcolor}{black}
+\colorlet{basecolor}{black}
+\colorlet{linkcolor}{black!8}
+
+\def\pgfmanualswitchoncolors{%
+  \colorlet{keycolor}{green!50!black}%
+  \colorlet{cscolor}{blue!70!black}
+  \colorlet{pointcolor}{violet}
+  \colorlet{basecolor}{black!55}
+  \colorlet{linkcolor}{white}
+}
+
+
+\def\pgfmanualwordstartup{\textcolor{black}}
+
+\def\noligs#1{\pgfmanualnoligs#1\kern0pt--\pgf@stop}%
+\def\pgfmanualnoligs#1--{%
+  \pgfutil@ifnextchar\pgf@stop{#1\pgfutil@gobble}{#1-\kern0pt-\kern0pt\pgfmanualnoligs}%
+}
+
+%	完整走一遍（含 \kern0pt 的位置）
+%	输入 \noligs{(0,0) -- (1,1)}：
+%	第一步——\noligs 追加哨兵：
+%	plaintext
+%	\pgfmanualnoligs (0,0) -- (1,1)\kern0pt--\pgf@stop
+%	第二步—— 第一次匹配 #1--：第一个 -- 是原文的（"空格 -- 空格" 那对），于是：
+%	plaintext
+%	#1 = "(0,0) "（含尾随空格）
+%	吃掉原文的 "--"
+%	剩余: (1,1)\kern0pt--\pgf@stop
+%	\ifnextchar 看剩余第一个 token：是 (，不是 \pgf@stop → 走递归分支：
+%	plaintext
+%	输出: (0,0) -\kern0pt-\kern0pt
+%	递归: \pgfmanualnoligs(1,1)\kern0pt--\pgf@stop
+%	第三步—— 第二次匹配 #1--：这次遇到的 -- 是哨兵的：
+%	plaintext
+%	#1 = "(1,1)\kern0pt"（读到第一个 -- 前，含那个零宽 kern）
+%	吃掉哨兵的 "--"
+%	剩余: \pgf@stop
+%	\ifnextchar 看剩余第一个 token：是 \pgf@stop → 走终止分支：
+%	plaintext
+%	输出: (1,1)\kern0pt      （kern 零宽，无视觉效果）
+%	\gobble 吞掉 \pgf@stop
+%	汇总输出：
+%	plaintext
+%	(0,0) -\kern0pt-\kern0pt(1,1)\kern0pt
+\makeatother
+\endinput

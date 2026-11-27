@@ -1,0 +1,719 @@
+% Copyright 2019 by Renée Ahrens, Olof Frahm, Jens Kluttig, Matthias Schulz, Stephan Schuster
+% Copyright 2019 by Till Tantau
+% Copyright 2019 by Jannis Pohlmann
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{算法层}
+\label{section-gd-algorithm-layer}
+
+\noindent{\emph{Till Tantau 著}}
+
+\ifluatex
+\else
+    本手册本节只能使用 \hologo{LuaTeX} 排版。
+    \expandafter\endinput
+\fi
+
+
+\subsection{概览}
+
+本节面向有兴趣为图的绘制系统实现新图的绘制算法的读者。显然，要做到
+这一点，你心里得有一个算法，还需要一些编程技能；但幸运的是只需要
+Lua 编程语言：尽管图的绘制系统最初是作为 \tikzname 的扩展开发的，
+但它已经过重构，使你定义算法的“算法层”与 \tikzname 严格分离。
+尤其地，在这一层声明并实现的算法可以不经修改地用于所有“展示层”
+（见第~\ref{section-gd-display-layer}节）。不过，下文示例中我们仍
+使用 \tikzname 展示层和语法。
+
+通常，新的图的绘制算法可以且必须用 Lua 编程语言实现，这是一种
+小巧、易学（而且相当优美）、已集成进当前版本 \TeX 的语言。不过，
+如第~\ref{section-algorithms-in-c}节所述，你也可以用 C 或 C++
+实现算法（未来可能还支持其他语言），但可移植性代价很大。本节假设
+你只对用 Lua 编写算法感兴趣。
+
+下文先给出一个图的绘制“hello world”小示例，讨论如何命名文件以便
+\TeX 找到它们等技术细节，然后考察算法层的主要部分：
+%
+\begin{itemize}
+    \item 第~\ref{section-gd-namespaces}节概述可用的命名空间以及图的
+        绘制系统中使用的命名约定。
+    \item 第~\ref{section-gd-gd-scope}节探讨图的绘制作用域“在算法层
+        上看起来是什么样”。当图的绘制作用域的图在展示层被解析时，
+        会收集大量信息：识别图的节点和边、构建面向对象模型，但也
+        收集其他信息。例如，解析过程中会创建一个\emph{事件}序列；
+        再如，解析器可能识别出多种\emph{集合}。解析后的图连同事件
+        序列和集合都汇集到一张表里，称为当前图的绘制作用域的
+        \emph{作用域表}。算法可以访问该表，以获取超出“纯”图模型
+        的信息。
+
+        这张表中有一个条目尤为重要：\emph{语法有向图。}虽然大多数
+        图的绘制算法并不真正关心图是如何指定的“细节”，但对某些
+        算法而言，在图规范中写 |a -> b| 还是 |b <- a| 差别很大。
+        这些算法可以通过语法有向图访问输入图如何指定的“精细细节”；
+        其他所有算法可以访问自己的 |digraph| 或 |ugraph| 字段，不必
+        担心 |a -> b| 与 |b <- a| 的区别。
+    \item 第~\ref{section-gd-models}节讲解整个图的绘制系统使用的图
+        面向对象模型。图的绘制算法得到的不是用户指定图所用的
+        “原始”规范（如 |graph| 语法中的 |{a -> {b,c}}|）；相反，
+        图的绘制算法看到的“只是”一个图对象，它提供访问顶点和弧
+        的方法。
+    \item 第~\ref{section-gd-transformations}节讲解图的绘制作用域中
+        的信息如何被处理。你可能以为我们只是运行用户选择的算法；
+        但实际情况更复杂。当需要计算一张图的布局时，只有极少数
+        算法真正能为\emph{每}张图的节点计算位置。例如，大多数
+        算法隐式假设输入图连通；计算树布局的算法假设输入就是一棵
+        树，等等。因此，图的绘制算法实际并不需要原始输入图作为
+        输入，而是需要它的某个\emph{变换}版本。事实上，图的绘制
+        引擎把\emph{所有}图的绘制算法都视为图变换。本节讲解如何
+        选择变换，以及默认应用哪些变换。
+    \item 第~\ref{section-gd-interface-to-algorithms}节记录“算法
+        接口”类。该接口封装了算法对图的绘制系统所能“看到”的
+        一切（|model| 和 |lib| 中的类除外）。
+    \item 第~\ref{section-gd-examples}节提供若干完整示例，展示图的
+        绘制算法究竟如何实现。
+    \item 第~\ref{section-gd-libs}节记录图的绘制引擎附带的各类库
+        函数。例如，有用于计算图中节点（路径）距离的库函数，这
+        是某些算法需要的参数。
+\end{itemize}
+
+
+\subsection{入门}
+
+本节给出一个图的绘制算法的“hello world”示例，然后概述整个引擎的
+组织结构。
+
+
+\subsubsection{图的绘制的 Hello World}
+
+我们从图的绘制的“hello world”版本开始算法层之旅：这是一个简单地
+把一张图的所有节点放在固定半径圆上的算法。当然，这不是一个特别
+出色或智能的图的绘制算法；但经典的“hello world”也同样如此
+$\dots$下面是所需代码的最小版本（这不是表述代码的典型方式，但
+最短；稍后我们看更标准、更冗长的写法）：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+pgf.gd.interface.InterfaceToAlgorithms.declare {
+  key = "very simple demo layout",
+  algorithm = {
+    run =
+      function (self)
+        local alpha = (2 * math.pi) / #self.ugraph.vertices
+        for i,vertex in ipairs(self.ugraph.vertices) do
+          vertex.pos.x = math.cos(i * alpha) * 25
+          vertex.pos.y = math.sin(i * alpha) * 25
+        end
+      end
+  }
+}
+\end{codeexample}
+\directlua{
+pgf.gd.interface.InterfaceToAlgorithms.declare {
+  key = "very simple demo layout",
+  algorithm = {
+    run =
+      function (self)
+        local alpha = (2 * math.pi) / \luaescapestring{#}self.ugraph.vertices
+        for i,vertex in ipairs(self.ugraph.vertices) do
+          vertex.pos.x = math.cos(i * alpha) * 25
+          vertex.pos.y = math.sin(i * alpha) * 25
+        end
+      end
+  }
+}
+}
+
+这段代码\emph{声明}了一个新算法（|very simple demo layout|），并
+包含该算法的实现（通过 |algorithm| 字段的 |run| 字段）。调用 |run|
+方法时，|self| 参数的 |ugraph| 字段将包含待绘制的图。现在代码的
+职责是修改该图中各顶点的位置（在示例中，通过为 |vertex.pos.x|
+和 |vertex.pos.y| 赋值完成）。
+
+要真正\emph{使用}该算法，首先需要以某种方式执行上述代码。对于
+\tikzname，可以直接对它调用 |\directlua|，或把它放进文件，再用
+|\directlua| 加 |require|（更好的替代方案）；或者把它放进
+|simpledemo.lua| 这样的文件，用 |\usegdlibrary{simpledemo}|（无疑
+是“最佳”方式）。对于另一个展示层（如图形编辑器），也可以通过
+|require| 执行这段代码。
+
+执行代码“只是”声明算法，这正是 |declare| 函数所做的事。算法层会
+在某些内部表中记录 |very simple demo layout| 现已可用这一事实，
+还会通过绑定层与展示层通信，向“用户”公布这一事实。对 \tikzname
+而言，这意味着选项键 |very simple demo layout| 此时可用，我们
+可以这样使用：
+%
+\begin{codeexample}[]
+\tikz [very simple demo layout]
+  \graph { f -> c -> e -> a -> {b -> {c, d, f}, e -> b}};
+\end{codeexample}
+
+结果我们这个小算法已经比预想的更强大。看下面的示例：
+%
+\begin{codeexample}[]
+\tikz [very simple demo layout, componentwise]
+  \graph {
+    1 -> 2 ->[orient=right] 3 -> 1;
+    a -- b --[orient=45]  c -- d -- a;
+  };
+\end{codeexample}
+
+注意，在我们的算法中，我们“只是”把所有节点放在绕原点的圆上。
+尽管如此，图被分解为两个连通分量，分量被旋转，使节点 |2| 到
+节点 |3| 的边从左到右、|b| 到 |c| 的边以 $45^\circ$ 角向上，
+各分量并排放置以留出间距。
+
+在幕后实现这一切的“魔法”称为“图变换”。它们会对图的绘制算法的
+输入和输出进行大量预处理和后处理，以得到上述结果。
+
+当然，有些算法可能不希望自己的输入和／或输出被“篡改”。算法可以
+通过向 |declare| 传递适当选项，轻松配置应应用哪些变换。
+
+
+\subsubsection{声明算法}
+
+现在看看如何“真正”实现示例算法。首先，把算法放进一个单独文件，
+比如 |ExampleLayout.lua|。这样，通过放进单独文件，所有展示层都
+可以在运行时用 |require "ExampleLayout"| 轻松安装该算法。
+
+接下来，|declare| 函数经常使用，因此为它起一个简短的局部名是
+合理的：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+-- This is the file ExampleLayout.lua
+local declare = require "pgf.gd.interface.InterfaceToAlgorithms".declare
+\end{codeexample}
+
+|declare| 函数是算法层的主力。它接收一张表，表中至少含一个
+|key| 字段（必须是唯一字符串），以及一些更详细说明所声明键种类
+的其他字段。通过调用 |declare| 声明之后，该“键”即可在展示层
+使用。
+
+声明算法时，传给 |declare| 的表必须含 |algorithm| 字段。该字段
+（通常）必须设为一张将成为算法类的表。在上面的示例中，我们的
+算法很简单，因此可以把整个类定义放进 |declare| 调用内部；但
+通常类是在调用 |declare| 之后更详细地定义的：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+local ExampleClass = {}  -- A local variable holding the class table
+
+declare {
+  key = "very simple demo layout",
+  algorithm = ExampleClass
+}
+
+function ExampleClass:run ()
+  local alpha = (2 * math.pi) / #self.ugraph.vertices
+  ...
+end
+\end{codeexample}
+
+|declare| 的效果是：把 |ExampleClass| 中存储的表设置为面向对象
+编程意义上的类。尤其地，会安装一个静态 |new| 函数。
+
+现在，每当用户在一张图上使用键 |very simple demo layout|，图的
+绘制引擎会在某个时刻用 |new| 创建 |ExampleClass| 的新实例，
+然后调用该类的 |run| 方法。类可以有任意数量的其他方法，但
+|new| 和 |run| 是图的绘制系统直接调用的仅有的两个。
+
+
+\subsubsection{run 方法}
+
+算法类的 |run| 方法位于任何图的绘制算法的核心。每当需要布局一张
+图时都会调用该方法。调用时，|self| 对象会设置若干重要字段：
+%
+\begin{itemize}
+    \item |ugraph| 代表“无向图”，是待布局图的“无向”版本。在该
+        图中，每当 $u$ 与 $v$ 之间有一条弧，$v$ 与 $u$ 之间也有
+        一条弧。它通过考察语法有向图、然后“忘掉”边的实际方向
+        得到。
+
+        当你在算法类中设置了某些 |preconditions|（如
+        |connected=true|）时，|ugraph| 将满足这些条件。尤其地，
+        |ugraph| 通常不是完整语法有向图的底层无向图，而是其某个
+        部分的底层无向图。使用（子）布局还会以巧妙方式修改语法
+        有向图。
+
+        当你的算法对无向图“最得心应手”时（例如大多数基于力的
+        算法），就使用这张图。
+    \item |digraph| 代表“有向图”，是待布局图的“语义有向”版本。
+        基本原理是：语法有向图中的反向边（如 |b <- a| 这样的边）
+        会在 |digraph| 中产生一条从 |a| 到 |b| 的 |Arc|，而它们
+        在语法有向图中是从 |b| 到 |a| 的弧和边。此外，|a -- b|
+        这样的无向边被替换为两顶点之间双向的有向边。
+    \item |scope| 图的绘制作用域。
+    \item |layout| 该图的布局对象。这是一个种类为 |layout| 的
+        集合。
+\end{itemize}
+
+
+\subsubsection{按需加载算法}
+
+要在展示层使用 |very simple demo layout|，必须已为该键调用过
+|declare|。不过我们刚看到，|declare| 函数以实际类表为参数，因此
+每当声明一个算法时，它也在此时被完整加载和编译。
+
+这并不总是理想。用户可能希望包含若干库以声明大量潜在有用的算法，
+但实际并不会全部使用。事实上，至少对于大型复杂算法，最好只在
+算法首次使用时才加载其代码。
+
+这种“按需加载算法”通过以下方式支持：把 |declare| 中的 |algorithm|
+字段设为字符串。该字符串必须是包含实际算法代码的 Lua 文件名。
+当键首次实际使用时，加载该文件。它必须返回一张表，将插入
+|algorithm| 字段；因此后续使用该键不会再次加载文件。
+
+这一切的最终效果是：你可以把算法实现放在独立文件中，与只含这些
+算法 |declare| 命令的接口文件分开。通常你只对相当大的算法这样做。
+
+对我们的示例，代码如下：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+-- File ExampleLayout.lua
+local declare = require "pgf.gd.interface.InterfaceToAlgorithms".declare
+declare {
+  key = "very simple demo layout",
+  algorithm = "ExampleLayoutImplementation"
+}
+\end{codeexample}
+
+\begin{codeexample}[code only, tikz syntax=false]
+-- File ExampleLayoutImplementation.lua
+local ExampleClass = {}
+function ExampleClass:run ()
+  local alpha = (2 * math.pi) / #self.ugraph.vertices
+  ...
+end
+return ExampleClass
+\end{codeexample}
+
+
+\subsubsection{声明选项}
+
+现在让示例算法更“可配置”一点。为此再次使用 |declare|，但这次用
+|type| 字段而不是 |algorithm| 字段。这告诉展示层：该键不用于选择
+算法，而用于配置关于图、节点或边的“某些东西”。
+
+在示例中，我们可能希望配置图的半径。于是引入 |radius| 键（实际上
+该键已存在，无需声明，但为示例目的我们仍声明它）：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+declare {
+  key = "radius",
+  type = "length",
+  initial = "25pt"
+}
+\end{codeexample}
+
+这告诉展示层：现在有一个名为 |radius| 的选项，用户把它设为某个
+“长度”；若完全未设置，则使用 25pt。
+
+要访问用户为该键指定的值，算法可以按键名访问图、顶点或弧的
+|options| 字段：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+          vertex.pos.x = math.cos(i * alpha) * vertex.options.radius
+          vertex.pos.y = math.sin(i * alpha) * vertex.options.radius
+\end{codeexample}
+
+
+\subsubsection{添加内联文档}
+
+你应当始终为 |declare| 的键编写文档。为此，|declare| 函数允许向
+其参数表添加三个字段：
+%
+\begin{itemize}
+    \item |summary| 应为一个字符串，简明概括该键的效果。思路是：
+        这段文本会在图形编辑器中作为“工具提示”显示，或在用户
+        请求该键帮助时由命令行工具打印。可以利用 Lua 的 |[[|
+        和 |]]| 语法指定多行字符串。此外，为本手册解析含该键的
+        文件时，会显示这段文本。
+    \item |documentation| 若存在，该字段包含该键更详尽的文档。
+        它也会在本手册中显示，但通常不作为工具提示。
+    \item |examples| 应为单个字符串或字符串数组。每个字符串应是
+        一个示例，演示该键如何在 \tikzname 中使用。它们都会收录
+        进手册，每个都用 |codeexample| 环境包裹。
+\end{itemize}
+
+我们为 |radius| 键补充一些文档。|declare| 前面的三个短横仅当该
+声明属于本手册时才需要，它们会触发把该键收录进手册。
+%
+\begin{codeexample}[code only, tikz syntax=false]
+---
+declare {
+  key = "radius",
+  type = "length",
+  initial = "25pt",
+  summary = [[
+    Specifies the radius of a circle on which the nodes are placed when
+    the |very simple example layout| is used. Each vertex can have a
+    different radius.
+  ]],
+  examples = [[
+    \tikz \graph [very simple example layout, radius=2cm] {
+      a -- b -- c -- d -- e;
+    };
+  ]]
+}
+\end{codeexample}
+
+作为便利，文档中给出的所有字符串可以以引号开头和结尾，引号会被
+移除。（这有助于不识别 |[[| 到 |]]| 语法的编辑器做语法高亮。）
+此外，字符串的缩进会被去除（我们计算任意一行最少的前导空格数，
+并从所有行去掉这么多空格）。
+
+
+\subsubsection{添加外部文档}
+\label{section-gd-documentation-in}
+
+作为内联文档的替代，你也可以把键的文档存放在单独文件中，仅在
+实际访问文档时加载。由于这种情况很少发生（例如运行 \tikzname
+时完全不发生，本手册除外），这会节省时间和空间。此外，对于 C
+代码，把多行文档字符串直接存进 C 文件并不现实。
+
+要外部存储文档，不使用 |summary|、|documentation| 和 |examples|
+键，而提供 |documentation_in| 键。|documentation_in| 键必须设为
+一个通过 |require| 输入的字符串。
+
+具体地，当有人尝试访问某键的 |summary|、|documentation| 或
+|examples| 字段而这些键（尚）未定义时，系统检查是否设置了
+|documentation_in| 键。若是，对该字段存储的字符串应用 |require|。
+这样加载的文件现在可以设置当前键缺失的字段，通常还会设置与
+当前键定义在同一文件中的所有其他键的缺失字段。为此，建议使用
+|pgf.gd.doc| 类：
+
+\includeluadocumentationof{pgf.gd.doc}
+
+作为较长示例，考虑以下声明：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+---
+declare {
+  key               = "very simple demo layout",
+  algorithm         = ExampleClass,
+  documentation_in  = "documentation_file"
+}
+
+---
+declare {
+  key               = "radius",
+  type              = "length",
+  initial           = "25",
+  documentation_in  = "documentation_file"
+}
+\end{codeexample}
+
+文件 |documentation_file.lua| 大致如下：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+-- File documentation_file.lua
+local key           = require 'pgf.gd.doc'.key
+local documentation = require 'pgf.gd.doc'.documentation
+local summary       = require 'pgf.gd.doc'.summary
+local example       = require 'pgf.gd.doc'.example
+
+key           "very simple demo layout"
+documentation "This layout is a very simple layout that, ..."
+
+key           "radius"
+summary       "Specifies the radius of a circle on which the nodes are placed."
+documentation
+[[
+This key can be used together with |very simple example layout|. An
+important feature is that...
+]]
+example
+[[
+\tikz \graph [very simple example layout, radius=2cm]
+{ a -- b -- c -- d -- e; };
+]]
+\end{codeexample}
+
+
+\subsection{命名空间与文件名}
+\label{section-gd-namespaces}
+
+\subsubsection{命名空间}
+
+|graphdrawing| 库的所有部分都位于 Lua“命名空间”|pgf.gd|，它本身
+是 |pgf| 的“子命名空间”。对于你自己的算法，可以随意放在任何喜欢
+的命名空间；只有 \pgfname 官方发行版才把一切都放进正确的命名
+空间。
+
+现在更详细地看看这些命名空间。命名空间只是一张 Lua 表，子命名
+空间只是命名空间表的子表。遵循 Java 约定，命名空间使用小写字母。
+以下命名空间属于图的绘制引擎核心：
+%
+\begin{itemize}
+    \item |pgf| 该命名空间是 \pgfname 的主命名空间。\pgfname 和
+        \tikzname 中同样使用 Lua 的其他部分都应向该表添加条目。
+        由于目前只有图的绘制引擎遵守此规则，该命名空间声明在图
+        的绘制目录内，但这会改变。
+
+        |pgf| 表是图的绘制引擎（就此而言，也是 \pgfname）生成的
+        进入 Lua 全局表的\emph{唯一}入口。如果你打算扩展图的绘制
+        引擎，甚至不要\emph{想}污染全局命名空间。你会被罚款的。
+    \item |pgf.gd| 该命名空间是图的绘制引擎的主命名空间，包括图
+        的面向对象模型和布局流水线。发行版中的算法也在该命名空间
+        内，但如果你编写自己的算法，不需要把它们放进该命名空间。
+        （事实上，在它们成为官方发行版一部分之前，你大概也不
+        应该这样做。）
+    \item |pgf.gd.interface| 该命名空间一方面处理算法层与绑定层
+        之间的通信，另一方面处理展示层（\tikzname）与绑定层之间
+        的通信。
+    \item |pgf.gd.binding| 展示层与图的绘制系统之间所谓的“绑定”
+        位于该命名空间。
+    \item |pgf.gd.lib| 许多“让算法生涯更轻松”的有用类汇集于此。
+        例如，一个把图分解为连通分量的类，或一个计算树中两个
+        兄弟节点间理想距离（考虑各种旋转和间距参数）的类。
+    \item |pgf.gd.model| 该命名空间包含整个图的绘制引擎所用图
+        面向对象模型的全部 Lua 类。熟悉模型--视图--控制器模式的
+        读者：这是包含该模式模型部分的命名空间。
+    \item |pgf.gd.control| 该命名空间包含图的绘制系统的“控制逻辑”。
+        它会按规则变换图、拆解布局和子布局，并调用相应算法。仍然
+        熟悉模型--视图--控制器模式的读者：这是包含该模式控制部分
+        的命名空间。
+    \item |pgf.gd.trees| 该命名空间包含处理树形图有用的类。尤其地，
+        它包含一个计算任意连通图生成树的类；这是许多算法重要的
+        预处理步骤。除了提供“树的实用函数”外，该命名空间\emph{还}
+        包含计算图布局的实际算法，如
+        |pgf.gd.trees.ReingoldTilford1981|。一个命名空间混合实用
+        类和“真正的”算法似乎有点“不纯”，但经验表明这样把东西
+        放在一起更好。作为模型--视图--控制器类比的收尾：图的绘制
+        算法在宽泛意义上是该模式的“视图”部分。
+    \item |pgf.gd.layered| 该命名空间提供“分层”布局的类和函数，
+        其中最著名的是 Sugiyama 布局方法。同样，该命名空间既包含
+        供用户使用的算法，也包含实用函数。
+    \item |pgf.gd.force| 汇集基于力的算法，同样也包含实用函数和类。
+    \item |pgf.gd.examples| 包含一些示例算法。它们\emph{不}打算
+        直接使用，而应作为希望实现自己算法的读者的灵感来源。
+\end{itemize}
+
+还有更多命名空间也位于 |pgf.gd| 命名空间内，它们用于把不同图的
+绘制算法组织成类别。
+
+在 Lua 中，与 Java 类似，当类 |SomeClass| 属于（比方说）命名空间
+|pgf.gd.example| 时，惯例是把类代码放进文件 |SomeClass.lua|，再
+把该类放在目录 |example| 中，即目录 |gd| 的子目录，而 |gd| 又是
+目录 |pgf| 的子目录。当你写 \texttt{require "pgf.gd.example.SomeClass"}
+时，所谓\emph{加载器}会把它转换为对文件
+\texttt{pgf/gd/example/SomeClass.lua} 的请求（Unix 系统）。
+
+
+\subsubsection{定义和使用命名空间与类}
+
+关于命名空间的结构和命名以及文件命名，有若干规则。先从命名空间、
+类和函数的命名规则开始。它们遵循“Java 约定”：
+%
+\begin{enumerate}
+    \item 命名空间是一个简短的小写|单词|。
+    \item 命名空间中的函数采用|单词之间用下划线连接的小写|。
+    \item 类名采用|首字母大写的驼峰式|。
+    \item 类方法名采用|首字母小写的驼峰式|。
+\end{enumerate}
+
+从 Lua 的视角看，每个命名空间和每个类都只是一张表。不过，由于
+这些表会用 Lua 的 |require| 函数加载，每个命名空间和每个类都必须
+放在单独文件中（除非你修改 |package.loaded| 表，但那样你自然
+清楚自己在做什么）。在这样的文件内，应先声明一个局部变量，其
+名称就是你打算定义的命名空间或类的名称，然后向该变量赋值一张
+（可能为空的）表：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+-- File pgf.gd.example.SomeClass.lua:
+local SomeClass = {}
+\end{codeexample}
+%
+接下来，应把类加入外层命名空间。做法如下：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+require("pgf.gd.example").SomeClass = SomeClass
+\end{codeexample}
+%
+之所以可行，是因为 |require| 会返回命名空间 |pgf.gd.example| 这张
+表。于是，在该命名空间内部，|SomeClass| 字段会被同名局部变量中
+存储的表填充——那恰好是代表该类的表。
+
+文件末尾必须写
+%
+\begin{codeexample}[code only, tikz syntax=false]
+return SomeClass
+\end{codeexample}
+%
+这确保本文件定义的表被 Lua 存放到正确位置。注意，你不需要也不
+应该使用 Lua 的 |module| 命令。原因是该命令已在新版本 Lua 中
+消失，而且并不真正需要。
+
+你的类的用户可以通过以下写法导入并使用你的类：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+...
+local SomeClass = require "pgf.gd.examples.SomeClass"
+...
+\end{codeexample}
+
+
+\subsection{图的绘制作用域}
+\label{section-gd-gd-scope}
+
+\includeluadocumentationof{pgf.gd.interface.Scope}
+
+
+\subsection{模型类}
+\label{section-gd-models}
+
+图的绘制算法对用户指定的图所能“看到”的全部，就是一个“图对象”。
+这样的对象是用户图的面向对象模型，不再编码用户指定图的具体方式，
+只编码存在哪些节点和边。例如，\tikzname 图规范
+%
+\begin{codeexample}[code only]
+graph { a -- {b, c} }
+\end{codeexample}
+%
+\noindent 和图规范
+%
+\begin{codeexample}[code only]
+node (a) { a }
+child { node (b) {b} }
+child { node (c) {c} }
+\end{codeexample}
+%
+会生成完全相同的图对象。
+
+\begin{luanamespace}{pgf.gd.}{model}
+    该命名空间包含为图、节点和边建模的类。此外，|Coordinate| 类
+    也在这里，因为坐标也是建模的一部分。
+\end{luanamespace}
+
+
+\subsubsection{有向图（Digraph）}
+
+在图的绘制引擎内部，唯一可用的图模型把图视为
+%
+\begin{enumerate}
+    \item 有向的（所有边都有指定的头和指定的尾）；
+    \item 简单的（任意一对节点之间至多一条边）。
+\end{enumerate}
+%
+这两个性质似乎与用户能指定的图、以及某些图的绘制算法可能期望的
+输入有些出入。例如，假设用户写
+%
+\begin{codeexample}[code only]
+graph { a -- b --[red] c, b --[green, bend right] c }
+\end{codeexample}
+%
+此时，图的绘制算法的输入图似乎实际上应是一张\emph{无向}图，
+其中 |b| 与 |c| 之间有\emph{多条}边（即 $2$ 条）。尽管如此，
+图的绘制引擎会以后文所述方式把用户输入转换为有向简单图。你
+不必担心此过程中信息丢失：应请求可供图的绘制算法使用的
+\emph{语法有向图}存储了原始输入图中存在哪些边的全部信息。
+
+只考虑有向简单图的主要原因是速度和简洁：这些图的实现已优化，
+使其上所有操作都有实践中很小的保证运行时间。
+
+\includeluadocumentationof{pgf.gd.model.Digraph}
+
+
+\subsubsection{顶点}
+
+\includeluadocumentationof{pgf.gd.model.Vertex}
+
+
+\subsubsection{弧}
+\label{section-gd-arc-model}
+
+\includeluadocumentationof{pgf.gd.model.Arc}
+
+
+\subsubsection{边}
+
+\includeluadocumentationof{pgf.gd.model.Edge}
+
+
+\subsubsection{集合}
+
+\includeluadocumentationof{pgf.gd.model.Collection}
+
+
+\subsubsection{坐标、路径与变换}
+
+\includeluadocumentationof{pgf.gd.model.Coordinate}
+\includeluadocumentationof{pgf.gd.model.Path}
+\includeluadocumentationof{pgf.gd.lib.Transform}
+
+
+\subsubsection{顶点、弧和有向图的选项与数据存储}
+
+图的绘制系统中许多对象都附有一张 |options| 表。这些表包含用户为
+该对象指定的各类选项。出于效率原因，许多对象可能共享同一张选项
+表（因为通常几乎所有对象都有完全相同的 |options| 表）。因此，
+你不能在选项表中存储任何东西，事实上永远不应尝试向选项表写入
+任何内容。而应使用 |Storage|。
+
+\includeluadocumentationof{pgf.gd.lib.Storage}
+
+
+\subsubsection{事件}
+
+\includeluadocumentationof{pgf.gd.lib.Event}
+
+
+\subsection{图变换}
+\label{section-gd-transformations}
+
+\subsubsection{布局流水线}
+
+\includeluadocumentationof{pgf.gd.control.LayoutPipeline}
+
+
+\subsubsection{边布线提示}
+
+\includeluadocumentationof{pgf.gd.routing.Hints}
+
+
+\subsection{算法接口}
+\label{section-gd-interface-to-algorithms}
+
+\includeluadocumentationof{pgf.gd.interface.InterfaceToAlgorithms}
+
+
+\subsection{图的绘制算法实现示例}
+\label{section-gd-examples}
+
+\includeluadocumentationof{pgf.gd.examples.library}
+\includeluadocumentationof{pgf.gd.examples.SimpleDemo}
+\includeluadocumentationof{pgf.gd.examples.SimpleEdgeDemo}
+\includeluadocumentationof{pgf.gd.examples.SimpleHuffman}
+
+
+\subsection{支持库}
+\label{section-gd-libs}
+
+本节列出若干供不同算法使用的通用库。
+
+\subsubsection{基本函数}
+
+\includeluadocumentationof{pgf}
+
+\includeluadocumentationof{pgf.gd.lib}
+
+
+\subsubsection{查找表}
+
+\includeluadocumentationof{pgf.gd.lib.LookupTable}
+
+
+\subsubsection{计算图中的距离}
+
+\emph{仍需移植到有向图类！}
+
+%\includeluadocumentationof{pgf.gd.lib.PathLengths}
+
+
+\subsubsection{优先队列}
+
+\includeluadocumentationof{pgf.gd.lib.PriorityQueue}

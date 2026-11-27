@@ -1,0 +1,75 @@
+% Copyright 2018 by Mark Wibrow and Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{设计原则}
+
+\pgfname{} 在排版图片时需要执行大量计算。为此，\pgfname\ 依赖一个数学引擎，
+该引擎也可以独立于 \pgfname 使用，但仍作为 \pgfname\ 宏包的一部分分发。
+基本上，该引擎提供了一种类似于 \calcname{} 宏包的解析机制，从而可以解析像
+|2*3cm+5cm| 这样的表达式；但 \pgfname\ 引擎更强大，并且可以扩展和增强。
+
+\pgfname{} 提供了增强功能，允许解析涉及整数和非整数、带单位或不带单位的
+数学运算。此外，各种函数（包括三角函数和随机数生成器）也可以被解析（见
+Section~\ref{pgfmath-parsing}）。\calcname{} 的宏 |\setlength| 及其同类都有
+对应的 \pgfname{} 版本，可以解析这些运算和函数（见
+Section~\ref{pgfmath-registers}）。此外，每个运算和函数都关联着一个独立的
+\pgfname{} 命令（见 Section~\ref{pgfmath-commands}），可以在解析器之外调用。
+
+每当你在更上层的宏中指定一个数字或长度时，都会隐式使用 \pgfname\ 的数学
+引擎。例如，你可以写 |\pgfpoint{2cm+4cm/2}{3cm*sin(30)}| 之类的代码。
+不过，数学引擎也可以独立于 \pgfname\ 核心使用，也就是说，你也可以只加载它
+来获得一个数学解析器。
+
+
+\subsection{加载数学引擎}
+
+\pgfname\ 的数学引擎由 \pgfname 自动加载；但如果你只想使用数学引擎而不需要
+\pgfname\ 本身，可以加载下面这个宏包：
+
+\begin{package}{pgfmath}
+    该命令会加载 \pgfname 的数学引擎，但不加载 \pgfname{} 本身。它定义了
+    像 |\pgfmathparse| 这样的命令。
+\end{package}
+
+
+\subsection{数学引擎的各层}
+
+与 \pgfname\ 本身一样，数学引擎也被组织为不同的层：
+%
+\begin{enumerate}
+    \item 顶层是你通常直接使用的一层，它提供命令 |\pgfmathparse|。该命令
+        解析一个数学表达式并对其求值。
+
+        此外，顶层还定义了一些附加函数，类似于 |calc| 宏包中用于设置长度
+        和计数器的宏。这些宏只是 |\pgfmathparse| 宏的包装。
+
+    \item 计算层提供用于执行某一特定计算（如求倒数或乘法）的宏。解析器
+        使用这些宏完成实际计算。
+    \item 实现层提供各计算的实际实现。可以修改这些实现（并可能使其更高效），
+        而不会影响更高层。
+\end{enumerate}
+
+
+\subsection{数学引擎的效率与精度}
+
+目前，所有数学算法都用 \TeX 实现。由于 \TeX{} 是一门用于排版而非通用数学
+的语言，这带来了一些有趣的编程挑战；而且与任何编程语言一样，精度与效率
+之间存在权衡。如果你认为当前精度不能满足需求，就必须替换实现层中的算法。
+
+解析器提供的各种花哨数学“附加功能”都伴随着额外的处理开销；在某些情形下
+（例如只是把一个长度设为 |1cm|，不涉及其他运算），额外的处理时间并不值得。
+为解决这一问题，实现了以下特性：当不需要任何数学运算时，可以在表达式前加
+|+|。这将绕过解析过程，赋值速度会快几个数量级。该特性\emph{仅}适用于
+Section~\ref{pgfmath-registers} 中描述的设置寄存器的宏。
+%
+\begin{codeexample}[code only]
+\pgfmathsetlength\mydimen{1cm}  % parsed     : slower.
+\pgfmathsetlength\mydimen{+1cm} % not parsed : much faster.
+\end{codeexample}

@@ -1,0 +1,350 @@
+% Copyright 2019 by Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Public License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{L-系统绘图库}
+
+\subsection{概述}
+
+L-系统（Lindenmayer system，通常也称为“L-systems”）最初由 Aristid
+Lindenmayer 提出，作为一种描述藻类生长模式的理论，随后被用于模拟植物的
+分枝模式并生成分形图案。通常，一个 L-系统由一组符号（每个符号都关联某个
+图形动作，如“左转”或“前进”）和一组规则（“产生式”或“重写”规则）组成。
+给定一个符号串，重写规则会被应用若干次；当处理得到的符号串时，与每个
+符号关联的动作就会被执行。
+
+在 \pgfname 中，L-系统可用于创建简单的二维分形图案\ldots
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{lindenmayersystems}},
+    pre={\expandafter\let\csname pgf@lsystem@Koch curve\endcsname=\relax},
+]
+\begin{tikzpicture}
+\pgfdeclarelindenmayersystem{Koch curve}{
+  \rule{F -> F-F++F-F}
+}
+
+\shadedraw [top color=white, bottom color=blue!50, draw=blue!50!black]
+  [l-system={Koch curve, step=2pt, angle=60, axiom=F++F++F, order=3}]
+  lindenmayer system -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+%
+\noindent\ldots{}以及“植物状”图案\ldots
+%
+\begin{codeexample}[preamble={\usetikzlibrary{lindenmayersystems}}]
+\begin{tikzpicture}
+\draw [green!50!black, rotate=90]
+  [l-system={rule set={F -> FF-[-F+F]+[+F-F]}, axiom=F, order=4, step=2pt,
+   randomize step percent=25, angle=30, randomize angle percent=5}]
+  lindenmayer system;
+\end{tikzpicture}
+\end{codeexample}
+%
+\noindent \ldots{}但需要牢记的是，即使是中等复杂度的 L-系统也可能超出 \TeX
+可用内存，而且运行很慢。如果条件允许，建议将主内存（main memory）和保存栈
+（save stack）增大到你所用 \TeX{} 发行版允许的最大值。然而，即便这样做，
+你仍可能很快就耗尽内存。
+
+关于 L-系统的优秀入门资料（其中包含一些“非常酷”的图片——遗憾的是，其中
+许多在 \pgfname 中无法实现），请参阅 Przemyslaw Prusinkiewicz 与 Aristid
+Lindenmayer 合著的\emph{The Algorithmic Beauty of Plants}（该书可在网上
+免费获取）。
+
+\begin{pgflibrary}{lindenmayersystems}
+    这个 \pgfname 库提供定义和使用简单 L-系统的基本命令。此外，\tikzname
+    库还提供了一个在 \tikzname 中使用 L-系统的前端。
+\end{pgflibrary}
+
+
+\subsubsection{声明 L-系统}
+
+在使用 L-系统之前，必须先用下面的命令声明它：
+
+\begin{command}{\pgfdeclarelindenmayersystem\marg{名称}\marg{规格说明}}
+    该命令声明一个名为 \meta{名称} 的 Lindenmayer 系统。\meta{规格说明}
+    参数包含对 L-系统符号和规则的描述。|\symbol| 和 |\rule| 这两个命令
+    仅在执行 \meta{规格说明} 参数时才被定义。
+
+    \begin{command}{\symbol\marg{名称}\marg{代码}}
+        为特定 L-系统定义一个名为 \meta{名称} 的符号，并将其与
+        \meta{代码} 关联。
+
+        一个符号应由单个字母数字字符（即 |A|-|Z|、|a|-|z| 或 |0|-|9|）
+        组成。符号 |F|、|f|、|+|、|-|、|[| 和 |]| 默认已可用，因此不必
+        为每个 L-系统重新定义。不过，如果你愿意尝试，也可以在需要时为特定
+        L-系统重新定义它们。L-系统对默认符号的处理如下（它们执行的命令将
+        在下面介绍）：
+        %
+        \begin{itemize}
+            \item |F| 向前移动一段距离，同时绘制一条线。使用
+                |\pgflsystemdrawforward|。
+            \item |f| 向前移动一段距离，但不绘制线。使用
+                |\pgflsystemmoveforward|。
+            \item |+| 向左转某个角度。使用 |\pgflsystemturnleft|。
+            \item |-| 向右转某个角度。使用 |\pgflsystemturnright|。
+            \item |[| 保存当前状态（即位置和方向）。使用
+                |\pgflsystemsavestate|。
+            \item |]| 恢复上一次保存的状态。使用
+                |\pgflsystemrestorestate|。
+        \end{itemize}
+
+        符号 |[| 和 |]| 的作用类似于栈：|[| 把 L-系统的状态压入栈，
+        |]| 从栈中弹出一个状态。
+
+        执行 \meta{代码} 时，变换矩阵会被设置为：原点位于当前位置，x
+        轴正方向“指向前方”，因此 |\pgfpathlineto{\pgfpoint{1cm}{0cm}}|
+        会向前绘制一条 1cm 的线。
+
+        下面这些键可以改变 L-系统的产生过程。不过，它们本身并不存储值。
+
+        \begin{key}{/pgf/lindenmayer system/step=\meta{长度}（初始为 5pt）}
+            L-系统在需要时向前移动的距离。该键设置 \TeX{} 长度量
+            |\pgflsystemstep|。
+        \end{key}
+
+        \begin{key}{/pgf/lindenmayer system/randomize step percent=\meta{百分比}（初始为 0）}
+            如果步长要随机化，该键指定随机化的幅度。该值存储在 \TeX{}
+            宏 |\pgflsystemrandomizesteppercent| 中。
+        \end{key}
+
+        \begin{key}{/pgf/lindenmayer system/left angle=\meta{角度}（初始为 90）}
+            该键设置 L-系统左转时转过的角度。该值存储在 \TeX{} 宏
+            |\pgflsystemrleftangle| 中。
+        \end{key}
+
+        \begin{key}{/pgf/lindenmayer system/right angle=\meta{角度}（初始为 90）}
+            该键设置 L-系统右转时转过的角度。该值存储在 \TeX{} 宏
+            |\pgflsystemrrightangle| 中。
+        \end{key}
+
+        \begin{key}{/pgf/lindenmayer system/randomize angle percent=\meta{百分比}（初始为 0）}
+            如果角度要随机化，该键指定随机化的幅度。该值存储在 \TeX{}
+            宏 |\pgflsystemrandomizeanglepercent| 中。
+        \end{key}
+
+        为了速度和方便，在执行某个符号的代码时，以下命令可用。
+
+        \begin{command}{\pgflsystemcurrentstep}
+            L-系统当前的“步长”（即系统在需要时将向前移动多远）。它初始
+            被设为 \TeX 长度量 |\pgflsystemstep| 中的值，但如果使用
+            |\pgflsystemrandomizestep|（见下文），实际值可能会改变。
+        \end{command}
+
+        \begin{command}{\pgflsystemcurrentleftangle}
+            L-系统左转时将转过的角度。如果使用
+            |\pgflsystemrandomizeleftangle|，该宏中存储的值可能会改变。
+        \end{command}
+
+        \begin{command}{\pgflsystemcurrentrightangle}
+            L-系统右转时将转过的角度。如果使用
+            |\pgflsystemrandomizerightangle|，该宏中存储的值可能会改变。
+        \end{command}
+
+        如果你希望定义自己的符号，以下命令可能有用。
+
+        \begin{command}{\pgflsystemrandomizestep}
+            根据键 |randomize step percent| 的当前值，对
+            |\pgflsystemcurrentstep| 中的值进行随机化。
+        \end{command}
+
+        \begin{command}{\pgflsystemrandomizeleftangle}
+            根据键 |randomize angle percent| 的值，对
+            |\pgflsystemcurrentleftangle| 中的值进行随机化。
+        \end{command}
+
+        \begin{command}{\pgflsystemrandomizerightangle}
+            根据键 |randomize angle| 的值，对
+            |\pgflsystemcurrentrightangle| 中的值进行随机化。
+        \end{command}
+
+        \begin{command}{\pgflsystemdrawforward}
+            沿当前方向向前移动 |\pgflsystemcurrentstep| 的距离，并在
+            此过程中绘制一条线。该宏会调用 |\pgflsystemrandomizestep|。
+            在内部，\pgfname{} 只是将变换矩阵沿当前（已变换的）x 轴正方向
+            平移 |\pgflsystemstep|，然后执行一条到（新变换后）原点的
+            line-to 命令。
+        \end{command}
+
+        \begin{command}{\pgflsystemmoveforward}
+            沿当前方向向前移动 |\pgflsystemcurrentstep| 的距离，但不
+            绘制线。该宏会调用 |\pgflsystemrandomizestep|。\pgfname{}
+            执行与上面相同的变换，但执行的是到（新变换后）原点的
+            move-to 命令。
+        \end{command}
+
+        \begin{command}{\pgflsystemturnleft}
+            向左转 |\pgflsystemcurrentleftangle|。在内部，\pgfname{}
+            只是旋转变换矩阵。该宏会调用 |\pgflsystemrandomizeleftangle|。
+        \end{command}
+
+        \begin{command}{\pgflsystemturnright}
+            向右转 |\pgflsystemcurrentrightangle|。在内部，\pgfname{}
+            只是旋转变换矩阵。该宏会调用 |\pgflsystemrandomizerightangle|。
+        \end{command}
+
+        \begin{command}{\pgflsystemsavestate}
+            保存当前位置和朝向。在内部，\pgfname{} 只是开启一个新的
+            \TeX 组。
+        \end{command}
+
+        \begin{command}{\pgflsystemrestorestate}
+            恢复上一次保存的位置和朝向。在内部，\pgfname{} 关闭一个
+            \TeX 组，恢复外层作用域的变换矩阵，并执行一条到（已变换的）
+            原点的 move-to 命令。
+        \end{command}
+    \end{command}
+
+    \begin{command}{\rule{\ttfamily\char`\{}\meta{head}{\ttfamily->}\meta{body}{\ttfamily\char`\}}}
+        声明一条规则。\meta{head} 应由单个符号组成，该符号不必已用
+        |\symbol| 声明，也不必是默认符号（事实上，更有趣的 L-系统正是
+        依赖使用没有对应代码的符号来控制系统的“生长”）。\meta{body}
+        由一串符号组成，同样不必有任何关联代码。
+    \end{command}
+
+    作为示例，下面展示了一个使用上述部分命令的 L-系统。本例说明：有些
+    符号（这里是 |A| 和 |B|）不必有关联代码，它们只负责控制系统的
+    生长。
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{lindenmayersystems}},
+    pre={\nullfont\expandafter\let\csname pgf@lsystem@Hilbert curve\endcsname=\relax},
+]
+\pgfdeclarelindenmayersystem{Hilbert curve}{
+  \symbol{X}{\pgflsystemdrawforward}
+  \symbol{+}{\pgflsystemturnright} % Explicitly define + and - symbols.
+  \symbol{-}{\pgflsystemturnleft}
+  \rule{A -> +BX-AXA-XB+}
+  \rule{B -> -AX+BXB+XA-}
+}
+\tikz\draw[lindenmayer system={Hilbert curve, axiom=A, order=4, angle=90}]
+  lindenmayer system;
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{使用 L-系统}
+
+\subsubsection{在 PGF 中使用 L-系统}
+
+以下命令用于在 \pgfname 中运行 L-系统：
+%
+\begin{command}{\pgflindenmayersystem\marg{名称}\marg{公理}\marg{迭代次数}}
+    使用输入串 \meta{公理}，运行名为 \meta{名称} 的 L-系统，迭代
+    \meta{迭代次数} 次。一般来说，在调用该命令之前，应先为平移和旋转
+    恰当地设置变换矩阵，并执行一条到（已变换的）原点的 move-to 命令；
+    这个原点就是 L-系统的起点。此外，相关键也应预先设置妥当。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{lindenmayersystems}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \pgfset{lindenmayer system/.cd, angle=60, step=2pt}
+  \foreach \x/\y in {0cm/1cm, 1.5cm/1.5cm, 2.5cm/0.5cm, 1cm/0cm}{
+    \pgftransformshift{\pgfqpoint{\x}{\y}}
+    \pgfpathmoveto{\pgfpointorigin}
+    \pgflindenmayersystem{Koch curve}{F++F++F}{2}
+    \pgfusepath{stroke}
+  }
+\end{tikzpicture}
+\end{codeexample}
+
+    注意，L-系统完全可以定义执行 move-to 和 use-path 操作的特殊符号。
+    %
+\end{command}
+
+
+\subsubsection{在 Ti\emph{k}Z 中使用 L-系统}
+
+在 \tikzname 中，L-系统通过一个路径操作来创建。不过，\tikzname{} 在
+L-系统的定位上更加灵活，还提供了用于“在线”创建 L-系统的键。
+
+\begin{pathoperation}{lindenmayer system}{ \opt{|[|\meta{键}|]|}}
+    它将按照 \meta{键} 中指定的参数运行 L-系统（其中也可以包含普通的
+    \tikz{} 键，如 |draw| 或 |thin|）。L-系统参数的语法十分灵活，以下
+    写法效果相同：
+    %
+\begin{codeexample}[code only]
+\draw lindenmayer system [lindenmayer system={Hilbert curve, axiom=4, order=3}];
+\end{codeexample}
+
+\begin{codeexample}[code only]
+\draw [lindenmayer system={Hilbert curve, axiom=4, order=3}] lindenmayer system;
+\end{codeexample}
+
+\begin{codeexample}[code only]
+\tikzset{lindenmayer system={Hilbert curve, axiom=4, order=3}}
+\draw lindenmayer system;
+\end{codeexample}
+    %
+\end{pathoperation}
+
+\begin{pathoperation}{l-system}{ \opt{|[|\meta{键}|]|}}
+    |lindenmayer system| 路径命令的更紧凑版本。
+\end{pathoperation}
+
+本库新增了一些用于指定 L-系统的附加键。这些键仅在 \tikzname{} 中有效，
+且具有相同的路径，即 |/pgf/lindenmayer| |system|；但为方便起见，提供了
+以下键，使你不必反复书写这条路径：
+
+\begin{stylekey}{/pgf/lindenmayer system=\marg{键}}
+\keyalias{tikz}
+    该键将键路径切换为 |/pgf/lindenmayer systems|，然后执行 \meta{键}。
+\end{stylekey}
+
+\begin{stylekey}{/pgf/l-system=\marg{键}}
+\keyalias{tikz}
+    上一个键的更紧凑版本。
+\end{stylekey}
+
+\begin{key}{/pgf/lindenmayer system/name=\marg{名称}}
+    为 L-系统设置名称。
+\end{key}
+
+\begin{key}{/pgf/lindenmayer system/axiom=\marg{字符串}}
+    设置 L-系统的公理（即输入串）。
+\end{key}
+
+\begin{key}{/pgf/lindenmayer system/order=\marg{整数}}
+    设置 L-系统将执行的迭代次数。
+\end{key}
+
+\begin{key}{/pgf/lindenmayer system/rule set=\marg{列表}}
+    该键允许“在线”声明一个（匿名）L-系统。不过有一个限制：只能使用
+    默认符号来绘图（空符号仍可用于控制系统的生长）。\meta{列表} 中的
+    规则应以逗号分隔。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{lindenmayersystems}}]
+\tikz[rotate=65]\draw [green!60!black] l-system
+  [l-system={rule set={F -> F[+F]F[-F]}, axiom=F, order=4, angle=25,step=3pt}];
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/lindenmayer system/anchor=\meta{锚点}}
+    默认情况下，不使用该键时，L-系统从最后指定的坐标开始。使用该键后，
+    L-系统会被放入一个特殊的（矩形）节点中，并可用 \meta{锚点} 定位。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{lindenmayersystems}}]
+\begin{tikzpicture}[l-system={step=1.75pt, order=5, angle=60}]
+  \pgfdeclarelindenmayersystem{Sierpinski triangle}{
+    \symbol{X}{\pgflsystemdrawforward}
+    \symbol{Y}{\pgflsystemdrawforward}
+    \rule{X -> Y-X-Y}
+    \rule{Y -> X+Y+X}
+  }
+  \draw [help lines] grid (3,2);
+  \draw [red] (0,0) l-system
+    [l-system={Sierpinski triangle, axiom=+++X, anchor=south west}];
+  \draw [blue] (3,2) l-system
+    [l-system={Sierpinski triangle, axiom=X, anchor=north east}];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}

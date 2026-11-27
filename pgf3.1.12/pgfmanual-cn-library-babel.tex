@@ -1,0 +1,80 @@
+% Copyright 2019 by Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{babel 库}
+\label{section-library-babel}
+
+\begin{tikzlibrary}{babel}
+    这是一个小型库，用于简化与 |babel| 宏包的交互。尽管名字如此，它在
+    其他场景下也可能有用，即每当重要符号的 catcode（字符代码）被全局
+    改变时。通常使用本库总是个好主意；它默认并不总是被加载，因为在
+    某些罕见情况下可能破坏旧代码。
+\end{tikzlibrary}
+
+本库试图解决的问题与 \tikzname 内部所用符号的所谓“catcode”（字符
+代码）有关。在正常的 \TeX\ 运行中，像 |!| 或 |"| 这样的符号是“普通”
+字符，\tikzname\ 的解析器也期望它们如此。有些宏包（最明显的是
+|babel| 宏包）会激进地改变这些字符代码，例如在 |french| 模式下给
+分号加一点额外间距，或在 |german| 模式下让后接竖线的引号断开连字。
+
+遗憾的是，\tikzname\ 期望某些符号的字符代码是“普通”的。在一些重要
+情况下它能容忍被改变的字符代码，但当 |babel|（或其他宏包）所做的改变
+过于“激进”时，\tikzname\ 代码的编译就会失败。
+
+\tikzname\ 的 |babel| 库旨在帮助应对这种情况。本库所做的全部工作就是
+把下面两个键设为 |true|。不过，你也可以直接设置这两个键，并独立于
+本库单独地关闭或开启它们。
+
+\begin{key}{/tikz/handle active characters in code=\opt{\meta{true or false}} (initially false)}
+    设置此键后，在每条 |\tikz| 命令和每个 |{tikzpicture}| 的开头，
+    \tikzname\ 使用的所有符号的字符代码都会被重置为普通值。此外，在
+    每个节点的开头，catcode 会恢复为当前图片之前所具有的值。
+
+    其最终效果是，在大多数情况下，具有特殊字符代码的符号既能在
+    \tikzname\ 代码中正常使用，也能在节点文字中正常使用。
+
+    在下面这个略显滑稽的例子中，我们把句点设为活动字符并以某种奇怪的
+    方式定义它。此时，在后一条 \tikzname\ 命令中，|3.0cm| 里的句点
+    不能再是活动的，设置 |handle...| 选项恰好做到这一点。然而可以看到，
+    在节点内部句点又恢复为活动的。
+    %
+\begin{codeexample}[]
+\catcode`\.=\active
+\def.{\o}
+
+\tikz [handle active characters in code]
+  \node [draw, minimum width=3.0cm] {hall. pe.ple};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/handle active characters in nodes=\opt{\meta{true or false}} (initially false)}
+    此键用于一种特殊情况：正如 |handle ... code| 键的说明所述，该键会
+    关闭符号的所有特殊含义，并在节点开头重新开启。但有一种情况无法
+    做到这一点：当某些文字已经被 \TeX\ 读取后，catcode 就无法再改变了。
+    对于普通节点这不是问题，因为在恢复 catcode 时它们的内容尚未被读取。
+    相比之下，对于边的标签节点、由 |graph| 和 |quotes| 库生成的节点
+    以及其他一些节点，在调整 catcode 时它们的文字\emph{已经}被读取了。
+
+    本键可在此类情况下提供帮助：它会让所有这类“间接创建”的节点的文字
+    被 |\scantokens| 命令的调用包裹。该命令尝试重新读取已读取过的文字，
+    但允许 catcode 改变。用过此命令的用户都知道，它并非由 \TeX\ 直接
+    读取文字的完美替代，但通常能达到预期效果。
+    %
+\begin{codeexample}[]
+\catcode`\.=\active
+\def.{\o}
+
+\tikz [handle active characters in code,
+       handle active characters in nodes]
+  \node [draw, label=f..] {hall. pe.ple};
+\end{codeexample}
+    %
+\end{key}

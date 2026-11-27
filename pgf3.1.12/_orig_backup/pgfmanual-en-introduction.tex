@@ -1,0 +1,200 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{简介}
+
+欢迎阅读 \tikzname\ 及其底层 \pgfname\ 系统的文档。最初它只是我在（Till
+Tantau 的）博士论文中直接用 \hologo{pdfLaTeX} 创建插图的一个小 \LaTeX\ 宏包，
+如今已经发展成为一种功能完备的图形语言，其手册超过一千页。\tikzname\ 提供的
+丰富选项常常让初学者望而生畏；但幸运的是，本文档包含若干循序渐进的教程，它们
+可以在你不必阅读其余部分的情况下，教会你关于 \tikzname\ 几乎全部需要了解的知识。
+
+我想先回答一个问题：“\tikzname\ 是什么？”基本上，它只是定义了一组用于绘制
+图形的 \TeX\ 命令。例如，代码 |\tikz \draw (0pt,0pt) -- (20pt,6pt);| 会画出
+直线 \tikz \draw (0pt,0pt) -- (20pt,6pt);，而代码
+|\tikz \fill[orange] (1ex,1ex) circle [radius=1ex];| 会画出
+\tikz \fill[orange] (1ex,1ex) circle [radius=1ex];。从某种意义上说，当你使用
+\tikzname\ 时，你是在“编程”你的图形，就像使用 \TeX\ 时“编程”你的文档一样。
+这也解释了名称的由来：\tikzname\ 是一个遵循“\textsc{gnu}'s Not Unix”传统的递归
+缩写，意为“\tikzname\ ist \emph{kein} Zeichenprogramm”，翻译过来就是
+“\tikzname\ 不是绘图程序”，提醒读者对它有正确的预期。借助 \tikzname，你可以
+在图形中获得“\TeX\ 排版方式”的全部优点：快速创建简单图形、精确定位、使用宏，
+以及通常更为优越的排版质量。你也会继承它的全部缺点：学习曲线陡峭、没有
+\textsc{wysiwyg}、微小的改动也需要漫长的重新编译时间，而且代码并不能真正
+“展示”最终效果。
+
+既然我们知道了 \tikzname\ 是什么，那么“\pgfname”又是什么呢？如前所述，
+\tikzname\ 最初是一个实现 \TeX\ 图形宏的项目，这些宏既可以与 \hologo{pdfLaTeX}
+一起使用，也可以与经典（基于 PostScript 的）\LaTeX\ 一起使用。换言之，我想为
+\TeX\ 实现一种“可移植的图形格式”（portable graphics format）——\pgfname\
+因此得名。这些早期宏至今仍在使用，它们构成了本手册所述系统的“基础层”，但如今
+作者与系统的大多数交互都是通过 \tikzname\ 进行的——它已经发展成一门独立的完整语言。
+
+
+\subsection{\tikzname\ 之下的各层}
+
+事实证明，\tikzname\ 之下其实有\emph{两}层：
+%
+\begin{description}
+    \item[系统层：] 这一层提供了对“驱动程序中发生的一切”的完整抽象。驱动程序
+        是像 |dvips| 或 |dvipdfm| 这样的程序，它以 |.dvi| 文件为输入并生成
+        |.ps| 或 |.pdf| 文件。（|pdftex| 程序也算是一种驱动程序，尽管它不以
+        |.dvi| 文件为输入。这无关紧要。）每种驱动程序都有自己的图形生成语法，
+        这让每个想以可移植方式创建图形的人都头疼不已。\pgfname\ 的系统层
+        “抽象掉了”这些差异。例如，系统命令 |\pgfsys@lineto{10pt}{10pt}| 把
+        当前路径延伸到当前 |{pgfpicture}| 的坐标
+        $(10\mathrm{pt},10\mathrm{pt})$。根据用于处理文档的是 |dvips|、
+        |dvipdfm| 还是 |pdftex|，该系统命令会被转换成不同的 |\special|
+        命令。系统层尽可能“精简”，因为每增加一条命令，都会使把 \pgfname\
+        移植到新驱动程序的工作量增大。
+
+        作为用户，你不会直接使用系统层。
+    \item[基础层：] 基础层提供了一组基本命令，使你能够以比直接使用系统层
+        容易得多的方式创建复杂图形。例如，系统层不提供创建圆的命令，因为圆
+        可以由更基本的贝塞尔曲线组合而成（嗯，差不多）。然而，作为用户，你会
+        想要一个创建圆的简单命令（至少我是这样），而不是要写半页贝塞尔曲线
+        支撑坐标。因此，基础层提供了 |\pgfpathcircle| 命令，它会为你生成
+        必要的曲线坐标。
+
+        基础层由一个\emph{核心}和若干附加\emph{模块}组成：核心由几个相互依赖
+        的宏包构成，只能\emph{整体}加载；模块则通过更多专用命令（如节点管理或
+        绘图接口）来扩展核心。例如，\textsc{beamer} 宏包只使用核心，而不使用
+        比如 |shapes| 模块。
+\end{description}
+
+理论上，\tikzname\ 本身只是若干可能的“前端”之一。前端是一组命令或一种特殊
+语法，它们使基础层的使用更加容易。直接使用基础层的一个问题是，为此层编写的代码
+往往过于“冗长”。例如，要绘制一个简单的三角形，使用基础层时你可能需要多达五个
+命令：一个用于在三角形的第一个角开始一条路径，一个用于把路径延伸到第二个角，
+一个用于到达第三个角，一个用于闭合路径，还有一个用于真正“描画”三角形（区别于
+填充它）。使用 \tikzname\ 前端，这一切可以归结为一条类似于 \textsc{metafont}
+的简单命令：
+%
+\begin{verbatim}
+\draw (0,0) -- (1,0) -- (1,1) -- cycle;
+\end{verbatim}
+
+在实践中，\tikzname\ 是 \pgfname\ 唯一“严肃”的前端。它让你能够使用 \pgfname\
+的全部功能，但设计上力求易于使用。其语法是 \textsc{metafont}、\textsc{pstricks}
+与我个人一些想法的混合体。除了 \tikzname\ 之外还有其他前端，但它们更多是作为
+“技术研究”而非 \tikzname\ 的严肃替代品。特别是 |pgfpict2e| 前端使用 \pgfname\
+基础层重新实现了标准的 \LaTeX\ |{picture}| 环境以及像 |\line| 或 |\vector|
+这样的命令。这一层并不是真正“必要”的，因为 |pict2e.sty| 宏包在重新实现
+|{picture}| 环境方面至少做得一样好。相反，这个宏包背后的想法是提供一个简单的
+示例，说明如何实现一个前端。
+
+由于大多数用户只会使用 \tikzname，而几乎没有人会直接使用系统层，本手册在前
+面的部分主要讲述 \tikzname；基础层和系统层在最后才讲解。
+
+
+\subsection{与其他图形宏包的比较}
+
+\tikzname\ 不是 \TeX\ 唯一的图形宏包。下面，我尝试对 \tikzname\ 与其他宏包
+做一个尽可能公允的比较。
+%
+\begin{enumerate}
+    \item 标准的 \LaTeX\ |{picture}| 环境允许你创建简单的图形，但仅此而已。
+        这当然不是因为 \LaTeX\ 的设计者缺乏知识或想象力，而是为 |{picture}|
+        环境的可移植性付出的代价：它能与所有后端驱动程序配合使用。
+    \item |pstricks| 宏包的功能当然强大到足以创建任何可以想象得到的图形，
+        但它并不是真正可移植的。最重要的是，它不能与 |pdftex| 或任何其他只
+        生成 PostScript 代码的驱动程序配合使用。
+
+        与 \tikzname\ 相比，|pstricks| 有类似的支持基础。过去十年里，用户
+        贡献了许多用于特殊场景的优秀附加宏包。\tikzname\ 语法比 |pstricks|
+        语法更一致，因为 \tikzname\ 是“以更集中的方式”并且“顾及 |pstricks|
+        的缺点”而开发的。
+    \item |xypic| 宏包是一个较老的创建图形的宏包。然而，它更难使用、更难
+        学习，因为其语法和文档都有点晦涩。
+    \item |dratex| 宏包是一个用于创建图形的小型图形宏包。与其他宏包（包括
+        \tikzname）相比，它非常小，这可能是一种优势，也可能不是。
+    \item |metapost| 程序是 \tikzname\ 的一个强大替代品。它过去是一个外部
+        程序，这带来了一堆问题，但在 \hologo{LuaTeX} 中它现在已内置。|metapost|
+        的一个障碍是标签的包含，而使用 \pgfname\ 实现这一点要\emph{容易得多}。
+    \item |xfig| 程序对于那些不希望像 \tikzname\ 和上述其他宏包那样
+        “编程”图形的人来说，是 \tikzname\ 的一个重要替代品。有一个转换
+        程序可以把 |xfig| 图形转换成 \tikzname。
+\end{enumerate}
+
+
+\subsection{实用宏包}
+
+\pgfname\ 宏包附带了一些实用宏包，它们与创建图形关系不大，可以独立于 \pgfname\
+使用。不过，它们与 \pgfname\ 捆绑在一起，部分是为了方便，部分是因为它们的
+功能与 \pgfname\ 紧密交织。这些实用宏包包括：
+%
+\begin{enumerate}
+    \item |pgfkeys| 宏包定义了一个强大的键管理工具。它可以完全独立于 \pgfname\
+        使用。
+    \item |pgffor| 宏包定义了一个有用的 |\foreach| 语句。
+    \item |pgfcalendar| 宏包定义了用于创建日历的宏。通常，这些日历会使用
+        \pgfname\ 的图形引擎渲染，但你也可以使用 |pgfcalendar| 以普通文本
+        排版日历。该宏包还定义了用于“处理”日期的命令。
+    \item |pgfpages| 宏包用于把多个页面拼装到一个页面上。它提供了把若干
+        “虚拟页面”拼装到一个“物理页面”的命令。其思路是：每当 \TeX\ 有一个
+        页面准备“输出”时，|pgfpages| 都会中断这次输出，转而把要输出的页面
+        存储在一个特殊的盒子中。当以这种方式积累了足够的“虚拟页面”后，它们
+        会被缩放并排列在一个“物理页面”上，然后\emph{真正}输出。这个机制允许
+        你在 \LaTeX\ 内部直接创建文档的“一页两版”版本，而无需使用任何外部
+        程序。不过，|pgfpages| 能做的远不止这些。你可以用它把徽标和水印放到
+        页面上，在一页上打印多达 16 页内容，为页面添加边框，等等。
+\end{enumerate}
+
+
+\subsection{如何阅读本手册}
+
+本手册既描述 \tikzname\ 的设计，也描述其用法。其组织大致按照“用户友好程度”
+排序。最容易、最常用的命令和子宏包最先描述，更底层、更冷僻的功能在后面讨论。
+
+如果你还没有安装 \tikzname，请先阅读安装部分。其次，阅读教程可能是个好主意。
+最后，你可能希望略读对 \tikzname\ 的描述。通常，你不需要阅读关于基础层的
+各节。只有在你打算编写自己的前端，或者希望把 \pgfname\ 移植到新驱动程序时，
+才需要阅读系统层部分。
+
+系统提供的“公开”命令和环境在正文中都有描述。在每一处描述中，被描述的命令、
+环境或选项都用红色打印。以绿色显示的文本是可选的，可以省略。
+
+
+\subsection{作者与致谢}
+\label{section-authors}
+
+\pgfname\ 系统及其文档的主体由 Till Tantau 编写。主团队的另—位成员是 Mark
+Wibrow，他负责例如 \pgfname\ 数学引擎、许多形状、装饰引擎和矩阵。第三位成员
+是 Christian Feuers\"anger，他贡献了浮点库、图片外部化、扩展的键处理以及
+手册中的自动超链接。
+
+此外，Christophe Jorssen、Jin-Hwan Cho、Olivier Binda、Matthias Schulz、
+Ren\'ee Ahrens、Stephan Schuster 和 Thomas Neumann 也做出过零星贡献。
+
+另外，还有许多人通过写信、发现错误或发送库和补丁为 \pgfname\ 系统做出了贡献。
+衷心感谢所有这些人，他们人数众多，无法一一列举！
+
+
+\subsection{获取帮助}
+
+当你在使用 \pgfname\ 和 \tikzname\ 时需要帮助时，请按以下步骤进行：
+
+\begin{enumerate}
+    \item 阅读手册，至少阅读与你的问题相关的那部分。
+    \item 如果这样还不能解决问题，请试着查看 \pgfname\ 和 \tikzname\ 的
+        GitHub 开发页面（见本文档标题）。也许已经有人报告了类似的问题，
+        并且有人找到了解决方案。
+    \item 在该网站上你会找到许多求助论坛。在那里，你可以向求助论坛发帖、
+        提交错误报告、加入邮件列表等。
+    \item 在提交错误报告之前，特别是关于安装的错误报告，请确保这确实是一个
+        错误。尤其是要查看当你用 \TeX\ 处理文件时生成的 |.log| 文件。该
+        |.log| 文件应该显示所有正确的文件都是从正确的目录加载的。几乎所有
+        安装问题都可以通过查看 |.log| 文件来解决。
+    \item \emph{万不得已时}，你可以试着给我（Till Tantau）发电子邮件，或者，
+        如果问题涉及数学引擎，可以联系 Mark Wibrow。我并不介意收到邮件，
+        只是收到的实在太多了。因此，我无法保证你的邮件会得到及时甚至任何
+        回复。如果你把问题发到 \pgfname\ 邮件列表，问题得到解决的可能性会
+        稍高一些（当然，我会阅读这个列表，并在有时间的时候回答问题）。
+\end{enumerate}

@@ -1,0 +1,492 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{在 \tikzname 中使用图的绘制}
+
+{\noindent {\emph{Till Tantau 著}}}
+
+\begin{tikzlibrary}{graphdrawing}
+    本宏包提供自动图的绘制能力。它要求文档使用 \hologo{LuaTeX} 排版。
+    本宏包应可在 \hologo{LuaTeX} 0.54 或更高版本上工作。
+\end{tikzlibrary}
+
+\ifluatex
+\else
+    本手册本节只能使用 \hologo{LuaTeX} 排版
+    \expandafter\endinput
+\fi
+
+
+\subsection{选择布局与库}
+
+加载 |graphdrawing| 库时，图的绘制引擎即被初始化。该库提供图的绘制的
+基本框架，包括本节所述的全部选项和键。不过，该库\emph{不}加载任何
+实际用于绘制图的算法。为此，你需要使用以下由 |graphdrawing| 库定义的
+命令：
+
+\begin{command}{\usegdlibrary\marg{库列表}}
+    本命令用于加载特殊的图的绘制库（命令名称中的 |gd| 代表
+    “graph drawing”）。\meta{库列表}是用 Lua 编程语言编写的库的
+    逗号分隔列表（因此需要一个特殊命令）。
+
+    具体地，本命令执行以下操作。对 \meta{库列表}中的每个 \meta{名称}，
+    执行：
+    %
+    \begin{enumerate}
+        \item 检查 \hologo{LuaTeX} 能否对库文件
+            |pgf.gd.|\meta{名称}|.library| 调用 |require|。
+            \hologo{LuaTeX} 常规的文件搜索机制会按常规方式搜索
+            texmf 树，文件名中的点会转换为目录斜杠。
+        \item 若上一步失败，尝试 |require| 字符串
+            |pgf.gd.|\meta{名称}。
+        \item 若仍失败，尝试 |require| 字符串 \meta{名称}|.library|。
+        \item 若仍失败，尝试 |require| 字符串 \meta{名称}；若再失败，
+            输出错误信息。
+    \end{enumerate}
+    %
+    上述操作的最终效果如下：图的绘制算法作者可以把多个算法打包进一个
+    库，方法是创建一个 |...xyz/library.lua| 文件，其内部只需对所有
+    含声明的文件调用 |require|。另一方面，如果一个图的绘制算法完全
+    可以放进单个文件，也可以直接用 |\usegdlibrary| 读取。
+    %
+\begin{codeexample}[code only]
+\usetikzlibrary{graphdrawing}
+\usegdlibrary{trees,force}
+\end{codeexample}
+
+    各个图的绘制库的文档见第~\ref{section-first-graphdrawing-library-in-manual}节
+    至第~\ref{section-last-graphdrawing-library-in-manual}节。
+\end{command}
+
+注意：除图的\emph{绘制}库之外，你可能还希望加载普通的 \tikzname 库
+|graphs|。它提供功能强大的 |graph| 路径命令，其语法易于使用、便于
+指定图；不过你也可以独立于 |graphs| 库使用图的绘制引擎，例如配合
+|child| 或 |edge| 语法使用。下面是一个典型配置：
+%
+\begin{codeexample}[code only]
+\usetikzlibrary{graphs, graphdrawing}
+\usegdlibrary{trees, layered}
+\end{codeexample}
+
+配置完成后，你还必须指定图的绘制引擎应对哪些作用域中的节点应用布局
+算法。通常，你只需向 |graph| 路径操作添加一个以 |... layout| 结尾的
+选项，然后让图的绘制施展其魔法：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{layered}}]
+\tikz [rounded corners]
+  \graph [layered layout, sibling distance=8mm, level distance=8mm]
+  {
+    a -> {
+      b,
+      c -> { d, e }
+    } ->
+    f ->
+    a
+  };
+\end{codeexample}
+
+每当使用这样的选项时，你可以：
+%
+\begin{itemize}
+    \item 以常规方式创建节点。节点会被完整创建，但随后收进一张内部表。
+        这意味着可以应用 \tikzname 的全部节点选项。你也可以给节点
+        命名，稍后引用它。
+    \item 使用 |graph| 命令的语法（用 |--|、|<-|、|->| 或 |<->|）、
+        |edge| 命令或 |child| 命令创建边。不过这些边不会立即创建，
+        而是会调用基础层的命令 |\pgfgdedge|，由它存储“关于该边的
+        全部信息”。边的实际绘制只会在所有节点定位完成之后进行。
+    \item 可传递给边的大多数键都会按预期工作。尤其地，你可以用边
+        常用的 |node| 语法为边添加标签。
+    \item |label| 和 |pin| 选项可以按常规方式用于图的绘制作用域内的
+        节点。只是这些标签和节点不参与节点定位，它们在节点最终定位
+        时才被添加。
+    \item 类似地，使用隐式定位语法“放在边上”的节点也可按常规方式
+        使用。
+\end{itemize}
+%
+以下做法\emph{不}可行：
+%
+\begin{itemize}
+    \item 只有用图语法、|edge| 命令或 |child| 命令创建的边才会正确地
+        把连接信息传递给基础层。当你在图的绘制作用域内写
+        |\draw (a)--(b);|（其中 |a| 和 |b| 是在作用域内创建的节点）
+        时，会得到错误信息／结果看起来错误。原因是常规的 |--| 不会
+        被图的绘制引擎“捕获”，于是会尝试立即连接两个尚不存在的
+        节点（它们只存在于某张内部表中）。
+    \item 边的选项会执行两次：一次是边被 |\pgfgdedge| 命令“检查”时
+        （借助某种魔法屏蔽副作用），另一次是边实际创建时。幸运的是，
+        几乎在所有情况下这都不会成为问题；但如果你在边选项里施展
+        非常邪恶的魔法，就得掷一次 D100 看看会发生什么怪事。
+        （顺便说一句：勿行邪恶。）
+\end{itemize}
+
+如果你确实想了解背后的“细则”，请见第~\ref{section-gd-pgf}节。
+
+
+\subsection{图的绘制参数}
+
+图的绘制算法通常可以以某种方式配置。例如，对于把节点可视化为树的
+图的绘制算法，允许用户改变所谓的\emph{层级距离}和\emph{兄弟距离}
+通常会很有用。对于其他算法（如基于力的算法），则有大量参数影响
+算法的工作方式。影响图的绘制算法的选项下文称为\emph{（图的绘制）
+参数}。从用户视角看，这些参数看起来就像普通的 \tikzname 键，按
+常规方式设置即可。在内部，它们与普通键的处理略有不同，因为它们的
+“效果”要到稍后，即图的绘制算法运行期间，才显现出来。
+
+一个图的绘制算法可能考虑、也可能不考虑不同的图参数。毕竟这些选项
+甚至可能直接相互矛盾，因此算法只能尽力而为。虽然许多图参数只对
+单个算法有意义，但也有若干图参数对许多算法都重要，它们会在本节
+过程中给出文档。下面是一个“总是有效”的选项示例：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{force}}]
+\tikz \graph [spring layout, vertical=1 to 2] { 1--2--3--1 };
+\end{codeexample}
+
+\includeluadocumentationof{pgf.gd.control.Distances}
+\includeluadocumentationof{pgf.gd.control.Anchoring}
+\includeluadocumentationof{pgf.gd.control.Orientation}
+
+\includeluadocumentationof{pgf.gd.control.FineTune}
+
+\includeluadocumentationof{pgf.gd.control.Components}
+\includeluadocumentationof{pgf.gd.control.ComponentOrder}
+\includeluadocumentationof{pgf.gd.control.ComponentDirection}
+\includeluadocumentationof{pgf.gd.control.ComponentAlign}
+\includeluadocumentationof{pgf.gd.control.ComponentDistance}
+
+\includeluadocumentationof{pgf.gd.control.NodeAnchors}
+
+\includeluadocumentationof{pgf.gd.model.Hyperedge}
+
+
+\subsection{使用多种不同布局绘制单张图}
+\label{section-gd-sublayouts}
+
+在每个图的绘制作用域内，使用一个主算法完成图的绘制。不过，图的
+某些部分可以用不同算法绘制：例如，一张图可能由若干（比方说）团
+组成，这些团以树状方式排列。此时，可以先用环形布局布局每个团，
+再用树绘制算法布局所有已布局的团，这样做可能很有用。
+
+要用多个算法布局一张图，需要两样东西：第一，必须能够\emph{指定}
+在哪里使用哪个算法；第二，必须能够\emph{解决}不同算法对节点应
+放置位置“各有想法”而可能产生的冲突。
+
+
+\subsubsection{子布局}
+
+为一张图指定不同布局很容易：在图的绘制作用域内，直接打开若干
+作用域，在其中对本作用域提到的节点使用 |tree layout| 之类的选项。
+在这些作用域内，还可以再打开用于子布局的子作用域，依此类推。
+此外，|graphs| 库对子布局有专门支持。
+
+先从打开子布局的“普通”语法开始：把用于创建布局的键传给一个
+|scope|：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphdrawing}
+\usegdlibrary{force,trees}}]
+\tikz [spring layout] {
+  \begin{scope}[tree layout]
+    \node (a) {a};
+    \node (b) {b};
+    \node (c) {c};
+    \draw (a) edge (b) edge (c);
+  \end{scope}
+
+  \begin{scope}[tree layout]
+    \node (1) {1};
+    \node (2) {2};
+    \draw (1) edge (2);
+  \end{scope}
+
+  \draw (a) edge (1);
+}
+\end{codeexample}
+
+看看这里发生了什么。主布局（|spring layout|）包含两个子布局（两个
+|tree layout|）。二者各自独立布局（细节稍后讲）。然后，从主布局的
+视角看，子布局表现得像“大节点”，于是 |a| 与 |1| 之间的边实际上是
+|spring layout| 使用的唯一一条边——最终得到一个简单布局：顶部一个
+大节点，底部一个大节点。
+
+|graphs| 库对子布局有专门支持：语法如下：在本来放置普通节点的
+位置，你可以写
+%
+\begin{quote}
+    |//| \opt{\oarg{布局选项}} |{|\meta{子布局}|}|
+\end{quote}
+
+在双斜线之后，可以在方括号中提供 \meta{布局选项}。但你\emph{必须}
+在花括号中提供一个子布局。\meta{子布局}的内容会用常规 |graph|
+语法解析，但构成一个子布局。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{force,trees}}]
+\tikz \graph [spring layout] {
+  // [tree layout] { a -- {b, c} };
+  // [tree layout] { 1 -- 2 };
+  a -- 1;
+};
+\end{codeexample}
+
+在上面的示例中，双斜线之前没有节点，这意味着两个子布局会成为主图
+的一部分，但不会以其他方式标出。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{circular,trees}}]
+\tikz \graph [simple necklace layout] {
+ // [simple necklace layout] { a -> b -> c -> d -> e -> f -> a };
+
+ // [tree layout] { % first tentacle
+   a -> {1, 2};
+ };
+
+ // [tree layout] {% second tentacle
+   d -> {3, 4 -> {5, 6}}
+ };
+};
+\end{codeexample}
+
+在上面的示例中，第一个子布局用于带字母名称的节点。由于子布局从主
+布局继承了该选项，这些节点用简单项链布局排列。两棵小树
+（|a -> {1, 2}| 以及从 |d| 节点开始的树）也是由 |tree layout| 选项
+触发的子布局，它们也被排列。然后，所有布局被合并（后文描述）。
+其结果实际上是单个节点，因此主布局在这里什么也没做。
+
+把上面的内容与下面的代码比较：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{circular,trees}}]
+\tikz \graph [simple necklace layout] {
+  // [tree layout] { % first ``giant node''
+    a -> {1, 2};
+  };
+
+  a -> b -> c -> d;
+
+  // [tree layout] {% second ``giant node''
+    d -> {3, 4 -> {5, 6}}
+  },
+
+  d -> e -> f -> a;
+};
+\end{codeexample}
+
+这里先只布局两棵树。随后它们被收缩为“巨型节点”，这些巨型节点再成为
+|simple necklace layout| 所排列节点集合的一部分。收缩如何工作的
+细节见下文。
+
+
+\subsubsection{子图节点}
+
+\emph{子图节点}是一种特殊节点，它“包围”一个子图的各顶点。与普通
+节点相比，子图节点的特殊之处在于它只在子图布局完成之后才创建。
+但它与 |hyper| 这类集合的区别在于：该节点立即可作为普通节点使用，
+也就是说你可以把边连到它上面。
+
+在 |graph| 规范中声明子图节点所用的语法如下：
+%
+\begin{quote}
+    \opt{|"|}\meta{节点名称}\opt{|"|}\opt{|/|\opt{|"|}\meta{文本}\opt{|"|}}
+    \opt{\oarg{节点选项}} |//| \opt{\oarg{布局选项}} |{|\meta{子图}|}|
+\end{quote}
+
+其思路是：子图节点像普通节点规范一样声明，但后面跟随一个双斜线
+和一个子图：
+%
+\begin{codeexample}[
+    width=5cm,
+    preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{circular,trees}},
+]
+\tikz \graph [simple necklace layout] {
+     tree 1[draw, circle] // [tree layout] { a -> {1, 2}; }
+  -> b
+  -> c
+  -> tree 2[draw] // [tree layout] { d -> {3, 4 -> {5, 6} } }
+  -> e
+  -> f
+  -> tree 1;
+};
+\end{codeexample}
+
+注意两个子图节点 |tree 1| 和 |tree 2| 如何包围两棵较小的树。在
+示例中，二者的内容都是树，这些树用子布局渲染。不过，子图布局
+不一定需要自己的布局：如果在双斜线之后\emph{不}提供布局名称，
+子图节点只会包围主布局放置的所有节点，无论它们被放在哪里：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}}]
+\tikz [subgraph text bottom=text centered,
+       subgraph nodes={font=\itshape}]
+  \graph [tree layout] {
+    a -> { b -> {c, d}, e -> {f, g -> h} };
+
+    left [draw]  // { b, c, d };
+    right [draw] // { e, f, g, h};
+
+    left <-> right;
+  };
+\end{codeexample}
+
+每次创建子图节点时，都会执行以下样式：
+
+\begin{key}{/tikz/every subgraph node}
+    设置子图节点样式。
+\end{key}
+
+\begin{key}{/tikz/subgraph nodes=\meta{样式}}
+    把 |every subgraph node| 样式设置为 \meta{样式}。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}}]
+\tikz [subgraph text bottom=text centered,
+       subgraph nodes=red]
+  \graph [tree layout] {
+    a -> { b -> {c, d}, e -> {f, g -> h} };
+
+    left [draw]  // { b, c, d };
+    right [draw] // { e, f, g, h};
+
+    left <-> right;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/subgraph text none}
+    使用本选项时，不显示子图节点的文本。在节点名称后添加一个斜杠
+    大致可达到相同效果，但当子图节点通常内部不应有任何文本时，
+    本选项很有用。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}}]
+\tikz [subgraph text none]
+  \graph [tree layout] {
+    a -> { b -> {c, d}, e -> {f, g -> h} };
+
+    left [draw]  // { b, c, d };
+    right [draw] // { e, f, g, h};
+
+    left <-> right;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/subgraph text top=\meta{文本对齐选项} (default text ragged right)}
+    指定子图节点的文本应放在子图节点的顶部：仍在节点内部，但位于
+    子图节点内所有节点之上。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}}]
+\tikz [subgraph text top=text ragged left]
+  \graph [tree layout] {
+    a -> { b -> {c, d}, e -> {f, g -> h} };
+
+    left [draw]  // { b, c, d };
+    right [draw] // { e, f, g, h};
+
+    left <-> right;
+  };
+\end{codeexample}
+    %
+    你可以传递 \tikzname 能理解的任意 \meta{文本对齐选项}，例如
+    |text centered|：
+    %
+\begin{codeexample}[
+    width=5cm,
+    preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}},
+]
+\tikz [subgraph text top=text centered]
+  \graph [tree layout] {
+    a -> { b -> {c, d}, e -> {f, g -> h} };
+
+    left [draw, circle] // { b, c, d };
+  };
+\end{codeexample}
+    %
+    要把标签放在子图节点\emph{外部}，使用一个标签，通常用 |quotes|
+    库定义：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing,quotes}
+\usegdlibrary{trees}}]
+\tikz \graph [tree layout] {
+    a -> { b -> {c, d}, e -> {f, g -> h} };
+
+    / ["left", draw]  // { b, c, d } <->
+    / ["right", draw] // { e, f, g, h};
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/subgraph text bottom=\meta{文本对齐选项} (default ragged right)}
+    工作方式与 |subgraph text top| 相同，只是文本放在底部。
+\end{key}
+
+注意，由于一些技术原因，不存在 |subgraph text left| 或
+|... right| 键。
+
+\begin{key}{/tikz/subgraph text sep=\meta{dimension} (initially .1em)}
+    在子图节点的内部节点与文本标签之间添加的间距。
+\end{key}
+
+
+\subsubsection{重叠子布局}
+\label{section-gd-layout-resolve}
+
+节点和边可以属于多个布局。这不可避免地会导致冲突，因为各算法对
+节点应放在画布何处会有不同意见。为此，有若干规则规定如何解决
+此类冲突：从主布局开始，给定一个布局，图的绘制系统执行以下
+操作：
+%
+\begin{enumerate}
+    \item 首先（递归地）处理当前布局的（直接）子布局。子布局可以
+        重叠（可以共享一个或多个节点），但我们对每个子布局独立地
+        在构成该子布局的所有节点的“全新副本”上运行指定的布局算法。
+        尤其地，当节点同时出现在多个子布局中时，可能为它们计算出
+        不同的、相互冲突的位置。
+    \item 当子布局中的所有节点都以这种方式布局完成后，我们\emph{接合}
+        重叠的元素。其思路是：如果两个布局恰好共享一个顶点，我们可以
+        平移它们，使该顶点在两个布局中处于相同位置。更详细地说，
+        会发生以下事情：
+
+        我们构建一个（概念上的）图，其节点是各子布局；若两个元素
+        所代表的子布局有一个共同节点，就在对应两节点之间连一条边。
+        在所得图中，我们分别处理每个连通分量。每个分量具有如下
+        性质：分量中各节点所代表的子布局至少重叠一个节点。现在
+        我们按如下方式\emph{接合}它们：从分量中的第一个子布局开始
+        （“第一”按其在输入图中出现的顺序而言），并“标记”该子布局。
+        尽可能反复执行以下指令：搜索第一个（同样按输入出现顺序）
+        通过一条边连接到已标记子布局的子布局。该子布局现在与已
+        标记子布局至少共享一个节点（可能更多）。我们取第一个这样的
+        节点（同样按输入顺序的第一个），平移整个子布局，使该特定
+        节点处于它在已标记子布局中的位置。注意，平移之后，同样
+        存在于已标记子布局中的其他节点在当前子布局中可能处于不同
+        位置。此时，已标记子布局中的位置“胜出”。然后标记该子布局。
+    \item 上述算法运行完成后，我们已为每个分量的所有子布局中的全部
+        节点计算出位置。对每个分量，把该分量的所有节点收缩为单个
+        节点。这个新节点是“大”的，其凸包就是分量中所有节点的凸包。
+        原先属于该分量的所有节点被移除，加入这个新的大节点（弧做
+        相应调整）。
+    \item 现在在所得节点（剩余的原始节点和收缩后的节点）上运行该
+        布局的算法。
+    \item 最后一步，图布局完成后，展开先前被收缩的节点。为此，
+        先前被删除的节点被重新插入，但按收缩节点所平移的量一并
+        平移。
+\end{enumerate}
+
+
+\subsection{杂项选项}
+
+\includeluadocumentationof{pgf.gd.control.library}

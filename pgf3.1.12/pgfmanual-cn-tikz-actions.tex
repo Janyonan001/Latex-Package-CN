@@ -1,0 +1,1126 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{对路径的动作}
+
+\subsection{概述}
+
+路径一旦构造完成，就可以对它做各种不同的处理。可以用“笔”绘制（也称描画）它，可以用颜色或渐变填充它，可用它裁剪后续的绘图，可用它界定图片的范围——也可以同时组合这些动作中的任意几种。
+
+要决定对一条路径做什么处理，有两种方法。其一，可以使用像 |\draw| 这样的专用命令来表示应绘制该路径。不过，|\draw|、|\fill| 这类命令只是更通用方法的特例缩写：在通用方法中，先用 |\path| 命令指定路径，然后在路径上遇到的选项表明应对该路径做什么处理。
+
+例如，|\path (0,0) circle [radius=1cm];| 的含义是：“这是一条由围绕原点的圆构成的路径。不要对它做任何处理（直接丢弃）。”然而，只要在路径上的任何位置遇到选项 |draw|，该圆就会被绘制。“任何位置”指路径上可以给出选项的任意点，也就是允许出现 |circle [radius=1cm]|、|rectangle (1,1)| 乃至仅仅 |(0,0)| 这类路径命令的所有位置。因此，以下命令绘制的是同一个圆：
+%
+\begin{codeexample}[code only]
+\path [draw] (0,0) circle [radius=1cm];
+\path (0,0) [draw] circle [radius=1cm];
+\path (0,0) circle [radius=1cm] [draw];
+\end{codeexample}
+%
+最后，|\draw (0,0) circle [radius=1cm];| 同样会绘制路径，因为 |\draw| 是 |\path [draw]| 的缩写，因此该命令展开为上面示例的第一行。
+
+类似地，|\fill| 是 |\path[fill]| 的缩写，|\filldraw| 是命令 |\path[fill,draw]| 的缩写。由于选项会累积，以下命令效果完全相同：
+%
+\begin{codeexample}[code only]
+\path [draw,fill]   (0,0) circle [radius=1cm];
+\path [draw] [fill] (0,0) circle [radius=1cm];
+\path [fill] (0,0) circle [radius=1cm] [draw];
+\draw [fill] (0,0) circle [radius=1cm];
+\fill (0,0) [draw] circle [radius=1cm];
+\filldraw (0,0) circle [radius=1cm];
+\end{codeexample}
+
+下一小节将解释可对路径执行的各种动作。以下命令是某些动作组合的缩写，但许多有用的组合并没有缩写：
+
+\begin{command}{\draw}
+    在 |{tikzpicture}| 内部，这是 |\path[draw]| 的缩写。
+\end{command}
+
+\begin{command}{\fill}
+    在 |{tikzpicture}| 内部，这是 |\path[fill]| 的缩写。
+\end{command}
+
+\begin{command}{\filldraw}
+    在 |{tikzpicture}| 内部，这是 |\path[fill,draw]| 的缩写。
+\end{command}
+
+\begin{command}{\pattern}
+    在 |{tikzpicture}| 内部，这是 |\path[pattern]| 的缩写。
+\end{command}
+
+\begin{command}{\shade}
+    在 |{tikzpicture}| 内部，这是 |\path[shade]| 的缩写。
+\end{command}
+
+\begin{command}{\shadedraw}
+    在 |{tikzpicture}| 内部，这是 |\path[shade,draw]| 的缩写。
+\end{command}
+
+\begin{command}{\clip}
+    在 |{tikzpicture}| 内部，这是 |\path[clip]| 的缩写。
+\end{command}
+
+\begin{command}{\useasboundingbox}
+    在 |{tikzpicture}| 内部，这是 |\path[use as bounding box]| 的缩写。
+\end{command}
+
+
+\subsection{指定颜色}
+
+设置颜色时最通用的选项如下：
+%
+\begin{key}{/tikz/color=\meta{颜色名}}
+        \indexoption{color option}%
+    本选项设置当前作用域内用于填充、绘制和文本的颜色。任何专门设置的填充色或绘制色都会立即被本选项“覆盖”。
+
+    \meta{颜色名} 是先前已定义颜色的名称。对于 \LaTeX 用户，这就是普通的“\LaTeX 颜色”，并允许使用 |xcolor| 扩展。示例如下：
+    %
+\begin{codeexample}[]
+\tikz \fill[color=red!20] (0,0) circle [radius=1ex];
+\end{codeexample}
+
+    可以“省略”|color=| 部分，也可以写成：
+    %
+\begin{codeexample}[]
+\tikz \fill[red!20] (0,0) circle [radius=1ex];
+\end{codeexample}
+    %
+    其处理方式是：每个 \tikzname\ 不认识的选项（如 |red!20|）都会获得一次作为颜色名的“二次机会”。
+
+    对于 \hologo{plainTeX} 用户，指定颜色并不那么容易，因为 \hologo{plainTeX} 没有“标准化”的颜色命名机制。为此，\pgfname\ 模拟了 |xcolor| 宏包，不过该模拟\emph{极其基础}（更确切地说，是我花两小时左右拼凑出来的东西）。借助该模拟，你可以进行以下操作：
+    %
+    \begin{itemize}
+        \item 使用 |\definecolor| 指定新颜色。仅支持 |gray|、|rgb| 和 |RGB| 颜色模型\footnote{\hologo{ConTeXt} 用户应注意，\texttt{\textbackslash definecolor} 在 \hologo{ConTeXt} 中含义不同。可改用一个等价的低层命令，名为 \texttt{\textbackslash pgfutil@definecolor}。}.
+            %
+            \example |\definecolor{orange}{rgb}{1,0.5,0}|
+        \item 使用 |\colorlet| 基于旧颜色定义新颜色。这里支持 |!| 机制，但只能“用一次”（想要更花哨的颜色就多次使用 |\colorlet|）。
+            %
+            \example |\colorlet{lightgray}{black!25}|
+        \item 使用 |\color|\marg{颜色名} 在当前 \TeX\ 组中设置颜色。它借助 |\aftergroup| 技巧在组结束后恢复颜色。
+    \end{itemize}
+\end{key}
+
+如上所述，|color=| 选项适用于“一切”（渐变除外），但这并不总是你想要的。为此还有若干更专用的颜色选项。例如，|draw=| 选项设置用于绘制的颜色，但不修改用于填充的颜色。这些颜色选项在其所影响的路径动作处分别说明。
+
+
+\subsection{绘制路径}
+
+可以使用以下选项绘制路径：
+%
+\begin{key}{/tikz/draw=\meta{颜色} (默认 \normalfont 为作用域的颜色设置)}
+    绘制该路径。“绘制”（也称“描画”，stroking）可以想象为拿起一支笔沿路径移动，从而在画布上留下“墨色”。
+
+    有许多参数影响线条的绘制方式，例如粗细或虚线图案。这些选项在下面解释。
+
+    若给出可选的 \meta{颜色} 参数，则使用该 \meta{颜色} 绘制。该颜色可以与当前填充色不同，从而允许用不同颜色绘制并填充同一条路径。若未给出 \meta{颜色} 参数，则使用上一次设置的 |color=| 选项。
+
+    若给出特殊颜色名 |none|，本选项会“关闭”绘制。当某个样式先前开启了绘制，而你想在局部撤销该效果时，这很有用。
+
+    虽然本选项通常用于路径上以表示应绘制该路径，但把它用于 |{scope}| 或 |{tikzpicture}| 环境同样有意义。不过，这\emph{不会}导致绘制所有路径，而只是设置环境内绘制路径时使用的 \meta{颜色}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \path[draw=red] (0,0) -- (1,1) -- (2,1) circle [radius=10pt];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+以下各小节列出影响路径绘制方式的不同选项。所有这些选项只有在给出 |draw| 选项（直接或间接）时才生效。
+
+
+\subsubsection{图形参数：线宽、线端与线连接}
+\label{section-cap-joins}
+
+\begin{key}{/tikz/line width=\meta{尺寸}（初始为 0.4pt）}
+    指定线宽。注意其中的空格。
+    %
+\begin{codeexample}[]
+  \tikz \draw[line width=5pt] (0,0) -- (1cm,1.5ex);
+\end{codeexample}
+    %
+\end{key}
+
+有若干预定义样式提供更“自然”的设置线宽的方式。你也可以重新定义这些样式。
+
+\begin{stylekey}{/tikz/ultra thin}
+    将线宽设为 0.1pt。
+    %
+\begin{codeexample}[]
+  \tikz \draw[ultra thin] (0,0) -- (1cm,1.5ex);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/very thin}
+    将线宽设为 0.2pt。
+    %
+\begin{codeexample}[]
+  \tikz \draw[very thin] (0,0) -- (1cm,1.5ex);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/thin}
+    将线宽设为 0.4pt。
+    %
+\begin{codeexample}[]
+  \tikz \draw[thin] (0,0) -- (1cm,1.5ex);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/semithick}
+    将线宽设为 0.6pt。
+    %
+\begin{codeexample}[]
+  \tikz \draw[semithick] (0,0) -- (1cm,1.5ex);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/thick}
+    将线宽设为 0.8pt。
+    %
+\begin{codeexample}[]
+  \tikz \draw[thick] (0,0) -- (1cm,1.5ex);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/very thick}
+    将线宽设为 1.2pt。
+    %
+\begin{codeexample}[]
+  \tikz \draw[very thick] (0,0) -- (1cm,1.5ex);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/ultra thick}
+    将线宽设为 1.6pt。
+    %
+\begin{codeexample}[]
+  \tikz \draw[ultra thick] (0,0) -- (1cm,1.5ex);
+\end{codeexample}
+    %
+\end{stylekey}
+
+    \label{section-line-cap}
+\begin{key}{/tikz/line cap=\meta{类型}（初始为 butt）}
+    指定线条如何“收尾”。允许的 \meta{类型} 为 |round|、|rect| 和 |butt|。它们的效果如下：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \begin{scope}[line width=10pt]
+    \draw[line cap=round] (0,1 ) -- +(1,0);
+    \draw[line cap=butt]  (0,.5) -- +(1,0);
+    \draw[line cap=rect]  (0,0 ) -- +(1,0);
+  \end{scope}
+  \draw[white,line width=1pt]
+    (0,0 ) -- +(1,0) (0,.5) -- +(1,0) (0,1 ) -- +(1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/line join=\meta{类型}（初始为 miter）}
+    指定线条如何“连接”。允许的 \meta{类型} 为 |round|、|bevel| 和 |miter|。它们的效果如下：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[line width=10pt]
+  \draw[line join=round] (0,0) -- ++(.5,1) -- ++(.5,-1);
+  \draw[line join=bevel] (1.25,0) -- ++(.5,1) -- ++(.5,-1);
+  \draw[line join=miter] (2.5,0) -- ++(.5,1) -- ++(.5,-1);
+  \useasboundingbox (0,1.5); % enlarge bounding box
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{key}{/tikz/miter limit=\meta{系数}（初始为 10）}
+        使用 miter 连接且拐角非常尖锐（角度很小）时，miter 连接可能在实际连接点之外伸出很远。此时，若伸出长度超过线宽的 \meta{系数} 倍，miter 连接就会被替换为 bevel 连接。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}[line width=5pt]
+  \draw                 (0,0) -- ++(5,.5) -- ++(-5,.5);
+  \draw[miter limit=25] (6,0) -- ++(5,.5) -- ++(-5,.5);
+  \useasboundingbox (14,0); % make bounding box bigger
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{key}
+
+
+\subsubsection{图形参数：虚线图案}
+
+\begin{key}{/tikz/dash pattern=\meta{虚线图案}}
+    设置虚线图案。语法与 \textsc{metafont} 相同。例如，图案 |on 2pt off 3pt on 4pt off 4pt| 的含义是“画 2pt，然后空 3pt，再画 4pt，再空 4pt，如此重复”。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[dash pattern=on 2pt off 3pt on 4pt off 4pt]
+  \draw (0pt,0pt) -- (3.5cm,0pt);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/dash phase=\meta{虚线相位}（初始为 0pt）}
+    将虚线图案的起点偏移 \meta{相位}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[dash pattern=on 20pt off 10pt]
+  \draw[dash phase=0pt] (0pt,3pt) -- (3.5cm,3pt);
+  \draw[dash phase=10pt] (0pt,0pt) -- (3.5cm,0pt);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/dash=\meta{虚线图案}|phase|\meta{虚线相位}}
+    同时设置虚线图案与相位。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw [dash=on 20pt off 10pt phase  0pt] (0pt,3pt) -- (3.5cm,3pt);
+  \draw [dash=on 20pt off 10pt phase 10pt] (0pt,0pt) -- (3.5cm,0pt);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/dash expand off}
+    使虚线图案的 |off|（空段）部分可扩展，从而能够拉伸。这仅在只有一个 |on| 段和一个 |off| 段时有效，并且需要 |decorations| 库。目前，本选项必须在希望其生效的路径上、且写在 |dash pattern| 选项之后给出，因为应用时必须先知道虚线图案。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations}}]
+\begin{tikzpicture}[|-|, dash pattern=on 4pt off 2pt]
+  \draw [dash expand off] (0pt,30pt) -- (26pt,30pt);
+  \draw [dash expand off] (0pt,20pt) -- (24pt,20pt);
+  \draw [dash expand off] (0pt,10pt) -- (22pt,10pt);
+  \draw [dash expand off] (0pt, 0pt) -- (20pt, 0pt);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+与线宽一样，也有一些预定义样式便于设置虚线。
+
+\begin{stylekey}{/tikz/solid}
+    设置实线（作为“虚线图案”）的简写。这是默认值。
+    %
+\begin{codeexample}[]
+\tikz \draw[solid] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/dotted}
+    设置点线图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[dotted] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/densely dotted}
+    设置密集点线图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[densely dotted] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/loosely dotted}
+    设置稀疏点线图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[loosely dotted] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/dashed}
+    设置虚线图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[dashed] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/densely dashed}
+    设置密集虚线图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[densely dashed] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/loosely dashed}
+    设置稀疏虚线图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[loosely dashed] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/dash dot}
+    设置点划线（一段虚线加一个点）图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[dash dot] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/densely dash dot}
+    设置密集点划线（一段虚线加一个点）图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[densely dash dot] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/loosely dash dot}
+    设置稀疏点划线（一段虚线加一个点）图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[loosely dash dot] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/dash dot dot}
+    设置带更多点的点划线（一段虚线加两个点）图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[dash dot dot] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/densely dash dot dot}
+    设置密集的多点划线（一段虚线加两个点）图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[densely dash dot dot] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/loosely dash dot dot}
+    设置稀疏的多点划线（一段虚线加两个点）图案的简写。
+    %
+\begin{codeexample}[]
+\tikz \draw[loosely dash dot dot] (0pt,0pt) -- (50pt,0pt);
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsubsection{图形参数：绘制不透明度}
+
+绘制线条时，它通常会“遮住”身后的一切，就像使用了完全不透明的墨。也可以使用 |draw opacity| 选项让 \tikzname\ 使用稍微（或非常）透明的墨。透明度将在第~\ref{section-tikz-transparency} 节详细解释。
+
+
+\subsubsection{图形参数：双线与带边框线}
+
+\begin{key}{/tikz/double=\meta{内芯色}（默认 white）}
+    本选项使画面上出现“两条”线而不是一条。不过实际并非如此。实际上，路径被绘制两次：第一次用普通绘制色，第二次用 \meta{内芯色}（通常为 |white|）。第二次绘制时线宽减小。综合效果就是看起来像画了两条线；即使对于复杂的曲线路径也能良好工作：
+    %
+\begin{codeexample}[]
+\tikz \draw[double]
+  plot[smooth cycle] coordinates{(0,0) (1,1) (1,0) (0,1)};
+\end{codeexample}
+
+    也可以使用双线选项制造一种线条带有某种“边框”的效果：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) -- (1,1);
+  \draw[draw=white,double=red,very thick] (0,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/double distance=\meta{尺寸}（初始为 0.6pt）}
+    设置“两条”线之间的间距。实际上，这是第二次绘制路径所用线条的粗细。\emph{第一次}绘制路径的粗细为普通线宽的两倍加上给定的 \meta{尺寸}。作为附带效果，本选项会“选中”|double| 选项。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[very thick,double]              (0,0) arc (180:90:1cm);
+  \draw[very thick,double distance=2pt] (1,0) arc (180:90:1cm);
+  \draw[thin,double distance=2pt]       (2,0) arc (180:90:1cm);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/double distance between line centers=\meta{尺寸}}
+    本选项的工作方式与 |double distance| 相同，只是间距不是两条主线（内）边框之间的距离，而是它们中心之间的距离。因此，\emph{第一次}绘制路径的粗细为普通线宽加上给定的 \meta{尺寸}，而\emph{第二条}线的线宽为 \meta{尺寸} 减去普通线宽。作为附带效果，本选项会“选中”|double| 选项。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[double distance between line centers=3pt]
+  \foreach \lw in {0.5,1,1.5,2,2.5}
+    \draw[line width=\lw pt,double] (\lw,0) -- ++(4mm,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[double distance=3pt]
+  \foreach \lw in {0.5,1,1.5,2,2.5}
+    \draw[line width=\lw pt,double] (\lw,0) -- ++(4mm,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{stylekey}{/tikz/double equal sign distance}
+    本样式选择一个双线间距，使其等于等号中两条线的间距。
+    %
+\begin{codeexample}[
+    preamble={\usepackage{amsmath}
+\usetikzlibrary{arrows.meta}}
+]
+\Huge $=\implies$\tikz[baseline,double equal sign distance]
+                    \draw[double,thick,-{Implies[]}](0,0.55ex) --++(3ex,0);
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usepackage{amsmath}
+\usetikzlibrary{arrows.meta}}
+]
+\normalsize $=\implies$\tikz[baseline,double equal sign distance]
+                          \draw[double,-{Implies[]}](0,0.6ex) --++(3ex,0);
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usepackage{amsmath}
+\usetikzlibrary{arrows.meta}}
+]
+\tiny $=\implies$\tikz[baseline,double equal sign distance]
+                   \draw[double,very thin,-{Implies[]}](0,0.5ex) -- ++(3ex,0);
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsection{为路径添加箭头头部}
+\label{section-arrow-tip-action}
+
+在不同情形下，\tikzname\ 会在路径末端添加箭头头部。为此需要指定若干事项：
+%
+\begin{enumerate}
+    \item 必须使用 |arrows| 键（详见第~\ref{section-tikz-arrows} 节）设置你想要的箭头头部种类。
+    \item 路径不得闭合（如圆或矩形）；若路径由若干子路径组成，还需满足第~\ref{section-tikz-arrows} 节所述的其他限制。
+    \item |tips| 键必须设置为合适的值，再次参见第~\ref{section-tikz-arrows} 节。
+\end{enumerate}
+
+就本节的路径而言，只需知道：即使给一条不绘制的路径添加 |tips| 选项，箭头头部仍会添加到当前路径的起点和终点。即使“只”画出箭头头部而不绘制路径本身，也是如此。示例如下：
+%
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{arrows.meta,bending}}]
+\tikz \path[tips, -{Latex[open,length=10pt,bend]}] (0,0) to[bend left] (1,0);
+\end{codeexample}
+%
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{arrows.meta,bending}}]
+\tikz \draw[tips, -{Latex[open,length=10pt,bend]}] (0,0) to[bend left] (1,0);
+\end{codeexample}
+
+
+\subsection{填充路径}
+\label{section-rules}
+
+填充路径使用以下选项：
+%
+\begin{key}{/tikz/fill=\meta{颜色}（默认 \normalfont 为作用域的颜色设置）}
+    本选项填充该路径。必要时先闭合路径中所有未闭合的部分。然后用当前填充色填充路径围成的区域，该颜色要么是用通用 |color=| 选项设置的上一个颜色，要么是可选的 \meta{颜色}。对于自相交路径以及由若干闭合区域组成的路径，“围成的区域”定义起来略复杂，存在两种不同定义，即非零环绕数规则和奇偶规则，见下文对相关选项的解释。
+
+    与 |draw| 选项一样，把 \meta{颜色} 设为 |none| 会在局部关闭填充。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \fill (0,0) -- (1,1) -- (2,1);
+  \fill (4,0) circle [radius=.5cm]  (4.5,0) circle [radius=.5cm];
+  \fill[even odd rule] (6,0) circle [radius=.5cm]  (6.5,0) circle [radius=.5cm];
+  \fill (8,0) -- (9,1) -- (10,0) circle [radius=.5cm];
+\end{tikzpicture}
+\end{codeexample}
+
+    若 |fill| 选项与 |draw| 选项一起使用（无论是两者都作为选项给出，还是使用了 |\filldraw| 命令），路径\emph{先}被填充，\emph{然后}再被绘制。当为绘制和填充选择不同颜色时，这尤其有用。即使使用同一颜色，本命令与单纯的 |fill| 也有区别：由于“笔”有粗细，“填充并绘制”的区域会比纯填充区域略大。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[fill=yellow!80!black,line width=5pt]
+  \filldraw (0,0) -- (1,1) -- (2,1);
+  \filldraw (4,0) circle [radius=.5cm]  (4.5,0) circle [radius=.5cm];
+  \filldraw[even odd rule] (6,0) circle [radius=.5cm]  (6.5,0) circle [radius=.5cm];
+  \filldraw (8,0) -- (9,1) -- (10,0) circle [radius=.5cm];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{图形参数：填充图案}
+\label{section-fill-pattern}
+
+除了用单一纯色填充路径，也可以用\emph{平铺图案}填充。想象一块小瓦片，上面有星星之类的简单图形。然后这些瓦片（在概念上）向各个方向无限重复，但被裁剪到路径之内。
+
+平铺图案有两种：\emph{固有色图案}和\emph{仅形状图案}。固有色图案例如带黑色边框的红星，它看起来永远如此。仅形状图案每次使用时可以有不同颜色，只有图案的形状保持不变。因此，仅形状图案本身不带有任何颜色，使用时以当前的\emph{图案颜色}作为其颜色。
+
+图案并不十分灵活。尤其是，不声明新图案就无法改变图案的大小或朝向。在复杂情形下，用两层嵌套的 |\foreach| 语句模拟图案可能更方便，但真正的图案渲染起来比模拟的\emph{快得多}。
+
+\begin{key}{/tikz/pattern=\meta{名称}（默认 \normalfont 为作用域的图案）}
+    本选项用图案填充路径。若给出 \meta{名称}，则使用该图案，否则使用外层作用域中设置的图案。与 |draw|、|fill| 选项一样，把 \meta{名称} 设为 |none| 会在局部关闭填充。
+
+    图案的作用方式类似填充色。尤其是，设置新的填充色会让路径重新用纯色填充。
+
+    奇怪的是，默认情况下不允许使用任何 \meta{名称}。你需要加载例如 |patterns| 库（见第~\ref{section-library-patterns} 节）来安装预定义图案。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\begin{tikzpicture}
+  \draw[pattern=dots] (0,0) circle [radius=1cm];
+  \draw[pattern=fivepointed stars] (0,0) rectangle (3,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/pattern color=\meta{颜色}}
+    本选项用于设置仅形状图案所用的颜色。本选项对固有色图案无效。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\begin{tikzpicture}
+  \draw[pattern color=red,pattern=fivepointed stars]  (0,0) circle [radius=1cm];
+  \draw[pattern color=blue,pattern=fivepointed stars] (0,0) rectangle (3,1);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\begin{tikzpicture}
+  \def\mypath{(0,0) -- +(0,1) arc (180:0:1.5cm) -- +(0,-1)}
+  \fill   [red]                                \mypath;
+  \pattern[pattern color=white,pattern=bricks] \mypath;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{图形参数：内部判定规则}
+
+以下两个选项用于决定如何判定内部点：
+%
+\begin{key}{/tikz/nonzero rule}
+    使用本规则（默认规则）时，用以下方法判定给定点是否在路径“内部”：从该点沿某个方向向无穷远射出一条射线（所选方向应避免出现奇怪的边界情形）。射线可能与路径相交。每次相交时，我们就让一个初值为零的计数器加一或减一。若射线遇到路径时路径（相对于射线）“从左向右”行进，则计数器加一，否则减一。最后检查计数器是否非零（名称由此而来）。若非零，该点被判为“内部”，否则为“外部”。听起来复杂？确实如此。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \filldraw[fill=yellow!80!black]
+  % Clockwise rectangle
+  (0,0) -- (0,1) -- (1,1) -- (1,0) -- cycle
+  % Counter-clockwise rectangle
+  (0.25,0.25) -- (0.75,0.25) -- (0.75,0.75) -- (0.25,0.75) -- cycle;
+
+  \draw[->] (0,1) -- (.4,1);
+  \draw[->] (0.75,0.75) -- (0.3,.75);
+
+  \draw[->] (0.5,0.5) -- +(0,1) node[above] {crossings: $-1+1 = 0$};
+
+  \begin{scope}[yshift=-3cm]
+    \filldraw[fill=yellow!80!black]
+    % Clockwise rectangle
+    (0,0) -- (0,1) -- (1,1) -- (1,0) -- cycle
+    % Clockwise rectangle
+    (0.25,0.25) -- (0.25,0.75) -- (0.75,0.75) -- (0.75,0.25) -- cycle;
+
+    \draw[->] (0,1) -- (.4,1);
+    \draw[->] (0.25,0.75) -- (0.4,.75);
+
+    \draw[->] (0.5,0.5) -- +(0,1) node[above] {crossings: $1+1 = 2$};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/even odd rule}
+    本选项改用另一种方法判定路径的内部与外部。它灵活性较差，但更直观。
+
+    使用本方法时，同样从待判定点向填充区域内外方向射出射线。但这一次只统计“相交”次数：若相交次数为奇数，就判定该点为“内部”。
+
+    使用奇偶规则，可以很容易地在路径上“钻出孔洞”。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \filldraw[fill=yellow!80!black,even odd rule]
+    (0,0) rectangle (1,1) (0.5,0.5) circle [radius=0.4cm];
+  \draw[->] (0.5,0.5) -- +(0,1) [above] node{crossings: $1+1 = 2$};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{图形参数：填充不透明度}
+\label{section-fill-opacity}
+
+与 |draw opacity| 类似，也可以设置填充不透明度。详见第~\ref{section-tikz-transparency} 节。
+
+
+\subsection{广义填充：使用任意图片填充路径}
+
+有时你想用比图案（更不必说单一颜色）更复杂的东西“填充”路径。例如，你可能想用一幅图像填充路径，或使用其他复杂图形。原则上，这种效果可以先把路径用作裁剪，然后再绘制所需图像来实现。不过有一个选项能让这一过程简单得多：
+
+\begin{key}{/tikz/path picture=\meta{代码}}
+    当在路径上给出本选项且 \meta{代码} 非空时，会发生以下过程：在由 |fill|、|pattern|、|shade| 选项引起的所有其他“填充”操作完成后，打开一个局部作用域，并临时把该路径安装为裁剪路径。然后执行 \meta{代码}，此时它可以绘制内容。随后局部作用域结束；若给出了 |draw| 选项，再描画该路径。
+
+    与 |fill|、|draw| 等其他键一样，本选项必须在路径上给出；在路径之外设置 |path picture| 无效（每条路径开始时都会清空路径图片）。
+
+    \meta{代码} 可以是任意普通的 \tikzname 代码，如 |\draw ...| 或 |\node ...|。与往常一样，引入外部图形时需要把它放进 |\node| 中。
+
+    请注意，不会对原点做任何特殊变换。这意味着坐标 |(0,0)| 仍位于构造路径时的位置，而不是（如人所料的）路径左下角。不过，你可以使用下面这个特殊节点来获取路径的尺寸：
+    %
+    \begin{predefinednode}{path picture bounding box}
+        该节点形状为 |rectangle|。它的尺寸与位置就是路径图片的 \meta{代码} 开始执行前一刻 |current path bounding box| 的尺寸与位置。\meta{代码} 可以构造自己的路径，因此在 \meta{代码} 内部访问 |current path bounding box| 得到的是该 \meta{代码} 内部当前正在构造的路径的边界框。
+    \end{predefinednode}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  \filldraw [fill=blue!10,draw=blue,thick] (1.5,1) circle [radius=1]
+    [path picture={
+      \node at (path picture bounding box.center) {
+        This is a long text.
+      };}
+    ];
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[cross/.style={path picture={
+      \draw[black]
+            (path picture bounding box.south east) --
+            (path picture bounding box.north west)
+            (path picture bounding box.south west) --
+            (path picture bounding box.north east);
+    }}]
+  \draw [help lines] (0,0) grid (3,2);
+  \filldraw [cross,fill=blue!10,draw=blue,thick] (1,1) circle [radius=1];
+  \path     [cross,top color=red,draw=red,thick] (2,0) -- (3,2) -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+  \begin{tikzpicture}[path image/.style={
+      path picture={
+        \node at (path picture bounding box.center) {
+          \includegraphics[height=3cm]{#1}
+        };}}]
+  \draw     [help lines] (0,0) grid (3,2);
+
+  \draw [path image=brave-gnu-world-logo,draw=blue,thick]
+          (0,1) circle [radius=1];
+  \draw [path image=brave-gnu-world-logo,draw=red,very thick,->]
+          (1,0) parabola[parabola height=2cm] (3,0);
+
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{为路径添加渐变}
+
+可以使用 |shade| 选项为路径添加渐变。渐变类似于填充，只不过颜色从一种颜色平滑地过渡到另一种颜色。
+
+\begin{key}{/tikz/shade}
+    使用当前所选渐变（后文详述）为路径添加渐变。若本选项与 |draw| 选项一起使用，则先渐变填充路径，再绘制。
+
+    把本选项与 |fill| 选项一起使用并不报错，但没有意义。
+    %
+\begin{codeexample}[]
+\tikz \shade (0,0) circle [radius=1ex];
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \shadedraw (0,0) circle [radius=1ex];
+\end{codeexample}
+    %
+\end{key}
+
+对于某些渐变，并不清楚它们该如何“填充”路径。例如，|ball| 渐变通常看起来是这样：\tikz \shade[shading=ball] (0,0) circle [radius=0.75ex];。它该如何为一个矩形或三角形添加渐变呢？
+
+为解决此问题，|ball|、|axis| 等预定义渐变会以合理方式完整填充一个大矩形。然后，当用该渐变“渐变填充”路径时，实际发生的是：临时把路径用作裁剪，再绘制、缩放并平移矩形渐变，使路径的所有部分都被填满。
+
+默认渐变是从灰到白、自上而下的平滑过渡。不过也可以使用其他渐变，例如一种把颜色从中心向外围四角扫开的渐变。选择渐变可使用 |shading=| 选项，它会自动调用 |shade| 选项。请注意，这\emph{不会}改变渐变颜色，只改变颜色扫过的方式。要改变颜色，需要其他选项，见下文。
+
+\begin{key}{/tikz/shading=\meta{名称}}
+    选择名为 \meta{名称} 的渐变。预定义渐变有：|axis|、|radial| 和 |ball|。
+    %
+\begin{codeexample}[]
+\tikz \shadedraw [shading=axis] (0,0) rectangle (1,1);
+\tikz \shadedraw [shading=radial] (0,0) rectangle (1,1);
+\tikz \shadedraw [shading=ball] (0,0) circle [radius=.5cm];
+\end{codeexample}
+
+    这些渐变以及更多渐变将在第~\ref{section-library-shadings} 节详细描述。
+
+    要改变渐变的颜色，需要专用选项，例如 |left color|，它设置 axis 渐变从左到右的颜色。这些选项还会隐式选择正确的渐变类型，见下例。
+    %
+\begin{codeexample}[]
+\tikz \shadedraw [left color=red,right color=blue]
+    (0,0) rectangle (1,1);
+\end{codeexample}
+
+    完整的可选选项列表再次参见第~\ref{section-library-shadings} 节。
+
+    \begin{key}{/tikz/shading angle=\meta{角度}（初始为 0）}
+        本选项将渐变（不是路径！）旋转给定角度。例如，可以把自上而下的 axis 渐变旋转 $90^\circ$，使其成为从左到右的渐变。
+        %
+\begin{codeexample}[]
+\tikz \shadedraw [shading=axis,shading angle=90] (0,0) rectangle (1,1);
+\end{codeexample}
+    \end{key}
+\end{key}
+
+你也可以自行定义新的渐变类型。不过这需要直接使用基础层，也就是更底层、更难用的部分。如何创建适合填充路径的渐变，详见第~\ref{section-shading-a-path} 节。
+
+
+\subsection{建立边界框}
+
+\pgfname\ 相当擅长跟踪图片尺寸，并在主文档中为其预留恰到好处的空间。不过在某些情形下，你可能想表达“不要把这部分计入图片尺寸”或“图片其实有点大”。为此可以使用选项 |use as bounding box| 或命令 |\useasboundingbox|，后者只是 |\path[use as bounding box]| 的简写。
+
+\begin{key}{/tikz/use as bounding box}
+    通常，在路径上给出本选项时，将使用当前路径的边界框来确定图片尺寸，并忽略所有\emph{后续}路径的尺寸。不过，若先前的路径操作已经建立了更大的边界框，本操作不会把它缩小（如需重置先前的边界框，可考虑 |\pgfresetboundingbox| 命令）。
+
+    从某种意义上说，|use as bounding box| 的效果与把所有后续绘图裁剪到当前路径相同——只不过并不真正执行裁剪，只是让 \pgfname\ 把一切都当作已被裁剪来处理。
+
+    本选项的第一个用途是让 |{tikzpicture}| 与正文重叠：
+    %
+\begin{codeexample}[]
+Left of picture\begin{tikzpicture}
+  \draw[use as bounding box] (2,0) rectangle (3,1);
+  \draw (1,0) -- (4,.75);
+\end{tikzpicture}right of picture.
+\end{codeexample}
+
+    第二个用途是更好地控制图片周围的空白：
+    %
+\begin{codeexample}[]
+Left of picture
+\begin{tikzpicture}
+  \useasboundingbox (0,0) rectangle (3,1);
+  \fill (.75,.25) circle [radius=.5cm];
+\end{tikzpicture}
+right of picture.
+\end{codeexample}
+
+    注意：若在 \TeX\ 组（作用域）内的路径上使用本选项，效果只“持续”到作用域结束。这同样与裁剪的行为一致。
+
+    如需用新边界框替换旧边界框，可考虑将 |\useasboundingbox| 与 |\pgfresetboundingbox| 配合使用。
+\end{key}
+
+有一个节点可用于获取当前边界框的尺寸。|current bounding box| 节点为 |rectangle| 形状，其尺寸始终等于当前边界框的尺寸。
+
+类似地，|current path bounding box| 节点为 |rectangle| 形状，尺寸为当前路径边界框的尺寸。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[red] (0,0) circle [radius=2pt];
+  \draw[red] (2,1) circle [radius=3pt];
+
+  \draw (current bounding box.south west) rectangle
+        (current bounding box.north east);
+
+  \draw[red] (3,-1) circle [radius=4pt];
+
+  \draw[thick] (current bounding box.south west) rectangle
+               (current bounding box.north east);
+\end{tikzpicture}
+\end{codeexample}
+
+有时你希望把多个 |tikzpicture| 环境在指定位置上水平和/或垂直对齐。垂直对齐可借助 |baseline| 选项实现，因为 \TeX\ 原生支持盒子深度的概念。水平对齐则略复杂。下面的方法借助图片之前和/或之后的负 |\hspace| 实现，从而删去图片的一部分。而实际的负水平空间量，通过图像坐标、用 |trim left| 和 |trim right| 键给出：
+
+\begin{key}{/tikz/trim left=\meta{尺寸或坐标或 \texttt{default}}（默认 0pt）}
+    |trim left| 键告知 \pgfname\space 丢弃所给 \meta{尺寸或坐标} 左侧的一切。这里，\meta{尺寸} 是图片的单个 $x$ 坐标，\meta{坐标} 是带 $x$、$y$ 坐标的点（但只使用其 $x$ 坐标）。其效果等同于发出 |\hspace{-s}|，其中 |s| 是图片边界框左下角 $x$ 坐标与 \meta{尺寸或坐标} 所指定 $x$ 坐标之差：
+    %
+\begin{codeexample}[]
+Text before image.%
+    \begin{tikzpicture}[trim left]
+        \draw (-1,-1) grid (3,2);
+        \fill (0,0) circle [radius=5pt];
+    \end{tikzpicture}%
+Text after image.
+\end{codeexample}
+    %
+    由于 |trim left| 使用默认的 |trim left=0pt|，$x=0$ 左侧的一切都从边界框中移除。
+
+    下例中一次使用较长的标签 $-1$，一次使用较短的标签 $1$。水平对齐通过 |trim left| 建立：
+    %
+\begin{codeexample}[pre={\vbox\bgroup\hsize=5cm},post=\egroup,width=8cm]
+\begin{tikzpicture}
+    \draw (0,1) -- (0,0) -- (1,1) -- cycle;
+    \fill (0,0) circle [radius=2pt];
+    \node[left] at (0,0) {$-1$};
+\end{tikzpicture}
+\par
+\begin{tikzpicture}
+    \draw (0,1) -- (0,0) -- (1,1) -- cycle;
+    \fill (0,0) circle [radius=2pt];
+    \node[left] at (0,0) {$1$};
+\end{tikzpicture}
+\par
+\begin{tikzpicture}[trim left]
+    \draw (0,1) -- (0,0) -- (1,1) -- cycle;
+    \fill (0,0) circle [radius=2pt];
+    \node[left] at (0,0) {$-1$};
+\end{tikzpicture}
+\par
+\begin{tikzpicture}[trim left]
+    \draw (0,1) -- (0,0) -- (1,1) -- cycle;
+    \fill (0,0) circle [radius=2pt];
+    \node[left] at (0,0) {$1$};
+\end{tikzpicture}
+\end{codeexample}
+
+    使用 |trim left=default| 重置该值。
+\end{key}
+
+\begin{key}{/tikz/trim right=\meta{尺寸或坐标或 \texttt{default}}}
+    本键与 |trim left| 类似：它丢弃所给 \meta{尺寸或坐标} 右侧的一切。与 |trim left| 一样，\meta{尺寸} 表示图片的单个 $x$ 坐标，\meta{坐标} 表示带 $x$、$y$ 值的坐标（尽管只使用其 $x$ 分量）。
+
+    我们沿用上面的例子，并加上 |trim right|：
+    %
+\begin{codeexample}[]
+Text before image.%
+    \begin{tikzpicture}[trim left, trim right=2cm, baseline]
+        \draw (-1,-1) grid (3,2);
+        \fill (0,0) circle [radius=5pt];
+    \end{tikzpicture}%
+Text after image.
+\end{codeexample}
+    %
+    除 |trim left=0pt| 外，还丢弃 $x$|=2cm| 右侧的一切。此外，|baseline| 键也支持垂直对齐（使用 $y$|=0cm| 基线）。
+
+    使用 |trim right=default| 重置该值。
+\end{key}
+
+请注意，|baseline|、|trim left| 和 |trim right| 目前是\emph{唯一}受支持的、与图片外部化兼容的截断边界框方式（详见 |external| 库）。
+
+\begin{key}{/pgf/trim lowlevel=\mchoice{true,false}（初始为 false）}
+    本选项仅影响基础层的图片外部化：初始配置 |trim lowlevel=false| 保存未修剪的普通图像，并把修剪信息存入单独文件。这样可以缩小边界框而不把其余部分裁掉。|trim lowlevel=true| 则让图片外部化保存修剪后的图像，可能导致裁剪。
+\end{key}
+
+
+\subsection{裁剪与渐隐（软裁剪）}
+
+\emph{裁剪路径}表示页面上的所有绘制都被限制在某个区域内。该区域不必是矩形，而可以用任意路径来指定。下文解释的 |clip| 选项用于指定裁剪区域。
+
+\emph{fading（渐隐）}（这是我提出的术语，渐隐通常称为软蒙版、透明蒙版、不透明度蒙版或软裁剪）与裁剪类似，但渐隐允许图片的某些部分只被“裁剪一半”。也就是说，渐隐可以指定新绘制的像素应为部分透明。渐隐的定义与处理略复杂，将在专门讨论一般透明度的第~\ref{section-tikz-transparency} 节详细说明。
+
+\begin{key}{/tikz/clip}
+    本选项使所有后续绘制都被裁剪到当前路径内，且后续路径的尺寸对图片尺寸不再重要。若对自相交路径裁剪，则使用奇偶规则或非零环绕数规则判定某点在裁剪区域内还是外。
+
+    裁剪路径是图形状态参数，因此会在当前作用域结束时重置。多次裁剪会累积，即始终对当前各作用域内指定的所有裁剪区域的交集进行裁剪。扩大裁剪区域的唯一办法是结束一个 |{scope}|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[clip] (0,0) circle [radius=1cm];
+  \fill[red] (1,0) circle [radius=1cm];
+\end{tikzpicture}
+\end{codeexample}
+
+    通常，只把 |clip| 选项用于作用域内的第一条路径命令是个\emph{非常}好的做法。
+
+    若你“只想裁剪”而不绘制任何内容，可以使用 |\clip| 命令，它是 |\path[clip]| 的简写。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \clip (0,0) circle [radius=1cm];
+  \fill[red] (1,0) circle [radius=1cm];
+\end{tikzpicture}
+\end{codeexample}
+
+    要让裁剪局限于局部，可像下例那样使用 |{scope}| 环境：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) -- ( 0:1cm);
+  \draw (0,0) -- (10:1cm);
+  \draw (0,0) -- (20:1cm);
+  \draw (0,0) -- (30:1cm);
+  \begin{scope}[fill=red]
+    \fill[clip] (0.2,0.2) rectangle (0.5,0.5);
+
+    \draw (0,0) -- (40:1cm);
+    \draw (0,0) -- (50:1cm);
+    \draw (0,0) -- (60:1cm);
+  \end{scope}
+  \draw (0,0) -- (70:1cm);
+  \draw (0,0) -- (80:1cm);
+  \draw (0,0) -- (90:1cm);
+\end{tikzpicture}
+\end{codeexample}
+
+    有个稍恼人的陷阱：你不能为用于裁剪的命令指定某些图形选项。例如，在上面的代码中，我们无法把 |fill=red| 移到 |\fill| 命令上。原因与 \pdf\ 规范的内部机制有关，你不会想知道细节。最好就是不给这些命令指定任何选项。
+\end{key}
+
+
+\subsection{对路径执行多个动作}
+
+当同时要求绘制、裁剪、填充等多个基本动作时，它们会按合理顺序自动应用：先填充路径，再绘制，最后裁剪（尽管 Apple 花了两个大版本的操作系统才把这件事做对\dots）。不过有时你需要对路径的处理做更精细的控制。例如，你可能希望先用一种颜色填充路径，再用一种图案重绘，然后再用另一种图案重绘。这种情况下可以使用以下两个选项：
+
+\begin{key}{/tikz/preaction=\meta{选项}}
+    本选项可用于 |\path| 命令（或内部调用 |\path| 的派生命令，如 |\draw|）。与 |draw| 等选项类似，本选项只有在用于 |\path| 或作为 |node| 选项的一部分时才生效；作为 |{scope}| 的选项则无效。
+
+    在 |\path| 上使用本选项时，效果如下：路径完全构造完成、即将被使用时，创建一个作用域。在该作用域内使用路径，但不使用原始路径选项，而使用 \meta{选项}；然后再以通常方式使用路径。换言之，路径被使用两次：一次使 \meta{选项} 生效，另一次使普通路径选项生效。
+
+    下例的路径由矩形构成。主动作是用红色绘制该路径（所以看到红色矩形）。而 preaction 是用蓝色绘制路径，所以在红色矩形后面能看到一个蓝色矩形。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \draw
+    [preaction={draw,line width=4mm,blue}]
+    [line width=2mm,red] (0,0) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+
+    请注意，执行 preaction 时路径已经“完成”。尤其是，对路径应用坐标变换无效；相比之下，应用画布变换有效。我们借此为路径添加“阴影”：用 preaction 把路径填充为灰色，并向右下方略微平移：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw
+    [preaction={fill=black,opacity=.5,
+                transform canvas={xshift=1mm,yshift=-1mm}}]
+    [fill=red] (0,0) rectangle (1,2)
+               (1,2) circle [radius=5mm];
+\end{tikzpicture}
+\end{codeexample}
+
+    当然，通常你会创建一个包含上述代码的 |shadow| 样式。|shadows| 库（见第~\ref{section-libs-shadows} 节）提供了这类预定义阴影。
+
+    |preaction| 选项可以多次使用。此时，每使用一次 |preaction|，路径就被重新使用一次（因此，在路径的一次使用中，\meta{选项} 不会累积）。路径按所给 |preaction| 选项的顺序被使用。
+
+    下例中，用一个 |preaction| 添加阴影，另一个提供渐变，而主动作是使用图案。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw [pattern=fivepointed stars]
+    [preaction={fill=black,opacity=.5,
+                transform canvas={xshift=1mm,yshift=-1mm}}]
+    [preaction={top color=blue,bottom color=white}]
+               (0,0) rectangle (1,2)
+               (1,2) circle [radius=5mm];
+\end{tikzpicture}
+\end{codeexample}
+
+    下例展示了一个较复杂的应用：路径被多次使用，配合不同的渐隐与渐变，以创造特殊视觉效果：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\begin{tikzpicture}
+  [
+    % Define an interesting style
+    button/.style={
+      % First preaction: Fuzzy shadow
+      preaction={fill=black,path fading=circle with fuzzy edge 20 percent,
+                 opacity=.5,transform canvas={xshift=1mm,yshift=-1mm}},
+      % Second preaction: Background pattern
+      preaction={pattern=#1,
+                 path fading=circle with fuzzy edge 15 percent},
+      % Third preaction: Make background shiny
+      preaction={top color=white,
+                 bottom color=black!50,
+                 shading angle=45,
+                 path fading=circle with fuzzy edge 15 percent,
+                 opacity=0.2},
+      % Fourth preaction: Make edge especially shiny
+      preaction={path fading=fuzzy ring 15 percent,
+                 top color=black!5,
+                 bottom color=black!80,
+                 shading angle=45},
+      inner sep=2ex
+    },
+    button/.default=horizontal lines light blue,
+    circle
+  ]
+
+  \draw [help lines] (0,0) grid (4,3);
+
+  \node [button] at (2.2,1) {\Huge Big};
+  \node [button=crosshatch dots light steel blue,
+         text=white] at (1,1.5) {Small};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/postaction=\meta{选项}}
+    postaction 的工作方式与 preaction 相同，只是它在主动作完成\emph{之后}应用。与 preaction 一样，可给 |\path| 命令给出多个 |postaction| 选项，此时路径被重复使用多次，每次使一组不同的选项生效。
+
+    若同时指定 preaction 和 postaction，则先执行 preaction，再执行主动作，最后执行 postaction。
+
+    第一个例子中，在路径已被绘制之后，用 postaction 再次绘制：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \draw
+    [postaction={draw,line width=2mm,blue}]
+    [line width=4mm,red,fill=white] (0,0) rectangle (2,2);
+\end{tikzpicture}
+\end{codeexample}
+
+    另一个例子中，用 postaction 给路径“上色”：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings}}]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw
+    [postaction={path fading=south,fill=white}]
+    [postaction={path fading=south,fading angle=45,fill=blue,opacity=.5}]
+    [left color=black,right color=red,draw=white,line width=2mm]
+               (0,0) rectangle (1,2)
+               (1,2) circle [radius=5mm];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{装饰与变形路径}
+
+在使用路径之前，可以先对其“装饰”和/或“变形”。变形（morph）指用另一条略有变化的路径替换原路径。这类变形是更一般的“装饰”的特例，详见第~\ref{section-tikz-decorations} 节。例如，下例把路径绘制两次：一次正常，一次以变形（即装饰）方式绘制。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \draw (0,0) rectangle (3,2);
+  \draw [red, decorate, decoration=zigzag]
+        (0,0) rectangle (3,2);
+\end{tikzpicture}
+\end{codeexample}
+
+当然，我们也可以用 preaction 或 postaction 把它们合并为一条命令。形状同样可以变形：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing,shadows}}]
+\begin{tikzpicture}
+  \node [circular drop shadow={shadow scale=1.05},minimum size=3.13cm,
+         decorate, decoration=zigzag,
+         fill=blue!20,draw,thick,circle] {Hello!};
+\end{tikzpicture}
+\end{codeexample}

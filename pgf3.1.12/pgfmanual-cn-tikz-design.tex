@@ -1,0 +1,270 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{设计原则}
+
+本节介绍 \tikzname\ 前端背后的设计原则，其中 \tikzname\ 意为
+“\tikzname\ ist \emph{kein} Zeichenprogramm”。要使用 \tikzname，作为
+\LaTeX\ 用户请在前言某处写上 |\usepackage{tikz}|，作为
+\hologo{plainTeX} 用户则写 |\input{tikz.tex}|。\tikzname\ 的任务是通过提供一种
+易学易用的语法来描述图形，从而让你的工作更加轻松。
+
+\tikzname\ 的命令与语法受到了多个来源的影响。基本命令名称和路径操作的概念取自
+\textsc{metafont}，选项机制来自 \textsc{pstricks}，
+样式的概念令人联想到 \textsc{svg}，图的语法取自
+\textsc{graphviz}。为了让这一切协同工作，必须做出一些妥协。我还加入了一些自己的
+想法，例如坐标变换。
+
+以下基本设计原则构成了 \tikzname\ 的基础：
+%
+\begin{enumerate}
+    \item 指定点的特殊语法。
+    \item 路径描述的特殊语法。
+    \item 路径上的操作。
+    \item 图形参数的键--值语法。
+    \item 节点的特殊语法。
+    \item 树的特殊语法。
+    \item 图的特殊语法。
+    \item 图形参数的分组。
+    \item 坐标变换系统。
+\end{enumerate}
+
+
+\subsection{指定点的特殊语法}
+
+\tikzname\ 提供了用于指定点和坐标的特殊语法。在
+最简单的情形下，你在圆括号中给出两个用逗号分隔的 \TeX\ 长度，
+如 |(1cm,2pt)|。
+
+你也可以用冒号代替逗号，以极坐标指定一个点，
+如 |(30:1cm)|，意为“沿 30 度方向前进 1cm”。
+
+如果不给单位，如 |(2,1)|，你就是在 \pgfname\ 的
+$xy$-坐标系中指定一个点。默认情况下，单位 $x$ 向量向右
+延伸 1cm，单位 $y$ 向量向上延伸 1cm。
+
+像 |(1,1,1)| 这样给出三个数字，即在 \pgfname\ 的
+$xyz$-坐标系中指定一个点。
+
+也可以使用先前已定义形状的锚点，如
+|(first node.south)|。
+
+你可以在坐标前加两个加号，如 |++(1cm,0pt)|。这表示
+“相对于上一个所用点向右 1cm”。借助它可以轻松指定
+相对移动。例如，|(1,0) ++(1,0) ++(0,1)| 指定了三个
+坐标，依次为 |(1,0)|、然后是 |(2,0)|，以及 |(2,1)|。
+
+最后，你也可以只加一个加号而不是两个。它同样以相对方式
+指定一个点，但不会“改变”后续相对命令所使用的当前
+点。例如，|(1,0) +(1,0) +(0,1)|
+指定了三个坐标，依次为 |(1,0)|、然后是 |(2,0)|，以及 |(1,1)|。
+
+
+\subsection{路径描述的特殊语法}
+
+使用 \tikzname\ 创建图片时，你的主要工作是描述
+\emph{路径}。路径是一系列直线或曲线，这些线不必相连。
+\tikzname\ 让路径描述变得容易，其中部分语法借鉴自
+\textsc{metapost}。例如，要描述一条三角形路径，可使用
+%
+\begin{codeexample}[code only]
+(5pt,0pt) -- (0pt,0pt) -- (0pt,5pt) -- cycle
+\end{codeexample}
+%
+绘制此路径时，就得到 \tikz \draw (5pt,0pt) -- (0pt,0pt) -- (0pt,5pt) -- cycle;。
+
+
+\subsection{路径上的操作}
+
+路径只是一系列直线和曲线，但尚未规定要对它做什么。可以
+\emph{绘制}路径、\emph{填充}路径、为其施加\emph{渐变}、\emph{裁剪}它，
+或者这些操作的任意组合。绘制
+（也称为\emph{描边}）可以想象成取一支一定
+粗细的笔，沿路径移动，从而在画布上作画。填充
+指用一种纯色填满路径内部。显然，
+填充只对\emph{闭合}路径有意义；如有必要，
+路径会在填充前自动闭合。
+
+对于 |\path (0,0) rectangle (2ex,1ex);| 这样的
+路径，你可以通过添加 |draw| 选项来绘制它，如
+|\path[draw] (0,0) rectangle (2ex,1ex);|，得到
+\tikz \path[draw] (0,0) rectangle (2ex,1ex);。|\draw| 命令
+只是 |\path[draw]| 的缩写。要填充路径，使用 |fill| 选项
+或 |\fill| 命令，后者是 |\path[fill]| 的缩写。
+|\filldraw| 命令是 |\path[fill,draw]| 的缩写。渐变由
+|shade| 选项产生（另有 |\shade| 和 |\shadedraw|
+两个缩写命令），裁剪由 |clip| 选项产生。此外还有一个 |\clip|
+命令，作用等同于 |\path[clip]|，但不存在像
+|\drawclip| 这样的命令；请改用 |\draw[clip]| 或
+|\path[draw,clip]|。
+
+所有这些命令都只能在 |{tikzpicture}| 环境内部使用。
+
+\tikzname\ 允许你为填充和描边使用不同的颜色。
+
+
+\subsection{图形参数的键--值语法}
+
+每当 \tikzname\ 绘制或填充路径时，都有大量图形参数
+影响渲染效果。例如所用颜色、虚线图案、
+裁剪区域、线宽，等等。在 \tikzname\ 中，所有
+这些选项都以所谓键--值对列表的形式给出，如
+|color=red|，并作为可选参数传递给路径的绘制与
+填充命令。这种用法与 \textsc{pstricks} 类似。例如，
+下面的代码会画出一个粗边红色三角形；
+%
+\begin{codeexample}[]
+\tikz \draw[line width=2pt,color=red] (1,0) -- (0,0) -- (0,1) -- cycle;
+\end{codeexample}
+
+
+\subsection{指定节点的特殊语法}
+
+\tikzname\ 引入了一种特殊语法，用于向图形中添加
+文字，或更一般地说，添加节点。在描述路径时，
+按下面的例子这样添加节点：
+%
+\begin{codeexample}[]
+\tikz \draw (1,1) node {text} -- (2,2);
+\end{codeexample}
+%
+节点被插入到路径的当前位置，但插入时机可以是在完整
+路径渲染\emph{之后}（默认）或\emph{之前}。当给出
+特殊选项时，如 |\draw (1,1) node[circle,draw] {text};|，
+文字并不只是被放在当前位置；相反，
+它会被一个圆包围，并且这个圆被“绘制”出来。
+
+你可以为节点指定一个名字以便后续引用，方法有两种：
+使用选项 |name=|\meta{节点名}，或者把节点名字
+写在文字外面的圆括号中，如 |node[circle](name){text}|。
+
+预定义形状包括 |rectangle|、|circle| 和
+|coordinate|，不过也可以（尽管稍有难度）定义新形状。
+
+
+\subsection{指定树的特殊语法}
+
+“节点语法”也可用于绘制树：一个 |node| 后面
+可以跟任意数量的子节点，每个子节点由关键字
+|child| 引出。子节点本身也是节点，每个子节点又
+可以拥有自己的子节点。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node {root}
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+\end{codeexample}
+%
+既然树由节点构成，就可以使用选项来修改
+树的绘制方式。下面是上述树用不同选项重新绘制的
+两个例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,trees}}]
+\begin{tikzpicture}
+  [edge from parent fork down, sibling distance=15mm, level distance=15mm,
+   every node/.style={fill=red!30,rounded corners},
+   edge from parent/.style={red,-{Circle[open]},thick,draw}]
+  \node {root}
+      child {node {left}}
+      child {node {right}
+        child {node {child}}
+        child {node {child}}
+      };
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [parent anchor=east,child anchor=west,grow=east,
+   sibling distance=15mm, level distance=15mm,
+   every node/.style={ball color=red,circle,text=white},
+   edge from parent/.style={draw,dashed,thick,red}]
+  \node {root}
+      child {node {left}}
+      child {node {right}
+        child {node {child}}
+        child {node {child}}
+      };
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{图的特殊语法}
+
+|\node| 命令让你能够精细控制节点放置的位置、
+使用的文字以及外观。然而，当你绘制一张图时，
+通常需要创建大量相当相似、仅所显示名字不同的节点。
+在这种情况下，可以使用 |graph|
+语法，它是构建在节点语法“之上”的另一层语法。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs}}]
+\tikz \graph [grow down, branch right] {
+  root -> { left, right -> {child, child} }
+};
+\end{codeexample}
+%
+|graph| 命令的语法扩展了流行的
+\textsc{graphviz} 程序中使用的所谓 \textsc{dot} 记法。
+
+根据你使用的 \TeX\ 版本（它必须允许调用 Lua
+代码，\hologo{LuaTeX} 即是如此），你还可以让
+\tikzname\ 使用若干内置\emph{图布局算法}之一，自动
+为图的节点计算良好的位置。
+
+
+\subsection{图形参数的分组}
+
+图形参数往往需要同时作用于多个路径绘制或填充
+命令。例如，我们可能希望画出许多条线，它们都具有相同的
+1pt 线宽。为此，把这些命令放进一个 |{scope}| 环境中，
+并把所需图形选项作为可选参数传给它。自然，
+所指定的图形参数只作用于该环境内部的绘制与填充
+命令。此外，嵌套的 |{scope}| 环境或个别绘制命令可以
+覆盖外层 |{scope}| 环境的图形参数。下面的例子中画出了
+三条红线、两条绿线和一条蓝线：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \begin{scope}[color=red]
+    \draw (0mm,10mm) -- (10mm,10mm);
+    \draw (0mm, 8mm) -- (10mm, 8mm);
+    \draw (0mm, 6mm) -- (10mm, 6mm);
+  \end{scope}
+  \begin{scope}[color=green]
+    \draw             (0mm, 4mm) -- (10mm, 4mm);
+    \draw             (0mm, 2mm) -- (10mm, 2mm);
+    \draw[color=blue] (0mm, 0mm) -- (10mm, 0mm);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+|{tikzpicture}| 环境本身的行为也类似 |{scope}|
+环境，也就是说，你可以用可选参数指定图形参数，
+这些参数作用于图片中的所有命令。
+
+
+\subsection{坐标变换系统}
+
+\tikzname\ 既支持使用 \pgfname\ 的\emph{坐标}
+变换系统来执行变换，也支持\emph{画布}
+变换这一更底层的变换系统。（关于坐标变换与
+画布变换之间区别的细节，详见第~\ref{section-design-transformations}节。）
+
+语法的设计使得画布变换比坐标变换更难使用。有两个
+原因：首先，画布变换必须非常小心地使用，而且常常
+导致“糟糕”的图形：线宽发生变化、
+文字尺寸错误。其次，使用画布变换时，
+\pgfname\ 无法追踪节点和形状所处的位置。因此，
+几乎在所有情况下，你都应使用坐标变换而不是画布变换。

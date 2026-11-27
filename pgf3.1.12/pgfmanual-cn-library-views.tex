@@ -1,0 +1,116 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{视图库}
+\label{section-library-views}
+
+\begin{tikzlibrary}{views}
+    本库用于创建\emph{视图}，即对图片的一部分进行变换，使该部分
+    “适配”到一个“视图框”中。视图主要在与动画结合使用时有用。
+\end{tikzlibrary}
+
+\emph{视图}本质上是一个你透过它观看图形的“窗口”。要建立视图，需指定一个
+矩形（即窗口）以及包围待观看图形的另一个矩形。随后图形会被重新缩放和平移，
+使待观看矩形尽可能与视图矩形匹配。注意，建立视图安装的是\emph{画布}变换，
+而不是坐标变换。
+
+普通图形中很少需要视图框；你可能更愿意使用坐标变换或 |spy| 库。它们的
+主要应用是动画，因为你可以\emph{动画化}待观看矩形。这使得创建放大、缩小
+和平移图形的动画变得容易。
+
+\begin{key}{/tikz/meet=\meta{待观看角}
+        \opt{|rectangle|} \meta{待观看角} \opt{|at|
+        \meta{窗口角} |rectangle| \meta{窗口角}}%
+}
+    将此键用于作用域，可为该作用域建立视图。在 |meet| 键的参数中，两处
+    |rectangle| 文字都是可选的。此外，|at| 之后的所有内容也是可选的；
+    若省略，则假定 \meta{窗口角} 与 \meta{待观看角} 相同。后者是一个矩形
+    的两个角，该矩形应被变换为适配到由两个窗口角描述的矩形内部。
+
+    更准确地说，在作用域开始处安装一个画布变换，它对画布进行缩放和平移，
+    使得：
+    %
+    \begin{enumerate}
+        \item 待观看矩形的中心位于窗口矩形的中心，并且
+        \item 待观看矩形取到仍能放入窗口矩形内的最大尺寸。
+    \end{enumerate}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{views}}]
+\tikz {
+  \draw [red, very thick] (0,0) rectangle (20mm,20mm);
+  \begin{scope}[meet = {(0.5,0.5) (2.5,1.5) at (0,0) (2,2)}]
+    \draw [blue, very thick] (5mm,5mm) rectangle (25mm,15mm);
+    \draw [thick] (1,1) circle [x radius=5mm, y radius=10mm] node {Hi};
+  \end{scope} }
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{views}}]
+\tikz {
+  \draw [red, very thick] (0,0) rectangle (20mm,20mm);
+  \begin{scope}[slice = {(0.5,0.5) (2.5,1.5) at (0,0) (2,2)}]
+    \draw [blue, very thick] (5mm,5mm) rectangle (25mm,15mm);
+    \draw [thick] (1,1) circle [x radius=5mm, y radius=10mm] node {Hi};
+  \end{scope} }
+\end{codeexample}
+
+    如前所述，视图的主要用途是与动画结合。要为视图添加动画，需把包含
+    |meet| 命令的作用域指定为目标对象，然后为其 |:view| 属性添加动画：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{animations,views}}]
+\tikz [animate = {
+  my scope:view = {
+    begin on = { click, of next = here },
+    0s = "{(0.5,0.5) (2.5,1.5)}",
+    2s = "{(0.5,0) (1.5,2)}", forever
+  }}] {
+  \draw [red, fill=red!20, very thick, name=here]
+    (0,0) rectangle (20mm,20mm);
+  \begin{scope}[name = my scope,
+                meet = {(0.5,0.5) (2.5,1.5) at (0,0) (2,2)}]
+    \draw [blue, very thick] (5mm,5mm) rectangle (25mm,15mm);
+    \draw [thick] (1,1) circle [x radius=5mm, y radius=10mm] node {Hi};
+  \end{scope} }
+\end{codeexample}
+    %
+    当然，当你在作用域内部指定动画时，也可以使用 |animate myself:| 键来
+    指定动画：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{animations,views}}]
+\tikz [animate = {
+  my scope:view = {
+  }}] {
+  \draw [red, fill=red!20, very thick, name=here]
+    (0,0) rectangle (20mm,20mm);
+  \begin{scope}[animate = { myself: = { :view = {
+                  begin on = { click, of = here },
+                  0s = "{(0.5,0.5) (2.5,1.5)}",
+                  2s = "{(0.5,0) (1.5,2)}", forever }}},
+                slice = {(0.5,0.5) (2.5,1.5) at (0,0) (2,2)}]
+    \draw [blue, very thick] (5mm,5mm) rectangle (25mm,15mm);
+    \draw [thick] (1,1) circle [x radius=5mm, y radius=10mm] node {Hi};
+  \end{scope} }
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/view}
+    这是 |/tikz/meet| 的别名。
+\end{key}
+
+\begin{key}{/tikz/slice=\meta{待观看角}
+        \opt{|rectangle|} \meta{待观看角} \opt{|at|
+        \meta{窗口角} |rectangle| \meta{窗口角}}%
+}
+    此键的工作方式与 |meet| 完全相同，只是第二条规则有所改变：
+    %
+    \begin{enumerate}
+        \item[$2'$.] 待观看矩形取到能够包围整个窗口矩形的最小尺寸。
+    \end{enumerate}
+\end{key}

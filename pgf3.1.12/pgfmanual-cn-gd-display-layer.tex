@@ -1,0 +1,239 @@
+% Copyright 2010-2018 by Renée Ahrens
+% Copyright 2010-2018 by Olof Frahm
+% Copyright 2010-2018 by Jens Kluttig
+% Copyright 2010-2018 by Matthias Schulz
+% Copyright 2010-2018 by Stephan Schuster
+% Copyright 2018 by Jannis Pohlmann
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{展示层}
+\label{section-gd-display-layer}
+
+{\noindent {\itshape{Till Tantau 著}}}
+
+\ifluatex
+\else
+    本手册本节只能使用 \hologo{LuaTeX} 排版
+    \expandafter\endinput
+\fi
+
+
+\begin{quote}
+    \itshape 你不必阅读本节也能编写新的图的绘制算法。本节仅对以下读者有意义：
+    他们希望编写程序，以类似 \tikzname 布局图的方式“使用”图的绘制
+    系统——这些图由程序生成，再从程序传递给图的绘制系统。
+\end{quote}
+
+
+\subsection{引言：各层之间的协同}
+
+图的绘制系统的职责是在图上运行图的绘制算法。由于图的绘制在许多不同场景中
+都有用（本系统最初只是为 \tikzname 场景开发的），图的绘制系统被设计为
+可以独立于 \tikzname 使用。为此，\emph{展示层}提供了一个接口，任意程序
+（\tikzname、图编辑器、命令行界面等）都可通过它与图的绘制系统“对话”。
+
+为了更好地理解其工作方式，我们设想如下场景：
+%
+\begin{itemize}
+    \item 有一个程序希望与图的绘制系统通信。它用 Java 编写，职责是分析
+        社交网络。该软件希望利用图的绘制，把分析得到的一些“社交图”
+        绘制成图。下文称该软件为“展示系统”。
+    \item 展示系统希望对其生成的图应用两个算法，称之为“A”和“B”。
+        此外，展示系统理想情况下还希望允许用户选择其他算法“C”，而这些
+        算法不一定包含在其二进制程序中。
+    \item 展示系统在内部生成了一张“社交图”，现在希望把它绘制出来。
+\end{itemize}
+
+在上述场景中，图的绘制系统各层之间的通信如下：
+%
+\begin{enumerate}
+    \item 展示系统用 Java 编写，必须嵌入 Lua 才能使用图的绘制系统。
+    \item 展示系统必须初始化图的绘制系统。为此，它必须对文件
+        |InterfaceToDisplay| 使用 |require|，顾名思义，该文件包含展示
+        系统与图的绘制系统之间的接口。它还必须在图的绘制系统与展示层
+        之间创建所谓的“绑定”。关于绑定的更多信息见第~\ref{section-gd-binding-layer}节。
+    \item 展示系统现在需要加载算法 A 和 B 的声明。为此，只需对算法所在
+        文件应用 |require|，这会触发调用 |declare| 函数。该函数由
+        |InterfaceToAlgorithms| 声明，允许各文件声明某些算法和选项现已
+        可用。完成这一步后，图的绘制系统即完全初始化，可以使用了。
+    \item 之后，展示系统希望布局一张社交图。注意，在图的绘制社区中这被
+        称为“绘制图”，尽管它实际上只是为图的节点计算坐标。在显示器上
+        对图进行实际“渲染”是展示系统的职责（因此得名“展示层”）。
+    \item 为启动布局过程，展示系统调用 |InterfaceToDisplay| 类的
+        |beginGraphDrawingScope| 函数。
+    \item 接着，必须为每个顶点调用接口类的 |createVertex| 函数，对每条边
+        同样处理。这些调用会在算法层上创建图的内部模型。附加到节点和
+        边上的选项也通过 |pushOption| 之类的函数调用传递给图的绘制系统。
+    \item 当图被完整定义后，必须调用 |runGraphDrawingAlgorithm| 方法，
+        它同样是接口类的方法。该函数会在内部辨别（通过选项）选择了哪些
+        算法，并调用相应算法的代码。
+    \item 接着，必须调用 |renderGraph| 函数。它的职责是“回传”计算得到的
+        坐标。这一通信通过绑定完成，见第~\ref{section-gd-binding-layer}节。
+    \item 最后，通过调用 |endGraphDrawingScope|，再次释放为该社交图布局
+        过程所需的资源。
+\end{enumerate}
+
+有几点值得注意：
+%
+\begin{itemize}
+    \item 展示系统与图的绘制系统之间的全部通信都通过接口类以函数调用
+        方式进行。这使得与内部图模型和 Lua 中所用模型大不相同的展示系统
+        通信也很容易（\TeX 当然如此，而且上面提到的“社交图”在展示系统
+        内部甚至不必作为独立实体存在）。
+        \emph{展示系统只应依赖接口类。所有通信都必须经过该类，展示系统
+        不得直接访问内部所构建图的内部结构。}
+    \item 只要支持 |require| 方法，就可以在运行时加载新算法。
+    \item 展示系统还可以使用接口类查询原则上可用哪些算法和哪些选项
+        （并把这些信息展示给用户）。由于文档存储在已声明选项的字段中，
+        展示系统甚至可以在运行时访问选项的文档。
+\end{itemize}
+
+下文先给出一个 \tikzname 之外的简单展示系统。本节其余部分则是
+|InterfaceToDisplay| 类各函数的文档。
+
+
+\subsection{一个展示系统示例}
+
+下文给出一个用 Lua 编写的非常简单的展示系统的代码（另一个这样的展示系统
+就是 \tikzname 本身，但这个最小系统能让我们聚焦于真正需要的部分）。
+你也可以在 |pgf.gd.examples.ASCIIDisplayer| 中找到它。
+
+该展示系统的职责是解析编码了图的字符串，并调用 |InterfaceToDisplay| 的
+相应函数来布局图。实际渲染图的调用属于绑定的一部分，其文档见
+第~\ref{section-gd-binding-layer-example}节。
+
+待布局图的语法是 \tikzname |graph| 语法的简化版：字符串必须以
+|graph[|\meta{算法名称}|]{| 开头，以 |}| 结尾。花括号之间，每一行必须是
+\meta{节点名称}|;| 或 \meta{名称 1}|->|\meta{名称 2}|;| 的形式，节点名称
+周围可有可选空格。
+
+现在看看使用图的绘制系统必须做什么。首先，加载一些库并初始化绑定
+（绑定细节见第~\ref{section-gd-binding-layer-example}节；现在可以先
+忽略它）。
+%
+\begin{codeexample}[code only]
+local InterfaceToDisplay = require "pgf.gd.interface.InterfaceToDisplay"
+InterfaceToDisplay.bind(require "pgf.gd.examples.BindingToASCII")
+
+-- Load two libraries that define graph drawing algorithms. We can do this only *after* the binding
+-- has been created since they call the declare function internally.
+require "pgf.gd.layered.library"
+require "pgf.gd.force.library"
+\end{codeexample}
+
+接下来是一些准备代码，用于启动图的绘制作用域，并把方括号
+\todosp{should \texttt{.pushPhase} be \texttt{.pushOption}? (bug \#396)}
+之间给出的字符串设置为算法：
+
+%
+\begin{codeexample}[code only]
+local algorithm = io.read():match("%s*graph%s*%[(.-)%]")
+
+InterfaceToDisplay.pushPhase(algorithm, "main", 1)
+InterfaceToDisplay.pushOption("level distance", 6, 2)
+InterfaceToDisplay.pushOption("sibling distance", 8, 3)
+InterfaceToDisplay.beginGraphDrawingScope(3)
+InterfaceToDisplay.pushLayout(4)
+\end{codeexample}
+
+数字 |1| 到 |4| 是选项栈上放置各选项的位置。更多细节见 |pushOption| 的
+说明。
+
+现在可以通过一个非常简单的解析器创建顶点和边了：
+%
+\begin{codeexample}[code only]
+for line in io.lines() do
+  if line:match("}") then
+    break
+  elseif line:find("-") then
+    local n1, dir, n2 = string.match(line, "^%s*(.-)%s*(-.)%s*(.-)%s*;")
+    InterfaceToDisplay.createEdge(n1, n2, dir, 4)
+  else
+    local n1 = string.match(line, "^%s*(.-)%s*;")
+    InterfaceToDisplay.createVertex(n1, "rectangle", nil, 4)
+  end
+end
+\end{codeexample}
+
+图现已在图的绘制系统内部完整构建完成。现在可以调用算法了：
+%
+\begin{codeexample}[code only]
+InterfaceToDisplay.runGraphDrawingAlgorithm()
+InterfaceToDisplay.renderGraph()
+InterfaceToDisplay.endGraphDrawingScope()
+\end{codeexample}
+
+现在可以用 Lua 解释器运行得到的文件。如果提供左侧所示的输入，就会得到
+右侧所示的输出：
+
+\bigskip
+\noindent
+\begin{minipage}[t]{.5\textwidth}
+\emph{提供给 ASCIIDisplayer 的输入：}
+
+\begin{verbatim}
+graph [layered layout] {
+  Alice;
+  Bob;
+  Charly;
+  Dave;
+  Eve;
+  Fritz;
+  George;
+  Alice -> Bob;
+  Alice -> Charly;
+  Charly -> Dave;
+  Bob -> Dave;
+  Dave -> Eve;
+  Eve -> Fritz;
+  Fritz -> Alice;
+  George -> Eve;
+  George -> Fritz;
+  Alice -> George;
+}
+\end{verbatim}
+\end{minipage}%
+\begin{minipage}[t]{.49\textwidth}
+\emph{ASCIIDisplayer 产生的输出：}
+
+\begin{verbatim}
+                   Alice
+                 .......
+               .. .  .  .
+            ...  .   .   .
+         ...   ..    .    ..
+       ..     .      .      .
+  Charly    Bob      .       .
+      ..     .       .       .
+        .    .       .       .
+         .   .       .       .
+          .. .       .       .
+            ..       .       .
+           Dave   George     .
+              ..     . ...   .
+                .    .    .. .
+                 .   .      ...
+                  .. .       . ...
+                    ..       .    ..
+                    Eve      .      ..
+                      ..     .     ..
+                        .    .    .
+                         .   .   .
+                          .. . ..
+                            ...
+                           Fritz
+\end{verbatim}
+\end{minipage}
+
+
+\subsection{展示系统接口}
+
+\includeluadocumentationof{pgf.gd.interface.InterfaceToDisplay}

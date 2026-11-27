@@ -1,0 +1,605 @@
+% Copyright 2010-2019 by Renée Ahrens
+% Copyright 2010-2019 by Olof Frahm
+% Copyright 2010-2019 by Jens Kluttig
+% Copyright 2010-2019 by Matthias Schulz
+% Copyright 2010-2019 by Stephan Schuster
+% Copyright 2019 by Jannis Pohlmann
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{在 PGF 中使用图的绘制}
+\label{section-gd-pgf}
+
+{\noindent {\emph{Till Tantau 著}}}
+
+\begin{purepgflibrary}{graphdrawing}
+    本宏包提供 \pgfname 内部图的绘制的核心支持。它既提供用于控制图的
+    绘制系统的 \pgfname 宏，也实现了与图的绘制系统的绑定（绑定细节
+    见第~\ref{section-gd-binding-layer}节）。
+\end{purepgflibrary}
+
+\ifluatex
+\else
+    本手册本节只能使用 \hologo{LuaTeX} 排版
+    \expandafter\endinput
+\fi
+
+
+\subsection{概览}
+
+与 \pgfname 的其他各处一样，在图的绘制语境中 \tikzname“只是一种
+便捷语法”。把节点和边的内部表示与用 Lua 编写的图的绘制系统绑定的
+“艰苦工作”并非由 \tikzname 完成，而是由基础 \pgfname 层中的一组宏
+完成。
+
+下文介绍的图的绘制系统 \pgfname 部分文档，只包含其他 \TeX 宏包在不
+使用 \tikzname 的情况下（例如出于效率原因）可能为使用图的绘制系统
+而调用的那些宏。（|graphdrawing| 库中定义的、属于 \pgfname 与图的
+绘制系统之间绑定的内部回调函数不在此文档中，不应被调用，且未来
+可能变化。）
+
+
+\subsection{PGF 中图的绘制如何工作}
+
+\pgfname 中图的绘制的核心思想是：在特殊的\emph{图的绘制作用域}
+内部，每当 \pgfname 创建节点时，我们拦截这次节点创建，\emph{不}
+立即放置节点，而是通过调用（Lua）类 |InterfaceToDisplay| 的相应
+方法，把它传递给图的绘制系统的 Lua 部分。效果是节点被“收进”
+某些内部表。对于边，我们引入一个名为 |\pgfgdedge| 的特殊命令，
+告知图的绘制系统两个被收起的节点之间存在一条边。然后，在图的
+绘制作用域结束时，用 Lua 编写的图的绘制算法开始处理该图，为
+节点计算新位置。算法完成后，图的绘制系统通过 |BindingToPGF| 类
+的方法把节点和边回传给 \pgfname。这些方法把一些代码重新插回
+\TeX 输出流，最终把节点放到最终位置。注意，图的绘制算法对这一切
+完全无感知；事实上，图的绘制算法甚至可以独立于 \TeX 使用。
+
+看一个简单示例，了解指定一张图时会发生什么：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}}]
+\tikz[tree layout]
+  \graph {root [as=Hello] -> World[fill=blue!20]};
+\end{codeexample}
+
+键 |tree layout| 在内部调用键 |request scope and layout|，后者又
+调用宏 |\pgfgdbeginscope|，在图的绘制系统内部启动一个图的绘制
+作用域。一旦调用该宏，直到下次调用 |\pgfgdendscope| 之前，所有
+创建的节点实际上都会被传递给图的绘制引擎。这在最低层实现，即
+直接拦截用 |\pgfnode| 新创建的节点。在我们的示例中，这发生在
+两处：|root| 节点和 |World| 节点。|graphs| 库和 \tikzname 在内部
+为这两个节点调用 |\pgfnode| 宏（经过大量内部语法转换，但图的
+绘制系统并不关心这些）。
+
+注意：节点盒子在传递给图的绘制引擎之前就已完整创建——只是其
+最终位置尚未确定。无法在图的绘制引擎内部修改节点大小，但在
+某些情形下可以创建新节点。
+
+相比之下，由 |->| 命令创建的图中那一条边，在传递给图的绘制系统
+之前并未完整创建。这其实没有意义：在节点最终位置确定之前，我们
+甚至无法开始计算这条边的长度，更不用说它应从何处开始、在何处
+结束。因此，在上层 \tikzname，由 |->| 经 |new ->| 引起的常规边
+创建被抑制，改为调用命令 |\pgfgdedge|。类似地，在图的绘制作用域
+内，\tikzname 会同时抑制 |edge| 和 |edge from parent| 命令，
+改为调用 |\pgfgdedge|。
+
+下面的调用图概述了发生的事情：
+
+\bigskip
+
+\begin{tikzpicture}[
+    class name/.style={draw,minimum size=20pt, fill=blue!20},
+    object node/.style={draw,minimum size=15pt, fill=yellow!20},
+    p/.style={->,>={Stealth[round,sep]}},
+    livespan/.style={very thick},
+    xscale=0.8,
+]
+    % class names above
+    \node (tikz) at (0,4) [class name] {\tikzname\ layer (\TeX)};
+    \node (tex) at (6,4) [class name] {\pgfname\ layer (\TeX)};
+    \node (interface) at (13,4) [class name] {Display layer (Lua)};
+    % lines from the class names to the bottom of the picture
+    \draw[livespan] (tikz) -- (0,-6.5);
+    \draw[livespan] (tex) -- (6,-6.5);
+    \draw[livespan] (interface) -- (13,-6.5);
+    % first command: \graph{  -- generates new graph in lua interface
+    \node (tikz-begin-graph) at (0,3) [object node] {|\graph[... layout]{|}; %}
+    \node (tex-begin-graph) at (6,3) [object node] {|\pgfgdbeginscope|};
+    \node (interface-new-graph) at (13,3) [object node] {|beginGraphDrawingScope(|...|)|};
+    \draw [p] (tikz-begin-graph.east) -- (tex-begin-graph.west);
+    \draw [p] (tex-begin-graph.east) -- (interface-new-graph.west);
+    % second command: a -> b   -- generates two nodes in lua
+    % and one edge
+    \node (tikz-node) at (0,2) [object node] {|a -> b;|};
+    \node (tex-node) at (6,2) [object node, double copy shadow] {|\pgfnode|};
+    \draw[p] (tikz-node.east) -- (tex-node.west);
+
+    \node (interface-add-node) at (13,2) [object node, double copy shadow] {|createVertex(|...|)|};
+    \draw[p] (tex-node.east) -- (interface-add-node.west);
+
+    \node (tex-add-edge) at (6,1) [object node, double copy shadow] {|\pgfgdedge|};
+    \node (interface-add-edge) at (13,1) [object node, double copy shadow] {|createEdge(|...|)|};
+    \draw[p] (tikz-node.east) -- (1.5,2) -- (1.5,1) -- (tex-add-edge.west);
+    \draw[p] (tex-add-edge.east) -- (interface-add-edge.west);
+
+    % scope ends -- closes graph, layouts it and draws it
+    \node (tikz-end) at (0,0) [object node] {|};|};
+    \node (tex-end) at (6,0) [object node] {|\pgfgdendscope|};
+    \node (interface-draw-graph) at (13,0) [object node] {|runGraphDrawingAlgorithm()|};
+    \node (interface-finish-graph) at (13,-2) [object node] {|endGraphDrawingScope()|};
+
+    \node (invoke-algorithm) at (15.5,-1) [object node] {invoke algorithm};
+    \draw[p] (tikz-end.east) -- (tex-end.west);
+    \draw[p] (tex-end.east) -- (interface-draw-graph.west);
+    \draw[p] (interface-draw-graph.east) -| (invoke-algorithm.20);
+    \draw[p] (tex-end.east) -- (9.5,0) -- (9.5,-2) -- (interface-finish-graph.west);
+
+    % begin shipout
+    \node (tex-begin-shipout) at (6,-3) [object node] {|\pgfgdcallbackbeginshipout|};
+
+    \node (tex-puttexbox) at (6,-4) [object node, double copy shadow] {|\pgfgdcallbackrendernode|};
+    \node (tex-putedge) at (6,-5) [object node, double copy shadow] {|\pgfgddefaultedgecallback|};
+
+    \node (tex-end-shipout) at (6,-6) [object node] {|\pgfgdcallbackendshipout|};
+
+    \draw [p] (interface-finish-graph.-170) |- (tex-begin-shipout.east);
+    \draw [p] (interface-finish-graph.-170) |- (tex-puttexbox.east);
+    \draw [p] (interface-finish-graph.-170) |- (tex-putedge.east);
+    \draw [p] (interface-finish-graph.-170) |- (tex-end-shipout.east);
+    %(interface-finish-graph.east) -- (12.5,-2) -- (12.5,-4) -- (sys-puttexbox.west);
+
+    % put edge
+    %(interface-finish-graph.east) -- (12.5,-2) -- (12.5,-5) -- (sys-put-edge.west);
+    % end shipout
+    %(interface-finish-graph.east) -- (12.5,-2) -- (12.5,-6) -- (sys-end-shipout.west);
+\end{tikzpicture}
+\medskip
+
+上图略去了一个事实：展示层实际上并不直接调用 \TeX 的任何宏，而是
+使用所谓的\emph{绑定}（见 |BindingToPGF| 类）。不过这对本节并不
+重要，因为你无法直接访问绑定。
+
+
+\subsubsection{图的绘制作用域}
+\label{section-gd-scopes}
+
+当图的绘制系统激活时，\pgfname 内部一些相当基础的东西会发生
+变化——例如节点不再以常规方式创建。因此，必须通过打开和关闭
+所谓的\emph{图的绘制作用域}来显式地开启和关闭图的绘制系统。
+原则上这些作用域可以嵌套，即一张图包含一个节点，该节点包含一些
+文本，文本又包含一个子图片，子图片包含一张图的绘制。但这
+\emph{不}等同于子图节点和子布局，后者都属于同一个图的绘制
+作用域。通常，图的绘制作用域并不嵌套。
+
+使用以下命令创建图的绘制作用域：
+
+\begin{command}{\pgfgdbeginscope}
+    本宏启动一个 \TeX 作用域，在其中发生以下事情：
+    %
+    \begin{enumerate}
+        \item 调用展示层方法 |beginGraphDrawingScope|，它在图的绘制
+            系统内部创建一个新的图的绘制作用域，并把它放到内部栈顶。
+            从现在起，直到调用 |\pgfgdendscope| 再次弹出该作用域
+            之前，后续所有接口调用都引用该作用域。
+        \item 在 \TeX 作用域内部，节点不立即放置。而是使用
+            |\pgfpositionnodelater|（见第~\ref{section-shapes-deferred-node-positioning}节）
+            为作用域内创建的所有节点调用
+            |InterfaceToDisplay.createVertex|，这会把它们放入某张
+            内部表。
+        \item 执行一些额外的 \meta{代码}，它通过以下命令设置：
+            %
+            \begin{command}{\pgfgdaddspecificationhook\marg{代码}}
+                本命令把 \meta{代码} 添加到每当图的绘制作用域启动时
+                执行的代码中。例如，\tikzname 的 |graphdrawing| 库
+                使用本宏添加一些 \meta{代码}，把 |edge| 和
+                |edge from parent| 路径命令重定向到 |\pgfgdedge|。
+            \end{command}
+        \item 调用 |\pgftransformreset|。
+        \item 将以下 \TeX-if 设为真：
+            {
+                \let\ifpgfgdgraphdrawingscopeactive=\relax
+                \begin{textoken}{\ifpgfgdgraphdrawingscopeactive}
+                    在图的绘制作用域内为真。
+                \end{textoken}
+            }
+    \end{enumerate}
+    %
+    上述安排对图的绘制作用域内可发生的事情有若干影响：
+    %
+    \begin{itemize}
+        \item 由于节点在作用域结束前并未真正创建，你不能引用这些
+            节点。因此，不能写
+            %
+\begin{codeexample}[code only]
+\tikz [spring layout] {
+  \node (a) {a};
+  \node (b) {b};
+  \draw (a) -- (b);
+}
+\end{codeexample}
+            %
+            问题在于我们无法用直线连接 |(a)| 和 |(b)|，因为此时这些
+            节点尚不存在（它们只存在于 Lua 深处）。
+        \item 要在图的绘制作用域内的节点之间创建边，需要调用下文
+            描述的 |\pgfgdedge| 命令。
+    \end{itemize}
+
+    此外，使用 \tikzname 时还会发生以下事情：
+    %
+    \begin{itemize}
+        \item 若已加载 |graphs| 库，该库的默认定位机制被关闭，
+            定位交给图的绘制引擎。此外，当 |graphs| 库创建边时，
+            会向 |graphdrawing| 库发出信号。（更准确地说：重新
+            定义 |new ->| 等键，使它们调用 |\pgfgdedge| 而不是
+            创建边。
+        \item 修改 |edge| 路径命令，使其也调用 |\pgfgdedge|，而不是
+            立即创建边。
+        \item 修改 |edge from parent| 路径命令，使其也调用
+            |\pgfgdedge|。
+        \item 修改 |append after command| 和 |prefix after command|
+            键，使它们只在节点“到达最终停放位置”时通过
+            |late options| 执行。
+    \end{itemize}
+
+    注意：在图的绘制作用域内，必须先（用后文描述的
+    |\pgfgdbeginlayout| 命令）打开一个（主）布局作用域，然后才能
+    向该作用域添加节点和边。
+\end{command}
+
+\begin{command}{\pgfgdendscope}
+    本宏用于结束图的绘制作用域。它必须与对应的
+    |\pgfgdbeginscope| 处于同一 \TeX 分组层级。调用该宏时，会
+    触发大量新调用：
+    %
+    \begin{enumerate}
+        \item 结束对新创建盒子的特殊处理。节点再次按常规方式创建。
+        \item 通过规范钩子命令插入的 \meta{代码} 的效果也结束
+            （前提是它没有全局效果）。
+        \item 调用 |InterfaceToDisplay.runGraphDrawingAlgorithm|，
+            这会执行该图的算法（由于一张图可以有子布局，可能运行
+            多个算法）。见下文第~\ref{section-gd-layout-scopes}节。
+        \item 接着调用 |InterfaceToDisplay.endGraphDrawingScope|。
+            这会把图的绘制作用域期间拦截的所有节点按为其计算出的
+            位置重新插回输出流。此外，对每条通过 |\pgfgdedge|
+            请求的边，调用回调宏（见下文）。
+    \end{enumerate}
+\end{command}
+
+在图的绘制作用域内，节点自动传递给图的绘制引擎，而边则必须
+显式调用命令：
+
+\begin{command}{\pgfgdedge\marg{第一个节点}\marg{第二个节点}\marg{边方向}\marg{边选项}\marg{边节点}}
+    本命令用于告知图的绘制引擎：你的图中 \meta{第一个节点} 与
+    \meta{第二个节点} 之间存在一条边。连接的“种类”由 \meta{方向}
+    指示，可以是以下之一：
+    %
+    \begin{itemize}
+        \item |->| 表示从 \meta{第一个节点} 到 \meta{第二个节点}
+            的有向边（也称弧）。
+        \item |--| 表示 \meta{第一个节点} 与 \meta{第二个节点}
+            之间的无向边，
+        \item |<-| 表示从 \meta{第二个节点} 到 \meta{第一个节点}
+            的有向边，并附带“额外提示”：这是一条“反向”边。图的
+            绘制算法可能考虑、也可能不考虑此提示。
+        \item |<->| 表示 \meta{第一个节点} 与 \meta{第二个节点}
+            之间的双向边。
+        \item |-!-| 表示从 \meta{第一个节点} 到 \meta{第二个节点}
+            的边“缺失”。
+    \end{itemize}
+    %
+    注意：在所有情形下，无论 \meta{方向} 取何值，语法有向图都会
+    包含一条从 \meta{第一个节点} 到 \meta{第二个节点} 的弧。
+    \meta{方向}“只是”一个“语义注解”。
+
+    参数 \meta{边选项} 和 \meta{边节点} 稍复杂。通过 |\pgfgdedge|
+    创建图中两顶点之间的边时，实际上并不立即做任何事。毕竟，在
+    不知道 \meta{第一个节点} 和 \meta{第二个节点} 的最终位置
+    之前，无法为该边创建实际的绘制命令。因此，边的实际绘制只在
+    图的绘制算法完成时进行（即在宏 |\pgfgdedgecallback| 中，
+    见后文）。
+
+    由于边的这种“延迟”绘制，影响边的选项必须保留到边实际绘制的
+    时刻。参数 \meta{边选项} 和 \meta{边节点} 就存储这类选项。
+
+    先看 \meta{边选项}。该参数应设为键--值对列表，如
+    %
+\begin{codeexample}[code only]
+/tikz/.cd, color=red, very thick, orient=down
+\end{codeexample}
+    %
+    其中一些选项可能与图的绘制算法相关（如最后一个选项），另一些
+    只在边的绘制期间重要（如第一个选项）。对图的绘制算法重要的
+    选项必须压入图的绘制系统的选项栈。
+
+    棘手之处在于：与图的绘制算法相关的选项必须在算法启动
+    \emph{之前}执行，但选项整体通常只在边的绘制期间执行，而那是
+    在算法完成\emph{之后}。为克服此问题，会发生以下事情：
+
+    \meta{边选项} 中的选项在 |\pgfgdedge| 内部被“试探性地”执行。
+    不过这种执行在一个“严密防护的沙箱”中进行，选项的所有效果
+    （如改变颜色或线宽）都不会传播到沙箱之外。只有图的绘制边
+    参数的更改会离开沙箱，随后这些参数被传递给图的绘制系统。
+
+    稍后，当用 |\pgfgdedgecallback| 绘制边时，\meta{边选项}
+    再次可用，然后按常规执行。
+
+    注意：执行 \meta{边选项} 中的选项时，没有预设路径，因此
+    通常需要以 |/tikz/.cd| 之类开头。还要注意沙箱并不完美，
+    更改全局值会在沙箱之外产生效果。事实上，“放进沙箱”只是
+    指选项在一个立即丢弃的 \TeX 盒子内部、一条中断路径内部、
+    一个 \TeX 作用域内部执行。
+
+    \meta{边节点} 中的文本是一些“辅助”文本，简单地存储起来，
+    稍后传给 |\pgfgdedgecallback|。例如，\tikzname 用它存储
+    节点标签。
+\end{command}
+
+\begin{command}{\pgfgdsetedgecallback\marg{宏}}
+    本命令允许更改 \meta{宏}，它在图创建结束、节点定位完成时由
+    图的绘制系统内部调用。对每条边调用一次该 \meta{宏}，参数
+    如下：
+    %
+    \begin{quote}
+        \meta{宏}\marg{第一个节点}\marg{第二个节点}\marg{方向}\marg{边选项}\marg{边节点}\\
+        \marg{算法生成的选项}\marg{弯曲信息}\marg{动画}
+    \end{quote}
+
+    前五个参数是传递给 |\pgfgdedge| 命令的原始值。
+
+    \meta{算法生成的选项} 是“由算法计算出的”。例如，算法可能为
+    边确定了流量容量，现在希望把此信息回传给上层。这些选项应在
+    路径 |/graph drawing| 下执行。
+
+    参数 \meta{弯曲信息} 包含算法计算出的关于边应如何弯曲的信息。
+    它是 \tikzname 语法下类似 |(10pt,20pt)--(30pt,40pt)| 的
+    文本，可能包含路径命令 |--|、|..|（后接贝塞尔坐标）和
+    |--cycle|。
+
+    最后一个参数 \meta{动画} 包含算法生成的动画命令（对
+    |\pgfanimateattribute| 的调用）。|whom| 将设为 |pgf@gd|。
+
+    默认 \meta{宏} 只是在节点之间画一条线。加载 \tikzname 层的
+    |graphdrawing| 库时，会使用一个更精巧的 \meta{宏}，它会
+    考虑全部参数。
+\end{command}
+
+
+\subsection{布局作用域}
+\label{section-gd-layout-scopes}
+
+如第~\ref{section-gd-sublayouts}节所述，图的绘制引擎并不总是只
+应用单个算法，而是可以对图的不同部分应用若干不同算法。具体
+如何进行，由一个布局层级体系决定，该体系用命令
+|\pgfgdbeginlayout| 和 |\pgfgdendlayout| 建立。
+
+\begin{command}{\pgfgdbeginlayout}
+    本命令先启动一个新的 \TeX 作用域，然后通知展示层应启动一个
+    新的（子）布局。每张图可以有一个布局层级体系，每个布局包含
+    一定数量的顶点和边。该层级体系通过调用本宏及相应的
+    |\pgfgdendlayout| 调用创建。每个图的绘制作用域必须恰好有
+    一个主布局，涵盖所有节点、边以及所有子布局。因此，打开图的
+    绘制作用域后，几乎需要立即打开一个布局作用域。
+
+    对通过本宏创建的每个布局，稍后会在构成该布局的所有节点的
+    子图上运行一个图的绘制算法。为布局运行哪个算法，由调用宏时
+    “生效”的布局键（|... layout| 键之一）决定。因此，用布局键
+    选择算法必须总是在布局启动\emph{之前}完成。（不过，实际发生
+    什么的更多细节见下一小节对布局键的讨论。）
+
+    一个顶点可以属于多个布局，要么因为它们嵌套，要么因为它们
+    重叠（当稍后通过调用 |\pgfgdsetlatenodeoption| 把节点加入
+    另一个布局时会发生）。这意味着，不同算法“希望如何放置节点”
+    的不同方式所产生的冲突应如何解决，并非显而易见。解决方法
+    详见第~\ref{section-gd-layout-resolve}节。
+\end{command}
+
+\begin{command}{\pgfgdendlayout}
+    本命令结束当前布局的 \TeX 作用域。一旦关闭，就不能再向布局
+    添加节点或边。
+\end{command}
+
+\begin{command}{\pgfgdsetlatenodeoption\marg{节点名称}}
+    本命令只能在名为 \meta{节点名称} 的节点已在当前图的绘制作用域
+    内创建之后调用。调用本宏的效果是：当前位于图的绘制系统选项
+    栈上的所有选项都会添加到该节点的选项中，可能覆盖原始选项
+    设置。此外，该节点将成为选项栈上当前所有布局的一部分。这
+    意味着你可以用本命令把一个节点加入若干互不包含的布局。
+\end{command}
+
+
+\subsection{布局键}
+
+\emph{布局键}是像 |tree layout| 或 |layered layout| 这样用于选择
+特定图的绘制算法的键。从图的绘制系统视角看，这些键“只是”选择
+一个算法；连续使用多个布局键时，最后一个“胜出”；正如你先写
+|orient=90| 紧接着写 |orient=0|，结果 |orient| 键被设为 |0|，
+因为最后一个键“胜出”。
+
+遗憾的是，如果 |tree layout| 之类的键“只是”选择算法，我们仍
+需要一个键或某种特殊语法来真正启动（子）布局。在系统早期版本
+中，人们恰恰必须这样做，颇为笨拙。由于这个问题，\pgfname 中
+（且仅在 \pgfname 中，其他展示层需自行实现自己的行为）布局键
+的行为现在略复杂。当你在 \pgfname 的任意作用域中使用
+|tree layout| 之类的键（更准确地说，任何在图的绘制系统算法层
+声明为算法键的键）时，会发生以下事情：
+%
+\begin{enumerate}
+    \item 告知图的绘制系统已选择了某个具体算法（本例中是
+        Reingold--Tilford 算法；该信息在算法声明期间已传达给
+        图的绘制系统）。“被告知”意味着把一个特殊条目压入图的
+        绘制系统当前的选项栈。
+    \item 内部发出对“作用域和布局”的“请求”。这有若干效果：
+    \item 先测试是否已在布局作用域内。若否，用
+        |\pgfgdbeginscope| 打开一个图的绘制作用域。该作用域会被
+        适当关闭（细节见 |\pgfgdsetrequestcallback|）。
+    \item 接着用 |\pgfgdbeginlayout| 打开一个布局作用域。它也会
+        被适当关闭。
+\end{enumerate}
+
+上述操作的最终效果是：在一张图片中首次使用布局键会同时启动一个
+图的绘制作用域和一个主布局，而图片内后续使用布局键只会打开
+子布局。
+
+\begin{command}{\pgfgdsetrequestcallback\marg{宏}}
+    本命令把 \meta{宏} 设为这样的宏：每当布局键“请求”打开一个
+    布局（可能还有一个图的绘制作用域）时调用它。调用 \meta{宏}
+    时，它得到两个参数：\meta{开始代码} 和 \meta{结束代码}。
+    除了 \meta{宏} 想做的任何设置外，它应在一个 \TeX 作用域的
+    开头执行 \meta{开始代码}（该代码会打开图的绘制作用域和布局
+    作用域），在同一 \TeX 作用域的末尾执行 \meta{结束代码}。
+
+    需要这个略奇特的宏，源于这样的事实：在 \tikzname 中我们常写
+    |[spring layout,node sep=2cm]| 之类。关键在于，执行
+    |spring layout| 键时，我们\emph{不}希望立即打开布局作用域，
+    而应只在选项 |nodes sep=2cm| 执行之后才发生。因此，\tikzname
+    设置一个特殊 \meta{宏}，把 \meta{开始代码} 的执行“延迟”到
+    下一个作用域打开结束时。
+
+    因此，在 \tikzname 中，布局键只能在启动 \tikzname 作用域时
+    作为选项使用。于是你可以把它们传给 |\tikz|、|{tikzpicture}|、
+    |\scoped|、|{scope}|、|graph| 和 |{graph}|。例如，|tree layout|
+    选项可以按以下方式使用：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}}]
+\tikz [tree layout] \graph        {1 -> {b,c}};
+\tikz \graph [tree layout]        {2 -> {b,c}};
+\tikz \path graph [tree layout]   {3 -> {b,c}};
+
+\begin{tikzpicture}[tree layout]
+  \graph                          {4 -> {b,c}};
+\end{tikzpicture}
+
+\begin{tikzpicture}
+  \scoped [tree layout] \graph    {5 -> {b,c}};
+
+  \begin{scope}[tree layout, xshift=1.5cm]
+    \graph                        {6 -> {b,c}};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+    你\emph{不能}把布局键用于单个节点或一条路径。尤其地，要在
+    |{tikzpicture}| 内部某处排版用 |child| 语法给出的树，必须在
+    前面加 |\scoped| 命令：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphdrawing}
+\usegdlibrary{trees}}]
+\begin{tikzpicture}
+  \scoped [tree layout]
+    \node {root}
+    child { node {left child} }
+    child { node {right child} };
+\end{tikzpicture}
+\end{codeexample}
+    %
+    当然，上面的内容本可以更简洁地写成
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphdrawing}
+\usegdlibrary{trees}}]
+\tikz [tree layout]
+  \node {root}
+  child { node {left child} }
+  child { node {right child} };
+\end{codeexample}
+    %
+    或者更简洁地：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}}]
+\tikz \graph [tree layout] { root -- {left child, right child} };
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{参数}
+\label{section-gd-parameters}
+
+当图的绘制算法开始工作时，一组称为“图的绘制参数”（简称“参数”）
+的选项可以影响算法的工作方式。例如，图的绘制参数可以是算法应
+考虑的顶点间平均距离；另一个例子可以是：某些节点是特殊节点，
+某条边应有一个大标签。
+
+这些图的绘制参数与“常规” \pgfname 选项不同：算法参数影响算法的
+工作方式，而常规选项影响结果的外观。例如，节点是红色这一事实
+不是图的绘制参数，而节点的形状可以是图的绘制参数。
+
+可能的图参数由算法层通过 |declare| 方法声明；不能在 \pgfname 层
+声明参数，因为这在不同展示系统之间无法兼容。
+
+用户使用图参数的方式与普通键相同。区别在于：每当使用代表图的
+绘制参数的键时，都会调用图的绘制系统接口的一个特殊函数，把
+参数“压”入内部选项栈（每当使用该键的 \TeX 作用域关闭时，从
+该栈弹出元素）。
+
+这一切的最终效果是：图的绘制系统与 \TeX 并行维护一个选项栈。
+不过你无法从 \TeX 访问图的绘制参数的当前值，因为它们被藏在
+图的绘制系统深处。
+
+
+\subsection{事件}
+
+\emph{事件}用于把解析器关于图语法结构的信息传递给图的绘制算法。
+例如，考虑一张实际上是树的图，其中某个节点“缺失”了第一个
+子节点。此时，子节点缺失这一信息既不属于任何节点（毕竟该节点
+本身缺失），也不是整张图的选项。不过，解析器创建事件，让算法
+能够重构“子节点缺失”这一事实。当然，图的绘制算法可以选择
+忽略事件，大多数也确实会忽略。
+
+事件的创建和处理大部分自动完成。你可能希望使用以下命令的唯一
+理由，是在编写一个“解析器扩展”并配合新的图的绘制算法时。例如，
+你可能设计出新选项，使用时会触发事件。
+
+\begin{command}{\pgfgdevent\marg{种类}\marg{参数}}
+    调用图的绘制系统接口类的 |createEvent|。这会在 Lua 层创建
+    一个新的 |Event| 对象，其 |kind| 字段设为 \meta{种类}，
+    |parameters| 字段设为 \meta{参数}。使用本命令时必须位于图的
+    绘制作用域内。
+\end{command}
+
+\begin{command}{\pgfgdbegineventgroup\marg{参数}}
+    启动一个事件组。这只是指用给定 \meta{参数} 创建一个种类为
+    |begin| 的 |Event|。
+\end{command}
+
+\begin{command}{\pgfgdendeventgroup}
+    结束一个事件组。做法是向事件字符串添加一个不带参数、种类为
+    |end| 的事件。
+\end{command}
+
+\begin{command}{\pgfgdeventgroup\marg{参数}}
+    像 |\pgfgdbegineventgroup| 一样启动一个事件组，但在当前
+    \TeX 组末尾添加一个相应的闭合 |end| 事件（使用 |\aftergroup|）。
+\end{command}
+
+
+\subsection{子图节点}
+
+\begin{command}{\pgfgdsubgraphnode\marg{名称}\marg{节点选项}\marg{节点文本}}
+    子图节点是“包围”一个子图各节点的节点。与普通节点相比，子图
+    节点的特殊之处在于它只在子图布局完成之后才创建。但它与
+    |hyper| 这类集合的区别在于：该节点立即可作为普通节点使用，
+    也就是说你可以把边连到它上面。
+
+    内部发生的事情是：子图节点立即在 \pgfname 层和 Lua 层都被
+    “注册”，但实际节点只在布局流水线内部通过回调创建。实际节点
+    创建发生在声明该子图节点的最内层布局完成时。
+
+    用本宏创建子图节点时，你还同时启动一个（内部类型的）集合来
+    存储该子图。当前 \TeX 作用域内后续所有节点都将成为该集合的
+    一部分。
+
+    \meta{名称}是节点名称，后续可用它引用该节点。\meta{节点选项}
+    是常规 \pgfname 选项（如 |red|、|draw| 或 |circle|），会影响
+    稍后创建时的外观。\meta{节点文本}是创建节点时传给
+    |\pgfnode| 的文本。
+
+    更多细节见 |InterfaceToDisplay.pushSubgraphVertex|。
+\end{command}

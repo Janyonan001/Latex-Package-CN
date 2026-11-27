@@ -1,0 +1,2056 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{动画}
+\label{section-tikz-animations}
+
+\begin{tikzlibrary}{animations}
+    要在 \tikzname 中使用动画，必须加载本库。
+\end{tikzlibrary}
+
+
+\subsection{简介}
+
+\emph{动画}随时间改变图形某一部分的外观。最典型的动画当然是图片某部分的\emph{运动}，但例如路径不透明度的变化同样是动画。\tikzname\ 允许使用专门的键和记号来指定这类动画。
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    width=8cm,
+    animation list={0.7,1.4,2.1,2.8},
+    animation scale=.25,
+]
+\begin{tikzpicture}[
+    animate/orbit/.style 2 args = {
+        myself:shift = {
+          along = {
+            (0,0) circle [radius=#1]
+          } sloped in #2s/10,
+          repeats }} ]
+
+ \node :color = {0s = "orange",
+                 2s = "red",
+                 4s = "orange",
+                 repeats}
+       {Sun};
+
+  \begin{scope}[animate={orbit={2.5cm}{365}}]
+    \node {Earth};
+    \node [animate={orbit={1cm}{28}}] {Moon};
+  \end{scope}
+
+  \useasboundingbox (-3.8,-3.8) (3.8,3.8);
+\end{tikzpicture}
+\end{codeexample}
+
+为 \tikzname 图片添加动画的步骤如下：
+%
+\begin{enumerate}
+    \item \emph{在}待动画对象之前\emph{或在其选项中}，指定该对象以及你希望动画化的一个\emph{属性}。属性例如填充色、线宽或对象的位置。
+    \item 使用所谓\emph{时间线}指定该属性\emph{何时}应取\emph{哪些}值。时间线就是一条曲线，给出每个时刻属性应取的值。
+    \item 还可以使用其他选项配置动画，例如指定动画应重复，或只在单击某个对象时才开始。
+\end{enumerate}
+
+举个简单例子：让一个圆在三十秒内向左移动三厘米：
+%
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \draw :xshift = {0s = "0cm", 30s = "-3cm", repeats} (0,0) circle [radius=5mm];
+\end{codeexample}
+
+可以看到，多处使用了一种特殊语法：带冒号的条目（如 |:xshift|）指定一个属性，值用引号给出。该语法将在后文详细解释。
+
+
+\subsubsection{动画改变属性}
+
+在深入动画指定方式的细节之前，重要的是理解 \tikzname 创建动画时实际做了什么：它\emph{并不}（像所有其他动画宏包那样）预先计算一串图片再快速连续播放；也不会向文档插入外部视频。相反，\tikzname 动画只是输出中的一条“注释”：某对象的某个属性在该对象显示时应随时间以某种特定方式变化。真正计算并显示动画是文档阅读器应用的工作。这种方法的一大优点是，动画既不会明显增大输出文件，也不会真正拖慢 \TeX：繁重复杂的计算由阅读器应用完成。缺点当然是，阅读器应用必须理解这些注释，并真正计算、显示动画。\textsc{svg} 格式可以做到，而流行的 \textsc{pdf} 格式不行。对于 \textsc{svg}，实际上有多种“表述”动画的方式（使用 \textsc{smil}、\textsc{css} 或 JavaScript），各有优缺点。
+
+长话短说：\tikzname 动画目前只适用于 \textsc{svg} 输出（并采用描述动画的 \textsc{smil}“风味”）。将来很可能加入其他描述动画的“风味”，但 \textsc{pdf} 以有用的方式支持动画的可能性极小。
+
+不过，可以创建动画的“快照”并插入 \textsc{pdf} 文件（或任何其他类型的文件，包括 \textsc{svg} 文件），详见第~\ref{section-anim-snap} 节。快照还可用于制作动画的“打印版”；本手册中所有用于展示动画键效果的小图序列，都是用快照制作的。
+
+
+\subsubsection{动画系统的局限}
+
+动画系统存在一些局限，在考虑如何使用、何时使用时应牢记：
+%
+\begin{enumerate}
+    \item 如前所述，动画需要特定的输出格式（目前仅支持 \textsc{svg}）。
+    \item 正确地为“移动节点之间的连线”制作动画极其困难。考虑 |\draw(a)--(b);| 这样的代码，其中 |a|、|b| 是节点。当你动画化 |(a)| 的位置时，连接 |(a)|、|(b)| 的连线遗憾地不会自动“跟着移动”（不过把 |(a)|、|(b)| 和连线作为整体一起移动很容易）。你只能“取巧”，引入一些“虚拟”节点，这会导致代码相当复杂臃肿。
+    \item 边界框计算会考虑动画，但只考虑平移，不考虑旋转、缩放或倾斜；同一对象同时激活多个平移时，也可能不考虑。
+\end{enumerate}
+
+
+\subsubsection{概念：（图形）对象}
+
+动画过程中，某个“对象”的属性随时间变化。“对象”一词刻意说得宽泛，因为有许多不同的“事物”其属性都可以变化。具体而言，以下对象具有可动画化的属性：
+%
+\begin{enumerate}
+    \item 节点，由 |\node| 命令创建（内部也由 |\graph| 等命令创建）。对于节点，其不同部分可以分别动画化；例如，可以动画化背景路径的颜色、文本颜色、前景路径的颜色（尽管大多数节点没有前景路径），以及不同文本部分的颜色（尽管只有少数节点有多个文本部分）。
+    \item 图形作用域，由许多命令创建，包括 |{scope}| 环境、|\scopes| 命令；此外，|\tikz| 本身会创建图形作用域，每个节点乃至每条路径也都会创建。
+    \item 视框，只能使用 |views| 库创建。
+    \item 路径，由 |\path| 命令或内部调用 |\path| 的命令（如 |\draw|）创建。不过，节点的（通常为背景的）路径也可以动画化。请注意，“动画化路径”真正指的是路径本身应随时间变化；本质上，你可以让一条路径随时间“扭曲变形”。
+\end{enumerate}
+
+在所有这些情形中，你要么在对象选项内用 |animate| 指定动画，要么用 |name| 键为对象命名，然后在 |animate| 中引用它。对于节点，当然也可以用 |(|\meta{节点名}|)| 语法命名。请记住，必须\emph{始终}在对象创建\emph{之前}指定动画；无法为已经创建好的对象补做动画。
+
+选择动画对象有专门语法，见第~\ref{section-anim-syntax-obj} 节；也可以用 |object| 键直接选择，见第~\ref{section-anim-def-obj} 节。
+
+
+\subsubsection{概念：属性}
+
+除待动画对象外，还必须选择一个希望动画化的\emph{属性}。属性例如对象颜色、位置，也包括线宽之类。选择属性的语法和属性列表将在后文详细解释。
+
+大多数属性直接对应后端驱动（\textsc{svg}）原生支持的属性，但并非总是如此。例如，对于节点，\tikzname 区分填充色、绘制（描画）色和文本色，而 \textsc{svg} 把文本色视为填充色的特例。\tikzname 会做一些内部映射，确保即使属性未被原生支持，你也能动画化这些“\tikzname 属性”。
+
+指定对象所用的同一语法也用于指定属性，见第~\ref{section-anim-syntax-obj} 节；也可以用 |attribute| 键直接设置，见第~\ref{section-anim-def-attr} 节。
+
+
+\subsubsection{概念：时间线}
+
+选定对象和属性后，还需要建立\emph{时间线}。本质上，它就是一条曲线，给出每个“时刻”属性应取的值。
+
+时间线有\emph{起点}和\emph{终点}，但起点不必是“零时刻”（后文会讲），甚至可以为负，而终点可以在无穷远。指定时间线的方法是：给出若干时刻及其值；其余时刻的值由插值得到。例如，若指定属性 |:xshift|（对象的“水平位置”）在 5\,s 时为 0\,mm、10\,s 时为 10\,mm，那么 7.5\,s 时为 5\,mm，9\,s 时为 8\,mm（假设线性插值）。其视觉效果是：对象从“零时刻”起五秒后开始，用五秒钟\emph{平滑地}向右移动一厘米。
+
+那么“零时刻”、“动画的开始”是什么？若未另作指定，动画在图形显示时立即开始，这一时刻就是测量时间线的零时刻。不过也可以改变这一点。尤其是，你可以指定零时刻为某个\emph{事件}发生之时，例如用户单击另一对象，或另一个动画结束或开始。
+
+值的插值并不总是简单直接。首先，某些类型的值并不清楚该如何插值。如何在两条路径之间插值？在红色与绿色之间？在值 |"true"| 与 |"false"| 之间？这些情形下必须仔细定义插值方式。其次，你可能希望使用非线性插值，这对运动的“缓动”很有用：上面所指定运动的视觉效果是，对象从 $0$ 时刻起静止五秒，然后一次“无穷大加速度”让对象突然以每秒 2\,mm 的速度移动，接着五秒钟完全没有加速度，使对象移动一厘米，最后一次“无穷大负加速度”让对象完全停下。作为观看者，你会觉得这些无穷大加速度“不真实”，破坏了观看（虚拟）物理过程的效果。非线性插值可以避免这一问题。
+
+与指定对象和属性一样，指定时刻和值也有专门语法。
+
+
+\subsection{创建动画}
+
+\subsubsection{animate 键}
+
+要为图片制作动画，需为动画过程中发生变化的所有对象和属性建立时间线。键 |animate| 用于创建这些时间线。
+
+\begin{key}{/tikz/animate=\meta{动画规格}}
+    所有动画规格都必须放在 |animate| 的使用内部。可以、通常也应该把一幅图片所有时间线的规格放在本键的一次使用中，因为它会重置时间与分叉时间（见第~\ref{section-anim-def-times} 节）。原则上也可以多次使用本键。请注意，若在两次不同的 |animate| 使用中动画化同一对象的同一属性，会得到两条独立时间线（当二者在不同时刻为该属性指定冲突值时，会用复杂规则判定哪一条“胜出”）。
+
+    本键可用于任何使用 \tikzname 键的位置；典型用法是配合 |{scope}| 环境、放在节点选项内，或直接配合 |\tikz| 命令：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list = {0.5,1,1.5,2},
+]
+\tikz \node [fill, text = white, animate = {
+  myself:fill = {0s = "red", 2s = "blue", begin on = click }}] {Click me};
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list = {0.5,1,1.5,2},
+]
+\tikz [animate = {a node:fill = {0s = "red", 2s = "blue",
+                                 begin on = click}}]
+  \node (a node) [fill, text = white] {Click me};
+\end{codeexample}
+
+    \meta{动画规格} 中究竟发生什么细节，将在本节余下部分说明。基本上，\meta{动画规格} 就是一串普通的 \tikzname 键--值对，以前缀路径 |/tikz/animate| 执行，并安装了若干特殊语法处理器。尤其可以为该键路径定义样式并使用。例如，可以这样定义 |shake| 动画：
+    %
+\begin{codeexample}[width=4cm,preamble={\usetikzlibrary{animations}}]
+\tikzset{
+  animate/shake/.style = {myself:xshift = { begin on=click,
+      0s = "0mm", 50ms = "#1", 150ms = "-#1", 250ms = "#1", 300ms = "0mm" }}}
+\tikz \node [fill = blue!20, draw=blue, very thick, circle,
+  animate = {shake = 1mm}] {Shake};
+\tikz \node [fill = blue!20, draw=blue, very thick, circle,
+  animate = {shake = 2mm}] {SHAKE};
+\end{codeexample}
+
+    请注意，如前强调，只能用 |animate| 键为尚不存在的对象指定动画。规格中提到的节点名、对象名始终指“即将出现”的对象；同名的已有对象不受影响。
+
+    可以在 |animate| 内使用 |name| 键为动画“命名”。命名后即可在其他动画中引用它；例如，可以指定另一个动画在本动画结束时开始。
+\end{key}
+
+
+\subsubsection{时间线条目}
+
+传给 |animate| 键的选项的“任务”，是指定图片（某部分）动画的时间线。每个对象、每个属性可能有也可能没有时间线；若有，时间线由一系列“时刻--值”对组成。因此，动画规格最基本的实体是一个五元组，由五个不同的键选择：
+%
+\begin{itemize}
+    \item |object|，选择对象，
+    \item |attribute|，选择属性，
+    \item |id|，选择时间线 id（见第~\ref{section-anim-def-id} 节），
+    \item |time|，选择时刻，以及
+    \item |value|，选择值。
+\end{itemize}
+%
+所有这些部分都设置好后（上述键稍后详细解释），即可使用下面的键创建条目：
+
+\begin{key}{/tikz/animate/entry}
+    每次在 |animate| 选项中使用本键，\tikzname 都会检查 |object|、|attribute|、|id|、|time|、|value| 五个键是否已设置。若有一个未设置，则什么都不发生。（|id| 键默认取值 |default|，其余键都必须显式设置。）
+
+    若这些键都已设置，就创建一个\emph{时刻--值}对，添加到该对象该属性的时间线中。此外，所有以 |/tikz/animate/options/| 开头、同样影响时间线的选项（如 |begin on|）也会添加到该“对象--属性”对的时间线中。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [animate = {
+  object = node, attribute = fill, time = 0s, value = red, entry,
+  object = node, attribute = fill, time = 2s, value = blue, entry,
+  object = node, attribute = fill, begin on = click, entry}]
+  \node (node) [fill, text=white] { Click me };
+\end{codeexample}
+    %
+    上例中，其实不必每行都指定对象和属性；它们会保留各自的值，除非被覆盖。因此也可以写成：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [animate = {
+  object = node, attribute = fill, time = 0s, value = red, entry,
+                                   time = 2s, value = blue, entry,
+                                   begin on = click, entry}]
+  \node (node) [fill, text=white] { Click me };
+\end{codeexample}
+    %
+    不过请注意，两个例子中我们实际上都把时刻--值对 $(2\mathrm{s}, \mathrm{blue})$ 添加了两次，因为 |time|、|value| 键也保留其设置；于是第三个 |entry| 仍取与之前相同的值，又添加了一个新对。这个多余的对在例子中不成问题（没有视觉效果），后文会看到如何用 |scope| 键避免这种重复。
+
+    连续调用 |entry| 可以自由地在对象和属性之间（即在时间线之间）切换，但任意一条时间线的时刻必须按非递减顺序给出：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [animate = {
+  object = node,  attribute = fill, time = 0s, value = red, entry,
+  object = node2, attribute = draw, entry,
+  object = node,  attribute = fill, time = 2s, value = blue, entry,
+  object = node2, attribute = draw, entry,
+  object = node,  attribute = fill, begin on = click, entry,
+  object = node2, attribute = draw, begin on = click, entry}] {
+  \node (node)  [fill, text=white]            { Node 1 };
+  \node (node2) [draw, ultra thick] at (0,-1) { Node 2 };
+}
+\end{codeexample}
+    %
+    上例中，不能把 |animate| 选项的前两行与第三、四行交换，因为时刻 |0s| 的值必须排在时刻 |2s| 的值之前。
+\end{key}
+
+下面逐一细看影响 |entry| 键的五个键，然后看看如何更方便地对键分组。
+
+
+\subsubsection{指定对象}
+\label{section-anim-def-obj}
+
+使用 |object| 键选择对象，下一次 |entry| 的使用将作用于它。对此也有专门语法，见第~\ref{section-anim-syntax-obj} 节。
+
+\begin{key}{/tikz/animate/object=\meta{对象列表}}
+    \meta{对象列表} 是逗号分隔的字符串列表，形式为 \meta{对象}\opt{|.|\meta{类型}}。列表中的所有对象都被选为下一次 |entry| 使用的待动画对象。\meta{对象} 所指的对象，将是\emph{下一个}把 |name| 键设为 \meta{对象} 的对象。可以把 |name| 键用于节点（也可使用专门的括号语法，把名字放在括号中，效果相同），也可用于作用域和路径。（|name path| 键与 |name| 不同；它是 intersections 宏包的旧键，二者无关。）
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [animate = { object = b, :fill = {0s = "red", 2s = "blue",
+                                        begin on = click }}] {
+  \node (a) [fill, text = white, minimum width=1.5cm] at (0,1cm) {a};
+  \node (b) [fill, text = white, minimum width=1.5cm] at (0,5mm) {b};
+  \node (c) [fill, text = white, minimum width=1.5cm] at (0,0mm) {c}; }
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [animate = { object = b, :fill = {0s = "red", 2s = "blue",
+                                        begin on = click },
+                   object = c, :fill = {0s = "green", 2s = "blue",
+                                        begin on = click } }] {
+  \scoped [name = a, yshift=1cm] \fill (0,0) rectangle (1.5cm,2mm);
+  \scoped [name = b, yshift=5mm] \fill (0,0) rectangle (1.5cm,2mm);
+  \scoped [name = c, yshift=0mm] \fill (0,0) rectangle (1.5cm,2mm); }
+\end{codeexample}
+
+    若 \meta{对象} 名字此后在文件中再未使用，则不会创建动画。
+
+    \meta{对象} 也可以是特殊文本 |myself|。此时，所引用的对象就是给出 |animate| 键的作用域或对象。若某对象被命名为 |myself|（如 |\node (myself) ...|），则无法用 |object| 键引用该节点：|myself|\emph{始终}指给出 |animate| 键的对象（当然，可以把 |animate| 键放进该节点选项内来动画化名为 |myself| 的节点；只是无法“远程”为它添加动画）。
+
+    \meta{对象} 后可跟一个点和一个\emph{类型}。这仅在少数情形下需要：你只想动画化对象的某个特殊“部分”，而该部分无法通过其他方式访问。通常 \tikzname 会自动选择这些类型，你只需在“确知自己在做什么”时才设置。
+\end{key}
+
+
+\subsubsection{指定属性}
+\label{section-anim-def-attr}
+
+\begin{key}{/tikz/animate/attribute=\meta{属性列表}}
+    属性列表必须是逗号分隔的属性名列表。稍后指定的时间线将作用于所有这些属性（以及先前用 |object| 选中的所有对象）。可选属性包括颜色、位置、线宽，甚至路径本身。可选属性的完整列表见第~\ref{section-anim-attrs} 节。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [animate = {attribute = fill, n: = { 0s = "red", 2s = "blue",
+                                           begin on = click } }]
+  \node (n) [fill, text = white] {The node};
+\end{codeexample}
+\end{key}
+
+
+\subsubsection{指定 ID}
+\label{section-anim-def-id}
+
+\begin{key}{/tikz/animate/id=\meta{id}（初始为 default）}
+    时间线用于定义对象某属性的值如何随时间变化。许多情形下，每个“对象--属性”对至多一条时间线；但有时你希望同一对象、同一属性有不止一条时间线。例如，一条时间线指定节点沿某方向变化的 |shift|，同时另一条时间线指定沿其他方向的附加 |shift|。问题在于 |shift| 属性只有一个，计算两条时间线的共同效果很困难。
+
+    为此，时间线实际上不仅由“对象--属性”对标识，而是由“对象、属性、本键的值”三元组标识。这样就可以指定两条独立时间线：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [animate = {
+  id = 1, n:shift = { 0s = "{(0,0)}", 2s = "{(0,5mm)}", begin on = click },
+  id = 2, n:shift = { 0s = "{(0,0)}", 2s = "{(5mm,0)}", begin on = click }
+}]
+  \node (n) [fill = blue!20, draw=blue, very thick] {The node};
+\end{codeexample}
+
+    |id| 的默认值为 |default|。
+\end{key}
+
+由于可为同一属性创建多条时间线，可能出现多条活动时间线同时“试图修改”某属性的情况。此时用以下规则判定哪条时间线“胜出”：
+%
+\begin{enumerate}
+    \item 若当前时刻没有活动动画（所有动画要么尚未开始，要么已经结束），则使用代码中最后出现的动画所给的 |base| 值。（若没有 base 值，则属性取自外层作用域，动画“无效”。）
+    \item 若有多个活动动画，使用最后开始的那个，并取其值。
+    \item 若多个活动动画同时开始，使用代码中最后出现的那个。
+\end{enumerate}
+
+请注意，这些规则不适用于画布变换，因为画布变换始终是可加的（换言之，它们始终全部活动，效果累积）。
+
+
+\subsubsection{指定时刻}
+\label{section-anim-def-times}
+
+\begin{key}{/tikz/animate/time=\meta{时刻}\opt{|later|}}
+    将下一次 |entry| 调用中的时刻--值对的时刻设为 \meta{时刻} 加上当前分叉时间。文本 |later| 可选。“分叉时间”和可选的 |later| 稍后解释。
+
+    \medskip\textbf{时刻解析。}
+    \meta{时刻} 由命令 |\pgfparsetime| 解析，它与 \tikzname 常用的数学解析器基本相同，结果解释为以秒计的时间。因此，\meta{时刻} |2+3| 表示“5 秒”，|2*(2.1)| 表示“4.2 秒”。（甚至可以给出 |1in| 这种荒唐时刻，得到“72.27 秒”。请不要这样做。）“基本”指的是：运行时刻解析器时会安装一些额外规则：
+    %
+    \begin{itemize}
+        \item 增加后缀运算符 |s|，无实际效果。因此写 |5s| 与 |5| 结果相同，正好是所需的 5 秒。
+        \item 增加后缀运算符 |ms|，把数字除以 1000，故 |2ms| 等于 0.002s。
+        \item 增加后缀运算符 |min|，把数字乘以 60。
+        \item 增加后缀运算符 |h|，把数字乘以 3600。
+        \item 重定义中缀运算符 |:|，将第一个参数乘以 60 再加上第二个。于是 |1:20| 等于 80s，|01:00:00| 等于 3600s。
+        \item 关闭八进制数解析，以允许 |01:08| 表示 68s 之类的写法。
+    \end{itemize}
+
+    请注意，不能在 |01:20 = "0"| 这类写法中使用冒号时刻语法，否则会被（错误地）解释为：“对名为 |01| 的对象及其名为 |20| 的属性做某事。”不过可以在 |time| 键的参数中使用 |01:20|，即应改写为 |time = 1:20, "0"|，必要时用 |scope| 包围。
+
+    \medskip\textbf{相对时刻。}
+    可以给 |time| 键加后缀“|later|”。此时 \meta{时刻} 解释为相对于上一次使用 time 键时刻的偏移：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :fill = { begin on = click,
+    0s = "white",
+    500ms later = "red",
+    500ms later = "green",  % same as 1s   = "-5mm"
+    500ms later = "blue"} % same as 1.5s = "-2.5mm"
+  [fill=blue!20, draw=blue, very thick, circle] {Click me};
+\end{codeexample}
+
+    实际上，偏移并非相对于任意一次先前的 |time| 使用，而是相对于当前局部 \TeX\ 作用域内最近一次使用本键或 |resume| 键的时刻。示例：
+    %
+\begin{codeexample}[code only]
+time = 2s,
+time = 1s later,    % same as time = 3s
+time = 500ms later, % same as time = 3.5s
+time = 4s,
+time = 1s later,    % same as time = 5s
+scope = {           % opens a local scope
+  time = 1s later,  % same as time = 6s
+  time = 10s
+  time = 1s later   % same as time = 11s
+},                  % closes the scope, most recent time is 5s once more
+time = 2s later     % same as time = 7s
+\end{codeexample}
+
+    \medskip\textbf{分叉时间。}
+    传给 |time| 键的 \meta{时刻} 值并不直接使用；相反，\tikzname 会把当前\emph{分叉时间}加到它上面，默认为 |0s|。可用下面的键改变分叉时间：
+    %
+    \begin{key}{/tikz/animate/fork=\meta{t}（默认 0s later）}
+        将局部作用域的分叉时间设为 \meta{t}，并把当前时间设为 |0s|。在本作用域内，使用 |0s|、|2s| 这类“绝对”时刻时，实际指的是从 \meta{t} 开始之后的时刻。
+
+        分叉的一个用途是定义向更长动画添加某一部分的键。例如考虑 |highlight| 键的定义：
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={1.05,1.1,1.15,1.2,2.05,2.1,2.15,2.2},
+]
+\tikz [animate/highlight/.style = {
+    scope = { fork = #1,
+              :fill = { 0s = "black", 0.1s = "white", 0.2s = "black"} }
+  }]
+  \node [animate = { myself: = {
+            :fill = { 0s = "black", begin on = click },
+                      highlight = 1s, highlight = 2s } },
+         fill = blue, text=white, very thick, circle] { Click me };
+\end{codeexample}
+        %
+        上例中，本可用 |0.1s later| 代替 |0.2s|；事实上，整个样式都可以只用带 |later| 的时刻定义，从而不必使用 |fork| 键。不过，使用分叉可以为概念性“子进程”中发生的事情指定绝对时刻，也可以指定相对时刻。键名 |fork| 借自操作系统理论，其中“fork”指派生一个独立进程。
+    \end{key}
+
+    \medskip\textbf{记忆与恢复时刻。}
+    当你有一个时间线很长的复杂动画时，有时希望在另一个动画到达某一时刻时启动某个动画；但该时刻只能通过大量使用 |later| 时刻和/或分叉才能到达。这种情况下，以下键很有用：
+    %
+    \begin{key}{/tikz/animate/remember=\meta{宏名}}
+        本键把当前时间（最近一次使用 |time| 键的时刻）全局存入宏 \meta{宏名}。该时间包含分叉时间的偏移：
+        %
+\begin{codeexample}[code only]
+time = 2s,
+fork = 2s later,    % fork time is now 4s
+time = 1s,          % local time is 1s, absolute time is 5s (1s + fork time)
+time = 1s later,    % local time is 2s, absolute time is 6s (2s + fork time)
+remember = \mytime  % \mytime is now 6s
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/animate/resume=\meta{绝对时刻}}
+        \meta{绝对时刻} 由 |\pgfparsetime| 求值，然后把当前时间设为结果减去分叉时间。当 \meta{绝对时刻} 是先前用 |remember| 设置的宏时，净效果是回到全局时间线上使用 |remember| 的那一确切“时刻”。
+        %
+\begin{codeexample}[code only]
+fork = 4s,
+time = 1s,
+remember = \mytime  % \mytime is now 5s
+fork = 2s,          % fork time is now 2s, local time is 0s
+resume   = \mytime  % fork time is still 2s, local time is 3s
+\end{codeexample}
+        %
+        使用 resume 可以轻松为分叉时刻实现“汇合”操作：只需记住各分叉结束时的时刻，再恢复到这些已记忆时刻中的最大值：
+        %
+\begin{codeexample}[code only]
+scope = {
+  fork,
+  time = 1s later,
+  ...
+  remember = \forka
+},
+scope = {
+  fork,
+  time = 5s later,
+  ...
+  remember = \forkb
+},
+scope = {
+  fork,
+  time = 2s later,
+  ...
+  remember = \forkc
+},
+resume = {max(\forka,\forkb,\forkc)} % "join" the three forks
+\end{codeexample}
+    \end{key}
+\end{key}
+
+
+\subsubsection{值}
+\label{section-anim-def-values}
+
+\begin{key}{/tikz/animate/value=\meta{值}}
+    本键把 |entry| 创建的下一个时刻--值对的值设为 \meta{值}。\meta{值} 的语法不固定，取决于属性类型。例如，对于 |opacity| 这类属性，\meta{值} 必须是可求值为 0 到 1 之间数字的表达式；对于 |color| 属性，\meta{值} 必须是颜色，等等。注意：值中含逗号时必须用花括号包围，如 |"{(1,1)}"|。
+
+    \meta{值} 允许的文本，始终与传给同名 \tikzname 选项的内容相同。例如，由于 \tikzname 选项 |shift| 期望一个坐标，就用通常的 \tikzname 语法把坐标用作 \meta{值}（包括各种扩展，动画系统会调用标准的 \tikzname 解析例程）。尺寸、标量值、颜色等也同理。
+
+    除设置属性的常规值外，（有时）还可以把特殊文本 |current value| 用作 \meta{值}。它表示时间线该点的值取属性在时间线开始时的值。例如，写出
+    %
+\begin{codeexample}[code only]
+animate = { obj:color = { 0s = "current value", 2s = "white" } }
+\end{codeexample}
+    %
+    后，|obj| 的颜色会从其当前任意颜色在两秒内变为白色。当多个动画由用户事件触发、且无法预先确定 |obj| 当前颜色时，这尤其有用。
+
+    使用 |current value| 有若干限制，部分原因是 \textsc{svg} 对该特性支持有限：
+    %
+    \begin{itemize}
+        \item |current value| 只能用于时间线的第一个时刻。
+        \item 以 |current value| 开头的时间线只能有两个时刻。
+        \item 希望拍摄快照的时间线不能使用 |current value|。
+    \end{itemize}
+\end{key}
+
+
+\subsubsection{作用域}
+\label{section-anim-scopes}
+
+同时指定多条时间线时，常常希望（有时甚至必须）只在局部设置键。下面的键让这很容易：
+
+\begin{key}{/tikz/animate/scope=\meta{选项}}
+    在一个 \TeX\ 作用域内执行 \meta{选项}。尤其，作用域内所做的一切设置在 |scope| 结束后失效。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node [animate = { myself: = { begin on = click,
+    scope = { attribute = fill, repeats = 3, 0s = "red", 2s = "red!50" },
+    scope = { attribute = draw,              0s = "red", 2s = "red!50" }
+  }},
+  fill=blue!20, draw=blue, very thick, circle] {Click me};
+\end{codeexample}
+
+    若不使用 |scope| 键，|repeats| 键也会影响 draw 属性。
+\end{key}
+
+|scope| 键虽有助于组织时间线代码，但它也会把当前时间局限在作用域内：即在 scope 之后使用 |1s later| 之类，它指的是 scope \emph{之前}最后一次使用 |time| 之后一秒。scope 内部设置的时刻不起作用。这对分叉是期望的效果，但有时你也希望让 scope 之后的本地时间与作用域内到达的最后时刻同步。下面的键让这很容易：
+
+\begin{key}{/tikz/animate/sync=\meta{选项}}
+    是 |scope={| \meta{选项} |, remember=\temp},resume=\temp| 的简写，其中 |\temp| 实为内部名称。效果是：|sync| 之后本地时间照常延续，仿佛作用域不存在——但其他方面，效果都局限于 |sync| 作用域内。
+\end{key}
+
+
+\subsection{语法简化}
+\label{section-anim-syntax-animate}
+
+上一小节看到如何按顺序逐条指定时间线条目来创建时间线。不过多数时候你会希望使用更简单的语法来指定动画。该语法只在 |animate| 键内部可用（开头即开启），由三“部分”组成：冒号语法、时刻语法和引号语法。
+
+
+\subsubsection{冒号语法 I：指定对象与属性}
+\label{section-anim-syntax-obj}
+
+在传给 |animate| 键的 \meta{动画规格} 内部，可以用以下语法指定对象及其属性，只要键内出现冒号即可识别该语法：
+%
+\begin{quote}
+  \normalfont
+  \opt{\meta{对象名}}|:|\opt{\meta{属性}}
+  |={|\meta{选项}|}|
+
+  或
+
+  \opt{\meta{对象名}}|:|\opt{\meta{属性}}|_|\opt{\meta{id}}
+  |={|\meta{选项}|}|
+\end{quote}
+%
+在等号左侧（通常放键的位置），可以改为放置用冒号分隔的对象名和属性。此外，属性后可跟下划线和 \meta{id}，用于标识时间线（见第~\ref{section-anim-def-id} 节）。
+
+这些值都可以缺省，此时沿用其先前的值不变。
+
+上述代码的效果等同于：
+%
+\begin{quote}
+  \normalfont
+  |sync = { object = |\meta{对象}|, attribute = |\meta{属性}|, id = |\meta{id}|, |\meta{选项}|, entry }|
+\end{quote}
+%
+只不过在冒号语法中对象、属性或 id 留空时，上面的 |sync| 调用中相应设置会缺省。请注意，由于使用了 |sync|，\meta{选项} 内部使用的最后时刻之后仍可作为最后时刻使用。另请注意，末尾会添加一个 |entry|，因此 \meta{选项} 内 |begin|、|repeats| 等键的设置都会加入时间线。
+
+下面看几个例子。首先，把 \meta{对象名} 设为 |mynode|、|othernode|，\meta{属性} 设为 |opacity|、|color|：
+%
+\begin{codeexample}[code only]
+animate = {
+  mynode:opacity    = { 0s = "1",   5s = "0" },
+  mynode:color      = { 0s = "red", 5s = "blue" },
+  othernode:opacity = { 0s = "1",   5s = "0" },
+}
+\end{codeexample}
+
+接着做同样的事，但“分两步”：先把对象设为 |mynode|，属性留空；然后设置属性，对象留空：
+%
+\begin{codeexample}[code only]
+animate = {
+  mynode: = {
+    :opacity        = { 0s = "1",   5s = "0" },
+    :color          = { 0s = "red", 5s = "blue" }
+  },
+  othernode:opacity = { 0s = "1",   5s = "0" },
+}
+\end{codeexample}
+%
+注意，无论 |mynode:| 还是 |:opacity|、|:color|，都必须写出冒号。冒号的出现表示正在指定一个“对象--属性”对，只是此时缺的是对象或属性。
+
+也可以反过来写：
+%
+\begin{codeexample}[code only]
+animate = {
+  :opacity = {
+    mynode:         = { 0s = "1",   5s = "0" },
+    othernode:      = { 0s = "1",   5s = "0" }
+  },
+  mynode:color      = { 0s = "red", 5s = "blue" }
+}
+\end{codeexample}
+%
+最后，若多个对象应取完全相同的值，也可以把它们分组：
+%
+\begin{codeexample}[code only]
+animate = {
+  {mynode,othernode}:opacity = { 0s = "1",   5s = "0" },
+  mynode:color               = { 0s = "red", 5s = "blue" }
+}
+\end{codeexample}
+
+如前所述，所有对象引用都解释为未来对象，绝不指向已创建的对象。此外，如前所述，\tikzname 允许把 |myself| 指定为 \meta{对象}，它解释为给出 |animate| 的作用域或节点（无法动画化名为 |myself| 的节点或作用域，这个特殊名字始终指当前节点）。要让所有属性都指向当前对象，可写：
+%
+\begin{codeexample}[code only]
+\begin{scope} [animate = {
+                 myself: = { % Animate the attribute of the scope
+                   :opacity = { ... },
+                   :xshift  = { ... }
+                 }
+               }]
+  ...
+\end{scope}
+\end{codeexample}
+
+允许的属性列表见第~\ref{section-anim-attrs} 节。
+
+
+\subsubsection{冒号语法 II：动画化自身}
+
+|animate| 键的一个常见用途是动画化当前对象 |myself| 的属性。此时在节点或作用域选项中写
+%
+\begin{codeexample}[code only]
+[animate = { myself: = { :some attribute = {...} } } ]
+\end{codeexample}
+%
+略显冗长。为此，\tikzname 允许在节点和作用域上使用一种专门语法：
+%
+\begin{enumerate}
+    \item 在\meta{节点规格}中（即 |node| 命令之后、直到花括号包围的节点内容之前的全部内容），可以写
+        %
+        \begin{quote}
+            |:some attribute = {|\meta{选项}|}|
+        \end{quote}
+        %
+        效果等同于写出
+        %
+        \begin{quote}
+            |[animate = { myself: = { :some attribute = {|\meta{选项}|}}}]|
+        \end{quote}
+        %
+        注意：该语法可重复使用，但每次使用都会新建一次 |animate| 键的使用，从而产生一条新时间线。要为多个对象创建复杂时间线，请使用 |animate| 键。
+    \item 对于命令 |\tikz|、|\scoped| 以及环境 |{tikzpicture}|、|{scope}|，若其后紧跟
+        %
+        \begin{quote}
+            |:some attribute = {|\meta{选项}|}|
+        \end{quote}
+        %
+        则把
+        %
+        \begin{quote}
+            |animate = { myself: = { :some attribute = {|\meta{选项}|}}}|
+        \end{quote}
+        %
+        添加到命令或作用域的选项中。同样可重复使用该语法。注意：遇到左方括号时，这种专门解析即停止。
+\end{enumerate}
+
+看几个例子。首先用该语法设置节点的填充不透明度：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node
+  :fill opacity = { 0s="1", 2s="0", begin on=click }
+  [fill = blue!20, draw = blue, ultra thick, circle] {Here!};
+\end{codeexample}
+%
+接着再让节点旋转：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node
+  :fill opacity = { 0s="1", 2s="0", begin on=click }
+  :rotate = { 0s="0", 2s="90", begin on=click }
+  [fill = blue!20, draw = blue, ultra thick, circle] {Here!};
+\end{codeexample}
+%
+注意，本例中连续使用冒号语法之间没有逗号。也可以交换选项与冒号语法使用的顺序：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node
+  :fill opacity = { 0s="1", 2s="0", begin on=click }
+  [fill = blue!20, draw = blue, ultra thick, circle]
+  :rotate = { 0s="0", 2s="90", begin on=click } {Here!};
+\end{codeexample}
+
+也可以对 |\tikz| 命令本身使用该专门语法：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz  :fill opacity = { 0s="1", 2s="0", begin on=click }
+       :rotate = { 0s="0", 2s="90", begin on=click }
+       [ultra thick]
+  \node [fill = blue!20, draw = blue, circle] {Here!};
+\end{codeexample}
+
+注意，我们\emph{不能}把 |[ultra thick]| 选项移到 |:rotate| 之前，因为方括号选项会结束专门解析。
+
+
+\subsubsection{时刻语法：指定时刻}
+
+对每个“对象--属性”对，都必须指定该属性的\emph{时间线}。它是一条曲线，给出每个“时刻”属性应取的值。最简单情况下，这样指定时刻--值对：
+%
+\begin{quote}
+    \normalfont
+    \meta{时刻} |="|\meta{值}|"|
+\end{quote}
+
+指定时刻--值对时，必须按时间先后顺序给出时刻（较早的时刻在前），但同一时刻可重复给出（这在某一时刻从一个值“跳变”到另一个值时很有用：先给出“属性跳出”的值，再在同一时刻给出“属性跳入”的值）。
+
+上述语法只是更一般情形的特例。先从时刻说起，指定时刻的一般语法如下：
+%
+\begin{quote}
+    \normalfont
+    \meta{时刻} \opt{|=| \meta{选项}}
+\end{quote}
+
+这里，\meta{时刻} 是“看起来像时刻”的文本，即：
+%
+\begin{enumerate}
+    \item 它不是键，不含冒号，也不以引号开头。
+    \item 它以数字、正负号、点或括号开头。
+\end{enumerate}
+
+满足这两点时，上述代码会转换为如下调用：
+%
+\begin{quote}
+    \normalfont
+    |sync = {time = |\meta{时刻}|, |\meta{选项}|, entry}|
+\end{quote}
+
+
+\subsubsection{引号语法：指定值}
+
+前面多个例子已看到，值放在引号中（类似于 \textsc{xml} 的做法）。引号语法如下：
+%
+\begin{quote}
+    \normalfont
+    |"|\meta{值}|"| \opt{|base|} \opt{|=| \meta{选项}}
+\end{quote}
+
+只要键以引号开头即触发本语法%
+\footnote{对那些了解此类知识的人：catcode 为 12。}（注意：当 \meta{值} 含逗号时，必须在引号\emph{内部}用花括号包围，如 |"{(1,1)}"|。）随后执行以下代码：
+%
+\begin{quote}
+    \normalfont
+    |sync = {value = |\meta{值}|, |\meta{选项}|, entry}|
+\end{quote}
+
+这意味着写出 |1s = "red"| 时，实际发生的是 \tikzname 执行：
+%
+\begin{codeexample}[code only]
+sync = { time = 1s, sync = { value = red, entry }, entry }
+\end{codeexample}
+%
+注意，第二个 entry 无效，因为未指定值，而 |entry| 键只有在时刻和值都指定时才“生效”。因此只有最内层的 |entry| 真正创建了所需的时刻--值对。
+
+此外，若在闭引号后加上 |base|，则在上述 |sync| 之前执行：
+%
+\begin{quote}
+    \normalfont
+    |base = {value = |\meta{值}|}|
+\end{quote}
+
+这便于为时间线指定 base 值。
+
+有趣的是，除 |1s="red"| 外也可写成 |"red"=1s|。下面看看这在什么情形下有用。
+
+
+\subsubsection{时间线的组织方式}
+
+使用 |sync| 键，或使用前面介绍的三种语法构造（冒号语法、时刻语法、引号语法），可以用不同方式组织动画规格。基本上最有用的是以下两种：
+%
+\begin{enumerate}
+    \item 先选择要建立时间线的对象和属性，再依次给出时刻--值对：
+        %
+\begin{codeexample}[code only]
+animate = {
+  obj:color = {
+    0s = "red",
+    2s = "blue",
+    1s later = "green",
+    1s later = "green!50!black",
+    10s = "black"
+  }
+}
+\end{codeexample}
+        %
+        为同一对象的多个属性指定时间线时，可以把它们归组：
+        %
+\begin{codeexample}[code only]
+animate = {
+  obj: = {
+    :color = { 0s = "red", 2s = "green" },
+    :opacity = { 0s = "1", 2s = "0" }
+  }
+}
+\end{codeexample}
+        %
+        这种指定动画的方式是“对象优先”。
+    \item 也可按时刻组织动画：对每个“时刻”（称为\emph{关键帧}）指定各对象的属性取什么值：
+        %
+\begin{codeexample}[code only]
+animate = {
+  0s = {
+    obj:color = "red",
+    obj:opacity = "1"
+  },
+  2s = {
+    obj:color = "green",
+    obj:opacity = "0"
+  }
+}
+\end{codeexample}
+        %
+        当然，本例中最好“把对象提到外层”：
+        %
+\begin{codeexample}[code only]
+animate = {
+  obj: = {
+    0s = {
+      :color = "red",
+      :opacity = "1"
+    },
+    2s = {
+      :color = "green",
+      :opacity = "0"
+    }
+  }
+}
+\end{codeexample}
+        %
+        涉及多个对象时，可以混合使用所有这些方式：
+        %
+\begin{codeexample}[code only]
+animate = {
+  0s = {
+    obj: = {
+      :color = "red",
+      :opacity = "1"
+    },
+    main node: = {
+      :color = "black"
+    }
+  },
+  2s = {
+    obj: = {
+      :color = "green",
+      :opacity = "0"
+    },
+    main node: = {
+      :color = "white"
+    }
+  }
+}
+\end{codeexample}
+        %
+\end{enumerate}
+
+
+\subsection{可动画化的属性}
+\label{section-anim-attrs}
+
+允许使用以下 \meta{属性}（实际上属性名不含冒号，但由于几乎总是配合冒号语法使用，这里带上冒号更便于辨认）：
+%
+\begin{itemize}
+        \itemsep0pt
+    \item |:dash phase|
+    \item |:dash pattern|
+    \item |:dash|
+    \item |:draw opacity|
+    \item |:draw|
+    \item |:fill opacity|
+    \item |:fill|
+    \item |:line width|
+    \item |:opacity|
+    \item |:position|
+    \item |:path|
+    \item |:rotate|
+    \item |:scale|
+    \item |:stage|
+    \item |:text opacity|
+    \item |:text|
+    \item |:translate|
+    \item |:view|
+    \item |:visible|
+    \item |:xscale|
+    \item |:xshift|
+    \item |:xskew|
+    \item |:xslant|
+    \item |:yscale|
+    \item |:yshift|
+    \item |:yskew|
+    \item |:yslant|
+\end{itemize}
+
+这些属性将在后续小节详述；下面先快速概览那些没有同名 \tikzname 键的属性（因此它们不只是动画化用该键设置的属性）：
+%
+\begin{itemize}
+    \item |:shift| 允许为画布添加可动画的平移，类似 \tikzname 的 |shift| 键。配合 |along| 键，还可以指定沿路径平移，而不必用坐标时间线。
+    \item |:position| 与 |:shift| 类似，只是坐标不是相对移动（不是“平移”），而是指图片中的“绝对位置”。
+    \item |:path| 允许动画化一条路径（它会变形）。此时“值”就是路径本身。
+    \item |:view| 允许动画化视的视框。
+    \item |:visible| 决定对象是否可见。
+    \item |:stage| 与 |:visible| 相同，但对象未被动画化时默认隐藏。
+\end{itemize}
+
+
+\subsubsection{动画化颜色、不透明度与可见性}
+\label{section-animation-painting}
+
+可以用 |fill|、|draw|、|text| 属性动画化动画目标对象的颜色。当颜色动画的目标是作用域时，你动画化的是“本作用域内”用于填充或描画的颜色。不过，若作用域内某对象显式设置了自己的颜色，该颜色会覆盖作用域颜色。
+
+\begin{tikzanimateattribute}{fill, draw}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz :fill = {0s = "red", 2s = "blue", begin on = click}
+      [text = white, fill = orange ] {
+  \node [fill]                   at (0mm,0) {A};
+  \node [fill]                   at (5mm,0) {B};
+  \node [fill = green!50!black ] at (1cm,0) {C};
+}
+\end{codeexample}
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{text}
+    |text| 属性只适用于节点，需要逐个直接动画化每个节点的 |text| 属性。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [my anim/.style={ animate = {
+           myself:text = {0s = "red", 2s = "blue", begin on = click}}},
+       text = white, fill = orange ] {
+  \node [fill, my anim] at (0,0) {A};
+  \node [fill, my anim] at (1,0) {B};
+}
+\end{codeexample}
+    %
+    与 |fill|、|draw| 颜色不同，无法为作用域动画化 |text| 颜色：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz [animate = {myself:text = {0s = "red", 2s = "blue",
+                                 begin on = click}},
+       text = white, fill = orange ] {
+  \node [fill] at (0,0) {A};
+  \node [fill] at (1,0) {B};
+}
+\end{codeexample}
+    %
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{color}
+    |color| 其实不是属性，而是 |{draw,fill,text}| 的简写。这意味着 |color| 不会另起一条时间线，而是延续 |draw|、|fill|、|text| 三条时间线。
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{opacity, fill opacity, stroke opacity}
+    与颜色类似，也可以用 |fill opacity|、|draw opacity| 属性设置填充和绘制所用的不透明度，它们与同名的常规 \tikzname 键完全相同。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :fill opacity = { 0s="1", 2s="0", begin on=click }
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+    颜色没有同时控制填充和描画的联合属性，而除上述两个属性外，还有单一的 |opacity| 属性。若驱动支持，它会把所作用的图形对象当作透明组处理。本质上，至少在大多数情形下，“这个属性会达到你想要的效果”。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :opacity = { 0s="1", 2s="0", begin on=click }
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{visible, stage}
+    |visible| 属性与不透明度为 |0| 的区别在于：不可见对象无法被单击，也无需渲染。本属性（仅）可取 |false| 和 |true| 两个值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4},
+]
+\tikz :visible = {begin on=click, 0s="false", 2s="false"}
+  \node (node) [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+\end{codeexample}
+
+    |stage| 属性与 |visible| 相同，只是默认设置 |base="false"|。这意味着对象\emph{仅}在你显式把条目设为 |true| 的时段可见。“stage（舞台）”一名的由来是：对象通常“在台下”，当你显式把“stage 属性”设为 |true| 时对象“登台”，不再“台上”时再次“下台”。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={-1,0,1,2,3},
+    animation bb={(1.3,-0.7) rectangle (2.7,0.7)},
+]
+\tikz [animate = {example:stage = {
+                   begin on = {click, of next=node},
+                   0s="true", 2s="true" }}] {
+  \node (node) [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+  \node at (2,0) (example) [fill = blue!20, circle] {Effect};
+}
+\end{codeexample}
+\end{tikzanimateattribute}
+
+
+\subsubsection{动画化路径及其渲染}
+\label{section-animation-paths}
+
+可动画化的路径外观属性包括线宽、虚线图案、路径本身，以及附在路径上的箭头头部。动画化线宽和虚线图案很容易，因为动画属性与它们所动画化的属性同名，设置语法也相同：
+
+\begin{tikzanimateattribute}{line width}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :line width = { 0s="1pt", 2s="5mm", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+    注意：值必须指定数字（或可求值为数字的表达式），不能写 |thin| 或 |thick|（它们内部是样式，也不能写 |line width=thick|）。
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{dash, dash phase, dash phase}
+    虚线动画的值是规格（详见 |dash| 键），由一串 |on|、|off| 数字组成。动画每个值中，这些序列的长度\emph{必须}相同。值的插值对序列的每个位置分别进行，相位也一并插值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :dash = { 0s="on 10pt off 1pt  phase 0pt",
+                      2s="on 1pt  off 10pt phase 0pt", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :dash = { 0s="on 1cm off 1pt phase 0pt",
+                      2s="on 1cm off 1pt phase 1cm", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+
+    本 |dash pattern| 键只允许动画化虚线相位。不过，由于某些驱动处理虚线的方式，虚线图案也会被设置，即设为创建动画时当前生效的虚线图案。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :dash phase = { 0s="0pt", 2s="1cm", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle, dashed] {Click me!};
+\end{codeexample}
+    %
+\end{tikzanimateattribute}
+
+上述属性“只”影响路径的渲染方式。不过，你也可以动画化路径本身：
+
+\begin{tikzanimateattribute}{path}
+    动画化路径时，值当然就是路径本身：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :path = {
+        0s = "{(0,-1) .. controls (0,0) and (0,0)   .. (0,1) -- (1,1)}",
+        2s = "{(0,-1) .. controls (-1,0) and (-1,0) .. (-1,1) -- (.5,-1)}",
+        begin on=click }
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+    动画化路径时需记住以下几点：
+    %
+    \begin{itemize}
+        \item 路径“值”在一个特别受保护的作用域内解析执行，以确保副作用很小，但你不应在这些路径上做“花哨的事”。
+        \item 与虚线图案一样，必须确保时间线中所有路径结构相同（路径构造命令序列一致），只有坐标可以不同。尤其不能说 |1s| 时路径是用 |rectangle| 的矩形、|2s| 时是用 |circle| 的圆。而必须确保两个时刻的路径都由合适的贝塞尔曲线组成（如下例所示，这很繁琐，例中利用了圆由四条贝塞尔曲线构成这一事实）：
+            %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :path = {
+        0s = "{(0,0) circle [radius=1cm]}",
+        2s = "{(0,0)
+               (1,0) .. controls +(0,0) and +(0,0) .. (0,1)
+                     .. controls +(0,0) and +(0,0) .. (-1,0)
+                     .. controls +(0,0) and +(0,0) .. (0,-1)
+                     .. controls +(0,0) and +(0,0) .. (1,0)
+                     -- cycle (0,0)}",
+        begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+            %
+        \item 必须以专门方式为动画路径指定箭头头部，即使用\emph{动画}专用的 |arrows| 键，而不是常规 |arrows| 键（见下）。
+    \end{itemize}
+\end{tikzanimateattribute}
+
+\begin{key}{/tikz/animate/arrows=\meta{箭头规格}}
+    本键只对 |:path| 动画生效。它使 \meta{箭头规格} 指定的箭头头部在动画过程中添加到路径上（语法与常规 |arrows| 键相同）。若一条路径有多个不同动画，它们可以包含不同箭头头部，但每个动画必须固定使用一种箭头头部。
+
+    使用本键时内部发生如下情况：指定的箭头头部在内部渲染为所谓\emph{标记（marker）}，即可放在路径起点和终点、并随路径变化“跟着旋转”的小图形。请注意，这些标记\emph{仅}用于动画路径；常规“静态”路径的箭头头部不用标记绘制。通常，用标记绘制的箭头头部与静态路径的箭头头部视觉上没有区别，但少数情形可能不同。只应给由单段构成、首末段足够长的开放路径添加箭头（以便必要时 \tikzname 能正确缩短这些段）。
+
+    如前所述，为动画路径添加箭头头部的唯一方法就是本键，\emph{不能}写出下面这类写法。这会报错，因为你试图动画化一条已带常规箭头头部（|[->]|）的路径（|:path = ...|）。
+    %
+\begin{codeexample}[code only]
+\draw :path = { 1s = "{(0,0) -- (1,0)}", 2s = "{(0,1) -- (1,0)}" }
+  [->] (0,0) -- (1,0);
+\end{codeexample}
+    %
+    而必须在动画命令内部指定箭头头部：
+    %
+\begin{codeexample}[code only]
+\draw :path = { 1s = "{(0,0) -- (1,0)}", 2s = "{(0,1) -- (1,0)}", arrows = -> }
+  (0,0) -- (1,0);
+\end{codeexample}
+
+    不过上述代码有个大缺点：动画\emph{未}运行时，\emph{看不到}任何箭头头部（|arrows| 键只作用于动画）。
+
+    诀窍是使用 |base| 键。它允许安装一条路径作为无动画运行时使用的“base”路径，而为动画指定的箭头也会用于 base。总而言之，“正确”的动画写法如下（注意未指定静态路径，反正任何指定路径都会被 |base| 路径覆盖）：
+    %
+\begin{codeexample}[code only]
+\draw :path = { 1s = "{(0,0) -- (1,0)}" base, 2s = "{(0,1) -- (1,0)}", arrows = -> };
+\end{codeexample}
+
+    示例如下：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+    animation bb={(-0.1,-0.1) rectangle (1.1,1.1)},
+]
+\tikz [very thick] {
+  \node (node) at (-2,0)
+    [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+  \draw :path = {
+    0s = "{(0,0) to[out=90, in=180] (.5,1) to[out=0, in=90] (.5,.5)}" base,
+    2s = "{(1,0) to[out=180, in=180] (.25,.5) to[out=0, in=180] (1,.5)}",
+    arrows = <.<->, begin on = {click, of=node} }; }
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/animate/shorten < = \meta{尺寸}}
+\end{key}
+
+\begin{key}{/tikz/animate/shorten > = \meta{尺寸}}
+    对动画路径，正如 |arrows| 键必须传给动画（|:path|）而非静态路径，|shorten >|、|shorten <| 键也必须传给 |:path| 键。
+\end{key}
+
+
+\subsubsection{动画化变换：相对变换}
+
+要动画化画布变换矩阵，并不是动画化一个叫“|:transform|”的属性。相反，有若干属性都以不同方式操作画布变换矩阵。把这些键适当组合，可得到任意特定的画布变换矩阵。所有动画化变换矩阵的键始终累积。
+
+先从 \tikzname 中同样作为键可用的“标准”属性说起：
+
+\begin{tikzanimateattribute}{scale, xscale, yscale}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :scale = { 0s="1", 2s="0.2", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{rotate}
+    |rotate| 键添加旋转动画：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :rotate = { 0s="45", 2s="90", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+    注意：没有 |rotate around| 属性，但可用 |origin| 键改变旋转中心。
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{xskew, yskew, xslant, yslant}
+    这些键添加斜切动画（以度给出）或倾斜动画（取值方式同 |xslant|、|yslant| 键）：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :xskew = { 0s="0", 2s="45", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :xslant = { 0s="-1", 2s="1", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{xshift, yshift}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :shift = { 0s="{(0,0)}", 2s="{(5mm,-5mm)}",
+                       begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :xshift = { 0s="0pt", 2s="5mm", begin on=click}
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    %
+\end{tikzanimateattribute}
+
+\begin{tikzanimateattribute}{shift}
+    |:shift| 属性可用两种方式动画化。第一种，直接按使用 \tikzname 的 |shift| 键的方式指定一串坐标：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz \node :shift = { 0s = "{(0,0)}", 2s = "{(5mm,-5mm)}",
+                       begin on = click }
+  [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+
+    但也可以用另一种方式指定平移所沿的位置序列，即\emph{指定一条对象应沿其移动的路径}。这往往不仅更自然，还能指定沿曲线的运动。
+
+    \begin{key}{/tikz/animate/options/along=\marg{路径}\meta{|sloped| 或
+        |upright|}\opt{| in|\meta{时刻}}%
+    }
+        把本键配合 |:shift|（或 |:position|）使用，可让 \tikzname 沿 \meta{路径} 按坐标平移对象。使用本键后，值不再是坐标，而必须是沿路径距离的分数。值 |"0"| 指路径起点，|"1"| 指终点：
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,1.2);
+  \draw (1,.5) circle [radius=1mm];
+  \node :shift = {
+            along = {(0,0) circle[radius=5mm]} upright,
+            0s="0", 2s=".25", begin on=click }
+    at (1,.5) [fill = blue, opacity=.5, circle] {Click};
+}
+\end{codeexample}
+    \end{key}
+
+    在必须放在花括号中的 \meta{路径} 之后，必须指定 |upright| 或 |sloped|。前者情况下，待动画对象沿路径正常移动（并保持“正立”）；使用 |sloped| 时，对象会持续旋转，使其始终沿路径指向。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,1.2);
+  \draw (1,.5) circle [radius=1mm];
+  \node :shift = {
+            along = {(0,0) circle[radius=5mm]} sloped,
+            0s="0", 2s=".25", begin on=click }
+    at (1,.5) [fill = blue, opacity=.5, circle] {Click};
+}
+\end{codeexample}
+
+    在多数使用 |along| 的运动动画中，会把 |0s| 的值设为 |"0"|，把某个特定 \meta{时刻} 的值设为 |"1"|。为此可在路径后加 |in| \meta{时刻}，以达到正是此效果。
+\end{tikzanimateattribute}
+
+对上述属性，用哪个坐标系做动画并不显而易见。也就是说，把对象向右移动 1cm 时，“右”是哪里？默认情况下，|:shift|、|:scale| 等移动和变换都相对于\emph{动画坐标系}，它默认取待动画对象的局部坐标系。看下例：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,2.2);
+  \node :rotate = { 0s="0", 2s="45", begin on=click}
+    at (1,1) [fill = blue!20, draw = blue, ultra thick] {Click me};
+}
+\end{codeexample}
+%
+注意，尽管节点中心位于图片坐标系的 |(1,1)|，它仍绕自身中心旋转。这是因为 |at (1,1)| 实际只是平移坐标系，节点随后画在该平移后坐标系的原点上。由于这个平移后的坐标系成为动画坐标系，“绕原点”旋转实际是绕动画坐标系原点旋转，而该原点在图片坐标系中位于 |(1,1)|。
+
+对比之下，对包围节点的作用域做旋转，此时原点尚未平移：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,2.2);
+  \scoped :rotate = { 0s="0", 2s="45", begin on={click, of next=n} }
+    \node (n) at (1,1) [fill = blue!20, draw = blue, ultra thick] {Click me};
+}
+\end{codeexample}
+%
+现在旋转真正绕图片原点进行。
+
+多数情况下动画坐标系会按“你预期”的方式设置，但可用以下键修改它：
+
+\begin{key}{/tikz/animate/options/origin=\meta{坐标}}
+    把动画坐标系平移 \meta{坐标}。这会使缩放、旋转的“原点”平移该量。下例中，旋转所绕的点是右边界 |(2,1)|，因为动画原点相对图片原点位于 |(1,1)|，而 |origin| 键把它再向右平移一厘米。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,2.2);
+  \node :rotate = { 0s="0", 2s="45", begin on=click,
+                    origin = {(1,0)}}
+    at (1,1) [fill = blue!20, draw = blue, ultra thick] {Click me};
+}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/animate/options/transform=\meta{变换键}}
+    |origin| 键只做平移，而 |transform| 键允许用 |shift|、|rotate| 甚至 |reset cm|、|cm| 等键向动画坐标系添加任意变换。尤其，|origin=|\meta{c} 与 |transform| |=| |{shift=|\meta{c}|}| 效果相同。注意，该变换只影响动画，不影响对象本身。
+
+    例如，写出 |transform={scale=2}| 后，值为 |"1cm"| 的 |:xshift| 实际会把对象平移 2cm。同理，写出 |transform={rotate=90,scale=2}| 后，同样的 |:xshift| |"1cm"| 实际会把对象向上平移 2cm。
+
+    注意，内部 \tikzname 必须对 \meta{变换键}（连同原始动画变换矩阵）所得变换矩阵求逆；使用病态条件的变换时，这在数值上可能不稳定。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,2.2);
+  \node :xshift = { 0s="0cm", 2s="5mm", begin on=click,
+                    transform = {rotate=-90} }
+    at (1,1) [fill = blue!20, draw = blue, ultra thick] {Click me};
+}
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,2.2);
+  \node :xshift = { 0s="0cm", 2s="5mm", begin on=click,
+                    transform = {rotate=-45, scale=2} }
+    at (1,1) [fill = blue!20, draw = blue, ultra thick] {Click me};
+}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{动画化变换：定位}
+
+指定变换的属性，尤其 |:shift| 属性，始终用局部动画坐标系表达。这便于“把节点小幅挪一挪”，却难以让节点“从一个位置移到另一个位置”，因为坐标必须相对节点坐标系表达，从而引出种种问题：假设希望节点从 $(1,1)$ 移到 $(2,1)$，再到 $(2,0)$。若节点已按通常方式用 |at| 放在 $(1,1)$，那么“从节点的角度”看，需要把节点移到 $(0,0)$、$(1,0)$、$(1,-1)$。更麻烦的是，若像下面这样使用命名坐标，再规定运动从 |(A)| 到 |(B)| 到 |(C)|，应该预期什么？一方面，|(A)| 与 |(1,1)| 通常应可互换；另一方面，|(A)| 是平面上的一个确定点，无论从哪个坐标系看都如此。实际上，\tikzname 会坚持第二种解释：在起点为 |(A)| 的节点局部坐标系中解析时，把 |(A)| 变成 |(0,0)|——而 |(1,1)| 保持不变。
+%
+\begin{codeexample}[code only]
+\coordinate(A) at (1,1);
+\coordinate(B) at (2,1);
+\coordinate(C) at (2,0);
+\end{codeexample}
+%
+
+由于这些令人困惑的效应，另有一个属性 |:position|，它类似 |:shift|，但坐标不在节点局部坐标系中解释，而在使用 |animate| 键时生效的坐标系中解释。对节点而言，这发生在节点坐标系建立\emph{之前}，因此通常就是图片坐标系。
+
+\begin{tikzanimateattribute}{position}
+    对比这两个动画：一个用 |:position|，一个用 |:shift|。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,1.2);
+  \draw (1,.5) circle [radius=1mm] (1.5,0) circle [radius=1mm];
+  \node :position = { 0s="{(1,.5)}", 2s="{(1.5,0)}", begin on=click }
+    at (1,.5) [fill = blue, opacity=.5, circle] {Click};
+}
+\end{codeexample}
+    %
+    与平移对比：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,1.2);
+  \draw (1,.5) circle [radius=1mm] (1.5,0) circle [radius=1mm];
+  \node :shift = { 0s="{(1,.5)}", 2s="{(1.5,0)}", begin on=click }
+    at (1,.5) [fill = blue, opacity=.5, circle] {Click};
+}
+\end{codeexample}
+    %
+    |along| 键可同样配合 |:position| 使用，尤其适合规定节点在画布各位置之间“行进”：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\tikz {
+  \draw [help lines] (-0.2,-0.2) grid (2.2,1.2);
+  \draw (1,1) circle [radius=1mm] (1.5,0) circle [radius=1mm];
+  \node :position = {
+             along = {(1,1) to[bend left] (1.5,0)} sloped in 2s,
+             begin on = click }
+         at (1,1) [fill = blue, opacity=.5, circle] {Click};
+}
+\end{codeexample}
+    %
+\end{tikzanimateattribute}
+
+
+\subsubsection{动画化变换：视图}
+\label{section-animation-views}
+
+改变变换矩阵的最后一种方法是动画化\emph{视图}。
+
+\begin{tikzanimateattribute}{view}
+    视图是一种画布变换，它平移并缩放画布，使某个矩形“匹配”另一个矩形：其思路是透过一扇“窗”（视图）去“看”画布的某个区域。视图动画并不允许你做到 |shift| 与 |scale| 键组合所做不到的事，但动画化“你想看图形的哪个区域”往往比显式计算并动画化缩放和平移自然得多。
+
+    要用视图，需先用 |views| 库的 |meet| 或 |slice| 键创建视图，见第~\ref{section-library-views} 节。随后可用 |view| 属性动画化视图。传给 |entry| 键的值遵循 |views| 库视图的相同语法（只是只动画化待查看的矩形）。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations,views}},
+    animation list={0.5,1,1.5,2},
+    animation bb={(1.1,-0.9) rectangle (2.9,0.9)},
+]
+\tikz [very thick] {
+  \node (node) [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+
+  \draw [green!50!black] (1.2,-0.8) rectangle (2.7,0.8);
+  \begin{scope}[view = {(0,0) (2,2) at (1.2,-0.8) (2.7,0.8)},
+                animate = {myself:view = {
+                    begin on = {click, of=node},
+                    0s = "{(0,0) (2,2)}",
+                    2s = "{(1,1) (1.5,1.5)}" }}]
+    \draw [red] (10mm,10mm) rectangle (15mm,15mm);
+    \node at (10mm,10mm) [circle, fill=red, text=white, font=\tiny] {red};
+  \end{scope}
+}
+\end{codeexample}
+    %
+\end{tikzanimateattribute}
+
+
+\subsection{控制时间线}
+\label{section-anim-timeline}
+
+我们已经可以给出非递减顺序的一串时刻及对应值来指定时间线。本节再看一些可扩展或控制时间线的选项。
+
+
+\subsubsection{时间线前后：值填充}
+
+指定时间线时，是为某区间 $[t_1,t_2]$ 指定的。默认情况下，该区间之外动画对被动画化的属性无效。以下键可改变这一点：
+
+\begin{key}{/tikz/animate/base=\meta{选项}}
+    “base”值是时间线\emph{不}生效时为属性采用的值：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list = {0.5,1,1.5,2,2.5},
+]
+\tikz \node [fill = green, text = white] :fill =
+    { 1s = "red", 2s = "blue", base = "orange", begin on = click }
+  {Click me};
+\end{codeexample}
+
+    语法上，|base| 键很像专门的时刻语法：它建立一个局部 |sync| 作用域，在其中执行 \meta{选项} 并创建一个 |entry|。不过，它不把 |time| 属性设为时刻，而是设为一个特殊值，告知 \tikzname：创建该条目时，应把当前 \meta{值} 用作 |base| 值。
+
+    这意味着可如上例那样写 |base = "orange"| 来设置 base。不过 |base| 键还有其他用法；最明显的是可以在某个值\emph{之后}使用它：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list = {0.5,1,1.5,2,2.5},
+]
+\tikz \node [fill = green, text = white] :fill =
+    { 1s = {"red" = base}, 2s = "blue", begin on = click }
+  {Click me};
+\end{codeexample}
+
+    除作为键使用外，也可把 |base| 直接加在值的引号之后。这尤其适合设置一个同时也用于时间线的 base 值：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list = {0.5,1,1.5,2,2.5},
+]
+\tikz \node [fill = green, text = white] :fill =
+    { 1s = "red" base, 2s = "blue", begin on = click }
+  {Click me};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/animate/options/forever}
+    本键使时间线在最后时刻之后以最后一个值“永远”延续。也可理解为让动画在结尾“定格”。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list = {0.5,1,1.5,2,2.5},
+]
+\tikz \node :fill = { 1s="red", 2s="blue", forever, begin on=click}
+  [fill = green!50!black, text = white] {Click me};
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list = {0.5,1,1.5,2,2.5},
+]
+\tikz \node [fill = green!50!black, text = white]
+    :fill = { 1s = "red", 2s = "blue", begin on = click }
+  {Click me};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/animate/options/freeze}
+    |forever| 的别名。
+\end{key}
+
+
+\subsubsection{时间线的开始与结束}
+\label{section-anim-begin-end}
+
+时间线中第一次使用 |entry| 键所用的 \meta{时刻} 是开始时刻，最后一个 |entry| 键中的 \meta{时刻} 是结束时刻。但这仍留下“整条时间线何时启动”的问题：打开文档的瞬间？页面显示时？用户滚动到待动画对象时？单击另一个对象时？|begin| 键（以及 |end| 键）可给出这些问题的答案。
+
+\begin{key}{/tikz/animate/options/begin=\meta{时刻}}
+    本键规定“时刻 |0s|”相对当前图形首次显示时刻的位置。本键可多次使用，此时对每个指定时刻都重启时间线（若正在运行则重置）。完全不写 |begin| 键时，效果等同于指定了 |begin=0s|。
+
+    \meta{时刻} 可取负值。
+
+    注意：本键对快照无效。
+\end{key}
+
+\begin{key}{/tikz/animate/options/end=\meta{时刻}}
+    若时间线在指定结束时刻之前开始，本键会截断时间线，使其在图形显示 \meta{时刻} 后结束。例如，指定时间线从 2\,s 到 5\,s，再设 |begin| 为 1\,s、|end| 为 4\,s，则相对图形显示时刻，时间线从 3\,s 运行到 4\,s。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{animations}}]
+\tikz \node [fill = green!50!black, text = white]
+    :rotate = { 1s = "0", 5s = "90", begin = 2s, end = 4s }
+  {Click me};
+\end{codeexample}
+    %
+\end{key}
+
+除把时间线起点相对待动画图形显示时刻指定外，也可用以下键把“时刻 |0s|”设在某个特定\emph{事件}发生的瞬间：
+
+\begin{key}{/tikz/animate/options/begin on=\meta{选项}}
+    \meta{选项} 会在路径 |/pgf/animation/events| 下执行，并向时间线的可能起点列表中添加一个新起点（故本键的使用累积）。每个“起点”只是时间线另一个可能的“时刻 |0s|”。例如，\meta{选项} 设为 |click| 时，每次单击图形都会为时间线启动一个时刻 |0s|。
+
+    多数事件由某对象“引发”或“发生在”某对象上。例如，|click| 事件发生在单击某对象时。要指定该对象，在 \meta{选项} 内使用以下两个键：|of| 和 |of next|。二者都不写时，使用待动画对象。
+
+    \begin{key}{/pgf/animation/events/of=\meta{id}\opt{|.|\meta{类型}}}
+        以与 |whom| 键相同的方式指定图形对象 id，同样可带可选 \meta{类型}。这就是“引发”事件发生的对象。
+
+        |whom| 键始终指向尚未存在的对象，而本键始终指向已存在对象，即 \meta{id} 最近一次的使用。下例中，被引用对象是标号 |2| 的节点，因为它是最近被引用、id 为 |X| 的节点。
+        %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{animations}}]
+\tikz [very thick] {
+  \node (X) at (1,1.2)  [fill = blue!20, draw = blue, circle] {1};
+  \node (X) at (1,0.4)  [fill = orange!20, draw = orange, circle] {2};
+  \node (node) :rotate = {0s="0", 2s="90", begin on = {click, of = X}}
+               [fill = red!20, draw = red, rectangle] {Anim};
+  \node (X) at (1,-0.4) [fill = blue!20, draw = blue, circle] {3};
+  \node (X) at (1,-1.2) [fill = blue!20, draw = blue, circle] {4}; }
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/animation/events/of next=\meta{id}\opt{|.|\meta{类型}}}
+        本键类似 |of| 键，只是它指向给定 \meta{id} 的未来对象（实际是下一个），而非前一个。故下例中被引用节点是标号 |3| 的那个。
+        %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{animations}}]
+\tikz [very thick] {
+  \node (X) at (1,1.2)  [fill = blue!20, draw = blue, circle] {1};
+  \node (X) at (1,0.4)  [fill = blue!20, draw = blue, circle] {2};
+  \node (node) :rotate = {
+                 0s="0", 2s="90", begin on = {click, of next = X}}
+               [fill = red!20, draw = red, rectangle] {Anim};
+  \node (X) at (1,-0.4) [fill = orange!20, draw = orange, circle] {3};
+  \node (X) at (1,-1.2) [fill = blue!20, draw = blue, circle] {4}; }
+\end{codeexample}
+    \end{key}
+
+    以下键可指定应引发动画开始的事件：
+    %
+    \begin{key}{/pgf/animation/events/event=\meta{事件名}}
+        指定其发生应启动时间线的事件名。支持哪些事件取决于显示动画的设备、输出格式（\textsc{svg} 或其他格式）以及脚本设置；下面是“纯 \textsc{svg}”支持的事件列表：|click|、|focusin|、|focusout|、|mousedown|、|mouseup|、|mouseover|、|mousemove|、|mouseout|、|begin|、|end|。不过以下键让这些事件更易用：
+        %
+        \begin{key}{/pgf/animate/events/click}
+            |event=click| 的简写。用户用鼠标（或等效操作）单击触发对象时触发。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node :rotate = { 0s="0", 2s="90", begin on = {click}}
+  [fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/mouse down}
+            |event=mousedown| 的简写。用户在对象上按下鼠标按键时触发。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node :rotate = { 0s="0", 2s="90", begin on = {mouse down}}
+  [fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/mouse up}
+            |event=mouseup| 的简写，当然，在对象上松开按下的按键时触发。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node :rotate = { 0s="0", 2s="90", begin on = {mouse up} }
+  [fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/mouse over}
+            |event=mouseover| 的简写。鼠标光标移过对象的瞬间触发。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node :rotate = { 0s="0", 2s="90", begin on = {mouse over} }
+  [fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/mouse move}
+            |event=mousemove| 的简写。该事件频繁触发，即在“悬停于”对象上期间鼠标每移动一次都触发。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node :rotate = { 0s="0", 2s="90", begin on = {mouse move} }
+  [fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/mouse out}
+            |event=mouseout| 的简写，与 |mouse over| 相反：鼠标离开对象时触发。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node :rotate = { 0s="0", 2s="90", begin on = {mouse out} }
+  [fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/begin}
+            |event=begin| 的简写。“begin”指另一个动画的开始，即 |of| 或 |of whom| 引用的动画。这意味着另一个动画开始时，当前动画才开始。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node [animate = {
+      myself:rotate = { 0s="0", 2s="90", begin on = {begin, of next=anim}},
+      myself:xshift = { 0s="0mm", 2s="5mm", begin on = {click}, name=anim}
+    },
+    fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/end}
+            |event=end| 的简写。同样，“end”指另一个动画的结束，即 |of| 或 |of whom| 引用的动画。这意味着另一个动画\emph{结束}时，当前动画才\emph{开始}。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node [animate = {
+    myself:rotate = { 0s="0", 2s="90", begin on = {end, of next=anim}},
+    myself:xshift = { 0s="0mm", 2s="5mm", begin on = {click}, name=anim }
+  },
+  fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/focus in}
+            |event=focusin| 的简写。图形对象获得焦点时触发（通常只对文本输入框有意义）。
+        \end{key}
+        %
+        \begin{key}{/pgf/animation/events/focus out}
+            |event=focusout| 的简写。
+        \end{key}
+    \end{key}
+
+    除用通用 |event| 键指定的事件外，还有两个带参数的事件：
+    %
+    \begin{key}{/pgf/animation/events/repeat=\meta{次数}}
+        当循环动画已重复 \meta{次数} 次时触发本事件。
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={
+        0.333/\frac{1}{3},0.666/\frac{2}{3},1,
+        1.333/1\frac{1}{3},1.666/1\frac{2}{3},2,
+        2.333/2\frac{1}{3},2.666/2\frac{2}{3},3,
+        3.333/2\frac{1}{3},3.666/2\frac{2}{3},4%
+    },
+]
+\tikz
+  \node [animate = { myself: = {
+    :rotate = { 0s="0", 2s="90", begin on = {repeat = 2, of next = anim },
+                begin snapshot = 2 },
+    :xshift = { 0s="0mm", 2s="5mm", begin on=click, name=anim, repeats=4 }}},
+    fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/animation/events/key=\meta{键}}
+        按下键盘按键 \meta{键} 时触发。出于安全原因，查看器可能抑制本事件。
+    \end{key}
+
+    指定事件后，还可相对该事件指定延迟：
+
+    \begin{key}{/pgf/animation/events/delay=\meta{时刻}}
+        规定时间线不随事件立即开始，而延迟 \meta{时刻}。
+    \end{key}
+\end{key}
+
+用 |begin on| 在某事件触发时启动动画后，事件\emph{再次}触发时应如何处理并不明确：是完全忽略？还是只在动画运行期间忽略？以下键可规定应发生什么：
+
+\begin{key}{/tikz/animate/options/restart=\meta{选项} (default true)}
+    \meta{选项} 可取以下之一：
+    %
+    \begin{itemize}
+        \item |true|：每次事件触发都重启动画。若正在运行，重置回起点。
+        \item |false|：动画一旦开始，永不重启。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node :rotate = { 0s="0", 2s="90",
+                        restart = false, begin on = {click}}
+    [fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+            %
+        \item |never|：与 |false| 相同。
+        \item |when not active|：事件触发时重启动画，但动画\emph{运行期间}不重启。
+            %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \node :rotate = { 0s="0", 2s="90",
+                        restart = when not active, begin on = {click}}
+    [fill = blue!20, draw = blue, circle, ultra thick] {Here!};
+\end{codeexample}
+    \end{itemize}
+\end{key}
+
+正如 |begin on| 规定时间线相对某事件何时开始，|end on| 允许在某事件发生时提前停止：
+
+\begin{key}{/tikz/animate/options/end on=\meta{选项}}
+    与 |begin on| 完全相同，用 \meta{选项} 指定时间线的一个可能终点。
+\end{key}
+
+
+\subsubsection{循环时间线与累积}
+
+\begin{key}{/tikz/animate/options/repeats=\meta{规格}}
+    用本键规定时间线动画在结尾应循环。\meta{规格} 由两部分组成，均可为空。第一部分为以下之一：
+    %
+    \begin{itemize}
+        \item 空：时间线永远循环。
+            %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5},
+]
+\tikz \node :rotate = { 0s = "0", 2s = "90",
+                        repeats, begin on = click }
+    [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+            %
+        \item \meta{次数}（如 |2| 或 |3.25|）：时间线循环 \meta{次数} 次。
+            %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5},
+]
+\tikz \node :rotate = { 0s = "0", 2s = "90",
+                        repeats = 1.75, begin on = click }
+    [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+            %
+        \item 文本“|for| \meta{时刻}”（如 |for 2s| 或 |for 300ms|）：时间线按需循环，恰好在 \meta{时刻} 后停止。
+            %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5},
+]
+\tikz \node :rotate = { 0s = "0", 2s = "90",
+                        repeats = for 3.5s, begin on = click }
+    [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    \end{itemize}
+    %
+    规格第二部分为以下之一：
+    %
+    \begin{itemize}
+        \item 空：每次重启时间线，属性值都经历与先前相同的取值序列。
+        \item 文本 |accumulating|：每次重启时间线，时间线指定的最后一个值\emph{累加}到上一轮（几轮）的值上。典型例子：一个作用域在 1\,s 内平移 1\,cm 的动画。若循环五次，通常作用域会 1\,s 平移 1\,cm，然后“跳回”，再平移、再跳回，如此五次。而循环为累积时，作用域在总共 5\,s 内移动 5\,cm。
+            %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5},
+]
+\tikz \node :rotate = { 0s = "0", 2s = "90", begin on = click,
+                        repeats = accumulating }
+    [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+            %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5},
+]
+\tikz \node :rotate = { 0s = "0", 2s = "90", begin on = click,
+                        repeats = for 4s accumulating }
+    [fill = blue!20, draw = blue, ultra thick, circle] {Click me!};
+\end{codeexample}
+    \end{itemize}
+\end{key}
+
+\begin{key}{/tikz/animate/options/repeat=\meta{规格}}
+    |repeats| 的别名。
+\end{key}
+
+
+\subsubsection{平滑与跳变时间线}
+\label{section-anim-smooth}
+
+时间线规格由一串时刻及属性在这些“关键时刻”应取的值组成。关键时刻之间需要对属性值插值。
+
+假设一个动画要在 10\,s 内把属性值在 |50| 和 |100| 两个值之间插值。最简单的做法是线性插值：1\,s 时值为 55，2\,s 时为 60，依此类推。遗憾的是，线性插值在很多情况下“看”起来并不美观，因为线性插值在动画期间加速度为零，而在首尾处加速度无穷大，显得“一顿一顿”。
+
+为避免这一点，可规定时刻--属性曲线不是直线，而是曲线。用样条指定该曲线。本例中，该样条最自然的“坐标矩形”是 |(0s,50)| 与 |(10s,100)|，我们想写出类似下面的内容：
+%
+\begin{codeexample}[code only]
+  (0s,50) .. controls (5s,50) and (9s,100) .. (10s,100)
+\end{codeexample}
+%
+这会得到一条时刻--属性曲线：属性从 |50| 在 0\,s 缓慢变化，到 10\,s 才缓慢抵达 |100|，而在两值之间加速。
+
+我们把第一个控制点 |(5s,50)| 称为“出口控制”，把 |(9s,100)| 称为“入口控制”：前者决定以多快或多慢离开某时刻，后者决定以多快或多慢进入下一时刻。
+
+不过，控制点并不在上述坐标系中指定。相反，矩形 |(0s,50)| 到 |(10s,100)| 会被归一化为 |(0,0)| 到 |(1,1)|。于是控制点 |(5s,50)| 变为 |(0.5,0)|，|(9s,100)| 变为 |(0.9,1)|。
+
+\begin{key}{/tikz/animate/options/exit control=\marg{时刻分数}\marg{值分数}}
+    用上述两个值指定出口控制。前面的样条应这样指定：
+    %
+\begin{codeexample}[code only]
+exit control={0.5}{0},
+entry control={0.9}{1},
+0s = "50",
+10s = "100"
+\end{codeexample}
+
+    注意：用出口、入口控制指定的曲线必须“性质良好”，即区间内每个时刻都恰有一个指定值。
+
+    下面三个例子依次：先指定从起始位置“平滑”离开，再指定平滑抵达结束位置，最后二者并用。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.333/\frac{1}{3},0.666/\frac{2}{3},1,1.333/1\frac{1}{3},1.666/1\frac{2}{3}},
+]
+\tikz {
+  \foreach \i in {0,0.125,...,1} \draw (-0.9,.9-\i) -- ++(1.8,0);
+  \node :yshift = { begin on = click,
+                    0s = { exit control = {1}{0}, "0cm" },
+                    1s = "-5mm",
+                    2s = "-10mm" }
+    [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+}
+\end{codeexample}
+
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.333/\frac{1}{3},0.666/\frac{2}{3},1,1.333/1\frac{1}{3},1.666/1\frac{2}{3}},
+]
+\tikz {
+  \foreach \i in {0,0.125,...,1} \draw (-0.9,.9-\i) -- ++(1.8,0);
+  \node :yshift = { begin on = click,
+                    0s = "0cm",
+                    1s = "-5mm",
+                    2s = { entry control = {0}{1}, "-10mm" } }
+    [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+}
+\end{codeexample}
+
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.333/\frac{1}{3},0.666/\frac{2}{3},1,1.333/1\frac{1}{3},1.666/1\frac{2}{3}},
+]
+\tikz {
+  \foreach \i in {0,0.125,...,1} \draw (-0.9,.9-\i) -- ++(1.8,0);
+  \node :yshift = { begin on = click,
+                    0s = { exit control = {1}{0}, "0cm" },
+                    1s = "-5mm",
+                    2s = { entry control = {0}{1}, "-10mm" } }
+    [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/animate/options/entry control=\marg{时刻分数}\marg{值分数}}
+    同 |exit control|。
+\end{key}
+
+\begin{key}{/tikz/animate/options/ease in=\marg{分数} (default 0.5)}
+    |entry control={1-|\meta{分数}|}{1}| 的简写。
+\end{key}
+
+\begin{key}{/tikz/animate/options/ease out=\marg{分数} (default 0.5)}
+    |exit control={|\meta{分数}|}{1}| 的简写。
+\end{key}
+
+\begin{key}{/tikz/animate/options/ease=\marg{分数} (default 0.5)}
+    |ease in=|\meta{分数}|，ease out=|\meta{分数} 的简写。
+
+    注意：由于第一个时刻会忽略入口控制、最后一个时刻会忽略出口控制，对只有两个时刻的动画使用 |ease| 键特别简单，只需设置一次 |ease|：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.333/\frac{1}{3},0.666/\frac{2}{3},1,1.333/1\frac{1}{3},1.666/1\frac{2}{3}},
+]
+\tikz {
+  \foreach \i in {0,0.125,...,1} \draw (-0.9,.9-\i) -- ++(1.8,0);
+  \node :yshift = { begin on = click, ease, 0s = "0cm", 2s = "-10mm" }
+    [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+}
+\end{codeexample}
+    %
+\end{key}
+
+与两值之间平滑曲线相反的，是从一个值“跳”到下一个值。为此有两个键：
+
+\begin{key}{/tikz/animate/options/stay}
+    规定区间内值一直“停在”第一个值，直到区间末尾才跳到第二个值。这类似于曲线“无限平坦”的出口控制。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2,2.5},
+]
+\tikz {
+  \foreach \i in {0,0.125,...,1} \draw (-0.9,.9-\i) -- ++(1.8,0);
+  \node :yshift = { begin on = click,
+                    0s = "0cm",
+                    1s = {stay, "-5mm"},
+                    2s = "-10mm" }
+    [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/animate/options/jump}
+    同 |stay| 键，但使值在区间一开始就“跳到”新值。这类似于指定“平坦”曲线的入口控制。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2,2.5},
+]
+\tikz {
+  \foreach \i in {0,0.125,...,1} \draw (-0.9,.9-\i) -- ++(1.8,0);
+  \node :yshift = { begin on = click,
+                    0s = "0cm",
+                    1s = {jump, "-5mm"},
+                    2s = "-10mm" }
+    [fill = blue!20, draw = blue, very thick, circle] {Click me!};
+}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{快照}
+\label{section-anim-snap}
+
+快照是在某时刻对动画拍摄“照片快照”，再把它插入 \textsc{pdf} 文件（顺带也可插入 Postscript 文件或任何其他格式文件，包括 \textsc{svg}）：指定一个时刻如 |2s|，\tikzname 会计算动画“2 秒后会是什么样子”，并插入必要的图形命令以正确渲染图形对象。由于该计算由 \tikzname 完成，且输出中只插入“常规”图形命令，快照适用于所有输出格式。
+
+除为 \textsc{pdf} 提供回退外，快照本身也非常有用：它便于在纸上“展示”动画如何展开。为此，只需多次排版同一幅带同一动画的图（用简单的 |\foreach| 循环），每次设置不同的快照时刻。这会得到一系列描绘不同时刻动画的图，再并排插入印刷文档。本手册的动画示例即采用此方法。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{animations}}]
+\foreach \t in {0.5, 1, 1.5, 2}
+  \tikz [make snapshot of = \t]
+    \fill :fill = {0s="black", 2s="red"} (0,0) circle [radius = 5mm];
+\end{codeexample}
+
+创建快照使用以下键：
+
+\begin{key}{/tikz/make snapshot of=\meta{时刻}}
+    在 \TeX 作用域内使用本键时，作用域内的动画命令不会向输出添加动画代码。相反，\tikzname 计算动画各属性在指定 \meta{时刻} 应取的值，并插入必要的系统层命令，把属性设为计算所得值（已尽力使该计算与查看器应用的计算尽可能一致）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{animations}}]
+\tikz [make snapshot of = 1s] {
+  \fill :fill = { 0s = "black", 2s = "white" } (0,0) rectangle ++(1,1);
+  \fill :fill = { 1s = "black", 3s = "white" } (2,0) rectangle ++(1,1);
+}
+\end{codeexample}
+
+    \meta{时刻} 最好理解为默认所有时间线起始的“零时刻”之后的 \meta{时刻} 秒。现实中，“真实”动画可通过用户交互在不同时刻启动，这对快照显然没有意义。尽管如此，为拍摄快照，有时仍希望更多地控制时间线何时开始。可使用以下键：
+
+    \begin{key}{/tikz/animate/options/begin snapshot=\meta{起始时刻}}
+        在时间线上使用本键，规定仅为拍摄快照，时间线从 \meta{起始时刻} 开始，而非“零时刻”。（可理解为：动画在虚拟用户单击它时开始，而该单击发生在总“零时刻”之后 \meta{起始时刻} 秒，使动画“滞后”这么久。）计算上，需要确定值时，从快照的 \meta{时刻} 中减去时间线的 \meta{起始时刻}：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{animations}}]
+\tikz [make snapshot of = 1s] {
+  \fill :fill = { 0s = "black", 2s = "white",
+                  begin snapshot = 1s }        (0,0) rectangle ++(1,1);
+  \fill :fill = { 1s = "black", 3s = "white" } (2,0) rectangle ++(1,1);
+}
+\end{codeexample}
+    \end{key}
+
+    动画“会取到”的值完全由 \tikzname 计算，一大优点是无需查看器应用或输出格式提供支持——快照适用于所有输出格式，不仅限于 \textsc{svg}。不过，受 \TeX 限制，\tikzname 的计算不总是很精确，且可能较慢。此外，\tikzname 计算快照值还有以下局限：
+    %
+    \begin{itemize}
+        \item 如上所述，除 |begin snapshot| 外，其他基于用户交互指定时间线起止的命令对时间线无意义：|begin|、|begin on|、|end|、|end on| 键被静默忽略。
+        \item 值 |current value| 禁止使用，因为 \tikzname 几乎无法计算该值。
+        \item 运动的累积循环（目前）不支持，但不应依赖这一点。
+    \end{itemize}
+
+    \meta{时刻} 为空时，关闭“拍摄快照”，重新插入动画命令。
+\end{key}
+
+\begin{key}{/tikz/make snapshot after=\meta{时刻}}
+    与 |make snapshot of| 完全相同，只是 \meta{时刻} 解释为 $\meta{时刻} + \epsilon$。这只在时间线末尾、或同一时刻指定了两个以上值时才有差别：为时刻 $t$ 指定多个值时，普通快照取该属性给出的第一个值；而本命令取最后一个。同理，动画时间线在时刻 $t$ 结束时，普通快照取时间线最后一个值，而本键完全不应用动画（它已在时刻 $t + \epsilon$ 结束）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{animations}}]
+\tikz [make snapshot of = 2s]
+  \fill :fill = { 0s = "green", 2s = "red" } (0,0) rectangle ++(1,1);
+\tikz [make snapshot after = 2s]
+  \fill :fill = { 0s = "green", 2s = "red" } (0,0) rectangle ++(1,1);
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/make snapshot if necessary=\meta{时刻} (default 0s)}
+    仅当输出格式不支持动画时，本键才拍摄 \meta{时刻} 的快照；若输出格式支持动画（如 \textsc{svg}），本命令无效，动画正常创建。
+
+    本手册在前导区一次性设置了以下内容：
+    %
+\begin{codeexample}[code only]
+\tikzset{make snapshot if necessary}
+\end{codeexample}
+
+    由于该设置，本文档的 \textsc{pdf} 版本中，所有动画都以它们在时刻 $0s$ 的值显示；而 \textsc{svg} 版本中动画正常创建。
+
+    两个版本中，展示动画随时间推进的小图，都是用 |make snapshot of| 在指定时刻创建的。
+\end{key}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

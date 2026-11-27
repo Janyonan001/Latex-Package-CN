@@ -1,0 +1,255 @@
+% Copyright 2010-2019 by Renée Ahrens
+% Copyright 2010-2019 by Olof Frahm
+% Copyright 2010-2019 by Jens Kluttig
+% Copyright 2010-2019 by Matthias Schulz
+% Copyright 2010-2019 by Stephan Schuster
+% Copyright 2019 by Jannis Pohlmann
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{绑定层}
+\label{section-gd-binding-layer}
+
+\ifluatex
+\else
+    本手册本节只能使用 \hologo{LuaTeX} 排版
+    \expandafter\endinput
+\fi
+
+
+\subsection{概览}
+
+本节讲解图的绘制系统如何\emph{绑定}到某个特定展示层。需要强调的是，
+这些内容仅对以下读者重要：
+%
+\begin{itemize}
+    \item 希望编写新的展示系统（见第~\ref{section-gd-display-layer}节）；
+    \item 或者希望更多了解图的绘制系统如何在纯 \pgfname\ 层上工作
+        （绑定就发生在这里）。
+\end{itemize}
+
+\emph{绑定}用于封装图的绘制系统与展示系统之间通信的细节（展示系统的
+介绍见第~\ref{section-gd-display-layer}节）。
+
+设想一个与图的绘制系统通信的展示系统。在某个时刻，展示系统希望运行一个
+算法来布局一张图。为此，它会调用 |InterfaceToDisplay| 类中的不同函数；
+其效果是在内部构建出待绘制图的表示，并运行相应的算法。从某种意义上说，
+这一切都与具体的展示系统无关：|InterfaceToDisplay| 类为所有展示系统提供
+相同的标准接口。
+
+然而，在某些时刻，图的绘制系统可能需要向展示系统“回话”。例如，图布局
+完成后，为触发图的实际渲染，图的绘制系统必须“告诉”展示层各个顶点位于
+何处。对于某些展示系统这很容易：如果展示系统本身用 Lua 编写，它可以
+直接访问语法有向图。但对于像 \tikzname 这样的系统，或用其他语言编写的
+系统，图的绘制系统需要一组可供调用的函数，用以告知展示系统正在发生什么。
+绑定正是为此而存在。
+
+|Binding| 类是一个接口，定义了众多方法，图的绘制系统会在不同情形下调用
+它们（详见下文文档）。例如，每当展示系统需要渲染一个顶点时，图的绘制系统
+就会调用 |renderVertex| 函数。从面向对象编程的意义上说，这个类实际上
+只是一个接口。对于每个展示系统，你都需要创建 |Binding| 的子类（如
+|BindingToPGF| 或 |BindingToASCII|），由这些子类实现 |Binding| 声明的
+方法。需要实现的方法数量取决于展示系统。
+
+下文第~\ref{section-gd-binding-doc}节给出了 |Binding| 类的文档。在此之后，
+我们先快速了解 |BindingToPGF| 的工作方式，再考察一个绑定到近乎虚构的
+展示系统的简单示例。该示例应能帮助有兴趣实现自己绑定的读者。
+
+
+\subsection{Binding 类与接口核心}
+\label{section-gd-binding-doc}
+
+\includeluadocumentationof{pgf.gd.bindings.Binding}
+\includeluadocumentationof{pgf.gd.interface.InterfaceCore}
+
+
+\subsection{绑定到 PGF}
+
+\includeluadocumentationof{pgf.gd.bindings.BindingToPGF}
+
+
+\subsection{一个绑定类示例}
+
+\label{section-gd-binding-layer-example}
+
+本节展示一个绑定到虚构的“\textsc{ascii} 艺术展示系统”的完整绑定。
+其思路是：该展示系统仅用普通字母和空格来描绘图，这样当文本以等宽字体
+排版时，就会得到图的可视化。例如：
+
+\bigskip
+\noindent
+\begin{minipage}[t]{.5\textwidth}
+\emph{由 |BindingToPGF| 渲染的图：}
+\medskip
+
+\tikz [anchor=base]\graph [layered layout,level distance=2.35cm,sibling
+distance=1.2cm,edges={rounded corners,>={Stealth[round,sep]}}] {
+  Alice;
+  Bob;
+  Charly;
+  Dave;
+  Eve;
+  Fritz;
+  George;
+  Alice -> Bob;
+  Alice -> Charly;
+  Charly -> Dave;
+  Bob -> Dave;
+  Dave -> Eve;
+  Eve -> Fritz;
+  Fritz -> Alice;
+  George -> Eve;
+  George -> Fritz;
+  Alice -> George;
+};
+\end{minipage}%
+\begin{minipage}[t]{.49\textwidth}
+\emph{由 |BindingToASCII| 渲染的图：}
+
+\begin{verbatim}
+                   Alice
+                 .......
+               .. .  .  .
+            ...  .   .   .
+         ...   ..    .    ..
+       ..     .      .      .
+  Charly    Bob      .       .
+      ..     .       .       .
+        .    .       .       .
+         .   .       .       .
+          .. .       .       .
+            ..       .       .
+           Dave   George     .
+              ..     . ...   .
+                .    .    .. .
+                 .   .      ...
+                  .. .       . ...
+                    ..       .    ..
+                    Eve      .      ..
+                      ..     .     ..
+                        .    .    .
+                         .   .   .
+                          .. . ..
+                            ...
+                           Fritz
+\end{verbatim}
+\end{minipage}
+\bigskip
+
+该绑定位于文件 |BindingToASCII.lua| 中，其内容详见下文；通过调用
+|InterfaceToDisplay| 的 |bind| 函数来使用它，细节见其文档。
+
+绑定的代码从一些初始化开始：
+%
+\begin{codeexample}[code only]
+-- File BindingToASCII.lua
+
+-- Imports
+local lib = require "pgf.gd.lib"
+
+-- Subclass the Binding class:
+local BindingToASCII = lib.class { base_class = require "pgf.gd.bindings.Binding" }
+\end{codeexample}
+
+有趣的代码是“渲染”图的代码。图的绘制系统会调用绑定的 |renderStart| 和
+|renderStop| 方法，以表明图的绘制算法已经完成，现在可以绘制顶点和边了。
+
+在我们的 \textsc{ascii} 渲染器中，使用一个存放字符的二维数组作为
+“绘图画布”。渲染开始时，先用空格初始化它：
+%
+\begin{codeexample}[code only]
+local canvas
+
+function BindingToASCII:renderStart()
+  canvas = {}
+  -- Clear the canvas
+  for x=-30,30 do
+    canvas [x] = {}
+    for y=-30,30 do
+      canvas[x][y] = ' '
+    end
+  end
+end
+\end{codeexample}
+
+为了“渲染”一个顶点，图的绘制系统会调用 |renderVertex| 方法。\tikzname
+的绑定在该方法中做了大量复杂工作：从内部表中取回底层节点的盒子，并设法
+把盒子重新放回 \TeX 的输出流；而对我们的 \textsc{ascii} 绑定来说，事情
+简单得多：只需把顶点名称放到画布上与该顶点 |pos| 坐标对应的位置。注意，
+这个简单版 \textsc{ascii} 渲染器并不尝试缩放，因此这里可能出现数组越界。
+%
+\begin{codeexample}[code only]
+function BindingToASCII:renderVertex(v)
+  canvas [math.floor(v.pos.x)][math.floor(v.pos.y)] = v.name
+end
+\end{codeexample}
+
+边的渲染是一个更复杂的过程。给定两个顶点，我们在它们之间的画布位置上
+放置点号（前提是该处没有顶点，即边位于节点之后）。下面是代码的核心部分
+（完整代码见 |pgf/gd/examples/BindingToASCII.lua|）：
+%
+\begin{codeexample}[code only]
+function BindingToASCII:renderEdge(e)
+  local function connect (p,q)
+    -- Connect the points p and q
+    local x1, y1, x2, y2 = math.floor(p.x+0.5), math.floor(p.y+0.5), math.floor(q.x+0.5), math.floor(q.y+0.5)
+    ...
+    local delta_x = x2-x1
+    local delta_y = y2-y1
+    ...
+      local slope = delta_y/delta_x
+      for i=x1,x2 do
+        local x,y = i, math.floor(y1 + (i-x1)*slope + 0.5)
+
+        if canvas[x][y] == " " then
+          canvas[x][y] = '.'
+        end
+      end
+    ...
+  end
+
+  -- Iterate over all points on the path from tail to head:
+  local p = e.tail.pos
+  for i=1,#e.path do
+    connect(p, e.tail.pos + e.path[i])
+    p = e.tail.pos + e.path[i]
+  end
+  connect(p, e.head.pos)
+end
+\end{codeexample}
+
+对于待渲染图的每个顶点和每条边，|renderVertex| 和 |renderEdge| 方法各
+被调用一次。最后调用 |renderStop| 方法。在我们的例子中，该方法用 |print|
+输出画布。当节点名称长于一个字符时会出现一点复杂情况：此时下面的代码把
+名称在其坐标处“居中”，并确保它们不会被构成边的点号覆盖：
+%
+\begin{codeexample}[code only]
+function BindingToASCII:renderStop()
+  for y=10,-30,-1 do
+    local t = {}
+    for x=-30,30 do
+      local s = canvas[x][y]
+      for i=1,#s do
+        pos = x+30+i-math.floor(#s/2)
+        if not t[pos] or t[pos] == " " or t[pos] == "." then
+          t[pos] = string.sub(s,i,i)
+        end
+      end
+    end
+    print(table.concat(t))
+  end
+end
+\end{codeexample}
+
+最后，需要返回创建的对象：
+%
+\begin{codeexample}[code only]
+return BindingToASCII
+\end{codeexample}

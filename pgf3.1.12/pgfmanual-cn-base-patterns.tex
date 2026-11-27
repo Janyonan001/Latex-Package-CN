@@ -1,0 +1,233 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{图案}
+\label{section-patterns}
+
+\subsection{概述}
+
+填充路径有许多方式。第一种，可以用纯色填充，这也是最快的方法。
+第二种，可以用渐变填充，即颜色在两种（或更多）不同颜色之间平滑过渡。
+第三种，可以用平铺图案填充，下面将说明具体做法。
+
+平铺图案可以想象成一块矩形瓦片（tile，故得名），瓦片上画着一幅小图。
+这里不是只有一块瓦片，而是（在概念上）无穷多块瓦片，每块都显示同一幅图，
+这些瓦片在水平和竖直方向上排列，铺满整个平面。当你用平铺图案填充路径时，
+实际上是路径裁剪出一个“窗口”，我们透过这个窗口看到无穷平面的一部分。
+
+图案有两种类型：\emph{固有色图案}（inherently colored pattern）和
+\emph{纯形图案}（form-only pattern）。（它们常被称为“彩色图案”和
+“无色图案”，但这些名称有误导性，因为无色图案其实也有颜色，而且颜色可以
+变化。正如我所说，这个名称有误导性\dots）固有色图案就是一块带颜色的
+瓦片，比如一颗带黑色轮廓的红星。纯形图案可以想象成一块橡皮章那样的
+瓦片。使用这种图案时，相当于把印章图盖印到平面上，但每次使用纯形图案时，
+都可以选用不同的印色。
+
+\pgfname\ 为图案提供了专门支持。你可以先声明一个图案，然后像使用填充色
+一样使用它。\pgfname\ 会把图案直接映射到底层图形语言（PostScript、
+\textsc{pdf} 和 \textsc{svg}）的图案机制上。这意味着用图案填充路径的
+速度几乎与使用纯色一样快。
+
+使用图案时有若干陷阱和限制。第一，图案一旦声明，就不能再更改。具体而言，
+无法放大它，也无法改变其线宽。要实现这种灵活性，图案的重复就不能由图形
+语言完成，而必须在 \pgfname\ 层级完成，这会使图案的生成和渲染慢几个
+数量级。不过，\pgfname{} 确实对“可变”图案提供了大致可用的模拟；只是
+在内部，当图案参数变化时，会声明一个新的（固定的）图案实例。
+
+第二，图案的相位没有明确定义，也就是说，不清楚“第一块”瓦片的原点在哪里。
+更确切地说，PostScript 和 \textsc{pdf} 为一方、\textsc{svg} 为另一方，
+二者对原点的定义不同。PostScript 和 \textsc{pdf} 定义一个固定原点，
+它与路径所在位置无关。这带来一个非常理想的效果：如果用同一图案填充多条
+路径，结果与填充一条由所有这些路径取并集而成的单一路径相同。相比之下，
+\textsc{svg} 把待填充路径的左上角（？）作为原点。不过，\textsc{svg}
+规范在这个问题上有些含糊。
+
+
+\subsection{声明图案}
+
+在使用图案之前，必须先声明它。使用下面的命令来声明：
+
+\begin{command}{\pgfdeclarepatternformonly%
+    \opt{\oarg{variables}}%
+    \marg{name}%
+    \marg{bottom left}%
+    \marg{top right}%
+    \marg{tile size}%
+    \marg{code}%
+}
+    此命令声明一个新的纯形图案。\meta{name} 是供后续引用的名称。
+    \meta{lower left} 和 \meta{upper right} 两个参数必须描述一个足够大的
+    边界框，足以容纳完整的瓦片。
+
+    瓦片的大小由 \meta{tile size} 给出，即瓦片是一个矩形，其左下角为原点，
+    右上角由 \meta{tile size} 给出。你可能会疑惑为什么还需要第二、第三个
+    参数。第一，如果瓦片比瓦上的图大，边界框可以小于瓦片尺寸。第二，
+    边界框也可以更大，此时图会“溢出”到瓦片之外。
+
+    \meta{code} 应是可被记录（protocolled）的 \pgfname\ 代码，不应包含
+    任何颜色代码。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\pgfdeclarepatternformonly{stars}
+{\pgfpointorigin}{\pgfpoint{1cm}{1cm}}
+{\pgfpoint{1cm}{1cm}}
+{
+  \pgftransformshift{\pgfpoint{.5cm}{.5cm}}
+  \pgfpathmoveto{\pgfpointpolar{0}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{144}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{288}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{72}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{216}{4mm}}
+  \pgfpathclose%
+  \pgfusepath{fill}
+}
+\begin{tikzpicture}
+  \filldraw[pattern=stars] (0,0)   rectangle (1.5,2);
+  \filldraw[pattern=stars,pattern color=red]
+                           (1.5,0) rectangle (3,2);
+\end{tikzpicture}
+\end{codeexample}
+
+    可选参数 \meta{variables} 是一个由宏、寄存器或键组成的逗号分隔列表，
+    表示图案中可能变化的参数。如果变量是键，则必须使用完整路径名（具体地
+    说，必须以 |/| 开头）。例如，列表可能形如：
+    |\mymacro,\mydimen,/pgf/my key|。请注意，宏和键应当是“简单的”，
+    即它们自身只存储值。
+
+    \meta{variables} 的作用如下：通常，当此参数为空时，图案一旦声明就会
+    被“冻结”，此后无法放大图案或改变线宽。指定 \meta{variables} 时，
+    实际上并不创建任何图案，而是把参数保存起来（因此宏、寄存器或键无需
+    预先定义）。
+
+    设置填充图案时，\pgfname{} 会检查是否已经按 \meta{variables} 的当前
+    值创建过该图案（\pgfname{} 通常“足够聪明”，能够区分宏、寄存器和键）。
+    如果已经创建过，就使用这个已声明的图案作为填充图案；否则，用
+    \meta{variables} 的当前值声明一个新的图案实例（它会有一个唯一的内部
+    名称），然后保存这些值并相应设置填充图案。
+
+    下面给出一个示例：该图案根据宏 |\size|、键 |/tikz/radius| 和
+    \TeX{} 尺寸 |\thickness| 的值而变化。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\pgfdeclarepatternformonly[/tikz/radius,\thickness,\size]{rings}
+{\pgfpoint{-0.5*\size}{-0.5*\size}}
+{\pgfpoint{0.5*\size}{0.5*\size}}
+{\pgfpoint{\size}{\size}}
+{
+  \pgfsetlinewidth{\thickness}
+  \pgfpathcircle\pgfpointorigin{\pgfkeysvalueof{/tikz/radius}}
+  \pgfusepath{stroke}
+}
+\newdimen\thickness
+\tikzset{
+  radius/.initial=4pt,
+  size/.store in=\size, size=20pt,
+  thickness/.code={\thickness=#1},
+  thickness=0.75pt
+}
+\begin{tikzpicture}[rings/.style={pattern=rings}]
+  \filldraw [rings, radius=2pt, size=6pt]      (0,0)   rectangle +(1.5,2);
+  \filldraw [rings, radius=2pt, size=8pt]      (2,0)   rectangle +(1.5,2);
+  \filldraw [rings, radius=6pt, thickness=2pt] (0,2.5) rectangle +(1.5,2);
+  \filldraw [rings, radius=8pt, thickness=4pt] (2,2.5) rectangle +(1.5,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfdeclarepatterninherentlycolored
+    \opt{\oarg{variables}}
+    \marg{name}
+    \marg{lower left}
+    \marg{upper right}
+    \marg{tile size}
+    \marg{code}%
+}
+    此命令的工作方式与 |\pgfdeclarepatternuncolored| 类似，只是图案将
+    具有固有色。设置颜色时应使用 \pgfname 的颜色命令，而不是
+    |\color| 命令，因为此处的填充不会被记录。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\pgfdeclarepatterninherentlycolored{green stars}
+{\pgfpointorigin}{\pgfpoint{1cm}{1cm}}
+{\pgfpoint{1cm}{1cm}}
+{
+  \pgfsetfillcolor{green!50!black}
+  \pgftransformshift{\pgfpoint{.5cm}{.5cm}}
+  \pgfpathmoveto{\pgfpointpolar{0}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{144}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{288}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{72}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{216}{4mm}}
+  \pgfpathclose%
+  \pgfusepath{stroke,fill}
+}
+\begin{tikzpicture}
+  \filldraw[pattern=green stars] (0,0) rectangle (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{设置图案}
+
+图案一旦声明，即可使用。
+
+\begin{command}{\pgfsetfillpattern\marg{name}\marg{color}}
+    此命令指定：待填充的路径应使用图案 \meta{name}，并以“颜色”填充。
+    对于固有色图案，\meta{color} 参数被忽略；对于纯形图案，
+    \meta{color} 参数指定图案使用的颜色。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{patterns}
+\pgfdeclarepatternformonly{stars}
+{\pgfpointorigin}{\pgfpoint{1cm}{1cm}}
+{\pgfpoint{1cm}{1cm}}
+{
+  \pgftransformshift{\pgfpoint{.5cm}{.5cm}}
+  \pgfpathmoveto{\pgfpointpolar{0}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{144}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{288}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{72}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{216}{4mm}}
+  \pgfpathclose%
+  \pgfusepath{fill}
+}
+\pgfdeclarepatterninherentlycolored{green stars}
+{\pgfpointorigin}{\pgfpoint{1cm}{1cm}}
+{\pgfpoint{1cm}{1cm}}
+{
+  \pgfsetfillcolor{green!50!black}
+  \pgftransformshift{\pgfpoint{.5cm}{.5cm}}
+  \pgfpathmoveto{\pgfpointpolar{0}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{144}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{288}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{72}{4mm}}
+  \pgfpathlineto{\pgfpointpolar{216}{4mm}}
+  \pgfpathclose%
+  \pgfusepath{stroke,fill}
+}}]
+\begin{tikzpicture}
+  \pgfsetfillpattern{stars}{red}
+  \filldraw (0,0) rectangle (1.5,2);
+
+  \pgfsetfillpattern{green stars}{red}
+  \filldraw (1.5,0) rectangle (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

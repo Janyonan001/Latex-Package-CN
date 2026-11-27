@@ -1,0 +1,315 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{重复执行：foreach 语句}
+\label{section-foreach}
+
+本节描述宏包|pgffor|，它由\tikzname{}自动加载，但不被\pgfname{}加载：
+
+\begin{package}{pgffor}
+    此宏包可以独立于\pgfname{}使用，但与\pgfname{}和\tikzname{}配合使用效果尤其好。它定义了两条新命令：|\foreach|和|\breakforeach|。
+\end{package}
+
+\begin{command}{\foreach| |\meta{variables}| |\opt{{\ttfamily[}\meta{options}{\ttfamily]}}| in |\meta{list}  \meta{commands}}
+    这条命令的语法有点复杂，我们逐步讲解。
+
+    在最简单的情况下，\meta{variables}是单个\TeX{}命令，如|\x|或|\point|。（如果你想找点乐子，也可以使用活动字符。如果你不知道什么是活动字符，那你有福了。）
+
+    仍然在最简单的情况下，\meta{options}将被省略。用于定制这条命令的键将在下面讨论。
+
+    同样，在最简单的情况下，\meta{list}要么是用花括号括起来、以逗号分隔的值列表，要么是包含这样一个值列表的宏的名称。任何东西都可以用作值，但最常见的是数字。
+
+    最后，在最简单的情况下，\meta{commands}是花括号中的一段\TeX{}文本。
+
+    在以上所有假设下，|\foreach|语句将重复执行\meta{commands}，对\meta{list}中的每个元素执行一次。每次执行\meta{commands}时，\meta{variable}都会被设置为列表当前项的值。
+%
+\begin{codeexample}[]
+\foreach \x in {1,2,3,0} {[\x]}
+\end{codeexample}
+
+\begin{codeexample}[]
+\def\mylist{1,2,3,0}
+\foreach \x in \mylist {[\x]}
+\end{codeexample}
+
+    注意，每次执行\meta{commands}时，\meta{commands}都被置于一个\TeX{}组中。这意味着\emph{对\meta{commands}内部计数器的局部更改不会延续到下一次迭代}。例如，如果你在\meta{commands}内部局部地给某个计数器加1，那么在下一次迭代中，该计数器的值将与第一次迭代开始时相同。如果你希望更改在各次迭代之间保留，就必须加上|\global|。
+
+
+    \medskip
+    \textbf{命令的语法。}
+    我们来看更复杂的情形。第一个复杂之处在于\meta{commands}不是花括号中的文本。如果|\foreach|语句没有遇到左花括号，它就会一直扫描到下一个分号，并把扫描到的内容用作\meta{commands}。这在如下情形中最为有用：
+%
+\begin{codeexample}[]
+\tikz
+  \foreach \x in {0,1,2,3}
+    \draw (\x,0) circle [radius=0.2cm];
+\end{codeexample}
+
+    不过，“读到下一个分号为止”并不完全准确。还有另一条规则：如果一条|\foreach|语句后面紧跟另一条|\foreach|语句，那么这第二条foreach语句会被收集为\meta{commands}。这样你就可以写出下面这样的内容：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \foreach \x in {0,1,2,3}
+    \foreach \y in {0,1,2,3}
+      {
+        \draw (\x,\y) circle [radius=0.2cm];
+        \fill (\x,\y) circle [radius=0.1cm];
+      }
+\end{tikzpicture}
+\end{codeexample}
+
+    \medskip
+    \textbf{省略号记法。}
+    第二个复杂之处与\meta{list}有关。如果该\meta{list}包含列表项“|...|”，这个列表项会被替换为“缺失的值”。更准确地说，发生如下事情：
+
+    通常，当遇到列表项|...|时，它前面应当已经有\emph{两个}数字列表项。\emph{数字}的例子有|1|、|-10|或|-0.24|。我们把这两个数记作$x$和$y$，并令$d := y-x$为它们的差。接下来，三个点后面还应当有一个数字，我们把它记作$z$。
+
+    在这种情况下，列表中“$x$|,|$y$|,...,|$z$”这一段会被替换为“$x$, $x+d$, $x+2d$, $x+3d$, \dots, $x+md$”，其中最后的省略号是语义省略号，而不是语法省略号。当$d$为正时，$m$是满足$x + md \le z$的最大整数；当$d$为负时，$m$是满足$x+md \ge z$的最大整数。
+
+    或许最好用几个例子来解释：下面这些\meta{list}具有相同的效果：
+
+    |\foreach \x in {1,2,...,6} {\x, }|产生\foreach \x in {1,2,...,6} {\x, }
+
+    |\foreach \x in {1,2,3,...,6} {\x, }|产生\foreach \x in {1,2,3,...,6} {\x, }
+
+    |\foreach \x in {1,3,...,11} {\x, }|产生\foreach \x in {1,3,...,11} {\x, }
+
+    |\foreach \x in {1,3,...,10} {\x, }|产生\foreach \x in {1,3,...,10} {\x, }
+
+    |\foreach \x in {0,0.1,...,0.5} {\x, }|产生\foreach \x in {0,0.1,...,0.5} {\x, }
+
+    |\foreach \x in {a,b,9,8,...,1,2,2.125,...,2.5} {\x, }|产生\foreach \x in {a,b,9,8,...,1,2,2.125,...,2.5} {\x, }
+
+    可以看到，对于不是某个小$n$对应的$2^{-n}$整数倍的小数步长，很容易出现舍入误差。因此，在倒数第二个例子中，为稳健起见，|0.5|或许应替换为|0.501|。
+
+    |...|语句还有另一种特殊情形：如果|...|紧跟在列表第一项之后使用，也就是说，只有$x$而没有$y$，那么差$d$显然无法计算；当点号后面的数字$z$大于$x$时，$d$被设为$1$；当$z$较小时，$d$被设为$-1$：
+
+    |\foreach \x in {1,...,6} {\x, }|产生\foreach \x in {1,...,6} {\x, }
+
+    |\foreach \x in {9,...,3.5} {\x, }|产生\foreach \x in {9,...,3.5} {\x, }
+
+    |...|语句还有另一种特殊情形：它可以表示字母序列：
+
+    |\foreach \x in {a,...,m} {\x, }|产生\foreach \x in {a,...,m} {\x, }
+
+    |\foreach \x in {Z,X,...,M} {\x, }|产生\foreach \x in {Z,X,...,M} {\x, }
+
+    |...|语句的最后一种特殊情形是上下文替换。如果|...|用于某种上下文中，例如|sin(...)|，那么只要|...|语句之前的列表项\emph{恰好}具有相同的模式（只是把点号换成了数字或字符），该上下文就能被正确解析：
+
+    |\foreach \x in {2^1,2^...,2^7} {$\x$, }|产生\foreach \x in {2^1,2^...,2^7} {$\x$, }
+
+    |\foreach \x in {0\pi,0.5\pi,...\pi,3\pi} {$\x$, }|产生\foreach \x in {0\pi,0.5\pi,...\pi,3\pi} {$\x$, }
+
+    |\foreach \x in {A_1,..._1,H_1} {$\x$, }|产生\foreach \x in {A_1,..._1,H_1} {$\x$, }
+
+
+    \textbf{对二元组的特殊处理。}
+    不同的列表项以逗号分隔。然而，当列表项本身包含逗号时（例如像|(0,1)|这样的二元组），这就会产生问题。在这种情况下，你应当把含逗号的项放入花括号，如|{(0,1)}|。不过，由于二元组是如此自然而常见的情形，|\foreach|语句对它做了特殊处理：当列表项以|(|开头时，直到下一个|)|为止的所有内容都成为该项的一部分。于是我们就可以写出下面这样的内容：
+%
+\begin{codeexample}[]
+\tikz
+  \foreach \position in {(0,0), (1,1), (2,0), (3,1)}
+    \draw \position rectangle +(.25,.5);
+\end{codeexample}
+
+
+    \medskip
+    \textbf{在路径内部使用foreach语句。}
+    \tikzname{}允许你在路径构造中使用|foreach|和|\foreach|（二者效果相同）。在这种情况下，\meta{commands}必须是路径构造命令。下面是两个例子：
+%
+\begin{codeexample}[]
+\tikz
+  \draw (0,0)
+    foreach \x in {1,...,3}
+      { -- (\x,1) -- (\x,0) }
+    ;
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \draw foreach \p in {1,...,3} {(\p,1)--(\p,3) (1,\p)--(3,\p)};
+\end{codeexample}
+
+    注意，|node|和|pic|路径命令也以特殊方式支持|foreach|语句。
+
+
+    \medskip
+    \textbf{多个变量。}
+    你常常希望同时迭代两个变量。由于可以嵌套|\foreach|循环，这通常很直接。不过，有时你希望变量“同时”迭代。例如，我们可能得到一个连接两个坐标的边列表，并希望遍历这些边；在遍历时，我们希望把边的起点和终点分别设置为两个不同的变量。
+
+    为此，你可以使用下面的语法：\meta{variables}不仅可以是单个\TeX{}变量，还可以是用斜杠（|/|）分隔的变量列表。在这种情况下，列表项也可以是用斜杠分隔的值列表。
+
+    假设\meta{variables}和列表项都是值列表，那么每次执行\meta{commands}时，\meta{variables}中的每个变量都会被设置为构成当前列表项的列表中的一个部分。下面的例子可以说明这一点：
+
+    \example |\foreach \x / \y in {1/2,a/b} {``\x\ and \y''}|产生
+    \foreach \x / \y in {1/2,a/b} {``\x\ and \y''}.
+
+    如果\meta{list}中的某个条目没有“足够”多的斜杠，最后一个条目将被重复。下面是一个例子：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \foreach \x/\xtext in {0,...,3,2.72 / e}
+    \draw (\x,0) node{$\xtext$};
+\end{tikzpicture}
+\end{codeexample}
+
+    下面是更多有用的例子：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  % Define some coordinates:
+  \path[nodes={circle,fill=yellow!80!black,draw}]
+    (0,0)    node(a) {a}
+    (2,0.55) node(b) {b}
+    (1,1.5)  node(c) {c}
+    (2,1.75) node(d) {d};
+
+  % Draw some connections:
+  \foreach \source/\target in {a/b, b/c, c/a, c/d}
+    \draw (\source) .. controls +(.75cm,0pt) and +(-.75cm,0pt)..(\target);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  % Let's draw circles at interesting points:
+  \foreach \x / \y / \r in {0 / 0 / 2mm, 1 / 1 / 3mm, 2 / 0 / 1mm}
+    \draw (\x,\y) circle [radius=\r];
+
+  % Same effect
+  \foreach \center/\r in {{(0,0)/2mm}, {(1,1)/3mm}, {(2,0)/1mm}}
+    \draw[yshift=2.5cm] \center circle [radius=\r];
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[line cap=round,line width=3pt]
+  \filldraw [fill=yellow!80!black] (0,0) circle [radius=2cm];
+
+  \foreach \angle / \label in
+    {0/3, 30/2, 60/1, 90/12, 120/11, 150/10, 180/9,
+     210/8, 240/7, 270/6, 300/5, 330/4}
+  {
+    \draw[line width=1pt] (\angle:1.8cm) -- (\angle:2cm);
+    \draw (\angle:1.4cm) node{\textsf{\label}};
+  }
+
+  \foreach \angle in {0,90,180,270}
+    \draw[line width=2pt] (\angle:1.6cm) -- (\angle:2cm);
+
+  \draw (0,0) -- (120:0.8cm); % hour
+  \draw (0,0) -- (90:1cm);    % minute
+\end{tikzpicture}%
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz[shading=ball]
+  \foreach \x / \cola in {0/red,1/green,2/blue,3/yellow}
+    \foreach \y / \colb in {0/red,1/green,2/blue,3/yellow}
+      \shade[ball color=\cola!50!\colb] (\x,\y) circle [radius=0.4cm];
+\end{codeexample}
+
+
+    \medskip
+    \textbf{定制foreach语句的选项。}
+
+    下面描述的键可用于|\foreach|命令的\meta{options}参数。它们都位于路径|/pgf/foreach/|下，不过解析\meta{options}时该路径会被自动设置，因此无需显式写出。
+
+    \begin{key}{/pgf/foreach/var=\meta{variable}}
+        此键提供了另一种指定变量的方式：|\foreach [var=\x,var=\y]|与|\foreach \x/\y|相同。若使用此键，应将其放在其他键之前。
+    \end{key}
+
+    \begin{key}{/pgf/foreach/evaluate=\meta{variable}| |\opt{|as |\meta{macro}| using |\meta{formula}}}
+        默认情况下，列表项不会被求值：|1+2|产生|1+2|，而不是|3|。此键允许使用数学引擎对变量求值。该变量必须已经通过|var|键或|foreach|命令的\meta{variables}参数指定。默认情况下，求值结果存储在\meta{variable}中；不过，可选的|as |\meta{macro}语句可用于把结果存储到\meta{macro}中。
+        %
+\begin{codeexample}[]
+\foreach \x [evaluate=\x] in {2^0,2^...,2^8}{$\x$, }
+\end{codeexample}
+
+\begin{codeexample}[]
+\foreach \x [evaluate=\x as \xeval] in {2^0,2^...,2^8}{$\x=\xeval$, }
+\end{codeexample}
+
+        可选的|using |\meta{formula}语句意味着不必为\meta{list}中的每一项都显式声明求值。\meta{formula}应当至少包含一处对\meta{variable}的引用。
+        %
+\begin{codeexample}[]
+\tikz\foreach \x [evaluate=\x as \shade using \x*10] in {0,1,...,10}
+  \node [fill=red!\shade!yellow, minimum size=0.65cm] at (\x,0) {\x};
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/foreach/remember=\meta{variable}| as |\meta{macro}| |\opt{|(initially |\meta{value}|)|}}
+        此键允许把存储在\meta{variable}中的项值保留到下一次迭代，并存入\meta{macro}。如果变量经过求值，则记住的是求值结果。默认情况下，第一次迭代时\meta{variable}的值为零；不过，可选的|(initially |\meta{value}|)|语句允许把\meta{macro}初始定义为\meta{value}。
+        %
+\begin{codeexample}[]
+\foreach \x [remember=\x as \lastx (initially A)] in {B,...,H}{$\overrightarrow{\lastx\x}$, }
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/foreach/count=\meta{macro}| |\opt{|from |\meta{value}}}
+        此键让\meta{macro}保存当前项在列表中的位置。可选的|from |\meta{value}语句让计数从\meta{value}开始。
+        %
+\begin{codeexample}[]
+\tikz[x=0.75cm,y=0.75cm]
+  \foreach \x [count=\xi] in {a,...,e}
+    \foreach \y [count=\yi] in {\x,...,e}
+      \node [draw, top color=white, bottom color=blue!50, minimum size=0.666cm]
+        at (\xi,-\yi) {$\mathstrut\x\y$};
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/foreach/parse=\marg{boolean} (default false)}
+        如果把此键设为true，循环中的上界会被送入|\pgfmathparse|求值。这样就可以使用复杂表达式作为上界。不过，该表达式必须能安全地在|\pgfmathparse|中求值。已知内部\TeX{}寄存器可能引发问题。
+        %
+\begin{codeexample}[]
+\foreach \x [parse=true] in {1,...,1.0e+1 - 1}{ \x }
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/foreach/expand list=\marg{boolean} (default false)}
+        如果把此键设为true，列表内容会在进一步处理之前用|\edef|完全展开。这样就可以使用展开时生成列表的复杂宏，而无需使用中间宏。
+        %
+\begin{codeexample}[]
+\def\Iota#1#2{%
+  \ifnum\numexpr#1\relax<\numexpr#2\relax
+    \the\numexpr#1\relax,%
+    \expandafter\Iota\expandafter{\the\numexpr(#1)+1\relax}{#2}%
+  \else
+    \the\numexpr#2\relax
+  \fi}
+\foreach [expand list=true] \x in {\Iota{1}{5}} {
+  \x
+}
+\end{codeexample}
+      %
+    \end{key}
+\end{command}
+
+\begin{command}{\breakforeach}
+    如果在|\foreach|命令内部给出这条命令，将不再继续执行\meta{commands}。不过，当前这次对\meta{commands}的执行会正常完成，因此最好只在|\foreach|命令的末尾使用这条命令。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \foreach \x in {1,...,4}
+    \foreach \y in {1,...,4}
+    {
+      \fill[red!50] (\x,\y) ellipse [x radius=3pt, y radius=6pt];
+
+      \ifnum \x<\y
+        \breakforeach
+      \fi
+    }
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}

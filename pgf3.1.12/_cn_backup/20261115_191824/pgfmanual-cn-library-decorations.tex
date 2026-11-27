@@ -1,0 +1,1977 @@
+% Copyright 2019 by Mark Wibrow and Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{装饰库}
+\label{section-library-decorations}
+
+
+\subsection{概述与通用选项}
+
+装饰库定义了若干（或多或少有用的）可应用于路径的装饰。本节不涉及
+装饰的用法，请参阅第~\ref{section-tikz-decorations}节（说明如何在
+\tikzname 中使用装饰）和第~\ref{section-base-decorations}节（说明
+如何定义新装饰）。
+
+装饰受若干参数影响，这些参数可用 |decoration| 选项设置。这些参数通常
+由不同装饰共享。下文记录通用选项（它们直接定义在 |decoration| 模块中），
+专用键则随使用它的装饰一并记录。
+
+由于鼓励你使用这些键让自己的装饰可配置，下面为每个键注明值的存储位置
+（以便访问）。请注意，有些值存储在 \TeX 长度寄存器中，另一些存储在宏中。
+
+\begin{key}{/pgf/decoration/amplitude=\meta{dimension} (initially 2.5pt)}
+    此键确定对适用装饰而言的“期望高度”（即振幅）。例如，初始值 |2.5pt|
+    表示变形装饰应使路径偏离原路径最多 2.5pt。
+
+    此键设置 \TeX 长度 |\pgfdecorationsegmentamplitude|。
+\end{key}
+
+\begin{key}{/pgf/decoration/meta-amplitude=\meta{dimension} (initially 2.5pt)}
+    此键确定元装饰的振幅。
+
+    此键设置 \TeX 宏（注意是宏！）|\pgfmetadecorationsegmentamplitude|。
+\end{key}
+
+\begin{key}{/pgf/decoration/segment length=\meta{dimension} (initially 10pt)}
+    许多装饰由小段构成。此键确定这些段的期望长度。
+
+    此键设置 \TeX 长度 |\pgfdecorationsegmentlength|。
+\end{key}
+
+\begin{key}{/pgf/decoration/meta-segment length=\meta{dimension} (initially 1cm)}
+    此键确定构成元装饰的元段长度。
+
+    此键设置 \TeX 宏（注意是宏！）|\pgfmetadecorationsegmentlength|。
+\end{key}
+
+\begin{key}{/pgf/decoration/angle=\meta{degree} (initially 45)}
+    某些装饰的外观取决于一个可配置角度。例如，|wave| 装饰由圆弧构成，
+    这些圆弧的张开角由 |angle| 给出。
+
+    此键设置 \TeX 宏 |\pgfdecorationsegmentangle|。
+\end{key}
+
+\begin{key}{/pgf/decoration/aspect=\meta{factor} (initially 0.5)}
+    某些装饰有其自然的纵横比。例如，对 |brace| 装饰，纵横比决定括号
+    尖点的位置。
+
+    此键设置 \TeX 宏 |\pgfdecorationsegmentaspect|。
+\end{key}
+
+\begin{key}{/pgf/decoration/start radius=\meta{dimension} (initially 2.5pt)}
+    某些装饰有自然的起始半径（推测是某个圆的半径）。
+
+    此键把值直接存储在键内部。
+\end{key}
+
+\begin{key}{/pgf/decoration/end radius=\meta{dimension} (initially 2.5pt)}
+    某些装饰有自然的终止半径（推测是某个圆的半径）。
+
+    此键把值直接存储在键内部。
+\end{key}
+
+\begin{stylekey}{/pgf/decoration/radius=\meta{dimension}}
+    同时设置起始半径和终止半径。
+\end{stylekey}
+
+\begin{key}{/pgf/decoration/path has corners=\meta{boolean} (initially false)}
+    这是给装饰代码的一个提示，说明路径是否有拐角。如果路径有尖角，把
+    此选项设为 |true| 可能改善装饰的渲染，因为输入段的连接处会比此键
+    为 false 时“更谨慎”地处理。但是，如果路径是一个光滑的圆，把此键
+    设为 |true| 通常反而更差。多数装饰本来也会忽略此键。在内部，它设置
+    \TeX 条件 |\ifpgfdecoratepathhascorners|。
+\end{key}
+
+
+\subsection{处理“Dimension too large”错误}
+
+如果使用 |decorations| 库时遇到“Dimension too large error”（维度过大
+错误），很有可能可以通过使用 |fpu| 库并配合
+|/pgf/fpu/install only={reciprocal}| 来解决。请注意，此键只应局部应用，
+以避免其他错误（另见第~\pageref{fpu-install-only}页对该键的定义）。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings,fpu}}]
+\begin{tikzpicture}
+  \begin{scope}[/pgf/fpu/install only={reciprocal}]
+    \draw[postaction=decorate,decoration={
+        markings,mark=at position 0.52 with {
+            \draw circle[radius=2pt];
+        }},
+    ] plot[smooth,variable=\x,domain=-1:1] (\x*\x*\x,\x*\x);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{路径变形装饰}
+
+\begin{pgflibrary}{decorations.pathmorphing}
+    \emph{路径变形装饰}“变形”或“扭曲”待装饰的路径。这意味着原本的直线
+    之后可能变成一条蜿蜒起伏、带有隆起的曲线。不过，线仍然是线，路径
+    变形装饰不会改变子路径的数量。例如，如果路径原本由两个圆和一段
+    开口圆弧构成，经过装饰处理后，它仍由两条闭合子路径和一条开口子路径
+    构成。
+\end{pgflibrary}
+
+
+\subsubsection{产生直线路径的装饰}
+
+以下变形只使用直线来变形路径。
+
+\begin{decoration}{lineto}
+    此装饰用直线替换路径。对每条曲线，路径直接从起点走到终点。在下面
+    的例子中，圆弧实际由两条子曲线构成。
+
+    实际上，加载装饰模块时此装饰始终已定义，这里记录它只是为了
+    完整。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations}}]
+\begin{tikzpicture}[decoration=lineto]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{straight zigzag}
+    这种（元）装饰在 |curveto| 和 |zigzag| 装饰之间交替来装饰路径。它总是
+    以 |curveto| 装饰收尾。以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |amplitude| 决定锯齿线在通往目标点的直线上方抬升、在下方
+            下沉多少。
+        \item |segment length| 决定一个完整“上下”循环的长度。
+    \item |meta-segment length| 决定 |curveto| 和 |zigzag| 装饰的长度。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration={straight zigzag,meta-segment length=1.1cm}]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{random steps}
+    此装饰由直线段构成。这些线段朝目标前进，但每一步都会随机偏移一点。
+    以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |segment length| 决定每一步的基本长度。
+        \item |amplitude| 每一步的端点在 $x$ 方向和 $y$ 方向上各被两个
+            值扰动，这两个值均匀取自区间 $[-d,d]$，其中 $d$ 是
+            |amplitude| 的值。
+    \end{itemize}
+    %
+\begin{codeexample}[pre={\pgfmathsetseed{1}},preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+    [decoration={random steps,segment length=2mm}]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{saw}
+    此装饰看起来像锯条。以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |amplitude| 决定每个尖刺在直线上方抬升多少。
+        \item |segment length| 决定每个尖刺的长度。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration=saw]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{zigzag}
+    此装饰看起来像一条锯齿线。以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |amplitude| 决定锯齿线在通往目标点的直线上方抬升、在下方
+            下沉多少。
+        \item |segment length| 决定一个完整“上下”循环的长度。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration=zigzag]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+
+\subsubsection{Decorations Producing Curved Line Paths}
+
+\begin{decoration}{bent}
+    此装饰从起点到目标添加一条略微弯曲的线。弯曲的幅度由 |amplitude|
+    给出（幅度为零给出直线）。
+    %
+    \begin{itemize}
+        \item |amplitude| 决定弯曲的幅度。
+        \item |aspect| 决定弯曲有多紧。较好的值在 |0.3| 附近。
+    \end{itemize}
+    %
+    请注意，此装饰对曲线意义不大，只应应用于直线。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration=bent]
+  \draw [help lines] grid (3,2);
+  \draw [decorate] (0,0) -- (3,1) -- (1.5,2) -- (0,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration={bent,aspect=.3}]
+  \draw [decorate,fill=yellow!80!black] (0,0) rectangle (3.5,2);
+  \node[circle,draw] (A) at (.5,.5) {A};
+  \node[circle,draw] (B) at (3,1.5) {B};
+  \draw[->,decorate] (A) -- (B);
+  \draw[->,decorate] (B) -- (A);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{bumps}
+    此装饰用小半椭圆替换路径。以下参数影响它。
+    %
+    \begin{itemize}
+        \item |amplitude| 决定半椭圆的高度。
+        \item |segment length| 决定半椭圆的宽度。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration=bumps]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{coil}
+    此装饰用一条盘绕的线替换路径。要理解其原理，想象一个三维弹簧。弹簧
+    的轴线沿路径指向目标。然后我们从某个角度“观看”弹簧。如果“从侧面
+    直视”，会看到一条完美的正弦曲线；如果“更从正面看”，会看到盘绕。
+    以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |amplitude| 决定盘绕在线路径上方抬升、下方下沉多少，也就是
+            盘绕的半径。
+        \item |segment length| 决定相邻两个“圈”之间的距离。因此，当弹簧
+            “从侧面”看时，这就是正弦曲线的波长。
+        \item |aspect| 决定“观看方向”。值 |0| 表示“从侧面看”，默认值
+            |0.5| 表示“更从正面看”。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration=coil]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+    [decoration={coil,aspect=0.3,segment length=3mm,amplitude=3mm}]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{curveto}
+    此装饰只是产生一条沿原路径的线。这意味着（理想情况下）它不改变路径，
+    并跟随路径中的任何曲线（故名）。实际上，由于装饰实现的内部机制，此
+    装饰其实是用无数小直线替换路径。
+
+    此装饰主要与元装饰配合使用。它实际也定义在装饰模块中，始终可用。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration=curveto]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{snake}
+    此装饰用一条像俯视所见蛇的线替换路径。更准确地说，这条蛇是一条
+    起点和终点被“柔化”的正弦波。以下参数影响这条蛇：
+    %
+    \begin{itemize}
+        \item |amplitude| 决定正弦波的幅度。
+        \item |segment length| 决定正弦波的波长。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}[decoration=snake]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black]
+    (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+
+\subsection{Path Replacing Decorations}
+
+\begin{pgflibrary}{decorations.pathreplacing}
+    本库定义用另一条路径替换待装饰路径的装饰。与变形装饰不同，替换后的
+    路径可能大不相同，例如一条直线可能被替换为一组圆。请注意，用本库
+    中某个装饰替换路径后再填充，通常填充的不是原区域，而是新创建路径
+    段围成的较小区域。
+\end{pgflibrary}
+
+\begin{decoration}{border}
+    此装饰向路径添加一些直线，这些直线与通往目标的线成特定角度。其思路是
+    添加这些小短线来标示一个区域的“边界”。以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |segment length| 决定相邻短划线之间的距离。
+        \item |amplitude| 决定短划线的长度。
+        \item |angle| 决定短划线与路径线之间的夹角。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathreplacing}}]
+\begin{tikzpicture}[decoration=border]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate,draw,red}]
+        (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{brace}
+    此装饰用一个长括号替换直线路径。括号的左端和右端恰好位于装饰的起点
+    和终点。此装饰只对直线路径有意义。
+    %
+    \begin{itemize}
+        \item |amplitude| 决定括号在路径上方抬升多少。
+        \item |aspect| 决定括号“中部”位于总长度的哪个比例处。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathreplacing}}]
+\begin{tikzpicture}[decoration=brace]
+  \draw [help lines] grid (3,2);
+  \draw [decorate] (0,0) -- (3,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{expanding waves}
+    此装饰向路径添加圆弧，这些圆弧沿通往目标的线逐渐变大。以下参数影响
+    此装饰：
+    %
+    \begin{itemize}
+        \item |segment length| 决定相邻圆弧之间的距离。
+        \item |angle| 决定路径上方和下方圆弧的张开角。因此总张开角是
+            此角度的两倍。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathreplacing}}]
+\begin{tikzpicture}[decoration={expanding waves,angle=5}]
+  \draw [help lines] grid (3,2);
+  \draw [decorate] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{moveto}
+    此装饰只是用 move-to 路径操作跳到路径终点。它主要用作 |pre=moveto|
+    或 |post=moveto| 装饰。
+
+    实际上，加载装饰模块时此装饰始终已定义，这里记录它只是为了完整。
+\end{decoration}
+
+\begin{decoration}{ticks}
+    此装饰用与路径正交的直线替换路径。以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |segment length| 决定相邻刻度之间的距离。
+        \item |amplitude| 决定刻度长度的一半。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathreplacing}}]
+\begin{tikzpicture}[decoration=ticks]
+  \draw [help lines] grid (3,2);
+  \draw [decorate] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{waves}
+    此装饰用大小恒定的圆弧替换路径。以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |segment length| 决定相邻圆弧之间的距离。
+        \item |angle| 决定路径上方和下方圆弧的张开角。因此总张开角是
+            此角度的两倍。
+        \item |radius| 决定每个圆弧的半径。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathreplacing}}]
+\begin{tikzpicture}[decoration={waves,radius=4mm}]
+  \draw [help lines] grid (3,2);
+  \draw [decorate] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{show path construction}
+    此装饰允许对每种 \emph{类型} 的输入段（即 moveto、lineto、curveto 或
+    closepath）做“一些不同的处理”。通常每段会被替换为另一条路径，但
+    并非必须如此。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathreplacing}}]
+\begin{tikzpicture}[>=stealth, every node/.style={midway, sloped, font=\tiny},
+  decoration={show path construction,
+    moveto code={
+      \fill [red] (\tikzinputsegmentfirst) circle [radius=2pt]
+        node [fill=none, below] {moveto};},
+    lineto code={
+      \draw [blue,->] (\tikzinputsegmentfirst) -- (\tikzinputsegmentlast)
+        node [above] {lineto};
+    },
+    curveto code={
+      \draw [green!75!black,->] (\tikzinputsegmentfirst) .. controls
+        (\tikzinputsegmentsupporta) and (\tikzinputsegmentsupportb)
+        ..(\tikzinputsegmentlast) node [above] {curveto};
+    },
+    closepath code={
+      \draw [orange,->] (\tikzinputsegmentfirst) -- (\tikzinputsegmentlast)
+        node [above] {closepath};}
+  }]
+  \draw [help lines] grid (3,2);
+  \path [decorate] (0,0) -- (3,1) arc (0:180:1.5 and 1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+    以下键可用于指定为每种输入段类型执行的代码。
+
+    \begin{key}{/pgf/decoration/moveto code=\meta{code} (initially \char`\{\char`\})}
+        设置为每个 moveto 输入段执行的代码。务必记住，执行 \meta{code} 时，
+        装饰自动机施加的变换处于 \emph{关闭}状态。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/lineto code=\meta{code} (initially \char`\{\char`\})}
+        设置为每个 lineto 输入段执行的代码。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/curveto code=\meta{code} (initially \char`\{\char`\})}
+        设置为每个 curveto 输入段执行的代码。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/closepath code=\meta{code} (initially \char`\{\char`\})}
+        设置为每个 closepath 输入段执行的代码。
+    \end{key}
+
+    在 \meta{code} 内，可使用 |\pgfpointdecoratedinputsegmentfirst| 和
+    |\pgfpointdecoratedinputsegmentlast| 访问当前输入段的首点和末点。
+    对于曲线，可使用 |\pgfpointdecoratedinputsegmentsupporta| 和
+    |\pgfpointdecoratedinputsegmentsupportb| 访问控制（支撑）点。
+
+    在 \tikzname 中，你可以在 \tikzname{} 坐标内使用以下宏。
+
+    \begin{command}{\tikzinputsegmentfirst}
+        当前输入段路径上的第一个点。
+    \end{command}
+
+    \begin{command}{\tikzinputsegmentlast}
+        当前输入段路径上的最后一个点。
+    \end{command}
+
+    \begin{command}{\tikzinputsegmentsupporta}
+        curveto 输入段路径上的第一个支撑点。
+    \end{command}
+
+    \begin{command}{\tikzinputsegmentsupportb}
+        curveto 输入段路径上的第二个支撑点。
+    \end{command}
+    %
+{\ifpgfmanualexternalize\tikzexternaldisable\fi
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathreplacing,shapes.misc}}]
+\tikzset{
+  show curve controls/.style={
+    decoration={
+      show path construction,
+      curveto code={
+        \draw [blue, dashed]
+          (\tikzinputsegmentfirst)    -- (\tikzinputsegmentsupporta)
+          node [at end, cross out, draw, solid, red, inner sep=2pt]{};
+        \draw [blue, dashed]
+          (\tikzinputsegmentsupportb) -- (\tikzinputsegmentlast)
+          node [at start, cross out, draw, solid, red, inner sep=2pt]{};
+      }
+    },decorate
+  }
+}
+
+\begin{tikzpicture}
+  \draw [postaction=show curve controls, thick]
+    (0,2) .. controls (2.5,1.5) and (0.5,0.5) .. (3,0);
+\end{tikzpicture}
+\end{codeexample}
+}%
+    %
+\end{decoration}
+
+
+\subsection{标记装饰}
+
+\subsubsection{概述}
+
+\emph{路径上的标记}是放置在路径特定位置上的任意图形。标记适用于相当
+多样的情形：例如，可以沿路径放置小小的“脚印”，仿佛有人正沿路径行走；
+在路径中段放置箭头尖端以指示某物流动的“方向”；或者在路径的某些位置
+放置信息性内容。
+
+由于历史原因，存在三个不同的库用于在路径上放置标记，它们在可添加的
+标记类型上有所不同。我们从其中最通用、最实用的库开始。
+
+
+\subsection{任意标记}
+
+\begin{pgflibrary}{decorations.markings}
+    标记是可放置在路径上的任意“记号”。记号可以是箭头尖端、节点，甚至
+    整幅图片。
+\end{pgflibrary}
+
+\begin{decoration}{markings}
+    \emph{标记}可以理解为一幅“小图片”，更准确地说是放置在路径上某个位置的
+    “某个作用域内容”。假设标记是一个简单的叉号。我们可以用以下代码
+    得到它：
+    %
+\begin{codeexample}[code only]
+\draw (-2pt,-2pt) -- (2pt,2pt);
+\draw (2pt,-2pt) -- (-2pt,2pt);
+\end{codeexample}
+    %
+    如果把这段代码用作路径上 |2cm| 位置的标记，会发生如下过程：\pgfname
+    沿路径确定距起点 2cm 的位置。然后把坐标系平移到该位置并旋转，使正
+    $x$ 轴与路径相切。接着创建一个保护性作用域，在其中执行上述代码——
+    结果是路径上出现一个小叉号。
+
+    |markings| 装饰允许你在路径上放置一个或多个这样的标记。此装饰会销毁
+    输入路径（除后文详述的某些情形外），这意味着它用路径来确定路径上的
+    位置，但装饰完成后该路径就不复存在。通常需要使用 |postaction| 来
+    添加标记。
+
+    下面用真实代码先实现上面的例子：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={
+    markings,% switch on markings
+    mark=% actually add a mark
+      at position 2cm
+      with
+      {
+        \draw (-2pt,-2pt) -- (2pt,2pt);
+        \draw (2pt,-2pt) -- (-2pt,2pt);
+      }
+    }
+    ]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate}] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+
+    我们也可以重复添加叉号：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={
+    markings,% switch on markings
+    mark=% actually add a mark
+      between positions 0 and 1 step 5mm
+      with
+      {
+        \draw (-2pt,-2pt) -- (2pt,2pt);
+        \draw (2pt,-2pt) -- (-2pt,2pt);
+      }
+    }
+    ]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate}] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+
+    |mark| 装饰选项用于指定一个标记。它有两种形式：
+    %
+    \begin{key}{/pgf/decoration/mark=\texttt{at position }\meta{pos}\texttt{ with }\meta{code}}
+        此选项指定：应用 |marking| 装饰时，应在路径的 \meta{pos} 位置放置
+        一个标记，其代码由 \meta{code} 给出。
+
+        \meta{pos} 可以有四种不同形式：
+        %
+        \begin{enumerate}
+            \item 它可以是一个非负长度，如 |0pt|、|2cm| 或 |5cm/2|。此时
+                它指沿路径距起点这么远的位置。
+            \item 它可以是一个负长度，如 |-1cm-2pt| 或 |-1sp|。此时位置
+                从路径末端算起。因此 |-1cm| 是距路径末端偏移 $-1$cm 的
+                位置。
+            \item 它可以是一个无量纲的非负数，如 |1/2| 或
+                |0.333+2*0.1|。此时 \meta{pos} 被解释为总路径长度的
+                比例因子。因此 \meta{pos} 为 |0.5| 指路径中点，|0.1|
+                靠近起点，依此类推。
+            \item 它可以是一个无量纲负数，如 |-0.1|。此时同样按路径长度
+                的比例“从末端”算起。
+        \end{enumerate}
+
+        \meta{pos} 确定路径上的一个位置。应用标记时，（高层）坐标系已经
+        过变换，使原点位于该位置、正 $x$ 轴沿路径指向。在此坐标系下
+        执行 \meta{code}。它可以包含各种图形绘制命令，包括（甚至命名的）
+        节点。
+
+        如果位置超出路径末端（例如 \meta{pos} 设为 |1.2|），则不绘制
+        该标记。
+
+        可以多次给出 |mark| 选项，从而应用多个标记。但在此情形下，路径上
+        的位置必须按递增顺序排列。也就是说，不允许（否则会造成混乱）让
+        路径上靠前的标记跟在靠后的标记之后。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={
+    markings,% switch on markings
+    mark=at position 1cm  with \node[red]{1cm};,
+    mark=at position .5   with \node[green]{mid};,
+    mark=at position -1cm with {\node[blue,transform shape]{1cm from end};}}
+    ]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate}] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+
+        下面的例子展示如何用标记在绘图上放置文字：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[domain=0:4,label/.style={postaction={
+      decorate,
+      decoration={
+        markings,
+        mark=at position .75 with \node #1;}}}]
+  \draw[very thin,color=gray] (-0.1,-1.1) grid (3.9,3.9);
+
+  \draw[->] (-0.2,0) -- (4.2,0) node[right] {$x$};
+  \draw[->] (0,-1.2) -- (0,4.2) node[above] {$f(x)$};
+
+  \draw[red,label={[above left]{$f(x)=x$}}]                       plot (\x,\x);
+  \draw[blue,label={[below left]{$f(x)=\sin x$}}]                 plot (\x,{sin(\x r)});
+  \draw[orange,label={[right]{$f(x)= \frac{1}{20} \mathrm e^x$}}] plot (\x,{0.05*exp(\x)});
+\end{tikzpicture}
+\end{codeexample}
+
+        执行 \meta{code} 时，已设置好两个特殊键，它们的值可能有用：
+        %
+        \begin{key}{/pgf/decoration/mark info/sequence number}
+            此键只读。其值（可用 |\pgfkeysvalueof| 命令取得）是该标记的
+            “序列号”。添加到路径的第一个标记编号为 |1|，第二个为 |2|，
+            依此类推。此键主要与重复标记配合使用（见下文）。
+        \end{key}
+        %
+        \begin{key}{/pgf/decoration/mark info/distance from start}
+            此键只读。其值是标记距路径起点的距离（单位为 pt）。例如，若
+            路径长度为 100pt 且标记在路径中点，则此键的值为 |50.0pt|。
+        \end{key}
+    \end{key}
+
+    使用 |mark| 键的第二种方式如下：
+    %
+    \begin{key}{/pgf/decoration/mark=\texttt{between positions }\meta{start pos}\texttt{ and }\meta{end pos}\texttt{ step }\meta{stepping}\texttt{ with }\meta{code}}
+        它与此选项的 |at position| 形式类似，只是放置多个标记：从
+        \meta{start pos} 开始，按 \meta{stepping} 间隔排列。
+        \meta{start pos}、\meta{end pos} 以及 \meta{stepping} 都可用与
+        |at position| 形式相同的方式指定，即可以带单位或不带单位，也
+        可以取正值或负值。
+
+        先看一个简单例子：沿路径放置十个叉号，从路径起点
+        （$\meta{start pos}=0$）开始，到末端（$\meta{end pos}=1$）结束。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={markings,
+    mark=between positions 0 and 1 step 0.1
+         with { \draw (-2pt,-2pt) -- (2pt,2pt);
+                \draw (2pt,-2pt) -- (-2pt,2pt); }} ]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate}] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+
+        下一个例子中，我们在路径上放置箭头形状而不是叉号。注意这里使用
+        |transform shape| 选项来确保节点真正被旋转。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings,shapes.arrows}}]
+\begin{tikzpicture}[decoration={markings,
+    mark=between positions 0 and 1 step 1cm
+      with { \node [single arrow,fill=red,
+                    single arrow head extend=3pt,transform shape] {};}}]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate}] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+
+        使用 |sequence number| 键，我们还可以给节点“编号”，甚至之后
+        引用它们。
+        %
+% FIXME: the automatic key highlighting fails here!
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={markings,
+    mark=between positions 0 and 1 step 1cm with {
+      \node [draw,
+        name=mark-\pgfkeysvalueof{/pgf/decoration/mark info/sequence number},
+        transform shape]
+      {\pgfkeysvalueof{/pgf/decoration/mark info/sequence number}};}}]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate}] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+  \draw [red,->] (mark-3) -- (mark-7);
+\end{tikzpicture}
+\end{codeexample}
+
+        下面的例子使用距离信息在路径上放置“长度信息”：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={markings,
+    % Main marks
+    mark=between positions 0 and 1 step 40pt with
+      { \draw [help lines] (0,0) -- (0,0.5)
+        node[above,font=\tiny]{
+          \pgfkeysvalueof{/pgf/decoration/mark info/distance from start}}; },
+    mark=at position -0.1pt with
+      { \draw [help lines] (0,0) -- (0,0.5)
+        node[above,font=\tiny]{
+          \pgfkeysvalueof{/pgf/decoration/mark info/distance from start}}; }}]
+  \draw [help lines] grid (5,3);
+  \draw [postaction={decorate}]  (0,0) .. controls (8,3) and (0,3) .. (5,0) ;
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/reset marks}
+        由于 |mark| 选项会累积，需要一种“重置”的方式，使外层作用域中设置的
+        任何 |mark| 选项不会相互干扰。此选项正是做这件事的。请注意，执行
+        标记的 \meta{code} 时，标记会被自动重置。
+    \end{key}
+
+    如前所述，装饰通常会销毁路径。但是，设置以下键后就不再如此：
+    %
+    \begin{key}{/pgf/decoration/mark connection node=\meta{node name} (initially empty)}
+        在处理装饰期间把此键设为非空的 \meta{node name} 时，会发生如下
+        情况：标记代码应（除其他可能内容外）定义一个名为 \meta{node name}
+        的节点。随后，此装饰的输出路径会包含一条到该节点“一端”的
+        line-to，接着 moveto 到节点的“另一端”。更准确地说，第一端是
+        \meta{node name} 边界上沿“路径朝节点而来的方向”所在的位置，
+        另一端位于边界上“路径离开节点的方向”处。此外，此选项使装饰以
+        到末端的 line-to 收尾，而不是 move-to。
+
+        这一切的最终效果是：当你用一个或多个只含节点的标记装饰一条直线时，
+        这条线实际上会连接这些节点。
+
+        下面两个例子展示其工作方式：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={markings,
+    mark connection node=my node,
+    mark=at position .5 with
+      {\node [draw,blue,transform shape] (my node) {my node};}}]
+  \draw [help lines] grid (3,2);
+  \draw decorate { (0,0) -- (3,2) };
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={markings,
+    mark connection node=my node,
+    mark=at position .25 with
+      {\node [draw,red] (my node) {my node};}}]
+  \draw [help lines] grid (3,2);
+  \draw decorate { (0,0) -- (3,2) };
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{decoration}
+
+
+\subsubsection{箭头尖端标记}
+
+一类常见却难以正确创建的标记是箭头尖端。为此，在执行 |mark| 选项的
+\meta{code} 时提供了两条专用命令（它们只在此代码内定义）：
+
+\begin{command}{\arrow\opt{\oarg{options}}\marg{arrow end tip}}
+    此命令只是在原点绘制指向右方的 \meta{arrow end tip}。当你想把箭头
+    尖端作为标记绘制时，这正是你需要的。
+
+    只有使用 \tikzname\ 时才能给出 \meta{options}。此时它们在一个包含
+    箭头尖端的作用域内执行。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={
+    markings,% switch on markings
+    mark=at position 1cm  with {\node[red]{1cm};},
+    mark=at position .75  with {\arrow[blue,line width=2mm]{>}},
+    mark=at position -1cm with {\arrowreversed[black]{stealth}}}
+    ]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate}] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+
+    下面是一个更实用的例子：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.markings}}]
+\begin{tikzpicture}[decoration={
+    markings,% switch on markings
+    mark=between positions 0 and .75 step 4mm with {\arrow{stealth}},
+    mark=between positions .75 and 1 step 4mm with {\arrowreversed{stealth}}}
+    ]
+  \draw [help lines] grid (3,2);
+  \draw [postaction={decorate}] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\arrowreversed\opt{\oarg{options}}\marg{arrow end tip}}
+    与上条相同，只是箭头尖端被翻转并指向相反方向。
+\end{command}
+
+
+\subsubsection{脚印标记}
+
+\begin{pgflibrary}{decorations.footprints}
+    本库的装饰可用小脚印装饰路径，仿佛有人沿路径“走过”。
+\end{pgflibrary}
+
+\begin{decoration}{footprints}
+    脚印装饰在路径周围添加小脚印，从左脚开始。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.footprints}}]
+\begin{tikzpicture}[decoration={footprints,foot length=5pt,stride length=10pt}]
+  \draw [help lines] grid (3,3);
+  \fill [decorate] (0,0) -- (3,2) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    你可以使用以下选项影响此装饰的外观：
+    %
+    \begin{key}{/pgf/decoration/foot length (initially 10pt)}
+        脚印本身的长度或尺寸。更大的值让脚印更大，但不改变步幅长度。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.footprints}}]
+\begin{tikzpicture}[decoration={footprints,foot length=20pt}]
+  \fill [decorate] (0,0) -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/decoration/stride length (initially 30pt)}
+        步幅长度，即沿路径上相邻左脚印起点之间的距离。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.footprints}}]
+\begin{tikzpicture}[decoration={footprints,stride length=50pt}]
+  \fill [decorate] (0,0) -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/decoration/foot sep (initially 4pt)}
+        脚印之间中部的间距。脚印会朝远离路径方向移动此值的一半。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.footprints}}]
+\begin{tikzpicture}[decoration={footprints,foot sep=10pt}]
+  \fill [decorate] (0,0) -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/decoration/foot angle (initially 10)}
+        脚印旋转的角度。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.footprints}}]
+\begin{tikzpicture}[decoration={footprints,foot angle=60}]
+  \fill [decorate] (0,0) -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/decoration/foot of (initially human)}
+        所显示脚印所属的物种。可能取值如下：
+
+        \def\render#1{
+          \texttt{#1} &
+          \tikz [baseline,decoration={footprints,foot of=#1}]
+            \fill [decorate] (0,0) -- (6,0); \\[3em]
+        }
+        \begin{tabular}{ll}
+            \emph{Species} & \emph{Result} \\[1em]
+            \render{gnome}
+            \render{human}
+            \render{bird}
+            \render{felis silvestris}
+        \end{tabular}
+    \end{key}
+\end{decoration}
+
+
+\subsubsection{形状背景标记}
+
+第三个用于添加标记的库使用某些形状的背景路径。本库主要出于历史原因
+收录，通常更推荐使用 |markings| 库。
+
+\begin{pgflibrary}{decorations.shapes}
+    本库定义使用形状或类形状图形来装饰路径的装饰。以下选项是本库各
+    装饰使用的通用选项：
+
+    \begin{key}{/pgf/decoration/shape width=\meta{dimension}  (initially 2.5pt)}
+        形状的期望宽度。对于支持变化形状尺寸的装饰，此键同时设置起始
+        宽度和终止宽度（可用 |shape start width| 等选项覆盖）。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/shape height=\meta{dimension} (initially 2.5pt)}
+        与上一个键类似，只是针对高度。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/shape size=\meta{dimension}}
+        同时设置期望宽度和高度。
+    \end{key}
+
+    关于这些键存储值的确切位置和宏，请查阅本库代码开头。
+\end{pgflibrary}
+
+\begin{decoration}{crosses}
+    此装饰用（斜）叉号替换路径。以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |segment length| 决定相邻叉号（中心）之间的距离。
+        \item |shape height| 决定每个叉号的高度。
+        \item |shape width| 决定每个叉号的宽度。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes}}]
+\begin{tikzpicture}[decoration=crosses]
+  \draw [help lines] grid (3,2);
+  \draw [decorate] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{triangles}
+    此装饰用沿路径指向的三角形替换路径。以下参数影响此装饰：
+    %
+    \begin{itemize}
+        \item |segment length| 决定相邻三角形之间的距离。
+        \item |shape height| 决定三角形中与路径正交那条边的高度。
+        \item |shape width| 决定三角形的宽度。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes}}]
+\begin{tikzpicture}[decoration=triangles]
+  \draw [help lines] grid (3,2);
+  \draw [decorate,fill=yellow!80!black] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{shape backgrounds}
+    这是一个通用装饰，它用某个任意形状（此前已用 |\pgfdeclareshape|
+    命令定义，也就是说可以使用形状库中的任何形状）背景路径的重复副本
+    替换待装饰路径。
+
+    请注意，这里使用的是形状的背景路径，但 \emph{不创建节点}。这意味着
+    \emph{你不能在该路径的形状内放置文字，不能给它们命名，也不能引用
+    它们。}最后，此装饰 \emph{不能用于强烈依赖文本框尺寸的形状（如箭头
+    形状）。}如果这些限制造成问题，请改用 |markings| 库。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes,shapes.geometric}}]
+\begin{tikzpicture}[decoration={shape backgrounds,shape=star,shape size=5pt}]
+  \draw [help lines] grid (3,2);
+  \draw [decorate] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes,shapes.geometric}}]
+\tikzset{paint/.style={ draw=#1!50!black, fill=#1!50 },
+         decorate with/.style=
+           {decorate,decoration={shape backgrounds,shape=#1,shape size=2mm}}}
+\begin{tikzpicture}
+  \draw [decorate with=dart,      paint=red]    (0,1.5) -- (3,1.5);
+  \draw [decorate with=diamond,   paint=green]  (0,1)   -- (3,1);
+  \draw [decorate with=rectangle, paint=blue]   (0,0.5) -- (3,0.5);
+  \draw [decorate with=circle,    paint=yellow] (0,0)   -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    所有形状都通过 |anchor| 装饰选项指定的锚点定位：
+
+    \begin{key}{/pgf/decoration/anchor=\meta{anchor} (initially center)}
+        用于定位形状背景的锚点。
+    \end{key}
+
+    形状背景路径会添加在路径起点；若形状间距合适，也会添加在路径
+    终点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes,shapes.geometric}}]
+\begin{tikzpicture}[decoration={
+      shape backgrounds,shape=regular polygon,shape size=4mm}]
+  \draw [help lines] grid (3,2);
+  \draw [thick] (0,0) -- (2,2) (1,0) -- (3,0);
+  \draw [red, decorate, decoration={shape sep=.5cm}]  (1,0) -- (3,0);
+  \draw [blue, decorate, decoration={shape sep=.5cm}] (0,0) -- (2,2);
+\end{tikzpicture}
+\end{codeexample}
+
+    可以指定用于自定义特定形状的键（例如 |star points|、|cloud puffs|、
+    |kite angles| 等）。形状的尺寸通过变换“强制”实现。这意味着形状在一个
+    空文本框和某些默认尺寸值下排版，得到一个初始形状。然后用坐标变换把
+    该形状重新缩放，使其达到期望尺寸（沿待装饰路径前进时该尺寸可能
+    变化）。这意味着涉及角度和距离的设置可能看起来并不完全准确。
+    |inner sep|、|minimum size| 等更一般的选项会被忽略，但可以如下文所述
+    对每段应用变换。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes,shapes.geometric}}]
+\tikzset{
+  paint/.style={draw=#1!50!black, fill=#1!50},
+  my star/.style={decorate,decoration={shape backgrounds,shape=star},
+                  star points=#1}
+}
+\begin{tikzpicture}[decoration={shape sep=.5cm, shape size=.5cm}]
+  \draw [my star=9, paint=red]                            (0,1.5) -- (3,1.5);
+  \draw [my star=5, paint=blue]                           (0,.75) -- (3,.75);
+  \draw [my star=5, paint=yellow, shape border rotate=30] (0,0) -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    有多个键用于控制形状装饰的绘制。
+
+    \begin{key}{/pgf/decoration/shape=\meta{shape name} (initially circle)}
+        使用其背景路径的形状。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/shape sep=\meta{spacing} (initially {.25cm, between centers})}
+        设置装饰路径上各形状之间的间距。它可以只是一个距离，但附加关键词
+        |between centers| 和 |between borders|（前面必须带逗号）可指定
+        距离是形状中心锚点之间的距离，还是形状边框 \emph{边界} 边缘之间的
+        距离。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes,shapes.symbols}}]
+\begin{tikzpicture}[
+    decoration={shape backgrounds,shape size=.5cm,shape=signal},
+    signal from=west, signal to=east,
+    paint/.style={decorate, draw=#1!50!black, fill=#1!50}]
+  \draw [help lines] grid (3,2);
+  \draw [paint=red, decoration={shape sep=.5cm}]
+    (0,2) -- (3,2);
+  \draw [paint=green, decoration={shape sep={1cm, between centers}}]
+    (0,1) -- (3,1);
+  \draw [paint=blue, decoration={shape sep={1cm, between borders}}]
+    (0,0) -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/shape evenly spread=\meta{number}}
+        此键覆盖 |shape sep| 键，强制装饰沿路径均匀排布 \meta{number} 个
+        形状。若 \meta{number} 小于 |1|，则不使用形状；若等于 |1|，则在
+        路径中点放一个形状。附加关键词 |by centers|（未指定关键词时的
+        默认）和 |by borders|（二者前都带逗号）可用于指定形状间距如何
+        确定。只有当形状尺寸沿途发生变化时，这些关键词才有明显效果。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes}}]
+\tikzset{
+  paint/.style={draw=#1!50!black, fill=#1!50},
+  spreading/.style={
+    decorate,decoration={shape backgrounds, shape=rectangle,
+    shape start size=4mm,shape end size=1mm,shape evenly spread={#1}}}
+}
+\begin{tikzpicture}
+  \fill [paint=green,spreading={5, by borders},
+         decoration={shape scaled}]            (0,2)   -- (3,2);
+  \fill [paint=blue,spreading={5, by centers},
+         decoration={shape scaled}]            (0,1.5) -- (3,1.5);
+  \fill [paint=red,    spreading=5]            (0,1)   -- (3,1);
+  \fill [paint=orange, spreading=4]            (0,.5)  -- (3,.5);
+  \fill [paint=gray,    spreading=1]            (0,0)   -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/shape sloped=\opt{\meta{boolean}} (initially true)}
+        默认情况下，形状会旋转到与装饰路径的斜率一致。若 \meta{boolean}
+        为 |false|，则关闭此旋转。在内部据此设置 \TeX 条件
+        |\ifpgfshapedecorationsloped|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes,shapes.geometric}}]
+\tikzset{
+  paint/.style={draw=#1!50!black, fill=#1!50}
+}
+\begin{tikzpicture}[decoration={
+    shape width=.65cm, shape height=.45cm,
+    shape=isosceles triangle, shape sep=.75cm,
+    shape backgrounds}]
+  \draw [help lines] grid (3,2);
+  \draw [paint=red,decorate] (0,0) -- (2,2);
+  \draw [paint=blue,decorate,decoration={shape sloped=false}]
+                             (1,0) -- (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    可以沿装饰路径长度缩放形状的宽度和高度。形状在起始尺寸与终止尺寸
+    之间缩放。以下键用于定制装饰形状的缩放方式：
+
+    \begin{key}{/pgf/decoration/shape scaled=\meta{boolean} (initially false)}
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes}}]
+\tikzset{
+  bigger/.style={decoration={shape start size=.125cm, shape end size=.5cm}},
+  smaller/.style={decoration={shape start size=.5cm, shape end size=.125cm}},
+  decoration={shape backgrounds,
+              shape sep={.25cm, between borders},shape scaled}
+}
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \fill [decorate, bigger, red!50]   (0,1) -- (3,2);
+  \fill [decorate, smaller, blue!50] (0,0) -- (3,1);
+\end{tikzpicture}
+\end{codeexample}
+
+        若此键设为 false（默认），则只使用起始宽度和高度。请注意，
+        |shape width| 和 |shape height| 键同时设置起始和终止高度。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/shape start width=\meta{length} (initially 2.5pt)}
+        形状的起始宽度。
+    \end{key}%
+
+    \begin{key}{/pgf/decoration/shape start height=\meta{length} (initially 2.5pt)}
+        形状的起始高度。
+    \end{key}%
+
+    \begin{stylekey}{/pgf/decoration/shape start size=\meta{length}}
+        同时设置起始高度和起始宽度。
+    \end{stylekey}%
+
+    \begin{key}{/pgf/decoration/shape end width=\meta{length} (initially 2.5pt)}
+        形状推荐的终止宽度。请注意，只有当形状恰好绘制在路径末端时，
+        它才取这个宽度。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes}}]
+\tikzset{
+  bigger/.style={decoration={shape start size=.25cm, shape end size=1cm}},
+  smaller/.style={decoration={shape start size=1cm, shape end size=.25cm}},
+  decoration={shape backgrounds,
+              shape sep={.25cm, between borders},shape scaled}
+}
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \fill [decorate,bigger,
+         decoration={shape sep={.25cm, between borders}}, blue!50]
+    (0,1.5) -- (3,1.5);
+  \fill [decorate,smaller,
+         decoration={shape sep={1cm, between centers}},   red!50]
+    (0,.5)  -- (3,.5);
+  \draw [gray, dotted] (0,1.625) -- (3,2)    (0,1.375) -- (3,1)
+                       (0,1)     -- (3,.625) (0,0)     -- (3,.375);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/shape end height=\meta{length}}
+        形状推荐的终止高度。
+    \end{key}
+
+    \begin{stylekey}{/pgf/decoration/shape end size=\meta{length}}
+        同时设置终止高度和终止宽度。
+    \end{stylekey}
+\end{decoration}
+
+
+\subsection{文字装饰}
+
+\begin{pgflibrary}{decorations.text}
+    本库的装饰用一些文字装饰路径，可用于绘制沿曲线排列的文字。
+\end{pgflibrary}
+
+\begin{decoration}{text along path}
+    此装饰用文字装饰路径。绘制文字是装饰的一种“副作用”。待装饰路径只
+    用于确定字符应放置的位置，装饰完成后即被丢弃。这就是下面例子中不
+    显示线条的原因。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\catcode`\|12
+\begin{tikzpicture}[decoration={text along path,
+    text={Some long text along a ridiculously long curve that}}]
+  \draw [help lines] grid (3,2);
+  \draw [decorate] (0,0) -- (3,1) arc (0:180:1.5 and 1);
+\end{tikzpicture}
+\end{codeexample}
+
+    \pgfname{}会“尽力”排版文字，但请注意以下几点：
+    %
+    \begin{itemize}
+        \item 文字中的每个字符都在单独的 |\hbox| 中排版。这意味着，如果
+            你想要字距调整或连字等精细效果，就必须在一个组内手动标注
+            装饰文字中的字符，例如 |W{\kern-1ptA}TER|。
+        \item 每个字符按其基线中心定位。要（相对路径）竖直移动文字，
+            应使用附加装饰键 |raise|（详见第~\ref{section-decorations-adjust}
+            节）。
+        \item 当段间夹角明显小于 180$^\circ$ 时，并不尝试保证字符互不重叠
+            （在 \TeX{} 中不付出巨大处理开销，这很难做到）。一般而言这
+            不应造成太大问题，但同样，多数情况下可用字距调整来克服不理想
+            的效果。
+        \item 只能在相当严格的限制下用数学模式排版文字。使用任何类别码
+            为 3 的字符进入和退出数学模式（例如在 \hologo{plainTeX} 中
+            就是 |$|）。%$
+            数学上下标必须放在花括号内（例如 |{^y_i}|），|\times|、
+            |\cdot| 等命令也是如此。不过，即使是中等复杂程度的数学排版，
+            沿路径也难以成功（甚至未必值得尝试）。
+        \item 在输入段边界处，定位的某些误差可能尤其明显。（遗憾的是）这
+            只能逐情形解决：在一个组内对出问题的字符单独做字距调整。
+    \end{itemize}
+
+    以下键由 |text| 装饰使用：
+    %
+    \begin{key}{/pgf/decoration/text=\meta{text} (initially \normalfont empty)}
+        设置沿曲线排版的文字。连续空格会被忽略，因此插入多个空格应使用
+        |\ |（在 \LaTeX 中即 |\space|）。可以在可自定义的分隔符内使用
+        普通排版命令（如 |\it|、|\bf| 和 |\color|）来格式化文字。初始时
+        两个分隔符都是 {\tt\char`\|}（不过需注意分隔符的类别码——见下文）。
+        %
+{\catcode`\|12
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\catcode`\|12
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \path [decorate,decoration={text along path,
+           text={a big |\color{green}|green|| juicy apple.}}]
+    (0,0) .. controls (0,2) and (3,0) .. (3,2);
+\end{tikzpicture}
+\end{codeexample}
+}
+        %
+        在第一个分隔符后紧跟 |+|，排版命令会被追加到任何已有排版之上。
+        %
+{\catcode`\|12
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \path [decorate,decoration={text along path,
+           text={a |\large|big |+\bf\color{red}|red|| juicy apple.}}]
+    (0,0) .. controls (0,2) and (3,0) .. (3,2);
+\end{tikzpicture}
+\end{codeexample}
+}
+
+        在内部，文字存储在宏 |\pgfdecorationtext| 中。到达路径末端时尚未
+        排版的字符会存入 |\pgfdecorationrestoftext|。
+    \end{key}
+
+{\catcode`\|12
+    \begin{key}{/pgf/decoration/text format delimiters=\marg{before}\marg{after} (initially \char`\{|\char`\}\char`\{\char`\})}
+            \catcode`\|13
+
+        设置文字装饰用于解析排版命令的字符。若 \meta{after} 为空，则
+        \meta{before} 同时用作两个分隔符。一般应选用类别码为 |11| 或
+        |12| 的字符。由于 |+| 用于表示把指定格式命令追加到已有格式之上，
+        应避免把 |+| 用作分隔符。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \path [decorate, decoration={text along path,text format delimiters={[}{]},
+           text={A big [\color{red}]red[] and [\color{green}]green[] apple.}}]
+    (0,0) .. controls (0,2) and (3,0) .. (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+}
+
+    \begin{key}{/pgf/decoration/text color=\meta{color}  (initially black)}
+        文字的颜色。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/reverse path=\meta{boolean} (initially false)}
+        此键反转路径。这对于沿曲线不同一侧排版文字尤其有用。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \draw [gray, ->]
+    [postaction={decoration={text along path,
+      text={a big juicy apple}, text color=red}, decorate}]
+    [postaction={decoration={text along path,
+      text={a big juicy apple}, text color=blue, reverse path}, decorate}]
+    (3,0) .. controls (3,2) and (0,2) .. (0,0);
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text align={\ttfamily\char`\{}\meta{alignment options}{\ttfamily\char`\}}}
+        把键路径切换到 |/pgf/decoration/text align| 并执行
+        \meta{alignment options}。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text align/align=\meta{alignment} (initially left)}
+        按 \meta{alignment} 对齐文字，它应为 |left|、|right| 或 |center|
+        之一。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}
+\draw [help lines] grid (3,2);
+\draw [red, dashed]
+[postaction={decoration={text along path, text={a big juicy apple},
+  text align={align=right}}, decorate}]
+(0,0) .. controls (0,2) and (3,2) .. (3,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{stylekey}{/pgf/decoration/text align/left}
+        把文字对齐到路径左端。
+    \end{stylekey}
+
+    \begin{stylekey}{/pgf/decoration/text align/right}
+        把文字对齐到路径右端。
+    \end{stylekey}
+
+    \begin{stylekey}{/pgf/decoration/text align/center}
+        把文字对齐到路径中点。
+    \end{stylekey}
+
+    \begin{key}{/pgf/decoration/text align/left indent=\meta{length} (initially 0pt)}
+        指定自动机在开始排版文字之前应沿路径移动的距离。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text align/right indent=\meta{length} (initially 0pt)}
+        指定距路径末端的距离，自动机在此处停止排版文字。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text align/fit to path=\meta{boolean} (initially false)}
+        此键让装饰自动机尝试把文字适配到路径长度。自动机在每个字符之间
+        向前移动一小段，以便把文字适配到路径。但如果文字长度大于路径
+        长度（即自动机不得不在字符之间 \emph{向后}移动），此键无效。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \draw [red, dashed]
+    [postaction={decoration={text along path, text={a big juicy apple},
+      text align=fit to path}, decorate}]
+    (0,0) .. controls (0,2) and (3,2) .. (3,0);
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text align/fit to path stretching spaces=\meta{boolean} (initially false)}
+        此键与上一个键类似，只是自动机只对空格字符（包括 |\space|，但
+        \emph{不含} |\ |）向前移动。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \draw [red, dashed]
+    [postaction={decoration={text along path, text={a big juicy apple},
+      text align={fit to path stretching spaces}}, decorate}]
+    (0,0) .. controls (0,2) and (3,2) .. (3,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{decoration}
+
+\begin{decoration}{text effects along path}
+    此装饰与 |text along path| 装饰类似，只是每个字符作为一个
+    \tikzname\ 节点插入图片，并可使用节点选项（如 |text|、|scale| 和
+    |opacity|）来创建“文字效果”。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text,math}}]
+\bfseries\large
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!}, text align=center,
+  text effects/.cd,
+    character count=\i, character total=\n,
+    characters={evaluate={\c=\i/\n*100;}, text along path, text=red!\c!orange},
+    character widths={text along path, xslant=0, yscale=1}}]
+
+\path [postaction={decorate}, preaction={decorate,
+  text effects={characters/.append={yscale=-1.5, opacity=0.5,
+    text=gray, xslant=(\i/\n-0.5)*3}}}]
+   (0,0) .. controls ++(2,1) and ++(-2,-1) .. (3,4);
+\end{tikzpicture}
+\end{codeexample}
+
+    此装饰与 |text along path| 装饰有一些重要区别：
+    %
+    \begin{itemize}
+        \item 不能在装饰文字中指定排版（如字体和颜色），只能使用下文
+            描述的键来指定。
+        \item 由于使用了 \tikzname\ 节点选项，此装饰只在 \tikzname 中
+            可用。
+        \item 由于涉及大量计算，这是一个相当慢的装饰。
+    \end{itemize}
+
+    以下键与 |text along path| 装饰共用：
+
+    \begin{key}{/pgf/decoration/text=\marg{text}}
+        设置此装饰使用的文字。可用花括号把多个字符分在一组，或把应在
+        排版时才展开的命令分组，例如 |gr{\"o}{\ss}eren|。你 \emph{不应}
+        使用 |text along path| 装饰所支持的排版分隔符或数学模式字符。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text align=\meta{align}}
+        设置文字沿路径的对齐方式。\meta{align} 参数应为 |left|、|right|
+        或 |center|。\emph{不}支持把文字摊开或拉伸词间空格。
+    \end{key}
+
+    装饰文字可以理解为由若干 \emph{字符} 组成，这些字符排成 \emph{字母}
+        序列以构成 \emph{词}，词之间由 \emph{词分隔符} 分开。但这并不
+        意味着你只能把自然语言用作装饰文字。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={000-001-010-011-100-101-110-111},
+  text effects/.cd,
+    path from text,
+    word separator=-,
+    every letter/.style={shape=rectangle, fill=blue!20, draw=blue!40}}]
+
+\path [decorate] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    此外，还可以用 \tikzname\ 代码替换字符：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={000-001-010-011-100-101-110-111}, text align=center,
+  text effects/.cd,
+    word separator=-,
+    replace characters=0 with {\fill [purple] circle [radius=2pt]; },
+    replace characters=1 with {\fill [orange] circle [radius=2pt]; },
+    replace characters=- with {\path circle [radius=2pt]; },
+    every letter/.style={shape=rectangle, fill=blue!20, draw=blue!40}}]
+
+\path [decorate] (0,0) .. controls ++(2,0) and ++(-2,0) .. (3,4);
+\end{tikzpicture}
+\end{codeexample}
+
+    有许多键和样式可用于给装饰文字添加效果。这些键大多以
+    |/pgf/decoration/text effects/| 为父路径，但为方便起见，可通过以下
+    键访问这些键：
+
+    \begin{key}{/tikz/text effects=\marg{options}}
+    临时把每个选项的键路径设为 |/pgf/decoration/text effects/|，执行
+    \marg{options} 中的每个选项。
+    \end{key}
+
+    以下键可用于自定义 |text effects along path| 装饰中文字的外观。
+
+    \begin{stylekey}{/pgf/decoration/text effects/every character}
+        设置应用到装饰文字中每个字符的效果。这些效果通常是
+        \tikzname\ 节点选项。初始时此样式为空，于是装饰只是把节点放在
+        沿路径的合适位置。要让文字像 |text along path| 装饰那样“跟随
+        路径”，可把以下键加入 |every character| 样式。
+    \end{stylekey}
+
+    \begin{stylekey}{/pgf/decoration/text effects/text along path}
+        此样式自动设置 \tikzname\ 键 |transform shape|（让字符随路径
+        倾斜）、|anchor=baseline|（让字符基线“坐落”在路径上）和
+        |inner xsep=0pt|（让每个节点在水平方向贴合所含字符，减小字符
+        间距）。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+    text={text effects along path!}}]
+
+\path [draw=red, dotted, postaction={decorate}]
+  (0,0) .. controls ++(1,0) and ++(-1,0) .. (3,2);
+\path [draw=blue, dotted, yshift=1cm, postaction={decorate},
+  text effects={text along path}]
+  (0,0) .. controls ++(1,0) and ++(-1,0) .. (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{key}{/pgf/decoration/text effects/characters=\marg{effects}}
+        |every character| 的简写。
+    \end{key}
+
+    \begin{stylekey}{/pgf/decoration/text effects/character \meta{number}}
+        为第 \meta{number} 个字符指定附加效果。
+    \end{stylekey}
+
+    \begin{stylekey}{/pgf/decoration/text effects/every letter}
+        为装饰文字中每个字母（即每个非词分隔符字符）指定附加效果。
+    \end{stylekey}
+
+    \begin{stylekey}{/pgf/decoration/text effects/letter \meta{number}}
+        为 \emph{每个} 词中的第 \meta{number} 个字母指定效果。
+    \end{stylekey}
+
+
+\begin{stylekey}{/pgf/decoration/text effects/every first letter}
+    为 \emph{每个} 词的首字母指定附加效果。
+\end{stylekey}
+
+\begin{stylekey}{/pgf/decoration/text effects/every last letter}
+    为 \emph{每个} 词的末字母指定附加效果。
+\end{stylekey}
+
+\begin{stylekey}{/pgf/decoration/text effects/every word}
+    为装饰文字中的每个词指定附加效果。
+\end{stylekey}
+
+\begin{stylekey}{/pgf/decoration/text effects/word \meta{number}}
+    为装饰文字中的第 \meta{number} 个词指定附加效果。
+\end{stylekey}
+
+\begin{stylekey}{/pgf/decoration/text effects/word \meta{m} letter \meta{n}}
+    为装饰文字中第 \meta{m} 个词的第 \meta{n} 个字母指定附加效果。
+\end{stylekey}
+
+\begin{stylekey}{/pgf/decoration/text effects/every word separator}
+    为每个作为词分隔符的字符指定附加效果。
+\end{stylekey}
+
+\begin{key}{/pgf/decoration/text effects/word separator=\meta{character} (initially space)}
+    指定用作词分隔符的字符。它 \emph{必须} 是单个字符（如 |a| 或
+    |-|），或特殊值 |space|（用于表示以空格作为分隔符）。
+\end{key}
+
+    默认情况下，每个字符的宽度按其所在节点的边界框计算。但如果节点
+    被旋转、倾斜，或有较大的 |inner sep|，该边界框会相当大。以下键允许
+    对用于计算宽度的节点应用不同效果。
+
+    \begin{stylekey}{/pgf/decoration/text effects/every character width}
+        此样式应用于用于计算字符节点宽度的（不可见）节点。
+    \end{stylekey}
+
+    \begin{key}{/pgf/decoration/text effects/character widths=\marg{effects}}
+        |every character width| 样式的简写。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!}, text align=center,
+  text effects/.cd,
+    character count=\i,
+    characters={xslant=0.5, text along path, name=c-\i}}]
+
+\path [decorate] (0,0) -- (3,2);
+\path [decorate,
+  text effects={character widths={inner xsep=0pt, xslant=0}}]
+  (0,1) -- (3,3);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    可以为效果设置参数，或许用于计算，或根据装饰文字中字符的序号给节点
+    加标签。要访问当前字符序号和字符总数，可使用以下键。但这些键
+    \emph{不应} 在上述样式键内部使用。
+
+    \begin{key}{/pgf/decoration/text effects/character count=\meta{macro}}
+        把当前正在排版的字符序号存入 \meta{macro}。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text,
+    character count=\i, every word separator/.style={fill=red!30},
+    characters={text along path, shape=circle, fill=gray!50}}]
+
+\path [decorate, text effects={characters/.append={label=above:\footnotesize\i}}] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/character total=\meta{macro}}
+        把装饰文字中的字符总数存入 \meta{macro}。此键可与 |character count|
+        键配合产生相当悦目的效果：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text,math}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    character count=\i, character total=\n,
+    characters={text along path, evaluate={\c=\i/\n*100;},
+      text=orange!\c!blue, scale=\i/\n+0.5}}]
+
+\path [decorate]
+  (0,0) .. controls ++(1,0) and ++(-1,0) .. (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/letter count=\meta{macro}}
+        把正在排版的字母编号（即该字符在词中的位置）存入 \meta{macro}。
+        编号从 |1| 开始，作为词分隔符的字符编号为 |0|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, letter count=\i, every word separator/.style={fill=red!30},
+    characters={text along path, shape=circle, fill=gray!50}}]
+
+\path [decorate, text effects={characters/.append={label=above:\footnotesize\i}}] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text/effetcs/letter total=\meta{macro}}
+        把当前词中的字母数存入 \meta{macro}。当字符是词分隔符时，此值
+        为 |0|。
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/word count=\meta{macro}}
+        把装饰文字中的词数存入 \meta{macro}。编号从 |1| 开始。当字符是
+        词分隔符时，\meta{macro} 取前一个词的编号。若装饰文字以词分隔符
+        开头，\meta{macro} 为 |0|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, word count=\i, every word separator/.style={fill=red!30},
+    characters={text along path, shape=circle, fill=gray!50}}]
+
+ \path [decorate, text effects={characters/.append={label=above:\footnotesize\i}}] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/word total=\meta{macro}}
+        把装饰文字中的词总数存入 \meta{macro}。
+    \end{key}
+
+    也可以对特定字符应用效果，例如给装饰文字中每个 |a| 上色，或改变
+    每个 |T| 的字体：
+
+    \begin{key}{/pgf/decoration/text effects/style characters=\marg{characters} with \marg{effects}}
+        此键把 \meta{effects} 应用到装饰文字中 \meta{characters} 指定的
+        每个字符。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={Falsches {\"U}ben von Xylophonmusik qu{\"a}lt jeden gr{\"o}{\ss}eren Zwerg},
+  text effects/.cd,
+    path from text,
+    style characters=aeiou{\"U}{\"a}{\"o} with {text=blue},
+    characters={text along path}}]
+
+\path [decorate] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/path from text=\opt{\marg{true or false}} (default true)}
+        当此键设为 |true| 且被装饰路径只由一个点构成时，装饰会使用所有
+        指定参数计算装饰文字的宽度，仿佛被装饰路径其实是一条从给定点
+        出发的直线。然后用文字装饰这条“虚拟”直线。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text,
+    character count=\i, character total=\n,
+    characters={text along path, scale=\i/\n+0.5}}]
+
+\path [decorate] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/path from text angle=\meta{angle}}
+        与 |path from text| 键配合使用时，用作被装饰路径的直线绕起点
+        旋转 \meta{angle}。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, path from text angle=60,
+    character count=\i, character total=\n,
+    characters={text along path, scale=\i/\n+0.5}}]
+
+\path [decorate] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/fit text to path=\opt{\meta{true or false}} (default true)}
+        此键让装饰增大字符间距，使整条路径都被装饰文字占用。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/every character/.style={text along path}}]
+
+\path [draw=gray, postaction={decorate}, rotate=90]
+  (0,0) .. controls ++(2,0) and ++(-1,0) .. (5,-1);
+\path [draw=gray, postaction={decorate}, rotate=90, yshift=-1cm,
+  text effects={fit text to path}]
+  (0,0) .. controls ++(2,0) and ++(-1,0) .. (5,-1);
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/scale text to path=\opt{\meta{true or false}} (default true)}
+        此键让装饰缩放文字，使整条路径都被装饰文字占用。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/every character/.style={text along path}}]
+
+\path [draw=gray, postaction={decorate}, rotate=90]
+  (0,0) .. controls ++(2,0) and ++(-1,0) .. (5,-1);
+\path [draw=gray, postaction={decorate}, rotate=90, yshift=-1cm,
+  text effects={scale text to path}]
+  (0,0) .. controls ++(2,0) and ++(-1,0) .. (5,-1);
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/reverse text}
+        反转装饰文字中字符的顺序。使用“从右到左”语言时这可能有用。遗憾
+        的是，原文中任何开头的“软”空格都会丢失。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, path from text angle=60,
+    reverse text,
+    character count=\i, character total=\n,
+    characters={text along path, scale=\i/\n+0.5}}]
+
+\path [decorate] (0,0) .. controls ++(1,0) and ++(-1,0) .. (3,2);
+\end{tikzpicture}
+\end{codeexample}
+
+        务必注意，|reverse text| 键在做任何其他事 \emph{之前} 先反转文字。
+        这意味着字符、字母和词的编号仍按正常顺序，因此任何参数化效果都
+        必须考虑到这一点。或者，要让编号跟随反转后的文字，也可以反转
+        路径再取反缩放：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, path from text angle=60,
+    character count=\i, character total=\n,
+    characters={text along path, scale=\i/\n+0.5}}]
+
+\path [decorate, text effects={reverse text}] (0,0);
+\path [blue, decorate, decoration={reverse path},
+    text effects={characters/.append={scale=-1}}] (1,0);
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/group letters}
+        把连续字母分组，使它们被当作单个“字符”处理。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, path from text angle=60,
+    every word separator/.style={fill=none},
+    character count=\i, character total=\n,
+    characters={text along path, fill=gray!50, scale=\i/\n+0.5}}]
+
+\path [decorate] (0,0);
+\path [decorate, text effects={group letters,
+  characters/.append={fill=red!20}}]
+  (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    |reverse text| 和 |group letters| 键的应用顺序很重要：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, path from text angle=60,
+    every word separator/.style={fill=none},
+    character count=\i, character total=\n,
+    characters={text along path, fill=gray!50, scale=\i/\n+0.5}}]
+
+\path [decorate, text effects={reverse text, group letters}] (0,0);
+\path [decorate, text effects={group letters, reverse text,
+  characters/.append={fill=red!20}}] (1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{key}{/pgf/decoration/text effects/repeat text=\opt{\meta{times}}}
+        通常，装饰文字用完时装饰就直接停止。此键让装饰按指定的
+        \meta{times} 次数重复装饰文字。若未给值，文字会重复直到路径走完。
+        但有两点要记住：第一，每次重复文字时，字符、字母和词的编号都会
+        重新开始；第二，对齐、缩放、把文字适配到路径、把路径适配到文字
+        等选项，是在装饰开始前用装饰文字计算的。若给出了这些选项中的
+        任何一个，|repeat text| 键的行为未定义，但通常会被忽略。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!\ },
+  text effects/.cd,
+    repeat text,
+    character count=\m, character total=\n,
+    characters={text along path, scale=0.5+\m/\n/2}}]
+
+\path [draw=gray, ultra thin, postaction=decorate]
+  (180:2) \foreach \a in {0,...,12}{ arc (180-\a*90:90-\a*90:1.5-\a/10) };
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/character command=\meta{macro}}
+        此键指定一个命令，在每个字符被放入节点时执行。\meta{macro} 应是
+        一个接受一个参数的普通 \TeX\ 宏。该参数是一个宏，展开后包含当前
+        字符。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\def\mycommand#1{#1$_\n$}
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, path from text angle=60, group letters,
+    word count=\n,
+    every word/.style={character command=\mycommand},
+    characters={text along path}}]
+
+\path [decorate] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/pgf/decoration/text effects/replace characters=\meta{characters} with \marg{code}}
+        把 \meta{characters} 中每个字符的节点替换为 \meta{code}。
+        \meta{code} 可理解为描述一幅小图片或一个标记，用来代替字符节点。
+        原点为沿装饰路径的当前点。与 \meta{characters} 关联的任何变换
+        （例如通过 |every character| 或 |every letter| 样式应用的）也会
+        应用到 \meta{code}。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text effects along path,
+  text={text effects along path!},
+  text effects/.cd,
+    path from text, path from text angle=60,
+    replace characters=e with {\fill [red!20]   (0,1mm) circle [radius=1mm];},
+    replace characters=a with {\fill [black!20] (0,1mm) circle [radius=1mm];},
+    character count=\i, character total=\n,
+    characters={text along path, scale=\i/\n+0.5}}]
+
+\path [decorate] (0,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{decoration}
+
+
+\subsection{分形装饰}
+
+\begin{pgflibrary}{decorations.fractals}
+    本库的装饰可用于创建分形线。要使用它们，通常需要把装饰反复应用到
+    一条原本为直线的路径上。
+\end{pgflibrary}
+
+\begin{decoration}{Koch curve type 1}
+    此装饰用一个“矩形隆起”替换直线。反复应用此替换，可创建不同层级的
+    科赫曲线分形。其豪斯多夫维数为 $\log 5/\log 3$。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals}}]
+\begin{tikzpicture}[decoration=Koch curve type 1]
+  \draw decorate{ (0,0) -- (3,0) };
+  \draw decorate{ decorate{ (0,-1.5) -- (3,-1.5) }};
+  \draw decorate{ decorate{ decorate{ (0,-3) -- (3,-3) }}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{Koch curve type 2}
+    此装饰用一个“矩形正弦”替换直线。其豪斯多夫维数为 $3/2$。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals}}]
+\begin{tikzpicture}[decoration=Koch curve type 2]
+  \draw decorate{ (0,0) -- (3,0) };
+  \draw decorate{ decorate{ (0,-2) -- (3,-2) }};
+  \draw decorate{ decorate{ decorate{ (0,-4) -- (3,-4) }}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{Koch snowflake}
+    此装饰用一条“带尖刺的线”替换直线。科赫雪花的豪斯多夫维数为
+    $\log 4/\log 3$。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals}}]
+\begin{tikzpicture}[decoration=Koch snowflake]
+  \draw decorate{ (0,0) -- (3,0) };
+  \draw decorate{ decorate{ (0,-1) -- (3,-1) }};
+  \draw decorate{ decorate{ decorate{ (0,-2) -- (3,-2) }}};
+  \draw decorate{ decorate{ decorate{ decorate{ (0,-3) -- (3,-3) }}}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}
+
+\begin{decoration}{Cantor set}
+    此装饰用一条“中间有缺口的线”替换直线。康托尔集的豪斯多夫维数为
+    $\log 2/\log 3$。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals}}]
+\begin{tikzpicture}[decoration=Cantor set,very thick]
+  \draw decorate{ (0,0) -- (3,0) };
+  \draw decorate{ decorate{ (0,-.5) -- (3,-.5) }};
+  \draw decorate{ decorate{ decorate{ (0,-1) -- (3,-1) }}};
+  \draw decorate{ decorate{ decorate{ decorate{ (0,-1.5) -- (3,-1.5) }}}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{decoration}

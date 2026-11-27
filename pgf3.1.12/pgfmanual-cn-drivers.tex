@@ -1,0 +1,257 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{支持的格式}
+\label{section-formats}
+
+\TeX\ 被设计为一个灵活的系统。这一点既适用于 \TeX\ 的\emph{输入}，也适用于其\emph{输出}。本节介绍有哪些输入格式，以及 \pgfname\ 如何支持它们；同时也说明可以生成哪些不同的输出格式。
+
+
+\subsection{支持的输入格式：\LaTeX、\Hologo{plainTeX}、\hologo{ConTeXt}}
+
+\TeX\ 并不严格规定输入应当如何排版。虽然（比如说）在 \TeX\ 中用一个左花括号开始一个作用域是\emph{惯例}，但这绝非必要。同样，环境以|\begin|开始也是\emph{惯例}，但 \TeX\ 根本不关心命令名究竟是什么。
+
+尽管 \TeX\ 可以重新配置，用户却不能。出于这个原因，某些\emph{输入格式}规定了一组命令和约定，说明 \TeX\ 的输入应如何排版。目前有三种“主要”格式：Donald Knuth 最初的 \hologo{plainTeX} 格式、Leslie Lamport 流行的 \LaTeX\ 格式，以及 Hans Hangen 的 \hologo{ConTeXt} 格式。
+
+
+\subsubsection{使用 \LaTeX\ 格式}
+
+在 \LaTeX\ 格式下使用 \pgfname\ 和 \tikzname\ 很简单：写入|\usepackage{pgf}|或|\usepackage{tikz}|。通常这就是你需要做的全部，所有配置都会自动（但愿也正确地）完成。
+
+用于 \LaTeX\ 格式的样式文件位于 \pgfname\ 系统的|latex/pgf/|子目录中。这些文件主要做的事情就是包含|generic/pgf|目录中的文件。例如，下面是文件|latex/pgf/frontends/tikz.sty|的内容：
+%
+\begin{codeexample}[code only]
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Public License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\RequirePackage{pgf,pgffor}
+
+\input{tikz.code.tex}
+
+\endinput
+\end{codeexample}
+
+|generic/pgf|目录中的文件才完成实际工作。
+
+
+\subsubsection{使用 \Hologo{plainTeX} 格式}
+
+使用 \hologo{plainTeX} 格式时，写入|\input{pgf.tex}|或|\input{tikz.tex}|。然后，不再使用|\begin{pgfpicture}|和|\end{pgfpicture}|，而改用|\pgfpicture|和|\endpgfpicture|。
+
+与 \LaTeX\ 格式不同，\pgfname\ 不太能为 \hologo{plainTeX} 格式自行判断合适的配置。特别是，只有当你使用|pdftex|或|tex|加|dvips|时，它才能自动确定正确的输出格式。对于所有其他输出格式，你需要把宏|\pgfsysdriver|设置为正确的值。参见后文关于使用输出格式的说明。
+
+与 \LaTeX\ 样式文件一样，|tikz.tex|等 \hologo{plainTeX} 文件也只是包含正确的|tikz.code.tex|文件。
+
+
+\subsubsection{使用 \hologo{ConTeXt} 格式}
+
+使用 \hologo{ConTeXt} 格式时，写入|\usemodule[pgf]|或|\usemodule[tikz]|。与 \hologo{plainTeX} 格式一样，你也必须按如下方式替换环境的起止标记：不再使用|\begin{pgfpicture}|和|\end{pgfpicture}|，而改用|\startpgfpicture|和|\stoppgfpicture|；类似地，不再使用|\begin{tikzpicture}|和|\end{tikzpicture}|，而改用|\starttikzpicture|和|\stoptikzpicture|；其他环境依此类推。
+
+\hologo{ConTeXt} 的支持与 \hologo{plainTeX} 的支持非常相似，因此适用相同的限制：你可能需要直接设置输出格式，而且图形包含可能会成为问题。
+
+除|pgf|和|tikz|外，还存在|pgfcore|或|pgfmodulematrix|之类的模块。要使用它们，你可能需要先包含模块|pgfmod|（模块|pgf|和|tikz|都会替你包含|pgfmod|，所以通常可以跳过这一步）。这个特殊模块之所以必要，是因为 2005 年之前的旧版 \hologo{ConTeXt}~MkII 恶毒地把模块名长度限制为 8 个字符，\pgfname\ 的长名称由模块|pgfmod|替你映射为晦涩的 6 字母名称。这一限制在 \hologo{ConTeXt}~MkIV 中从未存在过，如今可以安全地忽略|pgfmod|模块。
+
+
+\subsection{支持的输出格式}
+\label{section-drivers}
+
+输出格式是 \TeX\ 输出其已排版文本所用的格式。生成输出（从概念上讲）是一个两阶段过程：
+%
+\begin{enumerate}
+    \item \TeX\ 排版你的文本和图形。这一排版的结果主要是一长串字母--坐标对，外加（可能有）一些“特殊”命令。这一长串坐标对被写入一个称为|.dvi|文件的东西（俗称“设备无关文件”）。
+    \item 另一个程序读取该|.dvi|文件，并把字母--坐标对翻译为（比如说）PostScript 命令，用于把给定字母放置到给定坐标处。
+\end{enumerate}
+
+这个过程的经典例子是|latex|与|dvips|的组合。|latex|程序（就是预装了 \LaTeX\ 宏的|tex|程序）生成|.dvi|文件作为输出。|dvips|程序取此输出生成|.ps|文件（PostScript 文件）。该文件可能进一步用（比如说）|ps2pdf|转换，其名称意为“PostScript 转 PDF”。使用这一过程的另一个例子是|tex|与|dvipdfm|的组合。|dvipdfm|程序以|.dvi|文件为输入，把其中的字母--坐标对翻译为\pdf{}命令，直接得到|.pdf|文件。最后，|tex4ht|也是一个以|.dvi|文件为输入并生成输出的程序，这次的输出是|.html|文件。|pdftex|和|pdflatex|程序比较特殊：它们直接生成|.pdf|文件，没有中间的|.dvi|阶段。不过，从程序员的角度看，它们的行为完全就像存在一个中间阶段一样。
+
+通常，\TeX\ 只生成字母--坐标对作为其“输出”。这显然使得绘制（比如说）一条曲线变得困难。为此可以使用“特殊”命令。遗憾的是，处理|.dvi|文件的不同程序所使用的特殊命令并不相同。事实上，每个以|.dvi|文件为输入的程序，其特殊命令的语法都完全不同。
+
+\pgfname\ 的主要工作之一就是“抽象掉”不同程序语法上的差异。但这意味着对每个程序的支持都必须“编写”，这是一个耗时且复杂的过程。
+
+
+\subsubsection{选择后端驱动程序}
+
+当 \TeX\ 排版你的文档时，它并不知道你稍后将用哪个程序来转换|.dvi|文件。如果你的|.dvi|文件不含任何特殊命令，这倒也无妨；但如今几乎所有|.dvi|文件都包含大量特殊命令。因此有必要告诉 \TeX\ 你稍后将使用哪个程序。
+
+遗憾的是，没有向 \TeX\ 告知这一点的“标准”方法。对于 \LaTeX\ 格式，|graphics|宏包内部存在一套精巧的机制，\pgfname\ 接入这套机制。对于其他格式，以及当这种接入未按预期工作时，就有必要直接告诉 \pgfname\ 你将使用哪个程序。做法是：在加载|pgf|\emph{之前}，把宏|\pgfsysdriver|重新定义为适当的值。如果你打算使用|dvips|程序，把该宏设为|pgfsys-dvips.def|；如果使用|pdftex|或|pdflatex|，把它设为|pgfsys-pdftex.def|；其余依此类推。下文将讨论对不同程序支持的细节。
+
+
+\subsubsection{生成 PDF 输出}
+
+\pgfname\ 支持多个生成\pdf{}输出的程序（\pdf{}意为“可移植文档格式”，由 Adobe 公司发明）：|dvipdfm|、|pdftex|、|luatex|和|xetex|（经由|dvipdfmx|）。|pdflatex|程序与|pdftex|程序相同：它使用不同的输入格式，但输出完全一样。
+
+\begin{filedescription}{pgfsys-pdftex.def}
+    这是配合 \hologo{pdfTeX}（即|pdftex|或|pdflatex|命令）使用的驱动文件。它包含|pgfsys-common-pdf.def|。
+
+    该驱动功能丰富。\pgfname{}“能够做到的”（几乎）一切都在这个驱动中实现。
+\end{filedescription}
+
+\begin{filedescription}{pgfsys-dvipdfm.def}
+    这是配合（|la|）|tex|后接|dvipdfm|使用的驱动文件。它包含|pgfsys-common-pdf.def|。
+
+    该驱动支持 \pgfname\ 的大部分功能，但存在一些限制：
+    %
+    \begin{enumerate}
+        \item 在 \LaTeX\ 模式下，它使用|graphicx|包含图形，不支持遮罩。
+        \item 在 \hologo{plainTeX} 模式下，它不支持图像包含。
+    \end{enumerate}
+\end{filedescription}
+
+\begin{filedescription}{pgfsys-xetex.def}
+    这是配合|xe|（|la|）|tex|后接|xdvipdfmx|使用的驱动文件。该驱动支持的操作与|dvipdfm|驱动大致相同。
+\end{filedescription}
+
+也可以先生成 PostScript 文件（见下文），再使用|ps2pdf|或 Acrobat Distiller 之类的 PostScript 转\pdf{}转换程序来生成|.pdf|文件。
+
+
+\subsubsection{生成 PostScript 输出}
+
+\begin{filedescription}{pgfsys-dvips.def}
+    这是配合（|la|）|tex|后接|dvips|使用的驱动文件。它包含|pgfsys-common-postscript.def|。
+
+    该驱动也支持 \pgfname\ 的大部分功能，但有以下限制：
+    %
+    \begin{enumerate}
+        \item 在 \LaTeX\ 模式下，它使用|graphicx|包含图形。若 PostScript 输出进一步用|ps2pdf|处理以生成\textsc{pdf}，则支持图像遮罩。
+        \item 在 \hologo{plainTeX} 模式下，它不支持图像包含。
+        \item 函数型渐变用 Type-0 函数（采样函数）近似，因为最新（第 3 版）PostScript 语言定义中没有 Type-4 函数。由于固定分辨率，Type-0 函数型渐变在高缩放级别下的质量不如生成\textsc{pdf}的驱动所产生的函数型渐变。轴向渐变和径向渐变得到完整支持，可达到与生成\textsc{pdf}输出的驱动相同的输出质量（平滑渐变）。
+        \item 尽管得到完整支持，不透明度和淡出是\textsc{pdf}特性，只有在 PostScript 输出经|ps2pdf|进一步处理后才可见。请注意，要在\textsc{pdf}输出中生成不透明度，需要较新的 Ghostscript 版本。此外，从 Ghostscript 9.52 版开始，必须添加命令行选项|-dALLOWPSTRANSPARENCY|：
+\begin{codeexample}[code only]
+ps2pdf -dALLOWPSTRANSPARENCY example.ps
+\end{codeexample}
+        \item 要实现图片的记忆（图片间连接），你需要使用以 DVI 模式运行的较新版本|pdftex|。
+    \end{enumerate}
+\end{filedescription}
+
+
+\subsubsection{生成 SVG 输出}
+
+\begin{filedescription}{pgfsys-dvisvgm.def}
+    该驱动把\textsc{dvi}文件转换为\textsc{svg}文件，包括文本和字体。选择此驱动时，\pgfname\ 会为其生成的图片输出所需的原始\textsc{svg}代码。
+
+    由于|graphics|宏包（尚未？）直接支持此驱动，\LaTeX\ 中为此驱动设有特殊规则：若向|tikz|宏包给出选项|dvisvgm|，就会选中此驱动（通常会使用|graphics|所选的驱动）。对于像|beamer|这样自己加载 \pgfname\ 的宏包，这意味着应把选项|dvisvgm|提供给文档类。
+    %
+\begin{codeexample}[code only]
+% example.tex
+\documentclass[dvisvgm]{minimal}
+
+\usepackage{tikz}
+
+\begin{document}
+Hello \tikz [baseline] \fill [fill=blue!80!black] (0,.75ex) circle[radius=.75ex];
+\end{document}
+\end{codeexample}
+
+    然后运行
+    %
+\begin{codeexample}[code only]
+latex example
+dvisvgm example
+\end{codeexample}
+    %
+    或者更好的方式是
+    %
+\begin{codeexample}[code only]
+lualatex --output-format=dvi example
+dvisvgm example
+\end{codeexample}
+    %
+    （这种方式“更好”，因为它让你在 \TeX\ 文件内部可以使用 \hologo{LuaTeX} 的全部能力。特别是，在这种情况下 \tikzname\ 能够运行图布局算法。）
+
+    与下面的|tex4ht|驱动不同，该驱动完整支持文本节点。
+\end{filedescription}
+
+\begin{filedescription}{pgfsys-tex4ht.def}
+    这是配合|tex4ht|程序使用的驱动文件。加载|tex4ht|样式或命令时会自动选中它。它包含|pgfsys-common-svg.def|。
+
+    |tex4ht|程序把|.dvi|文件转换为|.html|文件。虽然\textsc{html}格式不能用来绘制图形，\textsc{svg}格式却可以。该驱动会要求 \pgfname\ 为你文本中的每个 \pgfname\ 图形生成一张\textsc{svg}图片。
+
+    使用此驱动时，请注意以下限制：
+    %
+    \begin{enumerate}
+        \item 在 \LaTeX\ 模式下，它使用|graphicx|包含图形。
+        \item 在 \hologo{plainTeX} 模式下，它不支持图像包含。
+        \item 不支持图片记忆（图片间连接）。
+        \item |pgfpicture|内部的文本支持不佳。原因在于\textsc{svg}规范目前对文本的支持不够好，而且虽然可以“转回到”\textsc{html}，但 \tikzname\ 届时必须猜测浏览器渲染出的文本会有多大。
+        \item 与其他输出格式不同，图片的边界框会“真正裁剪”图片。
+        \item 矩阵无法工作。
+        \item 不支持函数型渐变。
+    \end{enumerate}
+
+    该驱动的基本工作方式如下：当一个|{pgfpicture}|开始时，使用适当的|\special|命令把|tex4ht|的输出导向一个名为|\jobname-xxx.svg|的新文件，其中|xxx|是一个随每个图形递增的数字。然后，直到图片结束，每个（系统层）图形命令都会创建一个 special，把适当的\textsc{svg}字面文本插入输出文件。确切细节略复杂，因为 PostScript/\pdf\ 与\textsc{svg}的成像模型和处理模型并不完全相同；但对 \pgfname\ 的用途而言，它们“足够接近”。
+
+    由于\textsc{svg}标准对文本支持不佳，你可能希望使用以下选项来修改文本的处理方式：
+
+    \begin{key}{/pgf/tex4ht node/escape=\meta{boolean} (default |false|)}
+        在 tex4ht 驱动下选择文本节点的渲染方式。
+
+        当此键设为|false|时，文本被翻译为\textsc{svg}文本，功能较为有限：简单字符（字母、数字、标点、$\sum$、$\int$、\ldots）、下标和上标（但不包括二级下标）可以显示，但其余一切都会被滤除、忽略，或（在最坏情况下）产生无效的\textsc{html}代码。这意味着两类文本可以渲染得尚可：
+        %
+        \begin{enumerate}
+            \item 第一，不含数学模式、特殊字符或任何其他特殊内容的纯文本。
+            \item 第二，包含下标或上标的\emph{非常}简单的数学文本。即便如此，变量也不会被正确设为斜体，总体而言文本看起来并不美观。
+        \end{enumerate}
+        %
+        如果使用包含任何特殊内容的文本，哪怕只是像|$\alpha$|这样简单的东西，都可能破坏图形。
+        %
+\begin{codeexample}[code only]
+\tikz \node[draw,/pgf/tex4ht node/escape=false] {Example : $(a+b)^2=a^2+2ab+b^2$};
+\end{codeexample}
+
+    当你写成|node[/pgf/tex4ht node/escape=true] {|\meta{text}|}|时，\pgfname\ 转回到\textsc{html}来渲染\meta{text}。这种方法在大多数情况下产生有效的\textsc{html}代码，对复杂文本节点的支持也好得多，因为在|{pgfpicture}|之外渲染良好的代码，在文本节点内部也应渲染良好。另一个优点是：在固定宽度的文本节点内部，\textsc{html}会为长行自动换行。另一方面，你需要一个\textsc{svg}支持良好的浏览器来显示图片。而且，文本的显示会因浏览器、系统字体和设置而异。最后，\pgfname\ 必须猜测浏览器渲染文本的大小，以便缩放它并防止其伸出节点。猜测失败时，文本要么被裁剪，要么过小。
+    %
+\begin{codeexample}[code only]
+\tikz \node[draw,/pgf/tex4ht node/escape=true]
+  {Example : $\int_0^\infty\frac{1}{1+t^2}dt=\frac{\pi}{2}$};
+\end{codeexample}
+    %
+    \end{key}
+
+    \begin{key}{/pgf/tex4ht node/css=\meta{filename} (default |\string\jobname|)}
+        此选项允许你告诉浏览器应使用哪个\textsc{css}文件来设置节点的显示样式（仅在|tex4ht node/escape=true|时有效）。
+    \end{key}
+
+    \begin{key}{/pgf/tex4ht node/class=\meta{class name} (default foreignobject)}
+        此选项允许你为节点指定一个类名，使其可由\textsc{css}文件设置样式（仅在|tex4ht node/escape=true|时有效）。
+    \end{key}
+
+    \begin{key}{/pgf/tex4ht node/id=\meta{id name} (default |\string\jobname\ picture number-node number|)}
+        此选项允许你为节点指定唯一 id，使其可由\textsc{css}文件设置样式（仅在|tex4ht node/escape=true|时有效）。
+    \end{key}
+\end{filedescription}
+
+
+\subsubsection{生成完全可移植的 DVI 输出}
+
+\begin{filedescription}{pgfsys-dvi.def}
+    这是一个可配合除|tex4ht|之外任何输出驱动使用的驱动文件。
+
+    该驱动把所有图片完全由黑色矩形拼凑而成——黑色矩形是 \TeX\ 核心支持的基本且唯一的图形形状——从而生成完全可移植的|.dvi|文件。在这种模型下，即使是笔直但倾斜的线条也很难画好（需要由大量小方块拼凑而成）。
+
+    当然，用这个驱动\emph{几乎做不了什么}。事实上，能做的事情少到列举“能做什么”反而更容易：
+    %
+    \begin{itemize}
+        \item 文本框可以按常规方式放置。
+        \item 可以绘制（描边）线条和曲线。若线条不是水平或竖直的，就由数百个小矩形拼凑而成。
+        \item 支持不同宽度的线条。
+        \item 支持变换。
+    \end{itemize}
+    %
+    请注意，（比如说）连填充都不支持！（更不用说颜色或任何花哨的东西了。）
+
+    该驱动只有一个真正的用途：当你在图片中只需要水平或竖直线条时，它可能有用。此时结果相当令人满意。
+\end{filedescription}

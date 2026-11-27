@@ -1,0 +1,2002 @@
+% Copyright 2019 by Till Tantau and Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{电路库}
+\label{section-library-circuits}
+
+\emph{由 Till Tantau 与 Mark Wibrow 编写并撰写文档。灵感来自
+Massimo Redaelli 的工作。}
+
+
+\subsection{简介}
+
+电路库可用于绘制各种电气或逻辑电路。为此并没有单一的库，而是一整层
+协同工作的库层次结构。主要设计目标是在易用性与易扩展性之间取得平衡，
+同时生成高质量的电路图形表示。
+%
+\begin{codeexample}[setup code,hidden]
+\tikzset{
+  % from `shape` library
+  shape example/.style= {color      = black!30,
+                         draw,
+                         fill       = yellow!30,
+                         line width =  .5cm,
+                         inner xsep = 2.5cm,
+                         inner ysep = 0.5cm}
+}
+\end{codeexample}
+
+
+\subsubsection{第一个例子}
+
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC,x=3cm,y=2cm,semithick,
+                    every info/.style={font=\footnotesize},
+                    small circuit symbols,
+                    set resistor graphic=var resistor IEC graphic,
+                    set diode graphic=var diode IEC graphic,
+                    set make contact graphic= var make contact IEC graphic]
+  % Let us start with some contacts:
+  \foreach \contact/\y in {1/1,2/2,3/3.5,4/4.5,5/5.5}
+  {
+    \node [contact] (left contact \contact) at (0,\y) {};
+    \node [contact] (right contact \contact) at (1,\y) {};
+  }
+  \draw (right contact 1) -- (right contact 2) -- (right contact 3)
+     -- (right contact 4) -- (right contact 5);
+
+  \draw (left contact 1) to [diode] ++(down:1)
+                         to [voltage source={near start,
+                                             direction info={volt=3}},
+                             resistor={near end,ohm=3}] ++(right:1)
+                         to (right contact 1);
+  \draw (left contact 1) to [resistor={ohm=4}] (right contact 1);
+  \draw (left contact 1) to [resistor={ohm=3}] (left contact 2);
+  \draw (left contact 2) to [voltage source={near start,
+                                             direction info={<-,volt=8}},
+                             resistor={ohm=2,near end}] (right contact 2);
+  \draw (left contact 2) to [resistor={near start,ohm=1},
+                             make contact={near end,info'={[red]$S_1$}}]
+                         (left contact 3);
+  \draw (left contact 3) to [current direction'={near start,info=$\iota$},
+                             resistor={near end,info={$R=4\Omega$}}]
+                         (right contact 3);
+  \draw (left contact 4) to [voltage source={near start,
+                                             direction info={<-,volt=8}},
+                             resistor={ohm=2,near end}] (right contact 4);
+  \draw (left contact 3) to [resistor={ohm=1}] (left contact 4);
+  \draw (left contact 4) to [resistor={ohm=3}] (left contact 5);
+  \draw (left contact 5) to [resistor={ohm=4}] (right contact 5);
+  \draw (left contact 5) to [diode] ++(up:1)
+                         to [voltage source={near start,
+                                             direction info={volt=3}},
+                             resistor={near end,ohm=3}] ++(right:1)
+                         to (right contact 5);
+\end{tikzpicture}
+\end{codeexample}
+
+|circuits| 库的一个重要特点是：电路外观可以用通用方式配置，且标签默认
+自动放置。下面再次给出同一图形，它由\emph{完全相同的源代码}生成，只把
+|{tikzpicture}| 环境的选项换成了
+|[rotate=-90,circuit ee IEC,x=3.25cm,y=2.25cm]|：
+
+\begin{tikzpicture}[rotate=-90,circuit ee IEC,x=3cm,y=2.25cm]
+  % Let us start with some contacts:
+  \foreach \contact/\y in {1/1,2/2,3/3.5,4/4.5,5/5.5}
+  {
+    \node [contact] (left contact \contact) at (0,\y) {};
+    \node [contact] (right contact \contact) at (1,\y) {};
+  }
+  \draw (right contact 1) -- (right contact 2) -- (right contact 3)
+     -- (right contact 4) -- (right contact 5);
+
+  \draw (left contact 1) to [diode] ++(down:1)
+                      to [voltage source={near start,direction info={volt=3}},
+                          resistor={near end,ohm=3}] ++(right:1)
+                      to (right contact 1);
+  \draw (left contact 1) to [resistor={ohm=4}] (right contact 1);
+  \draw (left contact 1) to [resistor={ohm=3}] (left contact 2);
+  \draw (left contact 2) to [voltage source={near start,
+                                          direction info={<-,volt=8}},
+                          resistor={ohm=2,near end}] (right contact 2);
+  \draw (left contact 2) to [resistor={near start,ohm=1},
+                          make contact={near end,info'={[red]$S_1$}}] (left contact 3);
+  \draw (left contact 3) to [current direction'={near start,info=$\iota$},
+                          resistor={near end,info={$R=4\Omega$}}]
+                            (right contact 3);
+  \draw (left contact 4) to [voltage source={near start,
+                                          direction info={<-,volt=8}},
+                          resistor={ohm=2,near end}] (right contact 4);
+  \draw (left contact 3) to [resistor={ohm=1}] (left contact 4);
+  \draw (left contact 4) to [resistor={ohm=3}] (left contact 5);
+  \draw (left contact 5) to [resistor={ohm=4}] (right contact 5);
+  \draw (left contact 5) to [diode] ++(up:1)
+                      to [voltage source={near start,direction info={volt=3}},
+                          resistor={near end,ohm=3}] ++(right:1)
+                      to (right contact 5);
+\end{tikzpicture}
+
+
+\subsubsection{符号}
+
+电路通常由众多电子元件（如逻辑门、电阻、二极管）经导线连接而成。在
+\pgfname/\tikzname\ 中，我们用节点表示电子元件，用普通线条表示导线。
+\tikzname\ 一般提供大量定位和连接节点的方式，这里都可使用。此外，
+|circuits| 库还定义了一个额外有用的 |to| 路径，特别适合线上的电阻之类
+元件。
+
+指代电气“元件”的名称有很多，因此有必要统一术语：我们把这类元件称为
+\emph{符号}。\emph{符号形状}是用 |\pgfdeclareshape| 命令声明的
+\pgfname\ 形状。\emph{符号节点}是形状为符号形状的节点。
+
+
+\subsubsection{符号图形}
+
+符号可以用 |\node[shape=some symbol shape]| 创建。然而，要正确表示某些
+符号，仅使用标准 \pgfname\ 形状并不够。例如，大多数符号有视觉上悦目的
+“默认尺寸”，但符号形状的尺寸只取决于 |minimum height| 或 |inner xsep|
+等参数的当前值。
+
+为此，电路库引入了\emph{符号图形}的概念。它是一种样式，使 |\node| 不仅
+具有正确形状，还具有正确尺寸和正确的路径用法。更一般地说，该样式可以
+以任何方式布置，使“符号看起来正确”。例如写出 |\node[diode]| 时，会使用
+名为 |diode graphic| 的样式，而它又被设为类似
+|shape=diode IEC,draw,minimum height=...| 的形式。
+
+下面是各类电路库的概览：
+%
+\begin{itemize}
+    \item \tikzname\ 库 |circuits| 定义创建电路的通用键。这些键主要用于
+        定义更专门的库。
+
+        你通常不直接使用本库，因为它不定义任何符号图形。
+    \item \tikzname\ 库 |circuits.logic| 定义创建与门、异或门等逻辑门的
+        键。但本库同样不实际定义符号图形；这由两个子库完成：
+        %
+        \begin{itemize}
+            \item 库 |circuits.logic.US| 定义使逻辑门按“美式风格”渲染的
+                符号图形。它包含上述所有库，可直接使用。
+            \item 库 |circuits.logic.IEC| 也为逻辑门定义符号图形，但使用
+                矩形门而非圆形的美式门。本库可与上述库和平共存，你可以
+                “即时”切换使用哪个符号图形。
+        \end{itemize}
+    \item \tikzname\ 库 |circuits.ee| 定义电气工程中电阻、电容等符号的
+        键。同样，实际符号图形由子库定义。
+        %
+        \begin{itemize}
+            \item 库 |circuits.ee.IEC| 定义遵循 IEC 规范的符号形状。
+        \end{itemize}
+    \item \pgfname\ 库 |shapes.gates.*| 定义（电路）符号形状。但你通常不
+        直接使用这些形状，而是使用采用适当符号图形的样式，该符号图形
+        再使用其中一个形状。
+\end{itemize}
+
+看一个简单例子。假设我们想创建一个逻辑电路。首先要决定使用哪些符号
+图形。若想用美式风格，就引入库 |circuits.logic.US|；若想用 IEC 风格
+符号，用 |circuits.logic.IEC|。若拿不定主意，两个都引入：
+%
+\begin{codeexample}[code only]
+\usetikzlibrary{circuits.logic.US,circuits.logic.IEC}
+\end{codeexample}
+%
+要创建含美式风格电路的图，现在可使用选项 |circuit logic US|。它会设置
+|and gate| 之类的键，使其使用适当符号图形渲染 |and gate|。改用
+|circuit logic IEC| 则会让 |and gate| 使用另一个符号图形。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.US}}]
+\begin{tikzpicture}[circuit logic US]
+  \matrix[column sep=7mm]
+  {
+    \node (i0) {0}; &                            & \\
+                    & \node [and gate] (a1) {};  & \\
+    \node (i1) {0}; &                            & \node [or gate] (o) {};\\
+                    & \node [nand gate] (a2) {}; & \\
+    \node (i2) {1}; &                            & \\
+  };
+  \draw (i0.east) -- ++(right:3mm) |- (a1.input 1);
+  \draw (i1.east) -- ++(right:3mm) |- (a1.input 2);
+  \draw (i1.east) -- ++(right:3mm) |- (a2.input 1);
+  \draw (i2.east) -- ++(right:3mm) |- (a2.input 2);
+  \draw (a1.output) -- ++(right:3mm) |- (o.input 1);
+  \draw (a2.output) -- ++(right:3mm) |- (o.input 2);
+  \draw (o.output) -- ++(right:3mm);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.IEC}}]
+\begin{tikzpicture}[circuit logic IEC]
+  \matrix[column sep=7mm]
+  {
+    \node (i0) {0}; &                            & \\
+                    & \node [and gate] (a1) {};  & \\
+    \node (i1) {0}; &                            & \node [or gate] (o) {};\\
+                    & \node [nand gate] (a2) {}; & \\
+    \node (i2) {1}; &                            & \\
+  };
+  \draw (i0.east) -- ++(right:3mm) |- (a1.input 1);
+  \draw (i1.east) -- ++(right:3mm) |- (a1.input 2);
+  \draw (i1.east) -- ++(right:3mm) |- (a2.input 1);
+  \draw (i2.east) -- ++(right:3mm) |- (a2.input 2);
+  \draw (a1.output) -- ++(right:3mm) |- (o.input 1);
+  \draw (a2.output) -- ++(right:3mm) |- (o.input 2);
+  \draw (o.output) -- ++(right:3mm);
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{Annotations}
+
+\emph{注解}是可添加到符号上的一小段额外图形。例如，当你加上两个背离
+某电气元件的平行小箭头时，通常表示该元件在发光。
+
+“二极管”不必各用一个符号、“发光二极管”再另用一个符号：只有一个
+|diode| 符号，但你可以给它加上 |light emitting| 注解。做法是把注解作为
+参数传给符号，如下面例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC]
+  \draw (0,0) to [diode={light emitting}] (3,0)
+              to [resistor={adjustable}]  (3,2);
+\end{codeexample}
+
+
+\subsection{基础电路库}
+
+\begin{tikzlibrary}{circuits}
+    本库是被其他电路库引入的基础库。你不直接引入它，但通常会使用下面
+    描述的一些通用键。
+\end{tikzlibrary}
+
+\begin{key}{/tikz/circuits}
+  应把此键作为选项传给含电路的图或作用域。它会做一些内部设置。此键
+  通常由 |circuit ee IEC| 之类更专门的键调用。
+\end{key}
+
+
+\subsubsection{符号尺寸}
+
+\begin{key}{/tikz/circuit symbol unit=\meta{dimension} (initially 7pt)}
+    此尺寸是符号尺寸的“单位”。各库一般相对于此尺寸定义符号大小。例如，
+    IEC 库中电感的长边默认等于此 \meta{dimension} 的五倍。改变此
+    \meta{dimension} 时，所有符号的尺寸都会自动相应变化。
+
+    注意，仍可覆盖任何特定符号的尺寸。这些设置只适用于默认尺寸。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC]
+  \draw (0,1) to [resistor] (3.5,1);
+  \draw[circuit symbol unit=14pt]
+        (0,0) to [resistor] (3.5,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{stylekey}{/tikz/huge circuit symbols}
+    此样式把默认电路符号单位设为 |10pt|。
+\end{stylekey}
+%
+\begin{stylekey}{/tikz/large circuit symbols}
+    此样式把默认电路符号单位设为 |8pt|。
+\end{stylekey}
+%
+\begin{stylekey}{/tikz/medium circuit symbols}
+    此样式把默认电路符号单位设为 |7pt|。
+\end{stylekey}
+%
+\begin{stylekey}{/tikz/small circuit symbols}
+    此样式把默认电路符号单位设为 |6pt|。
+\end{stylekey}
+%
+\begin{stylekey}{/tikz/tiny circuit symbols}
+    此样式把默认电路符号单位设为 |5pt|。
+\end{stylekey}
+
+\begin{key}{/tikz/circuit symbol size=|width| \meta{width} |height| \meta{height}}
+    此键把 |minimum height| 设为电路符号单位当前值乘以 \meta{height}，
+    把 |minimum width| 设为该值乘以 \meta{width}。因此，此选项可与节点
+    命令一起使用，把节点尺寸设为电路符号单位的倍数。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC]
+  \draw (0,1) to [resistor] (2,1) to[inductor] (4,1);
+
+  \begin{scope}
+    [every resistor/.style={circuit symbol size=width 3 height 1}]
+    \draw (0,0) to [resistor] (2,0) to[inductor] (4,0);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{声明新符号}
+
+\begin{key}{/tikz/circuit declare symbol=\meta{name}}
+    此键用于声明一个符号。它不会让该符号显示，也不设置供符号使用的图形，
+    只是“准备”若干稍后可用于绘制符号和配置它的键。
+
+    具体地，首先定义的键就叫 \meta{name}。如下所述，该键应作为选项
+    传给 |node| 或用于 |to| 路径。该键接受选项，可用来影响符号图形的
+    渲染方式。
+
+    看一个例子。假设想定义一个叫 |foo| 的符号，它看起来就是个简单
+    矩形。可以写出
+    %
+\begin{codeexample}[code only]
+\tikzset{circuit declare symbol=foo}
+\end{codeexample}
+    %
+    现在符号可以这样使用：
+    %
+\begin{codeexample}[code only]
+  \node [foo]       at (1,1) {};
+  \node [foo={red}] at (2,1) {};
+\end{codeexample}
+
+    然而上面例子里实际上什么都看不到，因为还没设置 |foo| 使用的图形。
+    为此，必须使用名为 |set foo graphic| 的键，一般形式为
+    |set| \meta{name} |graphic|。该键把图形选项作为参数，在应显示符号
+    |foo| 时设置这些选项：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits}}]
+\begin{tikzpicture}
+  [circuit declare symbol=foo,
+   set foo graphic={draw,shape=rectangle,minimum size=5mm}]
+
+  \node [foo]       at (1,1) {};
+  \node [foo={red}] at (2,1) {};
+\end{tikzpicture}
+\end{codeexample}
+
+    具体地，当你把键 \meta{name}=\meta{options} 用于节点时，会发生以下
+    事情：
+    %
+    \begin{enumerate}
+        \item |inner sep| 被设为 |0.5pt|。
+        \item 执行以下样式：
+            %
+            \begin{stylekey}{/tikz/every circuit symbol}
+                用此样式进行一般性设置。
+            \end{stylekey}
+        \item 设置用 |set| \meta{name} |graphic| 设定的图形选项。
+        \item 执行样式 |every |\meta{name}。可用它进一步配置符号。
+        \item 执行 \meta{options}。
+  \end{enumerate}
+
+    当 \meta{name} 用于 |circuit| 环境内的 |to| 路径命令时，效果有所不同
+    （|circuit| 环境会这样布置 |to| 路径：自动检测到使用了经
+    |circuit declare symbol| 声明的键）。在 |to| 路径上使用 \meta{name}
+    时，上述动作同样发生（设置内边距、使用符号图形等），但它们会传给
+    键 |circuit handle symbol|，下节说明。
+\end{key}
+
+\begin{key}{/tikz/circuit handle symbol=\meta{options}}
+    此键主要供内部使用。目的是渲染一个符号。其效果取决于它是用作
+    |to| 路径命令的可选参数还是用于别处。
+
+    若未用作 |to| 路径命令的参数，就直接执行 \meta{options}。
+
+    更有意思的情形是在 |to| 路径命令上给出此键。此时会发生几件事：
+    %
+    \begin{enumerate}
+        \item |to| 路径被局部改为一条内部路径（不要试图改动它），它
+            主要由一条直线构成。
+        \item 开启过滤，尝试执行 \meta{options}。除键 |pos| 以及样式
+            |at start|、|very near start|、|near start|、|midway|、
+            |near end|、|very near end|、|at end| 外，其余全部滤除。
+            若都没找到，使用 |midway|。
+        \item 用滤出的选项确定符号在路径上的位置。在给定位置（|pos=0|
+            表示起点，|pos=1| 表示终点），会向路径添加一个节点（方式
+            稍后说明）。
+        \item 该节点以 \meta{options} 作为选项列表。
+        \item 节点借助特殊的 |markings| 装饰添加。这意味着执行一条
+            |mark| 命令，使节点作为标记放在路径上。
+        \item 标记装饰会自动细分路径，并从路径起点画线到节点边界（在
+            节点中心与起点连线上的位置），再从节点另一侧边界画线到
+            路径终点。
+        \item 标记装饰还会处理路径上存在多个标记的情形：此时节点边界
+            之间的连线只出现在相邻节点之间。
+        \item 标记装饰还会旋转坐标系，使 $x$ 轴沿路径指向。因此，若使用
+            |transform shape| 选项，节点会“沿”路径指向。
+        \item 若节点位于 |pos=0| 或 |pos=1|，特殊代码会抑制通往路径
+            起点或终点的多余线段。
+    \end{enumerate}
+
+    以上的总体效果是：节点被放在“路径上”，路径留出一个刚好容纳该节点
+    的“缺口”。另一个效果是，只要不重叠，你可以在一条路径上多次使用
+    此键，向路径添加多个节点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits}}]
+\begin{tikzpicture}[circuit]
+  \draw (0,0) to [circuit handle symbol={draw,shape=rectangle,near start},
+                  circuit handle symbol={draw,shape=circle,near end}] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits}}]
+\begin{tikzpicture}[transform shape,circuit]
+  \draw (0,0) to [circuit handle symbol={draw,shape=rectangle,at start},
+                  circuit handle symbol={draw,shape=circle,near end}] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{让符号指向正确方向}
+
+普通节点一般不应旋转，因为旋转会让文字难以阅读；符号则常常需要旋转。
+实现这种旋转有两种方式：
+%
+\begin{enumerate}
+    \item 把符号放在 |to| 路径上时，图形符号会自动旋转，使其“沿路径
+        指向”。下面例子展示电感形状（未旋转时形如：
+        \tikz[circuit ee IEC]\node[inductor]{};）如何自动旋转：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC]
+  \draw (3,0) to[inductor] (1,0) to[inductor] (0,2);
+\end{codeexample}
+        %
+    \item 许多形状无法这样“放”在路径上，即当可能的输入多于两个时。你
+        也可能想先放置节点（可借助矩阵），之后再连接。此时可直接给形状
+        加 |rotate=90| 之类的旋转。以下四个键让这一点更方便：
+        %
+        \begin{key}{/tikz/point up}
+            等同于 |rotate=90|。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC] \node [diode,point up] {};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/tikz/point down}
+            等同于 |rotate=-90|。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC] \node [diode,point down] {};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/tikz/point left}
+            等同于 |rotate=-180|。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC] \node [diode,point left] {};
+\end{codeexample}
+        \end{key}
+        %
+        \begin{key}{/tikz/point right}
+            此键无效。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC] \node [diode,point right] {};
+\end{codeexample}
+        \end{key}
+\end{enumerate}
+
+
+\subsubsection{信息标签}
+
+信息标签用于给电路符号添加文字。与矩形之类普通节点不同，电路符号通常
+不在“自身上”放文字，文字放在它们旁边（如电阻旁的“$3\,\Omega$”）。
+
+\tikzname\ 已为此提供 |label| 选项。|info| 选项建立在该选项之上，但提供
+若干预定义变体，与电路配合时尤其有用。
+
+\begin{key}{/tikz/info=\opt{|[|\meta{options}|]|\meta{angle}|:|}\meta{text}}
+    此键效果几乎与 |label| 键相同，只是额外自动使用以下样式：
+    %
+    \begin{stylekey}{/tikz/every info}
+        设置此样式以配置信息标签的样式。由于此键\emph{不}用于普通标签，
+        它提供了一种便捷方式：只改变信息标签外观而不影响其他标签。
+    \end{stylekey}
+    %
+    \meta{options} 和 \meta{angle} 直接传给 |label| 命令。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC,every info/.style=red]
+  \node [resistor,info=$3\Omega$] {};
+\end{tikzpicture}
+\end{codeexample}
+
+    |label| 选项的详细讨论见第~\pageref{label-option} 页。
+
+    提示：要把文字放在主节点\emph{上}，把 |center| 用作 \meta{angle}：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC,every info/.style=red]
+  \node [resistor,info=center:$3\Omega$] {};
+  \node [resistor,point up,info=center:$R_1$] at (2,0) {};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/info'=\opt{|[|\meta{options}|]|\meta{angle}|:|}\meta{text}}
+    此键工作方式与 |info| 完全相同，只是在缺少 \meta{angle} 时，默认取
+    |below|，而不是 |label position| 的当前值（通常为 |above|）。这意味着
+    使用 |info| 得到节点上方的标签，使用 |info'| 得到节点下方的标签。若
+    节点已旋转，信息节点的位置也相应旋转。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC,every info/.style=red]
+  \draw (0,0) to[resistor={info={$3\Omega$},info'={$R_1$}}] (3,0)
+              to[resistor={info={$4\Omega$},info'={$R_2$}}] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/info sloped=\opt{|[|\meta{options}|]|\meta{angle}|:|}\meta{text}}
+    此键工作方式同 |info|，只是绘制标签时设置 |transform shape| 选项，
+    使其跟随主节点的倾斜。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC,every info/.style=red]
+  \draw (0,0) to[resistor={info sloped={$3\Omega$}}] (3,0)
+              to[resistor={info sloped={$4\Omega$}}] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/info' sloped=}
+    这是 |info'| 与 |info sloped| 的组合。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC,every info/.style=red]
+  \draw (0,0) to[resistor={info' sloped={$3\Omega$}}] (3,0)
+              to[resistor={info' sloped={$4\Omega$}}] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/circuit declare unit=\marg{name}\marg{unit}}
+    此键用于声明便于给节点附加物理单位的键。思路是：不必写
+    |info=$3\Omega$|，而可写 |ohm=3|；不必写 |info'=$5\mathrm{S}$|，
+    而可写 |siemens'=5|。
+
+    具体地，定义四个键：|/tikz/|\meta{name}、|/tikz/|\meta{name}|'|、
+    |/tikz/|\meta{name} |sloped|、|/tikz/|\meta{name}|'| |sloped|。这些键
+    的参数形式均为 \opt{|[|\meta{options}|]|\meta{angle}|:|}\meta{value}，
+    并（经轻微修改）传给相应的 |info|、|info'|、|info sloped| 或
+    |info' sloped| 键。“轻微修改”如下：传给（比如）|info| 键的文字不是
+    \meta{value}，而是 |$\mathrm{|\meta{value}\meta{unit}|}$|。
+
+    这意味着，在写出 |circuit declare unit={ohm}{\Omega}| 之后，
+    |ohm=5k| 与 |info={[every ohm]$\mathrm{5k\Omega}$}| 效果相同。这里
+    |every ohm| 是一个样式，允许你配置该单位的外观。由于内部使用 |info|
+    键，改变 |every info| 样式即可改变所有单位信息的外观。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC,circuit declare unit={my ohm}{O}]
+  \draw (0,0) to[resistor={my ohm' sloped=3}] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{声明和使用注解}
+
+注解与信息标签相当相似。主要区别是：注解默认通常会绘制某些图形，而不是
+添加文字（尽管注解也可能添加一些文字）。
+
+注解可用以下键声明：
+
+\begin{key}{/tikz/circuit declare annotation=\marg{name}\marg{distance}\marg{path}}
+    此键用于声明名为 \meta{name} 的注解。声明后，它可作为符号的参数，把
+    \meta{path} 中的图形添加到符号上。具体会发生以下事情：
+
+
+    \textbf{主键。}
+    定义两个键：\meta{name} 和 \meta{name}|'|。第二个使注解“镜像并放到”
+    符号的另一侧。这两个键也可像 |info| 键那样接受更多键作为参数。每当
+    使用 \meta{name} 键时，打开一个局部作用域，并在其中完成以下事情：
+    %
+    \begin{enumerate}
+        \item 执行样式 |every| \meta{name}。
+        \item 执行以下样式，然后执行 |arrows=->|：
+            %
+            \begin{stylekey}{/tikz/annotation arrow}
+                此样式应把 |>| 键设为某种理想的箭头头部。
+            \end{stylekey}
+        \item 平移坐标系，使原点位于符号的北锚点。（对 \meta{name}|'| 键，
+            翻转并平移坐标系，使原点位于符号的南锚点。）
+        \item 局部把 |label distance| 设为 \meta{distance}。
+        \item 执行传给 \meta{name} 键的参数选项。
+        \item 执行 \meta{path}。
+    \end{enumerate}
+
+
+    \textbf{用法。}
+    以上一切最好用例子说明。假设想创建一个像小圆弧箭头的注解（如
+    \tikz \draw [->] (0,0) arc (-270:80:1ex);）。可以写出：
+    %
+\begin{codeexample}[code only]
+\tikzset{circuit declare annotation=
+  {circular annotation}
+  {9pt}
+  {(0pt,8pt) arc (-270:80:3.5pt)}
+}
+\end{codeexample}
+    %
+    然后可以这样使用：
+    %
+\tikzset{circuit declare annotation=
+  {circular annotation}
+  {8pt}
+  {(0pt,8pt) arc (-270:80:3.5pt)}
+}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{circuits.ee.IEC}}
+    pre={\tikzset{circuit declare annotation=
+  {circular annotation}
+  {8pt}
+  {(0pt,8pt) arc (-270:80:3.5pt)}
+}}]
+\tikz[circuit ee IEC]
+  \draw (0,0) to [resistor={circular annotation}]   (3,0);
+\end{codeexample}
+    %
+    嗯，并不出彩，因为什么都看不到。原因是 \meta{path} 成为一条路径的
+    一部分，该路径只含符号节点而别无其他。这条路径不绘制也不填充，所以
+    什么都看不到。我们必须使用 |edge| 路径操作：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikzset{circuit declare annotation={circular annotation}{9pt}
+  {(0pt,8pt) edge[to path={arc(-270:80:3.5pt)}] ()}
+}
+\tikz[circuit ee IEC]
+  \draw (0,0) to [resistor={circular annotation}]   (3,0)
+              to [capacitor={circular annotation'}] (3,2);
+\end{codeexample}
+    %
+    \meta{distance} 对正确放置额外的 |info| 标签很重要。存在注解时，信息
+    标签可能需要离符号更远，但并非总是如此。为此，注解定义一个额外的
+    \meta{distance}，应用于作为注解参数给出的所有信息标签。下面例子
+    展示差别：
+    %
+\tikzset{circuit declare annotation={circular annotation}{9pt}
+  {(0pt,8pt) edge[to path={arc (-270:80:3.5pt)}] ()}
+}
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}
+    pre={\tikzset{circuit declare annotation=
+  {circular annotation}
+  {8pt}
+  {(0pt,8pt) arc (-270:80:3.5pt)}
+}}]
+\tikz[circuit ee IEC]
+  \draw (0,0) to [resistor={circular annotation,ohm=5}]   (2,0)
+              to [resistor={circular annotation={ohm=5}}] (4,0);
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{Theming Symbols}
+\label{section-theming-symbols}
+
+对每个符号，都会选定某种图形表示来实际显示该符号。你可以用几种方式
+修改这种图形表示：
+%
+\begin{itemize}
+    \item 可以选择不同的库并使用不同的 |circuit ...| 键。这会改变符号
+        使用的全部图形。
+    \item 一般可通过把 |circuit size unit| 设为不同值，或使用
+        |small circuit symbols| 之类的键，改变图形符号的大小。
+    \item 可以给符号使用的图形添加选项：全局地设置 |every circuit|
+        |symbol| 样式，或局部地设置 |every| \meta{name} 样式（其中
+        \meta{name} 是符号名）。例如，下图中符号粗得离谱，电阻为红色。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}
+  [circuit ee IEC,
+   every circuit symbol/.style={ultra thick},
+   every resistor/.style={red}]
+
+  \draw (0,0) to [inductor] ++(right:3) to [resistor] ++(up:2);
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \item 可以通过写出 |set resistor graphic=| 有选择地改变某个符号使用的
+        图形。
+    \item 可以改变以下一个或多个样式：
+        %
+        \begin{stylekey}{/tikz/circuit symbol open (initially draw)}
+            此样式用于由包围某区域的线条构成的符号。例如，电阻的 IEC
+            版本是一个开放式符号。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC,
+       circuit symbol open/.style={thick,draw,fill=yellow}]
+  \draw (0,0) to [inductor] ++(right:3) to [resistor] ++(up:2);
+\end{codeexample}
+        \end{stylekey}
+        %
+        \begin{stylekey}{/tikz/circuit symbol filled (initially {draw,fill=black})}
+            此样式用于完全填充的符号。例如，电感的变体 IEC 版本是一个
+            填充的黑色矩形。
+        \end{stylekey}
+        %
+        \begin{stylekey}{/tikz/circuit symbol lines (initially draw)}
+            此样式用于只由不包围任何东西的线条构成的符号。例如电容。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC,
+       circuit symbol lines/.style={thick,draw=red}]
+  \draw (0,0) to [capacitor] ++(right:3) to [resistor] ++(up:2);
+\end{codeexample}
+        \end{stylekey}
+        %
+        \begin{stylekey}{/tikz/circuit symbol wires (initially draw)}
+            此样式用于只由“导线”构成的符号。与上一样式的区别是：由导线
+            构成的符号，当线条比普通导线更粗时会显得怪异；而由线条（非
+            导线）构成的符号加粗可能更好看。例子是 |make contact| 符号。
+
+            比较
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC,circuit symbol lines/.style={draw,very thick}]
+  \draw (0,0) to [capacitor={near start},
+                  make contact={near end}] (3,0);
+\end{codeexample}
+            %
+            与
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC,circuit symbol wires/.style={draw,very thick}]
+  \draw (0,0) to [capacitor={near start},
+                  make contact={near end}] (3,0);
+\end{codeexample}
+        \end{stylekey}
+\end{itemize}
+
+|circuit logic IEC| 之类的所有电路环境主要使用 |set and gate graphic=...|
+之类选项来设置某符号使用的图形。事实证明，隐藏在“|...|”部分中的图形
+也总是作为独立样式可用，其名称含库的缩写。例如，|circuit logic IEC|
+选项实际包含以下命令：
+%
+\begin{codeexample}[code only]
+  set and gate graphic = and gate IEC graphic,
+\end{codeexample}
+%
+而 |and gate IEC graphic| 样式定义如下：
+%
+\begin{codeexample}[code only]
+\tikzset{and gate IEC graphic/.style=
+  {
+    circuit symbol open,
+    circuit symbol size=width 2.5 height 4,
+    shape=and gate IEC,
+    inner sep=.5ex
+  }
+}
+\end{codeexample}
+
+通常你不必为此操心，因为不需要直接访问 |and gate IEC graphic| 这样的
+样式，只会使用 |and gate| 键。但有时库会定义图形的\emph{变体}；例如
+IEC 库中电阻图形有两个变体。此时你可以自己写出 |set resistor graphic|，
+把电阻图形设为该变体（或改回原图形）：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[circuit ee IEC]
+  % Standard resistor
+  \draw (0,2) to [resistor] (3,2);
+
+  % Var resistor
+  \begin{scope}[set resistor graphic=var resistor IEC graphic]
+    \draw (0,1) to [resistor] (3,1);
+
+    % Back to original
+    \draw [set resistor graphic=resistor IEC graphic]
+      (0,0) to [resistor] (3,0);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{逻辑电路}
+
+\subsubsection{概览}
+
+\emph{逻辑电路}是含有所谓\emph{逻辑门}（如 |and gate| 或 |xor gate|）的
+电路。逻辑库旨在让绘制这类电路变得容易。
+
+下面先看看原则上可用的不同库以及符号的外观，再更详细地看如何使用符号，
+最后讨论实现细节。
+
+描绘逻辑门有不同方式，因此有不同的（子）库用于绘制它们。它们为以下库中
+声明的符号提供必要的图形表示：
+
+\begin{tikzlibrary}{circuits.logic}
+    本库声明逻辑门符号，但不提供符号图形。本库还定义以下键，但它同样
+    只被间接使用，即由其他库使用：
+    %
+    \begin{key}{/tikz/circuit logic}
+        此样式调用键 |circuit|（其内部调用 |every circuit|），然后定义
+        |inputs| 键，并调用 |every circuit logic| 键。
+        %
+        \begin{key}{/tikz/inputs=\meta{inputs}}
+            此键只在 |circuit logic| 的作用域内定义。在那里，它与
+            |logic gate inputs| 效果相同，见第~\pageref{logic-gate-inputs}
+            页。
+        \end{key}
+        %
+        \begin{stylekey}{/tikz/every circuit logic}
+            用此键配置逻辑电路的外观。
+        \end{stylekey}
+    \end{key}
+\end{tikzlibrary}
+
+由于 |circuits.logic| 库不定义任何实际图形，你需要改用以下库之一：
+
+\begin{tikzlibrary}{circuits.logic.IEC}
+    本库提供基于国际电工委员会推荐门的图形。引入本库后，可用以下键
+    设置一个含逻辑电路的作用域，其中门按此风格显示。
+
+    \begin{key}{/tikz/circuit logic IEC}
+        此键调用 |circuit logic|，并为 |and gate| 等逻辑符号安装类 IEC
+        图形。
+
+        如节~\ref{section-theming-symbols} 所述，库中每个图形符号还有一个
+        保存该特定外观的样式。这些键称为 |and gate IEC graphic|、
+        |or gate IEC graphic| 等。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.IEC}}]
+\begin{tikzpicture}[circuit logic IEC,
+                    every circuit symbol/.style={
+                      logic gate IEC symbol color=black,
+                      fill=blue!20,draw=blue,very thick}]
+  \matrix[column sep=7mm]
+  {
+    \node (i0) {0}; &                            & \\
+                    & \node [and gate] (a1) {};  & \\
+    \node (i1) {0}; &                            & \node [or gate] (o) {};\\
+                    & \node [nand gate] (a2) {}; & \\
+    \node (i2) {1}; &                            & \\
+  };
+  \draw (i0.east) -- ++(right:3mm) |- (a1.input 1);
+  \draw (i1.east) -- ++(right:3mm) |- (a1.input 2);
+  \draw (i1.east) -- ++(right:3mm) |- (a2.input 1);
+  \draw (i2.east) -- ++(right:3mm) |- (a2.input 2);
+  \draw (a1.output) -- ++(right:3mm) |- (o.input 1);
+  \draw (a2.output) -- ++(right:3mm) |- (o.input 2);
+  \draw (o.output) -- ++(right:3mm);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{tikzlibrary}
+
+\begin{tikzlibrary}{circuits.logic.US}
+    本库提供展示“美式”逻辑门的图形。它定义以下键：
+
+    \begin{key}{/tikz/circuit logic US}
+        此样式调用 |circuit logic|，并为 |and gate| 等逻辑符号安装美式
+        图形。例如，它会写出
+        %
+\begin{codeexample}[code only]
+set and gate graphic = and gate US graphic
+\end{codeexample}
+
+        下面是一个例子：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.CDH}}]
+\begin{tikzpicture}[circuit logic CDH,
+                    tiny circuit symbols,
+                    every circuit symbol/.style={
+                      fill=white,draw}]
+  \matrix[column sep=7mm]
+  {
+    \node (i0) {0}; &                            & \\
+                    & \node [and gate] (a1) {};  & \\
+    \node (i1) {0}; &                            & \node [or gate] (o) {};\\
+                    & \node [nand gate] (a2) {}; & \\
+    \node (i2) {1}; &                            & \\
+  };
+  \draw (i0.east) -- ++(right:3mm) |- (a1.input 1);
+  \draw (i1.east) -- ++(right:3mm) |- (a1.input 2);
+  \draw (i1.east) -- ++(right:3mm) |- (a2.input 1);
+  \draw (i2.east) -- ++(right:3mm) |- (a2.input 2);
+  \draw (a1.output) -- ++(right:3mm) |- (o.input 1);
+  \draw (a2.output) -- ++(right:3mm) |- (o.input 2);
+  \draw (o.output) -- ++(right:3mm);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{tikzlibrary}
+
+\begin{tikzlibrary}{circuits.logic.CDH}
+    本库提供基于 A. Croft、R. Davidson 与 M. Hargreaves（1992）
+    \emph{Engineering Mathematics}（Addison-Wesley，82--95）中所用逻辑
+    符号的图形。除与门和与非门外，它们与美式风格符号相同。
+
+    \begin{key}{/tikz/circuit logic CDH}
+        此键调用 |circuit logic US|，并安装两个特殊的与门和与非门，即
+        对与门使用 |set and gate graphic| 配合 |and gate CDH graphic|，
+        与非门同理。
+    \end{key}
+\end{tikzlibrary}
+
+在 |circuit logic XYZ| 作用域内，现在可以使用节~\ref{section-logic-symbols}
+所示的键。下面详细看其中一个，其余工作方式相同：
+
+\begin{key}{/tikz/and gate}
+    此键应传给 |node| 命令。它使节点“看起来像”一个 |and gate|，门的确切
+    外观由所用的电路环境决定。进一步配置 |and gate| 外观见
+    节~\ref{section-theming-symbols}。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.IEC}}]
+\tikz [circuit logic IEC] \node [and gate] {$A$};
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.US}}]
+\tikz [circuit logic US]
+{
+  \node [and gate,point down] {$A$};
+  \node [and gate,point down,info=center:$A$] at (1,0) {};
+}
+\end{codeexample}
+
+    \medskip\textbf{输入。}
+    可以为逻辑门指定多个输入（前提是它们支持多输入：非门——也称反相器
+    ——不支持）。但输入数量有上限，设为 1024，这\emph{远远}超过可能
+    需要的数量。
+
+    以下键用于配置输入。它只在 |circuit logic| 环境内可用。
+
+    \begin{key}{/tikz/inputs=\meta{input list} (initially \char`\{normal,normal\char`\})}
+        若门有 $n$ 个输入，\meta{input list} 应由 $n$ 个字母组成，每个
+        为表示“反相”的 |i| 或表示“正常”的 |n|。反相门由一个小圆圈
+        标示。无论哪种情况，输入锚点都会适当设置，自上而下编号为
+        |input 1|、|input 2|、\ldots 等。若门只支持一个输入，锚点就叫
+        |input|，无数字下标。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.IEC}}]
+\begin{tikzpicture}[circuit logic IEC]
+  \node[and gate,inputs={inini}] (A) {};
+  \foreach \a in {1,...,5}
+    \draw (A.input \a -| -1,0) -- (A.input \a);
+  \draw (A.output) -- ++(right:5mm);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    （此键只是 |logic gate inputs| 的简写，详见第~\pageref{logic-gate-inputs}
+    页。那里还说明了如何配置反相圆圈的大小，以及输入过多时符号尺寸如何
+    增大。）
+
+    \textbf{输出。}
+    每个逻辑门都有一个名为 |output| 的锚点。
+\end{key}
+
+
+\subsubsection{符号：各门}
+\label{section-logic-symbols}
+
+下表列出主 |circuits.logic| 库声明了哪些符号，以及它们在不同子库中的
+外观。
+\medskip
+
+\def\gateexamples#1{%
+  \texttt{#1}
+  \indexkey{#1} &
+  \tikz[baseline,circuit logic IEC] \node[#1,label=] {}; &
+  \tikz[baseline,circuit logic US]  \node[#1] {}; &
+  \tikz[baseline,circuit logic CDH] \node[#1] {};
+}
+\begin{tabular}{lccc}
+  \emph{键} & \emph{在 |circuit logic IEC| 内的外观} & \emph{在 |circuit logic US| 内的外观} & \emph{在 |circuit logic CDH| 内的外观} \\
+      & |circuit logic IEC| & |circuit logic US| & |circuit logic CDH| \\
+  \gateexamples{/tikz/and gate}\\
+  \gateexamples{/tikz/nand gate}\\
+  \gateexamples{/tikz/or gate}\\
+  \gateexamples{/tikz/nor gate}\\
+  \gateexamples{/tikz/xor gate}\\
+  \gateexamples{/tikz/xnor gate}\\
+  \gateexamples{/tikz/not gate}\\
+  \gateexamples{/tikz/buffer gate}
+\end{tabular}
+
+
+\subsubsection{实现：逻辑门形状库}
+
+前面各节描述了创建逻辑电路的 \tikzname\ 接口。本节更仔细地考察底层的
+\pgfname\ 库。
+
+正如有多个 \tikzname\ 电路库一样，底层有两个 \pgfname\ 形状库：一个用于
+创建美式门，一个用于创建 IEC 式门。这些库只定义\emph{形状}。电路库的
+职责是为它们“套主题”，使其“好看”。但原则上你也可以直接使用这些形状。
+
+先从定义输入处理的基础库开始。
+
+\begin{pgflibrary}{shapes.gates.logic}
+    本库定义所有逻辑门形状共用的通用键。
+
+    \begin{key}{/pgf/logic gate inputs=\meta{input list} (initially \char`\{normal,normal\char`\})}
+    \label{logic-gate-inputs}%
+        指定逻辑门的输入。关键字 |inverted| 表示反相输入，即 \pgfname{}
+        会在逻辑门主形状上画一个附带的圆圈。任何不是 |inverted| 的关键字
+        都被视为“正常”或“非反相”输入（不过为可读性，可使用 |normal| 或
+        |non-inverted|），\pgfname{} 不画圆圈。两种情况下，输入锚点都会
+        适当设置，自上而下编号为 |input 1|、|input 2|、\ldots 等。若门只
+        支持一个输入，锚点就叫 |input|，无数字下标。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.IEC}}]
+\begin{tikzpicture}[minimum height=0.75cm]
+  \node[and gate IEC, draw, logic gate inputs={inverted, normal, inverted}]
+    (A) {};
+  \foreach \a in {1,...,3}
+    \draw (A.input \a -| -1,0) -- (A.input \a);
+  \draw (A.output) -- ([xshift=0.5cm]A.output);
+\end{tikzpicture}
+\end{codeexample}
+
+        多输入时，指定一长串列表可能有些繁琐，因此允许以下“简写”（这是
+        对 Jürgen Werber 与 Christoph Bartoschek 想法的扩展）：用 |i|
+        表示反相、|n| 表示正常输入，\meta{input list} 可以\emph{不带逗号}
+        指定。例如 |ini| 等价于 |inverted, normal, inverted|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.US}}]
+\begin{tikzpicture}[minimum height=0.75cm]
+  \node[or gate US, draw,logic gate inputs=inini] (A) {};
+  \foreach \a in {1,...,5}
+    \draw (A.input \a -| -1,0) -- (A.input \a);
+  \draw (A.output) -- ([xshift=0.5cm]A.output);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    门的高度可能增大，以容纳输入数量。实际上它取决于三个变量：$n$ 输入
+    数量，$r$ 标示反相输入的圆半径，$s$ 各输入中心之间的距离。默认高度
+    按表达式 $(n+1)\times\max(2r,s)$ 计算。之后还可能增大，以容纳节点
+    内容或任何最小尺寸要求。
+
+    反相输入圆的半径以及各输入中心之间的距离，可用以下键自定义：
+
+    \begin{key}{/pgf/logic gate inverted radius=\meta{length} (initially 2pt)}
+        设置用于标示反相输入的圆半径。它也是 |nand|、|nor|、|xnor| 和
+        |not| 门反相输出所用圆的半径。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.CDH}}]
+\begin{tikzpicture}[minimum height=0.75cm]
+  \tikzset{every node/.style={shape=nand gate CDH, draw, logic gate inputs=ii}}
+  \node[logic gate inverted radius=2pt] {A};
+  \node[logic gate inverted radius=4pt] at (0,-1) {B};
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/logic gate input sep=\meta{length} (initially .125cm)}
+        设置逻辑门各输入\emph{中心}之间的距离。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.IEC}}]
+\begin{tikzpicture}[minimum size=0.75cm]
+  \draw [help lines] grid (3,2);
+  \tikzset{every node/.style={shape=and gate IEC, draw, logic gate inputs=ini}}
+  \node[logic gate input sep=0.33333cm] at (1,1)(A) {A};
+  \node[logic gate input sep=0.5cm]     at (3,1) (B) {B};
+  \foreach \a in {1,...,3}
+    \draw (A.input \a -| 0,0) -- (A.input \a)
+          (B.input \a -| 2,0) -- (B.input \a);
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \pgfname{} 会增大逻辑门尺寸，以容纳输入数量、反相半径大小以及输入
+    间距。但对本库所有形状，任何尺寸增大（包括任何最小尺寸要求）都会在
+    保持默认宽高比不变的前提下应用。这意味着改变高度会改变宽度，反之
+    亦然。
+\end{pgflibrary}
+
+
+\subsubsection{实现：美式逻辑门形状库}
+
+\begin{pgflibrary}{shapes.gates.logic.US}
+    本库提供“美式”逻辑门形状，名称以标识符 |US| 结尾。此外还提供备选的
+    |and| 和 |nand| 门，基于 A. Croft、R. Davidson 与 M. Hargreaves
+    （1992）\emph{Engineering Mathematics}（Addison-Wesley，82--95）中
+    所用逻辑符号。这两个形状以 |CDH| 结尾。
+
+    “罗盘方位”锚点作用于形状主体，不包含任何反相输入或输出。本库提供
+    一个额外特性，便于逻辑门的相对定位：
+
+    \begin{key}{/pgf/logic gate anchors use bounding box=\meta{boolean} (initially false)}
+        设为 |true| 时，此键确保罗盘方位锚点使用主形状的包围矩形，该
+        矩形忽略任何反相输入或输出，但包含任何 |outer sep|。它\emph{只}
+        影响罗盘方位锚点，且不按形状逐个设置：是否使用包围框由访问锚点时
+        此键的值决定。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.US}}]
+\begin{tikzpicture}[minimum height=1.5cm]
+  \node[xnor gate US, draw, gray!50,line width=2pt] (A) {};
+  \foreach \x/\y/\z in {false/blue/1pt, true/red/2pt}
+    \foreach \a in {north, south, east, west, north east,
+      south east, north west, south west}
+      \draw[logic gate anchors use bounding box=\x, color=\y]
+        (A.\a) circle[radius=\z];
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    本库定义若干形状。每个形状允许的输入数量也一并列出：
+    %
+    \begin{itemize}
+        \item |and gate US|，两个或更多输入
+        \item |and gate CDH|，两个或更多输入
+        \item |nand gate US|，两个或更多输入
+        \item |nand gate CDH|，两个或更多输入
+        \item |or gate US|，两个或更多输入
+        \item |nor gate US|，两个或更多输入
+        \item |xor gate US|，两个或更多输入
+        \item |xnor gate US|，两个或更多输入
+        \item |not gate US|，一个输入
+        \item |buffer gate US|，一个输入
+    \end{itemize}
+
+    下面只详细看其中一个定义的锚点。选择 |nand gate US|，因为它展示了
+    所有“有意思”的锚点。
+
+    \begin{shape}{nand gate US}
+        此形状是与非门，支持两个或更多输入。若指定少于两个输入会报错。
+        下面给出此门在两个非反相输入下的锚点（使用常规罗盘方位锚点）。
+        锚点 |30| 是边界锚点的例子。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.US}}]
+\Huge
+\begin{tikzpicture}
+  \node[name=s,shape=nand gate US,shape example, inner sep=0cm,
+  logic gate inputs={in},
+  logic gate inverted radius=.5cm] {Nand Gate\vrule width1pt height2cm};
+  \foreach \anchor/\placement in
+    {center/above, text/above, 30/above right,
+     mid/right, mid east/left, mid west/above,
+     base/below, base east/below, base west/left,
+     north/above, south/below, east/above, west/above,
+     north east/above, south east/below, south west/below, north west/above,
+     output/right, input 1/above, input 2/below}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+
+        （|shape example| 样式的定义见节~\ref{section-libs-shapes}。）
+    \end{shape}
+\end{pgflibrary}
+
+
+\subsubsection{实现：IEC 式逻辑门形状库}
+
+\begin{pgflibrary}{shapes.gates.logic.IEC}
+    本库提供矩形逻辑门形状。这些形状以 |IEC| 结尾，因为它们基于国际
+    电工委员会推荐的门。
+
+    默认每个门都带一个符号：|and| 和 |nand| 门为 $\char`\&$，|or| 和
+    |nor| 门为 $\geq1$，|not| 和 |buffer| 门为 $1$，|xor| 和 |xnor| 门为
+    $=1$。这些符号自动绘制（内部用“前景”路径绘制），严格说不属于节点
+    内容。但门会被放大，以确保符号位于节点边框内。可用以下键改变符号
+    及其在节点内的位置：
+
+    \begin{key}{/pgf/and gate IEC symbol=\meta{text} (initially \char`\\char\char`\`\char`\\\char`\&)}
+        设置 |and gate| 的符号。注意，若节点被填充，该颜色会用于符号，
+        使其不可见，因此需要把 \meta{text} 设为类似
+        |\color{black}\char`\&| 的形式。或者可用 |logic gate IEC symbol color| 键同时设置所有符号的颜色。
+
+        在 \tikzname\ 中，使用过 |use IEC style logic gates| 键后，此键
+        可由 |and gate symbol| 代替。
+    \end{key}
+
+    \begin{key}{/pgf/nand gate IEC symbol=\meta{text} (initially \char`\\char\char`\`\char`\\\char`\&)}
+        设置 |nand gate| 的符号。在 \tikzname\ 中，使用过
+        |use IEC style logic gates| 键后，此键可由 |nand gate symbol|
+        代替。
+    \end{key}
+
+    \begin{key}{/pgf/or gate IEC symbol=\meta{text} (initially \char`\$\char`\\geq1\char`\$)}
+        设置 |or gate| 的符号。在 \tikzname\ 中，使用过
+        |use IEC style logic gates| 键后，此键可由 |or gate symbol|
+        代替。
+    \end{key}
+
+    \begin{key}{/pgf/nor gate IEC symbol=\meta{text} (initially \char`\$\char`\\geq1\char`\$)}
+        设置 |nor gate| 的符号。在 \tikzname\ 中，使用过
+        |use IEC style logic gates| 键后，此键可由 |nor gate symbol|
+        代替。
+    \end{key}
+
+    \begin{key}{/pgf/xor gate IEC symbol=\meta{text} (initially \char`\{\char`\$=1\char`\$\char`\})}
+        设置 |xor gate| 的符号。注意必须用花括号，因为符号含 |=|。在
+        \tikzname\ 中，使用过 |use IEC style logic gates| 键后，此键可
+        由 |xor gate symbol| 代替。
+    \end{key}
+
+    \begin{key}{/pgf/xnor gate IEC symbol=\meta{text} (initially  \char`\{\char`\$=1\char`\$\char`\})}
+        设置 |xnor gate| 的符号。在 \tikzname\ 中，使用过
+        |use IEC style logic gates| 键后，此键可由 |xnor gate symbol|
+        代替。
+    \end{key}
+
+    \begin{key}{/pgf/not gate IEC symbol=\meta{text} (initially 1)}
+        设置 |not gate| 的符号。在 \tikzname\ 中，使用过
+        |use IEC style logic gates| 键后，此键可由 |not gate symbol|
+        代替。
+    \end{key}
+
+    \begin{key}{/pgf/buffer gate IEC symbol=\meta{text} (initially 1)}
+        设置 |buffer gate| 的符号。在 \tikzname\ 中，使用过
+        |use IEC style logic gates| 键后，此键可由 |buffer gate symbol|
+        代替。
+    \end{key}
+
+    \begin{key}{/pgf/logic gate IEC symbol align=\meta{align} (initially top)}
+        设置逻辑门符号的对齐（在 \tikzname\ 中，使用过
+        |use IEC style logic gates| 键后可省略 |IEC|）。\meta{align} 的
+        规格是由 |top|、|bottom|、|left| 或 |right| 组成的逗号分隔列表。
+        节点边框与符号外缘之间的距离由 |inner xsep| 和 |inner ysep| 的
+        值决定。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.gates.logic.IEC}}]
+\begin{tikzpicture}[minimum size=1cm, use IEC style logic gates]
+    \tikzset{every node/.style={nor gate, draw}}
+  \node (A) at (0,1.5) {};
+  \node [logic gate symbol align={bottom, right}] (B) at (0,0) {};
+  \foreach \g in {A, B}{
+    \foreach \i in {1,2}
+      \draw ([xshift=-0.5cm]\g.input \i) -- (\g.input \i);
+    \draw (\g.output) -- ([xshift=0.5cm]\g.output);
+  }
+\end{tikzpicture}
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{key}{/pgf/logic gate IEC symbol color=\meta{color}}
+        此键同时设置所有符号的颜色。设置符号文字时指定颜色，可逐例覆盖
+        此颜色。
+    \end{key}
+
+    本库定义以下形状：
+    %
+    \begin{itemize}
+        \item |and gate IEC|，两个或更多输入
+        \item |nand gate IEC|，两个或更多输入
+        \item |or gate IEC|，两个或更多输入
+        \item |nor gate IEC|，两个或更多输入
+        \item |xor gate IEC|，两个或更多输入
+        \item |xnor gate IEC|，两个或更多输入
+        \item |not gate IEC|，一个输入
+        \item |buffer gate IEC|，一个输入
+    \end{itemize}
+
+        同样，只详细看与非门：
+
+    \begin{shape}{nand gate IEC}
+        此形状是与非门。支持两个或更多输入。若指定少于两个输入会报错。
+        下面给出此门在两个反相输入下的锚点。锚点 |30| 是边界锚点的
+        例子。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.logic.IEC}}]
+\Huge
+\begin{tikzpicture}
+  \node[name=s,shape=nand gate IEC ,shape example, inner xsep=1cm, inner ysep=1cm,
+    minimum height=6cm, nand gate IEC symbol=\color{black!30}\char`\&,
+    logic gate inputs={in},
+    logic gate inverted radius=0.65cm]
+  {Nand Gate\vrule width1pt height2cm};
+  \foreach \anchor/\placement in
+    {center/above, text/above, 30/above right,
+     mid/right, mid east/left, mid west/above,
+     base/below, base east/below, base west/left,
+     north/above, south/below, east/above, west/above,
+     north east/above, south east/below, south west/below, north west/above,
+     output/right, input 1/above, input 2/below}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+    \end{shape}
+\end{pgflibrary}
+
+
+\subsection{电气工程电路}
+
+\subsubsection{概览}
+
+\emph{电气工程电路}包含电阻、电容、电压源之类符号，以及指向某元件的
+两个箭头之类注解（该元件的行为与光有关）。电气工程库（简称 ee 库）
+提供这类符号和注解。
+
+正如逻辑门一样，绘制 ee 符号有不同方式。目前有一个绘制电路的主库，使用
+国际电工委员会的图形，但你也可以添加自己的库。因此，与逻辑门一样，有
+一个基础库和更专门的库。
+
+\begin{tikzlibrary}{circuits.ee}
+    本库声明 ee 符号，但（大多）不提供符号图形，留给子库。与逻辑门库
+    一样，定义一个通常只供内部使用的键：
+    %
+    \begin{key}{/tikz/circuit ee}
+        此样式调用键 |circuit|（其内部调用 |every circuit|）以及以下样式：
+        %
+        \begin{stylekey}{/tikz/every circuit ee}
+            用此键配置逻辑电路的外观。
+        \end{stylekey}
+    \end{key}
+
+    本库还声明一些标准注解和单位。
+\end{tikzlibrary}
+
+与逻辑电路一样，绘制电路第一步是引入含符号图形的库。目前必须引入
+|circuits.ee.IEC|。
+
+\begin{tikzlibrary}{circuits.ee.IEC}
+    加载本库后，可使用以下样式：
+    %
+    \begin{key}{/tikz/circuit ee IEC}
+        此样式调用 |circuit ee|，并为 |resistor| 等逻辑符号安装类 IEC
+        图形。
+    \end{key}
+\end{tikzlibrary}
+
+在 |circuit ee IEC| 作用域内，现在可使用后续各节列出的符号、单位和
+注解键。下面详细看其中各一个，其余工作方式相同。
+
+先从一个符号例子开始：电阻符号。其他预定义符号列在
+节~\ref{section-circuits-ee-symbols} 及后续各节。
+
+\begin{key}{/tikz/resistor=\opt{\meta{options}}}
+    此键应与 |node| 路径命令或 |to| 路径命令配合使用。
+
+    \medskip\textbf{将此键用于普通节点。}
+    用于节点时，它使该节点“看起来像”电阻（默认在 IEC 库中就是个简单
+    矩形）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC]
+  \node [resistor] {};
+\end{codeexample}
+
+    与普通节点不同，电阻节点一般不应接受任何文字（如 |node [resistor]{foo}|）。电阻的标注应使用 |label|、|info| 和 |ohm| 选项。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC]
+  \node [resistor,ohm=5] {};
+\end{codeexample}
+
+    |resistor| 选项用于普通节点时，\meta{options} 没有实际意义，直接把
+    它们给 |node| 本身即可。因此，下面与上面例子效果相同：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC]
+  \node [resistor={ohm=5}] {};
+\end{codeexample}
+
+    在电路中，你常常想旋转元件。为此，选项 |point up|、|point down|、
+    |point left| 或 |point right| 可能特别有用。它们只是 |rotate=90|
+    之类适当旋转的简写。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC] {
+  \node (R1) [resistor,point up,ohm=5] at (3,1) {};
+  \node (R2) [resistor,ohm=10k]        at (0,0) {};
+  \draw (R2) -| (R1);
+}
+\end{codeexample}
+
+    \medskip\textbf{在 To 路径上使用此键。}
+    在 |circuit ee IEC| 内的 |to| 路径上使用 |resistor| 键时，内部调用
+    |circuit handle symbol| 键。这有一系列效果：
+    %
+    \begin{enumerate}
+        \item 把正在构造的路径切开，为节点腾出位置。
+        \item 该节点是一个 |resistor node|，旋转到“沿”路径指向（除非用
+            |shift only| 之类选项或额外旋转来改变）。
+        \item 传给 |resistor| 键的 \meta{options} 再传给节点。
+        \item 预解析 \meta{options}，识别 |pos| 键或 |at start|、
+            |midway| 之类键。这些键用于确定节点落在 |to| 路径的何处。
+    \end{enumerate}
+
+    由于 |resistor| 键的 \meta{options} 会传给路径上的电阻节点，可以用它
+    给节点加标签。简单例子：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC]
+  \draw (0,0) to [resistor=red]        (3,0)
+              to [resistor={ohm=2\mu}] (3,2);
+\end{codeexample}
+
+    可以给电阻加多个标签，也可以在单条路径上放多个电阻（或其他元件）。
+
+    \medskip\textbf{输入、输出与锚点。}
+    与逻辑门一样，所有 ee 符号都有 |input| 和 |output| 锚点。专用节点
+    可能还有更多这类锚点。此外，ee 符号节点还有四个标准罗盘方位锚点。
+
+    \medskip\textbf{改变外观。}
+    配置所有 |resistor| 的外观见节~\ref{section-theming-symbols}。可用
+    \meta{options} 局部改变单个电阻的外观。
+\end{key}
+
+下面看一个单位例子：欧姆单位。其他预定义单位列在
+节~\ref{section-circuits-units}。
+
+\begin{key}{/tikz/ohm=\meta{value}}
+    此键用于给节点添加一个带特殊文字的 |info| 标签：
+    |$\mathrm{|\meta{value}|\Omega}$|。换言之，|ohm| 键只能与节点选项
+    一起使用；使用时，它把 \meta{value} 放在节点旁，后跟 $\Omega$。由于
+    \meta{value} 排在 |\mathrm| 命令内，写出 |ohm=5k| 得到
+    $\mathrm{5k\Omega}$，|ohm=5p| 得到 $\mathrm{5p\Omega}$，
+    |ohm=5.6\cdot 10^{2}\mu| 得到 $\mathrm{5.6\cdot 10^{2}\mu\Omega}$。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC] \draw (0,0) to [resistor={ohm=5M}] (0,2);
+\end{codeexample}
+
+    除 |ohm| 外也可用 |ohm'|，它把标签放在另一侧。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC] \draw (0,0) to [resistor={ohm'=5M}] (0,2);
+\end{codeexample}
+
+    最后，还有 |ohm sloped| 和 |ohm' sloped| 键，让信息标签随主节点
+    一起旋转。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC]
+  \draw (0,0) to [resistor={ohm sloped=5M}] (0,2)
+        (2,0) to [resistor={ohm' sloped=6f}]  (2,2);
+\end{codeexample}
+
+    可用键 |every ohm| 配置欧姆信息标签的外观。
+\end{key}
+
+最后看一个注解：|light emitting| 注解。其他预定义单位列在
+节~\ref{section-circuits-annotations}。
+
+\begin{key}{/tikz/light emitting=\opt{\meta{options}}}
+    与单位一样，注解应作为额外选项给节点。它使某些图形（此处是两条
+    平行线）放在节点旁。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC] \draw (0,0) to [diode=light emitting] (2,0);
+\end{codeexample}
+
+    \meta{options} 可用于三种用途：
+    %
+    \begin{enumerate}
+        \item 可用 |red| 之类键局部改变此注解的外观。
+        \item 可用 |<-| 或 |-latex| 之类键改变注解中箭头的方向和种类。
+        \item 可在 \meta{options} 内使用 |ohm=5| 或 |info=foo| 之类信息
+            标签。这些信息标签加到主节点（而非注解本身），但标签距离会
+            被改变，以容纳注解占用的空间。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz [circuit ee IEC]
+{
+  \draw (0,2) to [diode={light emitting,info=not good}] (2,2);
+  \draw (0,0) to [diode={light emitting={info=better},
+                         info'=also good}]  (2,0);
+}
+\end{codeexample}
+    \end{enumerate}
+
+    除 |light emitting| 外，还有键 |light emitting'|，它只是把注解放在
+    节点另一侧。
+
+    可用三种方式配置注解外观：
+    %
+    \begin{itemize}
+        \item 设置 |every circuit annotation| 样式。
+        \item 设置 |every light emitting| 样式。
+        \item 设置以下键：
+            %
+            \begin{stylekey}{/tikz/annotation arrow}
+                此样式应把默认 |>| 箭头设为某个理想值。
+            \end{stylekey}
+    \end{itemize}
+\end{key}
+
+\def\eelineexample#1#2{%
+  \texttt{#1}\indexkey{#1}
+   &
+  \tikz[baseline=-.5ex,circuit ee IEC] \draw (0,0) to [#1] (3,0);
+  &
+  \relax\def\temp{#2}
+  \ifx\temp\empty\else
+  {\tikz[baseline=-.5ex,circuit ee IEC,set #2 graphic=var #2 IEC graphic]
+    \draw (0,0) to [#2] (3,0);}
+  \fi \\[.2em]
+}
+\def\eeendexample#1#2{%
+  \texttt{#1}\indexkey{#1}
+   &
+  \tikz[baseline=-.5ex,circuit ee IEC] \draw (0,0) to [#1={at end}] (1.5,0)(3,0);
+  &
+  \relax\def\temp{#2}
+  \ifx\temp\empty\else
+  {\tikz[baseline=-.5ex,circuit ee IEC,set #2 graphic=var #2 IEC graphic]
+    \draw (0,0) to [#2={at end}] (1.5,0)(3,0);}
+  \fi \\[.2em]
+}
+\def\unitexample#1{%
+  \texttt{#1}\indexkey{#1}
+  &
+  \tikz [baseline,inner sep=0pt] \node[#1=1] {};\\
+}
+\def\annotationexample#1{%
+  \texttt{#1}\indexkey{#1}
+  &
+  \tikz[baseline=-.5ex,circuit ee IEC]
+    \draw (0,0) to [resistor={#1}] (2,0)
+                to [diode   ={#1'}] (4,0);\\
+}
+\def\empty{}
+
+
+\subsubsection{符号：标示电流方向}
+\label{section-ee-symbols}
+\label{section-circuits-ee-symbols}
+
+\todosp{why two labels? The first doesn't seem to be used.} 有两个用于标示
+电流方向的符号。这些符号直接定义在 |circuit ee| 内部。
+\medskip
+
+\noindent
+\begin{tabular}{p{5cm}ll}
+    \emph{键} & \emph{外观}\\[.25em]
+    \eelineexample{/tikz/current direction}{}
+    \eelineexample{/tikz/current direction'}{}
+\end{tabular}
+
+\medskip
+这些例子本质上由 |\draw (0,0) to[|\meta{symbol name}|] (3,0);| 生成。
+
+
+\subsubsection{符号：基本元件}
+
+下表列出在 |circuit ee IEC| 环境内描绘的基本符号。要安装备选图形之一，
+需写出 |set| \meta{symbol name} |graphic=var| \meta{symbol name}
+|IEC graphic|。
+\medskip
+
+\noindent
+\begin{tabular}{p{5cm}ll}
+    \emph{键} & \emph{外观}  & \emph{备选外观} \\[.25em]
+    \eelineexample{/tikz/resistor}{resistor}
+    \eelineexample{/tikz/inductor}{inductor}
+    \eelineexample{/tikz/capacitor}{}
+    \eelineexample{/tikz/battery}{}
+    \eelineexample{/tikz/bulb}{}
+    \eelineexample{/tikz/current source}{}
+    \eelineexample{/tikz/voltage source}{}
+    \eelineexample{/tikz/ac source}{}
+    \eelineexample{/tikz/dc source}{}
+    \eeendexample{/tikz/ground}{}
+\end{tabular}
+
+
+\subsubsection{符号：二极管}
+
+下表列出在 |circuit ee IEC| 环境内描绘的二极管。
+\medskip
+
+\noindent
+\begin{tabular}{p{5cm}ll}
+  \emph{键} & \emph{外观}  & \emph{备选外观} \\[.25em]
+  \eelineexample{/tikz/diode}{diode}
+  \eelineexample{/tikz/Zener diode}{Zener diode}
+  \eelineexample{/tikz/Schottky diode}{Schottky diode}
+  \eelineexample{/tikz/tunnel diode}{tunnel diode}
+  \eelineexample{/tikz/backward diode}{backward diode}
+  \eelineexample{/tikz/breakdown diode}{breakdown diode}
+\end{tabular}
+
+
+\subsubsection{符号：触点}
+
+下表列出在 |circuit ee IEC| 环境内描绘的触点。
+\medskip
+
+\noindent
+\begin{tabular}{p{5cm}ll}
+    \emph{键} & \emph{外观}  & \emph{备选外观} \\[.25em]
+    \eelineexample{/tikz/contact}{}
+    \eelineexample{/tikz/make contact}{make contact}
+    \eelineexample{/tikz/break contact}{}
+\end{tabular}
+
+
+\subsubsection{符号：测量仪表}
+
+下表列出在 |circuit ee IEC| 环境内描绘的测量仪表。
+\medskip
+
+\noindent
+\begin{tabular}{p{5cm}ll}
+    \emph{键} & \emph{外观} \\[.25em]
+    \eelineexample{/tikz/amperemeter}{}
+    \eelineexample{/tikz/voltmeter}{}
+    \eelineexample{/tikz/ohmmeter}{}
+\end{tabular}
+
+
+\subsubsection{单位}
+\label{section-circuits-units}
+
+|circuits.ee| 库预定义以下单位键：
+\medskip
+
+\noindent
+\begin{tabular}{p{5cm}c}
+    \emph{键} & \emph{$1$ 单位的外观} \\[.25em]
+    \unitexample{/tikz/ampere}
+    \unitexample{/tikz/volt}
+    \unitexample{/tikz/ohm}
+    \unitexample{/tikz/siemens}
+    \unitexample{/tikz/henry}
+    \unitexample{/tikz/farad}
+    \unitexample{/tikz/coulomb}
+    \unitexample{/tikz/voltampere}
+    \unitexample{/tikz/watt}
+    \unitexample{/tikz/hertz}
+\end{tabular}
+
+
+\subsubsection{注解}
+\label{section-circuits-annotations}
+
+|circuits.ee.IEC| 库定义以下注解：
+\medskip
+
+\noindent
+\begin{tabular}{p{5cm}ll}
+    \emph{键} & \emph{外观} \\[.25em]
+    \annotationexample{/tikz/light emitting}
+    \annotationexample{/tikz/light dependent}
+    \annotationexample{/tikz/direction info}
+    \annotationexample{/tikz/adjustable}
+\end{tabular}
+\medskip
+
+这些线本质上由以下代码生成：
+%
+\begin{codeexample}[code only]
+\draw (0,0)  to [resistor=light emitting] (2,0)  to [diode=light emitting'] (4,0);
+\end{codeexample}
+%
+其他注解同理。
+
+
+\subsubsection{实现：EE 符号形状库}
+
+\tikzname\ 库依赖两个形状库，它们自动引入。通常不需要直接使用这些形状。
+
+\begin{pgflibrary}{shapes.gates.ee}
+    本库定义可供所有 ee 电路库使用的基本形状。目前定义以下形状：
+    %
+    \begin{itemize}
+        \item |rectangle ee|
+        \item |circle ee|
+        \item |direction ee|
+    \end{itemize}
+    %
+    此外，本库定义以下箭头头部：|direction ee| 箭头头部基本等同于带圆角
+    连接的 |triangle 45| 箭头头部。
+
+    \begin{tabular}{ll}
+        \symarrow{direction ee}
+    \end{tabular}
+
+    但与普通箭头头部不同，其尺寸\emph{不}取决于当前线宽，而取决于其箭头
+    选项的值，该值应设为期望尺寸。因此应写出类似
+    |\pgfsetarrowoptions{direction ee}{5pt}| 的代码来设置箭头尺寸。
+\end{pgflibrary}
+
+\begin{shape}{rectangle ee}
+    此形状与普通 |rectangle| 完全相同，只多两个锚点：|input| 锚点是
+    |west| 锚点的别名，|output| 锚点是 |east| 锚点的别名。
+\end{shape}
+
+\begin{shape}{circle ee}
+    同 |rectangle ee| 形状，只是用于圆。
+\end{shape}
+
+\begin{shape}{direction ee}
+    此形状相当特殊，旨在用于“把箭头头部变成形状”。首先应把以下键设为
+    某个箭头头部的名称：
+    %
+    \begin{key}{/pgf/direction ee arrow=\meta{right arrow tip name}}
+        此键的值用于 |direction ee| 形状中描绘的箭头头部。
+    \end{key}
+    %
+    创建 |direction ee| 形状的节点时会发生几件事：
+    %
+    \begin{enumerate}
+        \item 按以下规则计算形状尺寸：设置形状宽度，使形状左边界位于
+            箭头头部左端、右边界位于右端。箭头这左右“端”是箭头自身指定
+            的尖端端和尾端（细节见节~\ref{section-arrow-terminology}）。
+            通常不必操心此宽度设置。
+
+            相比之下，箭头高度由 |minimum height| 的当前设置给出。因此
+            必须正确设置此键，以反映箭头头部的“真实”高度。原因是声明
+            箭头时不指定箭头高度，因此这里无法获得。
+
+            将来高度计算可能改为反映箭头真实高度，因此一般应把
+            |minimum height| 设为与真实高度相同。
+        \item 在形状边界内从左到右添加一条直线到背景路径。
+        \item 先绘制指向右方的箭头头部，再绘制背景路径。
+    \end{enumerate}
+    %
+    此形状的锚点就是罗盘锚点，它们位于一个矩形上，该矩形的宽高即上面
+    算出的宽高。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}
+  \pgfsetarrowoptions{direction ee}{6cm}
+  \node[name=s,shape=direction ee,shape example,minimum height=0.7654*6cm] {};
+  \foreach \anchor/\placement in
+    {center/above, 30/above right,
+     north/above, south/below, east/left, west/right,
+     north east/above, south east/below, south west/below, north west/above,
+     input/left,output/right}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}[direction ee arrow=angle 45]
+  \node[name=s,shape=direction ee,shape example,minimum height=1.75cm] {};
+  \foreach \anchor/\placement in {north/above, south/below,
+                                  output/right, input/left}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{shape}
+
+
+\subsubsection{Implementation: The IEC-Style EE-Symbols Shape Library}
+
+\begin{pgflibrary}{shapes.gates.ee.IEC}
+    本库定义按 IEC 建议描绘 ee 符号的形状。这些形状通常配合前面详述的
+    图形机制使用，但也可直接使用。
+\end{pgflibrary}
+
+\begin{shape}{generic circle IEC}
+    此形状继承自 |circle ee|，后者只是普通 |circle|，左右两端额外带有
+    |input| 和 |output| 锚点。此外，此形状还允许你用以下键指定一条应在
+    背景路径之前添加的路径：
+    %
+    \begin{key}{/pgf/generic circle IEC/before background=\meta{code}}
+        创建 |generic circle IEC| 形状的节点时，此键的当前设置用作“背景
+        前路径”。这意味着在圆背景被绘制/填充/处理之后执行 \meta{code}。
+
+        执行 \meta{code} 时，坐标系已这样变换：点 $(1\mathrm{pt},0\mathrm{pt})$
+        位于圆右端，$(0\mathrm{pt},1\mathrm{pt})$ 位于圆顶端。（更准确地说，
+        这些点恰在径向线中点上。）
+    \end{key}
+    %
+    下面是使用此形状的例子：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz \node [generic circle IEC,
+             /pgf/generic circle IEC/before background={
+               \pgfpathmoveto{\pgfpointorigin}
+               \pgfpathlineto{\pgfpoint{1pt}{0pt}}
+               \pgfpathlineto{\pgfpoint{0pt}{1pt}}
+               \pgfpathlineto{\pgfpoint{-0.5pt}{-0.5pt}}
+               \pgfusepathqstroke
+             },
+             draw] {Hello world};
+\end{codeexample}
+    %
+\end{shape}
+
+\begin{shape}{generic diode IEC}
+    此形状用于描绘二极管。主体形状由一个“指向右方”的三角形占据。锚点
+    位于二极管外围矩形的边界上，见下例。二极管尺寸基于 |minimum width|
+    和 |minimum height| 的当前设置。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}
+  \node[name=s,shape=generic diode IEC,shape example,minimum size=6cm] {};
+  \foreach \anchor/\placement in
+    {center/above, 30/above right,
+     north/above, south/below, east/left, west/right,
+     north east/above, south east/below, south west/below, north west/above,
+     input/left,output/right}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+
+    与 |generic circle IEC| 形状一样，此形状是“通用”的，即有一个专门键
+    用于背景前绘制：
+    %
+    \begin{key}{/pgf/generic diode IEC/before background=\meta{code}}
+        类似 |generic circle IEC| 形状：创建 |generic diode IEC| 形状的
+        节点时，此键当前设置用作“背景前路径”。执行 \meta{code} 时，坐标
+        系已这样变换：原点在二极管三角形的“尖端”，点
+        $(0\mathrm{pt},1\mathrm{pt})$ 在原点正上方、恰为二极管高度的
+        一半，点 $(1\mathrm{pt},0\mathrm{pt})$ 在原点右侧、恰为二极管高度
+        的一半。
+
+        思路是用此键绘制各种二极管端部。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz \node [minimum size=1cm,generic diode IEC,
+             /pgf/generic diode IEC/before background={
+               \pgfpathmoveto{\pgfqpoint{-.5pt}{-1pt}}
+               \pgfpathlineto{\pgfqpoint{.5pt}{-1pt}}
+               \pgfpathmoveto{\pgfqpoint{0pt}{-1pt}}
+               \pgfpathlineto{\pgfqpoint{0pt}{1pt}}
+               \pgfpathmoveto{\pgfqpoint{-.5pt}{1pt}}
+               \pgfpathlineto{\pgfqpoint{.5pt}{1pt}}
+               \pgfusepathqstroke
+             },
+             draw] {};
+\end{codeexample}
+    \end{key}
+\end{shape}
+
+\begin{shape}{breakdown diode IEC}
+    此形状用于描绘双向击穿二极管。二极管尺寸基于 |minimum width| 和
+    |minimum height| 的当前设置。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}
+  \node[name=s,shape=breakdown diode IEC,shape example,minimum width=6cm,minimum height=4cm] {};
+  \foreach \anchor/\placement in
+    {center/above, 30/above right,
+     north/above, south/below, east/left, west/right,
+     north east/above, south east/below, south west/below, north west/above,
+     input/left,output/right}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{shape}
+
+\begin{shape}{var resistor IEC}
+    此形状用于描绘电阻的变体版本。其尺寸按矩形方式计算（因此尺寸取决于
+    |minimum height| 之类）。然后在此矩形内按以下规则建立背景路径：
+    从左端开始，向路径添加锯齿段。每段由一条 45 度线构成：先向上到
+    矩形顶部，再向下到底部，再向上到节点半高。尽可能多地放入段。最后
+    一段经一条直线连接到输出锚点。
+
+    所有这些意味着，一般此形状应远宽于高。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}
+  \node[name=s,shape=var resistor IEC,shape example,minimum width=7cm,minimum height=1cm] {};
+  \foreach \anchor/\placement in
+    {center/above, 30/above right,
+     north/above, south/below, east/left, west/right,
+     north east/above, south east/below, south west/below, north west/above,
+     input/left,output/right}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{shape}
+
+\begin{shape}{inductor IEC}
+    此形状用一条波纹线描绘电感。尺寸计算如下：忽略任何文字和 |inner sep|
+    （通常也不应给出）。|minimum height| 加（两倍）|outer ysep| 指定
+    |north| 与 |south| 锚点间距；|minimum width| 加 |outer xsep| 同理用于
+    |east| 与 |west|。波纹线从左下角画到右下角，波峰为半圆，其高度恰为
+    |minimum height|。形状的 |center| 在 |south| 锚点正上方，距离为
+    |outer ysep|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}
+  \node[name=s,shape=inductor IEC,shape example,minimum width=7cm,minimum height=1cm] {};
+  \foreach \anchor/\placement in
+    {center/above, 30/above right,
+     north/above, south/below, east/left, west/right,
+     north east/above, south east/below, south west/below, north west/above,
+     input/left,output/right}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    与 |var resistor IEC| 一样，尽可能多加波峰，最后一个波峰经直线连接到
+    输出锚点。
+\end{shape}
+
+\begin{shape}{capacitor IEC}
+    此形状基于 |rectangle ee|。但背景路径不是矩形，只绘制构成矩形的
+    “左右两条线”。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}
+  \node[name=s,shape=capacitor IEC,shape example,
+        minimum width=2cm,minimum height=3cm,inner sep=0pt] {};
+  \foreach \anchor/\placement in
+    {center/above, 30/above right,
+     north/above, south/below, east/left, west/right,
+     north east/above, south east/below, south west/below, north west/above,
+     input/left,output/right}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{shape}
+
+\begin{shape}{battery IEC}
+    此形状类似 |capacitor IEC|，但右线只有左线高度的一半。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz \node[shape=battery IEC,shape example,minimum size=2cm,
+            inner sep=0pt] {};
+\end{codeexample}
+    %
+\end{shape}
+
+\begin{shape}{ground IEC}
+    此形状类似 |battery IEC|，只绘制三条高度不同的线。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz \node[shape=ground IEC,shape example,minimum size=2cm,
+            inner sep=0pt] {};
+\end{codeexample}
+    %
+\end{shape}
+
+\begin{shape}{make contact IEC}
+    此形状由一条从左下角到右上角的线构成。尺寸和锚点计算方式同
+    |inductor IEC|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\begin{tikzpicture}
+  \node[name=s,shape=make contact IEC,shape example,minimum width=3cm,minimum height=1cm] {};
+  \foreach \anchor/\placement in
+    {center/above, 30/above right,
+     north/above, south/below, east/left, west/right,
+     north east/above, south east/below, south west/below, north west/above,
+     input/left,output/right}
+     \draw[shift=(s.\anchor)] plot[mark=x] coordinates{(0,0)}
+       node[\placement] {\scriptsize\texttt{(s.\anchor)}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{shape}
+
+\begin{shape}{var make contact IEC}
+    此形状工作方式同 |make contact IEC|，只是在路径左下角加一个小圆。该
+    圆半径为节点宽度的十二分之一。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz \node[shape=var make contact IEC,shape example,
+            minimum height=1cm,minimum width=3cm,inner sep=0pt] {};
+\end{codeexample}
+    %
+\end{shape}
+
+\begin{shape}{break contact IEC}
+    此形状描绘一个可断开的触点。工作方式同 |make contact IEC|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{circuits.ee.IEC}}]
+\tikz \node[shape=break contact IEC,shape example,
+            minimum height=1cm,minimum width=3cm,inner sep=0pt] {};
+\end{codeexample}
+    %
+\end{shape}

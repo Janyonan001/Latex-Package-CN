@@ -1,0 +1,94 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{分层图形}
+\label{section-layers}
+
+\subsection{概述}
+
+\pgfname\ 提供一种分层机制，用于由多个层组合图形。（不要把这种机制与 \pgfname\ 系统由哪些概念性“软件层”组成相混淆。）层在图形程序中很常用。其思路是：你可以按任意顺序在不同层上绘图。于是你可以先在“背景”层上画些东西，再在“前景”层上画些东西，然后在“中间”层上画些东西，接着再到背景层上画些东西，如此反复。最后，无论你以何种顺序在各层上绘图，各层都会按固定顺序“相互堆叠”在一起，得到最终图片。因此，画在中间层上的任何内容都会位于背景层全部内容之上。
+
+通常你不需要使用不同的层，因为把图形命令“排序”到无需分层并不困难。不过在某些情形下，你只有在“别的东西”画出来之后，才“知道”应该把什么画在它后面。
+
+例如，假设你想在图片后面画一个黄色背景。背景应与图片的边界框同样大，再外加一点边框。如果你在图片开始时就知道其边界框的尺寸，这很容易做到。然而一般情况并非如此，你需要在标准“main”层之外再创建一个“背景”层。这样，在图片末尾、边界框已经确定之后，就可以向图片添加一个尺寸合适的矩形。
+
+
+\subsection{声明层}
+
+在 \pgfname\ 中，层通过名称引用。标准层在某些方面略有特殊，名为 |main|。若未另行指定，所有图形命令都被添加到 |main| 层。你可以使用以下命令声明一个新层：
+
+\begin{command}{\pgfdeclarelayer\marg{名称}}
+    该命令声明一个名为 \meta{name} 的层，供以后使用。主要是建立一些内部簿记。
+\end{command}
+
+使用层的下一步是告诉 \pgfname\ 哪些层将参与实际图片，以及它们的堆叠顺序。因此，声明的层可以多于实际使用的层。
+
+\begin{command}{\pgfsetlayers\marg{层列表}}
+    该命令告诉 \pgfname\ 图片中将使用哪些层。它们按给出的顺序相互堆叠。|main| 层始终应出现在列表中。示例如下：
+    %
+\begin{codeexample}[code only]
+\pgfdeclarelayer{background}
+\pgfdeclarelayer{foreground}
+\pgfsetlayers{background,main,foreground}
+\end{codeexample}
+
+    该命令应给出在任何图片之外，或“直接位于”某张图片内部。这里的“直接位于”是指在 |\pgfsetlayers| 与对应的 |\end{pgfpicture}| 之间不应再有更深一层的 \TeX\ 分组（不得有闭合花括号，不得有 |\end{...}|）。若 |\pgfsetlayers| 在 |\end{tikzpicture}| 之前给出，它同样有效（限制类似）。
+\end{command}
+
+
+\subsection{使用层}
+
+图片的各层声明好之后，就可以开始“填充”它们。如前所述，所有图形命令通常被添加到 |main| 层。借助 |{pgfonlayer}| 环境，你可以告诉 \pgfname\ 某些命令应改为添加到指定层。
+
+\begin{environment}{{pgfonlayer}\marg{层名}}
+    整个 \meta{environment contents} 被添加到名为 \meta{layer name} 的层。该环境可在图片内的任何位置使用。因此，即使它用在 |{pgfscope}| 或某个 \TeX\ 分组内部，其内容仍会被添加到“整幅”图片中。在同一幅图片内多次使用本环境，会使 \meta{environment contents} 累积。
+
+    \emph{注意：}你\emph{不能}使用本环境向 |main| 层添加任何内容。向 main 层添加内容的唯一途径，是在所有 |{pgfonlayer}| 环境之外给出图形命令。
+    %
+\begin{codeexample}[]
+\pgfdeclarelayer{background layer}
+\pgfdeclarelayer{foreground layer}
+\pgfsetlayers{background layer,main,foreground layer}
+\begin{tikzpicture}
+  % On main layer:
+  \fill[blue] (0,0) circle [radius=1cm];
+
+  \begin{pgfonlayer}{background layer}
+    \fill[yellow] (-1,-1) rectangle (1,1);
+  \end{pgfonlayer}
+
+  \begin{pgfonlayer}{foreground layer}
+    \node[white] {foreground};
+  \end{pgfonlayer}
+
+  \begin{pgfonlayer}{background layer}
+    \fill[black] (-.8,-.8) rectangle (.8,.8);
+  \end{pgfonlayer}
+
+  % On main layer again:
+  \fill[blue!50] (-.5,-1) rectangle (.5,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{environment}
+
+\begin{plainenvironment}{{pgfonlayer}\marg{层名}}
+    该环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfonlayer}\marg{层名}}
+    该环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

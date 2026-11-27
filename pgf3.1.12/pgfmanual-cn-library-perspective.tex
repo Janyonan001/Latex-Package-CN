@@ -1,0 +1,428 @@
+
+\section{三点透视绘图库}
+
+\noindent\emph{作者：Max Snippe}
+
+\begin{tikzlibrary}{perspective}
+  本库提供使用一个、两个或三个灭点进行透视绘图的工具。
+\end{tikzlibrary}
+
+
+\subsection{坐标系}
+
+\begin{coordinatesystem}{three point perspective}
+  |three point perspective| 坐标系与 |xyz| 坐标系非常相似，区别在于它
+  会以透视投影显示给定坐标。
+  %
+  \begin{key}{/tikz/cs/x=\meta{数}（初始为 0）}
+    坐标的 $x$ 分量，应\emph{不带}单位给出。
+  \end{key}
+  %
+  \begin{key}{/tikz/cs/y=\meta{数}（初始为 0）}
+    同 |x|。
+  \end{key}
+  %
+  \begin{key}{/tikz/cs/z=\meta{数}（初始为 0）}
+    同 |x|。
+  \end{key}
+\end{coordinatesystem}
+
+\begin{coordinatesystem}{tpp}
+  |tpp| 坐标系是 |three point perspective| 坐标系的别名。
+\end{coordinatesystem}
+
+
+\subsection{设置视角}
+
+\begin{key}{/tikz/3d view=\marg{方位角}\marg{仰角}
+    (default \{-30\}\{15\})}
+  使用 |3d view| 选项可以定义三维坐标在二维页面上的投影。它由以下旋转
+  确定：先绕 $z$ 轴旋转 $-\meta{方位角}$，再绕（新的）$x$ 轴旋转
+  \meta{仰角}，如下图所示。
+
+  \begin{tikzpicture}[
+    viewpoint/.pic={
+      \draw (22.5:0.45) -- (0,0) -- (-22.5:0.45);
+      \draw (0,0) ++ (22.5:0.35) arc (22.5:-22.5:0.35);
+      \draw (0.225,0) circle [x radius=0.02, y radius=0.09];
+    }]
+    \begin{scope}[3d view={-20}{20}]
+      \draw[->] (-3,0,0) -- (3,0,0) node[pos=1.05]{x};
+      \draw[->] (0,-3,0) -- (0,3,0) node[pos=1.05]{y};
+      \draw[->] (0,0,-1) -- (0,0,3) node[pos=1.05]{z};
+
+      \pgfmathsetmacro\az{50}
+      \begin{scope}[canvas is xy plane at z=0]
+        \draw[->] (0,0) ++(0,-2) arc (-90:-90+\az:2) coordinate[pos=0.5](az);
+        \draw (az) -- ++(-90+\az/2:1) node[below]{\meta{azimuth}};
+        \draw[dashed] (0,0) -- ++(-90+\az:3);
+      \end{scope}
+      \begin{scope}[rotate around z=\az]
+        \pgfmathsetmacro\el{50}
+        \begin{scope}[canvas is yz plane at x=0]
+          \draw[->] (0,0) ++(-2.5,0) arc (180:180-\el:2.5)
+            coordinate[pos=0.5](el);
+          \draw (el) -- ++(180-\el/2:1) node[above]{\meta{elevation}};
+          \draw[dashed] (0,0) --
+            pic[solid,sloped,transform shape,pos=1.2]{viewpoint} ++(180-\el:3);
+        \end{scope}
+      \end{scope}
+    \end{scope}
+  \end{tikzpicture}
+
+  例如，当 \meta{方位角} 和 \meta{仰角} 都为 0$^\circ$ 时，$+z$ 指向
+  上方，$+x$ 指向右方。默认值如下图所示。
+  %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[3d view]
+  \draw[->] (-1,0,0) -- (1,0,0) node[pos=1.1]{x};
+  \draw[->] (0,-1,0) -- (0,1,0) node[pos=1.1]{y};
+  \draw[->] (0,0,-1) -- (0,0,1) node[pos=1.1]{z};
+\end{tikzpicture}
+\end{codeexample}
+\end{key}
+
+\begin{stylekey}{/tikz/isometric view}
+  一种特殊的 |3d view| 是等轴测视角，可用 |isometric view| 样式设置。
+  它只是把 |3d view| 设为 |{-45}{35.26}|。\meta{仰角} 的值由
+  $\arctan(1/\sqrt{2})$ 确定。在等轴测投影中，任意两轴之间的夹角都是
+  120$^\circ$，如下图所示。
+  %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[isometric view]
+  \draw[->] (-1,0,0) -- (1,0,0) node[pos=1.1]{x};
+  \draw[->] (0,-1,0) -- (0,1,0) node[pos=1.1]{y};
+  \draw[->] (0,0,-1) -- (0,0,1) node[pos=1.1]{z};
+\end{tikzpicture}
+\end{codeexample}
+\end{stylekey}
+
+
+\subsection{定义透视}
+
+本节将使用下面这个示例长方体配合各种缩放。作为参照，也会显示未经透视
+投影的坐标轴。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\newcommand\simplecuboid[3]{%
+  \fill[gray!80!white] (tpp cs:x=0,y=0,z=#3)
+    -- (tpp cs:x=0,y=#2,z=#3)
+    -- (tpp cs:x=#1,y=#2,z=#3)
+    -- (tpp cs:x=#1,y=0,z=#3) -- cycle;
+  \fill[gray]  (tpp cs:x=0,y=0,z=0)
+    -- (tpp cs:x=0,y=0,z=#3)
+    -- (tpp cs:x=0,y=#2,z=#3)
+    -- (tpp cs:x=0,y=#2,z=0) -- cycle;
+  \fill[gray!50!white] (tpp cs:x=0,y=0,z=0)
+    -- (tpp cs:x=0,y=0,z=#3)
+    -- (tpp cs:x=#1,y=0,z=#3)
+    -- (tpp cs:x=#1,y=0,z=0) -- cycle;}
+\newcommand{\simpleaxes}[3]{%
+  \draw[->] (-0.5,0,0) -- (#1,0,0) node[pos=1.1]{x};
+  \draw[->] (0,-0.5,0) -- (0,#2,0) node[pos=1.1]{y};
+  \draw[->] (0,0,-0.5) -- (0,0,#3) node[pos=1.1]{z};}
+
+\begin{tikzpicture}[3d view]
+  \simplecuboid{2}{2}{2}
+  \simpleaxes{2}{2}{2}
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[setup code,hidden]
+\newcommand\simplecuboid[3]{%
+  \fill[gray!80!white] (tpp cs:x=0,y=0,z=#3)
+    -- (tpp cs:x=0,y=#2,z=#3)
+    -- (tpp cs:x=#1,y=#2,z=#3)
+    -- (tpp cs:x=#1,y=0,z=#3) -- cycle;
+  \fill[gray]  (tpp cs:x=0,y=0,z=0)
+    -- (tpp cs:x=0,y=0,z=#3)
+    -- (tpp cs:x=0,y=#2,z=#3)
+    -- (tpp cs:x=0,y=#2,z=0) -- cycle;
+  \fill[gray!50!white] (tpp cs:x=0,y=0,z=0)
+    -- (tpp cs:x=0,y=0,z=#3)
+    -- (tpp cs:x=#1,y=0,z=#3)
+    -- (tpp cs:x=#1,y=0,z=0) -- cycle;}
+
+\newcommand{\simpleaxes}[3]{%
+  \draw[->] (-0.5,0,0) -- (#1,0,0) node[pos=1.1]{x};
+  \draw[->] (0,-0.5,0) -- (0,#2,0) node[pos=1.1]{y};
+  \draw[->] (0,0,-0.5) -- (0,0,#3) node[pos=1.1]{z};}
+\end{codeexample}
+
+\begin{key}{/tikz/perspective=\meta{灭点}
+    (default p=\{(10,0,0)\},q=\{(0,10,0)\},r=\{(0,0,20)\})}
+  透视的“强度”可以通过设置灭点位置来确定。默认值在 $x$、$y$ 方向的
+  透视比 $z$ 方向更强，如下图所示。
+  %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[3d view,perspective]
+  \simplecuboid{2}{2}{2}
+  \simpleaxes{2}{2}{2}
+\end{tikzpicture}
+\end{codeexample}
+%
+  从这个示例还可以看出，长方体的最大尺寸不再是 2×2×2。这是透视投影
+  固有的特性。
+  %
+  \begin{key}{/tikz/perspective/p=\marg{x,y,z} (initially (0,0,0))}
+    用 |p| 键设置灭点位置，该灭点决定 $x$ 方向透视的“强度”。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  3d view,
+  perspective={
+    p = {(5,0,0)}}]
+  \simplecuboid{2}{2}{2}
+  \simpleaxes{2}{2}{2}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    还要注意，只提供 |p| 时，$y$ 和 $z$ 方向的透视会被关闭。
+
+    要关闭 $x$ 方向的透视，必须把 |p| 的 $x$ 分量设为 \texttt{0}
+    （例如 |p={(0,a,b)}|，其中 \texttt{a}、\texttt{b} 可为任意数字并
+    会被忽略）；也可以提供 |q| 和 |r| 而省略 |p|。
+
+    通过改变 |p| 的 $y$、$z$ 分量，可以得到各种效果。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  3d view,
+  perspective={
+    p = {(5,0,1)}}]
+  \simplecuboid{2}{2}{2}
+  \simpleaxes{2}{2}{2}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  3d view,
+  perspective={
+    p = {(5,1,0)}}]
+  \simplecuboid{2}{2}{2}
+  \simpleaxes{2}{2}{2}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  3d view,
+  perspective={
+    p = {(5,1,1)}}]
+  \simplecuboid{2}{2}{2}
+  \simpleaxes{2}{2}{2}
+\end{tikzpicture}
+\end{codeexample}
+    %
+  \end{key}
+  %
+  \begin{key}{/tikz/perspective/q=\marg{x,y,z} (initially (0,0,0))}
+    与 |p| 类似，但可通过把其 $y$ 分量设为 \texttt{0} 来关闭。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  3d view,
+  perspective={
+    q = {(0,5,0)}}]
+  \simplecuboid{2}{2}{2}
+  \simpleaxes{2}{2}{2}
+\end{tikzpicture}
+\end{codeexample}
+    %
+  \end{key}
+  %
+  \begin{key}{/tikz/perspective/r=\marg{x,y,z} (initially (0,0,0))}
+    与 |p| 类似，但可通过把其 $z$ 分量设为 \texttt{0} 来关闭。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  3d view,
+  perspective={
+    r = {(0,0,5)}}]
+  \simplecuboid{2}{2}{2}
+  \simpleaxes{2}{2}{2}
+\end{tikzpicture}
+\end{codeexample}
+    %
+  \end{key}
+\end{key}
+
+
+\subsection{已知不足}
+
+目前有若干功能无法工作，主要原因是 PGF 在底层使用二维坐标系，而透视
+投影是一种需要同时掌握三个坐标的非线性仿射变换；处理三维坐标时，这
+三个坐标目前会丢失。问题包括但不限于：
+%
+\begin{itemize}
+    \item |shift|、|xshift|、|yshift| 等键无法工作。
+    \item |rotate around x|、|rotate around y|、|rotate around z|
+      等键无法工作。
+    \item 单位无法使用。
+    \item |3d| 库的大多数键不受支持，例如所有 |canvas is .. plane|
+      键。
+\end{itemize}
+
+
+\subsection{示例}
+
+位于绘图“下方”的 |r| 可以模拟微距效果。
+%
+\nopagebreak
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  isometric view,
+  perspective={
+    p = {(8,0,0)},
+    q = {(0,8,0)},
+    r = {(0,0,-8)}}]
+
+  \simplecuboid{2}{2}{2}
+
+\end{tikzpicture}
+\end{codeexample}
+
+透视绘图固有的一个奇特现象是：无论坐标沿灭点方向走多远，都永远无法
+到达灭点。
+%
+\nopagebreak
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  isometric view,
+  perspective={
+    p = {(4,0,0)},
+    q = {(0,4,0)}}]
+
+    \node[fill=red,circle,inner sep=1.5pt,label=above:p] at (4,0,0){};
+
+    \foreach \i in {0,...,100}{
+      \filldraw[fill = gray] (tpp cs:x=\i,y=0,z=0)
+        -- (tpp cs:x=\i+0.5,y=0,z=0)
+        -- (tpp cs:x=\i+0.5,y=2,z=0)
+        -- (tpp cs:x=\i,y=2,z=0)
+        -- cycle;}
+\end{tikzpicture}
+\end{codeexample}
+
+即使是简单示例，加入透视也可能给绘图增添一个“维度”。本例中，两个
+灭点比三个灭点得到更直观的效果。
+%
+\nopagebreak
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  scale=0.7,
+  3d view,
+  perspective={
+    p = {(20,0,0)},
+    q = {(0,20,0)}}]
+
+  \filldraw[fill=brown] (tpp cs:x=0,y=0,z=0)
+    -- (tpp cs:x=0,y=4,z=0)
+    -- (tpp cs:x=0,y=4,z=2)
+    -- (tpp cs:x=0,y=2,z=4)
+    -- (tpp cs:x=0,y=0,z=2) -- cycle;
+  \filldraw[fill=red!70!black] (tpp cs:x=0,y=0,z=2)
+    -- (tpp cs:x=5,y=0,z=2)
+    -- (tpp cs:x=5,y=2,z=4)
+    -- (tpp cs:x=0,y=2,z=4) -- cycle;
+  \filldraw[fill=brown!80!white] (tpp cs:x=0,y=0,z=0)
+    -- (tpp cs:x=0,y=0,z=2)
+    -- (tpp cs:x=5,y=0,z=2)
+    -- (tpp cs:x=5,y=0,z=0) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+灭点靠近时，平行线的畸变会非常强烈，可能导致 \texttt{Dimension too
+large} 错误。
+%
+\nopagebreak
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  3d view,
+  perspective={
+    p = {(2,0,0)},
+    q = {(0,2,0)},
+    r = {(0,0,2)}},
+  scale=4,
+  vanishing point/.style={fill,circle,inner sep=2pt}]
+
+  \simplecuboid{3}{1}{2}
+
+  \node[vanishing point,label = right:p] (p) at (2,0,0){};
+  \node[vanishing point,label = left:q] (q) at (0,2,0){};
+  \node[vanishing point,label = above:r] (r) at (0,0,2){};
+
+  \begin{scope}[dotted]
+    \foreach \y in {0,1}{
+      \foreach \z in {0,2}{
+        \draw (tpp cs:x=0,y=\y,z=\z) -- (p.center);}}
+    \foreach \x in {0,3}{
+      \foreach \z in {0,2}{
+        \draw (tpp cs:x=\x,y=0,z=\z) -- (q.center);}}
+    \foreach \x in {0,3}{
+      \foreach \y in {0,1}{
+        \draw (tpp cs:x=\x,y=\y,z=0) -- (r.center);}}
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+% A more complex example.
+\iffalse
+Of course these examples can become as complex as desired, but as with any 3D
+drawing using \tikzname, the order of drawing commands is important and can
+become increasingly more complex.
+%
+\nopagebreak
+\begin{codeexample}[preamble={\usetikzlibrary{perspective}}]
+\begin{tikzpicture}[
+  cycle of vertices/.style 2 args={
+    insert path={
+      foreach \i [count=\j,evaluate=\j as \k using
+        {ifthenelse(\j==1,"","-- "}] in {#2}{\k (vert-#1-\i)} -- cycle}},
+  scale=0.7,
+  line join=round,
+  bottom/.style={draw=white!50!black,fill=white!40!black},
+  front/.style={draw=white!50!black,fill=black},
+  side/.style={draw=white!50!black,fill=white!80!black},
+]
+  \begin{scope}[
+    3d view={-20}{0},
+    perspective={
+      p = {(20,0,0)},
+      q = {(0,20,0)},
+      r = {(5,1,50)},
+    }]
+    \path foreach \x/\y/\z [count=\i] in {
+      3.5/2.0/0.0,3.5/2.0/4.0,6.0/2.0/4.0,6.5/2.0/3.5,6.5/2.0/0.5,6.0/2.0/0.0,
+      4.5/2.0/1.0,4.5/2.0/3.0,5.5/2.0/3.0,5.5/2.0/1.0,3.5/0.0/0.0,3.5/0.0/4.0,
+      6.0/0.0/4.0,6.5/0.0/3.5,6.5/0.0/0.5,6.0/0.0/0.0,4.5/0.0/1.0,4.5/0.0/3.0,
+      5.5/0.0/3.0,5.5/0.0/1.0%
+    }{(tpp cs:x=\x,y=\y,z=\z) coordinate[name=vert-D-\i]};
+    \filldraw[front,cycle of vertices={D}{1,...,6},
+      cycle of vertices={D}{7,10,9,8}];
+    \filldraw[side,cycle of vertices={D}{10,9,19,20}];
+    \filldraw[bottom,cycle of vertices={D}{8,9,19,18}];
+    \filldraw[front,cycle of vertices={D}{11,...,16},
+      cycle of vertices={D}{17,20,19,18}];
+    \filldraw[side,cycle of vertices={D}{1,2,12,11}];
+    % '3'
+    \path foreach \x/\y/\z [count=\i] in {
+      0.0/2.0/0.0,0.0/2.0/1.0,2.0/2.0/1.0,2.0/2.0/1.5,0.0/2.0/1.5,0.0/2.0/2.5,
+      2.0/2.0/2.5,2.0/2.0/3.0,0.0/2.0/3.0,0.0/2.0/4.0,3.0/2.0/4.0,3.0/2.0/0.0,
+      0.0/0.0/0.0,0.0/0.0/1.0,2.0/0.0/1.0,2.0/0.0/1.5,0.0/0.0/1.5,0.0/0.0/2.5,
+      2.0/0.0/2.5,2.0/0.0/3.0,0.0/0.0/3.0,0.0/0.0/4.0,3.0/0.0/4.0,3.0/0.0/0.0%
+    }{(tpp cs:x=\x,y=\y,z=\z) coordinate[name=vert-3-\i]};
+    \filldraw[front,cycle of vertices={3}{1,...,12}];
+    \filldraw[side,cycle of vertices={3}{3,4,16,15}];
+    \filldraw[side,cycle of vertices={3}{7,8,20,19}];
+    \filldraw[side,cycle of vertices={3}{1,2,14,13}];
+    \filldraw[side,cycle of vertices={3}{5,6,18,17}];
+    \filldraw[side,cycle of vertices={3}{9,10,22,21}];
+    \filldraw[bottom,cycle of vertices={3}{4,5,17,16}];
+    \filldraw[bottom,cycle of vertices={3}{8,9,21,20}];
+    \filldraw[front,cycle of vertices={3}{13,...,24}];
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+\fi

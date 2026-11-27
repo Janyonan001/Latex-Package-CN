@@ -1,0 +1,1116 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{坐标、画布与非线性变换}
+
+\subsection{概述}
+
+\pgfname 提供缩放、平移、旋转（这些操作统称\emph{变换}）图形的不同
+方式：可以对所有坐标应用\emph{坐标变换}，可以对绘制所用画布应用
+\emph{画布变换}，还可以应用\emph{额外的非线性变换}。（“坐标”变换
+和“画布”变换这两个名称并非标准术语，我仅为本手册目的引入。）
+
+区别如下：
+%
+\begin{itemize}
+    \item 顾名思义，坐标变换只作用于坐标。例如，指定
+        |\pgfpoint{1cm}{2cm}| 这样的坐标并希望“使用”它（例如作为
+        |\pgfpathmoveto| 命令的参数）时，坐标变换矩阵会作用于该
+        坐标，得到一个新坐标。接着举例，若当前坐标变换是“放大
+        两倍”，坐标 |\pgfpoint{1cm}{2cm}| 实际指向点
+        $(2\mathrm{cm},4\mathrm{cm})$。
+
+        请注意，坐标变换\emph{只}作用于坐标，不作用于（比方说）
+        线宽、渐变或文字。
+    \item “画布变换”（如“放大两倍”）的效果可这样想象：先在一张
+        “橡胶画布”上正常画图，完成后再变换整张画布（本例中拉伸
+        两倍）。所得图像里\emph{一切}都变大：文字、线条、坐标、
+        渐变。
+    \item 非线性变换是坐标变换的一种特殊形式，顾名思义它不是线性
+        的。对非线性变换的支持与线性坐标变换很不一样，主要原因是
+        速度：线性坐标变换可极快应用（\pgfname 几乎不断地在做），
+        而非线性变换既难应用也难使用。因此，非线性实现在专门模块
+        |nonlineartransformations| 中，必须显式加载；默认不可用。
+\end{itemize}
+
+多数情况下，优先使用坐标变换而非画布变换。使用画布变换时，
+\pgfname 会丢失节点和形状的坐标跟踪；而且画布变换常引起改变文字
+大小等不理想效果。基于这些原因，\pgfname 让设置坐标变换很容易，
+改变画布变换稍难；由于非线性变换带来速度代价，设置起来更难。
+
+
+\subsection{坐标变换}
+\label{section-linear-coordinate-transformations}
+
+\subsubsection{PGF 如何跟踪坐标变换矩阵}
+\label{section-transform-cm}
+
+\pgfname 内部有一个坐标变换矩阵。该矩阵只在“某些情形下”作用于坐标，
+并不总是“无论如何”都作用于每个坐标。相反，\pgfname 会比较智能地
+判断何时、如何应用此矩阵。最典型的例子是路径构造命令，它们把坐标
+变换矩阵作用于自身输入。
+
+坐标变换矩阵由四个数 $a,b,c,d$ 和两个尺寸 $s,t$ 组成。作用于坐标
+$(x,y)$ 时，得到新坐标 $(ax+cy+s,bx+dy+t)$。变换矩阵一般如何工作
+的更多细节，请参阅（例如）\textsc{pdf} 或 PostScript 参考文档，或
+计算机图形学教材。
+
+初始时坐标变换矩阵为单位矩阵，更确切地说 $a=1,b=0,c=0,d=1,
+s=0\mathrm{pt},t=0\mathrm{pt}$。
+
+各坐标变换命令通过把矩阵与另一个变换矩阵拼接来修改它。这样，接连
+使用多个变换命令的效果会\emph{累积}。
+
+坐标变换矩阵只对当前 \TeX 分组局部有效（不同于画布变换矩阵只对当前
+|{pgfscope}| 局部有效）。因此，向坐标变换矩阵加入坐标变换的效果只
+持续到当前 \TeX 分组结束。
+
+
+\subsubsection{相对坐标变换命令}
+
+下面的命令向当前坐标变换矩阵加入一个基础坐标变换。对所有命令，变换
+都\emph{附加}在已有坐标变换之上应用。
+
+\begin{command}{\pgftransformshift\marg{point}}
+    把坐标平移 \meta{point}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformshift{\pgfpoint{1cm}{1cm}}
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformxshift\marg{dimensions}}
+    沿 $x$ 轴把坐标平移 \meta{dimension}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformxshift{.5cm}
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformyshift\marg{dimensions}}
+    与 |\pgftransformxshift| 相同，只是用于 $y$ 轴。
+\end{command}
+
+\begin{command}{\pgftransformscale\marg{factor}}
+    把坐标按 \meta{factor} 缩放。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformscale{.75}
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformxscale\marg{factor}}
+    沿 $x$ 方向按 \meta{factor} 缩放坐标。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformxscale{.75}
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformyscale\marg{factor}}
+    与 |\pgftransformxscale| 相同，只是用于 $y$ 轴。
+\end{command}
+
+\begin{command}{\pgftransformxslant\marg{factor}}
+    沿 $x$ 方向把坐标倾斜 \meta{factor}。这里因子 |1| 表示 $45^\circ$。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformxslant{.5}
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformyslant\marg{factor}}
+    沿 $y$ 方向把坐标倾斜 \meta{factor}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformyslant{-1}
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\begin{command}{\pgftransformrotate\marg{angles}}
+    把坐标逆时针旋转 \meta{angles} 度。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformrotate{30}
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformtriangle\marg{a}\marg{b}\marg{c}}
+    此命令变换坐标系，使由点 \meta{a}、\meta{b}、\meta{c} 给出的
+    三角形落到坐标 $(0,0)$、$(1\mathrm{pt},0\mathrm{pt})$ 和
+    $(0\mathrm{pt},1\mathrm{pt})$。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgftransformtriangle
+  {\pgfpoint{1cm}{0cm}}
+  {\pgfpoint{0cm}{2cm}}
+  {\pgfpoint{3cm}{1cm}}
+
+  \draw (0,0) -- (1pt,0pt) -- (0pt,1pt) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformcm\marg{a}\marg{b}\marg{c}\marg{d}\marg{point}}
+    把由 $a,b,c,d$ 给出的变换矩阵和平移 \meta{point} 作用于坐标
+    （附加在已生效的任何先前变换之上）。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformcm{1}{1}{0}{1}{\pgfpoint{.25cm}{.25cm}}
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformarrow\marg{start}\marg{end}}
+    把坐标平移到从 \meta{start} 到 \meta{end} 线段的终点，并带正确
+    旋转。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (3,1);
+  \pgftransformarrow{\pgfpointorigin}{\pgfpoint{3cm}{1cm}}
+  \pgftext{tip}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformlineattime\marg{time}\marg{start}\marg{end}}
+    把坐标平移到某条直线上特定时刻的特定点。平移所到的点由调用
+    |\pgfpointlineattime| 计算，见第~\ref{section-pointsattime}节。
+
+    除平移坐标外，\emph{可能}还会应用旋转。是否如此取决于 \TeX\
+    条件 |\ifpgfslopedattime| 是否为 true。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1);
+  \pgftransformlineattime{.25}{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+  \pgftext{Hi!}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (2,1);
+  \pgfslopedattimetrue
+  \pgftransformlineattime{.25}{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+  \pgftext{Hi!}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    若 |\ifpgfslopedattime| 为 true，另一个 \TeX\ 条件 |\if| 也很
+    重要：|\ifpgfallowupsidedownattime|。它为 false 时，\pgfname
+    会保证旋转方式使文字永远不会“上下颠倒”。
+
+    还有一个 \TeX\ 条件 |\if| 影响此命令。若把
+    |\ifpgfresetnontranslationattime| 设为 true，则在平移坐标与
+    （可能的）旋转/倾斜坐标之间，会调用命令
+    |\pgftransformresetnontranslations|。细节见该命令说明。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgftransformscale{1.5}
+  \draw      (0,0) -- (2,1);
+  \pgfslopedattimetrue
+  \pgfresetnontranslationattimefalse
+  \pgftransformlineattime{.25}{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+  \pgftext{Hi!}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgftransformscale{1.5}
+  \draw      (0,0) -- (2,1);
+  \pgfslopedattimetrue
+  \pgfresetnontranslationattimetrue
+  \pgftransformlineattime{.25}{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+  \pgftext{Hi!}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformcurveattime\marg{time}\marg{start}\marg{first support}\marg{second support}\marg{end}}
+    把坐标平移到某条曲线上特定时刻的特定点，再次见
+    第~\ref{section-pointsattime}节。
+
+    与直线时刻变换命令一样，由 |\ifpgfslopedattime| 决定是否附加
+    旋转；同样也考虑 |\ifpgfallowupsidedownattime| 的值。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) .. controls (0,2) and (1,2) .. (2,1);
+  \pgftransformcurveattime{.25}{\pgfpointorigin}
+    {\pgfpoint{0cm}{2cm}}{\pgfpoint{1cm}{2cm}}{\pgfpoint{2cm}{1cm}}
+  \pgftext{Hi!}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) .. controls (0,2) and (1,2) .. (2,1);
+  \pgfslopedattimetrue
+  \pgftransformcurveattime{.25}{\pgfpointorigin}
+    {\pgfpoint{0cm}{2cm}}{\pgfpoint{1cm}{2cm}}{\pgfpoint{2cm}{1cm}}
+  \pgftext{Hi!}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    也会考虑 |\ifpgfresetnontranslationsattime| 的值。
+\end{command}
+
+\begin{command}{\pgftransformarcaxesattime\marg{time
+      $t$}\marg{center}\marg{0-degree axis}\marg{90-degree
+      axis}\marg{start angle}\marg{end angle}%
+}
+    把坐标平移到某段圆弧上特定时刻的特定点，再次见
+    第~\ref{section-pointsattime}节。
+
+    与前面的命令一样，由 |\ifpgfslopedattime| 决定是否附加旋转，
+    并考虑 |\ifpgfallowupsidedownattime|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfpathmoveto{\pgfpoint{2cm}{1cm}}
+  \pgfpatharcaxes{0}{60}{\pgfpoint{2cm}{0cm}}{\pgfpoint{0cm}{1cm}}
+  \pgfusepath{stroke}
+  \pgfslopedattimetrue
+  \pgftransformarcaxesattime{.25}
+    {\pgfpoint{0cm}{1cm}}
+    {\pgfpoint{2cm}{0cm}}{\pgfpoint{0cm}{1cm}}
+    {0}{60}
+  \pgftext{Hi!}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    也会考虑 |\ifpgfresetnontranslationsattime| 的值。
+\end{command}
+
+{
+    \let\ifpgfslopedattime=\relax
+    \begin{textoken}{\ifpgfslopedattime}
+        决定“时刻”变换命令是否同时旋转坐标。
+    \end{textoken}
+}
+{
+    \let\ifpgfallowupsidedownattime=\relax
+    \begin{textoken}{\ifpgfallowupsidedownattime}
+        决定“时刻”变换命令是否允许采用可能导致“上下颠倒文字”的
+        旋转方式。
+    \end{textoken}
+}
+{
+    \let\ifpgfresetnontranslationsattime=\relax
+    \begin{textoken}{\ifpgfresetnontranslationsattime}
+        决定“时刻”变换命令是否在平移与旋转之间重置非平移部分。
+    \end{textoken}
+}
+
+
+\subsubsection{绝对坐标变换命令}
+
+到目前介绍的坐标变换命令总是附加在先前所做变换之上。相比之下，下面
+的命令可用来“绝对地”改变变换矩阵。请注意，这一般是危险的，常产生
+意外效果。只有真正明白自己在做什么时才应使用这些命令。
+
+\begin{command}{\pgftransformreset}
+    把坐标变换矩阵重置为单位矩阵。因此，一旦给出此命令，直到作用域
+    结束都不应用任何变换。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgftransformrotate{30}
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransformreset
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransformresetnontranslations}
+    此命令把坐标变换矩阵的 $a,b,c,d$ 部分设为 $a=1,b=0,c=0,d=1$，
+    但不修改矩阵当前的平移量。
+
+    此命令的效果是在当前 \TeX 分组内撤销一切旋转/缩放/倾斜，但原点
+    不会“移回”。
+
+    此命令主要用于放在 |\pgftext| 命令之前，确保文字不被缩放或
+    旋转。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgftransformscale{2}
+  \pgftransformrotate{30}
+  \pgftransformxshift{1cm}
+  {\color{red}\pgftext{rotated}}
+  \pgftransformresetnontranslations
+  \pgftext{shifted only}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgftransforminvert}
+    用一个“恰好撤销原变换”的坐标变换矩阵替换当前矩阵。例如，原变换
+    是“放大 2 倍再右移 1cm”，新变换就是“左移 1cm 再缩放
+    $1/2$”。
+
+    若矩阵行列式过小（即矩阵接近奇异），此命令会报错。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgftransformrotate{30}
+  \draw      (0,0) -- (2,1) -- (1,0);
+  \pgftransforminvert
+  \draw[red] (0,0) -- (2,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{保存与恢复坐标变换矩阵}
+
+有两条命令用于保存和恢复坐标变换矩阵。
+
+\begin{command}{\pgfgettransform\marg{macro}}
+    此命令（局部）把 \meta{macro} 定义为当前坐标变换矩阵的一种表示。
+    日后可用 |\pgfsettransform| 重装该矩阵。
+\end{command}
+
+\begin{command}{\pgfsettransform\marg{macro}}
+    重装此前用 |\pgfgettransform| 保存的坐标变换矩阵。
+\end{command}
+
+\begin{command}{\pgfgettransformentries\marg{macro for a}\marg{macro
+      for b}\marg{macro for c}\marg{macro for d}\marg{macro for shift
+      x}\marg{macro for shift y}%
+}
+    此命令与 |\pgfgettransform| 类似，只是把当前坐标变换矩阵存入
+    一组六个宏。
+
+    日后可用 |\pgfsettransformentries| 重装该矩阵；此外，这些宏
+    （或其中几个）可用作 |\pgftransformcm| 的参数。
+\end{command}
+
+\begin{command}{\pgfsettransformentries\marg{a}\marg{b}\marg{c}\marg{d}\marg{shiftx}\marg{shifty}}
+    重装此前用存储命令 |\pgfgettransformentries| 保存的坐标变换矩阵。
+    此命令也可用于替换任何已有的坐标变换矩阵（因此等价于
+    |\pgftransformreset| 后接 |\pgftransformcm|）。
+\end{command}
+
+
+\subsubsection{对坐标点应用坐标变换}
+
+\begin{command}{\pgfpointtransformed\marg{point}}
+    把当前变换矩阵作用于 \marg{point} $(x,y)$，返回变换后的点
+    $(ax+cy+s,bx+dy+t)$。通常这由 |\pgfpathlineto| 或
+    |\pgfpathmoveto| 之类命令自动完成，但有时你可能希望自己访问
+    变换后的点。
+\end{command}
+
+
+\subsubsection{计算坐标变换的修正量}
+\label{section-adjustment-transformations}
+
+\begin{command}{\pgftransformationadjustments}
+    此命令为当前变换矩阵计算“修正量”，使你即便安装了按某因子放大
+    一切的变换矩阵，仍能画出“绝对尺寸”的东西。例如，假设安装了
+    把一切放大 4 倍的变换矩阵，现在想画一条长 1cm 的水平线；若不
+    重置变换矩阵，就可画一条逻辑长度 2.5mm 的线，它随后被缩放成
+    1cm。若只（比方说）纵向缩放，事情更复杂：此时水平线所需
+    修正量与竖直线不同。
+
+    此函数计算两个缩放因子（水平线一个、竖直线一个），并存入下面
+    的宏：
+    %
+    \begin{command}{\pgfhorizontaltransformationadjustment}
+        在当前变换下，把水平线长度乘以此因子即可抵消缩放。形式上为
+        $1/\|\mathit{transform}(1,0)\|_2$，其中 $\mathit{transform}$
+        把当前变换矩阵作用于给定数。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (2,2);
+  \begin{scope}[xscale=2,thick]
+    \draw [red] (1,1) -- ++(1,0);
+
+    \pgftransformationadjustments
+    \draw [blue] (1,0) -- ++(\pgfhorizontaltransformationadjustment,0);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (2,2);
+  \begin{scope}[xscale=2,thick,rotate=90]
+    \draw [red] (1,1) -- ++(1,0);
+
+    \pgftransformationadjustments
+    \draw [blue] (1,0) -- ++(\pgfhorizontaltransformationadjustment,0);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    \end{command}
+    %
+    \begin{command}{\pgfverticaltransformationadjustment}
+        $1/\|\mathit{transform}(0,1)\|_2$.
+    \end{command}
+
+    请注意，在变换后的坐标系中画绝对长度 1cm 直线的“正确”做法是
+    先算好起点再重置变换矩阵。此处计算的变换修正量只在无法这样做
+    的情形（例如必须设置 |outer xsep|）下才重要。
+\end{command}
+
+
+\subsection{画布变换}
+
+画布变换矩阵不由 \pgfname 管理，而由 \pdf 或 PostScript 等输出格式
+管理。\pgfname 所做的只是调用适当的底层 |\pgfsys@| 命令来改变画布
+变换矩阵。
+
+与坐标变换不同，画布变换作用于“一切”，包括图片、文字、渐变、线宽
+等。其思想是在图形完成后真正拉伸、变形画布。
+
+与坐标变换不同，画布变换只对当前 |{pgfscope}| 局部有效，而非当前
+\TeX 分组。这是因为它们由后端驱动管理，而非 \TeX 或 \pgfname。
+
+与坐标变换矩阵不同，画布变换矩阵无法“重置”。改变它的唯一办法是与
+另一个画布变换矩阵拼接，或结束当前 |{pgfscope}|。
+
+与坐标变换不同，\pgfname 不“跟踪”画布变换。尤其，使用画布变换时它
+无法正确保存形状或节点的坐标。
+
+
+\subsubsection{应用一般画布变换}
+
+\pgfname 提供的修改画布变换矩阵的命令不多。相反，各类命令允许你把
+画布变换矩阵与坐标变换矩阵拼接（指定坐标变换的命令很多，见上一节）。
+
+\begin{command}{\pgflowlevelsynccm}
+    此命令把画布变换矩阵与当前坐标变换矩阵拼接，随后重置坐标变换
+    矩阵。
+
+    此命令的效果是“同步”坐标变换矩阵与画布变换矩阵：此前由坐标
+    变换矩阵应用的所有变换，现在改由画布变换矩阵应用。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfsetlinewidth{1pt}
+  \pgftransformscale{5}
+  \draw      (0,0) -- (0.4,.2);
+  \pgftransformxshift{0.2cm}
+  \pgflowlevelsynccm
+  \draw[red] (0,0) -- (0.4,.2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgflowlevel\marg{transformation code}}
+    此命令把画布变换矩阵与 \meta{transformation code} 指定的坐标
+    变换拼接。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfsetlinewidth{1pt}
+  \pgflowlevel{\pgftransformscale{5}}
+  \draw      (0,0) -- (0.4,.2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgflowlevelobj\marg{transformation code}\marg{code}}
+    此命令创建一个局部 |{pgfscope}|。在该作用域内，先以
+    \meta{transformation code} 为参数调用 |\pgflowlevel|，再插入
+    \meta{code}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfsetlinewidth{1pt}
+  \pgflowlevelobj{\pgftransformscale{5}}    {\draw (0,0) -- (0.4,.2);}
+  \pgflowlevelobj{\pgftransformxshift{-1cm}}{\draw (0,0) -- (0.4,.2);}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{environment}{{pgflowlevelscope}\marg{transformation code}}
+    此环境先用一个 |{pgfscope}| 包围 \meta{environment contents}，
+    再以 \meta{transformation code} 为参数调用 |\pgflowlevel|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfsetlinewidth{1pt}
+  \begin{pgflowlevelscope}{\pgftransformscale{5}}
+    \draw (0,0) -- (0.4,.2);
+  \end{pgflowlevelscope}
+  \begin{pgflowlevelscope}{\pgftransformxshift{-1cm}}
+    \draw (0,0) -- (0.4,.2);
+  \end{pgflowlevelscope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{environment}
+
+\begin{plainenvironment}{{pgflowlevelscope}\marg{transformation code}}
+    此环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgflowlevelscope}\marg{transformation code}}
+    此环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+
+\subsubsection{建立视框}
+\label{section-base-view}
+
+\emph{视框}像一扇透过它观看图形的“窗户”。建立视框时，指定一个矩形
+（即窗户）和另一个包围待观看图形的矩形。随后图形被重新缩放、平移，
+使待观看矩形尽可能贴合视框矩形。请注意，建立视框确实会安装一个
+画布变换。
+
+普通图形中很少需要视框。其主要用途是动画，因为你可以\emph{动画化}
+待观看矩形，从而轻松创建放大、缩小、平移图形的动画。
+
+\begin{environment}{{pgfviewboxscope}\marg{$ll_1$}\marg{$ur_1$}\marg{$ll_2$}\marg{$ur_2$}\marg{meet or slice}}
+    在视框作用域内，源矩形（两角为 \pgfname 点 $ll_1$ 和 $ur_1$）
+    被平移、缩放，使其居中于目标矩形（两角 $ll_2$、$ur_2$）；末
+    参数为 |meet| 时，源矩形尽可能放大以落入目标内；为 |slice|
+    时，尽可能缩小以包住目标。
+    %
+\begin{codeexample}[]
+\tikz {
+  \draw [red, very thick] (0,0) rectangle (20mm,20mm);
+  \begin{pgfviewboxscope}
+    {\pgfpoint{5mm}{5mm}}{\pgfpoint{25mm}{15mm}} % Source
+    {\pgfpoint{0mm}{0mm}}{\pgfpoint{20mm}{20mm}} % Target
+    {meet}
+    \draw [blue, very thick] (5mm,5mm) rectangle (25mm,15mm);
+    \draw [thick] (1,1) circle [radius=8mm] node {Hi};
+  \end{pgfviewboxscope} }
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\tikz {
+  \draw [red, very thick] (0,0) rectangle (20mm,20mm);
+  \begin{pgfviewboxscope}
+    {\pgfpoint{5mm}{5mm}}{\pgfpoint{25mm}{15mm}} % Source
+    {\pgfpoint{0mm}{0mm}}{\pgfpoint{20mm}{20mm}} % Target
+    {slice}
+    \draw [blue, very thick] (5mm,5mm) rectangle (25mm,15mm);
+    \draw [thick] (1,1) circle [radius=8mm] node {Hi};
+  \end{pgfviewboxscope} }
+\end{codeexample}
+    %
+\end{environment}
+
+\begin{plainenvironment}{{pgfviewboxscope}\marg{$ll_1$}\marg{$ur_1$}\marg{$ll_2$}\marg{$ur_2$}\marg{meet or slice}}
+    此环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfviewboxscope}\marg{$ll_1$}\marg{$ur_1$}\marg{$ll_2$}\marg{$ur_2$}\marg{meet or slice}}
+    此环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+
+\subsection{非线性变换}
+\label{section-nonlinear-transformations}
+
+要使用非线性变换，先加载下面的 \pgfname 模块：
+
+\begin{pgfmodule}{nonlineartransformations}
+    加载非线性变换所需功能。
+\end{pgfmodule}
+
+
+\subsubsection{引言}
+
+上面第~\ref{section-linear-coordinate-transformations}节介绍的坐标
+变换与非线性变换的区别，当然在于后者可以非线性。非线性变换的一个
+例子是极坐标背后的变换：极坐标 $(r,d)$ 被变换为画布位置
+$(d\cos r,d\sin r)$，这显然不是线性变换。
+
+非线性变换的工作方式与普通线性坐标变换有点像：它们作用于坐标，
+从而作用于路径构造，但不作用于文字、线宽、渐变之类。（事实上，
+无法把非线性变换作用于文字。）
+
+这意味着，一方面调用 |\pgfpointpolar| 之类函数、或在 \tikzname 中
+把坐标写成 |(45:2)|，另一方面用命令 |\pgftransformnonlinear| 安装
+“极坐标”非线性变换，二者有根本区别：在 |(45:2)| 这样的坐标里，
+用户明确要求“请在极坐标中计算这一个坐标，然后在普通坐标系中以
+结果继续”；除此之外什么都不变，这样指定的两点之间仍是直线。
+
+用 |\pgftransformnonlinear| 安装极坐标\emph{变换}时情况大不相同：
+此时即使看似底层的直角坐标 |\pgfqpoint{1pt}{1pt}| 也会被变换。更
+彻底地，像下面这样指定的直线
+%
+\begin{codeexample}[code only]
+\draw (0,1) -- (1,1);
+\end{codeexample}
+%
+也可能变成曲线，因为\emph{一切}都被变换。
+
+
+\subsubsection{安装非线性变换}
+
+\begin{codeexample}[setup code,hidden]
+\makeatletter
+\def\polartransformation{
+  % \pgf@x will contain the radius
+  % \pgf@y will contain the distance
+  \pgfmathsincos@{\pgf@sys@tonumber\pgf@x}%
+  % pgfmathresultx is now the cosine of radius and
+  % pgfmathresulty is the sine of radius
+  \pgf@x=\pgfmathresultx\pgf@y%
+  \pgf@y=\pgfmathresulty\pgf@y%
+}
+\makeatother
+\end{codeexample}
+
+\begin{command}{\pgftransformnonlinear\marg{transformation code}}
+    此命令把 \meta{transformation code} 加入当前生效的非线性变换
+    列表。因此，与线性坐标变换类似，每次额外调用都向当前 \TeX
+    作用域加入一个变换，效果在作用域结束时终止。不过实践中你通常
+    不会同时启用多个非线性变换。
+
+    \meta{transformation code} 的职责是把寄存器 |\pgf@x|、
+    |\pgf@y| 中给出的点 $p$ 映射为新坐标 $f(p)$，结果同样放在
+    |\pgf@x|、|\pgf@y| 中返回。举例，假设想把极坐标安装为非线性
+    变换，需要一点代码：
+    %
+\begin{codeexample}[code only]
+\def\polartransformation{%
+  % \pgf@x will contain the radius
+  % \pgf@y will contain the distance
+  \pgfmathsincos@{\pgf@sys@tonumber\pgf@x}%
+  % pgfmathresultx is now the cosine of radius and
+  % pgfmathresulty is the sine of radius
+  \pgf@x=\pgfmathresultx\pgf@y%
+  \pgf@y=\pgfmathresulty\pgf@y%
+}
+\end{codeexample}
+    %
+    （若你奇怪为何不能在此直接调用 |\pgfpointpolar|：可以，但该
+    函数内部以复杂方式使用 |\pgf@x|、|\pgf@y|，因此得先把它们
+    保存到别的寄存器；而且上面的写法更快。）
+
+    若再调用此函数，会得到“极-极坐标”之类古怪东西，所以别这样做。
+    改为看看本次调用的效果：一旦安装非线性变换，之后所有路径构造
+    都受其影响。尤其，普通网格现在变成典型的“极坐标网格”。
+    %
+\begin{codeexample}[preamble={\usepgfmodule{nonlineartransformations}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  % Start nonlinear transformation
+  \pgftransformnonlinear{\polartransformation}% see above
+
+  % Draw something with this transformation in force
+  \draw (0pt,0mm) grid [xstep=10pt, ystep=5mm] (90pt, 20mm);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{对点应用非线性变换}
+
+\begin{command}{\pgfpointtransformednonlinear\marg{point}}
+    与 |\pgfpointtransformed| 相同，但还应用当前非线性变换：先应用
+    当前线性变换，再应用当前非线性变换。请注意，和
+    |\pgfpointtransformed| 一样，通常不直接调用此函数，因为它由
+    路径绘制命令在内部调用。
+\end{command}
+
+
+\subsubsection{对路径应用非线性变换}
+
+安装非线性变换后，|\pgfpathmoveto| 等普通路径构造命令会被调整，
+以“遵从”当前生效的非线性变换。对 |\pgfpathmoveto| 这很简单：除把
+线性变换矩阵作用于路径下一个“跳到”的点外，再应用非线性变换即可。
+但对 |\pgfpathlineto| 之类命令就复杂得多：直线不再是直线！
+
+为让直线“弯曲”，安装非线性变换期间会启用以下改动：
+%
+\begin{enumerate}
+    \item 每当应向路径加入两点 $p$、$q$ 间的直线（无论是通过
+        |\pgfpathlineto| 还是 |\pgfpathclose|），都把它替换为从
+        $p$ 到 $q$ 的“退化曲线”，其控制点位于 $p,q$ 连线上 $p,q$
+        距离的三分之一和三分之二处。这样，非线性变换生效期间
+        只需变换曲线。
+    \item 接着，假设要变换一条从 $p$ 到 $q$、支撑点为 $s,t$ 的
+        曲线。做法是把非线性变换 $f$ 直接作用于全部四个点，再用
+        结果连线。请注意，对强烈弯曲的长直线，这种映射其实不太
+        令人满意：
+        %
+\begin{codeexample}[preamble={\usepgfmodule{nonlineartransformations}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  {
+    \pgftransformnonlinear{\polartransformation}
+    % The curve with the controls computed by pgf: a nice quarter arc
+    \draw [red] (0,20mm) -- (90pt,20mm);
+  }
+  % Here is the curve with controls just transformed:
+  \draw (0:20mm) .. controls (30pt:20mm) and (60pt:20mm) .. (90pt:20mm);
+\end{tikzpicture}
+\end{codeexample}
+        %
+        如示例所示，控制点现在落在弧上；但实际上它们应沿起点和
+        终点的切线方向。这正是 \pgfname 通过上述计算所做的事。
+    \item 为克服控制点“偏离”的影响，需把较长曲线拆成小段，逐段
+        绘制以提高精度。是否拆分可用下面的命令配置：
+        %
+        \begin{command}{\pgfsettransformnonlinearflatness\marg{dimension} (initially 5pt)}
+            对待绘曲线，只要曲线起点与第一控制点、或第一与第二
+            控制点、或第二控制点与终点之间的 $L^\infty$ 距离
+            （$x$、$y$ 方向距离的最大值）大于 \meta{distance}，就在
+            中点（更确切地说，时刻 $t=0.5$）拆分曲线，分别绘制两段
+            （若仍太长，两段可再次拆分）。
+            %
+\begin{codeexample}[preamble={\usepgfmodule{nonlineartransformations}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  \draw[red] (0:20mm) arc [start angle=0, end angle=90, radius=2cm];
+  {
+    \pgftransformnonlinear{\polartransformation}
+    \pgfsettransformnonlinearflatness{2pt} % very precise
+    \draw (0,20mm) -- (90pt,20mm);
+  }
+\end{tikzpicture}
+\end{codeexample}
+        \end{command}
+\end{enumerate}
+
+
+\subsubsection{对文字应用非线性变换}
+
+前面说过，非线性变换不作用于文字。尽管如此，使用 |\pgftext| 或
+|\pgfnode| 时，\pgfname 会“尽力”在非线性坐标系中渲染文字：文字
+显示位置显然容易算出；随后临时重置非线性变换，改为在该点建立一个
+与非线性变换相匹配的线性变换，再显示文字。这意味着文字较长时不会
+“跟随”非线性变换，但在文字原点附近看起来“正确”。举例，在上面
+示例的网格点上加些文字：
+%
+\begin{codeexample}[preamble={\usepgfmodule{nonlineartransformations}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  \pgftransformnonlinear{\polartransformation}% see above
+
+  % Draw something with this transformation in force
+  \draw (0pt,0mm) grid [xstep=10pt, ystep=5mm] (90pt, 20mm);
+
+  \foreach \angle in {0,30,60,90}
+    \foreach \dist in {1,2}
+      {
+        \pgftransformshift{\pgfpoint{\angle pt}{\dist cm}}
+        \pgftext{\angle$^\circ$}
+      }
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{用线性变换逼近非线性变换}
+
+在任意给定点，当前非线性变换可用线性变换逼近。下面两个函数允许
+安装这种局部逼近：
+
+\begin{command}{\pgfapproximatenonlineartransformation}
+    此命令做两件事：
+    %
+    \begin{enumerate}
+        \item 清除当前 \TeX 作用域余下部分的非线性变换，只应用线性
+            变换。
+        \item 但在移除非线性变换前，先修改线性变换矩阵，使其模仿
+            非线性变换在原点处的效果。也就是说，调用此命令后，在
+            原点附近画图看起来与未调用时几乎一样。
+    \end{enumerate}
+    %
+\begin{codeexample}[preamble={\usepgfmodule{nonlineartransformations}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  \pgftransformnonlinear{\polartransformation}% see above
+  \draw (0pt,0mm) grid [xstep=10pt, ystep=5mm] (90pt, 20mm);
+
+  \begin{scope}[shift={(45pt,20mm)}]
+    % Draw something near "origin":
+    \draw [red] (-10pt,-10pt) -- (10pt,10pt);
+    \draw [red] (10pt,-10pt) -- (-10pt,10pt);
+
+    % Now draw the same, but in the "approximate" coordinate system:
+    \pgfapproximatenonlineartransformation
+    \draw [] (-10pt,-10pt) -- (10pt,10pt);
+    \draw [] (10pt,-10pt) -- (-10pt,10pt);
+    \pgftext{foo}
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    非线性变换生效时，|\pgftext| 和 |\pgfnode| 用此命令变换文字。
+\end{command}
+
+\begin{command}{\pgfapproximatenonlineartranslation}
+    此命令与普通逼近命令相同，但只逼近原点如何平移，不逼近涉及的
+    旋转、倾斜或缩放。这适合把文字画在正确位置而不“损毁”文字。
+    %
+\begin{codeexample}[preamble={\usepgfmodule{nonlineartransformations}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  \pgftransformnonlinear{\polartransformation}% see above
+  \draw (0pt,0mm) grid [xstep=10pt, ystep=5mm] (90pt, 20mm);
+
+  \begin{scope}[shift={(45pt,20mm)}]
+    % Draw something near "origin":
+    \draw [red] (-10pt,-10pt) -- (10pt,10pt);
+    \draw [red] (10pt,-10pt) -- (-10pt,10pt);
+
+    % Now draw the same, but in the "approximate" coordinate system:
+    \pgfapproximatenonlineartranslation
+    \draw [] (-10pt,-10pt) -- (10pt,10pt);
+    \draw [] (10pt,-10pt) -- (-10pt,10pt);
+    \pgftext{foo}
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{非线性变换库}
+\label{section-library-curvilinear}
+
+\begin{pgflibrary}{curvilinear}
+    此库定义“沿贝塞尔曲线”计算非线性变换的命令。
+\end{pgflibrary}
+
+到目前为止，非线性变换的连续示例是极坐标变换。然而，\pgfname 的
+非线性变换\emph{实际}主要用于变换箭头尖端，而箭头尖端需要“沿曲线”
+变换。|curvilinear| 库定义了若干为此类变换提供必要计算的命令。
+
+\begin{command}{\pgfsetcurvilinearbeziercurve\marg{start}\marg{first support}\marg{second support}\marg{end}}
+    使用此库任何其他命令之前，先调用此函数“安装”一条贝塞尔曲线，
+    供各命令引用。该曲线只对当前 \TeX 作用域局部有效，一次只能
+    安装一条。
+
+    此命令的主要工作是在内部存储传入的点，并建立距离到时刻的
+    查找表，见下一命令。
+    %
+\begin{codeexample}[code only]
+\pgfsetcurvilinearbeziercurve
+  {\pgfpointorigin}
+  {\pgfpoint{1cm}{1cm}}
+  {\pgfpoint{2cm}{1cm}}
+  {\pgfpoint{3cm}{0cm}}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfcurvilineardistancetotime\marg{distance}}
+    此命令做“距离到时刻转换”：尝试计算一个时刻 $t$（返回于
+    |\pgf@x|），对应沿最近用 |\pgfsetcurvilinearbeziercurve|
+    安装的曲线行进 \meta{distance}。该转换利用那条命令所做的
+    预计算。请注意，速度与精度之间不得不做若干折中：
+    %
+    \begin{itemize}
+        \item 转换在曲线起点附近最准确。
+        \item 曲线越“退化”，结果越差。
+    \end{itemize}
+\end{command}
+
+\begin{command}{\pgfpointcurvilinearbezierorthogonal\marg{distance}\marg{offset}}
+    此命令计算如下点：考虑最近用 |\pgfsetcurvilinearbeziercurve|
+    安装的曲线，沿其行进 \meta{distance} 到达点 $p$；然后转
+    $90^\circ$，“始终离开曲线”方向行进 \meta{offset} 个单位，到达
+    点 $q$。该点 $q$ 返回于 |\pgf@x|、|\pgf@y|；此外，点 $q$ 处
+    变换后的局部坐标系也返回于 |\pgf@xa| 及其余寄存器，细节见
+    |\pgftransformnonlinear|。
+    %
+\makeatletter
+\begin{codeexample}[
+    preamble={\usepgfmodule{nonlineartransformations}
+\usetikzlibrary{curvilinear}},
+    pre=\makeatletter]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  {
+    \pgfsetcurvilinearbeziercurve
+      {\pgfpoint{0mm}{20mm}}
+      {\pgfpoint{11mm}{20mm}}
+      {\pgfpoint{20mm}{11mm}}
+      {\pgfpoint{20mm}{0mm}}
+    \pgftransformnonlinear{\pgfpointcurvilinearbezierorthogonal\pgf@x\pgf@y}%
+    \draw (0,-30pt) grid [step=10pt] (80pt,30pt);
+  }
+  \draw[red, very thick]
+    (0mm,20mm) .. controls (11mm,20mm) and (20mm,11mm) .. (20mm,0mm);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[
+    preamble={\usepgfmodule{nonlineartransformations}
+\usetikzlibrary{curvilinear}},
+    pre=\makeatletter]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  {
+    \pgfsetcurvilinearbeziercurve
+      {\pgfpoint{0mm}{20mm}}
+      {\pgfpoint{10mm}{20mm}}
+      {\pgfpoint{10mm}{10mm}}
+      {\pgfpoint{20mm}{10mm}}
+    \pgftransformnonlinear{\pgfpointcurvilinearbezierorthogonal\pgf@x\pgf@y}%
+    \draw (0,-30pt) grid [step=10pt] (80pt,30pt);
+  }
+  \draw[red, very thick]
+    (0mm,20mm) .. controls (10mm,20mm) and (10mm,10mm) .. (20mm,10mm);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfpointcurvilinearbezierpolar\marg{x}\marg{y}}
+    此命令与上一版本类似，但变换不同：其思想是把从 $(0,0)$ 到
+    $(x,0)$ 的直线变换为从曲线起点到曲线上距离 $x$ 处一点的那段
+    曲线，这与上面“正交”变换所做相同。区别在于，从 $(0,0)$ 到
+    $(0,y)$ 的直线仍被变换为长度 $y$ 的曲线初始段，但此时旋转
+    $90^\circ$。一般地，点 $p=(x,y)$ 被转移到曲线上距离
+    $|p|=\sqrt{x^2+y^2}$ 处、但按 $p$ 相对 $x$ 轴的角度旋转的点。
+
+    所有这些计算主要产生如下效果：像 |Straight Barb| 箭头尖端那样
+    从曲线起点出发的两条直线，被变换为曲线的一段初始弧长（长度
+    等于两条线长度），且该弧段按两条线的角度旋转。
+    %
+\makeatletter
+\begin{codeexample}[
+    preamble={\usepgfmodule{nonlineartransformations}
+\usetikzlibrary{curvilinear}},
+    pre=\makeatletter]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  {
+    \pgfsetcurvilinearbeziercurve
+      {\pgfpoint{0mm}{20mm}}
+      {\pgfpoint{11mm}{20mm}}
+      {\pgfpoint{20mm}{11mm}}
+      {\pgfpoint{20mm}{0mm}}
+    \pgftransformnonlinear{\pgfpointcurvilinearbezierpolar\pgf@x\pgf@y}%
+    \draw (0,-30pt) grid [step=10pt] (80pt,30pt);
+    % Add a "barb":
+    \draw [blue, very thick] (20pt,10pt) -- (0,0) -- (20pt,-10pt);
+  }
+  \draw[red, very thick]
+    (0mm,20mm) .. controls (11mm,20mm) and (20mm,11mm) .. (20mm,0mm);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[
+    preamble={\usepgfmodule{nonlineartransformations}
+\usetikzlibrary{curvilinear}},
+    pre=\makeatletter]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  {
+    \pgfsetcurvilinearbeziercurve
+      {\pgfpoint{0mm}{20mm}}
+      {\pgfpoint{10mm}{20mm}}
+      {\pgfpoint{10mm}{10mm}}
+      {\pgfpoint{20mm}{10mm}}
+    \pgftransformnonlinear{\pgfpointcurvilinearbezierpolar\pgf@x\pgf@y}%
+    \draw (0,-30pt) grid [step=10pt] (80pt,30pt);
+    % Add a "barb":
+    \draw [blue, very thick] (20pt,10pt) -- (0,0) -- (20pt,-10pt);
+  }
+  \draw[red, very thick]
+    (0mm,20mm) .. controls (10mm,20mm) and (10mm,10mm) .. (20mm,10mm);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:
+
+% LocalWords:  nonlineartransformations PGF cx dy pdf PostScript pgfscope xstep
+% LocalWords:  Reinstalls shiftx backend pgflowlevelscope ystep ezier lookup xa
+% LocalWords:  precomputations

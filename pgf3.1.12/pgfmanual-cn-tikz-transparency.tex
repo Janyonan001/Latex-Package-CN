@@ -1,0 +1,818 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{透明度}
+\label{section-tikz-transparency}
+
+\subsection{概述}
+
+通常，当你使用 \tikzname 的任何命令绘制内容时（包括描边、填充、渐变、
+图案和图像），新绘制的对象会完全遮挡同一区域先前绘制的内容。
+
+你可以使用可视为“（半）透明颜色”的东西来改变这一行为。这样的颜色不会
+完全遮挡背景，而是把背景与新颜色混合。乍一看，使用这种半透明颜色似乎
+相当简单，但背后进行的数学相当复杂，透明度的正确处理在 PDF 规范中占了
+约 64 页。
+
+本节先从指定新绘制对象应“多透明”的不同方式讲起。最简单的方式就是直接
+给出一个百分比，如“60\% 透明”。更通用的方式是使用我称为\emph{淡出
+（fading）}的东西，也称软蒙版或蒙版。
+
+本节末尾讨论创建所谓\emph{透明度组}的问题。当你用半透明颜色在同一位置
+反复绘制时，就会出现这个问题。有时你希望效果累积，有时则不希望。
+
+\emph{注意：}透明度（也可称为不透明度）由 \hologo{pdfTeX} 驱动支持得
+最好。\textsc{svg} 驱动也有一定支持。PostScript 文件格式不认识
+透明度。在 |dvips| 生成的 PostScript 文件中，图形对象的透明度通过特殊
+命令定义，这些命令需要进一步处理才能在 \textsc{pdf} 输出中可见。为此，
+需要较新版本的 Ghostscript（最好 9.52 或更新），并且必须以选项
+|-dALLOWPSTRANSPARENCY| 调用其命令行工具 |ps2pdf|。较旧版本可能需要
+改用选项 |-dNOSAFER|，但某些高级功能（如\emph{透明度组}和\emph{淡出}）
+可能完全无法工作。打印机和其他程序通常会忽略 PostScript 文件中的
+不透明度设置。
+
+
+\subsection{指定统一不透明度}
+
+使用以下选项可以很方便地指定描边和/或填充的不透明度。
+
+\begin{key}{/tikz/draw opacity=\meta{value}}
+    此选项设置线条应“多透明”。值 |1| 表示“完全不透明”或“一点也不
+    透明”，值 |0| 表示“完全透明”或“不可见”。值 |0.5| 得到半透明
+    的线条。
+
+    请注意，当使用 PostScript 作为输出格式时，此选项只在较新版本的
+    Ghostscript 下有效。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[line width=1ex]
+  \draw (0,0) -- (3,1);
+  \filldraw [fill=yellow!80!black,draw opacity=0.5] (1,0) rectangle (2,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+请注意，|draw opacity| 选项只设置绘制线条的不透明度。填充的不透明度用
+|fill opacity| 选项设置（见第~\ref{section-fill-opacity}节）。
+|opacity| 选项同时设置两者。
+
+\begin{key}{/tikz/opacity=\meta{value}}
+    把绘制和填充的不透明度都设为 \meta{值}。
+
+    以下预定义样式让此选项更易用：
+    %
+    \begin{stylekey}{/tikz/transparent}
+        使一切完全透明，因而不可见。
+        %
+\begin{codeexample}[]
+\tikz{\fill[red]             (0,0)   rectangle (1,0.5);
+      \fill[transparent,red] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/ultra nearly transparent}
+        使一切，嗯，超级近乎透明。
+        %
+\begin{codeexample}[]
+\tikz{\fill[red]                      (0,0)   rectangle (1,0.5);
+      \fill[ultra nearly transparent] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/very nearly transparent}
+\begin{codeexample}[]
+\tikz{\fill[red]                     (0,0)   rectangle (1,0.5);
+      \fill[very nearly transparent] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/nearly transparent}
+\begin{codeexample}[]
+\tikz{\fill[red]                (0,0)   rectangle (1,0.5);
+      \fill[nearly transparent] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/semitransparent}
+\begin{codeexample}[]
+\tikz{\fill[red]             (0,0)   rectangle (1,0.5);
+      \fill[semitransparent] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/nearly opaque}
+\begin{codeexample}[]
+\tikz{\fill[red]           (0,0)   rectangle (1,0.5);
+      \fill[nearly opaque] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/very nearly opaque}
+\begin{codeexample}[]
+\tikz{\fill[red]                (0,0)   rectangle (1,0.5);
+      \fill[very nearly opaque] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/ultra nearly opaque}
+\begin{codeexample}[]
+\tikz{\fill[red]                 (0,0)   rectangle (1,0.5);
+      \fill[ultra nearly opaque] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/opaque}
+        这产生完全不透明的绘制效果，这也是默认值。
+        %
+\begin{codeexample}[]
+\tikz{\fill[red]    (0,0)   rectangle (1,0.5);
+      \fill[opaque] (0.5,0) rectangle (1.5,0.25); }
+\end{codeexample}
+    \end{stylekey}
+\end{key}
+
+\begin{key}{/tikz/fill opacity=\meta{value}}
+    此选项设置填充的不透明度。除填充操作外，此不透明度还作用于文字和
+    图像。
+
+    再次请注意，使用 PostScript 作为输出格式时，此选项只在较新版本的
+    Ghostscript 下有效。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[thick,fill opacity=0.5]
+  \filldraw[fill=red]   (0:1cm)    circle [radius=12mm];
+  \filldraw[fill=green] (120:1cm)  circle [radius=12mm];
+  \filldraw[fill=blue]  (-120:1cm) circle [radius=12mm];
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \fill[red] (0,0) rectangle (3,2);
+
+  \node                   at (0,0) {\huge A};
+  \node[fill opacity=0.5] at (3,2) {\huge B};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/text opacity=\meta{value}}
+    设置文字标签的不透明度，覆盖 |fill opacity| 设置。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[every node/.style={fill,draw}]
+  \draw[line width=2mm,blue!50,line cap=round] (0,0) grid (3,2);
+
+  \node[opacity=0.5] at (1.5,2) {Upper node};
+  \node[draw opacity=0.8,fill opacity=0.2,text opacity=1]
+    at (1.5,0) {Lower node};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+请注意以下效果：如果你为描边或填充设置了某个不透明度，并在同一区域
+描边或填充两次，效果会累积：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[fill opacity=0.5]
+  \fill[red] (0,0) circle [radius=1];
+  \fill[red] (1,0) circle [radius=1];
+\end{tikzpicture}
+\end{codeexample}
+
+通常这正是你想要的，但并非总是如此。你可以使用透明度组（见本节末尾）
+来改变这一点。
+
+
+\subsection{混合模式}
+\label{section-blend-modes}
+
+\emph{混合模式}指定在画布上绘制时颜色如何混合。通常，若在绿色圆上画
+一个红色方框，红色会完全取代绿色圆。然而，在某些情形下，你可能也希望
+红色以某种方式与绿色圆“混合”。我们已经看到，利用透明度可以在不完全
+遮挡背景的情况下绘制。\emph{混合}是类似的操作，只不过这里以更复杂的
+方式混合颜色。
+
+\emph{注意：}混合是 \textsc{pdf} 相当“高级”的功能。大多数渲染器
+（更不用说打印机）都难以正确渲染混合。
+
+\begin{key}{/tikz/blend mode=\meta{mode}}
+    把当前混合模式设为 \meta{模式}。这里 \meta{模式} 必须是下面列出的
+    模式之一。这些模式的更多细节也可参见 \textsc{pdf} 规范 1.7 版的
+    \href{https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.7old.pdf\#G12.12449365}{第 7.2.4 节}。
+
+    下面的例子中，混合模式只在一个透明度组内部使用和设置（另见
+    第~\ref{section-transparency-groups}节）。这是因为，否则大多数渲染器
+    （查看程序）难以正确渲染混合。例如，在撰写本文时，如果下面的例子
+    不使用透明度组，Adobe Reader 和 Apple Preview 的版本会把同一幅图
+    渲染得大相径庭。
+    %
+\begin{codeexample}[]
+\tikz {
+  \begin{scope}[transparency group]
+    \begin{scope}[blend mode=screen]
+      \fill[red!90!black]   ( 90:.6) circle [radius=1];
+      \fill[green!80!black] (210:.6) circle [radius=1];
+      \fill[blue!90!black]  (330:.6) circle [radius=1];
+    \end{scope}
+  \end{scope}
+}
+\end{codeexample}
+
+    由于在透明度组之外正确渲染混合存在困难，有一个特殊键同时建立
+    透明度组并设置混合模式：
+
+    \begin{key}{/tikz/blend group=\meta{mode}}
+        此键只能与作用域（如 |transparency group|）合用。它会使当前
+        作用域成为一个透明度组，并在该组内部把混合模式设为
+        \meta{模式}。
+        %
+\begin{codeexample}[]
+\tikz [blend group=screen] {
+  \fill[red!90!black]   ( 90:.6) circle [radius=1];
+  \fill[green!80!black] (210:.6) circle [radius=1];
+  \fill[blue!90!black]  (330:.6) circle [radius=1];
+}
+\end{codeexample}
+    \end{key}
+
+    下面概述了各种可用混合模式的效果。在例子中，我们总是把三个圆
+    叠画在一起（如前面的示例代码）：先给出纯红、纯绿、纯蓝三个圆；
+    其下方是这三种颜色的浅色版本（|red!50|、|green!50|、
+    |blue!50|）。接下来是黄、青、品红三个圆；其下方同样有一组浅色
+    版本。大例子由三个球（用 |ball color| 产生）组成，颜色为红、
+    绿、蓝，像圆一样叠画在一起。
+
+    \definecolor{rg}{rgb}{1,1,0}
+    \definecolor{gb}{rgb}{0,1,1}
+    \definecolor{br}{rgb}{1,0,1}
+
+    \def\makeline#1#2#3{\leavevmode
+        \hbox to 40mm{#1\hss}\ \hbox to
+        20.5mm{#2\hss}\ \begin{minipage}[t]{88.5mm}\raggedright#3\end{minipage}\par
+        \textcolor{black!25}{\hrule height1pt}
+    }
+
+    \def\showmode#1#2{
+        \makeline{
+            \tikz [blend mode=#1,baseline=-.5ex] {
+              \fill[red]      ( 90:.5em) circle [radius=.75em];
+              \fill[green]    (210:.5em) circle [radius=.75em];
+              \fill[blue]     (330:.5em) circle [radius=.75em];
+              \scoped[yshift=-2.5em]{
+                \fill[red!50]   ( 90:.5em) circle [radius=.75em];
+                \fill[green!50] (210:.5em) circle [radius=.75em];
+                \fill[blue!50]  (330:.5em) circle [radius=.75em];
+              }
+            }
+            \tikz [blend mode=#1,baseline=-.5ex] {
+              \fill[rg]       ( 90:.5em) circle [radius=.75em];
+              \fill[gb]       (210:.5em) circle [radius=.75em];
+              \fill[br]       (330:.5em) circle [radius=.75em];
+              \scoped[yshift=-2.5em]{
+                \fill[rg!50]  ( 90:.5em) circle [radius=.75em];
+                \fill[gb!50]  (210:.5em) circle [radius=.75em];
+                \fill[br!50]  (330:.5em) circle [radius=.75em];
+              }
+            }
+            \tikz [blend mode=#1,baseline=-.5ex+1.25em] {
+              \shade[ball color=red]   ( 90:1em) circle [radius=1.5em];
+              \shade[ball color=green] (210:1em) circle [radius=1.5em];
+              \shade[ball color=blue]  (330:1em) circle [radius=1.5em];
+            }}{\verb|#1|}{#2}%
+               % this argument was changed from {|#1|}
+               % --> see <https://sourceforge.net/p/pgf/bugs/486/>
+    }
+
+    \medskip
+    \makeline{\emph{示例}}{\emph{模式}}{\emph{解释，摘录自
+    \href{https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.7old.pdf\#G12.12449569}{表~7.2}
+        ，\textsc{pdf} 规范 1.7 版}}    \showmode{normal}{用某种颜色（称为“源颜色”）绘制一个像素时，背景
+        颜色（称为“底色”）被完全忽略。}
+    \showmode{multiply}{把底色与源颜色值相乘。结果颜色至少与两种组成
+        颜色中的任一种一样暗。任何颜色与黑色相乘得到黑色；与白色相乘
+        则原色不变。用黑或白以外的颜色连续绘制重叠对象，会产生逐渐
+        变暗的颜色。}
+    \showmode{screen}{把底色与源颜色值的补色相乘，再对结果取补色。
+        结果颜色至少与两种组成颜色中的任一种一样亮。任何颜色与白色
+        滤色得到白色；与黑色滤色则原色不变。其效果类似于把多张幻灯片
+        同时投影到同一屏幕上。}
+    \showmode{overlay}{根据底色值对颜色相乘或滤色。源颜色叠加在底色
+        之上，同时保留底色的高光和阴影。底色不被取代，而是与源颜色
+        混合，以反映底色的明暗。}
+    \showmode{darken}{选取底色与源颜色中较暗的一个。源颜色较暗处，
+        底色被源颜色取代；否则保持不变。}
+    \showmode{lighten}{选取底色与源颜色中较亮的一个。源颜色较亮处，
+        底色被源颜色取代；否则保持不变。}
+    \showmode{color dodge}{提亮底色以反映源颜色。用黑色绘制不产生
+        变化。}
+    \showmode{color burn}{加深底色以反映源颜色。用白色绘制不产生
+        变化。}
+    \showmode{hard light}{根据源颜色值对颜色相乘或滤色。效果类似于
+        把强烈聚光灯照在底色上。}
+    \showmode{soft light}{根据源颜色值加深或提亮颜色。效果类似于把
+        漫射聚光灯照在底色上。}
+    \showmode{difference}{从较亮的组成颜色中减去较暗的一个。用白色
+        绘制会反相底色；用黑色绘制不产生变化。}
+    \showmode{exclusion}{产生与差值模式类似但对比度更低的效果。用
+        白色绘制会反相底色；用黑色绘制不产生变化。}
+    \showmode{hue}{创建一种颜色，其色调取自源颜色，饱和度和亮度取自
+        底色。}
+    \showmode{saturation}{创建一种颜色，其饱和度取自源颜色，色调和
+        亮度取自底色。在纯灰（无饱和度）的底色区域用此模式绘制不产生
+        变化。}
+    \showmode{color}{创建一种颜色，其色调和饱和度取自源颜色，亮度
+        取自底色。这保留底色的灰度级，适用于给单色图像着色或给彩色
+        图像染色。}
+    \showmode{luminosity}{创建一种颜色，其亮度取自源颜色，色调和
+        饱和度取自底色。产生与颜色模式相反的效果。}
+\end{key}
+
+
+\subsection{淡出}
+
+对于复杂图形，统一的透明度设置并不总是够用。例如，假设你在绘制一幅
+图时，希望透明度从完全不透明平滑变化到完全透明。这是一种“类似渐变”
+的透明度。对于这种透明度形式，我使用\emph{淡出（fading）}一词（作
+名词）。它们也称\emph{软蒙版}、\emph{不透明蒙版}、\emph{蒙版}或
+\emph{软裁剪}。
+
+
+\subsubsection{创建淡出}
+
+如何指定一个淡出？这有点像一门艺术，因为底层机制相当强大，但使用起来
+有点困难。
+
+先从一些术语讲起。\emph{淡出}为一个区域的每个点指定该点的透明度。
+该透明度可以是 0 到 1 之间的任意数。\emph{淡出图片}是一幅普通图形，
+它以稍后描述的方式决定淡出内部各点的透明度。每个淡出都有一个底层的
+淡出图片。
+
+淡出图片是用任何普通绘图命令绘制的普通图形。淡出与其淡出图片的关系
+如下：给定淡出的任意一点，该点的透明度由淡出图片在同一位置的亮度
+决定。一个点的亮度决定该点“多亮”。淡出图片中的点越亮，淡出中对应点
+越不透明。尤其，淡出图片的白点在淡出中完全不透明，黑点在淡出中完全
+透明。（淡出图片的背景在淡出中总是透明的，就好像背景是黑色一样。）
+
+淡出图片的\emph{白}像素在淡出中\emph{不透明}、\emph{黑}像素
+\emph{透明}，这相当违反直觉。为此，\tikzname 定义了一个叫
+|transparent| 的颜色，它与 |black| 相同。这个定义的好处是：淡出图片
+中的颜色 |transparent!|\meta{百分比} 产生一个在淡出中透明
+\meta{百分比}% 的像素。
+
+把淡出图片变成普通图片使用以下命令，这些命令\emph{只在库中定义}，即
+|fadings| 库。因此，要使用它们，必须先写 |\usetikzlibrary{fadings}|。
+
+\begin{environment}{{tikzfadingfrompicture}\oarg{options}}
+    此命令的工作方式类似 |{tikzpicture}|，只不过图片不显示，而是
+    基于该图片定义一个淡出。用 |name| 选项设置淡出的名字（该选项
+    通常用于设置节点名）。
+    %
+    \begin{key}{/tikz/name=\marg{name}}
+        在 |{tikzfadingfrompicture}| 环境中使用此选项设置淡出的名字。
+        你\emph{必须}提供此选项。
+    \end{key}
+
+    下面的渐变是 2cm×2cm，从左到右越来越透明，但中间一个大圆为
+    50\% 透明。
+    %
+{\ifpgfmanualexternalize\tikzexternaldisable\fi
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\begin{tikzfadingfrompicture}[name=fade right with circle]
+  \shade[left color=transparent!0,
+         right color=transparent!100] (0,0) rectangle (2,2);
+  \fill[transparent!50] (1,1) circle [radius=0.7];
+\end{tikzfadingfrompicture}
+
+% Now we use the fading in another picture:
+\begin{tikzpicture}
+  % Background
+  \fill [black!20] (-1.2,-1.2) rectangle (1.2,1.2);
+  \pattern [pattern=checkerboard,pattern color=black!30]
+                   (-1.2,-1.2) rectangle (1.2,1.2);
+
+  \fill [path fading=fade right with circle,red] (-1,-1) rectangle (1,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    下一个例子中，我们创建一个包含文字的淡出图片。使用该淡出时，我们
+    只能“透过它”看到渐变。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\begin{tikzfadingfrompicture}[name=tikz]
+  \node [text=transparent!20,
+         font=\fontencoding{T1}\fontfamily{ptm}\fontsize{45}{45}\bfseries]
+    {Ti\emph{k}Z};
+\end{tikzfadingfrompicture}
+
+% Now we use the fading in another picture:
+\begin{tikzpicture}
+  \fill [black!20] (-2,-1) rectangle (2,1);
+  \pattern [pattern=checkerboard,pattern color=black!30]
+                   (-2,-1) rectangle (2,1);
+
+  \shade[path fading=tikz,fit fading=false,
+         left color=blue,right color=black]
+    (-2,-1) rectangle (2,1);
+\end{tikzpicture}
+\end{codeexample}
+}%
+
+    同样的效果也可以用 knockout 组实现，见
+    第~\ref{section-transparency-groups}节。
+\end{environment}
+
+\begin{plainenvironment}{{tikzfadingfrompicture}\oarg{options}}
+    该环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{tikzfadingfrompicture}\oarg{options}}
+    该环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+\begin{command}{\tikzfading\oarg{options}}
+    此命令用于类似定义渐变的方式定义一个淡出。在 \meta{选项} 中，
+    你应当
+    %
+    \begin{enumerate}
+        \item 用 |name=|\meta{名称} 选项为淡出设置名字，
+        \item 用 |shading| 选项设置你希望使用的渐变名，
+        \item 设置渐变颜色的附加选项（通常会把它们设为颜色
+            |transparent!|\meta{百分比}）。
+    \end{enumerate}
+    %
+    然后，基于该渐变创建一个名为 \meta{名称} 的新淡出。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\tikzfading[name=fade right,
+            left color=transparent!0,
+            right color=transparent!100]
+
+% Now we use the fading in another picture:
+\begin{tikzpicture}
+  % Background
+  \fill [black!20] (-1.2,-1.2) rectangle (1.2,1.2);
+  \path [pattern=checkerboard,pattern color=black!30]
+                   (-1.2,-1.2) rectangle (1.2,1.2);
+
+  \fill [red,path fading=fade right] (-1,-1) rectangle (1,1);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\tikzfading[name=fade out,
+            inner color=transparent!0,
+            outer color=transparent!100]
+
+% Now we use the fading in another picture:
+\begin{tikzpicture}
+  % Background
+  \fill [black!20] (-1.2,-1.2) rectangle (1.2,1.2);
+  \path [pattern=checkerboard,pattern color=black!30]
+                   (-1.2,-1.2) rectangle (1.2,1.2);
+
+  \fill [blue,path fading=fade out] (-1,-1) rectangle (1,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{淡出一条路径}
+
+淡出为某个区域的每个像素指定该像素的透明度。以下选项用于为当前作用域
+或路径安装这样一个淡出。
+
+\pgfdeclarefading{fade down}{%
+  \tikzset{top color=pgftransparent!0,bottom color=pgftransparent!100}
+  \pgfuseshading{axis}
+}
+\pgfdeclarefading{fade inside}{%
+  \tikzset{inner color=pgftransparent!90,outer color=pgftransparent!30}
+  \pgfuseshading{radial}
+}
+
+\begin{key}{/tikz/path fading=\meta{name} (default \normalfont scope's setting)}
+    此选项告诉 \tikzname 当前路径应用淡出 \meta{名称} 进行淡出。若未
+    给出 \meta{名称}，则使用为整个作用域设置的 \meta{名称}。与
+    |draw|、|fill| 等选项一样，此选项对每条路径都会重置，因此必须把
+    它加到每条需要淡出的路径上。你也可以把 |none| 指定为 \meta{名称}，
+    这时若先前选项或样式已为路径开启淡出，会将其关闭。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\begin{tikzpicture}[path fading=south]
+  % Checker board
+  \fill [black!20] (0,0) rectangle (4,3);
+  \pattern [pattern=checkerboard,pattern color=black!30]
+                   (0,0) rectangle (4,3);
+
+  \fill [color=blue]                   (0.5,1.5) rectangle +(1,1);
+  \fill [color=blue,path fading=north] (2.5,1.5) rectangle +(1,1);
+
+  \fill [color=red,path fading]  (1,0.75) ellipse [x radius=.75, y radius=.5];
+  \fill [color=red]              (3,0.75) ellipse [x radius=.75, y radius=.5];
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{key}{/tikz/fit fading=\meta{boolean} (default true, initially true)}
+        设为 |true| 时，淡出被平移并缩放（方式与渐变完全相同），使其
+        覆盖当前路径。设为 |false| 时，淡出只被平移到以路径中心为
+        中心的位置，而不缩放。这对于专用淡出可能有用，例如用淡出
+        “打孔”去掉某些内容时。
+    \end{key}
+
+    \begin{key}{/tikz/fading transform=\meta{transformation options}}
+        \meta{变换选项} 在淡出使用之前应用于它。例如，若
+        \meta{变换选项} 设为 |rotate=90|，淡出旋转 90 度。
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{fadings,patterns}},
+    pre={\pgfdeclarefading{fade down}{%
+  \tikzset{top color=pgftransparent!0,bottom color=pgftransparent!100}
+  \pgfuseshading{axis}
+}}]
+\begin{tikzpicture}[path fading=fade down]
+  % Checker board
+  \fill [black!20] (0,0) rectangle (4,1.5);
+  \path [pattern=checkerboard,pattern color=black!30] (0,0) rectangle (4,1.5);
+
+  \fill [red,path fading,fading transform={rotate=90}]
+    (1,0.75) ellipse [x radius=.75, y radius=.5];
+  \fill [red,path fading,fading transform={rotate=30}]
+    (3,0.75) ellipse [x radius=.75, y radius=.5];
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/fading angle=\meta{degree}}
+        |fading transform={rotate=|\meta{角度}|}| 的简写。
+    \end{key}
+
+    请注意，你几乎可以“淡出任何东西”。尤其，你可以淡出一个渐变。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\begin{tikzpicture}
+  % Checker board
+  \fill [black!20] (0,0) rectangle (4,4);
+  \path [pattern=checkerboard,pattern color=black!30] (0,0) rectangle (4,4);
+
+  \shade [ball color=blue,path fading=south] (2,2) circle [radius=1.8];
+\end{tikzpicture}
+\end{codeexample}
+
+    下面例子中的 |fade inside| 中间比外部更透明。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\tikzfading[name=fade inside,
+            inner color=transparent!80,
+            outer color=transparent!30]
+\begin{tikzpicture}
+  % Checker board
+  \fill [black!20] (0,0) rectangle (4,4);
+  \path [pattern=checkerboard,pattern color=black!30] (0,0) rectangle (4,4);
+
+  \shade [ball color=red] (3,3) circle [radius=0.8];
+  \shade [ball color=white,path fading=fade inside] (2,2) circle [radius=1.8];
+\end{tikzpicture}
+\end{codeexample}
+
+    请注意，给节点添加 |path fading| 选项淡出的是（背景）路径，而非
+    文字本身。要淡出文字，需要使用作用域淡出（见下）。
+\end{key}
+
+请注意，把淡出与图案结合使用可以产生视觉上相当悦目的效果：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns,shadows}}]
+\tikzfading[name=middle,
+            top color=transparent!50,
+            bottom color=transparent!50,
+            middle color=transparent!20]
+\begin{tikzpicture}
+  \node      [circle,circular drop shadow,
+              pattern=horizontal lines dark blue,
+              path fading=south,
+              minimum size=3.6cm] {};
+  \pattern   [path fading=north,
+              pattern=horizontal lines dark gray]
+    (0,0) circle [radius=1.8cm];
+  \pattern   [path fading=middle,
+              pattern=crosshatch dots light steel blue]
+    (0,0) circle [radius=1.8cm];
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{淡出一个作用域}
+
+除淡出单条路径外，你可能还希望“淡出一个作用域”，也就是说，安装一个
+全局使用的淡出，为作用域内绘制的所有对象指定透明度。这种效果也可
+理解为“软裁剪”，工作方式类似：你向作用域内某条路径（通常是第一条）
+添加 |scope fading| 选项，随后作用域内的所有绘制都会被淡出。你还会
+配合使用 |transparency group|，见本节末尾。
+
+\begin{key}{/tikz/scope fading=\meta{fading}}
+    原则上，此键的工作方式与 |path fading| 键完全相同。唯一区别是：
+    淡出的效果在当前路径之后持续到作用域结束。因此，\meta{淡出}
+    应用于当前作用域内后续所有绘制，而不仅是当前路径。在这方面，此
+    选项与 |clip| 选项非常相似。（但请注意，与 |clip| 选项不同，除非
+    使用透明度组，否则淡出不会累积。）
+
+    |fit fading| 和 |fading transform| 键的效果与 |path fading| 相同。
+    另外，与 |path fading| 一样，只在 |{scope}| 上提供 |scope fading|
+    选项只是设置要使用的淡出名。必须显式地把 |scope fading| 提供给
+    某条路径，才真正安装一个淡出。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\begin{tikzpicture}
+  \fill [black!20] (-2,-2) rectangle (2,2);
+  \pattern [pattern=checkerboard,pattern color=black!30]
+                   (-2,-2) rectangle (2,2);
+
+  % The bounding box of the shading:
+  \draw [red] (-50bp,-50bp) rectangle (50bp,50bp);
+
+  \path [scope fading=south,fit fading=false] (0,0);
+  % fading is centered at its natural size
+
+  \fill[red]   ( 90:1) circle [radius=1];
+  \fill[green] (210:1) circle [radius=1];
+  \fill[blue]  (330:1) circle [radius=1];
+\end{tikzpicture}
+\end{codeexample}
+
+    下面的例子中，我们把淡出缩放到整幅图片的大小：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings,patterns}}]
+\begin{tikzpicture}
+  \fill [black!20] (-2,-2) rectangle (2,2);
+  \pattern [pattern=checkerboard,pattern color=black!30]
+                   (-2,-2) rectangle (2,2);
+
+  \path [scope fading=south] (-2,-2) rectangle (2,2);
+
+  \fill[red]   ( 90:1) circle [radius=1];
+  \fill[green] (210:1) circle [radius=1];
+  \fill[blue]  (330:1) circle [radius=1];
+\end{tikzpicture}
+\end{codeexample}
+
+    若希望淡出节点，也需要作用域淡出。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fadings}}]
+\tikz \node [scope fading=south,fading angle=45,text width=3.5cm]
+{
+  This is some text that will fade out as we go right
+  and down. It is pretty hard to achieve this effect in
+  other ways.
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{透明度组}
+\label{section-transparency-groups}
+
+考虑下面的十字和标志。它们“看起来不对”，因为我们能看出它们是如何
+构造的，而这并不是期望效果的真正部分。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[opacity=.5]
+  \draw [line width=5mm] (0,0) -- (2,2);
+  \draw [line width=5mm] (2,0) -- (0,2);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.symbols}}]
+\begin{tikzpicture}
+  \node at (0,0) [forbidden sign,line width=2ex,draw=red,fill=white] {Smoking};
+
+  \node [opacity=.5]
+        at (2,0) [forbidden sign,line width=2ex,draw=red,fill=white] {Smoking};
+\end{tikzpicture}
+\end{codeexample}
+
+透明度组用于正确渲染它们：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[opacity=.5]
+  \begin{scope}[transparency group]
+    \draw [line width=5mm] (0,0) -- (2,2);
+    \draw [line width=5mm] (2,0) -- (0,2);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.symbols}}]
+\begin{tikzpicture}
+  \node at (0,0) [forbidden sign,line width=2ex,draw=red,fill=white] {Smoking};
+
+  \begin{scope}[opacity=.5,transparency group]
+    \node at (2,0) [forbidden sign,line width=2ex,draw=red,fill=white]
+      {Smoking};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{key}{/tikz/transparency group=\oarg{options}}
+    此选项可以给 |scope|。效果如下：作用域内容被描边\,/\penalty0\,
+    填充，“忽略任何外部透明度”。这意味着所有先前的透明度设置都被忽略
+    （你仍可在组内设置透明度，但无妨）。例如，在禁止标志例子中，
+    整个标志先（在概念上）像左侧图像那样被绘制。注意，标志的某些
+    像素被绘制多次（多达三次），但只有最后一种颜色“获胜”。
+
+    然后，作用域结束时，它作为整体被绘制。\emph{填充}透明度设置此时
+    应用于所得图片。例如，被绘制三次的像素最终只是红色，于是这种
+    红色会与页面上组“背后”的任何内容混合。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns,shapes.symbols}}]
+\begin{tikzpicture}
+  \pattern[pattern=checkerboard,pattern color=black!15](-1,-1) rectangle (3,1);
+  \node at (0,0) [forbidden sign,line width=2ex,draw=red,fill=white] {Smoking};
+
+  \begin{scope}[transparency group,opacity=.5]
+    \node at (2,0) [forbidden sign,line width=2ex,draw=red,fill=white]
+      {Smoking};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+    请注意，在例子中，|opacity=.5| 在透明度组内部并不生效：组只在
+    作用域开头建立，而传给 |{scope}| 环境的所有选项都在组建立之前
+    设置。要更改组\emph{内部}的不透明度，需要在其中再开一个作用域，
+    或在组内对某条命令使用 |opacity| 键：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns,shapes.symbols}}]
+\begin{tikzpicture}
+  \pattern[pattern=checkerboard,pattern color=black!15](-1,-1) rectangle (3,1);
+  \node at (0,0) [forbidden sign,line width=2ex,draw=red,fill=white] {Smoking};
+
+  \begin{scope}[transparency group,opacity=.5]
+    \node (s) at (2,0) [forbidden sign,line width=2ex,draw=red,fill=white]
+    {Smoking};
+
+    \draw [opacity=.5, line width=2ex, blue] (1.2,0) -- (2.8,0);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+    \meta{选项}是逗号分隔的选项列表：
+    %
+    \begin{itemize}
+        \item \declare{|knockout|} 在 \meta{选项} 中给出此选项时，组
+            成为所谓\emph{挖空（knockout）}组。本质上，这意味着在
+            组内一切都像把线或区域的“不透明度”当作又一个颜色通道
+            那样绘制。尤其，若在挖空组内用不透明度 $0$ 绘制一个像素，
+            该像素立即变得完全透明。相比之下，通常用不透明度 $0$ 的
+            东西绘制像素没有效果。
+
+            并非所有渲染器（更不用说打印机）都支持这一点。撰写本文时，
+            Apple Preview 无法正确显示下面的内容（你应在中间看到
+            \tikzname 文字）：
+            %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \shade [left color=red,right color=blue] (-2,-1) rectangle (2,1);
+  \begin{scope}[transparency group=knockout]
+    \fill [white] (-1.9,-.9) rectangle (1.9,.9);
+    \node [opacity=0,
+           font=\fontencoding{T1}\fontfamily{ptm}\fontsize{45}{45}\bfseries]
+      {Ti\emph{k}Z};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+            %
+            例子中，我们先画一个大渐变，然后在透明度组内部用一个大白
+            矩形“覆盖”该渐变的大部分。有趣的是不透明度为 |0| 的节点
+            文字。通常这意味着什么都不显示。但在挖空组中，我们用
+            “零不透明度”颜色“绘制”文字。效果是：完全不透明的白色矩形
+            有一部分被一个完全透明的区域覆盖（恰好是文字像素所占的
+            区域）。当整个挖空组随后放到渐变之上时，渐变会在被挖空
+            的像素处“透出”。
+
+        \item \declare{|isolated|}|=false| 组可以是孤立的，也可以不是。
+            默认是孤立的，因为这通常正是你想要的。孤立组究竟是什么，
+            细节见 \textsc{pdf} 规范 1.7 版的第 7.3.4 节。
+    \end{itemize}
+
+    请注意，创建透明度组时，\tikzname 必须正确确定组内材料的大小。
+    通常这不成问题，但当你使用 |overlay| 或 |transform canvas| 之类
+    东西时，可能出现麻烦。这种情况下如何规避问题，请参阅
+    第~\ref{section-transparency}节。
+\end{key}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

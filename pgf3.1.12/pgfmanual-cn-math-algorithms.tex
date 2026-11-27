@@ -1,0 +1,196 @@
+% Copyright 2019 by Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{定制数学引擎}
+\label{pgfmath-reimplement}
+
+也许你需要某个 \pgfname\ 没有提供的函数。也许你对 \pgfname 中实现的某些
+算法的精度或效率不满意。在这些情形下，你会希望向解析器添加一个函数，或者
+用自己的代码替换算法当前的实现。
+
+数学引擎在设计时就考虑到了这种定制需求。可以添加新函数，也可以修改现有
+函数的代码。但请注意：虽然添加新运算符是可行的，但这相当棘手，只建议
+喜欢冒险的用户尝试。
+
+要向数学引擎添加新函数，可以使用下面这个命令：
+
+\begin{command}{\pgfmathdeclarefunction\opt{|*|}\marg{function name}\marg{number of arguments}\marg{code}}
+    这会让解析器识别一个名为 \meta{name} 的函数。函数名可由大写或小写
+    字母、数字或下划线 |_| 组成。与许多编程语言一样，函数名不能以数字
+    开头，也不能包含空格。该函数此前不得已经被声明，除非提供可选星号
+    （|*|），它强制用新函数“覆盖”原函数。请注意，你\emph{绝不应该改变
+    标准函数的元数}，通常应使用 |\pgfmathredeclarefunction|，它不会让
+    你在这里犯任何错误。
+
+    \meta{number of arguments} 可以是任意正整数、零，或取值 |...|（表示
+    参数个数可变）。\pgfname{} 把 |pi|、|e| 等常量当作零参数函数处理。
+    参数多于九个或参数个数可变的函数“有点特殊”，将在下面讨论。
+
+    \meta{code} 的作用应是把宏 |\pgfmathresult| 设为正确的值（即不带单位
+    的计算结果）。此外，函数不应有其他副作用，也就是不应改变任何全局值。
+    举例来说，考虑创建一个新函数 |double|，它接受一个参数，返回该参数
+    值的两倍。
+    %
+\begin{codeexample}[]
+\makeatletter
+\pgfmathdeclarefunction{double}{1}{
+  \begingroup
+    \pgf@x=#1pt\relax
+    \multiply\pgf@x by2\relax
+    \pgfmathreturn\pgf@x
+  \endgroup
+}
+\makeatother
+\pgfmathparse{double(44.3)}\pgfmathresult
+\end{codeexample}
+
+    宏 |\pgfmathreturn|\meta{tokens} 后面必须紧跟一个 |\endgroup|；它会在
+    组外把 |\pgfmathresult| 定义为 \meta{tokens}（不带单位）的展开，从而
+    保存计算结果，因此 \meta{tokens} 必须是可以赋给长度寄存器的内容。
+
+    另一种方式是使用 |\pgfmathsmuggle|\meta{macro}。它同样必须紧跟一个
+    |\endgroup|，其作用只是把 \meta{macro} 的定义“偷渡”到 \TeX 组之外。
+
+    由于计算在 \TeX 组内进行，可以随意使用 |\pgf@x|、|\pgf@y|、
+    |\c@pgf@counta|、|\c@pgfcountb| 等 \pgfname{} 寄存器。
+
+    除了设置解析器之外，该命令还定义了两个宏，可以在解析器之外访问该
+    函数：
+    %
+    \begin{itemize}
+        \item |\pgfmath|\meta{function name}
+
+            该宏为函数 \meta{function name} 提供“公开”接口，使该函数
+            可以在解析器之外被调用。传给该宏的所有参数都会先用
+            |\pgfmathparse| 求值，然后传给下面的宏：
+        \item |\pgfmath|\meta{function name}|@|
+
+            该宏是函数算法的“私有”实现（但请注意，为了速度，解析器
+            调用的是这个宏而不是“公开”宏）。传给该宏的参数应为不带
+            单位的数字。它用 \meta{code} 定义，但不必是自包含的。
+    \end{itemize}
+
+    对于声明参数少于十个的函数，公开宏像普通 \TeX{} 宏一样定义：例如
+    零参数函数使用 |\def\pgfmathNoArgs{|\meta{code}|}|，三参数函数使用
+    |\def\pgfmathThreeArgs#1#2#3{|\meta{code}|}|。私有宏以同样方式定义，
+    因此在 \meta{code} 中可以用 |#1|、|#2| 等来访问每个参数。
+
+    对于参数多于九个的函数，或参数个数可变的函数，这些宏只被定义为
+    接受\emph{一个}参数。公开宏要求其参数以逗号分隔，例如，
+    |\pgfmathVariableArgs{1.1,3.5,-1.5,2.6}|。每个参数都会被解析，
+    并按如下方式传给私有宏：
+    |\pgfmathVariableArgs@{{1.1}{3.5}{-1.5}{2.6}}|。这意味着访问每个
+    参数需要一些“额外工作”（尽管这是相当简单的任务）。
+
+    请注意，这种安排有两个例外：为兼容旧版本，|min| 和 |max| 函数的
+    公开版本仍然接受两个参数，但每个参数都可以取多个以逗号分隔的值。
+\end{command}
+
+要重新定义函数，使用下面这个命令：
+
+\begin{command}{\pgfmathredeclarefunction\marg{function name}\marg{code}}
+    该命令用新的 \meta{code} 重新定义 |\pgfmath|\meta{function name}|@|
+    宏。详见 |\pgfmathdeclarefunction| 的说明。你不能改变已有函数的
+    参数个数。
+    %
+\begin{codeexample}[]
+\makeatletter
+\pgfmathdeclarefunction{foo}{1}{
+  \begingroup
+    \pgf@x=#1pt\relax
+    \multiply\pgf@x by2\relax
+    \pgfmathreturn\pgf@x
+  \endgroup
+}
+\pgfmathparse{foo(42)}\pgfmathresult
+\pgfmathredeclarefunction{foo}{
+  \begingroup
+    \pgf@x=#1pt\relax
+    \multiply\pgf@x by3\relax
+    \pgfmathreturn\pgf@x
+  \endgroup
+}
+\pgfmathparse{foo(42)}\pgfmathresult
+\makeatother
+\end{codeexample}
+    %
+\end{command}
+
+    \pgfname{} 在当前作用域内使用函数最后一次已知的定义，因此可以局部
+    重新定义一个函数。还要记住：任何包含重新实现的 |.sty| 或 |.tex|
+    文件都应在 |pgfmath| 之后加载。
+
+    除上述命令外，还提供了下面这个键，用于快速创建简单的临时函数，可
+    大幅提高代码可读性，在 \tikzname{} 中尤其有用：
+
+\begin{key}{/pgf/declare function=\meta{function definitions}}
+    该键允许局部创建简单函数。其用法或许用例子说明最清楚：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  \draw [blue, thick, x=0.0085cm, y=1cm,
+    declare function={
+      sines(\t,\a,\b)=1 + 0.5*(sin(\t)+sin(\t*\a)+sin(\t*\b));
+    }]
+    plot [domain=0:360, samples=144, smooth] (\x,{sines(\x,3,5)});
+\end{tikzpicture}
+\end{codeexample}
+
+    \meta{function definitions} 中的每条定义都采用
+    \meta{name}|(|\meta{arguments}|)=|\meta{definition}|;| 的形式（注意
+    末尾的分号，这非常重要）。如果定义多个函数，用分号分隔它们
+    （\emph{不是}逗号）。函数 \meta{name} 可以是当前作用域中尚未被占用
+    的任意函数名。\meta{arguments} 列表是 |\x|、|\y| 这样的命令（不能
+    用该键声明参数个数可变的函数）。如果函数不接受参数，则不必使用
+    括号。\meta{definition} 应是一个可被数学引擎解析的表达式，并使用
+    \meta{arguments} 中指定的命令。
+
+    指定多个函数时，\meta{function definitions} 中靠后出现的函数可以
+    引用前面的函数：
+    %
+\begin{codeexample}[pre={\pgfmathsetseed{1}}]
+\begin{tikzpicture}[
+  declare function={
+    excitation(\t,\w) = sin(\t*\w);
+    noise             = rnd - 0.5;
+    source(\t)        = excitation(\t,20) + noise;
+    filter(\t)        = 1 - abs(sin(mod(\t, 90)));
+    speech(\t)        = 1 + source(\t)*filter(\t);
+  }
+]
+  \draw [help lines] (0,0) grid (3,2);
+  \draw [blue, thick, x=0.0085cm, y=1cm] (0,1) --
+    plot [domain=0:360, samples=144, smooth] (\x,{speech(\x)});
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/declare function/execute at begin function=\meta{tokens}}
+    这些 \meta{tokens} 会在 |\pgfmathdeclarefunction| 扫描函数定义体之前
+    插入。这是一个相当底层的选项，因此你需要阅读实现代码来弄清
+    \meta{tokens} 插入的位置。
+\end{key}
+
+\begin{key}{/pgf/declare function/execute at end function=\meta{tokens}}
+    这些 \meta{tokens} 会在 |\pgfmathdeclarefunction| 扫描完函数定义体
+    之后插入。这是一个相当底层的选项，因此你需要阅读实现代码来弄清
+    \meta{tokens} 插入的位置。
+\end{key}
+
+\begin{key}{/pgf/declare function/ignore spaces=\meta{boolean}}
+    使用前面描述的两个键 |/pgf/declare function/execute at begin function|
+    和 |/pgf/declare function/execute at end function| 安装类别码，使
+    |\pgfmathdeclarefunction| 函数定义体内的空格被忽略。通常的
+    \TeX\ 记号化规则仍然适用，因此如果函数体已被其他方式记号化，该键
+    将失效。如果想使用空格，可以在函数体中使用 |~|，它的类别码被设为
+    10（空格）。
+\end{key}

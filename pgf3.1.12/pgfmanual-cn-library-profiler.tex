@@ -1,0 +1,211 @@
+% Copyright 2019 by Christian Feuersaenger
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{性能分析器库}
+
+{\noindent {\emph{by Christian Feuersänger}}}
+
+\begin{pgflibrary}{profiler}
+    一个用于简化 \TeX 程序运行速度优化的库。
+
+    它依赖 |pdftex| 原语
+    \declareandlabel{\pdfelapsedtime}\footnote{该原语在
+    \hologo{LuaTeX} 中被模拟。} 来计（分数）秒，并统计宏调用的
+    总时间与自身时间。
+\end{pgflibrary}
+
+
+\subsection{概述}
+
+本库面向的读者是编写需要优化的 \TeX 代码的人，对终端用户\emph{并无}
+用处。
+
+优化的工作流程很简单：导言区包含如下配置命令
+%
+\begin{codeexample}[code only]
+\usepgflibrary{profiler}
+\pgfprofilenewforenvironment{tikzpicture}
+\pgfprofilenewforcommand{\pgfkeys}{1}
+\end{codeexample}
+%
+\noindent 随后，|\begin{tikzpicture}| 与 |\end{tikzpicture}| 之间的
+时间以及调用 |\pgfkeys| 所需的时间都会被收集。
+
+结束时，日志文件中会给出如下简短使用摘要
+%
+\begin{codeexample}[code only, tikz syntax=false]
+ pgflibraryprofiler(main job) {total time=1.07378sec; (100.0122%) self time=0.034sec; (3.1662%)}
+ pgflibraryprofiler(<ENV>tikzpicture) {total time=1.03978sec; (96.84601%) self time=1.00415sec; (93.52722%)}
+ pgflibraryprofiler(<CS>pgfkeys) {total time=0.03563sec; (3.31726%) self time=0.03563sec; (3.31726%)}
+\end{codeexample}
+%
+\noindent 此外，同样的信息还保存在一个名为
+|\jobname.profiler.|\meta{datetime}|.dat| 的文本表格中，格式为：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+profilerentry       totaltime[s]        totaltime[percent]  selftime[s]         selftime[percent]
+main job            1.07378             100.0122            0.034               3.1662
+<ENV>tikzpicture    1.03978             96.84601            1.00415             93.52722
+<CS>pgfkeys         0.03563             3.31726             0.03563             3.31726
+\end{codeexample}
+%
+这里，|totaltime| 表示相应性能分析条目的所有调用所耗费的时间（表中
+一行）。|selftime| 度量尚未被当前条目内部调用的其他性能分析条目计入的
+时间。上面的例子并不精彩：主任务只由若干（相当复杂的）图形组成，别无
+其他，因此其总时间很大；但自身时间很小，因为各个 |tikzpicture| 被
+单独计数，而它们是在 |main job| 内部被调用的。|\pgfkeys| 控制序列在
+|tikzpicture| 内部被调用，这就是 |tikzpicture| 的 |selftime| 比其
+|totaltime| 略小的原因。
+
+
+\subsection{要求}
+
+本库可与 |pdftex| 和 |luatex| 配合使用。此外，它要求较新版本的
+|pdftex|，即支持 |\pdfelapsedtime| 指令的版本。
+
+
+\subsection{定义性能分析条目}
+
+与 C/C++ 或 java 的性能分析器不同，本库不会自动提取每个 \TeX 宏的
+信息，也不会为每个宏收集信息。相反，每个性能分析条目都必须显式定义，
+只有已定义的条目才会被处理。
+
+\begin{command}{\pgfprofilenew\marg{名称}}
+    定义一个名为 \meta{名称} 的新性能分析条目。
+
+    这会更新用于跟踪该条目的一组内部寄存器。\meta{名称} 可以任意，
+    无需与任何 \TeX 宏相关。
+
+    实际计秒工作由 |\pgfprofilestart|\marg{名称} 完成，之后最终由
+    命令 |\pgfprofileend|\marg{名称} 结束。
+
+    用相同名称多次调用 |\pgfprofilenew| 也无妨。
+\end{command}
+
+\begin{command}{\pgfprofilenewforcommand\oarg{性能分析条目名}\marg{\textbackslash 宏}\marg{参数个数}}
+    定义一个新性能分析条目，用于度量花在 \meta{\textbackslash 宏}
+    上的时间。它调用 |\pgfprofilenew|，并用新定义替换
+    \meta{\textbackslash 宏} 的当前定义。
+
+    若提供了 \oarg{性能分析条目名}，它作为 |\pgfprofilenew| 的参数。
+    允许多个命令使用同一名称；此时它们被当作同一个命令处理。若未使用
+    可选参数，性能分析条目将命名为
+    `\declareandlabel{\pgfprofilecs}\meta{macro}'（\meta{macro} 不含
+    反斜杠），其中 |\pgfprofilecs| 预定义为 |<CS>|。
+
+    替换宏会收集所有必需参数、开始计时、调用原宏定义并停止计时。
+
+    |\pgfprofilenewforcommand| 支持以下宏类型：
+    %
+    \begin{itemize}
+        \item 先取一个（可选）方括号参数，随后取一个必须由花括号
+            定界的可选参数（此情形下 \meta{arguments} 使用空参数）；
+        \item 先取一个（可选）方括号参数，其后\emph{恰好}有
+            \meta{arguments} 个参数。
+    \end{itemize}
+
+    若命令更复杂，请参阅 |\pgfprofilenewforcommandpattern|。
+
+    注意，本库无法检测某命令是否已在别处被重定义。
+\end{command}
+
+\begin{command}{\pgfprofilenewforcommandpattern\oarg{性能分析条目名}\marg{\textbackslash 宏}\marg{参数模式}\marg{调用模式}}
+    |\pgfprofilenewforcommand| 的变体，可用于任意 \meta{参数模式}。
+    示例：
+    %
+\begin{codeexample}[code only]
+\def\mymacro#1\to#2\in#3{ ... }
+\pgfprofilenewforcommandpattern{\mymacro}{#1\to#2\in#3}{{#1}\to{#2}\in{#3}}
+\end{codeexample}
+
+    注意，|\pgfprofilenewforcommand| 是
+    |\pgfprofilenewforcommandpattern| 的特例：
+    %
+\begin{codeexample}[code only]
+\def\mymacro#1#2{ ... }
+\pgfprofilenewforcommand\macro{2}
+\pgfprofilenewforcommandpattern{\mymacro}{#1#2}{{#1}{#2}}
+\end{codeexample}
+    %
+    因此，\meta{参数模式} 直接从你的命令定义中复制粘贴。\meta{调用
+    模式} 供 |profiler| 库调用\emph{原}命令使用，与 \meta{参数模式}
+    密切相关，但每个参数外需要额外的花括号。
+
+    |\pgfprofilenewforcommandpattern| 的行为与上文相同：定义一个新
+    性能分析条目，度量花在 \meta{\textbackslash 宏} 上的时间，定义
+    细节已述。注意，最多一个可选的方括号参数也会被自动检查。
+
+    若因任何原因想分析一个与此不匹配的命令，只能手动重定义它，并在
+    合适位置插入 |\pgfprofilestart| 和 |\pgfprofileend|。
+\end{command}
+
+\begin{command}{\pgfprofileshowinvocationsfor\marg{性能分析条目名}}
+    为 \meta{性能分析条目名} 的\emph{每次}调用启用详细输出。
+
+    这仅适用于命令类性能分析条目（例如由
+    |\pgfprofilenewforcommand| 创建的条目），还会显示所有给定参数。
+\end{command}
+
+\begin{command}{\pgfprofileshowinvocationsexpandedfor\marg{性能分析条目名}}
+    |\pgfprofileshowinvocationsfor| 的变体，在显示 \meta{性能分析
+    条目名} 的所有参数前先将其展开。调用本身不受此展开影响。
+
+    这种展开（用 |\edef|）对某些命令可能产生不可恢复的错误，请谨慎
+    使用。
+\end{command}
+
+\begin{command}{\pgfprofilenewforenvironment\oarg{性能分析条目名}\marg{环境名}}
+    定义一个新性能分析条目，度量花在环境 \meta{环境名} 上的时间。
+
+    它调用 |\pgfprofilenew|，并自动处理环境的 begin/end。
+
+    |\pgfprofilenew| 的参数为 \meta{性能分析条目名}；若未使用该可选
+    参数，则为
+    `\declareandlabel{\pgfprofileenv}\meta{environment name}'，其中
+    |\pgfprofileenv| 预定义为 |<ENV>|。同样，允许多次使用同一
+    \meta{性能分析条目名}，把不同命令合并到一个输出区段。
+\end{command}
+
+\begin{command}{\pgfprofilestart\marg{性能分析条目名}}
+    开始（或恢复）对 \meta{性能分析条目名} 的计时。该参数必须已在
+    导言区用 |\pgfprofilenew| 声明。
+
+    用相同参数嵌套调用 |\pgfprofilestart| 将被忽略。
+
+    调用本命令不改变环境：既不引入任何 \TeX 组，也不修改令牌列表。
+\end{command}
+
+\begin{command}{\pgfprofileend\marg{性能分析条目名}}
+    停止（或中断）对 \meta{性能分析条目名} 的计时。
+
+    本命令结束前一次对 |\pgfprofilestart| 的调用。
+\end{command}
+
+\begin{command}{\pgfprofilepostprocess}
+    对 \LaTeX，本命令会自动装入 |\end{document}|。它停止所有进行中的
+    计时、求值并把结果写入日志文件；此外还生成一个名为
+    |\jobname.profiler.|\meta{YYYY}|-|\meta{MM}|-|\meta{DD}|_|\meta{HH}|h_|\meta{MM}|m.dat|
+    的文本表格，包含相同信息。
+
+    注意，|profiler| 库预定义了两个性能分析条目：|main job| 统计从
+    文档开头到 |\pgfprofilepostprocess| 的时间，|preamble| 统计从
+    文档开头到 |\begin{document}| 的时间。
+\end{command}
+
+\begin{command}{\pgfprofilesetrel\marg{性能分析条目名} (initially main job)}
+    设置哪个性能分析条目的总时间用于计算所有其他相对时间。因此，
+    \meta{性能分析条目名} 按定义占总时间的 $100\%$，其他所有相对时间
+    都以它为基准。
+\end{command}
+
+\begin{command}{\pgfprofileifisrunning\marg{性能分析条目名}\marg{为真代码}\marg{为假代码}}
+    若 \marg{性能分析条目名} 当前正在运行，则执行 \marg{为真代码}，
+    否则执行 \marg{为假代码}。
+\end{command}

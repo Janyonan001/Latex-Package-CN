@@ -1,0 +1,532 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{创建曲线图}
+\label{section-plots}
+
+本节描述 |plot| 模块。
+
+\begin{pgfmodule}{plot}
+    本模块提供一组命令，旨在让你能够比较轻松地使用 \pgfname 绘制函数
+    曲线。它由 |pgf| 自动加载；但如果你只引入了 |pgfcore|，可以手动
+    加载它。
+\end{pgfmodule}
+
+
+\subsection{概述}
+
+如第~\ref{section-why-pgname-for-plots}节所讨论，使用 \pgfname 而非
+\textsc{gnuplot}、\textsc{mathematica} 等更强大的程序来绘制曲线，有
+各种各样的理由。因此，我们假定——无论出于什么原因——你希望使用
+\pgfname 生成一幅曲线图。
+
+\pgfname 在概念上采用两阶段流程生成曲线图。第一，必须先产生一个
+\emph{绘图流}（plot stream），该流（大致上）由大量坐标组成。第二，
+把一个\emph{绘图处理器}（plot handler）应用于该流。绘图处理器对流
+“做某些处理”。标准处理器会对流中的每个坐标发出直线到操作；不过，
+处理器也可能尝试发出适当的曲线到操作以平滑曲线。处理器甚至可能做
+完全不同的事，比如把每个坐标写入另一个流，从而复制原始流。
+
+创建流和处理流分别使用不同的命令集。创建流的命令以 |\pgfplotstream|
+开头，设置处理器的命令以 |\pgfplothandler| 开头。
+
+
+\subsection{生成绘图流}
+
+\subsubsection{绘图流的基本组成单元}
+
+\emph{绘图流}是由下列命令组成的（很长的）序列：
+%
+\begin{enumerate}
+    \item |\pgfplotstreamstart|,
+    \item |\pgfplotstreampoint|,
+    \item |\pgfplotstreampointoutlier|,
+    \item |\pgfplotstreampointundefined|,
+    \item |\pgfplotstreamnewdataset|,
+    \item |\pgfplotstreamspecial|, and
+    \item |\pgfplotstreamend|.
+\end{enumerate}
+%
+在这些命令的调用之间，可以调用任意其他代码。显然，流应以第一条命令
+开始、以最后一条命令结束。下面是一个绘图流示例：
+%
+\begin{codeexample}[code only]
+\pgfplotstreamstart
+\pgfplotstreampoint{\pgfpoint{1cm}{1cm}}
+\newdimen\mydim
+\mydim=2cm
+\pgfplotstreampoint{\pgfpoint{\mydim}{2cm}}
+\advance \mydim by 3cm
+\pgfplotstreampoint{\pgfpoint{\mydim}{2cm}}
+\pgfplotstreamend
+\end{codeexample}
+
+流是\emph{全局的}，也就是说它们不受 \TeX\ 分组的影响。
+
+\begin{command}{\pgfplotstreamstart}
+    此命令标志着一个绘图流开始。其效果是调用内部命令
+    |\pgf@plotstreamstart|，该命令由当前绘图处理器设置，用于执行绘图
+    开始时需要做的一切。它还会把 |\pgf@plotstreampoint| 等内部命令的
+    含义重置为该绘图处理器的初始设置（这一点稍后解释）。
+\end{command}
+
+\begin{command}{\pgfplotstreampoint\marg{point}}
+    此命令把一个 \meta{point} 添加到当前绘图流。其效果是调用内部命令
+    |\pgf@plotstreampoint|，它同样由当前绘图处理器设置。该命令此时应以
+    某种合理方式“处理”这个点，例如为该点发出直线到命令。
+
+    安装绘图处理器时，它会以某种方式设置内部命令
+    |\pgf@plotstreampoint|。在流执行期间改变该内部命令的含义是允许的。
+    例如，处理器可能先为第一个点以合理方式设置
+    |\pgf@plotstreampoint|，然后重新定义它，使后续点以另一种方式处理。
+
+    如前所述，|\pgfplotstreamstart| 总会把内部命令的定义重置为处理器
+    安装时的初始含义。下文提到的其他命令也是如此。
+\end{command}
+
+\begin{command}{\pgfplotstreampointoutlier\marg{point}}
+    \emph{离群点}（outlier）是指以某种方式“越界”的点。例如，它的坐标
+    可能非常大，或者坐标恰好落在某个指定范围之外。不过，离群点仍然是
+    一个定义明确的点。例如，当某个值超出指定范围时，\textsc{gnuplot}
+    就会发出此命令。
+
+    你可以用下面的键配置如何处理离群点：
+    %
+    \begin{key}{/pgf/handle outlier points in plots=\meta{how} (initially jump)}
+    \keyalias{tikz}
+        可以把 \meta{how} 设置为下列值之一：
+        %
+        \begin{itemize}
+            \item |plot| 使离群点被正常绘制，就像使用的是
+                |\pgfplotstreampoint| 而非本命令一样。
+            \item |ignore| 完全忽略该离群点，就像根本没有使用此命令
+                一样。
+            \item |jump| 调用内部宏 |\pgf@plotstreamjump|。流中的“跳转”
+                是引入“缺口”的位置。例如，简单的直线到绘图处理器会在
+                跳转位置停止当前子路径，并在流的下一个普通点处以移动到
+                操作重新开始。
+
+                此设置的总体效果是：在离群点处曲线中断，当点不再是离群点
+                时“重新开始”。这通常正是你想要的行为。
+        \end{itemize}
+    \end{key}
+\end{command}
+
+\begin{command}{\pgfplotstreampointundefined}
+    此命令表示流中包含一个“未定义”点，例如某个坐标由除以零得到的点。
+    这样的点无法绘制，因此不作为参数给出。不过，根据下面这个键的设置，
+    这样的点\emph{可能}在曲线中引发一次跳转：
+    %
+    \begin{key}{/pgf/handle undefined points in plots=\meta{how} (initially jump)}
+    \keyalias{tikz}
+        可以把 \meta{how} 设置为下列值之一：
+        %
+        \begin{itemize}
+            \item |ignore| 完全忽略该未定义点，就像根本没有使用此命令
+                一样。
+            \item |jump| 调用内部宏 |\pgf@plotstreamjump|。
+        \end{itemize}
+    \end{key}
+\end{command}
+
+\begin{command}{\pgfplotstreamnewdataset}
+    此命令表示流中开始一个“新数据集”。也就是说，流并未结束，但数据
+    出现逻辑上的分段。例如，从文件读入数据表时，空行被解释为新数据集
+    的标志。遇到新数据集时如何处理，由下面的键决定：
+    %
+    \begin{key}{/pgf/handle new data sets in plots=\meta{how} (initially jump)}
+    \keyalias{tikz}
+        可以把 \meta{how} 设置为下列值之一：
+        %
+        \begin{itemize}
+            \item |ignore| 完全忽略此命令，就像根本没有使用它一样。
+            \item |jump| 调用内部宏 |\pgf@plotstreamjump|。
+        \end{itemize}
+    \end{key}
+\end{command}
+
+\begin{command}{\pgfplotstreamspecial\marg{text}}
+    此命令以 \meta{text} 为参数调用 |\pgf@plotstreamspecial|。这样可以
+    把处理器特定的信息传递给处理器。所有标准处理器都忽略此命令。
+\end{command}
+
+\begin{command}{\pgfplotstreamend}
+    此命令标志着绘图流结束。它调用 |\pgf@plotstreamend|，后者此时应完成
+    必要的“清理”工作。
+\end{command}
+
+请注意，绘图流不进行缓冲，也就是说各个点会被立即处理。不过，使用
+记录处理器可以把流记录下来。
+
+
+\subsubsection{生成绘图流的命令}
+\label{section-plot-jumps}
+
+如前面的示例所示，绘图流可以“手工”创建。但大多数时候，坐标由某个
+命令在内部产生。例如，|\pgfplotxyfile| 读取一个文件并将其转换为
+绘图流。
+
+\begin{command}{\pgfplotxyfile\marg{filename}}
+    此命令尝试打开文件 \meta{filename}。成功后，按如下方式把文件内容
+    转换为绘图流：先发出 |\pgfplotstreamstart|；然后，每个空行产生一个
+    |\pgfplotstreamnewdataset|。文件中的其他行应以两个由空格分隔的
+    数字开头，如 |0.1 1| 或 |100 -.3|。数字后面可以跟一些文本，这些
+    文本会被忽略，\emph{除非}它恰好是“|u|”或“|o|”。对于“|u|”，
+    该点被视为未定义点，调用 |\pgfplotstreampointundefined|；对于
+    “|o|”，该点被视为离群点，调用 |\pgfplotstreampointoutlier|。
+    其余情况下，每对数字 \meta{x} 和 \meta{y} 被转换为 $xy$ 坐标系
+    中的一个绘图流点。因此，像下面这样的一行
+    %
+\begin{codeexample}[code only, tikz syntax=false]
+0 Nan u
+1 1 some text
+2 4
+3 9
+
+4 16 o
+5 25 oo
+\end{codeexample}
+    %
+    会被转换为
+    %
+\begin{codeexample}[code only]
+\pgfplotstreamstart
+\pgfplotstreampointundefined
+\pgfplotstreampoint{\pgfpointxy{1}{1}}
+\pgfplotstreampoint{\pgfpointxy{2}{4}}
+\pgfplotstreampoint{\pgfpointxy{3}{9}}
+\pgfplotstreamnewdataset
+\pgfplotstreampointoutlier{\pgfpointxy{4}{16}}
+\pgfplotstreampoint{\pgfpointxy{5}{25}}
+\pgfplotstreamend
+\end{codeexample}
+    %
+    （请注意，最后一行不是离群点，因为 |oo| 与 |o| 不同。）
+
+    文件中还允许出现字符 |%| 和 |#|，二者都被视为注释字符。因此，
+    以其中任一字符开头的行都被视为空行。
+
+    文件全部读完后，调用 |\pgfplotstreamend|。
+\end{command}
+
+\begin{command}{\pgfplotxyzfile\marg{filename}}
+    此命令的工作方式与 |\pgfplotxyfile| 类似，只是每个非空行期望有
+    \emph{三}个数字。它们被转换为 $xyz$ 坐标系中的点。请看下面的
+    文件：
+    %
+\begin{codeexample}[code only, tikz syntax=false]
+% Some comments
+# more comments
+2 -5  1 first entry
+2 -.2 2 o
+2 -5  2 third entry
+\end{codeexample}
+    %
+    它被转换为下面的流：
+    %
+\begin{codeexample}[code only]
+\pgfplotstreamstart
+\pgfplotstreamnewdataset
+\pgfplotstreamnewdataset
+\pgfplotstreampoint{\pgfpointxyz{2}{-5}{1}}
+\pgfplotstreampointoutlier{\pgfpointxyz{2}{-.2}{2}}
+\pgfplotstreampoint{\pgfpointxyz{2}{-5}{2}}
+\pgfplotstreamend
+\end{codeexample}
+    %
+\end{command}
+
+目前还没有命令能够自动判断应使用 $xy$ 坐标系还是 $xyz$ 坐标系。
+不过，编写一个更智能地解析坐标文件的“智能文件读取器”也并非难事。
+
+\begin{command}{\pgfplotfunction\marg{variable}\marg{sample list}\marg{point}}
+    此命令通过让 \meta{variable} 遍历 \meta{sample list} 中的所有值来
+    产生坐标，该列表应采用 |\foreach| 语法。对
+    \meta{variable} 的每个值，计算 \meta{point}，并把所得坐标插入
+    绘图流。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[x=3.8cm/360]
+  \pgfplothandlerlineto
+  \pgfplotfunction{\x}{0,5,...,360}{\pgfpointxy{\x}{sin(\x)+sin(3*\x)}}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[y=3cm/360]
+  \pgfplothandlerlineto
+  \pgfplotfunction{\y}{0,5,...,360}{\pgfpointxyz{sin(2*\y)}{\y}{cos(2*\y)}}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    请注意，如果每个点需要计算的表达式很复杂，此命令可能非常慢。
+\end{command}
+
+\begin{command}{\pgfplotgnuplot\oarg{prefix}\marg{function}}
+    此命令会“尝试”调用 \textsc{gnuplot} 程序来生成 \meta{function} 的
+    坐标。具体过程如下：
+
+    此命令涉及两个文件：\meta{prefix}|.gnuplot| 和
+    \meta{prefix}|.table|。若未给出可选参数 \meta{prefix}，则取
+    |\jobname|。
+
+    先从两个文件都不存在的情形开始。此时 \pgfname 先生成文件
+    \meta{prefix}|.gnuplot|，在其中写入
+    %
+\begin{codeexample}[code only, tikz syntax=false]
+set table "#1.table"; set format "%.5f"
+\end{codeexample}
+    %
+    其中 |#1| 被替换为 \meta{prefix}。然后在第二行写入文本
+    \meta{function}。
+
+    接着，\pgfname 尝试以 \meta{prefix}|.gnuplot| 为参数调用程序
+    |gnuplot|。调用是否成功，取决于 |\write18| 机制（也称 shell
+    escape）是否开启，以及 |gnuplot| 程序是否可用。
+
+    假定调用成功，下一步对文件 \meta{prefix}|.table| 调用
+    |\pgfplotxyfile|，这正是 |gnuplot| 刚创建的文件。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,-1) grid (4,1);
+  \pgfplothandlerlineto
+  \pgfplotgnuplot[plots/pgfplotgnuplot-example]{plot [x=0:3.5] x*sin(x)}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    更复杂的情形是 |.gnuplot| 文件已存在，这发生在第二次用 \TeX\
+    处理该 \TeX\ 文件时。此时 \pgfname 会读取该文件，检查其中内容是否
+    恰好是 \pgfname“本会写入”的内容。若不符，就用“应有的内容”覆盖
+    文件，并像上面那样调用 |gnuplot| 生成新的 |.table| 文件；若内容
+    “符合预期”，则\emph{不}调用外部 |gnuplot| 程序，而是直接读取
+    \meta{prefix}|.table| 文件。
+
+    如第~\ref{section-tikz-gnuplot}节所述，上述机制的总体效果是：
+    尽可能少地调用 |gnuplot|；当你把 |.gnuplot| 和 |.table| 文件连同
+    |.tex| 文件一起交给别人时，对方即使没有安装 |gnuplot|、也没有
+    开启 |\write18| 机制，仍能用 \TeX\ 处理该 |.tex| 文件。
+
+    \begin{key}{/pgf/plot/gnuplot call=\meta{gnuplot invocation} (initially gnuplot)}
+        此键可用于修改调用 gnuplot 的方式。
+
+        某些可移植的 \hologo{MiKTeX} 发行版需要类似下面的设置。
+        %
+\begin{codeexample}[code only]
+  \pgfkeys{/pgf/plot/gnuplot call="/Programs/gnuplot/binary/gnuplot"}
+\end{codeexample}
+    \end{key}
+\end{command}
+
+
+\subsection{绘图处理器}
+\label{section-plot-handlers}
+
+\emph{绘图处理器}决定对绘图流“应该做什么”。必须在流开始之前设置
+绘图处理器。下面的命令安装最基础的绘图处理器；更多绘图处理器定义在
+|pgflibraryplothandlers| 文件中，见第~\ref{section-library-plothandlers}节。
+
+所有绘图处理器都通过设置或重新定义以下三个宏来工作：
+|\pgf@plotstreamstart|、|\pgf@plotstreampoint| 和
+|\pgf@plotstreamend|。
+
+\begin{command}{\pgfplothandlerlineto}
+    此处理器为曲线的每个点发出 |\pgfpathlineto| 命令，\emph{第一个点
+    除外}。第一个点如何处理，可以用下面两条命令指定。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfplothandlerlineto
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{1cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{3cm}{2cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{2cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetmovetofirstplotpoint}
+    指定直线到绘图处理器（以及其他一些绘图处理器）应为曲线的第一个点
+    发出移动到命令，而非直线到命令。这会在当前路径中开始一个新部分，
+    虽然不总是必要，但通常是希望的。这是默认设置。
+\end{command}
+
+\begin{command}{\pgfsetlinetofirstplotpoint}
+    指定绘图处理器应为曲线的第一个点发出直线到命令。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfsetlinetofirstplotpoint
+  \pgfplothandlerlineto
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{1cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{3cm}{2cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{2cm}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfplothandlerpolygon}
+    此处理器的工作方式与直线到绘图处理器类似，只是最后用
+    |\pgfpathclose| 闭合线条，从而得到一个多边形。
+\end{command}
+
+\begin{command}{\pgfplothandlerdiscard}
+    此处理器直接丢弃整个流。
+\end{command}
+
+\begin{command}{\pgfplothandlerrecord\marg{macro}}
+    安装此处理器后，每次调用绘图流命令时，该命令都会被追加到
+    \meta{macro} 中。因此，流结束时，\meta{macro} 将包含流中发出的
+    全部命令。之后可以安装另一个处理器并调用 \meta{macro} 来“回放”
+    该流（可能多次）。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfplothandlerrecord{\mystream}
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{1cm}{0cm}}
+  \pgfplotstreampoint{\pgfpoint{2cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{3cm}{1cm}}
+  \pgfplotstreampoint{\pgfpoint{1cm}{2cm}}
+  \pgfplotstreamend
+  \pgfplothandlerlineto
+  \mystream
+  \pgfplothandlerclosedcurve
+  \mystream
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{定义新的绘图处理器}
+
+你可以使用下面的命令定义新的绘图处理器：
+
+\begin{command}{\pgfdeclareplothandler\marg{macro}\marg{arguments}\marg{configuration}}
+    此命令创建一个新的绘图处理器，之后可以用宏 \meta{macro} 调用它。
+    该宏接受 \meta{arguments} 中给出的参数；如果 \meta{macro} 应以
+    两个参数调用，后者可以是 |#1#2| 这样的列表。下面是
+    一个典型示例：
+    %
+\begin{codeexample}[code only]
+\pgfdeclareplothandler{\myhandler}{#1}{...}
+...
+\myhandler{foo}
+\pgfplotstreamstart
+...
+\pgfplotstreamend
+\end{codeexample}
+
+    \meta{configuration} 用于定义处理器的行为，它是一个键--值对列表，
+    允许使用以下键：
+    %
+    \begin{itemize}
+        \item |start=|\meta{code}。当处理器 \meta{macro} 被选中时，
+            每次使用 |\pgfplotstreamstart| 都会执行 \meta{code}。在
+            \meta{code} 内部，可以用 |#1|、|#2| 等引用传给
+            \meta{macro} 的参数：
+            %
+\begin{codeexample}[width=6cm]
+\pgfdeclareplothandler{\myhandler}{#1}{
+  start = Hi #1.,
+  end   = Bye #1.,
+}
+\myhandler{foo}
+\pgfplotstreamstart
+\pgfplotstreamend
+\myhandler{bar}
+\pgfplotstreamstart
+\pgfplotstreamend
+\end{codeexample}
+            %
+        \item |end=|\meta{code}。与 |start| 工作方式相同。
+        \item |point=|\meta{code}。当处理器 \meta{macro} 生效时，
+            每次使用 |\pgfplotstreampoint| 都会执行 \meta{code}。在
+            \meta{code} 内部，可以用 |#1|、|#2| 等引用传给
+            \meta{macro} 的参数，而用 |##1| 引用传给
+            |\pgfplotstreampoint| 本身的参数（即坐标）。
+            %
+\begin{codeexample}[]
+\pgfdeclareplothandler{\myhandler}{#1}{
+  point=\pgfpathcircle{##1}{#1} % ##1 is the coordinate,
+                                % #1 the parameter for \myhandler
+}
+\begin{pgfpicture}
+  \myhandler{1pt}
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0pt}{0pt}}
+  \pgfplotstreampoint{\pgfpoint{3pt}{3pt}}
+  \pgfplotstreampoint{\pgfpoint{6pt}{3pt}}
+  \pgfplotstreampoint{\pgfpoint{9pt}{0pt}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+  \myhandler{3pt}
+  \pgfplotstreamstart
+  \pgfplotstreampoint{\pgfpoint{0pt}{0pt}}
+  \pgfplotstreampoint{\pgfpoint{9pt}{0pt}}
+  \pgfplotstreamend
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+            %
+            当离群点被配置为 |plot| 时，|\pgfplotstreampointoutlier|
+            也会调用该 \meta{code}。
+        \item |jump=|\meta{code}。每当通过离群点、未定义点或新数据集
+            间接请求跳转时（这些命令都需配置为 |jump|），都会调用
+            \meta{code}。与往常一样，在 \meta{code} 内部可以访问
+            |#1| 等。
+        \item |special=|\meta{code}。每当使用
+            |\pgfplotstreamspecial|\marg{something} 时执行
+            \meta{code}。在 \meta{code} 内部，通过 |##1| 访问
+            \meta{something}，通过 |#1|、|#2| 等访问 \meta{macro} 的
+            参数。
+    \end{itemize}
+
+    除上述键之外，还存在它们的“代码宏版本”：
+    %
+    \begin{itemize}
+        \item |point macro=|\meta{some macro}。使 |\pgfplotstreampoint|
+            直接调用 \meta{some macro}（实际上是把
+            |\pgf@plotstreampoint| 设置为等于 \meta{some macro}）。
+            在 \meta{some macro} 内部，可以用 |#1| 访问传给
+            |\pgfplotstreampoint| 的坐标，但无法再访问传给安装该
+            处理器的原始 \meta{macro} 调用的参数。因此，
+            \meta{some macro} 必须恰好接受一个参数，即 |#1|。
+        \item |special macro=|\meta{some macro}。同 |point macro|，
+            但用于 special。
+        \item |start macro=|\meta{some macro}。使该宏
+            在开始处执行。此宏与下面几个宏一样，不能接受任何参数，
+            也无法访问传给原始 \meta{macro} 的参数。
+        \item |end macro=|\meta{some macro}。同上。
+        \item |jump macro=|\meta{some macro}。同上。
+    \end{itemize}
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

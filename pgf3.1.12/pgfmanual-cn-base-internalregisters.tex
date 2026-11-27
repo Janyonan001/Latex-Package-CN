@@ -1,0 +1,92 @@
+% Copyright 2018 by Christian Feuersaenger
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{向 \pgfname 添加库：临时寄存器}
+\label{section-internal-registers}
+
+本节面向那些喜欢编写库来扩展 \pgfname\ 的读者。当然，这需要相当多的 \TeX\ 编程知识以及对 \pgfname\ 基础层结构的了解。此外，你还会遇到对临时变量、尤其是临时 \TeX\ 寄存器的需求。本节介绍如何使用基础层预先分配好的一组临时寄存器，而无需再分配更多寄存器。
+
+其中一部分内部机制已在节~\ref{section-internal-pointcmds} 中提及，但基础层提供的临时寄存器不止 |\pgf@x| 和 |\pgf@y|。
+
+\begin{internallist}[尺寸寄存器]{\pgf@x,\pgf@y}
+    这些寄存器用于 \pgfname\ 基础层中处理点坐标，见节~\ref{section-internal-pointcmds}。在一条 |\pgfpoint|$\dotsc$ 命令之后，它们分别保存最终的 $x$ 坐标和 $y$ 坐标。
+
+    与其他可用的 \pgfname\ 寄存器不同，|\pgf@x| 和 |\pgf@y| 的值是\emph{全局}设置的。除非上下文明确地定义了它们，否则你绝不应假设它们的值是什么。
+
+    除非你正在编写点坐标命令，否则请优先使用 |\pgf@xa|、|\pgf@xb|、$\dotsc$ 等寄存器作为临时尺寸寄存器。
+\end{internallist}
+
+\begin{internallist}[尺寸寄存器]{
+    \pgf@xa,
+    \pgf@xb,
+    \pgf@xc,
+    \pgf@ya,
+    \pgf@yb,
+    \pgf@yc%
+}
+    可自由修改的 \TeX\ 尺寸临时寄存器。只需确保所有修改都只发生在 \TeX\ 分组内部。
+
+    \paragraph{注意：}
+    %
+    \pgfname\ 使用这些寄存器执行路径操作。出于效率考虑，路径命令并不总是保护它们。因此，代码
+    %
+\begin{codeexample}[code only]
+\pgfpointadd{\pgfpoint{\pgf@xa}{\pgf@ya}}{\pgfpoint{\pgf@xb}{\pgf@yb}}
+\end{codeexample}
+    %
+    \noindent 可能失败：在 |\pgfpointadd| 内部，|\pgf@xa| 及其同类寄存器可能被修改。特别是，可能发生在 |\pgfpoint{\pgf@xb}{\pgf@yb}| 被求值之前 |\pgf@xb| 就已被更改的情况。正确做法是先用 |\edef| 把所有内容展开，再处理这些值，但这会带来不必要的昂贵操作。当然，也可以直接查看 |\pgfpointadd| 的源码，弄清它使用了哪些寄存器，从而避免这一问题。
+\end{internallist}
+
+\begin{internallist}[尺寸寄存器]{\pgfutil@tempdima,\pgfutil@tempdimb}
+    更多通用的临时尺寸寄存器。在 \LaTeX\ 中，这些寄存器已作为 |\@tempdima| 和 |\@tempdimb| 分配，只是通过 |\let| 绑定到 |\pgfutil@|$\dotsc$ 这些名称。
+\end{internallist}
+
+\begin{internallist}[计数寄存器]{
+    \c@pgf@counta,
+    \c@pgf@countb,
+    \c@pgf@countc,
+    \c@pgf@countd%
+}
+    这些多用途计数寄存器在整个 \pgfname\ 中用于执行整数计算。你也可以自由使用它们，只需确保修改被局部 \TeX\ 分组限定作用域。
+\end{internallist}
+
+\begin{internallist}[输出句柄]{\w@pgf@writea}
+    一个 |\openout| 句柄，用于在 \pgfname\ 的局部作用域部分内生成完整的输出文件（例如与 |gnuplot| 交互）。涉及 |\w@pgf@writea| 的输出操作前应始终使用 |\immediate|，并且在从你的代码返回之前始终关闭该文件。
+    %
+\begin{codeexample}[code only]
+\immediate\openout\w@pgf@writea=myfile.dat
+\immediate\write\w@pgf@writea{...}%
+\immediate\write\w@pgf@writea{...}%
+\immediate\closeout\w@pgf@writea%
+\end{codeexample}
+    %
+\end{internallist}
+
+\begin{internallist}[输入句柄]{\r@pgf@reada}
+    一个 |\openin| 句柄，用于在 \pgfname\ 的局部作用域部分内读取文件，例如检查文件是否存在或读取数据文件。涉及 |\r@pgf@writea| 的操作前应始终使用 |\immediate|，并且在从你的代码返回之前始终关闭该文件。
+    %
+\begin{codeexample}[code only]
+\immediate\openin\r@pgf@reada=myfile.dat
+% do something with \macro
+\ifeof\r@pgf@reada
+    % end of file or it doesn't exist
+\else
+    % loop or whatever
+    \immediate\read\r@pgf@reada to\macro
+    ...
+\fi
+\immediate\closein\r@pgf@reada
+\end{codeexample}
+    %
+\end{internallist}
+
+\begin{internallist}[盒子]{\pgfutil@tempboxa}
+    供局部 \TeX\ 作用域内临时使用的盒子。在 \LaTeX\ 中，该盒子与预先分配好的 |\@tempboxa| 相同。
+\end{internallist}

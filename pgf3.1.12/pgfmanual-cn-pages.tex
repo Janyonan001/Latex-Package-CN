@@ -1,0 +1,412 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{页面管理}
+
+本节描述宏包|pgfpages|。虽然这个宏包与创建图片无关，但它的实现大量依赖\pgfname，因此在此说明。目前|pgfpages|只能与\LaTeX{}配合使用；不过如果你勇于尝试，可以自行修改代码让它也能与\hologo{plainTeX}配合。
+
+|pgfpages|的目标是提供一种灵活的方式，在\TeX\emph{内部}把多个页面放到单个页面上。因此，|pgfpages|与|psnup|或|pdfnup|这类实用工具大不相同：它一遍处理即可生成输出。此外，它对|latex|和|pdflatex|都一视同仁，让你无需费力就能把多个页面拼到一个页面上。
+
+需要提醒一句：\emph{使用|pgfpages|会破坏超链接}。实际上超链接并没有被破坏，只是它们在最终输出中会出现在完全错误的位置。这源于\pdf{}规范的一个根本缺陷：在\pdf{}中，超链接的边界矩形以“绝对页面坐标”给出，平移或旋转都不会影响它们。因此，|pgfpages|为把页面放到你想要的位置而施加的变换，（根本无法）应用到超链接的坐标上。在可预见的将来，这不太可能改变。
+
+
+\subsection{基本用法}
+
+|pgfpages|的内部机制相当复杂，因为这个宏包能实现各种巧妙的花样。为此，我们预先定义了若干所谓的\emph{布局}，它们以恰当的方式设置好所有选项。
+
+按如下方式使用布局：
+%
+\begin{codeexample}[code only]
+\documentclass{article}
+
+\usepackage{pgfpages}
+\pgfpagesuselayout{2 on 1}[a4paper,landscape,border shrink=5mm]
+
+\begin{document}
+This text is shown on the left.
+\clearpage
+This text is shown on the right.
+\end{document}
+\end{codeexample}
+
+布局|2 on 1|把两个页面放到一个页面上。选项|a4paper|告诉|pgfpages|，\emph{结果}页面（下文称为\emph{物理}页面）应为|a4paper|横向（这很合乎逻辑，因为把两个竖向页面并排就得到横向页面）。通常，\emph{逻辑}页面，即\TeX“认为”自己正在排版的页面，具有相同的尺寸，但这并非必须。|pgfpages|会自动缩小逻辑页面，使两个逻辑页面能够并排放进一个 DIN A4 页面内。
+
+|border shrink|告诉|pgfpages|在缩小量上额外再减少5mm，以便在结果逻辑页面周围留出一个5mm宽的边距。
+
+第二个例子，我们把\textsc{beamer}文档类产生的两个页面放到一个页面上：
+%
+\begin{codeexample}[code only]
+\documentclass{beamer}
+
+\usepackage{pgfpages}
+\pgfpagesuselayout{2 on 1}[a4paper,border shrink=5mm]
+
+\begin{document}
+\begin{frame}
+  This text is shown at the top.
+\end{frame}
+\begin{frame}
+  This text is shown at the bottom.
+\end{frame}
+\end{document}
+\end{codeexample}
+
+注意这里我们没有使用|landscape|选项，因为\textsc{beamer}的逻辑页面本身已是横向，把两个横向页面上下叠放得到的是竖向页面。不过，如果你使用|4 on 1|布局，就必须再加上|landscape|；使用|6 on 1|或|8 on 1|时则不能加；使用|16 on 1|时又需要再加一次。另外，并没有|32 on 1|布局。
+
+另一个提醒：\emph{使用|pgfpages|会在|.aux|文件中产生错误的页码}。原因是\TeX{}只在物理页面被送出时，才在写|.aux|文件的过程中实例化页码。幸运的是，这个问题很容易解决：首先，正常排版你的文件，但不使用|\pgfpagesuselayout|命令（只需在它前面加注释符|%|）；然后，重新运行\TeX，这次包含|\pgfpagesuselayout|命令并加上|\nofiles|命令。该命令保证|.aux|文件不被修改，而这正是你想要的。因此，要排版上面的例子，实际上你应当先对下面这个文件运行\TeX：
+%
+\begin{codeexample}[code only]
+\documentclass{article}
+
+\usepackage{pgfpages}
+%%\pgfpagesuselayout{2 on 1}[a4paper,landscape,border shrink=5mm]
+%%\nofiles
+
+\begin{document}
+This text is shown on the left.
+\clearpage
+This text is shown on the right.
+\end{document}
+\end{codeexample}
+%
+然后排版
+%
+\begin{codeexample}[code only]
+\documentclass{article}
+
+\usepackage{pgfpages}
+\pgfpagesuselayout{2 on 1}[a4paper,landscape,border shrink=5mm]
+\nofiles
+
+\begin{document}
+This text is shown on the left.
+\clearpage
+This text is shown on the right.
+\end{document}
+\end{codeexample}
+
+最后一个基本例子是|resize to|布局（它有点像假设性的|1 on 1|布局）。该布局调整逻辑页面的尺寸，使其适合指定的物理尺寸。由于它不改变页码编号，使用此布局时无需担心|.aux|文件。例如，加入下面几行可保证物理输出适合印在 DIN A4 纸上：
+%
+\begin{codeexample}[code only]
+\usepackage{pgfpages}
+\pgfpagesuselayout{resize to}[a4paper]
+\end{codeexample}
+
+当你需要处理大量按 letter 纸排版、而你却只有 A4 打印机（或反过来）的论文时，这会非常有用。例如，下面这篇文章会被调整为适合在 letter 纸上打印：
+%
+\begin{codeexample}[code only]
+\documentclass[a4paper]{article}
+%% a4 is currently the logical size and also the physical size
+
+\usepackage{pgfpages}
+\pgfpagesuselayout{resize to}[letterpaper]
+%% a4 is still the logical size, but letter is the physical one
+
+\begin{document}
+  \title{My Great Article}
+...
+\end{document}
+\end{codeexample}
+
+
+\subsection{预定义布局}
+
+本节更详细地说明预定义布局。你使用下面的命令选择布局：
+%
+\begin{command}{\pgfpagesuselayout\marg{layout}\oarg{options}}
+    以给定的\meta{options}安装指定的\meta{layout}。预定义布局及其允许的选项在下面说明。
+
+    如果多次调用此函数，只有最后一次调用“生效”。由此你可以覆盖之前的任何设置。特别地，布局\emph{不会}累积。
+
+    \example |\pgfpagesuselayout{resize to}[a4paper]|
+\end{command}
+
+\begin{pgflayout}{resize to}
+    此布局用于把每个逻辑页面调整为指定的物理尺寸。可通过以下选项确定目标尺寸：
+    %
+    \begin{itemize}
+        \item \declare{|physical paper height=|\meta{size}} 设置物理页面尺寸的高度为\meta{size}。
+        \item \declare{|physical paper width=|\meta{size}} 设置物理页面尺寸的宽度为\meta{size}。
+        \item \declare{|a0paper|} 把物理页面尺寸设为 DIN A0 纸。
+        \item \declare{|a1paper|} 把物理页面尺寸设为 DIN A1 纸。
+        \item \declare{|a2paper|} 把物理页面尺寸设为 DIN A2 纸。
+        \item \declare{|a3paper|} 把物理页面尺寸设为 DIN A3 纸。
+        \item \declare{|a4paper|} 把物理页面尺寸设为 DIN A4 纸。
+        \item \declare{|a5paper|} 把物理页面尺寸设为 DIN A5 纸。
+        \item \declare{|a6paper|} 把物理页面尺寸设为 DIN A6 纸。
+        \item \declare{|letterpaper|} 把物理页面尺寸设为美式 letter 纸尺寸。
+        \item \declare{|legalpaper|} 把物理页面尺寸设为美式 legal 纸尺寸。
+        \item \declare{|executivepaper|} 把物理页面尺寸设为美式 executive 纸尺寸。
+        \item \declare{|landscape|} 交换物理纸张的高度和宽度。
+        \item \declare{|border shrink=|\meta{size}} 在物理页面上额外把逻辑页面尺寸缩小\meta{size}。
+    \end{itemize}
+\end{pgflayout}
+
+\begin{pgflayout}{2 on 1}
+    当逻辑高度大于逻辑宽度（逻辑页面为竖向）时，在每个物理页面上把两个逻辑页面并排放置。否则，把两个逻辑页面上下叠放（逻辑页面为横向）。使用此布局时，建议使用|\nofiles|命令，但不会自动添加。
+
+    可以使用与|resize to|布局相同的\meta{options}，此外还可使用以下选项：
+    %
+    \begin{itemize}
+        \item \declare{|odd numbered pages right|} 把第一页放在右侧。
+    \end{itemize}
+\end{pgflayout}
+
+\begin{pgflayout}{4 on 1}
+    把四个逻辑页面放到一个物理页面上。可以使用与|resize to|布局相同的\meta{options}。
+\end{pgflayout}
+
+\begin{pgflayout}{6 on 1}
+    把六个逻辑页面放到一个物理页面上。
+\end{pgflayout}
+
+\begin{pgflayout}{8 on 1}
+    把八个逻辑页面放到一个物理页面上。与|2 on 1|和|4 on 1|一样，方向取决于逻辑页面是横向还是竖向。
+\end{pgflayout}
+
+\begin{pgflayout}{16 on 1}
+    这是给\textsc{ceo}用的。
+\end{pgflayout}
+
+\begin{pgflayout}{rounded corners}
+\label{layout-rounded-corners}
+    此布局给每个页面添加“圆角”，据说用投影仪演示时看起来更美观（我个人对此表示怀疑）。做法是：（可能先）把页面调整为物理页面尺寸；然后在四个角各绘制一个黑色矩形；接着设置一个裁剪区域，该区域包含逻辑页面除小圆角之外的全部内容；最后绘制逻辑页面并按该裁剪区域裁剪。
+
+    注意：要让此布局生效，每个逻辑页面都应填充自己的背景。
+
+    除了可传给|resize to|的\meta{options}外，还可使用以下选项。
+    %
+    \begin{itemize}
+        \item \declare{|corner width=|\meta{size}} 指定圆角的尺寸。
+    \end{itemize}
+    %
+\begin{codeexample}[code only]
+\documentclass{beamer}
+\usepackage{pgfpages}
+\pgfpagesuselayout{rounded corners}[corner width=5pt]
+\begin{document}
+...
+\end{document}
+\end{codeexample}
+    %
+\end{pgflayout}
+
+\begin{pgflayout}{two screens with lagging second}
+    此布局把两个逻辑页面并排。第二个页面始终显示主页面在上一个物理页面上显示过的内容。因此，第二个页面“落后于”主页面。当你的电脑连接两台投影仪、可以在不同投影仪上显示物理页面的不同部分时，这会很有用。
+
+    可使用以下\meta{options}：
+    %
+    \begin{itemize}
+        \item \declare{|second right|} 把第二个页面放在主页面右侧。这会使物理页面宽度为逻辑页面的两倍，但高度保持不变。
+        \item \declare{|second left|} 把第二个页面放在左侧，其余行为与|second right|相同。
+        \item \declare{|second bottom|} 把第二个页面放在主页面下方。这会使物理页面高度为逻辑页面的两倍。
+        \item \declare{|second top|} 作用与|second bottom|相同。
+    \end{itemize}
+\end{pgflayout}
+
+\begin{pgflayout}{two screens with optional second}
+    此布局与|two screens with lagging second|类似。区别在于：只有当调用命令|\pgfshipoutlogicalpage{2}|\marg{box}或|\pgfcurrentpagewillbelogicalpage{2}|之一时，第二个屏幕的内容才会改变。前者把给定的\meta{box}放到第二个页面上；后者指定当前页面完成后应放到那里。
+
+    可使用与|two screens with lagging second|相同的选项。
+\end{pgflayout}
+
+你可以使用下面的命令定义自己的预定义布局：
+
+\begin{command}{\pgfpagesdeclarelayout\marg{layout}\marg{before actions}\marg{after actions}}
+    此命令预定义一个\meta{layout}，之后可用|\pgfpagesuselayout|命令安装它。
+
+    调用|\pgfpagesuselayout|\marg{layout}\oarg{options}时，发生如下事情：首先执行\meta{before actions}，例如可用于设置键的默认值；接着执行|\setkeys{pgfpagesuselayoutoption}|\marg{options}；最后执行\meta{after actions}。
+
+    下面是一个例子：
+    %
+\begin{codeexample}[code only]
+\pgfpagesdeclarelayout{resize to}
+{
+  \def\pgfpageoptionborder{0pt}
+}
+{
+  \pgfpagesphysicalpageoptions
+  {%
+    logical pages=1,%
+    physical height=\pgfpageoptionheight,%
+    physical width=\pgfpageoptionwidth%
+  }
+  \pgfpageslogicalpageoptions{1}
+  {%
+    resized width=\pgfphysicalwidth,%
+    resized height=\pgfphysicalheight,%
+    border shrink=\pgfpageoptionborder,%
+    center=\pgfpoint{.5\pgfphysicalwidth}{.5\pgfphysicalheight}%
+  }%
+}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{定义布局}
+
+如果没有任何预定义布局符合你的需求，或你希望修改它们，你可以从头创建布局。本节说明做法。
+
+基本上，|pgfpages|挂钩到\TeX{}的|\shipout|函数。每当\TeX{}完成一页排版并希望把该页送到|.dvi|或|.pdf|文件时，就会调用此函数。|pgfpages|宏包重新定义了这条命令：它不把页面送到输出文件，而是把页面存入一个内部盒子，然后表现得好像该页已经输出。当\TeX{}尝试用|\shipout|输出下一页时，这次调用再次被拦截，页面被存入另一个盒子。这些盒子称为\emph{逻辑页面}。
+
+到某个时刻，积累了足够多的逻辑页面，可以输出一个\emph{物理页面}。此时，|pgfpages|可能会缩放、旋转、平移这些逻辑页面（甚至可能做进一步修改），然后把它们放到\emph{物理}页面的特定位置。当这一页完全拼好后，调用“真正的”或“原始的”|\shipout|把物理页面送到输出文件。
+
+实际情况要稍复杂一些。首先，物理页面送出后，逻辑页面通常会被清空，但这并非必须。相反，某些逻辑页面可能在物理页面送出后保留其内容，在再次进行物理送出之前无需重新填充。不过，这些逻辑页面的内容仍可用特殊命令更改。另一种可能是：送出后，某些逻辑页面被填充为\emph{其他}逻辑页面的内容。
+
+\emph{布局}为每个逻辑页面定义它在物理页面上的位置以及还应做哪些进一步修改。定义布局使用下面两条命令：
+
+\begin{command}{\pgfpagesphysicalpageoptions\marg{options}}
+    此命令设置“物理”页面的特性。例如，用它指定共有多少个逻辑页面、在物理页面送出之前必须积累多少个逻辑页面。每个逻辑页面如何排版由后文所述的|\pgfpageslogicalpageoptions|命令指定。
+
+    \example 把两个竖向页面放到一个横向页面上的布局：
+    %
+\begin{codeexample}[code only]
+\pgfpagesphysicalpageoptions
+{%
+  logical pages=2,%
+  physical height=\paperwidth,%
+  physical width=\paperheight,%
+}
+
+\pgfpageslogicalpageoptions{1}
+{%
+  resized width=.5\pgfphysicalwidth,%
+  resized height=\pgfphysicalheight,%
+  center=\pgfpoint{.25\pgfphysicalwidth}{.5\pgfphysicalheight}%
+}%
+\pgfpageslogicalpageoptions{2}
+{%
+  resized width=.5\pgfphysicalwidth,%
+  resized height=\pgfphysicalheight,%
+  center=\pgfpoint{.75\pgfphysicalwidth}{.5\pgfphysicalheight}%
+}%
+\end{codeexample}
+
+    可设置以下\meta{options}：
+    \begin{itemize}
+        \item \declare{|logical pages=|\meta{logical pages}} 指定总共有多少个逻辑页面。它们编号为1到\meta{logical pages}。
+        \item \declare{|first logical shipout=|\meta{first}}。见下一个选项。默认情况下，\meta{first}为1。
+        \item \declare{|last logical shipout=|\meta{last}}。与上一个选项一起，这两个选项定义了1到\meta{logical pages}范围内的一个页面区间。只有这个区间用于存储\TeX{}送出的页面。这意味着，在一次物理送出刚发生后（或一开始），\TeX{}第一次希望执行送出时，待送出的页面被存入逻辑页面\meta{first}；下一次\TeX{}执行送出时，页面存入逻辑页面$\meta{first}+1$，依此类推，直到逻辑页面\meta{last}也被填满。一旦如此，就发生一次物理送出，然后过程重新开始。
+
+            注意，位于\meta{first}与\meta{last}区间之外的逻辑页面只被间接填充，或在使用特殊命令时填充。
+
+            默认情况下，\meta{last}等于\meta{logical pages}。
+        \item \declare{|current logical shipout=|\meta{current}} 更改一个内部计数器，使\TeX{}下一次逻辑送出被存入逻辑页面\meta{current}。
+
+            此选项可用于把逻辑页面填充机制“跳到”某个特定页面。你既可以跳过逻辑页面，也可以覆盖已填满的逻辑页面。逻辑页面\meta{current}填满后，内部计数器照常递增，就好像逻辑页面\meta{current}是被“正常到达”的一样。如果你指定的\meta{current}大于\meta{last}，则在逻辑页面\meta{current}填满后发生一次物理送出。
+        \item \declare{|physical height=|\meta{height}} 指定物理页面的高度。此高度通常不同于\TeX{}用于排版和分页的常规|\paperheight|。
+        \item \declare{|physical width=|\meta{width}} 指定物理宽度。
+    \end{itemize}
+\end{command}
+
+
+\begin{command}{\pgfpageslogicalpageoptions\marg{logical page number}\marg{options}}
+    此命令用于指定逻辑页面号\meta{logical page number}应放在物理页面的何处。此外，还可用它安装额外的“代码”，在该页面被放到物理页面上时执行。
+
+    数字\meta{logical page number}应介于1与此前用|\pgfpagesphysicalpageoptions|命令安装的\meta{logical pages}之间。
+
+    可使用以下\meta{options}：
+    %
+    \begin{itemize}
+        \item \declare{|center=|\meta{pgf point}} 以一个\pgfname{}点指定逻辑页面在物理页面内的中心。物理页面坐标系的原点在\emph{左下}角。
+            %
+\begin{codeexample}[code only]
+\pgfpageslogicalpageoptions{1}
+{% center logical page on middle of left side
+  center=\pgfpoint{.25\pgfphysicalwidth}{.5\pgfphysicalheight}%
+  resized width=.5\pgfphysicalwidth,%
+  resized height=\pgfphysicalheight,%
+}
+\end{codeexample}
+            %
+        \item \declare{|resized width=|\meta{size}} 指定逻辑页面在物理页面上\emph{至多}应有的宽度。为达到此宽度，页面会被适当缩放\emph{或更大}。“或更大”可能发生在同时使用|resize height|选项时：此时缩放系数的选取同时满足指定的高度和宽度。逻辑页面的纵横比不被修改。
+        \item \declare{|resized height=|\meta{height}} 指定逻辑页面的最大高度。
+        \item \declare{|original width=|\meta{width}} 指定\TeX“认为”逻辑页面所具有的宽度。默认情况下，调用时该宽度为|\paperwidth|。注意，把此宽度设为不同于|\paperwidth|的值\emph{不会}在\TeX{}排版期间改变|\pagewidth|，这需要你自己去做。
+
+            你只在特殊逻辑页面上需要此选项：它们的高度或宽度不同于常规，且你将（稍后）自行设置这些尺寸。
+        \item \declare{|original height=|\meta{height}} 作用与|original width|相同。
+        \item \declare{|scale=|\meta{factor}} 按至少给定的\meta{factor}缩放页面。\meta{factor}为|0.5|时页面尺寸减半，为|2|时加倍。“至少”意味着：如果给出了|resize height|之类的选项，而满足该选项所需的缩放小于\meta{factor}，则改用那另一种缩放。
+        \item \declare{|xscale=|\meta{factor}} 沿$x$轴按给定\meta{factor}缩放逻辑页面。此缩放独立于任何其他缩放。此选项最常用于\meta{factor}为|-1|，即沿$y$轴翻转页面。纵横比不保持。
+        \item \declare{|yscale=|\meta{factor}} 作用与|xscale|相同，只是针对$y$轴。
+        \item \declare{|rotation=|\meta{degree}} 围绕页面中心旋转\meta{degree}度。使用|90|或|-90|可在竖向与横向之间切换。旋转角不必是|90|的整数倍。
+        \item \declare{|copy from=|\meta{logical page number}}。通常，物理送出发生后，所有逻辑页面会在一个循环中被清空。如果给出此选项，当前逻辑页面被填充为旧逻辑页面号\meta{logical page number}的内容。
+
+            \example 让逻辑页面2保留其内容：
+            %
+\begin{codeexample}[code only]
+\pgfpageslogicalpageoptions{2}{copy from=2}
+\end{codeexample}
+
+            \example 让逻辑页面2显示刚送出的物理页面上逻辑页面1显示过的内容：
+            %
+\begin{codeexample}[code only]
+\pgfpageslogicalpageoptions{2}{copy from=1}
+\end{codeexample}
+            %
+        \item \declare{|border shrink|=\meta{size}} 指定对页面缩放目标尺寸的额外缩减量。
+        \item \declare{|border code|=\meta{code}}。给出此选项时，在插入页面盒子之前先执行\meta{code}，此时已预装一条包围当前逻辑页面的矩形路径。因此，把\meta{code}设为|\pgfusepath{stroke}|会在逻辑页面周围绘制一个矩形；设为|\pgfsetlinewidth{3pt}\pgfusepath{stroke}|会得到一个粗（难看）的边框。再加上虚线和填充，就能得到各种古怪而抢眼的边框。
+
+            你也可以调用|\pgfusepath{discard}|并加入自己的路径构造代码（例如绘制一个带圆角的矩形）。坐标系的建立方式使得：一条从原点出发、高度和宽度等于\TeX{}盒子0的矩形，恰好填满当前放到物理页面上的逻辑页面。逻辑页面在这些命令执行\emph{之后}才插入。
+
+            \example 在页面周围添加一个矩形：
+            %
+\begin{codeexample}[code only]
+\pgfpageslogicalpageoptions{1}{border code=\pgfusepath{stroke}}
+\end{codeexample}
+            %
+        \item \declare{|corner width|=\meta{size}} 给页面添加黑色“圆角”。见第~\pageref{layout-rounded-corners}页预定义布局|rounded corners|的说明。
+    \end{itemize}
+\end{command}
+
+
+\subsection{创建逻辑页面}
+
+每当\TeX{}认为一页已满并执行|\shipout|命令时，就会创建逻辑页面。这会使|pgfpages|把本应送出的盒子存入内部，直到收集到足够多的逻辑页面、可以进行一次物理送出。
+
+通常，每当发生一次逻辑送出，当前页面就被存入逻辑页面号\meta{current logical page}。随后该计数器递增，直到它大于\meta{last logical shipout}。不过，你也可以通过调用|\pgfpagesphysicalpageoptions|直接更改\meta{current logical page}的值。
+
+设置逻辑页面内容的另一种方式是使用下面的命令：
+
+\begin{command}{\pgfpagesshipoutlogicalpage\marg{number}\meta{box}}
+    此命令把逻辑页面\meta{number}设置为\meta{box}。\meta{box}应为\TeX{}盒子命令的代码。此命令不影响计数器\meta{current logical page}，也不会引发物理送出。
+    %
+\begin{codeexample}[code only]
+\pgfpagesshipoutlogicalpage{0}\vbox{Hi!}
+\end{codeexample}
+
+    此命令可用于设置那些通常不被填充的逻辑页面的内容。
+\end{command}
+
+设置逻辑页面的最后一种方式是使用下面的命令：
+
+\begin{command}{\pgfpagescurrentpagewillbelogicalpage\marg{number}}
+    当前\TeX{}页面排版完成后，它将成为给定的逻辑页面\meta{number}。此命令“打断”逻辑页面的正常顺序，也就是说，它的行为与上一条命令相同，不更新\meta{current logical page}计数器。
+    %
+\begin{codeexample}[code only]
+\pgfpagesuselayout{two screens with optional second}
+...
+Text for main page.
+\clearpage
+
+\pgfpagescurrentpagewillbelogicalpage{2}
+Text that goes to second page
+\clearpage
+
+Text for main page.
+\end{codeexample}
+    %
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

@@ -1,0 +1,590 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{小图：路径上的小型图片}
+\label{section-pics}
+
+\subsection{概述}
+
+一个“小图（pic）”是“短小的图片”（名字也由此缩短而来……），可以插入到
+\tikzname\ 图片中任何能够插入节点的位置。与节点类似，小图也具有一个由
+某人定义的“形状”（为避免混淆，称为\emph{类型}）。每次使用某个指定类型的
+小图时，都会执行该类型的代码，从而把一些绘制内容添加到当前图片中。向图片
+中添加节点与添加小图的语法也非常相似。核心区别在于：小图通常比节点更复杂，
+其本身可能由一整组节点以及连接这些节点的复杂路径构成。
+
+举一个非常简单的例子：假设我们想定义一个只绘制“两道弧”的小图类型
+|seagull|。定义代码相当简单：
+%
+\begin{codeexample}[code only]
+\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  }
+}
+\end{codeexample}
+
+第一行只是告诉 \TeX，你为当前作用域（也就是整个文档）设置了一些 \tikzname
+选项；你也可以把 |seagull/.pic=...| 放在任何允许使用 \tikzname 选项的其他
+位置（几乎随处可放）。现在我们已经定义了 |seagull| 小图类型，可以这样使用
+它：
+%
+\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  }
+}
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\tikz \fill [fill=blue!20]
+     (1,1)
+  -- (2,2) pic             {seagull}
+  -- (3,2) pic             {seagull}
+  -- (3,1) pic [rotate=30] {seagull}
+  -- (2,1) pic [red]       {seagull};
+\end{codeexample}
+
+可以看出，定义新的小图类型比为节点定义新形状容易得多；细节见
+第~\ref{section-new-pic-types}节。
+
+既然定义新的小图类型比定义新的节点形状更容易，而且使用小图和使用节点一样
+简单，那为什么还要使用节点呢？主要有两个原因：
+%
+\begin{enumerate}
+    \item 与节点不同，小图之后无法被引用。你\emph{可以}引用小图内部的
+        节点，但不能引用“小图本身”。尤其，你无法像在节点之间那样在小图
+        之间画线。一般而言，只要某个绘制内容将来有可能与其他类似节点的
+        东西相连，使用节点就比使用小图更好。
+    \item 如果用小图来模拟节点的全部功能（原则上这是可行的），那么与达到
+        相同效果的节点相比，小图的构造速度更慢、占用内存更多。
+\end{enumerate}
+
+尽管存在这些缺点，小图仍是创建高度可配置、可复用的绘制片段的绝佳选择，
+这些片段可以插入到更大的图形环境中。
+
+
+\subsection{小图的语法}
+
+\begin{command}{\pic}
+    在 |{tikzpicture}| 内部，这是 |\path pic| 的缩写。
+\end{command}
+
+向图片中添加小图的语法与节点所用语法非常相似（事实上，内部使用的是同一个
+解析器代码）。主要区别在于：你不是提供节点内容，而是在花括号中给出小图的
+类型：
+
+\begin{pathoperation}{pic}{
+    \opt{\meta{foreach statements}}
+    \opt{|[|\meta{options}|]|}
+    \opt{|(|\meta{prefix}|)|}
+    \opt{|at(|\meta{coordinate}|)|}
+    \opt{|:|\meta{animation attribute}|=|\marg{options}}
+    \opt{\marg{pic type}}%
+}
+    向当前 \tikzname 图片中添加一个指定 \meta{小图类型} 的小图。其效果
+    基本上是：执行与该 \meta{小图类型} 相关联的某段代码（具体工作原理
+    稍后解释）。这段代码可以由任意 \tikzname 代码组成。与节点一样，此
+    路径命令不会修改当前路径；代码产生的所有绘制内容都位于路径“外部”，
+    正如节点及其边框都不属于指定它们的那条路径一样。
+
+    与 |node| 命令一样，这个路径操作也略为复杂，我们逐步讲解。
+
+    \medskip
+    \textbf{各组成部分的顺序。}
+    与节点一样，从“|pic|”到 \meta{小图类型} 左花括号之间的所有内容都是
+    可选的，且可以按任意顺序给出。若有 \meta{foreach 语句}，它们必须最先
+    出现，紧跟在“|pic|”之后。与节点一样，小图规格的“结束”通常通过左
+    花括号的出现来识别。不过，你也可以使用 |pic type| 选项把小图类型作为
+    选项给出。
+
+    \begin{key}{/tikz/pic type=\meta{pic type}}
+        此键设置当前~|pic| 的小图类型。当此选项用于 |pic| 的选项块内部
+        时，|pic| 的解析立即结束，不再期待花括号中的小图类型。（换言之，
+        此选项的行为与 |node contents| 选项完全相同，事实上二者可以
+        互换。）
+        %
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\tikz {
+  \path (0,0) pic [pic type = seagull]
+        (1,0) pic                      {seagull};
+}
+\end{codeexample}
+    \end{key}
+
+    \medskip
+    \textbf{小图的位置。}
+    与节点一样，小图被放置在路径上最后提到的位置；若使用 |at|，则放置在
+    指定位置。把小图“放置”到某处，实际上意味着把坐标系平移（移动）到这
+    最后一个位置。这意味着：在小图类型的代码内部，任何对原点的提及都指向
+    路径上最后使用的位置，或指定的 |at| 位置。
+    %
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\tikz { % different ways of placing pics
+  \draw [help lines] (0,0) grid (3,2);
+  \pic  at (1,0)     {seagull};
+  \path (2,1)    pic {seagull};
+  \pic  [at={(3,2)}] {seagull};
+}
+\end{codeexample}
+
+    与节点一样，除上述平移外，小图的坐标系在执行小图类型代码之前会被重置。
+    可以使用 |transform shape| 选项改变这一行为，其效果与对节点相同：把
+    “外层”变换应用到小图上：
+    %
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\tikz [scale=2] {
+  \pic at (0,0)                   {seagull};
+  \pic at (1,0) [transform shape] {seagull};
+}
+\end{codeexample}
+
+    当 \meta{选项} 包含 |scale| 或 |rotate| 等变换命令时，这些变换总是
+    作用于小图：
+    %
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\tikz [rotate=30] {
+  \pic at (0,0)             {seagull};
+  \pic at (1,0) [rotate=90] {seagull};
+}
+\end{codeexample}
+
+    与节点一样，小图也可以隐式定位；而且并不意外，定位与倾斜所遵循的规则
+    也相同：
+    %
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\tikz \draw
+  (0,0) to [bend left]
+           pic [near start]       {seagull}
+           pic                    {seagull}
+           pic [sloped, near end] {seagull} (4,0);
+\end{codeexample}
+
+    \medskip
+    \textbf{小图的选项。}
+    一如既往，给出的任何 \meta{选项} 都只作用于小图，对外没有影响。与节点
+    一样，大多数“外部”选项也适用于小图，但 |draw|、|fill| 等“动作”
+    选项除外。这些动作选项必须在小图的 \meta{选项} 中给出。
+
+    \medskip
+    \textbf{小图的代码。}
+    如前所述，小图的主要任务是在一个作用域内执行某段代码，该作用域按照
+    路径上的最后一点或小图中指定的 |at| 位置进行平移。前面还说过，这段
+    代码由 \meta{小图类型} 指定。然而，这种指定方式有些间接。实际发生的
+    情况如下：遇到 |pic| 时，当前路径被挂起，并开启一个新的内部作用域。
+    先执行 \meta{选项}，再执行 \meta{小图类型}（稍后解释）。这一切完成
+    后，再执行存储在下面这个键中的代码：
+
+    \begin{key}{/tikz/pics/code=\meta{code}}
+        此键存储应在当前小图中绘制的 \meta{代码}。通常由 \meta{小图类型}
+        来设置此键，但你也可以在 \meta{选项} 中设置它，并把
+        \meta{小图类型} 留空：
+        %
+\begin{codeexample}[]
+\tikz \pic [pics/code={\draw (-3mm,0) to[bend left] (0,0)
+                                      to[bend left] (3mm,0);}]
+      {}; % no pic type specified
+\end{codeexample}
+    \end{key}
+
+    那么，\meta{小图类型} 是如何设置 |pics/code| 的呢？原来，
+    \meta{小图类型} 实际上只是一个键列表，这些键以前缀 |/tikz/pics/|
+    执行。在上面的例子中，这个“键列表”只由单个不带参数的键“|seagull|”
+    组成；但原则上，你可以在这里提供 |\pgfkeys| 能够理解的任意文字。这
+    意味着，当我们写下 |pic{seagull}| 时，\tikzname 会执行键
+    |/tikz/pics/seagull|。如第~\ref{section-new-pic-types}节所述，这个
+    键只是一个样式，被设置为 |code={\draw(-3mm,0)...;}|。因此，
+    |pic{seagull}| 会使 |pics/code| 键被设置为绘制海鸥所需的文字。
+
+    事实上，你也可以直接用 \meta{小图类型} 来设置小图的 |code|。这适用于
+    “只想执行某段代码、却不想定义新的小图类型”的情形。下面是一个典型
+    例子：我们用小图向路径添加一些标记：
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) .. controls(1,0) and (2,1) .. (3,1)
+  foreach \t in {0, 0.125, ..., 1} {
+    pic [pos=\t] {code={\draw circle [radius=2pt];}}
+  };
+\end{codeexample}
+
+    在海鸥例子中，我们总是显式使用 |\draw| 来绘制海鸥。这意味着：当用户
+    写下类似 |pic[fill]{seagull}| 的内容，希望得到一个“填充”的海鸥时，
+    不会发生任何特别的事情：小图内部的 |\draw| 明确声明路径应被绘制而非
+    填充，而外围作用域中设置了 |fill| 选项这一事实并不产生影响。可以使用
+    下面这个键来改变这一行为：
+    %
+    \begin{key}{/tikz/pic actions}
+        此键是一个样式，（仅）可在小图的代码内部使用。在那里，它会设置
+        小图 \meta{选项} 中给出的“动作”键（“动作”指绘制、填充、渐变、
+        裁剪，或它们的任意组合）。
+
+        为了解此键的工作方式，我们定义下面这个小图：
+        %
+\begin{codeexample}[code only]
+\tikzset{
+  my pic/.pic = {
+    \path [pic actions] (0,0) circle[radius=3mm];
+    \draw (-3mm,-3mm) rectangle (3mm,3mm);
+  }
+}
+\end{codeexample}
+        %
+        在代码中，圆是否被绘制/填充/渐变，取决于使用 |pic| 命令时给出了
+        哪些选项。相比之下，矩形总是（只）被绘制。
+        %
+\tikzset{
+  my pic/.pic = {
+    \path [pic actions] (0,0) circle[radius=3mm];
+    \draw (-3mm,-3mm) rectangle (3mm,3mm);
+  }
+}
+\begin{codeexample}[
+    width=6cm,
+    pre={\tikzset{
+  my pic/.pic = {
+    \path [pic actions] (0,0) circle[radius=3mm];
+    \draw (-3mm,-3mm) rectangle (3mm,3mm);
+  }
+}}]
+\tikz \pic                      {my pic}; \space
+\tikz \pic [red]                {my pic}; \space
+\tikz \pic [draw]               {my pic}; \space
+\tikz \pic [draw=red]           {my pic}; \space
+\tikz \pic [draw, shading=ball] {my pic}; \space
+\tikz \pic [fill=red!50]        {my pic};
+\end{codeexample}
+    \end{key}
+
+    \medskip
+    \textbf{在路径之后或之前执行的代码。}
+    与节点一样，小图可以位于当前路径“之后”或“之前”；与节点一样，用
+    |behind path| 和 |in front of path| 两个选项来指明是哪一种。具体而言，
+    若一条路径上反复使用 |node| 和 |pic|，则在最终图片中，我们首先看到
+    所有设置了 |behind path| 选项的节点和小图，按它们在路径上出现的顺序
+    排列（在这方面节点与小图可以互换），然后是路径本身，最后是所有位于
+    路径之前的节点和小图，按出现顺序排列。
+    %
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\tikz \fill [fill=blue!20]
+     (1,1)
+  -- (2,2) pic [behind path]      {seagull}
+  -- (3,2) pic                    {seagull}
+  -- (3,1) pic [rotate=30]        {seagull}
+  -- (2,1) pic [red, behind path] {seagull};
+\end{codeexample}
+    %
+    与节点不同，小图不必像用户指定的那样整体位于路径之后或之前。相反，
+    小图类型还可以指定：绘制内容的某一部分应始终位于路径之后，另一部分
+    应始终位于路径之前。为此，下面这些键的值是相关的：
+
+    \begin{key}{/tikz/pics/foreground code=\meta{code}}
+        此键存储 \meta{代码}，即使使用了 |behind path|，这段代码也总是
+        绘制在当前路径之前。若未使用 |behind path| 且（同时）设置了
+        |code|，则先绘制 |code| 的代码，再绘制前景 \meta{代码}。
+    \end{key}
+
+    \begin{key}{/tikz/pics/background code=\meta{code}}
+        与 |foreground code| 类似，只不过 \meta{代码} 总是置于路径之后；
+        但当 |behind path| 选项应用于小图时，背景代码会绘制在
+        “behind path”代码之前。
+    \end{key}
+
+    \medskip
+    \textbf{小图的 foreach 语句。}
+    与节点一样，小图规格可以以 |foreach| 开头。其效果和语义与节点相同。
+    %
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\tikz \pic foreach \x in {1,2,3} at (\x,0) {seagull};
+\end{codeexample}
+
+    \medskip
+    \textbf{小图的样式。}
+    下面的样式影响小图的渲染方式：
+    %
+    \begin{stylekey}{/tikz/every pic (initially \normalfont empty)}
+        此样式在每个小图的开头被安装。
+        %
+\begin{codeexample}[
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \draw (-3mm,0) to [bend left] (0,0) to [bend left] (3mm,0);
+  },
+}}]
+\begin{tikzpicture}[every pic/.style={scale=2,transform shape}]
+  \pic foreach \x in {1,2,3} at (\x,0) {seagull};
+\end{tikzpicture}
+\end{codeexample}
+    \end{stylekey}
+
+    \medskip
+    \textbf{名称作用域。}
+    你可以用键 |name=|\meta{名称} 为小图指定一个 \meta{名称}，也可以在
+    小图规格内部用圆括号给出名称。这一次，其效果与节点的情形大不相同：
+    所发生的全部事情就是在小图开头把 |name prefix| 设置为 \meta{名称}。
+
+    |name prefix| 键已在 |node| 命令的描述中介绍过：它允许你设置一段文字，
+    作为作用域内所有节点的前缀。对于小图，这一点尤其有意义：小图代码
+    定义的所有节点，都可以从外部以所提供的前缀被引用。
+
+    为了解其工作方式，我们在海鸥的代码中加入一些节点：
+    %
+\begin{codeexample}[code only]
+\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \coordinate (-left wing) at (-3mm,0);
+    \coordinate (-head)      at (0,0);
+    \coordinate (-right wing) at (3mm,0);
+
+    \draw (-left wing) to [bend left] (0,0) (-head) to [bend left] (-right wing);
+  }
+}
+\end{codeexample}
+    %
+\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \coordinate (-left wing) at (-3mm,0);
+    \coordinate (-head)      at (0,0);
+    \coordinate (-right wing) at (3mm,0);
+
+    \draw (-left wing) to [bend left] (0,0) (-head) to [bend left] (-right wing);
+  }
+}
+
+    现在，我们可以这样使用它：
+    %
+\begin{codeexample}[code only]
+\tikz {
+  \pic (Emma)               {seagull};
+  \pic (Alexandra) at (0,1) {seagull};
+
+  \draw (Emma-left wing) -- (Alexandra-right wing);
+}
+\end{codeexample}
+
+    有时，你还可能希望小图访问小图外部的节点（通常是因为这些节点作为
+    参数给出）。这时，名称前缀会造成妨碍，因为图片外部的节点没有这个
+    前缀。诀窍是：把名称前缀局部重置为它在图片外部时的值，这可以借助
+    下面的样式实现：
+
+    \begin{key}{/tikz/name prefix ..}
+        此键仅在小图的代码内部可用。在那里，它（局部地）把名称前缀改为
+        它在小图外部时的值，从而允许你访问当前小图外部的节点。
+    \end{key}
+
+    \medskip
+    \textbf{小图的动画。}
+    与节点一样，你可以使用“属性--冒号”语法为小图添加动画：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+    pre={\tikzset{
+  seagull/.pic={
+    % Code for a "seagull". Do you see it?...
+    \coordinate (-left wing) at (-3mm,0);
+    \coordinate (-head)      at (0,0);
+    \coordinate (-right wing) at (3mm,0);
+    %
+    \draw (-left wing) to [bend left] (0,0) (-head) to [bend left] (-right wing);
+  }
+}},
+]
+\tikz {
+  \pic :rotate={0s="0", 20s="90"} {seagull};
+  \pic at (1.5,1.5)               {seagull};
+}
+\end{codeexample}
+    %
+    当然，你也可以在小图的代码中使用动画：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+    width=3cm,
+]
+\begin{tikzpicture} [flapping seagull/.pic={
+    \draw (0,0) :path={
+      0s= {"{(180:3mm) to [bend left] (0,0) to [bend left] (0:3mm)}"=base},
+      1s=  "{(160:3mm) to [bend left] (0,0) to [bend left] (20:3mm)}",
+      2s=  "{(180:3mm) to [bend left] (0,0) to [bend left] (0:3mm)}",
+      repeats };
+  }]
+  \pic :rotate={0s="0", 20s="90"} {flapping seagull};
+  \pic at (1.5,1.5)               {flapping seagull};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{pathoperation}
+
+有两个通用键可能对小图有用：
+
+\begin{key}{/tikz/pic text=\meta{text}}
+    此宏把 \meta{文字} 存入宏 |\tikzpictext|，该宏默认为 |\let| 到
+    |\relax|。把 |pic text| 设置为某个值，是传递一段（单个）应成为小图
+    （通常是其中某个节点）一部分的文字的“首选”方式。尤其，|quotes|
+    库会把带引号的参数映射到此键。
+\end{key}
+
+\begin{key}{/tikz/pic text options=\meta{options}}
+    此宏把 \meta{选项} 存入宏 |\tikzpictextoptions|，该宏默认为 |\let| 到
+    空字符串。|quotes| 库会把带引号参数的选项映射到此键。
+\end{key}
+
+
+\subsubsection{引号语法}
+\label{section-pic-quotes}
+
+加载 |quotes| 库后，你可以在小图的选项内部使用“引号语法”。回想一下，对
+节点而言，此语法用于向节点添加标签。对小图而言，引号语法用于设置
+|pic text| 键。不过，小图类型的代码是否考虑此键，取决于该键本身。
+
+具体而言，加载 |quotes| 库后，每当传给 |pic| 的选项列表中的一个键--值对
+以 |"| 开头，该键--值对实际上必须是下面这种形式的字符串：
+%
+\begin{quote}
+    |"|\meta{text}|"|\opt{|'|}\opt{\meta{options}}
+\end{quote}
+%
+此字符串被转换为：
+%
+\begin{quote}
+    |every pic quotes/.try,pic text=|\meta{text}|, pic text options={|\meta{options}|}|
+\end{quote}
+
+一个考虑了这些值的小图类型例子是 |angle| 小图类型：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{angles,quotes}}]
+\tikz \draw (3,0) coordinate (A)
+         -- (0,1) coordinate (B)
+         -- (1,2) coordinate (C)
+            pic [draw, "$\alpha$"] {angle};
+\end{codeexample}
+
+如第~\ref{section-label-quotes}节所述，撇号在出现时会成为 \meta{选项} 的
+一部分。如上所示，下面的样式会被执行：
+%
+\begin{stylekey}{/tikz/every pic quotes (initially \normalfont empty)}
+\end{stylekey}
+
+
+\subsection{定义新的小图类型}
+\label{section-new-pic-types}
+
+如 |pic| 命令的描述中所解释的，要定义新的小图类型，你需要
+%
+\begin{enumerate}
+    \item 定义一个路径前缀为 |/tikz/pics| 的键，
+    \item 把键 |/tikz/pics/code| 设置为小图的代码。
+\end{enumerate}
+
+事实证明，用样式很容易做到这一点：
+
+\begin{codeexample}[code only]
+\tikzset{
+  pics/seagull/.style ={
+    % Ok, this is the key that should, when
+    % executed, set the code key:
+    code = { %
+      \draw (...) ... ;
+    }
+  }
+}
+\end{codeexample}
+
+尽管上述模式已经足够简单，但还有一个专门的所谓键处理器，让我们可以写出
+更简单的代码，即：
+%
+\begin{codeexample}[code only]
+\tikzset{
+  seagull/.pic = {
+    \draw (...) ... ;
+  }
+}
+\end{codeexample}
+
+\begin{handler}{{.pic}|=|\meta{some code}}
+    此处理器只能与前缀为 |/tikz/| 的键合用，因此通常只应把它作为
+    \tikzname 命令或 |\tikzset| 命令的选项使用。它取得 \meta{键} 的
+    路径，并在该路径内部把 |/tikz/| 替换为 |/tikz/pics/|（也就是说，
+    基本上补上路径中“缺失”的 |pics| 部分）。然后，它进行设置，使得到
+    的命名键成为一个执行 |code=some code| 的样式。
+\end{handler}
+
+几乎在所有情况下，|.pic| 键处理器都足以完成键的设置。然而，在某些情形下，
+你确实需要使用前面那种借助 |.style| 和 |code=| 的写法：
+%
+\begin{itemize}
+    \item 当你的小图类型需要设置前景代码或背景代码时。
+    \item 当传给键的参数较为复杂时。
+\end{itemize}
+
+举个例子，我们定义一个简单小图，它在路径之后绘制一个填充的圆。此外，我们
+把圆的半径设为小图的一个参数：
+%
+\begin{codeexample}[]
+\tikzset{
+  pics/my circle/.style = {
+    background code = { \fill circle [radius=#1]; }
+  }
+}
+\tikz [fill=blue!30]
+  \draw (0,0) pic {my circle=2mm} -- (1,1) pic {my circle=5mm};
+\end{codeexample}

@@ -1,0 +1,513 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section[层级结构：宏包、环境、作用域与样式]
+        {层级结构:\\
+         宏包、环境、作用域与样式}
+
+本节说明使用 \tikzname 时你的文件应如何组织。在顶层，你需要加载
+|tikz| 宏包。正文中，每幅图形都需要放进一个 |{tikzpicture}| 环境。在
+这些环境内部，可以用 |{scope}| 环境创建内部分组。在作用域内，使用
+|\path| 命令真正绘制内容。在所有层级（宏包层级除外），都可以给出图形
+选项，作用于环境内的一切。
+
+
+\subsection{加载宏包与库}
+
+\begin{package}{tikz}
+    此宏包没有任何选项。
+
+    它会自动加载 \pgfname 和 |pgffor| 宏包。
+
+    \pgfname 需要知道你打算使用哪个 \TeX 驱动程序。大多数情况下，
+    \pgfname 足够聪明，能为你确定正确的驱动程序；尤其当你使用
+    \LaTeX 时更是如此。\pgfname 无法“自行”确定驱动程序的一种情形是：
+    你把 \hologo{plainTeX} 或 \hologo{ConTeXt} 与 |dvipdfm| 合用。
+    这时，你必须在输入 |tikz.tex| \emph{之前}写下
+    |\def\pgfsysdriver{pgfsys-dvipdfm.def}|。
+\end{package}
+
+\begin{command}{\usetikzlibrary\marg{list of libraries}}
+    \tikzname 加载后，你可以用此命令加载更多库。库列表应包含以逗号
+    分隔的库名。除花括号外，你也可以用方括号，这一点会受到
+    \hologo{ConTeXt} 用户的欢迎。若尝试第二次加载同一个库，什么也不会
+    发生。
+
+    \example |\usetikzlibrary{arrows.meta}|
+
+    上述命令会加载一大堆额外的箭头头部定义。
+
+    此命令所做的事情是：为 \meta{库列表} 中的每个 \meta{库} 加载文件
+    |tikzlibrary|\meta{library}|.code.tex|。若该文件不存在，则改加载
+    文件 |pgflibrary|\meta{library}|.code.tex|。若该文件也不存在，则
+    打印一条错误信息。因此，要编写自己的库文件，你只需把一个适当命名
+    的文件放在 \TeX 能找到的位置即可。此后，\LaTeX、\hologo{plainTeX}
+    和 \hologo{ConTeXt} 用户都可以使用你的库。
+\end{command}
+
+
+\subsection{创建图片}
+
+\subsubsection{使用环境创建图片}
+
+\tikzname 的“最外层”作用域是 |{tikzpicture}| 环境。你只能在此环境
+内部给出绘制命令；在环境外给出（许多其他宏包允许这样做）会造成混乱。
+
+在 \tikzname 中，图形的渲染方式深受图形选项影响。例如，有一个选项
+用于设置绘制所用颜色，另一个用于设置填充所用颜色，还有更冷门的选项，
+比如设置使用外部程序绘制函数时所写临时文件文件名前缀的选项。图形选项
+以\emph{键列表}形式给出，细节见下面第~\ref{section-graphic-options}节。
+所有图形选项都只局部作用于其所应用的 |{tikzpicture}|。
+
+\begin{environment}{{tikzpicture}\opt{\meta{animations spec}}\opt{\oarg{options}}}
+    除 |\tikzset| 命令外，所有 \tikzname 命令都应在此环境内部给出。你
+    不能在此环境外使用像底层命令 |\pgfpathmoveto| 这样的图形命令，否则
+    会造成混乱。对 \tikzname 而言，|\path| 之类命令只在此环境内部定义，
+    因此你在这里做错的可能性很小。
+
+    遇到此环境时，会解析 \meta{选项}，见第~\ref{section-graphic-options}节。
+    这里给出的所有选项都作用于整幅图片。在选项之前，只要加载了
+    |animations| 库，你还可以指定动画命令，细节见
+    第~\ref{section-tikz-animations}节。
+
+    接着，处理环境内容，并把其中的图形命令放入一个盒子。非图形文字会
+    尽可能被抑制，但 |{tikzpicture}| 环境内部的非 \pgfname 命令不应产生
+    任何“输出”，因为这可能彻底打乱后端驱动程序的定位系统。顺便说一句，
+    普通文字的抑制是通过临时把字体切换为 |\nullfont| 实现的。不过，你
+    也可以“逃回”普通 \TeX 排版。例如，指定节点时就会发生这种情况。
+
+    环境结束时，\pgfname 会尝试对图形边界框的大小做出合理猜测，然后
+    调整图片盒子的尺寸，使盒子具有该大小。为了“做出猜测”，\pgfname
+    每遇到一个坐标就更新边界框大小，使它囊括所有这些坐标。这通常能
+    给出边界框的良好近似，但并不总是准确。第一，斜线的线宽没有被正确
+    计入。第二，曲线的控制点常常位于曲线之外很远，使边界框过大。这时
+    应使用 |[use as bounding box]| 选项。
+
+    下面这个键影响所得图片的基线：
+    %
+    \begin{key}{/tikz/baseline=\meta{dimension or coordinate or \texttt{default}} (default 0pt)}
+        通常，图片的下端被置于周围文字的基线上。例如，当你给出代码
+        |\tikz\draw(0,0)circle[radius=.5ex];| 时，\pgfname 会算出图片
+        下端位于 $-.5\mathrm{ex} - 0.2\mathrm{pt}$（0.2pt 是线宽
+        0.4pt 的一半），上端位于 $.5\mathrm{ex}+.2\mathrm{pt}$。然后，
+        下端被置于基线上，得到：
+        \tikz\draw(0,0)circle[radius=.5ex];。
+
+        使用此选项，你可以指定图片应升高或降低，使高度 \meta{尺寸}
+        落在基线上。例如，
+        |\tikz[baseline=0pt]\draw(0,0)circle[radius=.5ex];| 得到
+        \tikz[baseline=0pt]\draw(0,0)circle[radius=.5ex];，因为此时
+        基线位于 $x$ 轴的高度。
+
+        此选项对于如下“内联”图形常常有用：
+        %
+\begin{codeexample}[]
+$A \mathbin{\tikz[baseline] \draw[->>] (0pt,.5ex) -- (3ex,.5ex);} B$
+\end{codeexample}
+
+        除 \meta{尺寸} 外，你也可以在圆括号中给出一个坐标。其效果是
+        把基线置于所给 \meta{坐标}\emph{在图片末尾}所具有的 $y$ 坐标上。
+        这意味着：在图片末尾对 \meta{坐标} 求值，然后把基线设为所得点
+        的 $y$ 坐标。这样就很容易引用例如节点基线的 $y$ 坐标。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.misc}}]
+Hello
+\tikz[baseline=(X.base)]
+  \node [cross out,draw] (X) {world.};
+\end{codeexample}
+
+\begin{codeexample}[]
+Top align:
+\tikz[baseline=(current bounding box.north)]
+  \draw (0,0) rectangle (1cm,1ex);
+\end{codeexample}
+
+        使用 |baseline=default| 可把 |baseline| 选项重置为初始配置。
+    \end{key}
+
+    \begin{key}{/tikz/execute at begin picture=\meta{code}}
+        此选项使 \meta{代码} 在图片开头执行。此选项必须给出在
+        |{tikzpicture}| 环境自身的参数中，否则不会生效（毕竟图片之后
+        就已经“开始”了）。多次设置此选项的效果会累积。
+
+        此选项主要用于像 |every picture| 这样的样式，以便在图片开头
+        执行某些代码。
+    \end{key}
+
+    \begin{key}{/tikz/execute at end picture=\meta{code}}
+        此选项安装将在图片末尾执行的 \meta{代码}。多次使用此选项会使
+        代码累积。此选项也必须给出在 |{tikzpicture}| 环境的可选参数中。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{backgrounds}}]
+\begin{tikzpicture}[execute at end picture=%
+  {
+    \begin{pgfonlayer}{background}
+      \path[fill=yellow,rounded corners]
+        (current bounding box.south west) rectangle
+        (current bounding box.north east);
+    \end{pgfonlayer}
+  }]
+  \node at (0,0) {X};
+  \node at (2,1) {Y};
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    所有选项都在图片末尾“结束”。要“全局”设置选项，修改下面的样式：
+    %
+    \begin{stylekey}{/tikz/every picture (initially \normalfont empty)}
+        此样式在每幅图片开头安装。
+        %
+\begin{codeexample}[code only]
+\tikzset{every picture/.style=semithick}
+\end{codeexample}
+    \end{stylekey}
+
+    请注意，不应直接用 |\tikzset| 设置选项。例如，若想默认使用
+    |1pt| 线宽，不要试图在文档开头写 |\tikzset{line width=1pt}|。这
+    行不通，因为线宽在许多地方都会被更改。而应写：
+    %
+\begin{codeexample}[code only]
+\tikzset{every picture/.style={line width=1pt}}
+\end{codeexample}
+    %
+    这将达到预期效果。
+\end{environment}
+
+\begin{plainenvironment}{{tikzpicture}\opt{\oarg{options}}}
+    该环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{tikzpicture}\opt{\oarg{options}}}
+    该环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+
+\subsubsection{使用命令创建图片}
+
+下面的命令是 |{tikzpicture}| 的替代方案，特别适合由单个或少数命令
+构成的图形。
+
+\begin{command}{\tikz\opt{\meta{animations spec}}\opt{\oarg{options}}\marg{path commands}}
+    此命令把 \meta{路径命令} 放入一个 |{tikzpicture}| 环境。
+    \meta{路径命令} 可以包含段落和脆弱内容（如 verbatim 文字）。
+
+    若只有一个路径命令，无需用花括号包围；若有多个，则需要加上花括号
+    （这与 |\foreach| 语句类似，也与 Java、C 等编程语言中关于花括号
+    位置的规则类似）。
+
+    \example |\tikz{\draw (0,0) rectangle (2ex,1ex);}| 得到
+    \tikz{\draw (0,0) rectangle (2ex,1ex);}
+
+    \example |\tikz \draw (0,0) rectangle (2ex,1ex);| 得到
+    \tikz \draw (0,0) rectangle (2ex,1ex);
+\end{command}
+
+
+\subsubsection{处理字符类别码与 Babel 宏包}
+
+在 \tikzname 图片内部，大多数符号需要具有类别码 12（普通文字），以
+确保解析器正常工作。使用 |babel| 之类激进更改类别码的宏包时，通常
+并非如此。
+
+为解决此问题，\tikzname 提供了一个同样叫 |babel| 的小型库（不过它也
+可以与任何其他全局更改类别码的宏包合用）。它所做的事情是：在每个
+|{tikzpicture}| 开头重置类别码，并在每个节点开头恢复它们。几乎在
+所有情况下，这正是你所期望和需要的，因此我建议总是通过
+|\usetikzlibrary{babel}| 加载此库。类别码究竟发生了什么，细节见
+第~\ref{section-library-babel}节。
+
+
+\subsubsection{添加背景}
+
+默认情况下，图片没有任何背景，也就是说，在你未绘制任何内容的部分都是
+“透明”的。你也许希望在图片后面有一个彩色背景，或在四周加一个黑色
+边框，或在上下各加一条线，或某种其他装饰。
+
+由于背景通常根本用不上，添加背景的样式定义被放在库宏包 |backgrounds|
+中。该宏包的文档见第~\ref{section-tikz-backgrounds}节。
+
+
+\subsection{使用作用域组织图片}
+
+在 |{tikzpicture}| 环境内部，可以用 |{scope}| 环境创建作用域。此
+环境只在 |{tikzpicture}| 环境内部可用，因此再次说明，这里出错的
+可能性很小。
+
+
+\subsubsection{作用域环境}
+
+\begin{environment}{{scope}\opt{\meta{animations spec}}\opt{\oarg{options}}}
+    所有 \meta{选项} 都只局部作用于 \meta{环境内容}。此外，裁剪路径也
+    只局部于该环境，也就是说，环境内部进行的任何裁剪都在环境结束时
+    “终止”。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[ultra thick]
+  \begin{scope}[red]
+    \draw (0mm,10mm) -- (10mm,10mm);
+    \draw (0mm,8mm) -- (10mm,8mm);
+  \end{scope}
+  \draw (0mm,6mm) -- (10mm,6mm);
+  \begin{scope}[green]
+    \draw (0mm,4mm) -- (10mm,4mm);
+    \draw (0mm,2mm) -- (10mm,2mm);
+    \draw[blue] (0mm,0mm) -- (10mm,0mm);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{key}{/tikz/name=\meta{scope name}}
+        为动画中的作用域引用分配一个名字。该名字是驱动程序看不见的
+        “高层”名字，因此名字中可以使用空格、数字、字母，但\emph{不应}
+        使用点、逗号、冒号等标点。
+    \end{key}
+
+    下面的样式影响作用域：
+    %
+    \begin{stylekey}{/tikz/every scope (initially \normalfont empty)}
+        此样式在每个作用域开头安装。
+    \end{stylekey}
+
+    以下选项对作用域有用：
+    %
+    \begin{key}{/tikz/execute at begin scope=\meta{code}}
+        此选项安装将在作用域开头执行的代码。此选项必须给出在
+        |{scope}| 环境的参数中。
+
+        效果只作用于当前作用域，不作用于子作用域。
+    \end{key}
+
+    \begin{key}{/tikz/execute at end scope=\meta{code}}
+        此选项安装将在当前作用域末尾执行的代码。多次使用此选项会使
+        代码累积。此选项也必须给出在 |{scope}| 环境的可选参数中。
+
+        同样，效果只作用于当前作用域，不作用于子作用域。
+    \end{key}
+\end{environment}
+
+\begin{plainenvironment}{{scope}\opt{\meta{animations spec}}\opt{\oarg{options}}}
+    该环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{scope}\opt{\meta{animations spec}}\opt{\oarg{options}}}
+    该环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+
+\subsubsection{作用域环境的简写}
+
+有一个小型库让使用作用域稍微容易一些：
+%
+\begin{tikzlibrary}{scopes}
+    此库为开启和结束 |{scope}| 环境定义了一种简写。
+\end{tikzlibrary}
+
+加载此库后，会发生如下情况：在 \tikzname 图片内部的某些位置，允许
+仅用一个花括号开启作用域，前提是该单花括号后跟方括号中的选项：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{scopes}}]
+\begin{tikzpicture}
+  { [ultra thick]
+    { [red]
+      \draw (0mm,10mm) -- (10mm,10mm);
+      \draw (0mm,8mm)  -- (10mm,8mm);
+    }
+    \draw (0mm,6mm) -- (10mm,6mm);
+  }
+  { [green]
+    \draw (0mm,4mm) -- (10mm,4mm);
+    \draw (0mm,2mm) -- (10mm,2mm);
+    \draw[blue] (0mm,0mm) -- (10mm,0mm);
+  }
+\end{tikzpicture}
+\end{codeexample}
+
+在上面的例子中，|{ [ultra thick]| 实际上会插入一个
+|\begin{scope}[ultra thick]|，对应的闭合 |}| 则插入一个 |\end{scope}|。
+
+开括号具有这种特殊含义的“某些位置”如下：第一，紧接在结束一条路径的
+分号之后。第二，紧接在一个作用域结束之后。第三，就在作用域开头，这
+也包括图片开头。还要注意，其后必须跟某个方括号，否则该花括号被视为
+普通 \TeX 作用域。
+
+
+\subsubsection{单命令作用域}
+
+在某些情形下，为单个命令创建一个作用域很有用。例如，当你希望使用算法
+图布局来排布一棵树时，树的路径需要被一个作用域包围，该作用域的唯一
+目的就是接收一个为作用域选择布局的键。同样，要把某些东西放到背景层
+上，也需要创建一个作用域。在这些情形下，仅为单个命令创建一对
+|\begin{scope}| 和 |\end{scope}| 会很繁琐，这时 |\scoped| 命令可能
+有用：
+
+\begin{command}{\scoped\opt{\meta{animations spec}}\opt{\oarg{options}}\meta{path command}}
+    此命令的工作方式与 |\tikz| 相同，只不过你可以在 |{tikzpicture}|
+    内部使用它。它取下一个 \meta{路径命令}，把它放进一个设置了
+    \meta{选项} 的 |{scope}| 中。\meta{路径命令} 可以是一个以分号
+    结束的单个命令，也可以包含多个命令，但后者必须用花括号包围。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{backgrounds}}]
+\begin{tikzpicture}
+  \node [fill=white] at (1,1) {Hello world};
+  \scoped [on background layer]
+    \draw (0,0) grid (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{在路径内部使用作用域}
+
+|\path| 命令将在后面各节更详细地描述，它也接收图形选项。这些选项只
+局部于该路径。此外，只需使用花括号就可以在路径内部创建局部作用域，
+如下：
+%
+\begin{codeexample}[]
+\tikz \draw (0,0) -- (1,1)
+           {[rounded corners] -- (2,0) -- (3,1)}
+           -- (3,0) -- (2,1);
+\end{codeexample}
+
+请注意，许多选项只整体作用于路径，无法以这种方式限定作用域。例如，
+无法对路径的 |color| 限定作用域。更多细节见路径一节中的解释。
+
+最后，你在 |\path| 命令参数中指定的某些元素也接收局部选项。例如，
+节点规格接收选项。这时，选项只作用于该节点，不作用于周围路径。
+
+
+\subsection{使用图形选项}
+\label{section-graphic-options}
+
+\subsubsection{图形选项如何被处理}
+
+\tikzname 的许多命令和环境接收\emph{选项}。这些选项就是所谓的
+\emph{键列表}。处理选项使用下面的命令，你也可以自己调用它。请注意，
+通常最好不要直接调用此命令，因为（通过正常机制）才能保证选项的效果
+局部于一个定义良好的作用域。
+
+\begin{command}{\tikzset\marg{options}}
+    此命令使用 |\pgfkeys| 命令（详见第~\ref{section-keys}节）处理
+    \meta{选项}，默认路径设为 |/tikz|。通常情况下，\meta{选项} 是
+    逗号分隔的 \meta{键}|=|\meta{值} 对列表；但当你发挥 |pgfkeys|
+    机制的威力时，还会出现更花哨的情形，再次见第~\ref{section-keys}节。
+
+    处理一对 \meta{键}|=|\meta{值} 时，会发生以下事情：
+    %
+    \begin{enumerate}
+        \item 若 \meta{键} 是完整键（以斜杠开头），则按
+            第~\ref{section-keys}节所述直接处理。
+        \item 否则（通常如此），检查 |/tikz/|\meta{键} 是否是一个键，
+            若是则执行它。
+        \item 否则，检查 |/pgf/|\meta{键} 是否是一个键，若是则执行它。
+        \item 否则，检查 \meta{键} 是否是一种颜色，若是则执行
+            |color=|\meta{键}。
+        \item 否则，检查 \meta{键} 是否含连字符，若是则执行
+            |arrows=|\meta{键}。
+        \item 否则，检查 \meta{键} 是否是形状名，若是则执行
+            |shape=|\meta{键}。
+        \item 否则，打印一条错误信息。
+    \end{enumerate}
+
+    请注意，由上述描述可知，所有以 |/tikz| 开头的键以及所有以 |/pgf|
+    开头的键，都可以用作 \meta{选项} 列表中的 \meta{键}。
+\end{command}
+
+
+\subsubsection{使用样式管理图片外观}
+
+有一种方法可以与正常作用域机制“正交”地组织图形选项集合。例如，你
+可能希望所有“辅助线”都以某种特定方式绘制，比如灰色、细线（千万
+\emph{不要}给它们加虚线，那会分散注意力）。为此，你可以使用
+\emph{样式}。
+
+样式是一个键，使用时会触发一组图形选项被处理。样式定义好之后，可以
+像其他任何键一样使用。例如，预定义的 |help lines| 样式，应用于背景
+中的网格线或构造线。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw             (0,0) grid +(2,2);
+  \draw[help lines] (2,0) grid +(2,2);
+\end{tikzpicture}
+\end{codeexample}
+
+定义样式同样通过选项完成。假设我们想定义一个叫 |my style| 的样式，
+使用该样式时，希望绘制颜色设为 |red|、填充颜色设为 |red!20|。为此，
+使用下面的选项：
+%
+\begin{codeexample}[code only]
+my style/.style={draw=red,fill=red!20}
+\end{codeexample}
+
+奇特的 |/.style| 的含义如下：“键 |my style| 不应在此处被使用，而应
+被定义。因此进行设置，使今后使用键 |my style| 的效果等同于我们改写
+为 |draw=red,fill=red!20|。”
+
+回到辅助线例子，假设我们更喜欢蓝色辅助线。可以如下实现：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[help lines/.style={blue!50,very thin}]
+  \draw             (0,0) grid +(2,2);
+  \draw[help lines] (2,0) grid +(2,2);
+\end{tikzpicture}
+\end{codeexample}
+
+自然，样式背后的主要思想之一是它们可以在不同图片中使用。这时，必须
+在开头某处使用 |\tikzset| 命令。
+%
+\begin{codeexample}[]
+\tikzset{help lines/.style={blue!50,very thin}}
+% ...
+\begin{tikzpicture}
+  \draw             (0,0) grid +(2,2);
+  \draw[help lines] (2,0) grid +(2,2);
+\end{tikzpicture}
+\end{codeexample}
+
+由于样式只是 |pgfkeys| 通用样式机制的特例，你实际上还能做更多事情。
+先从向已有样式添加选项说起。这使用 |/.append style| 而非 |/.style|
+完成：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[help lines/.append style=blue!50]
+  \draw             (0,0) grid +(2,2);
+  \draw[help lines] (2,0) grid +(2,2);
+\end{tikzpicture}
+\end{codeexample}
+%
+在上面的例子中，选项 |blue!50| 被追加到样式 |help lines|，现在它的
+效果等同于 |black!50,very thin,blue!50|。注意设置了两种颜色，因此
+最后一种“获胜”。还有一个叫 |/.prefix style| 的处理器，在样式开头
+添加内容。
+
+与普通键一样，样式可以参数化。这意味着使用样式时写
+\meta{样式}|=|\meta{值}，而不只是 \meta{样式}。这时，\meta{样式}
+中所有 |#1| 都被替换为 \meta{值}。下面是一个展示其用法的例子。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[outline/.style={draw=#1,thick,fill=#1!50}]
+  \node [outline=red]  at (0,1) {red};
+  \node [outline=blue] at (0,0) {blue};
+\end{tikzpicture}
+\end{codeexample}
+
+对于参数化样式，还可以用 |/.default| 处理器设置\emph{默认}值：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[outline/.style={draw=#1,thick,fill=#1!50},
+                    outline/.default=black]
+  \node [outline]      at (0,1) {default};
+  \node [outline=blue] at (0,0) {blue};
+\end{tikzpicture}
+\end{codeexample}
+
+关于使用和设置样式的更多细节，另见第~\ref{section-keys}节。

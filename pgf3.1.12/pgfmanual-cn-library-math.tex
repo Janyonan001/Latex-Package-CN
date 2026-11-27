@@ -1,0 +1,429 @@
+% Copyright 2019 by Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{数学库}
+\label{section-library-math}
+
+\begin{tikzlibrary}{math}
+    本库定义了一套简单的数学语言，用于定义简单函数并执行一系列基本数学
+    运算。
+\end{tikzlibrary}
+
+
+\subsection{概述}
+
+\pgfname\ 和 \tikzname\ 都使用 \pgfname\ 数学引擎，该引擎提供许多用于
+解析表达式的命令。遗憾的是，对于长串数学运算，尤其是给多个变量赋值时，
+\pgfname\ 数学引擎用起来有些繁琐。\tikzname\ 的 |calc| 库提供了一些附加
+的“便捷”运算用于计算（尤其是坐标计算），但它只能在 \tikzname\ 路径命令
+内部使用。
+
+这个 |math| 库提供了一种比 \pgfname\ 数学引擎更“用户友好”的方式来执行
+一系列数学运算。此外，还可以使用 |calc| 库的坐标计算功能（前提是已加载
+该库）。
+%
+不过，由于 |math| 库使用 \pgfname\ 数学引擎——后者用纯 \TeX\ 完成所有
+计算——它也受到同样的速度和精度限制。在尝试实现需要大量、高精度计算的
+算法之前，值得牢记这一点。当然，你也可以使用 |fp| 或 |fpu| 库来提高
+计算精度（但不一定能提高速度）。
+
+对大多数用途而言，本库提供的功能通过以下命令调用：
+
+\begin{command}{\tikzmath\texttt{\{}\meta{语句}\texttt{\}}}
+    该命令处理一系列 \meta{语句}，这些语句可以表示赋值、函数定义、条件
+    求值和迭代。实际上，它提供了一门用于执行基本数学运算的微型数学语言。
+    也许最需要记住的一点是：\emph{每条语句都应以分号结尾}。这很可能是
+    |\tikzmath| 命令失败最常见的原因。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  % Adapted from http://www.cs.northwestern.edu/academics/courses/110/html/fib_rec.html
+  function fibonacci(\n) {
+    if \n == 0 then {
+      return 0;
+    } else {
+      return fibonacci2(\n, 0, 1);
+    };
+  };
+  function fibonacci2(\n, \p, \q) {
+    if \n == 1 then {
+      return \q;
+    } else {
+      return fibonacci2(\n-1, \q, \p+\q);
+    };
+  };
+  int \f, \i;
+  for \i in {0,1,...,20} {
+    \f = fibonacci(\i);
+    print {\f, };
+  };
+}
+\end{codeexample}
+    %
+\end{command}
+
+除了该命令之外，还提供了下面这个键：
+
+\begin{key}{/tikz/evaluate={\meta{语句}}}
+    该键只是执行 |\tikzmath{|\meta{语句}|}|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikz[x=0.25cm,y=0.25cm,
+  evaluate={
+    int \i, \j;
+    for \i in {0,...,10} {
+      for \j in {0,...,10} {
+        \a{\i,\j} = (\i+\j)*5;
+      };
+    };
+  }
+]
+\foreach \i in {0,...,10}
+  \foreach \j in {0,...,10}
+    \fill [red!\a{\i,\j}!yellow]  (\i,\j) rectangle ++(1, 1);
+\end{codeexample}
+    %
+\end{key}
+
+以下各节描述本库提供的微型语言，它可用于 |\tikzmath| 命令和 |evaluate|
+键。这门语言只由简单的关键字和表达式构成，但微型解析器允许你以相当灵活
+的方式排版代码（很像 |tikz| 解析器），唯一的例外是：\emph{所有关键字
+后面必须至少跟一个空格}。这是第二重要的注意事项（仅次于记住在每条语句
+末尾插入分号）。
+
+
+\subsection{赋值}
+
+在最简单的情形下，你会希望对一个表达式求值并把结果赋给一个宏，或一个
+\TeX\ 计数寄存器或长度寄存器。这时使用 |math| 库非常直接：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\newcount\mycount
+\newdimen\mydimen
+\tikzmath{
+  \a = 4*5+6;
+  \b = sin(30)*4;
+  \mycount = log10(2048) / log10(2);
+  \mydimen = 15^2;
+}
+\a, \b, \the\mycount, \the\mydimen
+\end{codeexample}
+
+此外，\TeX 宏（\emph{不是} \TeX\ 寄存器）可以加上下标，类似于数学记号
+中的下标，例如 $x_1$、$x_2$、$x_3$：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  \x1 = 3+4; \x2 = 30+40; \x3 = 300+400;
+}
+\x1, \x2, \x3
+\end{codeexample}
+
+下标不必是数字。使用花括号 |{}| 可以创建更复杂的下标：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  \c{air} = 340; \c{water} = 1435; \c{steel} = 6100;
+}
+\foreach \medium in {air,steel}{The speed of sound in \medium\ is \c{\medium} m/s. }
+\end{codeexample}
+
+不过，不要尝试混用带下标和不带下标的变量。一旦使用下标完成了一次赋值，
+|math| 库就会要求赋值右侧出现的该变量的所有实例都带下标。如果你随后对
+该变量做了一次不带下标的赋值，这一效果会反转：|math| 库（更准确地说是
+\pgfname\ 数学引擎）将忽略赋值右侧变量后面的任何下标。
+
+在某些情况下，你可能希望把一个值或表达式赋给变量，而不经过 \pgfname\
+数学引擎求值。这时可以使用下面这个关键字：
+
+\begin{math-keyword}{{let} \meta{变量} \texttt{=} \meta{表达式}\texttt{;}}
+    该关键字将 \meta{表达式} 不经求值地赋给 \meta{变量}。不过，
+    \meta{表达式} 会用 |\edef| 完全展开。\meta{表达式} 前面的空格会被
+    去掉，但末尾的空格（分号之前）会被保留。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  let \x = (5*4)+1;
+  let \c1 = blue;
+}
+\x, ``\c1''
+\end{codeexample}
+    %
+\end{math-keyword}
+
+
+\subsection{整数、“实数”与坐标}
+
+默认情况下，赋值通过用 \pgfname\ 数学引擎对表达式求值完成，结果通常以
+带小数点的数返回（除非你赋给计数寄存器或使用 |int| 函数）。
+%
+由于这并不总是合乎需要，|math| 库允许把\emph{必须}是 \TeX\ 宏的变量
+“声明”为特定“类型”。本库识别三种类型：整数（不带小数点的数）、实数
+（带小数点的数\footnote{严格地说，由于 \TeX\ 数值能力的范围和精度有限，
+“实数”一词并不准确。}）以及坐标。
+
+要把变量声明为这三种类型之一，可以使用下面所示的关键字。需要注意：你
+告诉 |math| 库要对某个变量做特定类型的赋值后，该变量带下标时也会按
+同样方式赋值。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  integer \x;
+  \x1 = 3+4; \x2 = 30+40; \x3 = 300+400;
+}
+\x1, \x2, \x3
+\end{codeexample}
+
+%But, if you want integer results without using a count register or the
+%|int| function, you can use a keyword to indicate this:
+
+\begin{math-keyword}{{integer} \meta{变量}\opt{\texttt{,} \meta{附加变量}}\texttt{;}}
+    |integer| 关键字表示：对 \meta{变量} 或以逗号分隔的 \meta{附加变量}
+    列表的赋值应被截断（而非四舍五入）为整数。这些变量应是普通宏——
+    \emph{不是} \TeX\ 寄存器；此外，变量\emph{不应}带下标。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+   integer \x, \y, \z;
+   \x = 4*5+6;
+   \y = sin(30)*4;
+   \z = log10(512) / log10(2);
+   print {$x=\x$, $y=\y$, $z=\z$};
+}
+\end{codeexample}
+    %
+\end{math-keyword}
+
+\begin{math-keyword}{{int} \meta{变量}\opt{\texttt{,} \meta{附加变量}}\texttt{;}}
+    |integer| 关键字的简短形式。
+\end{math-keyword}
+
+把一个变量声明为整数后，在当前 \TeX\ 作用域内，|math| 库将只给该变量
+赋整数。如果你希望给同一变量赋非整数（即\emph{实数}），可以使用下面
+这个关键字。
+
+\begin{math-keyword}{{real} \meta{变量}\opt{\texttt{,} \meta{附加变量}}\texttt{;}}
+    |real| 关键字确保对 \meta{变量}（以及 \meta{附加变量}）的赋值不会
+    被截断为整数。
+\end{math-keyword}
+
+要利用 |math| 库提供的通往 |calc| 库的接口，必须使用下面这个关键字指明
+某个变量将被赋以坐标。
+
+\begin{math-keyword}{{coordinate} \meta{变量}\opt{\texttt{,} \meta{附加变量}}\texttt{;}}
+    该关键字允许解析 \tikzname 风格的坐标（如 |(2cm,3pt)| 或
+    |(my node.east)|），并以 $x,y$ 的形式赋给 \meta{变量}，随后可在
+    |tikzpicture| 中使用：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+   coordinate \c;
+   \c = (45:10pt);
+}
+\tikz\draw (0,0) -- (\c);
+\end{codeexample}
+
+    如果已加载 \tikzname\ 的 |calc| 库，还可以进行坐标计算；坐标表达式
+    不必用 |($|\ldots|$)| 包裹。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{math,calc}}]
+\tikzmath{
+   coordinate \c, \d;
+   \c = (-1,2)+(1,-1);
+   \d = (4,1)-(2,-1);
+}
+\tikz\draw (\c) -- (\d);
+\end{codeexample}
+
+    除了把 $x$、$y$ 坐标赋给 \meta{变量}（可能带可选下标）之外，还会
+    定义另外两个变量。第一个由 \meta{变量} 的名称（如 |\c|）加后缀
+    |x| 构成（即 |\cx|），被赋予 |\c| 的 $x$ 坐标；第二个由 \meta{变量}
+    名称加后缀 |y|（即 |\cy|）构成，被赋予 |\c| 的 $y$ 坐标。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+   coordinate \c;
+   \c1 = (30:20pt);
+   \c2 = (210:20pt);
+}
+\tikz\draw (\cx1,\cy1) -- (\cx2,\cy1) -- (\cx2,\cy2) -- (\cx1,\cy2);
+\end{codeexample}
+    %
+\end{math-keyword}
+
+%\begin{math-keyword}{{point} \meta{variable}\opt{\texttt{,} \meta{additional variables}}\texttt{;}}
+%    The |point| keyword is a synonym for the |coordinate| keyword and performs
+%    the same function.
+%\end{math-keyword}
+
+
+\subsection{重复执行}
+
+\begin{math-keyword}{{for} \meta{变量} \texttt{in \{}\meta{列表} \texttt{\}\{}\meta{表达式}\texttt{\};}}
+    这是 \pgfname\ 和 \tikzname 所提供 |\foreach| 命令的“精简版”，但
+    目前不能在 |\tikzmath| 命令之外使用。需要注意以下几点：
+    %
+    \begin{itemize}
+        \item \meta{列表} 中的每个值都用 \pgfname\ 数学引擎求值。不过，
+            如果 \meta{列表} 中的某一项包含逗号，它\emph{必须}用花括号
+            包裹，例如 |{mod(5, 2)}|。
+            %
+\begin{codeexample}[pre={\pgfmathsetseed{1}},preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  int \x, \v;
+  \v=1;
+  for \x in {1,...,{random(3,10)}} {
+     \v=\v*2;
+  };
+  print {$x=\x, v=\v$};
+}
+\end{codeexample}
+            %
+        \item 由于每一项都会被求值，你不能在 \meta{列表} 中使用
+            \tikzname 坐标。
+        \item 仅支持单变量赋值。
+        \item “圆点记号”（如 |1,2,...,9|）可用于 \meta{列表}，但不如
+            \pgfname\ 的 |\foreach| 命令完善。特别是，无法进行上下文
+            替换。
+        \item 循环体内发生的赋值\emph{不受作用域限制}，其效力延续到
+            每次迭代循环体之外以及 |for| 语句结束之后，包括赋给
+            \meta{变量} 的值。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  int \x, \y;
+  \y = 0;
+  for \x1 in {1,...,5} {
+    for \x2 in {10,20,...,50} {
+      \y = \y+\x1*\x2;
+    };
+  };
+}
+$x_1=\x1, x_2=\x2, y=\y$
+\end{codeexample}
+    \end{itemize}
+\end{math-keyword}
+
+
+\subsection{分支语句}
+
+有时你希望根据表达式的值执行不同的语句。这时可以使用下面这个关键字：
+
+\begin{math-keyword}{{if} \meta{条件} \texttt{then \{}\meta{非零时执行的语句}\texttt{\};}}
+    当 \meta{条件} 中的表达式求值结果为非零值时，该关键字执行
+    \meta{非零时执行的语句}。
+\end{math-keyword}
+
+\begin{math-keyword}{{if} \meta{条件} \texttt{then \{}\meta{非零时执行的语句}\texttt{\}} \texttt{else} \texttt{\{}\meta{为零时执行的语句}\texttt{\}}\texttt{;}}
+    当 \meta{条件} 中的表达式求值为非零值时执行
+    \meta{非零时执行的语句}；当表达式求值为零时执行
+    \meta{为零时执行的语句}。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{math}}]
+  \begin{tikzpicture}
+  \tikzmath{
+    int \k;
+    for \k in {0,10,...,350} {
+      if \k>260 then { let \c = orange; } else {
+        if \k>170 then { let \c = blue; } else {
+          if \k>80 then { let \c = red; } else {
+            let \c = green; }; }; };
+      {
+        \path [fill=\c!50, draw=\c] (\k:0.5cm) -- (\k:1cm) --
+          (\k+5:1cm) -- (\k+5:0.5cm) -- cycle;
+      };
+    };
+  }
+  \end{tikzpicture}
+\end{codeexample}
+    %
+\end{math-keyword}
+
+
+\subsection{声明函数}
+
+可以使用下面这些关键字添加函数：
+
+\begin{math-keyword}{{function} \meta{名称}\texttt{(}\meta{参数}\texttt{) \{} \meta{定义} \texttt{\};}}
+    该关键字的工作方式与 \pgfname\ 数学引擎提供的 |declare function|
+    非常相似。函数 \meta{名称} 可以是当前作用域内尚未被占用的任意名称。
+    \meta{参数} 列表是用逗号分隔的 \TeX\ 宏，如 |\x| 或 |\y|（无法声明
+    接受可变数量参数的函数）。如果函数不接受参数，括号可以省略。需要
+    特别注意：\pgfname\ 数学引擎支持的数组\emph{目前不能作为参数传给
+    函数}。
+
+    函数 \meta{定义} 应是一串可被 |\tikzmath| 命令解析的语句，并应使用
+    \meta{参数} 中指定的命令。应使用 |return| 关键字（见下文）指明函数
+    返回的值。
+    %
+    尽管 \meta{定义} 可以使用 |\tikzmath| 接受的任何语句，但不建议尝试
+    在函数内部定义函数。
+    %
+\begin{codeexample}[pre={\pgfmathsetseed{1}},preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  function product(\x,\y) {
+    return \x*\y;
+  };
+  int \i, \j, \k;
+  \i = random(1,10);
+  \j = random(20, 40);
+  \k = product(\i, \j);
+  print { $\i\times \j = \k$ };
+}
+\end{codeexample}
+    %
+\end{math-keyword}
+
+\begin{math-keyword}{{return} \meta{表达式}\texttt{;}}
+    该关键字应用作函数定义中最后一条执行的语句，指明应返回的值。
+\end{math-keyword}
+
+
+\subsection{在解析器之外执行代码}
+
+有时你可能希望在解析器之外“做点什么”，比如显示某个中间结果或执行一些
+代码。这时有两种选择。第一种，使用下面这个关键字：
+
+\begin{math-keyword}{{print} \texttt{\{}\meta{代码}\texttt{\};}}
+    立即执行 \meta{代码}。它是一个便于在文档中显示信息的便捷关键字
+    （类似于真正编程语言中的 |print| 命令）。\meta{代码} 在一个
+    \TeX\ 组内部执行。
+    %
+\begin{codeexample}[pre={\pgfmathsetseed{1}},preamble={\usetikzlibrary{math}}]
+\tikzmath{
+  int \x, \y, \z;
+  \x = random(2, 5);
+  for \y in {0,...,6} {
+    \z = \x^\y;
+    print {$\x^\y=\z$, };
+  };
+}
+\end{codeexample}
+    %
+\end{math-keyword}
+
+第二种方式：如果一条语句以花括号 |{| 开头，那么直到闭合花括号 |}|
+之前的所有内容都会被收集并执行（闭合花括号\emph{必须}后跟分号）。与
+|print| 关键字一样，花括号内的内容在一个 \TeX\ 组内部执行；不同的是，
+花括号写法可以用于函数中，从而在 |tikzpicture| 内安全地执行 |tikz|
+路径命令。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{math,calc}}]
+\begin{tikzpicture}
+\draw [help lines] grid (3,2);
+\tikzmath{
+  coordinate \c;
+  for \x in {0,10,...,360} {
+    \c = (1.5cm, 1cm) + (\x:1cm and 0.5cm);
+    { \fill (\c) circle [radius=1pt]; };
+  };
+}
+\end{tikzpicture}
+\end{codeexample}

@@ -1,0 +1,99 @@
+% Copyright 2019 by Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{定点运算库}
+
+\begin{pgflibrary}{fixedpointarithmetic}
+    本库为 \LaTeX{} 宏包 |fp| 的定点运算提供了一个接口。除加载本库外，
+    你还必须确保 |fp| 已被加载，否则会出现错误。
+\end{pgflibrary}
+
+
+\subsection{概述}
+
+虽然 \pgfname{} 自带的数学引擎在解析方面相当快速且灵活，但精度往往
+较低，尤其是对于把许多运算串联在一起的表达式。此外，可计算的值域非常
+小：$\pm16383.99999$。相反，|fp| 宏包精度较高，能在很宽的值域内
+（约 $\pm9.999\times10^{17}$）进行计算，但相对较慢、也不太灵活，
+尤其是在解析方面。
+
+本库使二者得以结合：\pgfname{} 数学引擎的灵活解析器，加上 |fp| 的
+求值精度。不过有几点重要事项需要牢记：
+%
+\begin{itemize}
+    \item 虽然 |fp| 支持非常大的数，但 \pgfname{} 和 \tikzname{} 并不
+        支持。可以计算 |2^20| 或 |1.2e10+3.4e10| 的结果，但如果不做
+        一些“额外处理”，无法直接把这些结果用于图片中。
+    \item \pgfname{} 数学引擎仍将用于求值长度，如 |10pt| 或 |3em|，
+        因此即使表达式结果落在 |fp| 的值域内，长度也不可能超出
+        \TeX\ 维度支持的值域（$\pm16383.99999$pt）。所以，例如可以
+        计算 |3cm*10000|，但不能计算 |3*10000cm|。
+    \item 第~\ref{pgfmath-syntax}节列出的函数并非全部都映射到了
+        |fp| 的等价函数。对于已映射的函数，也不保证其行为与在
+        \pgfname 中完全相同，应参考 |fp| 的文档。
+    \item 在 \pgfname 中，|sin|、|cos| 等三角函数假定自变量以角度表示，
+        |asin|、|acos| 等函数返回角度结果。虽然 |fp| 对这些函数使用
+        弧度，\pgfname{} 会自动把自变量从角度转换为弧度，并把结果从
+        弧度转换为角度，以确保一切“正常工作”。
+    \item 整体速度实际上会比使用 \pgfname{} 数学引擎更慢。|fp| 的
+        计算能力是以更长的处理时间为代价的。
+\end{itemize}
+
+
+\subsection{在 PGF 和 \tikzname 中使用定点运算}
+
+提供以下键，用于在 \pgfname{} 和 \tikzname{} 中使用 |fp|：
+
+\begin{key}{/pgf/fixed point arithmetic=\meta{options}}
+\keyalias{tikz}
+    此键会把键路径设为 |/pgf/fixed point|，并执行 \meta{options}。随后
+    它会安装必要的命令，使 \pgfname{} 解析器使用 |fp| 进行计算。使用此键
+    的最佳方式是作为作用域或图片的参数。这样就不必总是使用 |fp|，在
+    其他时候 \pgfname{} 可以使用自己的数学引擎，从而显著缩短文档的编译
+    时间。
+\end{key}
+
+目前 \meta{options} 只支持少量键：
+
+\begin{key}{/pgf/fixed point/scale results=\meta{factor}}
+    如上所述，|fp| 能处理的数值范围远大于 \pgfname{} 和 \tikzname{}。
+    为了在 |{pgfpicture}| 或 |{tikzpicture}| 中使用 |fp| 的结果，需要
+    对它们进行缩放。使用此键时，\pgfname{} 会把任何求值结果乘以
+    \meta{factor}。不过，由于并非表达式的每一部分都希望被缩放，只有
+    使用特殊前缀 |*| 时才会发生缩放。如果表达式开头使用了 |*|，该
+    表达式会先被求值，然后再乘以 \meta{factor}。
+    %
+\begin{codeexample}[preamble={\usepgflibrary{fixedpointarithmetic}}]
+\begin{tikzpicture}[fixed point arithmetic={scale results=10^-6}]
+\draw [help lines] grid (3,2);
+\draw (0,0) -- (2,2);
+\draw [red, line width=4pt] (*1.0e6,0) -- (*3.0e6,*2.0e6);
+\end{tikzpicture}
+\end{codeexample}
+
+    缩放的一个特殊情形涉及绘制来自文件、包含大数的数据。可以对文件
+    进行“预处理”（通常使用生成数据的应用程序）：要么在相关列前加上
+    |*|，要么在计算过程中完成缩放。但是，绘图中的数据可能也需要出现在
+    表格中，于是就需要两个文件：一个预处理用于绘图，另一个不预处理。
+    这项额外工作可能并不理想，因此提供以下键：
+
+    \begin{key}{/pgf/fixed point/scale file plot x=\meta{factor}}
+        此键会在绘制之前，把从文件读取的第一列数据缩放。它与
+        |scale results| 键相互独立。
+    \end{key}
+
+    \begin{key}{/pgf/fixed point/scale file plot y=\meta{factor}}
+        此键会在绘制之前，把从文件读取的第二列数据缩放。
+    \end{key}
+
+    \begin{key}{/pgf/fixed point/scale file plot z=\meta{factor}}
+        此键会在绘制之前，把从文件读取的第三列数据缩放。
+    \end{key}
+\end{key}

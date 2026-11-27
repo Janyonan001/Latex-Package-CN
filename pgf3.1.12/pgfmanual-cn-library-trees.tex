@@ -1,0 +1,178 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{树库}
+\label{section-tree-library}
+
+\begin{tikzlibrary}{trees}
+    本宏包定义了绘制树时使用的样式。
+\end{tikzlibrary}
+
+
+\subsection{生长函数}
+
+|trees| 宏包定义了两个新的生长函数。它们通过以下选项安装：
+
+\begin{key}{/tikz/grow via three points=\texttt{one child at (}\meta{x}
+        \texttt{) and two children at (}\meta{y}\texttt{) and (}\meta{z}|)|%
+}
+    此选项安装一个按如下方式工作的生长函数：若父节点只有一个子节点，
+    则该子节点放在 \meta{x}。若父节点有两个子节点，则它们放在 \meta{y}
+    和 \meta{z}。若父节点有两个以上子节点，则各子节点放在由 \meta{x}、
+    \meta{y}、\meta{z} 三点线性外推得到的位置。具体地，位置为
+    $x + \frac{n-1}{2}(y-x) + (c-1)(z-y)$，其中 $n$ 是子节点数，$c$ 是
+    当前子节点的编号（从~$1$ 开始）。
+
+    所有这些的最终效果是：如果你心中有某种“线性排列”，并用此选项指定
+    单个子节点和两个子节点的位置，那么任意数量的子节点都会被正确放置。
+
+    下面是基于此生长函数的一些排列。我们从一个简单的“向上”排列开始：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{trees}}]
+\begin{tikzpicture}[grow via three points={%
+    one child at (0,1) and two children at (-.5,1) and (.5,1)}]
+  \node at (0,0) {one} child;
+  \node at (0,-1.5) {two} child child;
+  \node at (0,-3) {three} child child child;
+  \node at (0,-4.5) {four} child child child child;
+\end{tikzpicture}
+\end{codeexample}
+
+    下一个排列把子节点放在上方，但“只向右生长”。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{trees}}]
+\begin{tikzpicture}[grow via three points={%
+    one child at (0,1) and two children at (0,1) and (1,1)}]
+  \node at (0,0) {one} child;
+  \node at (0,-1.5) {two} child child;
+  \node at (0,-3) {three} child child child;
+  \node at (0,-4.5) {four} child child child child;
+\end{tikzpicture}
+\end{codeexample}
+
+    在最后一个排列中，子节点沿一条向右下方延伸的直线放置。
+\begin{codeexample}[preamble={\usetikzlibrary{trees}}]
+\begin{tikzpicture}[grow via three points={%
+    one child at (-1,-.5) and two children at (-1,-.5) and (0,-.75)}]
+  \node at (0,0) {one} child;
+  \node at (0,-1.5) {two} child child;
+  \node at (0,-3) {three} child child child;
+  \node at (0,-4.5) {four} child child child child;
+\end{tikzpicture}
+\end{codeexample}
+
+    这些例子应当能清楚说明如何创建新样式，让子节点沿一条直线排列。
+\end{key}
+
+\begin{key}{/tikz/grow cyclic}
+    此样式使子节点“在一个圆上”排列。为此，子节点与父节点的距离为
+    |\tikzleveldistance|，但不在直线上，而在圆上的各点。这里使用
+    |sibling angle| 而非兄弟距离，它表示两个给定子节点之间的夹角。
+    %
+    \begin{key}{/tikz/sibling angle=\meta{angle}}
+        设置 |grow cyclic| 样式中兄弟节点之间的夹角。
+    \end{key}
+    %
+    注意，此函数会旋转子节点的坐标系，以确保孙节点向正确方向生长。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{trees}}]
+\begin{tikzpicture}
+  [grow cyclic,
+   level 1/.style={level distance=8mm,sibling angle=60},
+   level 2/.style={level distance=4mm,sibling angle=45},
+   level 3/.style={level distance=2mm,sibling angle=30}]
+  \coordinate [rotate=-90] % going down
+    child foreach \x in {1,2,3}
+      {child foreach \x in {1,2,3}
+        {child foreach \x in {1,2,3}}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/clockwise from=\meta{angle}}
+    此选项同样使子节点在圆上排列。不过，放置子节点的规则比
+    |grow cyclic| 样式更简单：第一个子节点放在 \meta{angle}，距离为
+    |\tikzleveldistance|。第二个子节点与父节点距离相同，但角度为
+    \meta{angle}${}-{}$|\tikzsiblingangle|。第三个子节点再沿顺时针方向
+    偏移一个 |\tikzsiblingangle|，依此类推。
+
+    注意，此函数不会旋转坐标系。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{trees}}]
+\begin{tikzpicture}
+  \node {root}
+  [clockwise from=30,sibling angle=30]
+  child {node {$30$}}
+  child {node {$0$}}
+  child {node {$-30$}}
+  child {node {$-60$}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/counterclockwise from=\meta{angle}}
+    工作方式与 |clockwise from| 相同，但兄弟角度是相加而非相减。
+\end{key}
+
+
+\subsection{来自父节点的边}
+
+以下样式可用于修改来自父节点的边的绘制方式：
+
+\begin{stylekey}{/tikz/edge from parent fork down}
+    此样式先从父节点向下画一条线（长度为层级距离的一半），然后只用
+    水平线和竖直线连接到子节点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{trees}}]
+\begin{tikzpicture}
+  \node {root}
+    [edge from parent fork down]
+    child {node {left}}
+    child {node {right}
+      child[child anchor=north east] {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/edge from parent fork right}
+    此样式行为类似，只是先把边向右画。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{trees}}]
+\begin{tikzpicture}
+  \node {root}
+    [edge from parent fork right,grow=right]
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/edge from parent fork left}
+    行为与前面的样式类似。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/edge from parent fork up}
+    行为与前面的样式类似。
+\end{stylekey}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

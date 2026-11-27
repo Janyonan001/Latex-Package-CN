@@ -1,0 +1,454 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{变换}
+
+\pgfname 拥有一套强大的变换机制，类似于 \textsc{metafont} 的变换能力。
+本节说明如何在 \tikzname 中使用它。
+
+
+\subsection{不同的坐标系}
+
+从一个像 $(1,2)$ 或 $(1\mathrm{cm},5\mathrm{pt})$ 这样的坐标，到一个点
+最终在显示器或纸张上被放置的位置，是一个漫长的过程。为了弄清点应去往
+何处，它会不断被“变换”，也就是说，主要被来回平移，还可能被旋转、
+倾斜、缩放，以及以其他方式扭曲。
+
+具体而言，在屏幕上选定一个点之前，至少会对 $(1,2)$ 这样的坐标应用
+以下变换：
+%
+\begin{enumerate}
+    \item \pgfname 在其 $xy$ 坐标系中把 $(1,2)$ 这样的坐标解释为
+        “把当前 $x$ 向量加一次、当前 $y$ 向量加两次，得到新点”。
+    \item \pgfname 把坐标变换矩阵应用于所得坐标。这得到点在图片内部
+        的最终位置。
+    \item 后端驱动程序（如 |dvips| 或 |pdftex|）添加变换命令，使该
+        坐标被平移到 \TeX 页面坐标系中的正确位置。
+    \item \textsc{pdf}（或 PostScript）把画布变换矩阵应用于该点，这
+        可能再次改变它在页面上的位置。
+    \item 查看器应用程序或打印机应用设备变换矩阵，把坐标变换为它在
+        屏幕或纸张上的最终像素坐标。
+\end{enumerate}
+
+现实中，过程还要复杂得多，但上述内容应能给出概念：点通过坐标系的变化
+被不断变换。
+
+在 \tikzname 中，你只能访问前两个坐标系：$xy$ 坐标系和坐标变换矩阵
+（稍后解释）。\pgfname 也允许你更改画布变换矩阵，但为此必须直接使用
+核心层命令，而且这样做时你“最好清楚自己在做什么”。一旦开始修改画布
+矩阵，\pgfname 会立即丢失对所有坐标和形状的追踪，锚点和边界框计算
+也将失效。
+
+
+\subsection{XY 与 XYZ 坐标系}
+\label{section-xyz}
+
+第一个也是最简单的坐标系是 \pgfname 的 $xy$ 坐标系和 $xyz$ 坐标系。
+思想非常简单：每当你指定 |(2,3)| 这样的坐标，它表示 $2v_x + 3v_y$，
+其中 $v_x$ 是当前\emph{$x$ 向量}，$v_y$ 是当前\emph{$y$ 向量}。类似地，
+坐标 |(1,2,3)| 表示 $v_x + 2v_y + 3v_z$。
+
+与其他宏包不同，\pgfname 并不强求 $v_x$ 的 $y$ 分量为 $0$，即不强求
+它是水平向量。相反，$x$ 向量可以指向你想要的任何方向。当然，
+\emph{通常}你会希望 $x$ 向量水平指向。
+
+这种灵活性的一个不理想副作用是：无法提供像 $(1,2\mathrm{pt})$ 这样的
+混合坐标。生活就是这么艰难。
+
+要更改 $x$、$y$、$z$ 向量，可以使用以下选项：
+
+\begin{key}{/tikz/x=\meta{value} (initially 1cm)}
+    若 \meta{值} 是一个长度，则把 \pgfname $xyz$ 坐标系的 $x$ 向量
+    设置为向右指向 \meta{值}，即指向 $(\meta{值},0pt)$。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw                  (0,0)   -- +(1,0);
+  \draw[x=2cm,color=red] (0,0.1) -- +(1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \draw[x=1.5cm] (0,0) grid (2,2);
+\end{codeexample}
+
+    最后一个例子表明，网格的步长大小与所有其他长度一样，不受 $x$ 向量
+    影响。毕竟，$x$ 向量只用于确定网格右上角的坐标。
+
+    若 \meta{值} 是一个坐标，则把 \pgfname $xyz$ 坐标系的 $x$ 向量
+    设置为该指定坐标。若 \meta{值} 含逗号，必须放进花括号。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw                            (0,0) -- (1,0);
+  \draw[x={(2cm,0.5cm)},color=red] (0,0) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    例如，可以用它交换 $x$ 坐标与 $y$ 坐标的含义。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[smooth]
+  \draw plot coordinates{(1,0) (2,0.5) (3,0) (3,1)};
+  \draw[x={(0cm,1cm)},y={(1cm,0cm)},color=red]
+        plot coordinates{(1,0) (2,0.5) (3,0) (3,1)};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/y=\meta{value} (initially 1cm)}
+    工作方式与 |x=| 选项相同，只不过当 \meta{值} 是长度时，所得向量
+    指向 $(0,\meta{值})$。
+\end{key}
+
+\begin{key}{/tikz/z=\meta{value} (initially \normalfont$-3.85$mm)}
+    工作方式与 |y=| 选项相同，只不过此时长度对应点
+    $(\meta{值},\meta{值})$。
+
+    默认 $z$ 轴向量 $(-3.85\text{mm},-3.85\text{mm})$ 起剪切作用，
+    使坐标的 $z$ 部分在投影到平面页面上时可见。
+
+    $(0,0)$ 的 $z$ 轴向量（例如 |z=0pt|）给出一个直接指向页面外的
+    $z$ 轴。当你应用自己的旋转来构造一个 3D 对象，再从某个角度查看
+    它时，这很方便（“查看”指把旋转后的部分投影到作为 XY 平面的
+    页面上）。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[z=-1cm,->,thick]
+  \draw[color=red] (0,0,0) -- (1,0,0);
+  \draw[color=blue] (0,0,0) -- (0,1,0);
+  \draw[color=orange] (0,0,0) -- (0,0,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{坐标变换}
+
+\pgfname 和 \tikzname 允许你指定\emph{坐标变换}。每当你像 |(1,0)|、
+|(1cm,1pt)| 或 |(30:2cm)| 那样指定一个坐标，该坐标先被“化简”为
+“$x$ 向右、$y$ 向上”形式的位置。例如，|(1in,5pt)| 被化简为“向右
+$72\frac{27}{100}$ 磅、向上 5 磅”，|(90:100pt)| 表示“向右 0pt、
+向上 100 磅”。
+
+下一步是把当前\emph{坐标变换矩阵}应用于该坐标。例如，坐标变换矩阵
+当前可能被设置为给 $x$ 值加上某个常数；也可能被设置为交换 $x$ 值与
+$y$ 值。一般而言，平移、旋转、倾斜、缩放等任何“标准”变换或其任意
+组合都可以。（内部上，\pgfname 维护一个坐标变换矩阵，很像
+\textsc{pdf} 或 PostScript 使用的拼接矩阵。）
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw (0,0) rectangle (1,0.5);
+  \begin{scope}[xshift=1cm]
+    \draw             [red]    (0,0) rectangle (1,0.5);
+    \draw[yshift=1cm] [blue]   (0,0) rectangle (1,0.5);
+    \draw[rotate=30]  [orange] (0,0) rectangle (1,0.5);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+坐标变换矩阵最重要的一点是：\emph{它只作用于坐标！}尤其，坐标变换
+对线宽、虚线图案或渐变角度等没有影响。在某些情形下，并不立刻清楚
+坐标变换矩阵\emph{是否应当}应用于某个长度。例如，坐标变换矩阵应
+应用于网格吗？（会。）圆角的大小呢？（不会。）一般规则是：“只要
+没有（哪怕间接）涉及‘坐标’，就不应用该矩阵。”不过，有时你只能
+亲自尝试或查阅文档，才能知道矩阵是否会被应用。
+
+矩阵不能直接设置。你所能做的只是向当前矩阵“添加”另一个变换。不过，
+所有变换都只局部于当前 \TeX 分组。所有变换都通过下面描述的图形选项
+添加。
+
+变换在“路径中途”遇到时立即生效，且只作用于变换选项之后路径上的
+坐标。
+%
+\begin{codeexample}[]
+\tikz \draw (0,0) rectangle (1,0.5) [xshift=2cm] (0,0) rectangle (1,0.5);
+\end{codeexample}
+
+最后提醒一句：应避免使用缩放 10\,000 倍这样“激进”的变换。原因是
+所有变换都用 \TeX 完成，而 \TeX 的精度相当有限。此外，在某些情形下，
+\tikzname 需要\emph{求逆}当前变换矩阵；若变换矩阵病态甚至奇异，
+求逆会失败（如果你不知道什么是奇异矩阵，那真是福气）。
+
+\begin{key}{/tikz/shift={\ttfamily\char`\{}\meta{coordinate}{\ttfamily\char`\}}}
+    把 \meta{坐标} 加到所有坐标上。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                       (0,0) -- (1,1) -- (1,0);
+  \draw[shift={(1,1)},blue]   (0,0) -- (1,1) -- (1,0);
+  \draw[shift={(30:1cm)},red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/shift only}
+    此选项不带任何参数。其效果是取消除平移之外的所有当前变换。这
+    意味着原点保持原位，但绕原点的旋转、相对原点的缩放或倾斜都不再
+    生效。
+
+    当你使用复杂变换“到达某个位置”，随后又希望在该位置绘制“普通”
+    内容时，此选项很有用。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                                      (0,0) -- (1,1) -- (1,0);
+  \draw[rotate=30,xshift=2cm,blue]           (0,0) -- (1,1) -- (1,0);
+  \draw[rotate=30,xshift=2cm,shift only,red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/xshift=\meta{dimension}}
+    把 \meta{长度} 加到所有坐标的 $x$ 值上。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                   (0,0) -- (1,1) -- (1,0);
+  \draw[xshift=2cm,blue]  (0,0) -- (1,1) -- (1,0);
+  \draw[xshift=-10pt,red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/yshift=\meta{dimension}}
+    把 \meta{长度} 加到所有坐标的 $y$ 值上。
+\end{key}
+
+\begin{key}{/tikz/scale=\meta{factor}}
+    用给定 \meta{因子} 乘以所有坐标。\meta{因子} 的绝对值不应过大，
+    也不应非常接近零。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw               (0,0) -- (1,1) -- (1,0);
+  \draw[scale=2,blue] (0,0) -- (1,1) -- (1,0);
+  \draw[scale=-1,red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/scale around={\ttfamily\char`\{}\meta{factor}|:|\meta{coordinate}{\ttfamily\char`\}}}
+    以 \meta{因子} 缩放坐标系，“缩放中心”位于 \meta{坐标} 而非原点。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                             (0,0) -- (1,1) -- (1,0);
+  \draw[scale=2,blue]               (0,0) -- (1,1) -- (1,0);
+  \draw[scale around={2:(1,1)},red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/xscale=\meta{factor}}
+    只用给定 \meta{因子} 乘以所有坐标的 $x$ 值。
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                (0,0) -- (1,1) -- (1,0);
+  \draw[xscale=2,blue] (0,0) -- (1,1) -- (1,0);
+  \draw[xscale=-1,red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/yscale=\meta{factor}}
+    只用 \meta{因子} 乘以所有坐标的 $y$ 值。
+\end{key}
+
+\begin{key}{/tikz/xslant=\meta{factor}}
+    用给定 \meta{因子} 水平倾斜坐标：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                (0,0) -- (1,1) -- (1,0);
+  \draw[xslant=2,blue] (0,0) -- (1,1) -- (1,0);
+  \draw[xslant=-1,red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/yslant=\meta{factor}}
+    用给定 \meta{因子} 垂直倾斜坐标：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                (0,0) -- (1,1) -- (1,0);
+  \draw[yslant=2,blue] (0,0) -- (1,1) -- (1,0);
+  \draw[yslant=-1,red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/rotate=\meta{degree}}
+    把坐标系旋转 \meta{角度}：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                 (0,0) -- (1,1) -- (1,0);
+  \draw[rotate=40,blue] (0,0) -- (1,1) -- (1,0);
+  \draw[rotate=-20,red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/rotate around={\ttfamily\char`\{}\meta{degree}|:|\meta{coordinate}{\ttfamily\char`\}}}
+    绕 \meta{坐标} 点把坐标系旋转 \meta{角度}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                                (0,0) -- (1,1) -- (1,0);
+  \draw[rotate around={40:(1,1)},blue] (0,0) -- (1,1) -- (1,0);
+  \draw[rotate around={-20:(1,1)},red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/rotate around x=\meta{angle}}
+    此键设置 \pgfname $xyz$ 坐标系的 $x$、$y$、$z$ 向量，使它们绕
+    $x$ 向量对应的轴旋转 \meta{角度}。旋转方向规定为：沿该轴向原点
+    望去，正角度产生逆时针旋转。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[>=stealth]
+  \draw [->] (0,0,0) -- (2,0,0) node [at end, right] {$x$};
+  \draw [->] (0,0,0) -- (0,2,0) node [at end, left]  {$y$};
+  \draw [->] (0,0,0) -- (0,0,2) node [at end, left]  {$z$};
+
+  \draw [red,   rotate around x=0]  (0,0,0) -- (1,1,0) -- (1,0,0);
+  \draw [green, rotate around x=45] (0,0,0) -- (1,1,0) -- (1,0,0);
+  \draw [blue,  rotate around x=90] (0,0,0) -- (1,1,0) -- (1,0,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/rotate around y=\meta{angle}}
+    此键设置 \pgfname $xyz$ 坐标系的 $x$、$y$、$z$ 向量，使它们绕
+    $y$ 向量对应的轴旋转 \meta{角度}。旋转方向规定为：沿该轴向原点
+    望去，正角度产生逆时针旋转。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[>=stealth]
+  \draw [->] (0,0,0) -- (2,0,0) node [at end, right] {$x$};
+  \draw [->] (0,0,0) -- (0,2,0) node [at end, left]  {$y$};
+  \draw [->] (0,0,0) -- (0,0,2) node [at end, left]  {$z$};
+
+  \draw [red,   rotate around y=0]   (0,0,0) -- (1,1,0) -- (1,0,0);
+  \draw [green, rotate around y=-45] (0,0,0) -- (1,1,0) -- (1,0,0);
+  \draw [blue,  rotate around y=-90] (0,0,0) -- (1,1,0) -- (1,0,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/rotate around z=\meta{angle}}
+    此键设置 \pgfname $xyz$ 坐标系的 $x$、$y$、$z$ 向量，使它们绕
+    $z$ 向量对应的轴旋转 \meta{角度}。旋转方向规定为：沿该轴向原点
+    望去，正角度产生逆时针旋转。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[>=stealth]
+  \draw [->] (0,0,0) -- (2,0,0) node [at end, right] {$x$};
+  \draw [->] (0,0,0) -- (0,2,0) node [at end, left]  {$y$};
+  \draw [->] (0,0,0) -- (0,0,2) node [at end, left]  {$z$};
+
+  \draw [red,   rotate around z=0]  (0,0) -- (1,1) -- (1,0);
+  \draw [green, rotate around z=45] (0,0) -- (1,1) -- (1,0);
+  \draw [blue,  rotate around z=90] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/cm={\ttfamily\char`\{}\meta{$a$}|,|\meta{$b$}|,|\meta{$c$}|,|\meta{$d$}|,|\meta{coordinate}{\ttfamily\char`\}}}
+    对所有坐标应用以下变换：设 $(x,y)$ 为待变换坐标，设 \meta{坐标}
+    指定点 $(t_x,t_y)$。则新坐标由下式给出
+    $\left(\begin{smallmatrix} a & c \\ b & d\end{smallmatrix}\right)
+    \left(\begin{smallmatrix} x \\ y \end{smallmatrix}\right) +
+    \left(\begin{smallmatrix} t_x \\ t_y \end{smallmatrix}\right)$。
+    通常你不会直接使用此选项。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                             (0,0) -- (1,1) -- (1,0);
+  \draw[cm={1,1,0,1,(0,0)},blue]    (0,0) -- (1,1) -- (1,0);
+  \draw[cm={0,1,1,0,(1cm,1cm)},red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/reset cm}
+    把坐标变换矩阵完全重置为单位矩阵。这不仅会破坏当前作用域内应用的
+    变换，还会破坏从外围作用域继承的所有变换。除非你真的、真的清楚
+    自己在做什么，否则不要使用此选项。
+\end{key}
+
+
+\subsection{画布变换}
+
+\emph{画布变换}（细节见第~\ref{section-design-transformations}节）
+最好理解为一种拉伸或旋转绘图画布的变换。想象在气球（画布）上写字，
+然后往气球里吹气：不仅文字变大，细线也变粗。尤其，若把画布缩放
+两倍，所有线都粗两倍。
+
+画布变换应极其谨慎地使用。大多数情况下，你\emph{不}希望图片中线宽
+发生变化，因为这会造成视觉上的不一致。
+
+同样重要的是，使用画布变换时，\emph{\pgfname 会丢失对节点位置和
+图片尺寸的追踪}，因为它计算节点坐标时没有把画布变换的效果计入
+（不过不要依赖这一点，未来可能改变）。
+
+最后请注意，画布变换总是整体作用于一条路径，无法（不像坐标变换
+那样）在路径不同部分使用不同变换。
+
+简言之，除非你真的清楚自己在做什么，否则不应使用画布变换。
+
+\begin{key}{/tikz/transform canvas=\meta{options}}
+    \meta{选项} 应包含 |scale| 或 |xshift| 等坐标变换选项。可以给出
+    多个选项，其效果按通常方式累积。这些 \meta{选项} 的效果（立即）
+    更改当前画布变换矩阵，而不更改坐标变换矩阵。图片尺寸的追踪被
+    （局部）关闭，节点坐标也将不再正确。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw                                    (0,0) -- (1,1) -- (1,0);
+  \draw[transform canvas={scale=2},blue]   (0,0) -- (1,1) -- (1,0);
+  \draw[transform canvas={rotate=180},red] (0,0) -- (1,1) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}

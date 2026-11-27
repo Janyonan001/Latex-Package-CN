@@ -1,0 +1,646 @@
+% Copyright 2019 by Christian Feuersaenger
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{浮点单元库}
+\label{pgfmath-floatunit}
+\label{section-library-fpu}
+
+{\noindent {\emph{作者：Christian Feuersänger}}}
+
+\begingroup
+\pgfqkeys{/pgf/number format}{sci}
+\pgfkeys{/pgf/fpu}
+
+\begin{pgflibrary}{fpu}
+    浮点单元（fpu）让 \pgfname 能够使用科学计算的完整数据范围。其核心是
+    \pgfname 用于尾数运算的数学例程，在速度与精度之间取得了合理的平衡。
+    它不依赖任何第三方宏包或外部程序。
+\end{pgflibrary}
+
+
+\subsection{概述}
+
+fpu 提供了一组可替换的数学命令，可以在局部位置安装，从而在合理精度下
+获得很大的数据范围。它至少提供%
+    \footnote{更准确地说，FPU 的指数目前是一个 32 位整数。这意味着它
+    支持的数据范围比 IEEE 双精度数大得多——但如果未来的 \TeX 版本能够
+    提供对双精度数的底层访问，这一点可能改变。}%
+IEEE 双精度数据范围，$\pgfmathprintnumber{-1e+324}, \dotsc,
+\pgfmathprintnumber{+1e324}$。大于零的最小绝对值是
+$\pgfmathprintnumber{1e-324}$。FPU 的相对精度至少为
+$\pgfmathprintnumber{1e-4}$，不过像加法这样的运算相对精度为
+$\pgfmathprintnumber{1e-6}$。
+
+请注意，本库尚未真正与任何绘制操作一起经过测试。它应当用于处理任意
+输入数据，再以某种方式转换为 \pgfname 精度，随后由 \pgfname 处理。
+
+
+\subsection{用法}
+
+\begin{key}{/pgf/fpu=\marg{boolean} (default true)}
+    此键安装或卸载 FPU。安装时，会把标准数学解析器的所有例程替换为
+    FPU 的例程：|\pgfmathadd| 会被替换为 |\pgfmathfloatadd|，依此类推。
+    此外，任何数字都会用 |\pgfmathfloatparsenumber| 解析。
+    %
+\begin{codeexample}[preamble={\usepgflibrary{fpu}}]
+\pgfkeys{/pgf/fpu}
+\pgfmathparse{1+1}\pgfmathresult
+\end{codeexample}
+    %
+    \noindent FPU 使用一种由标志、尾数和指数组成的底层数字表示%
+        \footnote{用户\emph{始终}应使用高层例程来操作浮点数，因为该
+        格式在未来版本中可能改变。}%
+    。为避免不必要的格式转换，|\pgfmathresult| 通常会包含这样一个
+    含义晦涩的数字。根据上下文，结果可能需要转换为适合 \pgfname 处理
+    的形式（如坐标），或者需要被排版。FPU 也提供了这类方法。
+
+%--------------------------------------------------
+% TODOsp: codeexamples: Why is this example commented?
+% \begin{codeexample}[preamble={\usepgflibrary{fpu}}]
+% \begin{tikzpicture}
+%     \fill[red,fpu,/pgf/fpu/scale results=1e-10] (*1.234e10,*1e10) -- (*2e10,*2e10);
+% \end{tikzpicture}
+% \end{codeexample}
+%--------------------------------------------------
+
+    使用 |fpu=false| 可停用 FPU，这会恢复所有改动。请注意，如果 FPU
+    是在一个 \TeX 分组内部使用的，则无需这样做——分组结束后它本来就会
+    被停用。
+
+    多次调用 |fpu=true| 或 |fpu=false| 也没有害处。
+
+    请注意，如果在 FPU 之后激活 \pgfname 的 |fixedpointarithmetic|
+    库，FPU 会被自动停用。
+\end{key}
+
+\begin{key}{/pgf/fpu/output format=\mchoice{float,sci,fixed} (initially float)}
+    此键允许改变 FPU 向 |\pgfmathresult| 赋值时使用的数字格式。
+
+    预定义选项 |float| 使用 FPU 的底层格式。这便于在任何库内部做进一步
+    处理。
+    %
+\begin{codeexample}[preamble={\usepgflibrary{fpu}}]
+\pgfkeys{/pgf/fpu,/pgf/fpu/output format=float}
+\pgfmathparse{exp(50)*42}\pgfmathresult
+\end{codeexample}
+
+    选项 |sci| 以 \meta{mantissa}|e|\meta{exponent} 的格式返回数字，
+    几乎不带来计算开销。
+    %
+\begin{codeexample}[preamble={\usepgflibrary{fpu}}]
+\pgfkeys{/pgf/fpu,/pgf/fpu/output format=sci}
+\pgfmathparse{4.22e-8^-2}\pgfmathresult
+\end{codeexample}
+
+    选项 |fixed| 返回普通定点数，与 \pgfname 引擎的兼容性最高。当 FPU
+    缩放结果时，它会被自动激活。
+    %
+\begin{codeexample}[preamble={\usepgflibrary{fpu}}]
+\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}
+\pgfmathparse{sqrt(1e-12)}\pgfmathresult
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/fpu/scale results=\marg{scale}}
+    一个允许半自动缩放结果的功能。设置此键有两个效果：首先，\emph{任何}
+    计算的输出格式都会被设为 |fixed|（假定结果将由 \pgfname 内核处理）。
+    其次，任何以星号 |*| 开头的表达式都会乘以 \meta{scale}。
+\end{key}
+
+\begin{keylist}{
+    /pgf/fpu/scale file plot x=\marg{scale},%
+    /pgf/fpu/scale file plot y=\marg{scale},%
+    /pgf/fpu/scale file plot z=\marg{scale}%
+}
+    这些键会修补 \pgfname 的 |plot file| 命令，自动把单个坐标乘以
+    \meta{scale}。
+
+    初始设置不缩放 |plot file|。
+\end{keylist}
+
+\begin{command}{\pgflibraryfpuifactive\marg{true-code}\marg{false-code}}
+    根据 FPU 是否已激活，执行 \meta{true-code} 或 \meta{false-code}。
+\end{command}
+
+\begin{key}{/pgf/fpu/install only=\marg{list of names}}
+    \label{fpu-install-only}
+    遗憾的是，FPU 目前与绘制操作不兼容。不过，用 FPU 的对应例程替换
+    个别定义仍然有用，可以避免在求逆变换矩阵时容易出现的
+    |Dimension too large|（维度过大）错误。
+
+    此键允许指定一个要拉入当前作用域的定义列表。\emph{请注意，目前没有
+    卸载这些定义的反向操作}，因此建议在一个分组内这样做。方便的是，
+    \tikzname{} 路径本身构成一个隐式分组，所以你也可以在路径上使用
+    此键。
+
+    你必须清楚 FPU 带来的限制。它不会神奇地让 \TeX{} 获得更高精度，
+    但会通过重新缩放来避免大操作数或小操作数的上溢或下溢。在下面的
+    例子中，第一种情形下 FPU 变体表现远好于普通变体；但在第二种情形
+    下，实际上并不需要重新缩放，重新缩放反而引入了一个小的舍入误差。
+    %
+\begin{codeexample}[
+    preamble={\usepgflibrary{fpu}},
+    pre={\pgfkeys{/pgf/fpu=false}},
+]
+\begingroup
+\pgfkeys{/pgf/fpu/install only={divide}}
+\pgfmathparse{12.34/0.001234}\pgfmathresult (good)
+\pgfmathparse{12/4}\pgfmathresult (bad)
+\endgroup
+\end{codeexample}
+    %
+    此键在 \pgfname v3.1.6 中引入，并自 \pgfname v3.1.8 起标记为稳定。
+\end{key}
+
+
+\subsection{与定点运算库的比较}
+
+还有其他方法可以增大 \pgfname 数学解析器的数据范围和/或精度。其中之一
+是 |fp| 宏包，最好与 \pgfname 的 |fixedpointarithmetic| 库结合使用。
+FPU 与 |fp| 的区别如下：
+%
+\begin{itemize}
+    \item FPU 至少支持完整的 IEEE 双精度数值范围，而 |fp| 只覆盖
+        数量级为 $\pm\pgfmathprintnumber{1e17}$ 的数。
+    \item FPU 具有均匀的相对精度，约 4--5 位有效数字。定点库的精度是
+        绝对精度，在许多情况下表现良好——但会在数据范围两端失效（这是
+        所有定点例程的共同特点）。
+    \item FPU 有可能比 |fp| 更快，因为它可以利用 \pgfname 的数学能力
+        （使用 \TeX 寄存器）进行快速尾数运算。
+\end{itemize}
+
+
+\subsection{命令参考与程序员手册}
+
+\subsubsection{创建与转换浮点数}
+
+\begin{command}{\pgfmathfloatparsenumber\marg{x}}
+    读取一个任意量级和精度的数字，并把结果以浮点数 $m \cdot 10^e$
+    （尾数与指数的基数为~$10$）存入 |\pgfmathresult|。
+
+    该算法和存储格式完全基于文本。数字被存储为标志、正尾数和指数
+    组成的三元组，例如
+    %
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{2}
+\pgfmathresult
+\end{codeexample}
+    %
+    请不要依赖这里的底层表示；如果你想操作这些分量，请使用
+    |\pgfmathfloattomacro|（及其变体）和 |\pgfmathfloatcreate|。
+
+    编码在 |\pgfmathresult| 中的标志用一个数字表示：`$0$' 表示数字
+    $\pm 0\cdot 10^0$，`$1$' 表示正号，`$2$' 表示负号，`$3$' 表示
+    “非数字”，`$4$' 表示 $+\infty$，`$5$' 表示 $-\infty$。
+
+    尾数是一个规格化实数 $m \in \mathbb{R}$，$1 \le m < 10$。它始终
+    包含一个小数点，且小数点后至少有一位数字。指数是整数。
+
+    示例：
+    %
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{0}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E.
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{0.2}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E.
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{42}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E.
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{20.5E+2}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E.
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{1e6}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E.
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{5.21513e-11}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E.
+\end{codeexample}
+    %
+    参数 \meta{x} 可以用定点格式或科学记数法（“e”或“E”）给出。科学
+    记数法不一定需要规格化。（目前）支持的指数范围仅受 \TeX 整数范围
+    （使用 31 位整数）限制。
+\end{command}
+
+\begin{key}{/pgf/fpu/handlers/empty number=\marg{input}\marg{unreadable part}}
+    在 |\pgfmathfloatparsenumber| 内部解析到空字符串时调用此命令键。
+    你可以覆盖它来指定一个替代的 |\pgfmathresult|（浮点格式！）。
+
+    初始设置是调用 |invalid number|，见下文。
+\end{key}
+
+\begin{key}{/pgf/fpu/handlers/invalid number=\marg{input}\marg{unreadable part}}
+    在 |\pgfmathfloatparsenumber| 内部解析到无效字符串时调用此命令键。
+    你可以覆盖它来指定一个替代的 |\pgfmathresult|（浮点格式！）。
+
+    初始设置是生成一条错误信息。
+\end{key}
+
+\begin{key}{/pgf/fpu/handlers/wrong lowlevel format=\marg{input}\marg{unreadable part}}
+    每当 |\pgfmathfloattoregisters| 或其变体遇到格式不正确的底层浮点数
+    时，调用此命令键。与 |invalid number| 一样，此键可以指定一个新的
+    |\pgfmathresult|（浮点格式），用它代替出问题的 \meta{input}。
+
+    初始设置是生成一条错误信息。
+\end{key}
+
+\begin{command}{\pgfmathfloatqparsenumber\marg{x}}
+    与 |\pgfmathfloatparsenumber| 相同，但不执行合理性检查。
+\end{command}
+
+\begin{command}{\pgfmathfloattofixed{\marg{x}}}
+    把浮点表示的数字转换为定点数。它是 |\pgfmathfloatparsenumber| 的
+    对应命令。算法完全基于文本，把 |\pgfmathresult| 定义为一个字符串
+    序列，将浮点数 \meta{x} 表示为（任意精度的）定点数。
+    %
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{0.00052}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E
+$\to$
+\pgfmathfloattofixed{\pgfmathresult}
+\pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{123.456e4}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E
+$\to$
+\pgfmathfloattofixed{\pgfmathresult}
+\pgfmathresult
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfmathfloattoint\marg{x}}
+    把数字从底层浮点表示转换为整数（截断小数部分）。
+    %
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{123456}
+\pgfmathfloattoint{\pgfmathresult}
+\pgfmathresult
+\end{codeexample}
+
+    另见 |\pgfmathfloatint|，它以浮点形式返回结果。
+\end{command}
+
+\begin{command}{\pgfmathfloattosci\marg{float}}
+    把数字从底层浮点表示转换为科学记数法格式，如 $1.234e4$。结果会
+    赋值给宏 |\pgfmathresult|。
+\end{command}
+
+\begin{command}{\pgfmathfloatvalueof\marg{float}}
+    把数字从底层浮点表示展开为科学记数法格式，如 $1.234e4$。
+
+    在只允许可展开宏的上下文中使用 |\pgfmathfloatvalueof|。
+\end{command}
+
+\begin{command}{\pgfmathfloatcreate{\marg{flags}}{\marg{mantissa}}{\marg{exponent}}}
+    把 |\pgfmathresult| 定义为由 \meta{flags}、\meta{mantissa} 和
+    \meta{exponent} 编码的浮点数。
+
+    所有参数都是字符，会用 |\edef| 展开。
+    %
+\begin{codeexample}[]
+\pgfmathfloatcreate{1}{1.0}{327}
+\pgfmathfloattomacro{\pgfmathresult}{\F}{\M}{\E}
+Flags: \F; Mantissa \M; Exponent \E
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfmathfloatifflags\marg{floating point number}\marg{flag}\marg{true-code}\marg{false-code}}
+    如果 \meta{floating point number} 的标志等于 \meta{flag}，则执行
+    \meta{true-code}，否则执行 \meta{false-code}。
+
+    参数 \meta{flag} 可以是以下之一：
+    %
+    \begin{description}
+        \item[0] 测试是否为零，
+        \item[1] 测试是否为正数，
+        \item[+] 测试是否为正数，
+        \item[2] 测试是否为负数，
+        \item[-] 测试是否为负数，
+        \item[3] 测试是否为“非数字”，
+        \item[4] 测试是否为 $+\infty$，
+        \item[5] 测试是否为 $-\infty$。
+    \end{description}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fpu}}]
+\pgfmathfloatparsenumber{42}
+\pgfmathfloatifflags{\pgfmathresult}{0}{It's zero!}{It's not zero!}
+\pgfmathfloatifflags{\pgfmathresult}{1}{It's positive!}{It's not positive!}
+\pgfmathfloatifflags{\pgfmathresult}{2}{It's negative!}{It's not negative!}
+
+% or, equivalently
+\pgfmathfloatifflags{\pgfmathresult}{+}{It's positive!}{It's not positive!}
+\pgfmathfloatifflags{\pgfmathresult}{-}{It's negative!}{It's not negative!}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfmathfloattomacro{\marg{x}}{\marg{flagsmacro}}{\marg{mantissamacro}}{\marg{exponentmacro}}}
+    把浮点数 \meta{x} 的标志提取到 \meta{flagsmacro}，尾数提取到
+    \meta{mantissamacro}，指数提取到 \meta{exponentmacro}。
+\end{command}
+
+\begin{command}{\pgfmathfloattoregisters{\marg{x}}{\marg{flagscount}}{\marg{mantissadimen}}{\marg{exponentcount}}}
+    以浮点数 \meta{x} 为输入，把标志写入计数寄存器 \meta{flagscount}，
+    尾数写入长度寄存器 \meta{mantissadimen}，指数写入计数寄存器
+    \meta{exponentcount}。
+
+    请注意，此方法会把尾数舍入到 \TeX 精度。
+\end{command}
+
+\begin{command}{\pgfmathfloattoregisterstok{\marg{x}}{\marg{flagscount}}{\marg{mantissatoks}}{\marg{exponentcount}}}
+    |\pgfmathfloattoregisters| 的一个变体，它把尾数写入记号寄存器，
+    保留输入的完整精度。
+\end{command}
+
+\begin{command}{\pgfmathfloatgetflags{\marg{x}}{\marg{flagscount}}}
+    把 \meta{x} 的标志提取到计数寄存器 \meta{flagscount}。
+\end{command}
+
+\begin{command}{\pgfmathfloatgetflagstomacro{\marg{x}}{\marg{macro}}}
+    把 \meta{x} 的标志提取到宏 \meta{macro}。
+\end{command}
+
+\begin{command}{\pgfmathfloatgetmantissa{\marg{x}}{\marg{mantissadimen}}}
+    把 \meta{x} 的尾数提取到长度寄存器 \meta{mantissadimen}。
+\end{command}
+
+\begin{command}{\pgfmathfloatgetmantissatok{\marg{x}}{\marg{mantissatoks}}}
+    把 \meta{x} 的尾数提取到记号寄存器 \meta{mantissatoks}。
+\end{command}
+
+\begin{command}{\pgfmathfloatgetexponent{\marg{x}}{\marg{exponentcount}}}
+    把 \meta{x} 的指数提取到计数寄存器 \meta{exponentcount}。
+\end{command}
+
+
+\subsubsection{符号舍入运算}
+
+本节中的命令构成舍入例程的基础层实现。它们以符号方式工作，即作用于
+文本而非数字，因此允许任意大的数字。
+
+\begin{command}{\pgfmathroundto{\marg{x}}}
+    把一个定点数舍入到指定精度，并把结果写入 |\pgfmathresult|。
+
+    所需精度可用 |/pgf/number format/precision| 配置，见
+    第~\ref{pgfmath-numberprinting}节。该节也包含应用示例。
+
+    小数点后的所有尾随零都会被舍弃。算法完全基于文本，能够处理超出
+    \TeX 定点支持范围的精度。
+
+    作为副作用，当且仅当所得尾数带有小数点时，全局布尔量
+    |\ifpgfmathfloatroundhasperiod| 被设为真。此外，当且仅当舍入结果
+    的浮点表示会具有比 \meta{x} 更大的指数时，
+    |\ifpgfmathfloatroundmayneedrenormalize| 被设为真。
+    %
+\begin{codeexample}[]
+\pgfmathroundto{1}
+\pgfmathresult
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\pgfmathroundto{4.685}
+\pgfmathresult
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\pgfmathroundto{19999.9996}
+\pgfmathresult
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfmathroundtozerofill{\marg{x}}}
+    |\pgfmathroundto| 的一个变体，它始终使用固定位数的小数，用零补足
+    缺失的数位。
+    %
+\begin{codeexample}[]
+\pgfmathroundtozerofill{1}
+\pgfmathresult
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\pgfmathroundto{4.685}
+\pgfmathresult
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\pgfmathroundtozerofill{19999.9996}
+\pgfmathresult
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfmathfloatround{\marg{x}}}
+    把一个规格化浮点数舍入到指定精度，并把结果写入 |\pgfmathresult|。
+
+    所需精度可用 |/pgf/number format/precision| 配置，见
+    第~\ref{pgfmath-numberprinting}节。
+
+    此方法使用 |\pgfmathroundto| 舍入尾数，并在必要时应用重新规格化。
+
+    作为副作用，当且仅当所得尾数带有小数点时，全局布尔量
+    |\ifpgfmathfloatroundhasperiod| 被设为真。
+    %
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{52.5864}
+\pgfmathfloatround{\pgfmathresult}
+\pgfmathfloattosci{\pgfmathresult}
+\pgfmathresult
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{9.995}
+\pgfmathfloatround{\pgfmathresult}
+\pgfmathfloattosci{\pgfmathresult}
+\pgfmathresult
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfmathfloatroundzerofill{\marg{x}}}
+    |\pgfmathfloatround| 的一个变体，始终产生相同位数的小数（必要时
+    补零）。
+    %
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{52.5864}
+\pgfmathfloatroundzerofill{\pgfmathresult}
+\pgfmathfloattosci{\pgfmathresult}
+\pgfmathresult
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\pgfmathfloatparsenumber{9.995}
+\pgfmathfloatroundzerofill{\pgfmathresult}
+\pgfmathfloattosci{\pgfmathresult}
+\pgfmathresult
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{数学运算命令}
+
+本节更详细地描述其中一些替换命令。
+
+请注意，即使 |fpu| 本身尚未激活，这些命令也可以使用——只需加载本库
+即可。
+
+\begin{command}{\pgfmathfloat\meta{op}}
+    这种形式的方法构成替换运算，其中 \meta{op} 可以是任何熟知的数学
+    运算。
+
+    因此，\declareandlabel{\pgfmathfloatadd} 是 |\pgfmathadd| 的对应
+    命令，依此类推。语义和参数个数相同，但所有输入、输出参数都
+    \emph{预期}为浮点数。
+\end{command}
+
+\begin{command}{\pgfmathfloattoextentedprecision{\marg{x}}}
+    把 \meta{x} 重新规格化为扩展精度尾数，即 $100 \le m < 1000$，
+    而不是 $1 \le m < 10$。
+
+    “扩展精度”意味着我们对尾数施加 pgfmath 运算时精度更高。
+
+    输入参数预期为规格化浮点数；输出参数为非规格化浮点数（准确地说，
+    规格化为扩展精度）。
+
+    该运算应当非常快。
+\end{command}
+
+\begin{command}{\pgfmathfloatsetextprecision\marg{shift}}
+    把 |\pgfmathfloattoextentedprecision| 内部使用的精度设为
+    \meta{shift}。
+
+    可选值如下：
+
+    \begin{tabular}{llrll}
+        0 & 规格化为 &    $0$ & $\le m < 1$     & （禁用扩展精度）                    \\
+        1 & 规格化为 &   $10$ & $\le m < 100$   &                                                 \\
+        2 & 规格化为 &  $100$ & $\le m < 1000$  & （|\pgfmathfloattoextentedprecision| 的默认值） \\
+        3 & 规格化为 & $1000$ & $\le m < 10000$ &                                                 \\
+    \end{tabular}
+\end{command}
+
+\begin{command}{\pgfmathfloatlessthan{\marg{x}}{\marg{y}}}
+    如果 $\meta{x} < \meta{y}$，把 |\pgfmathresult| 定义为 $1.0$，否则
+    为 $0.0$。它还会相应设置全局 \TeX 布尔量
+    |\pgfmathfloatcomparison|。参数 \meta{x} 和 \meta{y} 预期为已经过
+    |\pgfmathfloatparsenumber| 处理的数字。指数与尾数的比较使用
+    \TeX 寄存器进行算术运算。
+\end{command}
+
+\begin{command}{\pgfmathfloatmultiplyfixed\marg{float}\marg{fixed}}
+    把 |\pgfmathresult| 定义为 $\meta{float} \cdot \meta{fixed}$，其中
+    \meta{float} 是浮点数，\meta{fixed} 是定点数。计算以浮点算术进行，
+    即计算 $m \cdot \meta{fixed}$ 并把结果重新规格化，其中 $m$ 是
+    \meta{float} 的尾数。
+
+    此运算在执行前先用 |\pgfmathfloattoextentedprecision| 对
+    \meta{float} 重新规格化，也就是说，它面向相对较小的
+    \meta{fixed} 参数。结果是一个浮点数。
+\end{command}
+
+\begin{command}{\pgfmathfloatifapproxequalrel\marg{a}\marg{b}\marg{true-code}\marg{false-code}}
+    计算 \meta{a} 与 \meta{b} 之间的相对误差（假定
+    \meta{b}$\neq 0$）；如果相对误差小于 |/pgf/fpu/rel thresh|，则
+    执行 \meta{true-code}，否则执行 \meta{false-code}。
+
+    输入参数会用 |\pgfmathfloatparsenumber| 解析。
+
+    \begin{key}{/pgf/fpu/rel thresh=\marg{number} (initially 1e-4)}
+        |\pgfmathfloatifapproxequalrel| 用来判断数字是否近似相等的
+        阈值。
+    \end{key}
+\end{command}
+
+\begin{command}{\pgfmathfloatshift{\marg{x}}{\marg{num}}}
+    把 |\pgfmathresult| 定义为 $\meta{x} \cdot 10^{\meta{num}}$。该运算
+    是以十为底的算术移位，只修改 \meta{x} 的指数。参数 \meta{num}
+    预期为整数（正数或负数）。
+\end{command}
+
+\begin{command}{\pgfmathfloatabserror\marg{x}\marg{y}}
+    把 |\pgfmathresult| 定义为两个浮点数 $x$ 与 $y$ 之间的绝对误差
+    $\lvert x - y\rvert$，并以浮点数形式返回结果。
+\end{command}
+
+\begin{command}{\pgfmathfloatrelerror\marg{x}\marg{y}}
+    把 |\pgfmathresult| 定义为两个浮点数 $x$ 与 $y$ 之间的相对误差
+    $\lvert x - y\rvert / \lvert y \rvert$，并以浮点数形式返回结果。
+\end{command}
+
+\begin{command}{\pgfmathfloatint\marg{x}}
+    通过截断小数点后的所有数字，返回浮点数 \meta{x} 的整数部分。此
+    方法把绝对值 $\rvert x \lvert$ 截断到较小的整数，然后恢复原来的
+    符号。
+
+    结果同样以浮点数形式返回。
+
+    另见 |\pgfmathfloattoint|，它以整数格式返回数字。
+\end{command}
+
+\begin{command}{\pgfmathlog{\marg{x}}}
+    把 |\pgfmathresult| 定义为 \meta{x} 的自然对数 $\ln(\meta{x})$。
+    此方法在逻辑上与 |\pgfmathln| 相同，但它以浮点算术读取数字
+    \meta{x}，并利用对数恒等式 \[ \ln(m \cdot 10^e) = \ln(m) + e \cdot \ln(10) \]
+    得到结果。因子 $\ln(10)$ 是常数，因此只需计算 $1 \le m < 10$ 的
+    $\ln(m)$。这使用标准 pgf 数学运算完成。
+
+    请注意，\meta{x} 需要是一个数字，这里无法进行表达式解析。
+
+    如果 \meta{x} \emph{不是}有界正实数（例如 $\meta{x} \le 0$），
+    |\pgfmathresult| 将为\emph{空}，不会生成错误信息。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fpu}}]
+\pgfmathlog{1.452e-7}
+\pgfmathresult
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fpu}}]
+\pgfmathlog{6.426e+8}
+\pgfmathresult
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{供程序员访问原始数学例程}
+
+一旦加载本库，每个私有数学例程都会被复制为一个新名称。这使得库作者和
+宏包作者即使在 FPU 激活时也能访问基于 \TeX 寄存器的数学例程。当然，
+这也让 FPU 本身能够执行自己的尾数计算。
+
+\pgfname 数学命令的私有实现形如 |\pgfmath|\meta{name}|@|，本库加载后，
+它们将以 |\pgfmath@basic@|\meta{name}|@| 的形式可用。
+
+\endgroup

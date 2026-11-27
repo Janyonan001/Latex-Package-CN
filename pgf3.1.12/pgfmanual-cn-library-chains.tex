@@ -1,0 +1,455 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{链}
+\label{section-chains}
+
+\begin{tikzlibrary}{chains}
+    本库定义了用于创建链的选项。
+\end{tikzlibrary}
+
+
+\subsection{概述}
+
+\emph{链}是一列节点，它们——通常——排成一行或一列，并且——通常——由
+边连接。更一般地，它们可以用于以系统的方式为分支网络的节点定位。要把
+节点排成行和列，你也可以使用矩阵，见节~\ref{section-matrices}；但链
+也可以用来描述节点之间的连接，这些节点（比如）已经用矩阵连接好了。
+因此，常见的做法是：用矩阵定位元素，用链描述连接。
+
+
+\subsection{开始与延续一条链}
+
+通常一次只构造一条链，但同时构造多条链也是允许的。在这种情况下，各链
+必须取不同的名称，而且你必须为每个节点指定它属于哪条链。
+
+创建链的第一步是使用 |start chain| 选项。
+
+\begin{key}{/tikz/start chain=\opt{\meta{chain name}}\opt{\meta{direction}}}
+    此键应当（但非必须）作为选项传给一个包含链上所有节点的作用域。
+    通常这会是一个 |scope| 或整个 |tikzpicture|，但也可能只是一条
+    其上带有链上所有节点的路径。若未给出 \meta{chain name}，则改用
+    默认值 |chain|。
+
+    此键启动一条名为 \meta{chain name} 的链并使其\emph{激活}，即它
+    当前正在构造中。|start chain| 只能发出一次以激活一条链；在链处于
+    激活状态的作用域内，不能（对同一链名）再次使用此选项。在发出
+    |start chain| 命令的作用域结束时，该链停止激活。
+
+    尽管链只在局部激活（即只在发出 |start chain| 命令的作用域内
+    激活），但与链有关的信息是全局存储的，因此可以在作用域结束后
+    \emph{延续}一条链。为此可以使用 |continue chain| 选项，它允许你
+    在另一个作用域中重新激活已有链。
+
+    \meta{direction} 用于确定链上节点的放置规则。若省略它，则使用
+    以下键的当前值：
+    %
+    \begin{key}{/tikz/chain default direction=\meta{direction} (initially going right)}
+        若未指定其他 \meta{direction}，则在此 |chain| 选项中使用该
+        \meta{direction}。
+    \end{key}
+
+    \meta{direction} 可以有两种不同形式：
+    \declare{|going |\meta{options}} 或 \declare{|placed |\meta{options}}。
+    这些规则的效果将在 |on chain| 选项的说明中解释。现在只需记住：
+    你通过 |chain| 选项给出的 \meta{direction} 适用于整条链。
+
+    除此之外，此键没有其他作用。特别是，要把节点放到链上，必须使用
+    下面介绍的 |on chain| 选项。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[start chain]
+  % The chain is called just "chain"
+  \node [on chain] {A};
+  \node [on chain] {B};
+  \node [on chain] {C};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{chains,scopes}}]
+\begin{tikzpicture}
+  % Same as above, using the scope shorthand
+  { [start chain]
+    \node [on chain] {A};
+    \node [on chain] {B};
+    \node [on chain] {C};
+  }
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[start chain=1 going right,
+                    start chain=2 going below,
+                    node distance=5mm,
+                    every node/.style=draw]
+  \node [on chain=1] {A};
+  \node [on chain=1] {B};
+  \node [on chain=1] {C};
+
+  \node [on chain=2] at (0.5,-.5) {0};
+  \node [on chain=2] {1};
+  \node [on chain=2] {2};
+
+  \node [on chain=1] {D};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/continue chain=\opt{\meta{chain name}}\opt{\meta{direction}}}
+    此选项允许你（重新）激活一条已有链，并可能改变默认方向。若缺少
+    |chain name|，则使用最内层已激活链的名称；若没有链处于激活状态，
+    则使用 |chain|。
+
+    我们看看此选项的两种不同用法。第一种是在链构造过程中改变其方向。
+    为此，只需在链的作用域内某处给出此选项。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[start chain=going right,node distance=5mm]
+  \node [draw,on chain] {Hello};
+  \node [draw,on chain] {World};
+  \node [draw,continue chain=going below,on chain] {,};
+  \node [draw,on chain] {this};
+  \node [draw,on chain] {is};
+\end{tikzpicture}
+\end{codeexample}
+
+    第二种用法是在链“已经关闭”之后重新激活它。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains,scopes}}]
+\begin{tikzpicture}[node distance=5mm,
+                    every node/.style=draw]
+  { [start chain=1]
+    \node [on chain] {A};
+    \node [on chain] {B};
+    \node [on chain] {C};
+  }
+
+  { [start chain=2 going below]
+    \node [on chain=2] at (0.5,-.5) {0};
+    \node [on chain=2] {1};
+    \node [on chain=2] {2};
+  }
+
+  { [continue chain=1]
+    \node [on chain] {D};
+  }
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{链上的节点}
+
+\begin{key}{/tikz/on chain=\opt{\meta{chain name}}\opt{\meta{direction}}}
+    此键应作为选项传给节点。使用该选项时，\meta{chain name} 必须是已用
+    |start chain| 选项启动的链的名称。若 \meta{chain name} 为空字符串，
+    则使用最内层已激活链的当前名称。若对一个节点多次使用此选项，只有
+    最后一次调用“生效”。（要把一个节点放到多条链上，请反复使用
+    |\chainin| 命令。）
+
+    \meta{direction} 部分是可选的。若给出，它设置用于此节点的方向；
+    否则使用最初传给 |start chain| 选项的 \meta{direction}（或最后一次
+    |continue chain| 选项的 \meta{direction}，后者允许你改变该默认值）。
+
+    此选项的效果如下：
+    %
+    \begin{enumerate}
+        \item 内部计数器（每条链有一个局部计数器）加 1。该计数器反映
+            节点在链中的当前序号，第一个节点为节点 1，第二个为节点 2，
+            依此类推。
+
+            此内部计数器的值全局存储在宏
+            \declare{|\tikzchaincount|} 中。
+        \item 若节点尚未有名称（名称通过 |name| 选项或名称语法给出），
+            则把节点名称设为
+            \meta{chain name}|-|\meta{内部链计数器的值}。例如，若链名
+            为 |nums|，第一个节点命名为 |nums-1|，第二个为 |nums-2|，
+            依此类推。对于默认链名 |chain|，第一个节点命名为 |chain-1|，
+            第二个为 |chain-2|，依此类推。
+        \item 无论名称是自动提供的还是通过 |name| 选项提供的，节点名称
+            都会全局存储在宏 \declare{|\tikzchaincurrent|} 中。
+        \item 除第一个节点外，宏 \declare{|\tikzchainprevious|} 现在被
+            全局设为链上前一个节点的名称。对于链的第一个节点，此宏被
+            全局设为空字符串。
+        \item 除链的第一个节点外（可能除外），现在执行放置规则。放置
+            规则就是一个 \tikzname\ 选项，自动应用于链上的每个节点。
+            根据 \meta{direction} 参数的形式（局部给出的，或传给
+            |start chain| 选项的），会发生不同的情况。
+
+            首先，\meta{direction} 以 |going| 开头还是以 |placed| 开头
+            是有区别的。区别在于：第一种情况下放置规则不应用于链的
+            第一个节点；第二种情况下放置规则也应用于第一个节点。其
+            思路是：|going| 方向表示我们“相对于前一个节点走向某处”，
+            而 |placed| 表示我们“按序号放置节点”。
+
+            无论使用哪种形式，|going| 或 |placed| 之后（以强制空格
+            分隔）的 \meta{direction} 内的 \meta{text} 可以产生两种
+            不同效果：
+            %
+            \begin{enumerate}
+                \item 若它包含等号，则该 \meta{text} 用作放置规则，
+                    即直接执行。
+                \item 若它不包含等号，则
+                    \meta{text}|=of \tikzchainprevious| 用作放置规则。
+            \end{enumerate}
+
+            注意，在第一种情况下，你可以在 \meta{text} 内访问
+            |\tikzchainprevious| 和 |\tikzchaincount| 来进行定位计算。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[start chain=circle placed {at=(\tikzchaincount*30:1.5)}]
+  \foreach \i in {1,...,10}
+    \node [on chain] {\i};
+
+  \draw (circle-1) -- (circle-10);
+\end{tikzpicture}
+\end{codeexample}
+        \item 执行以下样式：
+            %
+            \begin{stylekey}{/tikz/every on chain}
+                此键对链上的每个节点执行，包括第一个节点。
+            \end{stylekey}
+    \end{enumerate}
+
+    回顾一下，标准放置规则形如 |right=of (\tikzchainprevious)|。这意味着
+    每个新节点都放在前一个节点的右侧，间距为 |node distance| 的当前值。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[start chain,node distance=5mm]
+  \node [draw,on chain] {};
+  \node [draw,on chain] {Hallo};
+  \node [draw,on chain] {Welt};
+\end{tikzpicture}
+\end{codeexample}
+
+    可选的 \meta{direction} 允许我们在链的中间临时改变方向：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[start chain,node distance=5mm]
+  \node [draw,on chain] {Hello};
+  \node [draw,on chain] {World};
+  \node [draw,on chain=going below] {,};
+  \node [draw,on chain] {this};
+  \node [draw,on chain] {is};
+\end{tikzpicture}
+\end{codeexample}
+
+    你也可以在 \meta{direction} 中使用更复杂的计算：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[start chain=going {at=(\tikzchainprevious),shift=(30:1)}]
+  \draw [help lines] (0,0) grid (3,2);
+  \node [draw,on chain] {1};
+  \node [draw,on chain] {Hello};
+  \node [draw,on chain] {World};
+  \node [draw,on chain] {.};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+为每条链创建两个特殊的“伪节点”。
+
+\begin{predefinednode}{\meta{chain name}-begin}
+    此节点与链上第一个节点相同。它只有在第一个节点被定义之后才存在。
+\end{predefinednode}
+
+\begin{predefinednode}{\meta{chain name}-end}
+    此节点与链上（当前）最后一个节点相同。随着链的延伸，此节点会变化。
+\end{predefinednode}
+
+|on chain| 选项也可以与 |late options| 配合使用，把一个已存在的节点
+加入链中。下面的命令只在存在 |start chain| 选项的作用域内定义，它
+简化了这一过程。
+
+\begin{command}{\chainin |(|\meta{existing name}|)| \opt{\oarg{options}}}
+    此命令便于把节点加入已经构造好的链。该节点甚至可以属于另一条链。
+
+    当你写出 |\chainin (some node);| 时，节点 |some node| 必须已经
+    存在。随后它会成为当前链的一部分。这并不意味着节点可以被改变
+    （毕竟它已经构造完成），但可以使用 |join| 选项把 |some node|
+    连接到链上先前的最后一个节点，后续节点将相对于 |some node|
+    放置。
+
+    允许在 \meta{options} 内给出 |on chain| 选项，以指定节点应放入
+    哪条链。
+
+    此命令只是以下写法的简写：
+    %
+    \begin{quote}
+        |\path (|\meta{existing name}|) [late options={on chain,every chain in,|\meta{options}|}]|
+    \end{quote}
+    %
+    特别是，可以在 |\chainin| 命令之后继续路径，尽管这看起来用处
+    不大。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[node distance=5mm,
+                    every node/.style=draw,every join/.style=->]
+  \draw [help lines] (0,0) grid (3,2);
+
+  \node[red] (existing) at (0,2) {existing};
+
+  \begin{scope}[start chain]
+    \node [draw,on chain,join] {Hello};
+    \node [draw,on chain,join] {World};
+    \chainin (existing) [join];
+    \node [draw,on chain,join] {this};
+    \node [draw,on chain,join] {is};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+    下面是一个例子：先用矩阵为节点定位，再用链把它们连接起来。
+    %
+{\catcode`\|=12
+\begin{codeexample}[preamble={\usetikzlibrary{chains,matrix,scopes,shapes.geometric}}]
+\begin{tikzpicture}[every node/.style=draw]
+  \matrix [matrix of nodes,column sep=5mm,row sep=5mm]
+  {
+    |(a)|           World & |(b) [circle]|             peace \\
+    |(c)|           be    & |(d) [isosceles triangle]| would \\
+    |(e) [ellipse]| great & |(f)|                      ! \\
+  };
+
+  % (the `scopes' library needs to be loaded to make the following work)
+  { [start chain,every on chain/.style={join=by ->}]
+    \chainin (a);
+    \chainin (b);
+    \chainin (d);
+    \chainin (c);
+    \chainin (e);
+    \chainin (f);
+  }
+\end{tikzpicture}
+\end{codeexample}
+}
+    %
+\end{command}
+
+
+\subsection{连接链上的节点}
+
+\begin{key}{/tikz/join=\opt{|with |\meta{with} }\opt{|by |\meta{options}}}
+    当此键传给链上的任意节点（第一个节点可能除外）时，会在该节点之后
+    添加一条 |edge| 命令。|with| 部分指定应使用哪个节点作为边的起点；
+    若省略 |with| 部分，则使用 |\tikzchainprevious|。这条 |edge| 命令
+    以 \meta{options} 为参数，以当前节点为目标。若没有前一个节点且
+    未给出 |with|，则不执行任何 |edge| 命令。
+    %
+    \begin{stylekey}{/tikz/every join}
+        每次使用此命令时执行此样式。
+    \end{stylekey}
+
+    注意，对一个节点多次调用此选项以把它连接到多个节点是有意义的。
+    这在分支连接中尤其有用，见下一节。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains}}]
+\begin{tikzpicture}[start chain,node distance=5mm,
+                    every join/.style={->,red}]
+  \node [draw,on chain,join] {};
+  \node [draw,on chain,join] {Hallo};
+  \node [draw,on chain,join] {Welt};
+  \node [draw,on chain=going below,
+         join,join=with chain-1 by {blue,<-}] {foo};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{分支}
+
+\emph{分支}是一条（通常只是暂时地）延伸已有链的链。思路如下：假设我们
+正在构造一条链，在某个节点 |x| 处出现一个分叉。此时，一个（甚至多个）
+分支从这个分叉开始。为每个分支创建一条链，但该链上的第一个节点应当
+是~|x|。为此，在节点 |x| 上使用 |\chainin|，把它加入各条分支链，并以
+某种反映主链名称的方式命名分支链，会很有用。
+
+|start branch| 选项为完成上述操作提供了简写。
+
+\begin{key}{/tikz/start branch=\meta{branch name}\opt{\meta{direction}}}
+    此键的使用方式与 |start chain| 命令相同，但效果略有不同：
+    %
+    \begin{itemize}
+        \item 此选项只能在已有某条链处于激活状态、且该链上存在一个
+            （最后一个）节点时使用。我们称这个节点为
+            \meta{fork node}（分叉节点）。
+        \item 该链不只是叫 \meta{branch name}，而是叫
+            \meta{current chain}|/|\meta{branch name}。例如，若
+            \meta{fork node} 属于名为 |trunk| 的链，且 \meta{branch
+            name} 设为 |left|，则分支的完整链名为 |trunk/left|。
+            \meta{branch name} 必须给出，没有默认值。
+        \item \meta{fork node} 会自动被“链入”分支链，作为其第一个节点。
+            因此，对于你提供的分支上的第一个节点，|join| 选项会使它
+            连接到分叉节点。
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains,scopes}}]
+\begin{tikzpicture}[every on chain/.style=join,every join/.style=->,
+                    node distance=2mm and 1cm]
+  { [start chain=trunk]
+    \node [on chain] {A};
+    \node [on chain] {B};
+
+    { [start branch=numbers going below]
+      \node [on chain] {1};
+      \node [on chain] {2};
+      \node [on chain] {3};
+    }
+    { [start branch=greek going above]
+      \node [on chain] {$\alpha$};
+      \node [on chain] {$\beta$};
+      \node [on chain] {$\gamma$};
+    }
+
+    \node [on chain,join=with trunk/numbers-end,join=with trunk/greek-end] {C};
+    { [start branch=symbols going below]
+      \node [on chain] {$\star$};
+      \node [on chain] {$\circ$};
+      \node [on chain] {$\int$};
+    }
+  }
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/continue branch=\meta{branch name}\opt{\meta{direction}}}
+    此选项的工作方式与 |continue chain| 选项相同，只是链名使用
+    \meta{current chain}|/|\meta{branch name}，而不只是 \meta{branch
+    name}。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{chains,scopes}}]
+\begin{tikzpicture}[every on chain/.style=join,every join/.style=->,
+                    node distance=2mm and 1cm]
+  { [start chain=trunk]
+    \node [on chain] {A};
+    \node [on chain] {B};
+    { [start branch=numbers going below] } % just a declaration,
+    { [start branch=greek   going above] } % we will come back later
+    \node [on chain] {C};
+
+    % Now come the branches...
+    { [continue branch=numbers]
+      \node [on chain] {1};
+      \node [on chain] {2};
+    }
+    { [continue branch=greek]
+      \node [on chain] {$\alpha$};
+      \node [on chain] {$\beta$};
+    }
+  }
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}

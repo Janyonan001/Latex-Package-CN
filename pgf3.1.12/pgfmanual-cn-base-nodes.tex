@@ -1,0 +1,1105 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{节点与形状}
+
+\label{section-shapes}
+
+本节描述 |shapes| 模块。
+
+\begin{pgfmodule}{shapes}
+    本模块定义用于创建节点和创建形状的命令。该宏包由 |pgf| 自动加载，
+    但如果只包含了 |pgfcore|，也可以手动加载它。
+\end{pgfmodule}
+
+
+\subsection{概述}
+
+\pgfname 提供了一整套完善的命令用于创建\emph{节点}和\emph{形状}。\emph{节点}
+是一个图形对象，通常由（一个或多个）文字标签以及一些额外的描画或填充
+路径组成。每个节点都有某种\emph{形状}，可以是 |rectangle|、|circle|
+之类的简单形状，也可以是 |uml class diagram| 之类的复杂形状（不过该形状
+目前尚未实现）。但是，形状相同的不同节点外观可能差别很大，因为形状
+（并不需要）指定形状路径是否被描画或填充。
+
+
+\subsubsection{创建节点与引用节点}
+
+调用宏 |\pgfnode| 或更通用的 |\pgfmultipartnode| 即可创建节点。该宏接收
+若干参数，并在某个位置画出指定形状。此外，它会在当前 |{pgfpicture}|
+内“记住”节点的位置，之后即可引用该节点的位置。坐标变换是“完全支持”的，
+也就是说，如果你用坐标变换平移或旋转了节点形状，\pgfname 仍能正确确定
+节点位置。但若改用画布变换则\emph{不}是这种情况。
+
+
+\subsubsection{锚点}
+
+节点（或一般形状）的一个重要属性是它的\emph{锚点}。锚点是形状中“重要”的
+位置。例如，|center| 锚点位于形状中心，|north| 锚点通常在形状“顶部
+居中”，|text| 锚点是形状文字标签（若存在）的左下角，等等。
+
+无论创建节点还是引用节点，锚点都很重要。创建节点时，你通过要求 \pgfname
+以某个锚点位于某个点的方式放置形状，来指定节点的“位置”。例如，可以要求
+把节点放置得使 |north| 锚点位于原点，这实际上会使节点落在原点下方。
+
+引用节点时，你引用的总是节点的某个锚点。例如，请求“刚放置节点的
+|north| 锚点”会得到原点；而请求“该节点的 |south| 锚点”会得到原点
+下方某处的一个点。创建节点时若有坐标变换生效，所有锚点也会相应变换。
+
+
+\subsubsection{形状的层}
+
+最简单的形状 |coordinate| 只有一个锚点，即 |center|，以及一个标签（通常
+为空）。|rectangle| 之类较复杂的形状还有一条\emph{背景路径}。这是由形状
+定义的一条 \pgfname 路径。形状并不规定该路径应如何处理：创建节点时，这条
+路径可能被描画（在标签周围形成一个边框）、被填充（为文字提供背景色），或
+直接丢弃。
+
+虽然大多数形状只由一条背景路径加若干标签文字组成，但绘制形状时最多会绘制
+七个不同的层：
+%
+\begin{enumerate}
+    \item “背景层之后（最底层）”。与可被不同节点以不同方式使用的背景路径
+        不同，为该层给出的图形命令总是描画或总是填充它们构造的路径。它们
+        也可能插入一些“位于一切之后”的文字。
+    \item 背景路径层。该路径如何使用取决于 |\pgfnode| 命令的参数。
+    \item “背景路径之前的层”。本层工作方式与第一层相同，只是本层命令在
+        背景路径已被使用之后（无论节点创建者选择何种方式）才执行。
+    \item 标签层。本层插入节点的文字框。
+    \item “前景层之后”。本层与第一层一样，再次包含“直接执行”的图形
+        命令。
+    \item 前景路径层。该路径的处理方式与背景路径相同，只是在标签文字绘制
+        之后才绘制。
+    \item “前景之前的层”。
+\end{enumerate}
+
+这些层实际使用哪些，取决于形状。
+
+
+\subsubsection{节点部件}
+
+形状通常不只由不同的背景路径和前景路径组成，它还可能有文字标签。事实上，
+对许多形状而言，文字标签才是形状更重要的部分。
+
+大多数形状只有一个文字标签。此时，该标签直接作为参数传给 |\pgfnode|
+命令。绘制节点时，文字标签被平移到使其左下角位于节点的 |text| 锚点处。
+
+较复杂的形状可能有多个文字标签。这类形状的节点称为\emph{多部件节点}。
+不同的\emph{节点部件}就是不同的文字标签。例如，|uml class| 形状可能有
+|class name| 部件、|method| 部件和 |attributes| 部件。事实上，单部件节点
+是多部件节点的特例：它们只有一个名为 |text| 的部件。
+
+声明形状时必须指定节点部件。有一个简单命令 |\nodeparts|，以部件名称列表
+作为输入。创建多部件形状的节点时，必须为节点的每个部件准备一个包含该部件
+文字的 \TeX 框。对名为 |XYZ| 的部件，必须准备好框 |\pgfnodepartXYZbox|，
+该框将被放置在锚点 |XYZ| 处。更多细节见 |\pgfmultipartnode| 的说明。
+
+
+\subsection{创建节点}
+
+\subsubsection{创建简单节点}
+
+\begin{command}{\pgfnode\marg{shape}\marg{anchor}\marg{label text}\marg{name}\marg{path usage command}}
+    本命令创建一个新节点。节点的 \meta{shape} 必须先前已用 |\pgfdeclareshape|
+    声明。
+
+    形状被平移，使 \meta{anchor} 位于原点。要把形状放到别处，请在调用本
+    命令之前使用坐标变换。
+
+    \meta{name} 是供稍后引用的名称。若不给出名称，就不会为节点“保存”
+    任何东西，它只是被绘制出来。
+
+    \meta{path usage command} 会对背景路径和前景路径（若形状定义了它们）
+    执行。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (4,3);
+  {
+    \pgftransformshift{\pgfpoint{1.5cm}{1cm}}
+    \pgfnode{rectangle}{north}{Hello World}{hellonode}{\pgfusepath{stroke}}
+  }
+  {
+    \color{red!20}
+    \pgftransformrotate{10}
+    \pgftransformshift{\pgfpoint{3cm}{1cm}}
+    \pgfnode{rectangle}{center}
+      {\color{black}Hello World}{hellonode}{\pgfusepath{fill}}
+  }
+\end{tikzpicture}
+\end{codeexample}
+
+    可以看到，所有坐标变换也会应用于形状的文字。有时希望变换只应用于形状
+    将被锚定的那个点，而不希望形状本身被变换。此时，应在调用 |\pgfnode|
+    命令之前调用 |\pgftransformresetnontranslations|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (4,3);
+  {
+    \color{red!20}
+    \pgftransformrotate{10}
+    \pgftransformshift{\pgfpoint{3cm}{1cm}}
+    \pgftransformresetnontranslations
+    \pgfnode{rectangle}{center}
+      {\color{black}Hello World}{hellonode}{\pgfusepath{fill}}
+  }
+\end{tikzpicture}
+\end{codeexample}
+
+    \meta{label text} 在 \TeX 框 |\pgfnodeparttextbox| 内排版。若节点有
+    |text| 部件，该框显示在节点的 |text| 锚点处。详见 |\pgfmultipartnode|
+    的说明。
+\end{command}
+
+
+\subsubsection{创建多部件节点}
+
+\begin{command}{\pgfmultipartnode\marg{shape}\marg{anchor}\marg{name}\marg{path usage command}}
+    本命令是 |\pgfnode| 命令更通用（也更不易用）的版本。|\pgfnode| 只能用于
+    单部件形状（大多数形状都如此），而本命令还可用于多部件节点。
+
+    调用本命令时，必须为节点的每个节点部件准备好一个 \TeX 框。假设形状有
+    两个部件：|text| 部件和 |lower| 部件。那么在调用 |\pgfmultipartnode|
+    之前，必须准备好框 |\pgfnodeparttextbox| 和 |\pgfnodepartlowerbox|。这些
+    框可包含任意 \TeX 文字。随后形状代码根据这些框的尺寸计算形状各锚点的
+    位置。最后，绘制节点时，各框被放置在锚点位置 |text| 和 |lower| 处。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes}}]
+\setbox\pgfnodeparttextbox=\hbox{$q_1$}
+\setbox\pgfnodepartlowerbox=\hbox{01}
+\begin{pgfpicture}
+  \pgfmultipartnode{circle split}{center}{my state}{\pgfusepath{stroke}}
+\end{pgfpicture}
+\end{codeexample}
+
+    \emph{注意：}在 |{pgfpicture}| 命令内部使用 |\setbox| 命令时要小心。必须
+    在框开头使用 |\pgfinterruptpath|、在框末尾使用 |\endpgfinterruptpath|，
+    以确保框被正确排版。上例通过把框的构造移到环境外部来回避了这个问题。
+
+    \emph{注意：}不必为每个节点部件名都使用 |\newbox|。虽然单个形状的每个
+    部件需要不同的框，但两个不同形状完全可以共用同一个框，即使部件名称
+    不同。假设你有一个带 |lower| 部件的 |circle split| 形状，又有一个带
+    |methods| 部件的 |uml class| 形状。那么，为避免耗尽 \TeX 有限的框寄存器
+    数量，可以写
+    %
+\begin{codeexample}[code only]
+\newbox\pgfnodepartlowerbox
+\let\pgfnodepartmethodsbox=\pgfnodepartlowerbox
+\end{codeexample}
+    %
+    此外，当节点部件名含空格（如 |class name|）时，创建一个别名可能很有用：
+    %
+\begin{codeexample}[code only]
+\newbox\mybox
+\expandafter\let\csname pgfnodepartclass namebox\endcsname=\mybox
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfcoordinate\marg{name}\marg{coordinate}}
+    本命令在给定的 \meta{coordinate} 处创建一个 |coordinate| 形状的节点。
+    完全相同的效果也可以先把坐标系平移到 \meta{coordinate}，再创建一个
+    名为 \meta{name} 的 |coordinate| 形状节点来实现。但本命令更简单自然，
+    更重要的是快得多。
+\end{command}
+
+\begin{command}{\pgfnodealias\marg{new name}\marg{existing node}}
+    本命令实际上并不创建新节点，而是允许你随后用名称 \meta{new name}
+    访问节点 \meta{existing node}。
+\end{command}
+
+\begin{command}{\pgfnoderename\marg{new name}\marg{existing node}}
+    本命令重命名一个已存在的节点。
+\end{command}
+
+有若干值会影响节点的大小，它们存储在以下键中。
+
+\begin{key}{/pgf/minimum width=\meta{dimension} (initially 1pt)}
+\keyalias{tikz}
+    本键存储形状的\emph{推荐}最小宽度。因此，绘制形状时，若形状宽度会小于
+    \meta{dimension}，就通过添加空白来增大形状宽度。
+
+    注意，此值只是推荐值，形状可以选择忽略本键。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (-2,0) grid (2,1);
+
+  \pgfset{minimum width=3cm}
+  \pgfnode{rectangle}{center}{Hello World}{}{\pgfusepath{stroke}}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/minimum height=\meta{dimension} (initially 1pt)}
+\keyalias{tikz}
+    工作方式与 |/pgf/minimum width| 相同。
+\end{key}
+
+\begin{key}{/pgf/minimum size=\meta{dimension}}
+\keyalias{tikz}
+    本样式同时把 |/pgf/minimum width| 和 |/pgf/minimum height| 设为
+    \meta{dimension}。
+\end{key}
+
+\begin{key}{/pgf/inner xsep=\meta{dimension} (initially 0.3333em)}
+\keyalias{tikz}
+    本键存储标签文字与背景路径之间\emph{推荐}的水平内部间距。与之前一样，
+    此值只是推荐值，形状可以选择忽略本键。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (-2,0) grid (2,1);
+
+  \pgfset{inner xsep=1cm}
+  \pgfnode{rectangle}{center}{Hello World}{}{\pgfusepath{stroke}}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/inner ysep=\meta{dimension} (initially 0.3333em)}
+\keyalias{tikz}
+    工作方式与 |/pgf/inner xsep| 相同。
+\end{key}
+
+\begin{key}{/pgf/inner sep=\meta{dimension}}
+\keyalias{tikz}
+    本样式同时把 |/pgf/inner xsep| 和 |/pgf/inner ysep| 设为
+    \meta{dimension}。
+\end{key}
+
+\begin{key}{/pgf/outer xsep=\meta{dimension} (initially .5\string\pgflinewidth)}
+\keyalias{tikz}
+    本键存储背景路径与“外部锚点”之间推荐的水平间距。例如，若
+    \meta{dimension} 为 |1cm|，则 |east| 锚点位于背景路径右边界右侧 1cm
+    处。与之前一样，此值只是推荐值。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (-2,0) grid (2,1);
+
+  \pgfset{outer xsep=.5cm}
+  \pgfnode{rectangle}{center}{Hello World}{x}{\pgfusepath{stroke}}
+
+  \pgfpathcircle{\pgfpointanchor{x}{north}}{2pt}
+  \pgfpathcircle{\pgfpointanchor{x}{south}}{2pt}
+  \pgfpathcircle{\pgfpointanchor{x}{east}}{2pt}
+  \pgfpathcircle{\pgfpointanchor{x}{west}}{2pt}
+  \pgfpathcircle{\pgfpointanchor{x}{north east}}{2pt}
+  \pgfusepath{fill}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/outer ysep=\meta{dimension} (initially .5\string\pgflinewidth)}
+\keyalias{tikz}
+    工作方式与 |/pgf/outer xsep| 相同。
+\end{key}
+
+\begin{key}{/pgf/outer sep=\meta{dimension}}
+\keyalias{tikz}
+    本样式同时把 |/pgf/outer xsep| 和 |/pgf/outer ysep| 设为
+    \meta{dimension}。
+\end{key}
+
+
+\subsubsection{延迟定位节点}
+\label{section-shapes-deferred-node-positioning}
+
+通常，用 |\pgfnode| 之类的命令创建节点时，节点会被立即插入当前图片。特别是，
+节点创建后你没有机会再改变它的位置。把 |\pgfpositionnodelater| 与
+|\pgfpositionnodenow| 配合使用，可以创建一个位置到稍后才确定的节点。
+
+\begin{command}{\pgfpositionnodelater\marg{macro name}}
+    本命令不是 |\pgfnode| 的替代品。相反，在一个作用域内使用本命令后，该
+    作用域内后续的所有节点创建都会按以下方式受影响：创建节点时，它不被插入
+    当前图片，而是存入框 |\pgfpositionnodelaterbox|。此外，该节点不参与图片
+    边界框的计算，但会计算节点的边界框并存入宏 |\pgfpositionnodelaterminx|
+    至 |\pgfpositionnodelatermaxy|。随后，在设置好以下宏的情况下调用
+    \meta{macro name}：
+
+    \begin{command}{\pgfpositionnodelaterbox}
+        一个框寄存器编号（当前为 |0|），保存节点的路径和文字。你应在
+        \meta{macro name} 内部把该框的内容移动到自选的框中。
+    \end{command}
+
+    \begin{command}{\pgfpositionnodelatername}
+        刚创建节点的名称。该名称是框原本“期望”的名称加上固定前缀
+        |not yet positionedPGFINTERNAL|。其目的是确保在节点真正定位之前，
+        原名不会被误用。调用 |\pgfpositionnodenow| 时，它会把名称改回原名。
+    \end{command}
+
+    \begin{command}{\pgfpositionnodelaterminx}
+        节点边界框的最小 $x$ 位置。该边界框指的是节点以锚点位于原点方式
+        定位时的边界框。保证本宏包含格式为 \meta{number}|pt| 的长度。
+    \end{command}
+    %
+    \begin{command}{\pgfpositionnodelaterminy}
+    \end{command}
+    %
+    \begin{command}{\pgfpositionnodelatermaxx}
+    \end{command}
+    %
+    \begin{command}{\pgfpositionnodelatermaxy}
+    \end{command}
+
+    延迟节点创建后，你可以在同一图片中添加任意代码。然后在稍后某个时刻调用
+    |\pgfpositionnodenow|，最终把节点定位到给定位置。此时，上述宏必须与调用
+    \meta{macro name} 时具有完全相同的值。注意，上述宏只在调用
+    \meta{macro name} 后随即结束的作用域内有效，因此你有责任在
+    \meta{macro name} 内部把这些值复制保存到安全处。
+
+    以下两个宏也会在调用 \meta{macro name} 时被设置，但它们只是“供参考”，
+    即调用 |\pgfpositionnodenow| 时\emph{不必}恢复这些宏。
+
+    \begin{command}{\pgfpositionnodelaterpath}
+        本宏保存节点背景的路径。这些路径如何编码的概述见
+        Section~\ref{section-soft-paths}。
+    \end{command}
+
+    把 \meta{macro name} 设为 |\relax|（默认值）即可关闭整套机制。图片被
+    中断时会自动这样做。
+\end{command}
+
+\begin{command}{\pgfpositionnodenow\marg{coordinate}}
+    本命令用于定位先前用 |\pgfpositionnodelater| 创建的节点。调用
+    |\pgfpositionnodenow| 时，|\pgfpositionnodelater| 说明中提到的宏和框
+    必须被设置为调用 \meta{macro name} 时的值。满足此条件时，本命令把框
+    插入当前图片，并平移 \meta{coordinate}。随后调用延迟代码（见下文）。
+    之后即可用原名引用该节点，仿佛它刚被创建。
+    %
+\begin{codeexample}[]
+\newbox\mybox
+
+\def\mysaver{
+  \global\setbox\mybox=\box\pgfpositionnodelaterbox
+  \global\let\myname=\pgfpositionnodelatername
+  \global\let\myminx=\pgfpositionnodelaterminx
+  \global\let\myminy=\pgfpositionnodelaterminy
+  \global\let\mymaxx=\pgfpositionnodelatermaxx
+  \global\let\mymaxy=\pgfpositionnodelatermaxy
+}
+
+\begin{tikzpicture}
+  {
+    \pgfpositionnodelater{\mysaver}
+    \node [fill=blue!20,below,rotate=30] (hi) {Hello world};
+  }
+  \draw [help lines] (0,0) grid (3,2);
+
+  \let\pgfpositionnodelatername=\myname
+  \let\pgfpositionnodelaterminx=\myminx
+  \let\pgfpositionnodelaterminy=\myminy
+  \let\pgfpositionnodelatermaxx=\mymaxx
+  \let\pgfpositionnodelatermaxy=\mymaxy
+  \setbox\pgfpositionnodelaterbox=\box\mybox
+  \pgfpositionnodenow{\pgfqpoint{2cm}{2cm}}
+
+  \draw (hi) -- (0,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfnodepostsetupcode\marg{node name}\marg{code}}
+    在已调用 |\pgfpositionnodelater| 的作用域内调用本宏时，\meta{code} 会被
+    内部保存。稍后，当名为 \meta{node name} 的节点真正用 |\pgfpositionnodenow|
+    定位时，执行该 \meta{code}。对同一 \meta{node name} 多次调用本宏时，
+    \meta{code} 累积。但调用 |\pgfpositionnodenow| 时，为该节点保存的代码
+    会被清空。
+
+    本机制的主要目的是允许 \tikzname 把所谓“延迟选项”随一个稍后才定位的
+    节点保存起来。
+\end{command}
+
+
+\subsection{使用锚点}
+
+每个形状都定义了一组锚点。我们已经看到，绘制形状时会使用锚点：形状被放置
+得使给定锚点位于原点（而原点通常又被平移到别处）。
+
+需要查阅每个形状各自的锚点集合；除了应始终存在的 |center| 锚点外，没有
+“默认”锚点集合。此外，大多数形状会声明 |north|、|east| 之类的锚点，但这
+并不保证。
+
+
+\subsubsection{引用同一图片中节点的锚点}
+
+定义好节点后，可用以下命令引用它的锚点：
+
+\begin{command}{\pgfpointanchor\marg{node}\marg{anchor}}
+    本命令是又一个“点命令”，与 Section~\ref{section-points} 中描述的命令
+    类似。它返回给定 \meta{node} 中给定 \meta{anchor} 的坐标。本命令可用于
+    |\pgfpathmoveto| 之类的命令。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgftransformrotate{30}
+  \pgfnode{rectangle}{center}{Hello World!}{x}{\pgfusepath{stroke}}
+
+  \pgfpathcircle{\pgfpointanchor{x}{north}}{2pt}
+  \pgfpathcircle{\pgfpointanchor{x}{south}}{2pt}
+  \pgfpathcircle{\pgfpointanchor{x}{east}}{2pt}
+  \pgfpathcircle{\pgfpointanchor{x}{west}}{2pt}
+  \pgfpathcircle{\pgfpointanchor{x}{north east}}{2pt}
+  \pgfusepath{fill}
+\end{pgfpicture}
+\end{codeexample}
+
+    在上例中，你可能注意到一个奇怪之处：调用锚点时旋转变换仍然生效，但它
+    似乎没有起作用。你可能以为旋转应再次应用到已经旋转过的点上。
+
+    不过，|\pgfpointanchor| 返回的点会考虑当前变换矩阵：\emph{在返回锚点
+    之前，先对锚点施加当前坐标变换的逆变换。}
+
+    这种行为乍看有点奇怪，但大多数情况下你会觉得它很自然。如果确实想对
+    锚点施加变换（例如把它“挪开”一点），就必须在没有任何变换生效的情况下
+    调用 |\pgfpointanchor|。示例如下：
+    %
+\makeatletter
+\begin{codeexample}[pre={\makeatletter}]
+\begin{pgfpicture}
+  \pgftransformrotate{30}
+  \pgfnode{rectangle}{center}{Hello World!}{x}{\pgfusepath{stroke}}
+
+  {
+    \pgftransformreset
+    \pgfpointanchor{x}{east}
+    \xdef\mycoordinate{\noexpand\pgfpoint{\the\pgf@x}{\the\pgf@y}}
+  }
+
+  \pgfpathcircle{\mycoordinate}{2pt}
+  \pgfusepath{fill}
+\end{pgfpicture}
+\end{codeexample}
+
+    当 \meta{node} 位于与当前图片不同的图片中时，会出现一种特殊情况。此时，
+    若你没有告诉 \pgfname 应“记住”该图片，\meta{node} 会被当作位于当前
+    图片中处理。例如，若 \meta{node} 在原图片中位于 $(3,2)$，就被当作位于
+    当前图片的 $(3,2)$。但是，如果你已让 \pgfname 记住节点所在图片以及当前
+    图片在页面上的位置，那么 |\pgfpointanchor| 返回的坐标会对应节点锚点
+    在页面上的位置，并变换到当前坐标系。示例和更多细节见
+    Section~\ref{section-cross-pictures-pgf}。
+\end{command}
+
+\begin{command}{\pgfpointshapeborder\marg{node}\marg{point}}
+    本命令返回形状边界上位于“从节点中心到 \meta{point} 的直线”上的点。
+    对复杂形状，不保证该点确实落在边界上，它可能落在形状“简化版”的边界
+    上。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \begin{pgfscope}
+    \pgftransformrotate{30}
+    \pgfnode{rectangle}{center}{Hello World!}{x}{\pgfusepath{stroke}}
+  \end{pgfscope}
+  \pgfpathcircle{\pgfpointshapeborder{x}{\pgfpoint{2cm}{1cm}}}{2pt}
+  \pgfpathcircle{\pgfpoint{2cm}{1cm}}{2pt}
+  \pgfpathcircle{\pgfpointshapeborder{x}{\pgfpoint{-1cm}{1cm}}}{2pt}
+  \pgfpathcircle{\pgfpoint{-1cm}{1cm}}{2pt}
+  \pgfusepath{fill}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    \emph{注意：}若给定的 \meta{point} 与 \meta{node} 的中心几乎重合，则返回
+    节点中心，并打印一条警告信息。
+\end{command}
+
+
+\subsubsection{引用不同图片中节点的锚点}
+\label{section-cross-pictures-pgf}
+
+排版一张图片时，\pgfname 会跟踪图片内所有节点的位置。但 \pgfname 不记得
+图片\emph{自身}在页面上的位置。因此，若在一张图片中定义节点，然后在排版
+另一张图片时试图引用它，\pgfname 只知道你试图在原图片内排版的节点位置，却
+不知道这张图片在哪里。缺少的是两张图片的相对位置。
+
+要解决这个问题，需要告诉 \pgfname 应记住图片在页面上的位置。记住这些位置
+后，\pgfname 就能计算图片间的偏移，从而访问不同图片中的节点。
+
+可惜，确定图片在页面上的位置并不容易。因此 \pgfname 不会自动完成，而必须
+按以下步骤操作：
+%
+\begin{enumerate}
+    \item 必须使用支持位置跟踪的后端驱动。\hologo{pdfTeX} 就是这样一种
+        驱动，|dvips| 目前不是。
+    \item 必须在每张图片之前或内部的某处写下
+        |\pgfrememberpicturepositiononpagetrue|，这些图片包括
+        %
+        \begin{itemize}
+            \item 你希望在其中引用节点的图片，以及
+            \item 你希望从中引用另一张图片中节点的图片。
+        \end{itemize}
+        %
+        第二点很重要，因为 \pgfname 不仅需要知道你想引用的节点所在图片的
+        位置，还需要知道当前图片在哪里。
+    \item 通常必须运行 \TeX 两次（取决于后端驱动），因为位置信息通常在第一
+        次运行时写入外部文件，第二次运行时才可用。
+    \item 必须关闭自动边界框计算。原因是另一张图片中的节点不应影响当前图片
+        边界框的大小。在使用另一张图片中的坐标之前，应写下
+        |\pgfusepath{use as bounding box}|。
+\end{enumerate}
+
+
+\subsection{特殊节点}
+
+有若干始终已定义的特殊节点，不要尝试重新定义它们。
+
+\begin{predefinednode}{current bounding box}
+    本节点为 |rectangle| 形状。与普通节点不同，它的大小不断变化，始终反映
+    当前图片边界框的大小。这意味着，例如
+    %
+\begin{codeexample}[code only]
+\pgfpointanchor{current bounding box}{south east}
+\end{codeexample}
+    %
+    返回当前图片边界框的左下角。
+\end{predefinednode}
+
+\begin{predefinednode}{current path bounding box}
+    本节点也是 |rectangle| 形状，其大小为当前路径边界框的大小。
+\end{predefinednode}
+
+\begin{predefinednode}{current subpath start}
+    本节点为 |coordinate| 形状，位于当前子路径的起点，即最后一次 moveto
+    操作的位置。
+\end{predefinednode}
+
+\begin{predefinednode}{current page}
+    本节点位于一个虚拟的已记忆图片内部，其大小为当前页面的大小。这意味着，
+    若创建一个已记忆图片并在其中引用本节点的锚点，你引用的是页面上的绝对
+    位置。为演示效果，下面的代码把一些文字放在当前页面左下角。注意，只有
+    后端驱动支持时此功能才有效，否则文字就插入在当前位置。
+    %
+{%
+\pgfrememberpicturepositiononpagetrue%
+\begin{pgfpicture}
+    \pgfusepath{use as bounding box}
+    \pgftransformshift{\pgfpointanchor{current page}{south west}}
+    \pgftransformshift{\pgfpoint{1cm}{1cm}}
+    \pgftext[left,base]{
+        \textcolor{red}{
+            Text absolutely positioned in
+            the lower left corner.}
+    }
+\end{pgfpicture}
+}%
+\begin{codeexample}[code only]
+\pgfrememberpicturepositiononpagetrue
+\begin{pgfpicture}
+  \pgfusepath{use as bounding box}
+  \pgftransformshift{\pgfpointanchor{current page}{south west}}
+  \pgftransformshift{\pgfpoint{1cm}{1cm}}
+  \pgftext[left,base]{
+    \textcolor{red}{
+      Text absolutely positioned in
+      the lower left corner.}
+  }
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{predefinednode}
+
+还有一个选项允许你创建与上述非常相似的新特殊节点：
+%
+\begin{key}{/pgf/local bounding box=\meta{node name}}
+\keyalias{tikz}
+    本键定义一个新节点 \meta{node name}，其大小为：从给出本选项的位置起，
+    当前作用域内所有对象外围的边界框。作用域结束后，\meta{node name} 仍然
+    可用。可以用本选项跟踪某个区域的大小。注意，过度使用本选项（同时跟踪
+    几十个边界框）会拖慢速度。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{scopes}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  { [local bounding box=outer box]
+    \draw (1,1) circle [radius=.5]
+      [local bounding box=inner box] (2,2) circle [radius=.5];
+  }
+  \draw      (outer box.south west) rectangle (outer box.north east);
+  \draw[red] (inner box.south west) rectangle (inner box.north east);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{声明新形状}
+
+预定义形状只有三个，见 Section~\ref{section-predefined-shapes}，因此必然
+有定义新形状的方法。遗憾的是，定义形状并不是一个简单过程。原因在于，形状
+既要非常灵活（其大小会随情形大幅变化），又要构造得足够“快”。\pgfname
+必须能处理含数百个节点的图片，以及总共数千个节点的文档。若 \pgfname 不得不
+为每个节点计算并存储几十个锚点位置，那就行不通了。
+
+
+\subsubsection{为一个形状必须定义什么？}
+
+要定义新形状，必须提供：
+%
+\begin{itemize}
+    \item 一个\emph{形状名称}；
+    \item 计算\emph{保存锚点}和\emph{保存长度}的代码；
+    \item 基于保存锚点计算\emph{锚点}位置的代码；
+    \item 可选的\emph{背景路径}和\emph{前景路径}代码；
+    \item 可选的、在背景路径和前景路径\emph{之前或之后绘制内容}的代码；
+    \item 可选的节点部件列表。
+\end{itemize}
+
+
+\subsubsection{普通锚点与保存锚点}
+
+锚点是形状中的特殊位置。例如，普通锚点 |north east| 位于 |rectangle| 形状
+的右上角，保存锚点 |\northeast| 也在那里。区别如下：\emph{保存锚点为每个
+节点计算并存储，普通锚点只在需要时才计算。}用户只能访问普通锚点，但普通
+锚点可以直接“复制”或“直通”保存锚点的位置。
+
+这一切背后的想法是：形状可以声明数量非常多的普通锚点，但创建该形状的节点
+时，这些锚点并不真正计算。然而这带来一个问题：稍后想引用节点的某个锚点时，
+仍必须能算出锚点位置。为此可能需要大量信息：创建节点时生效的变换矩阵是
+什么？文字框尺寸是多少？各间距长度的值是多少？等等。
+
+为解决这个问题，\pgfname 总会计算所有\emph{保存锚点}的位置并存储。之后
+请求普通锚点位置时，只需知道保存锚点的位置即可给出该锚点位置。
+
+以 |rectangle| 形状为例。该形状保存了两个锚点：|\northeast| 角和
+|\southwest| 角。像 |north west| 这样的普通锚点现在很容易用这些坐标表示：
+取 |\southwest| 点的 $x$ 位置和 |\northeast| 点的 $y$ 位置。|rectangle|
+形状目前定义了 13 个普通锚点，却只需要两个保存锚点。增加 |south south east|
+之类的新锚点不会增加图片的内存和计算开销。
+
+所有锚点（保存锚点和普通锚点）都在局部的\emph{形状坐标空间}中指定，背景
+路径和前景路径也是如此。|\pgfnode| 宏会自动对坐标施加适当变换，使形状平移
+到正确锚点或以其他方式变换。
+
+
+\subsubsection{声明新形状的命令}
+
+以下命令声明一个新形状：
+%
+\begin{command}{\pgfdeclareshape\marg{shape name}\marg{shape specification}}
+    本命令声明一个名为 \meta{shape name} 的新形状。该形状名称之后可用于
+    |\pgfnode| 之类的命令。
+
+    \meta{shape specification} 是一段 \TeX 代码，其中调用只在
+    \meta{shape specification} 内部定义的特殊命令（类似于只在
+    |{tikzpicture}| 环境内可用的 |\draw| 之类命令）。
+
+    \example 下面是 |coordinate| 形状的代码：
+    %
+\begin{codeexample}[code only]
+\pgfdeclareshape{coordinate}
+{
+  \savedanchor\centerpoint{%
+    \pgf@x=.5\wd\pgfnodeparttextbox%
+    \pgf@y=.5\ht\pgfnodeparttextbox%
+    \advance\pgf@y by -.5\dp\pgfnodeparttextbox%
+  }
+  \anchor{center}{\centerpoint}
+  \anchorborder{\centerpoint}
+}
+\end{codeexample}
+
+    下文解释这些特殊命令。在特殊命令的示例中，将构造一个新形状，我们称之为
+    |simple rectangle|。它应像普通矩形形状那样工作，只是不涉及内间距、外
+    间距等细节。该形状的骨架如下。
+    %
+\begin{codeexample}[code only]
+\pgfdeclareshape{simple rectangle}{
+  ...
+}
+\end{codeexample}
+
+    \begin{command}{\nodeparts\marg{list of node parts}}
+        本命令声明该形状的节点由哪些部件组成。\emph{节点部件}是创建该形状
+        节点时绘制的（可为空的）文字标签。
+
+        默认情况下，形状只有一个名为 |text| 的节点部件。但也可以有多个部件。
+        例如，|circle split| 形状有两个部件：显示上方文字的 |text| 部件和
+        显示下方文字的 |lower| 部件。对 |circle split| 形状，调用
+        |\nodeparts| 命令时参数为 |{text,lower}|。
+
+        创建多部件节点时，文字标签按 \meta{list of node parts} 列出的顺序
+        绘制。每个节点部件都必须声明一个锚点，该部件的 \TeX 框放置在这个
+        锚点处。对名为 |XYZ| 的节点部件，其 \TeX 框
+        |\pgfnodepartXYZbox| 放置在锚点 |XYZ| 处。
+    \end{command}
+
+    \begin{command}{\savedanchor\marg{command}\marg{code}}
+        本命令声明一个保存锚点。参数 \meta{command} 应是 |\centerpoint| 之类的
+        \TeX 宏名。
+
+        每次调用 |\pgfnode|（或 |\pgfmultipartnode|）创建 \meta{shape name}
+        形状的节点时，都会执行 \meta{code}。执行 \meta{code} 时，各节点部件
+        的 \TeX 框已包含节点的文字标签，这些框也可能为空。例如，若只有一个
+        |text| 部件，则执行 \meta{code} 时已准备好框
+        |\pgfnodeparttextbox|。
+
+        \meta{code} 可利用框的宽、高、深计算保存锚点的位置。此外，
+        \meta{code} 还可考虑 |\pgfshapeminwidth| 或 |\pgfshapeinnerxsep|
+        等长度的值，以及调用 |\pgfnode| 时设置的任何其他形状专属变量。
+
+        \meta{code} 的最终效果应是设置两个 \TeX 长度 |\pgf@x| 和
+        |\pgf@y|。一种做法是在 \meta{code} 末尾写
+        |\pgfpoint{|\meta{x value}|}{|\meta{y value}|}|，但也可以直接设置
+        这些变量。代码执行后 |\pgf@x| 和 |\pgf@y| 的值（记为 $x$ 和
+        $y$）会被记录，并与 |\pgfnode| 命令创建的节点一同存储。
+
+        宏 \meta{command} 被定义为 |\pgfpoint{|$x$|}{|$y$|}|。不过，
+        \meta{command} 只在计算锚点位置期间局部定义。因此可以给
+        \meta{command} 取 |\center|、|\a| 之类非常简单的名字而不会冲突。
+        （严格说，过于简单的 \meta{command} 名字会与已有名字冲突，但只在
+        计算锚点位置的局部范围内冲突；而在这些计算中并不需要普通的
+        |\center| 命令。）
+
+        对我们的 |simple rectangle| 形状，只需要一个保存锚点：右上角。左下角
+        可以取原点，也可以取“镜像”右上角，取决于希望文字标签的左下角位于
+        原点，还是文字标签以原点为中心。两种都可以，对最终形状没有区别，
+        因为形状反正会被平移。因此假设文字标签以原点为中心（稍后用 |text|
+        锚点指定）。右上角的代码如下：
+        %
+\begin{codeexample}[code only]
+\savedanchor{\upperrightcorner}{
+  \pgf@y=.5\ht\pgfnodeparttextbox % height of the box, ignoring the depth
+  \pgf@x=.5\wd\pgfnodeparttextbox % width of the box
+}
+\end{codeexample}
+
+        如果还想考虑 |\pgfshapeminwidth|，可以使用以下代码：
+        %
+\begin{codeexample}[code only]
+\savedanchor{\upperrightcorner}{
+  \pgf@y=.\ht\pgfnodeparttextbox % height of the box
+  \pgf@x=.\wd\pgfnodeparttextbox % width of the box
+  \setlength{\pgf@xa}{\pgfshapeminwidth}
+  \ifdim\pgf@x<.5\pgf@xa
+    \pgf@x=.5\pgf@xa
+  \fi
+}
+\end{codeexample}
+        %
+        注意，不能写成 |.5\pgfshapeminwidth|，因为最小宽度存储在“纯文本宏”
+        中，而不是真正的长度。因此若 |\pgfshapeminwidth| 的值为 2cm，写
+        |.5\pgfshapeminwidth| 会得到与 |.52cm| 相同的结果。
+
+        在“真正的”|rectangle| 形状中代码要复杂一些，但基本思路就是这样。
+    \end{command}
+    %
+    \begin{command}{\saveddimen\marg{command}\marg{code}}
+        本命令与 |\savedanchor| 类似，只是不把 \meta{command} 设为
+        |\pgfpoint{|$x$|}{|$y$|}|，而是只把它设为 $x$（的值）。
+
+        在 |simple rectangle| 形状中，可以用保存长度存储形状框的深度。
+        %
+\begin{codeexample}[code only]
+\saveddimen{\depth}{
+  \pgf@x=\dp\pgfnodeparttextbox
+}
+\end{codeexample}
+    \end{command}
+    %
+    \begin{command}{\savedmacro\marg{command}\marg{code}}
+        本命令与 |\saveddimen| 类似，只是应在 \meta{code} 的某处恰当地定义
+        \meta{command}（可以是一个值，也可以是一些文字）。
+
+        在 |regular polygon| 形状中，用保存宏存储多边形的边数。
+        %
+\begin{codeexample}[code only]
+\savedmacro{\sides}{\let\sides\pgfpolygonsides}
+\end{codeexample}
+    \end{command}
+    %
+    \begin{command}{\anchor\marg{name}\marg{code}}
+        本命令声明一个名为 \meta{name} 的锚点。与保存锚点不同，声明节点时
+        \meta{code} 不会每次都执行，而只在显式请求该锚点时执行：要么在创建
+        节点时用于锚定节点，要么作为稍后引用的形状位置。
+
+        \meta{name} 是相当任意的字符串，不会“向下传递”到系统层。因此
+        |south|、|1|、|::| 之类的名字都可以。
+
+        保存锚点不会自动成为普通锚点。若想让用户访问某个保存锚点，必须声明
+        一个普通锚点，直接返回该保存锚点的位置。
+
+        执行 \meta{code} 时，所有保存锚点宏都已定义，因此可在 \meta{code}
+        中引用它们。\meta{code} 的效果应是把 |\pgf@x| 和 |\pgf@y| 设为锚点
+        的坐标。
+
+        为 |simple rectangle| 形状看几个例子。首先，想把右上角公开，例如
+        作为 |north east|：
+        %
+\begin{codeexample}[code only]
+\anchor{north east}{\upperrightcorner}
+\end{codeexample}
+
+        |\upperrightcorner| 宏会把 |\pgf@x| 和 |\pgf@y| 设为右上角的坐标。因此
+        在锚点代码结束时，|\pgf@x| 和 |\pgf@y| 正好具有正确的值。
+
+        接下来定义 |north west| 锚点。对这个锚点，可以取反 |\pgf@x| 变量：
+        %
+\begin{codeexample}[code only]
+\anchor{north west}{
+  \upperrightcorner
+  \pgf@x=-\pgf@x
+}
+\end{codeexample}
+
+        最后，总是定义一个 |center| 锚点是个好主意，它将作为形状的默认位置。
+        %
+\begin{codeexample}[code only]
+\anchor{center}{\pgfpointorigin}
+\end{codeexample}
+
+        你也许会疑惑，是否需要考虑节点并非放在原点、而被平移到了别处。不过，
+        锚点位置始终在形状“私有”坐标系中指定。创建形状时施加的“外部”
+        变换，会自动应用到锚点 \meta{code} 返回的坐标上。
+
+        我们的 |simple rectangle| 只有一个名为 |text| 的文字标签（节点部件）。
+        这是默认情况，无需额外处理。对 |text| 节点部件必须设置一个 |text|
+        锚点。创建节点时，该锚点会与文字标签基线的左端点重合（在形状私有
+        坐标系内）。默认 |text| 锚点位于原点，但可以修改。例如可以写
+        %
+\begin{codeexample}[code only]
+\anchor{text}{%
+  \upperrightcorner%
+  \pgf@x=-\pgf@x%
+  \pgf@y=-\pgf@y%
+}
+\end{codeexample}
+        以在形状坐标空间中把文字标签居中于原点。注意，我们\emph{不能}写成
+        下面这样：
+        %
+\begin{codeexample}[code only]
+\anchor{text}{\pgfpoint{-.5\wd\pgfnodeparttextbox}{-.5\ht\pgfnodeparttextbox}}
+\end{codeexample}
+        %
+        你看得出为什么这是错的吗？问题在于，计算锚点时，框
+        |\pgfnodeparttextbox| 很可能没有正确尺寸。毕竟，锚点位置可能在已经
+        创建了其他若干节点之后才重新计算。
+
+        若形状有多个节点部件，就必须为每个部件定义一个锚点。
+  \end{command}
+
+  \begin{command}{\deferredanchor\marg{name}\marg{code}}
+        本命令声明一个名为 \meta{name} 的锚点，工作方式与 |\anchor| 相同。但与
+        |\anchor| 声明的锚点不同，\meta{name} 在形状声明期间（即
+        |\pgfdeclareshape| 期间）\emph{不会}展开，而是在\emph{节点}真正被
+        使用时（用 |\pgfnode|，更可能用 |\node|）展开。当锚点名称依赖上下文
+        （例如取决于某个键的值）时，这会很有用。
+        %
+\begin{codeexample}[code only]
+\makeatletter
+\def\foo{foo}
+\pgfdeclareshape{simple shape}{%
+  \savedanchor{\center}{%
+    \pgfpointorigin}
+  \anchor{center}{\center}
+  \savedanchor{\anchorfoo}{%
+    \pgf@x=1cm
+    \pgf@y=0cm}
+  \deferredanchor{anchor \foo}{\anchorfoo}}
+
+\begin{tikzpicture}
+  \node[simple shape] (Test1) at (0,0) {};
+  \fill (Test1.anchor foo) circle [radius=2pt] node[below] {anchor foo anchor};
+  %
+  \def\foo{bar}
+  \node[simple shape] (Test2) at (2,2) {};
+  \fill (Test2.anchor bar) circle [radius=2pt] node[below] {anchor bar anchor};
+\end{tikzpicture}
+\end{codeexample}
+    \end{command}
+    %
+    \begin{command}{\anchorborder\marg{code}}
+        \emph{边界锚点}是位于形状边界上的锚点。究竟什么算形状的“边界”，取决于
+        形状。
+
+        当用户用 |\pgfpointshapeborder| 命令请求形状边界上的一点时，执行
+        \meta{code} 来求出该点。开始执行 \meta{code} 时，长度 |\pgf@x| 和
+        |\pgf@y| 已被设为形状坐标系中相对于 |center| 锚点的位置 $p$。注意，
+        若形状不含 |center| 锚点，|\pgfpointshapeborder| 会报错。
+
+        现在由 \meta{code} 设置 |\pgf@x| 和 |\pgf@y|，使它们指定形状边界上、
+        位于“从形状中心到点 $p$ 的直线”上的点。通常这是相当复杂的计算，涉及
+        许多情形区分和一些基础数学。注意，输出坐标必须在形状坐标系中返回，
+        \emph{不再}相对于 |center| 锚点。虽然只有在 |center| 锚点不位于形状
+        坐标系原点时，参考点的这种差异才明显，但这意味着：作为边界锚点“什么
+        都不做”（即返回喂给 |\pgfpointshapeborder| 的那个点），需要先把
+        |center| 锚点加到输入坐标上。
+
+        对我们的 |simple rectangle|，必须计算一个矩形边界上的点：该矩形一个
+        角是原点（为简单起见忽略深度），另一个角是 |\upperrightcorner|。可以
+        使用以下代码：
+        %
+\begin{codeexample}[code only]
+\anchorborder{%
+  % Call a function that computes a border point. Since this
+  % function will modify dimensions like \pgf@x, we must move them to
+  % other dimensions.
+  \@tempdima=\pgf@x
+  \@tempdimb=\pgf@y
+  \pgfpointborderrectangle{\pgfpoint{\@tempdima}{\@tempdimb}}{\upperrightcorner}
+}
+\end{codeexample}
+    \end{command}
+    %
+    \begin{command}{\backgroundpath\marg{code}}
+        本命令指定“构成”形状背景的路径。注意，形状不能规定该路径应如何处理：
+        它可能被绘制、着色、填充，甚至被丢弃。如果想规定绘制该形状时“总是”
+        发生某件事（例如形状是停车标志，我们\emph{总是}希望它填充红色），
+        可以使用下文解释的 |\beforebackgroundpath| 之类命令。
+
+        执行 \meta{code} 时，所有保存锚点都已生效。\meta{code} 应包含路径
+        构造命令。
+
+        对我们的 |simple rectangle|，可以使用以下代码：
+        %
+\begin{codeexample}[code only]
+\backgroundpath{
+  \pgfpathrectanglecorners
+    {\upperrightcorner}
+    {\pgfpointscale{-1}{\upperrightcorner}}
+}
+\end{codeexample}
+        %
+        顾名思义，背景路径在文字标签“之后方”使用。因此先使用这条路径，再
+        绘制文字标签，后者可能遮挡路径的一部分。
+    \end{command}
+    %
+    \begin{command}{\foregroundpath\marg{code}}
+        本命令工作方式与 |\backgroundpath| 相同，只是在文字标签绘制之后调用。
+        这意味着该路径可能遮挡文字标签（的一部分）。
+    \end{command}
+    %
+    \begin{command}{\behindbackgroundpath\marg{code}}
+        与前两个命令不同，\meta{code} 不应只构造路径，还应以适当方式使用
+        该路径。例如，\meta{code} 可以用纯色填充某个区域。
+
+        无论 \meta{code} 做什么，它最先执行。这意味着 \meta{code} 绘制的
+        一切甚至位于背景路径之后。
+
+        注意，\meta{code} 受 |{pgfscope}| 保护。
+    \end{command}
+    %
+    \begin{command}{\beforebackgroundpath\marg{code}}
+        本命令工作方式与 |\behindbackgroundpath| 相同，只是 \meta{code} 在
+        背景路径被使用之后、文字标签绘制之前执行。
+    \end{command}
+    %
+    \begin{command}{\behindforegroundpath\marg{code}}
+        \meta{code} 在文字标签绘制之后、前景路径使用之前执行。
+    \end{command}
+    %
+    \begin{command}{\beforeforegroundpath\marg{code}}
+        本 \meta{code} 在最后执行。
+    \end{command}
+    %
+    \begin{command}{\inheritsavedanchors|[from=|\marg{another shape name}|]|}
+        本命令允许从 \meta{another shape name} 继承保存锚点的代码。其想法是：
+        若想创建一个只是对另一形状稍作修改的新形状，就可以复用
+        \meta{another shape name} 使用的代码。
+
+        本命令的效果等同于为 \meta{another shape name} 中声明的每个保存锚点
+        或保存长度都调用一次 |\savedanchor| 和 |\saveddimen|。因此，不能
+        “有选择地”只继承某些保存锚点，而必须从另一形状继承全部保存锚点。不过，
+        可以多次调用本命令，继承多个形状的保存锚点。
+    \end{command}
+    %
+    \begin{command}{\inheritbehindbackgroundpath|[from=|\marg{another shape name}|]|}
+        本命令可用于从 \meta{another shape name} 继承背景路径之后绘制内容的
+        代码。
+    \end{command}
+    %
+    \begin{command}{\inheritbackgroundpath|[from=|\marg{another shape name}|]|}
+        从 \meta{another shape name} 继承背景路径代码。
+    \end{command}
+    %
+    \begin{command}{\inheritbeforebackgroundpath|[from=|\marg{another shape name}|]|}
+        从 \meta{another shape name} 继承背景路径之前的代码。
+    \end{command}
+    %
+    \begin{command}{\inheritbehindforegroundpath|[from=|\marg{another shape name}|]|}
+        从 \meta{another shape name} 继承前景路径之后的代码。
+    \end{command}
+    %
+    \begin{command}{\inheritforegroundpath|[from=|\marg{another shape name}|]|}
+        从 \meta{another shape name} 继承前景路径代码。
+    \end{command}
+    %
+    \begin{command}{\inheritbeforeforegroundpath|[from=|\marg{another shape name}|]|}
+        从 \meta{another shape name} 继承前景路径之前的代码。
+    \end{command}
+    %
+    \begin{command}{\inheritanchor|[from=|\marg{another shape name}|]|\marg{name}}
+        从 \meta{another shape name} 继承名为 \meta{name} 的某一个特定锚点
+        的代码。因此，与必须整体继承的保存锚点不同，普通锚点可以且必须逐个
+        继承。
+    \end{command}
+    %
+    \begin{command}{\inheritanchorborder|[from=|\marg{another shape name}|]|}
+        从 \meta{another shape name} 继承边界锚点代码。
+    \end{command}
+
+    下面的例子展示如何定义一个大量依赖继承的形状：
+    %
+\makeatletter
+\begin{codeexample}[
+    preamble={\usetikzlibrary{shapes.geometric}},
+    pre={\makeatletter},
+]
+\pgfdeclareshape{document}{
+  \inheritsavedanchors[from=rectangle] % this is nearly a rectangle
+  \inheritanchorborder[from=rectangle]
+  \inheritanchor[from=rectangle]{center}
+  \inheritanchor[from=rectangle]{north}
+  \inheritanchor[from=rectangle]{south}
+  \inheritanchor[from=rectangle]{west}
+  \inheritanchor[from=rectangle]{east}
+  % ... and possibly more
+  \backgroundpath{% this is new
+    % store lower right in xa/ya and upper right in xb/yb
+    \southwest \pgf@xa=\pgf@x \pgf@ya=\pgf@y
+    \northeast \pgf@xb=\pgf@x \pgf@yb=\pgf@y
+    % compute corner of ``flipped page''
+    \pgf@xc=\pgf@xb \advance\pgf@xc by-5pt % this should be a parameter
+    \pgf@yc=\pgf@yb \advance\pgf@yc by-5pt
+    % construct main path
+    \pgfpathmoveto{\pgfpoint{\pgf@xa}{\pgf@ya}}
+    \pgfpathlineto{\pgfpoint{\pgf@xa}{\pgf@yb}}
+    \pgfpathlineto{\pgfpoint{\pgf@xc}{\pgf@yb}}
+    \pgfpathlineto{\pgfpoint{\pgf@xb}{\pgf@yc}}
+    \pgfpathlineto{\pgfpoint{\pgf@xb}{\pgf@ya}}
+    \pgfpathclose
+    % add little corner
+    \pgfpathmoveto{\pgfpoint{\pgf@xc}{\pgf@yb}}
+    \pgfpathlineto{\pgfpoint{\pgf@xc}{\pgf@yc}}
+    \pgfpathlineto{\pgfpoint{\pgf@xb}{\pgf@yc}}
+    \pgfpathlineto{\pgfpoint{\pgf@xc}{\pgf@yc}}
+ }
+}\hskip-1.2cm
+\begin{tikzpicture}
+  \node[shade,draw,shape=document,inner sep=2ex] (x) {Remark};
+  \node[fill=yellow!80!black,draw,ellipse,double]
+    at ([shift=(-80:3cm)]x) (y) {Use Case};
+
+  \draw[dashed] (x) -- (y);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

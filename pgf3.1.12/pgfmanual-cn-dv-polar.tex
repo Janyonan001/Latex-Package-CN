@@ -1,0 +1,413 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{极坐标轴}
+\label{section-dv-polar}
+
+\subsection{概述}
+
+\begin{tikzlibrary}{datavisualization.polar}
+    本库包含一些键，用于在使用极坐标系时创建绘图。
+\end{tikzlibrary}
+
+在\emph{极坐标系}中，通过如下方式移动数据点来可视化两个属性：用一个属性
+计算角度（方向），另一个属性作为半径（距离）。角度可以用度、弧度度量，
+也可以任意缩放。
+%
+\begin{codeexample}[
+    width=8.5cm,
+    preamble={\usetikzlibrary{
+    datavisualization.formats.functions,
+    datavisualization.polar,
+}},
+]
+\tikz \datavisualization [
+  scientific polar axes={0 to pi, clean},
+  all axes=grid,
+  style sheet=vary hue,
+  legend=below
+  ]
+  [visualize as smooth line=sin,
+   sin={label in legend={text=$1+\sin \alpha$}}]
+  data [format=function] {
+    var  angle : interval [0:pi];
+    func radius = sin(\value{angle}r) + 1;
+  }
+  [visualize as smooth line=cos,
+   cos={label in legend={text=$1+\cos\alpha$}}]
+  data [format=function] {
+    var  angle : interval [0:pi];
+    func radius = cos(\value{angle}r) + 1;
+  };
+\end{codeexample}
+
+大多数情况下，要创建极坐标系，你只需使用 |scientific polar axes| 键，
+它接受若干选项，可对轴系做更详细的配置。该键在
+第~\ref{section-dv-sci-polar-axes}节有文档说明。在内部，此键使用更多底层键，
+它们在后续各小节中说明。
+
+值得注意的是，极坐标系的轴仍然是数据可视化系统的普通轴。特别是，对
+（比如说）直角坐标轴可行的所有配置，同样适用于极坐标系的“角度轴”和
+“半径轴”。例如，你可以把两条轴都设为对数轴，或设置刻度样式：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{
+    datavisualization.formats.functions,
+    datavisualization.polar,
+}}]
+\tikz[baseline] \datavisualization [
+  scientific axes={clean},
+  x axis={attribute=angle, ticks={minor steps between steps=4}},
+  y axis={attribute=radius, ticks={some, style=red!80!black}},
+  all axes=grid,
+  visualize as smooth line=sin]
+  data [format=function] {
+    var t : interval [-3:3];
+    func angle = exp(\value t);
+    func radius = \value{t}*\value{t};
+  };
+\qquad
+\tikz[baseline] \datavisualization [
+  scientific polar axes={right half clockwise, clean},
+  angle axis={logarithmic,
+    ticks={
+      minor steps between steps=8,
+      major also at/.list={2,3,4,5,15,20}}},
+  radius axis={ticks={some, style=red!80!black}},
+  all axes=grid,
+  visualize as smooth line=sin]
+  data [format=function] {
+    var t : interval [-3:3];
+    func angle = exp(\value t);
+    func radius = \value{t}*\value{t};
+  };
+\end{codeexample}
+
+
+\subsection{科学极坐标系}
+\label{section-dv-sci-polar-axes}
+
+\begin{key}{/tikz/data visualization/scientific polar axes=\meta{options}}
+    此键安装一个可用于“科学”出版物的极坐标系。它创建两条轴，分别称为
+    |angle axis| 和 |radius axis|。与“普通”直角坐标不同，这两条轴不指向
+    特定方向：|radius axis| 用于把一个属性的值映射到距原点的距离，而
+    |angle axis| 用于把另一个属性的值映射为旋转角。
+
+    \meta{选项}以路径前缀执行
+    %
+\begin{codeexample}[code only]
+/tikz/data visualization/scientific polar axes
+\end{codeexample}
+    %
+    允许使用的键在本节后面的各小节中说明。
+
+    先从半径轴的配置讲起，因为它更简单。首先，应指定哪个属性与半径关联。
+    默认是 |radius|，但你通常希望改它。与其他轴一样，使用 |attribute| 键
+    配置该轴，细节见第~\ref{section-dv-axis-attribute}节。你也可以把所有
+    其他配置应用到半径轴，例如 |unit length|、|length| 或 |style|。但要
+    注意，对于 |scientific polar axes| 系统，|logarithmic| 键不能用于
+    半径轴，因为属性值 0 总是放在中心——而对数绘图无法映射值 |0|。
+    %
+\begin{codeexample}[
+    width=8.8cm,
+    preamble={\usetikzlibrary{
+    datavisualization.formats.functions,
+    datavisualization.polar,
+}},
+]
+\tikz \datavisualization [
+  scientific polar axes,
+  radius axis={
+    attribute=distance,
+    ticks={step=5000},
+    padding=1.5em,
+    length=3cm,
+    grid
+  },
+  visualize as smooth line]
+data [format=function] {
+  var  angle : interval [0:100];
+  func distance = \value{angle}*\value{angle};
+};
+\end{codeexample}
+
+    对于 |angle axis|，也可以用 |attribute| 键指定一个属性。但对于这条轴，
+    把值映射为实际角度是一个复杂过程，涉及极坐标系应如何可视化的诸多
+    考量。为此，第~\ref{section-dv-angle-ranges}节提供了大量预定义映射。
+    最后，与 |scientific plot| 一样，你可以用下文说明的 |inner ticks|、
+    |outer ticks| 和 |clean| 键配置刻度的显示位置。
+\end{key}
+
+
+\subsubsection{刻度放置}
+
+\begin{key}{/tikz/data visualization/scientific polar axes/outer ticks}
+    此键为默认值，使刻度画在极坐标外“环”的“外侧”：
+    %
+\begin{codeexample}[
+    width=8.8cm,
+    preamble={\usetikzlibrary{
+    datavisualization.formats.functions,
+    datavisualization.polar,
+}},
+]
+\tikz \datavisualization [
+  scientific polar axes={outer ticks, 0 to 180},
+  visualize as smooth line]
+data [format=function] {
+  var  angle : interval [0:100];
+  func radius = \value{angle};
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/scientific polar axes/inner ticks}
+    此键使刻度“转向内侧”。我不推荐使用此键。
+    %
+\begin{codeexample}[
+    width=8.8cm,
+    preamble={\usetikzlibrary{
+    datavisualization.formats.functions,
+    datavisualization.polar,
+}},
+]
+\tikz \datavisualization [
+  scientific polar axes={inner ticks, 0 to 180},
+  visualize as smooth line]
+data [format=function] {
+  var  angle : interval [0:100];
+  func radius = \value{angle};
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/scientific polar axes/clean}
+    此键把显示数据的区域与显示刻度的区域分开。通常这是刻度放置的最佳选择，
+    因为它避免数据与标注相互冲突。
+    %
+\begin{codeexample}[
+    width=8.8cm,
+    preamble={\usetikzlibrary{
+    datavisualization.formats.functions,
+    datavisualization.polar,
+}},
+]
+\tikz \datavisualization [
+  scientific polar axes={clean, 0 to 180},
+  visualize as smooth line]
+data [format=function] {
+  var  angle : interval [0:100];
+  func radius = \value{angle};
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{角度范围}
+\label{section-dv-angle-ranges}
+
+假设你创建一个极坐标绘图，其中半径值在（比如说）$567$ 到 $1234$ 之间变化。
+这时可以用普通的轴缩放机制为“半径轴”计算良好的缩放：把值 $1234$ 放在距
+原点（比如说）$5\,\mathrm{cm}$ 处，把值 $0$ 放在原点。相比之下，假设角度轴
+属性的值在（比如说）$10$ 到 $75.7$ 之间。这时我们可能希望角度按最小值水平、
+最大值垂直来缩放；但也可能希望值 $0$ 水平、值 $90$ 垂直。
+
+由于不清楚哪种解释正确，必须用一个选项来选择采用哪种。适用的选项分为
+三类：
+%
+\begin{itemize}
+    \item 要求把属性解释为以度为单位的值进行缩放，并使所示范围的最小、
+        最大值均为 $90^\circ$ 的整数倍的选项。例如，选项 |0 to 180| 使
+        角度轴从 $0^\circ$ 到 $180^\circ$，与值的实际范围无关。
+    \item 与上一类工作方式相同，但使用弧度而非度的选项。例子是选项
+        |0 to pi|。
+    \item 把数据中的最小值映射到一条水平线或垂直线、最大值映射到另一条
+        这类线的选项。当值既不直接对应度也不对应弧度时很有用。此时角度轴
+        也可以是对数轴。
+\end{itemize}
+
+除上述类别外，下文记录的所有选项还会隐式选择用于描绘数据的象限。例如，
+|0 to 90| 键和 |0 to pi half| 键都把极坐标系设置为只使用第一（右上）象限。
+系统不会检查数据是否真的落在该象限内——若不在，数据将“溢出”该范围。
+自然地，使用 |0 to 360| 或 |0 to 2pi| 这样的键时不会发生这种情况。
+
+为节省本手册篇幅，下文只以表格形式列出各种可能的键，并为每个键配一个
+小例子。这些例子使用下面的代码生成：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.polar}}]
+\tikz \datavisualization [
+  scientific polar axes={
+    clean,
+    0 to 90  % the option
+  },
+  angle axis={ticks={step=30}},
+  radius axis={length=1cm, ticks={step=1}},
+  visualize as scatter]
+data point [angle=20, radius=0.5]
+data point [angle=30, radius=1]
+data point [angle=40, radius=1.5];
+\end{codeexample}
+
+对于弧度选项，角度值被替换为 |0.2|、|0.3| 和 |0.4|，步距通过设置
+|step=(pi/6)| 更改。对于象限选项，完全不设置步距（由自动计算）。
+
+\def\polarexample#1#2#3#4#5{%
+  \texttt{#1}%
+  \indexkey{/tikz/data visualization/scientific polar axes/#1}&
+  \tikz [baseline]{\path(-2.25cm,0)(2.25cm,0); \datavisualization [
+    scientific polar axes={clean, #1},
+    angle axis={ticks={#2}},
+    radius axis={length=1cm, ticks={step=1}},
+    visualize as scatter
+    ]
+    data point [angle=#3, radius=0.5]
+    data point [angle=#4, radius=1]
+    data point [angle=#5, radius=1.5];
+    \path ([yshift=-1em]current bounding box.south);
+  }&
+  \tikz [baseline]{\path(-2.25cm,0)(2.25cm,0); \datavisualization [
+    scientific polar axes={outer ticks, #1},
+    angle axis={ticks={#2}},
+    radius axis={length=1cm, ticks={step=1}},
+    visualize as scatter
+    ]
+    data point [angle=#3, radius=0.5]
+    data point [angle=#4, radius=1]
+    data point [angle=#5, radius=1.5];
+    \path ([yshift=-1em]current bounding box.south);
+  }
+  \\
+}
+
+\begin{tabular}{lcc}
+    \emph{选项} & \emph{使用 clean 刻度} & \emph{使用 outer 刻度} \\
+    \polarexample{0 to 90}{step=30}{20}{30}{40}
+    \polarexample{-90 to 0}{step=30}{20}{30}{40}
+    \polarexample{0 to 180}{step=30}{20}{30}{40}
+    \polarexample{-90 to 90}{step=30}{20}{30}{40}
+    \polarexample{0 to 360}{step=30}{20}{30}{40}
+    \polarexample{-180 to 180}{step=30}{20}{30}{40}
+\end{tabular}
+
+\begin{tabular}{lcc}
+    \emph{选项} & \emph{使用 clean 刻度} & \emph{使用 outer 刻度} \\
+    \polarexample{0 to pi half}{step=(pi/6)}{0.2}{0.3}{0.4}
+    \polarexample{-pi half to 0}{step=(pi/6)}{0.2}{0.3}{0.4}
+    \polarexample{0 to pi}{step=(pi/6)}{0.2}{0.3}{0.4}
+    \polarexample{-pi half to pi half}{step=(pi/6)}{0.2}{0.3}{0.4}
+    \polarexample{0 to 2pi}{step=(pi/6)}{0.2}{0.3}{0.4}
+    \polarexample{-pi to pi}{step=(pi/6)}{0.2}{0.3}{0.4}
+\end{tabular}
+
+\begin{tabular}{lcc}
+    \emph{选项} & \emph{使用 clean 刻度} & \emph{使用 outer 刻度} \\
+    \polarexample{quadrant}{}{20}{30}{40}
+    \polarexample{quadrant clockwise}{}{20}{30}{40}
+    \polarexample{fourth quadrant}{}{20}{30}{40}
+    \polarexample{fourth quadrant clockwise}{}{20}{30}{40}
+    \polarexample{upper half}{}{20}{30}{40}
+    \polarexample{upper half clockwise}{}{20}{30}{40}
+    \polarexample{lower half}{}{20}{30}{40}
+    \polarexample{lower half clockwise}{}{20}{30}{40}
+\end{tabular}
+
+\begin{tabular}{lcc}
+    \emph{选项} & \emph{使用 clean 刻度} & \emph{使用 outer 刻度} \\
+    \polarexample{left half}{}{20}{30}{40}
+    \polarexample{left half clockwise}{}{20}{30}{40}
+    \polarexample{right half}{}{20}{30}{40}
+    \polarexample{right half clockwise}{}{20}{30}{40}
+\end{tabular}
+
+
+\subsection{进阶：创建新的极坐标系}
+
+\begin{key}{/tikz/data visualization/new polar axes=|\char`\{|\meta{angle axis name}|\char`\}||\char`\{|\meta{radius axis name}|\char`\}|}
+    此键实际创建两条轴，其名称作为参数给出：一条\emph{角度轴}和一条
+    \emph{半径轴}。这两条轴按如下方式协同工作：假设一个数据点有两个属性，
+    名为 |angle| 和 |radius|（这两个属性名可分别通过修改 \meta{角度轴名称}
+    或 \meta{半径轴名称} 的 |attribute| 来更改）。这两个属性随后照常缩放，
+    得到两个“合理”的值 $a$（角度）和 $r$（半径）。然后，数据点被可视化
+    （原则如此，细节后文给出）在页面上距原点 $r$、角度为~$a$ 的位置。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.polar}}]
+\tikz \datavisualization
+    [new polar axes={angle axis}{radius axis},
+     radius axis={length=2cm},
+     visualize as scatter]
+  data [format=named] {
+    angle={0,20,...,160}, radius={0,...,5}
+  };
+\end{codeexample}
+    %
+    具体来说，\meta{角度轴}记录两个向量 $v_0$ 和 $v_{90}$，它们通常各为
+    单位长度（长度 |1pt|），并指向两个不同方向。给定半径 $r$（以\TeX |pt|
+    度量，因此若半径属性为 |10pt|，则 $r$ 为 $10$）和角度 $a$，令 $s$ 为
+    $a$ 的正弦、$c$ 为 $a$ 的余弦，其中 $a$ 是以度为单位的数（因此 $a=90$
+    时 $s$ 为 $1$）。然后，当前页面位置沿 $v_0$ 平移 $c\cdot r$ 倍，并额外
+    沿 $v_{90}$ 平移 $s\cdot r$ 倍。这意味着在“极坐标系”中，$v_0$ 是沿
+    “$0^\circ$ 轴”的单位向量，$v_{90}$ 是沿“$90^\circ$ 轴”的单位向量。
+    $v_0$ 和 $v_{90}$ 的值可通过 \meta{角度轴} 上的以下键更改：
+    %
+    \begin{key}{/tikz/data visualization/axis options/unit vectors=%
+            |\char`\{|\meta{unit vector 0 degrees}|\char`\}\char`\{|\meta{unit vector 90 degrees}|\char`\}|
+            (initially {\char`\{(1pt,0pt)\char`\}\char`\{(0pt,1pt)\char`\}})%
+    }
+    \meta{0 度单位向量}和\meta{90 度单位向量}都是\tikzname 坐标：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.polar}}]
+\tikz \datavisualization
+    [new polar axes={angle axis}{radius axis},
+     radius axis={unit length=1cm},
+     angle axis={unit vectors={(10:1pt)}{(60:1pt)}},
+     visualize as scatter]
+  data [format=named] {
+    angle={0,90}, radius={0.25,0.5,...,2}
+  };
+\end{codeexample}
+    \end{key}
+\end{key}
+
+创建之后，可以使用以下键方便地缩放 |angle axis|：
+
+\begin{key}{/tikz/data visualization/axis options/degrees}
+    把此键传给极坐标系的角度轴时，它设置缩放，使该轴上的值 |360| 对应
+    一整圈。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.polar}}]
+\tikz \datavisualization
+    [new polar axes={angle axis}{radius axis},
+     radius axis={unit length=1cm},
+     angle axis={degrees},
+     visualize as scatter]
+  data [format=named] {
+    angle={10,90}, radius={0.25,0.5,...,2}
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/axis options/radians}
+    与 |degrees| 不同，此选项设置为该轴上的值 |2*pi| 对应一整圈。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.polar}}]
+\tikz \datavisualization
+    [new polar axes={angle axis}{radius axis},
+     radius axis={unit length=1cm},
+     angle axis={radians},
+     visualize as scatter]
+  data [format=named] {
+    angle={0,1.5}, radius={0.25,0.5,...,2}
+  };
+\end{codeexample}
+    %
+\end{key}

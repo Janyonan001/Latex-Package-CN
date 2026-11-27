@@ -1,0 +1,146 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{适配库}
+\label{section-library-fit}
+
+\begin{tikzlibrary}{fit}
+    本库定义了（目前仅有两个）用于让节点适配、从而包含一组坐标的选项。
+\end{tikzlibrary}
+
+加载本库后，以下选项即可使用：
+
+\begin{key}{/tikz/fit=\meta{coordinates or nodes}}
+    此选项必须提供给 |node| 路径命令。\meta{coordinates or nodes}
+    应是一串 \tikzname\ 坐标或节点名，一个接一个排列，中间不加逗号
+    （与 |plot coordinates| 路径操作类似）。例如 |(1,0) (2,2)| 或
+    |(a) (1,0) (b)|，其中 |a| 和 |b| 是节点。
+
+    对于这串坐标，系统会计算出一个能涵盖所有列出的 \meta{coordinates or
+    nodes} 的最小边界框。对于列表中的坐标，保证该边界框包含此坐标；
+    对于节点，则保证包含节点的 |east|、|west|、|north| 和 |south|
+    锚点。原则上（细节稍后说明），此时节点的文本框将恰好就是这个
+    边界框。
+
+    下面是一个例子：我们把若干点适配进一个矩形节点。把 |inner sep|
+    设为零后，看到的正是节点的文本框。然后我们再把这些点适配进一个
+    圆形节点。注意这个圆恰好涵盖同一个边界框。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fit}}]
+\begin{tikzpicture}[inner sep=0pt,thick,
+                    dot/.style={fill=blue,circle,minimum size=3pt}]
+  \draw[help lines] (0,0) grid (3,2);
+  \node[dot] (a) at (1,1) {};
+  \node[dot] (b) at (2,2) {};
+  \node[dot] (c) at (1,2) {};
+  \node[dot] (d) at (1.25,0.25) {};
+  \node[dot] (e) at (1.75,1.5) {};
+
+  \node[draw=red,   fit=(a) (b) (c) (d) (e)] {box};
+  \node[draw,circle,fit=(a) (b) (c) (d) (e)] {};
+\end{tikzpicture}
+\end{codeexample}
+
+    每次使用 |fit| 选项时，以下样式也会被应用到节点上：
+    %
+    \begin{stylekey}{/tikz/every fit (initially \normalfont empty)}
+        设置此样式可改变使用 |fit| 选项的节点的外观。
+    \end{stylekey}
+
+    |fit| 选项的确切效果如下：
+    %
+    \begin{enumerate}
+        \item 计算出一个包含所有坐标的最小边界框。请注意，如果使用了
+            像 |(a)| 这样包含节点名的坐标，其效果等同于显式提供
+            |(a.north)|、|(a.south)|、|(a.west)| 和 |(a.east)|。若你只想
+            引用 |a| 节点的中心，请改用 |(a.center)|。
+        \item |text width| 选项被设置为该边界框的宽度。
+        \item |align=center| 选项被设置。
+        \item |anchor| 被设为 |center|。
+        \item 节点的 |at| 位置被设为所计算边界框的中心。
+        \item 节点排版完成后，会调整其高度和深度，使二者之和等于所计算
+            边界框的高度，并使节点文本在框内垂直居中。
+    \end{enumerate}
+    %
+    上述意味着，一般来说，如果节点包含像上例中 |box| 这样的文本，文本会
+    在框内居中。想把文字放到别处比较困难，特别是改变节点的 |anchor|
+    不会达到预期效果。正确做法是：创建一个使用 |fit| 选项但不含任何文本
+    的节点，给它命名，然后用普通节点在期望的位置添加文字。或者，考虑
+    使用 |label| 或 |pin| 选项。
+
+    例如，假设在上例中我们希望单词“box”出现在框内顶部。可以这样实现：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fit}}]
+\begin{tikzpicture}[inner sep=0pt,thick,
+                    dot/.style={fill=blue,circle,minimum size=3pt}]
+  \draw[help lines] (0,0) grid (3,2);
+  \node[dot] (a) at (1,1) {};
+  \node[dot] (b) at (2,2) {};
+  \node[dot] (c) at (1,2) {};
+  \node[dot] (d) at (1.25,0.25) {};
+  \node[dot] (e) at (1.75,1.5) {};
+
+  \node[draw=red,fit=(a) (b) (c) (d) (e)] (fit) {};
+  \node[below] at (fit.north) {box};
+\end{tikzpicture}
+\end{codeexample}
+
+    下面是一个使用适配功能的真实例子：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fit,shapes.geometric}}]
+\begin{tikzpicture}
+  [vertex/.style={minimum size=2pt,fill,draw,circle},
+   open/.style={fill=none},
+   sibling distance=1.5cm,level distance=.75cm,
+   every fit/.style={ellipse,draw,inner sep=-2pt},
+   leaf/.style={label={[name=#1]below:$#1$}},auto]
+
+  \node [vertex] (root) {}
+  child { node [vertex,open] {}
+    child { node [vertex,open] {}
+      child { node [vertex] (b's parent) {}
+        child { node [vertex] {}
+          child { node [vertex,leaf=d] {} }
+          child { node [vertex,leaf=e] {} } }
+        child { node [vertex,leaf=b] {} } }
+      child { node [vertex,leaf=a] {} } }
+    child { node [coordinate] {}
+      child[missing]
+      child { node [vertex] (f's parent) {}
+        child { node [vertex,leaf=c] {} }
+        child { node [vertex,leaf=f] {} } } }
+    edge from parent node {$\rho$} };
+
+  \node [fit=(d) (e) (b) (b's parent),label=above left:$F^{(b,R)}$] {};
+  \node [fit=(c) (f) (f's parent),label=above right:$F^{(c,R)}$]    {};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/rotate fit=\meta{angle} (initially 0)}
+    此键把 \meta{coordinates or nodes} 适配进一个旋转了 \meta{angle}
+    的节点。作为副作用，它还会设置 |/tikz/rotate| 键。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{fit}}]
+\begin{tikzpicture}[inner sep=0pt,thick,
+  dot/.style={fill=blue,circle,minimum size=3pt}]
+  \draw[help lines] (0,0) grid (3,2);
+  \node[dot] (a) at (1,1) {};
+  \node[dot] (b) at (2,2) {};
+  \node[dot] (c) at (1,2) {};
+  \node[dot] (d) at (1.25,0.25) {};
+  \node[dot] (e) at (1.75,1.5) {};
+  \node[draw, fit=(a) (b) (c) (d) (e)] {};
+  \node[draw=red, rotate fit=30, fit=(a) (b) (c) (d) (e)] {};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}

@@ -1,0 +1,97 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{设计原则}
+
+本节描述 \pgfname\ 的基础层。该层构建在系统层之上。系统层仅提供绘制图形所必需的最基础功能，而基础层则提供大量命令，使人们能够轻松且快速地创建复杂图形。
+
+基础层并不提供用于描述图形的便捷语法，这一工作留给 \tikzname\ 这样的前端。因此，基础层通常只被“其他程序”使用。例如，\textsc{beamer} 宏包大量使用基础层，但并不需要便捷的输入语法；相反，\textsc{beamer} 在创建图形时需要的是速度与灵活性。
+
+基础层遵循以下基本设计原则：
+%
+\begin{enumerate}
+    \item 划分为一个核心和若干模块。
+    \item 为所有图形命令提供命名一致的 \TeX\ 宏。
+    \item 以路径为中心描述图形。
+    \item 坐标变换系统。
+\end{enumerate}
+
+
+\subsection{核心与模块}
+
+基础层由一个名为 |pgfcore| 的\emph{核心宏包}和若干\emph{模块}组成，核心宏包提供最基本的命令，模块（如 |plot| 模块中的绘图命令）则扩展这些命令。模块使用 |\usepgfmodule| 命令加载。
+
+若你使用 |\usepackage{pgf}|、|\input{pgf.tex}| 或 |\usemodule[pgf]|，则会预加载 |plot| 和 |shapes| 模块（以及核心和系统层）。
+
+
+\subsection{通过宏与基础层通信}
+
+要与基础层“通信”，你需要使用以 |\pgf| 开头的长串命令序列。这些命令只能在 |{pgfpicture}| 环境内部给出。（注意 |{tikzpicture}| 在内部会开启一个 |{pgfpicture}|，因此你可以在 |{tikzpicture}| 内部自由混用 \pgfname\ 命令和 \tikzname\ 命令。）在命令之间可以“做其他事情”。例如，你可以先用一条命令移动到某个点，然后对下一个点进行复杂计算，再移动到该点。
+%
+\begin{codeexample}[]
+\newdimen\myypos
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpoint{0cm}{\myypos}}
+  \pgfpathlineto{\pgfpoint{1cm}{\myypos}}
+  \advance \myypos by 1cm
+  \pgfpathlineto{\pgfpoint{1cm}{\myypos}}
+  \pgfpathclose
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+基础层采用以下命名约定：
+%
+\begin{enumerate}
+    \item 所有命令和环境都以 |pgf| 开头。
+    \item 所有指定一个点（一个坐标）的命令都以 |\pgfpoint| 开头。
+    \item 所有延伸当前路径的命令都以 |\pgfpath| 开头。
+    \item 所有设置/更改图形参数的命令都以 |\pgfset| 开头。
+    \item 所有使用先前声明对象（如路径、图片或渐变）的命令都以 |\pgfuse| 开头。
+    \item 所有与坐标变换相关的命令都以 |\pgftransform| 开头。
+    \item 所有与箭头头部相关的命令都以 |\pgfarrows| 开头。
+    \item 所有用于“快速”延伸或绘制路径的命令都以 |\pgfpathq| 或 |\pgfusepathq| 开头。
+    \item 所有与矩阵相关的命令都以 |\pgfmatrix| 开头。
+\end{enumerate}
+
+
+\subsection{以路径为中心的方法}
+
+在 \pgfname\ 中，最重要的实体是\emph{路径}。所有图形都由大量路径组成，这些路径可以被描画、填充、着色或用于裁剪。路径可以闭合或开放，可以自相交，也可以由互不连接的部分构成。
+
+路径先被\emph{构造}，然后被\emph{使用}。要构造一条路径，可以使用以 |\pgfpath| 开头的命令。每当调用这样一条命令，当前路径就会以某种方式被延伸。
+
+路径完全构造好之后，你可以使用 |\pgfusepath| 命令来使用它。根据传给该命令的参数，路径会被描画（绘制）、填充，或者后续的绘图将被裁剪到此路径之内。
+
+
+\subsection{坐标变换与画布变换}
+\label{section-design-transformations}
+
+\pgfname\ 提供两套变换系统：\pgfname\ 自己的\emph{坐标}变换矩阵，以及 \pdf 或 PostScript 的\emph{画布}变换矩阵。这两套系统大不相同。例如，对画布按因子 $2$ 缩放会使\emph{一切}都按该因子缩放（包括线的粗细和文字），而在坐标系中缩放为 $2$ 只会缩放\emph{坐标}，不会缩放线宽或文字。
+
+默认情况下，所有变换只作用于坐标变换系统。不过，使用 |\pgflowlevel| 命令可以把变换应用到画布上。
+
+坐标变换通常比画布变换更可取。经画布变换处理的文字和线条会出现大小不一的问题，线的粗细也会因线条是水平还是竖直而不同。要体会二者差异，请考虑下面两个“圆”，它们都在 $x$ 方向上按因子 $3$ 缩放、在 $y$ 方向上按因子 $0.5$ 缩放。左边的圆使用画布变换，右边的圆使用 \pgfname\ 的坐标变换（有些查看器会错误地渲染左边的图形，因为它们没有按应有的方式应用底层变换）：
+
+\begin{tikzpicture}[line width=5pt]
+    \useasboundingbox (-1.75,-1) rectangle (14,1);
+
+    \begin{scope}
+        \pgflowlevel{\pgftransformxscale{3}}
+        \pgflowlevel{\pgftransformyscale{.5}}
+
+        \draw (0,0) circle [radius=0.5cm];
+        \draw (.55cm,0pt) node[right] {canvas};
+    \end{scope}
+    \begin{scope}[xshift=9cm,xscale=3,yscale=.5]
+        \draw (0,0) circle [radius=0.5cm];
+        \draw (.55cm,0pt) node[right] {coordinate};
+    \end{scope}
+\end{tikzpicture}

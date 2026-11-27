@@ -1,0 +1,1893 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+\section{箭头}
+\label{section-tikz-arrows}
+
+\subsection{概览}
+
+\tikzname\ allows you to add (multiple) arrow tips to the end of lines as in
+\tikz [baseline] \draw [->>] (0,.5ex) -- (3ex,.5ex); or in \tikz [baseline]
+\draw [-{Latex[]}] (0,.5ex) -- (3ex,.5ex);. It is possible to change which
+arrow tips are used ``on-the-fly'', you can have several arrow tips in a row,
+and you can change the appearance of each of them individually using a special
+syntax. The following example is a perhaps slightly ``excessive'' demonstration
+of what you can do (you need to load the |arrows.meta| library for it to work):
+%
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending,positioning}}]
+\tikz {
+  \node [circle,draw] (A)              {A};
+  \node [circle,draw] (B) [right=of A] {B};
+
+  \draw [draw = blue, thick,
+         arrows={
+           Computer Modern Rightarrow [sep]
+         - Latex[blue!50,length=8pt,bend,line width=0pt]
+           Stealth[length=8pt,open,bend,sep]}]
+    (A) edge [bend left=45] (B)
+    (B) edge [in=-110, out=-70,looseness=8] (B);
+}
+\end{codeexample}
+
+有若干预定义的通用箭头头部种类，其外观可用各种选项从多方面修改。也可以定义全新的箭头头部种类，见第~\ref{section-arrows} 节，但这比配置现有种类略难（类似于使用同一字体的不同字号或字形如斜体，与自己设计一款新字体之间的差别）。
+
+本节介绍配置\emph{使用}哪些具体箭头头部的各种方式。如何定义新箭头头部的精彩细节见第~\ref{section-arrows} 节。
+
+本节末尾第~\ref{section-arrows-meta} 节描述了 |arrows.meta| 库中各种预定义箭头头部。
+
+\emph{说明：} 以下描述的几乎所有特性都在 \tikzname 3.0 版引入。出于兼容，旧箭头头部仍然可用。为区分新旧箭头头部，采用以下规则：新的、功能更强的箭头头部以大写字母开头，如 |Latex|，而旧箭头头部为 |latex|。
+
+\emph{说明：} |arrows| 和 |arrows.spaced| 库已废弃。应改用/并用 |arrows.meta|，它能做到旧库提供的一切，还远不止于此。不过旧库仍可工作，甚至可混用新旧箭头头部（只是旧箭头头部无法按本节后文所述方式配置；例如为 |latex| 箭头写 |scale=2| 无效，而对 |Latex| 箭头则如预期般把尺寸加倍）。
+
+
+\subsection{箭头头部放置的位置与时机}
+\label{section-arrow-tips-where}
+
+要在所画线条上添加箭头头部，必须满足以下条件：
+%
+\begin{enumerate}
+    \item 已用 |arrows| 键或其简写规定要给线条添加箭头头部。
+    \item 把 |tips| 键设为会绘制头部的值（后文解释）。
+    \item 当前路径未（直接或间接）使用 |clip| 键。
+    \item 路径确实有两个“端点”（未“闭合”）。
+\end{enumerate}
+
+先介绍 |arrows| 键的基础：
+
+\begin{key}{/tikz/arrows=\meta{起始箭头规格}|-|\meta{终止箭头规格}}
+    本选项设置线条起点和终点所用的箭头头部。起点取值为空（如 |->|）表示起点不画箭头头部。%
+    \indexoption{arrows}
+
+    \emph{注意：由于箭头选项使用频繁，可以省略文字 |arrows=|。} 其机制是：每个（原本未知的）含 |-| 的选项都被解释为箭头规格。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\begin{tikzpicture}
+  \draw[->]        (0,0)   -- (1,0);
+  \draw[>-Stealth] (0,0.3) -- (1,0.3);
+\end{tikzpicture}
+\end{codeexample}
+
+    上例中，第一个起点规格为空，第二个为 |>|；终点规格第一行是 |>|，第二行是 |Stealth|。注意 |>| 用在起点规格还是终点规格有区别：在终点规格中，它如预期般在线条末端形成尖头部；而在起点规格中，它生成该箭头的“反向”版本——这正是此处所预期的。
+
+    上述规格很简单，只选取单个箭头头部，不含任何专门配置选项，因而得到这些箭头头部的“自然”版本。也可以用多种方式“配置”箭头头部，详见第~\ref{section-arrow-config} 节，做法是在箭头头部种类之后的方括号中添加选项：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\begin{tikzpicture}
+  \draw[-{Stealth[red]}] (0,0)   -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    注意，例中必须用花括号包住终点规格。这是为了避免 \tikzname 把 |Stealth| 箭头头部选项的闭方括号误当作 |\draw| 命令选项的结束。一般而言，指定箭头头部时常需加花括号，除非是 |->|、|<<->| 这类简单情形（它们相当常见）。拿不准时就写 |arrows={|\meta{起始规格}|-|\meta{终止规格}|}|，始终有效。
+
+    也可在一个规格内连用多个（不同）箭头头部，详见第~\ref{section-arrow-spec} 节。
+\end{key}
+
+如前所述，要给路径加箭头头部，路径必须有“端点”且未“闭合”——否则加箭头头部本就没什么意义。但一条路径实际可由若干子路径组成，子路径可开放也可不开放，甚至可能只由单个点（单个移动命令）构成。这种情况下，箭头头部该放在何处并不直观。\tikzname 实际采用的规则由 |tips| 键的设置决定：
+
+\begin{key}{/pgf/tips=\meta{值} (default true, initially on draw)}
+        \keyalias{tikz}
+    本键规定在哪些情形下给路径添加箭头头部。允许以下 \meta{值}：
+    %
+    \begin{itemize}
+        \item |true|（未指定 \meta{值} 时所用的值）
+        \item |proper|
+        \item |on draw|（初始值，即该键尚未使用过时）
+        \item |on proper draw|
+        \item |never| 或 |false|（效果相同）
+    \end{itemize}
+
+    首先，有一大类情形，设置这些（或其他）选项后都不会显示箭头头部：
+    %
+    \begin{itemize}
+        \item 未指定任何箭头头部（例如写了 |arrows=-|）时，不绘制。
+        \item 设置了 |clip| 选项时，不绘制。
+        \item |tips| 设为 |never| 或 |false| 时，不绘制。
+        \item |tips| 设为 |on draw| 或 |on proper draw| 但未设置 |draw| 选项时，不绘制。
+        \item 路径为空（如 |\path ;|）时，不绘制。
+        \item 只要路径至少一个子路径闭合（某处使用 |cycle|，或使用 |circle|、|rectangle| 之类），任何位置都不绘制箭头头部——即使有开放子路径。
+    \end{itemize}
+
+    通过以上所有检查后，再细看路径：此时所有子路径都必须开放，且至少有一个子路径。我们只考虑最后一个子路径，箭头头部只添加到它。
+
+    \begin{enumerate}
+        \item 若最后一个子路径非退化（子路径上所有坐标不全相同，区别于单个“移动到”|\path (0,0);|，或“移动到”后“画线到”同一位置的 |\path (1,2) -- (1,2)|），则现在就把箭头头部加到该子路径。
+        \item 若最后一个子路径退化，则在路径所述的单个坐标处添加朝上的箭头头部，但仅当 |tips| 设为 |true| 或 |on draw| 时；|proper|、|on proper draw| 都不添加。换言之，“proper”会抑制退化路径上的箭头头部。
+    \end{enumerate}
+
+\begin{codeexample}[]
+% No path, no arrow tips:
+\tikz [<->] \draw;
+\end{codeexample}
+\begin{codeexample}[]
+% Degenerate path, draw arrow tips (but no path, it is degenerate...)
+\tikz [<->] \draw (0,0);
+\end{codeexample}
+\begin{codeexample}[]
+% Degenerate path, tips=proper suppresses arrows
+\tikz [<->] \draw [tips=proper] (0,0);
+\end{codeexample}
+\begin{codeexample}[]
+% Normal case:
+\tikz [<->] \draw (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[]
+% Two subpaths, only second gets tips
+\tikz [<->] \draw (0,0) -- (1,0) (2,0) -- (3,0);
+\end{codeexample}
+\begin{codeexample}[]
+% Two subpaths, second degenerate, but still gets tips
+\tikz [<->] \draw (0,0) -- (1,0) (2,0);
+\end{codeexample}
+\begin{codeexample}[]
+% Two subpaths, second degenerate, proper suppresses them
+\tikz [<->] \draw [tips=on proper draw] (0,0) -- (1,0) (2,0);
+\end{codeexample}
+\begin{codeexample}[]
+% Two subpaths, but one is closed: No tips, even though last subpath is open
+\tikz [<->] \draw (0,0) circle[radius=2pt] (2,0) -- (3,0);
+\end{codeexample}
+    %
+\end{key}
+
+一开始就应指出给路径加箭头头部的一个常见陷阱：当 \tikzname 在起点放置箭头头部时，所有计算只考虑该箭头头部所附子路径的第一段。这“第一段”是路径的第一个 line-to 或 curve-to 操作（或圆弧、抛物线之类操作）；但注意，|snake| 这类装饰会给路径添加许多小线段。关键在于：若第一段很短，即比箭头头部本身还小，可能产生奇怪结果。如第~\ref{section-arrow-flex} 节所述，\tikzname 会缩短第一段来修改路径，而把一段缩到比其长度还短可能导致怪异效果。同理，子路径末端的头部只考虑最后一段。
+
+总之：无论在何处给路径加箭头头部，所加位置的线段都应“足够长”。
+
+
+\subsection{箭头键：配置单个箭头头部的外观}
+\label{section-arrow-config}
+
+对 |Stealth|、|Latex|、|Bar| 等标准箭头头部种类，可以轻松改变其尺寸、长宽比、颜色等参数。这类似于从字体族中选择字形：\emph{“这段文字”}并不只是用“Computer Modern”字体排版，而是“Computer Modern、斜体字形、11pt、字重中等、黑色、无下划线、……”。同理，一个箭头头部也不只是“Stealth”，而是“自然尺寸的 Stealth 箭头头部、可伸缩、但不沿路径弯曲、斜接线帽、描边与填充颜色同路径描边色、……”。
+
+正如多数程序便于“配置”文本某处用哪种字体，\tikzname 也力求便于指定使用箭头头部的哪种配置。使用\emph{箭头键}：用标准键值语法把箭头的 |length| 等参数设为给定值。在箭头规格中，可在箭头头部种类后给出多个箭头键，如 |Stealth[length=4pt,width=2pt]|。
+
+选择字体或许容易，\emph{设计}新字体却是高度创造性且困难的过程，而且往往任一系统都备不齐一款字体的所有字形。设计新箭头头部的困难与为字体设计一个新字母有些相似，因此也可能出现：给定箭头头部并未真正实现全部配置选项。当然，标准箭头头部提供全部配置选项；但专用箭头头部很可能直接“忽略”你给出的某些配置。
+
+下文讲解的键，有些定义在 |arrows.meta| 库中，另一些始终可用。这取决于该箭头键是否需要在 \pgfname 核心中直接支持。一般而言，以下说明假定已加载 |arrows.meta|。
+
+
+\subsubsection{尺寸}
+
+箭头头部最重要的配置参数无疑是其尺寸。以下两个键是这方面的主要键：
+
+\begin{key}{/pgf/arrow keys/length=\meta{尺寸}| |\opt{\meta{线宽因子}}%
+        | |\opt{\meta{外因子}}}
+        \label{length-arrow-key}%
+    本参数通常是决定箭头头部尺寸的最重要参数：你给出的 \meta{尺寸} 规定沿线条从箭头“最尖端”到“后端”的距离：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz{
+  \draw [-{Stealth[length=5mm]}] (0,0) -- (2,0);
+  \draw [|<->|] (1.5,.4) -- node[above=1mm] {5mm} (2,.4);
+}
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz{
+  \draw [-{Latex[length=5mm]}] (0,0) -- (2,0);
+  \draw [|<->|] (1.5,.4) -- node[above=1mm] {5mm} (2,.4);
+}
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz{
+  \draw [-{Classical TikZ Rightarrow[length=5mm]}] (0,0) -- (2,0);
+  \draw [|<->|] (1.5,.6) -- node[above=1mm] {5mm} (2,.6);
+}
+\end{codeexample}
+
+    \medskip
+    \noindent \textbf{线宽因子。}
+    在 \meta{尺寸} 之后，可加一个空格再写 \meta{线宽因子}，它必须是纯数字（后面不带 |pt|、|cm|）。给出该数字后，箭头头部尺寸不只是 \meta{尺寸}，而是 $\meta{尺寸} + \meta{线宽因子}\cdot w$，其中 $w$ 是待画路径的线宽。这便于随线宽调整箭头头部尺寸——通常这是好主意，因为线越粗所需箭头头部也越粗。
+
+    例如，写 |length=0pt 5| 时，箭头长度恰为当前线宽的五倍。又如，|Latex| 箭头的默认长度为 |length=3pt 4.5 0.8|。先忽略 0.8；|3pt 4.5| 表示：对 |0.4pt| 的标准线宽，|Latex| 箭头长度恰为 4.8pt（3pt 加 4.5 倍 |0.4pt|）。
+
+    线宽因子之后，还可再加一个 \meta{外因子}，同样前置一个空格（即上例中的 |0.8|）。该因子只在使用 |double| 选项、即有所谓“内线宽”时才纳入考虑。对双线，可区分三种“线宽”：内线宽 $w_i$、两条外线的线宽 $w_o$、以及“总线宽”$w_t = w_i + 2w_o$。下例中 $w_i = 3\mathrm{pt}$、$w_o=1\mathrm{pt}$、$w_t = 5\mathrm{pt}$。计算长度时，公式 $\meta{尺寸} + \meta{线宽因子}\cdot w$ 中 $w$ 应取哪个线宽并不显而易见，取 $w_t$ 或 $w_o$ 都有道理。为此用 \meta{外因子} 在二者间选择，甚至混合：\tikzname 取 $w = \meta{外因子} w_o + (1-\meta{外因子})w_t$。于是，外因子为 $0$ 时（如下例第一个，也是未指定时的默认），算得的 $w$ 为总线宽 $w_t = 5\mathrm{pt}$。由于 $w=5\mathrm{pt}$，第一例总长度为 $15pt$（因因子 |3|）。相反，最后一例外因子为 1，故 $w = w_o = \mathrm{1pt}$，所得长度为 3pt。中间情形，5pt 与 1pt 的“中点”为 3pt，故长度为 9pt。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [line width=1pt, double distance=3pt,
+             arrows = {-Latex[length=0pt 3 0]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [line width=1pt, double distance=3pt,
+             arrows = {-Latex[length=0pt 3 .5]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [line width=1pt, double distance=3pt,
+             arrows = {-Latex[length=0pt 3 1]} ] (0,0) -- (1,0);
+\end{codeexample}
+
+    \medskip
+    \noindent \textbf{精确长度。}
+    对只是轮廓、再填色的箭头头部种类，所指定长度应\emph{恰好}等于尖端到后端的距离。但当箭头头部由描画线条得到时，|length| 究竟指描画线条路径的延展，还是所得像素的延展（后者因描画笔粗细而更宽），就不那么明确了。规则如下：
+    %
+    \begin{enumerate}
+        \item 若箭头头部由闭合路径构成（如 |Stealth|、|Latex|），设想用斜接线帽从左到右画出该头部。则 |length| 应为第一个画出的“像素”到最后一个“像素”的水平距离。因此要计入描画线条的粗细和斜接端部：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz{
+  \draw [line width=1mm, -{Stealth[length=10mm, open]}]
+          (0,0) -- (2,0);
+  \draw [|<->|] (2,.6) -- node[above=1mm] {10mm} ++(-10mm,0);
+}
+\end{codeexample}
+            %
+        \item 若上述情形改用圆角连接（选择方式见第~\ref{section-arrow-key-caps} 节），箭头尺寸仍应与第一种情形相同（即如同使用斜接连接）。这样在两种模式混用、或日后想切换模式时，能保持一定“视觉一致”。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz{
+  \draw [line width=1mm, -{Stealth[length=10mm, open, round]}]
+          (0,0) -- (2,0);
+  \draw [|<->|] (2,.6) -- node[above=1mm] {10mm} ++(-10mm,0);
+}
+\end{codeexample}
+            %
+            但如上例所示，圆角箭头仍会正好“顶在”线条应结束的点上（上例即 |(2,0)|）。不受影响的只是箭头的缩放。
+  \end{enumerate}
+\end{key}
+
+\begin{key}{/pgf/arrow keys/width=\meta{尺寸}| |\opt{\meta{线宽因子}}%
+        | |\opt{\meta{外因子}}}
+    本键类似 |length| 键，只是规定箭头头部的“宽度”；故宽与长相同时，箭头恰与正方形四边相切（“减半”箭头头部为例外，见第~\ref{section-arrow-key-harpoon} 节）。\meta{尺寸} 之后两个可选因子数字的含义与 |length| 键相同。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Latex[width=10pt, length=10pt]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Latex[width=0pt 10, length=10pt]}] (0,0) -- (1,0);
+\end{codeexample}
+\end{key}
+
+\begin{key}{/pgf/arrow keys/width'=\meta{尺寸}| |\opt{\meta{长度因子}| |\opt{线宽因子}}}
+    本键（注意撇号）效果类似 |width| 键。区别在于第二个（仍为可选的）参数 \meta{长度因子} 规定宽度时，取的不是线宽的倍数，而是箭头长度的倍数。
+
+    其思路是：写 |width'=0pt 0.5| 时，箭头宽度为其长度的一半。事实上，|Stealth| 等标准箭头头部的默认宽度就是这样指定的，因而改变箭头长度时，宽度也随之变化，以保持箭头头部的长宽比。反过来，若不改长度而修改 |width'| 中的因子，就改变了箭头头部的长宽比。
+
+    注意，后续对长度的修改会纳入计算。例如，写出
+    %
+\begin{codeexample}[code only]
+length = 10pt, width'=5pt 2, length=7pt
+\end{codeexample}
+    %
+    时，所得宽度为 $19\mathrm{pt} = 5\mathrm{pt} + 2\cdot 7\mathrm{pt}$。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Latex[width'=0pt .5, length=10pt]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Latex[width'=0pt .5, length=15pt]}] (0,0) -- (1,0);
+\end{codeexample}
+    %
+    第三个（同样可选的）参数允许在按长度算得的值上再加线宽的某个倍数。
+\end{key}
+
+
+\begin{key}{/pgf/arrow keys/inset=\meta{尺寸}| |\opt{\meta{线宽因子}}%
+        | |\opt{\meta{外因子}}}
+    本键只对 |Stealth| 等部分箭头头部有意义。它规定箭头头部内部某部分向内缩进的距离；对 |Stealth| 箭头头部，即后角向内移动的距离。
+
+    该距离的计算方式与 |length|、|width| 相同：在 \meta{尺寸} 上加 \meta{线宽因子} 倍线宽，而线宽按 |length| 键所述、由 \meta{外因子} 计算。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Stealth[length=10pt, inset=5pt]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Stealth[length=10pt, inset=2pt]}] (0,0) -- (1,0);
+\end{codeexample}
+
+    对 |Latex| 这类没有“自然内缩”的多数箭头，本键无效。
+\end{key}
+
+\begin{key}{/pgf/arrow keys/inset'=\meta{尺寸}| |\opt{\meta{长度因子}}| |\opt{\meta{线宽因子}}}
+    本键类似 |inset|，只是同 |width'| 一样，第二个参数取箭头长度的倍数而非线宽的倍数。例如，|Stealth| 箭头把 |inset'| 设为 |0pt 0.325|，以确保未另作指定时，内缩量始终为箭头长度的 $13/40$。
+\end{key}
+
+\begin{key}{/pgf/arrow keys/angle=\meta{角度}|:|\meta{尺寸}%
+        | |\opt{\meta{线宽因子}}%
+        | |\opt{\meta{外因子}}}
+    本键同时设置箭头头部的 |length| 和 |width|。长度取 \meta{角度} 的余弦，宽度取 \meta{角度} 一半正弦的两倍（这条略显别扭的规则保证：使用本选项时，|Stealth| 箭头尖端的张角为 \meta{角度}）。与 |length| 键一样，若给出可选因子，则在计算正弦、余弦之前，先把线宽的某个倍数加到 \meta{尺寸} 上。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Stealth[inset=0pt, angle=90:10pt]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Stealth[inset=0pt, angle=30:10pt]}] (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/arrow keys/angle'=\meta{角度}}
+    把箭头宽度设为 $\meta{角度}/2$ 正切的两倍乘以箭头长度。所得箭头头部尖端张角为 \meta{角度}，且所指定的 |length| 保持不变。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Stealth[inset=0pt, length=10pt, angle'=90]}]
+            (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Stealth[inset=0pt, length=10pt, angle'=30]}]
+            (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{缩放}
+
+上一节看到，有很多选项可对箭头头部的长、宽做“精细控制”。但有些情形并不在乎箭头长 4pt 还是 4.2pt，只是“想让它比通常稍大一点”。这时以下键有用：
+
+\begin{key}{/pgf/arrow keys/scale=\meta{因子} (initially 1)}
+    在处理完前节（及后续各节）列出的所有其他选项后，\tikzname 对算得的箭头头部长度、内缩量和宽度（可能还有专用箭头头部种类定义的其他尺寸参数）施加\emph{缩放}。一切都按给定 \meta{因子} 简单缩放。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \draw [arrows = {-Stealth[]}]          (0,1)   -- (1,1);
+  \draw [arrows = {-Stealth[scale=1.5]}] (0,0.5) -- (1,0.5);
+  \draw [arrows = {-Stealth[scale=2]}]   (0,0)   -- (1,0);
+}
+\end{codeexample}
+    %
+    注意：缩放（一如既往）对线宽\emph{无}影响，对箭头留白（|sep|）也无影响。
+\end{key}
+
+用以下键可对缩放做更细粒度的控制（|scale| 键只是同时设置下面两个键的简写）：
+
+\begin{key}{/pgf/arrow keys/scale length=\meta{因子} (initially 1)}
+    本因子类似 |scale|，但只作用于“沿箭头轴”的尺寸，即长度和内缩量，不作用于宽度。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \draw [arrows = {-Stealth[]}]                 (0,1)   -- (1,1);
+  \draw [arrows = {-Stealth[scale length=1.5]}] (0,0.5) -- (1,0.5);
+  \draw [arrows = {-Stealth[scale length=2]}]   (0,0)   -- (1,0);
+}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/arrow keys/scale width=\meta{因子} (initially 1)}
+    类似 |scale length|，但作用于与宽度相关的尺寸。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \draw [arrows = {-Stealth[]}]                 (0,1)   -- (1,1);
+  \draw [arrows = {-Stealth[scale width=1.5]}] (0,0.5) -- (1,0.5);
+  \draw [arrows = {-Stealth[scale width=2]}]   (0,0)   -- (1,0);
+}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{圆弧角度}
+
+少数箭头头部主要由圆弧构成，圆弧长度可指定。对这些箭头头部使用以下键：
+
+\begin{key}{/pgf/arrow keys/arc=\meta{度数} (initially 180)}
+    把箭头中圆弧的角度设为 \meta{度数}。注意，本键与 |angle| 键很不相同，后者“只是设置长、宽的一种花哨方式”。相反，|arc| 键用于设置作为箭头头部一部分的圆弧的度数：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] {
+  \draw [arrows = {-Hooks[]}]         (0,1)   -- (1,1);
+  \draw [arrows = {-Hooks[arc=90]}]   (0,0.5) -- (1,0.5);
+  \draw [arrows = {-Hooks[arc=270]}]  (0,0)   -- (1,0);
+}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{倾斜}
+
+可用以下键让箭头头部“倾斜”：
+
+\begin{key}{/pgf/arrow keys/slant=\meta{因子} (initially 0)}
+    倾斜用于为箭头头部制造“斜体”效果：所有箭头头部相对箭头轴略微“倾斜”：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \draw [arrows = {->[]}]         (0,1)   -- (1,1);
+  \draw [arrows = {->[slant=.5]}] (0,0.5) -- (1,0.5);
+  \draw [arrows = {->[slant=1]}]  (0,0)   -- (1,0);
+}
+\end{codeexample}
+    %
+    倾斜有一点需注意：倾斜通过所谓“画布变换”完成，不影响箭头头部的定位。尤其，若箭头头部倾斜到开始超出箭头末端，也不会改变其定位。
+
+    再举一例，用倾斜配合斜体文字：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,graphs}}]
+\tikz [>={[slant=.3] To[] To[]}]
+  \graph [math nodes] { A -> B <-> C };
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{反向、减半、互换}
+\label{section-arrow-key-harpoon}
+
+\begin{key}{/pgf/arrow keys/reversed}
+    给箭头头部添加本键会“反向”，使其指向相反方向（但仍位于未反向箭头头部本会绘制的那一端；即只把头部反向）。对多数箭头头部，这只是内部翻转坐标系；但有些箭头头部对反向头部实际使用略不同的版本（即头部与线条连接处看起来奇怪时）。这些都自动完成，无需操心。
+
+    连用两次本键，效果抵消，这对定义简写很有用（后文讨论）。
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [arrows = {-Stealth[reversed]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [arrows = {-Stealth[reversed, reversed]}] (0,0) -- (1,0);
+\end{codeexample}
+\end{key}
+
+\begin{key}{/pgf/arrow keys/harpoon}
+    本键要求只绘制箭头头部的“左半”：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [arrows = {-Stealth[harpoon]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [arrows = {->[harpoon]}] (0,0) -- (1,0);
+\end{codeexample}
+    %
+    |reversed| 键至少在基本层面为所有箭头头部种类支持，而本键则要求设计者在箭头头部代码中专门考虑，实现时往往需特别留意。因此只有部分箭头头部支持它。
+\end{key}
+
+\begin{key}{/pgf/arrow keys/swap}
+    本键把箭头头部沿线轴翻转。只对不对称箭头头部有意义，例如用 |harpoon| 选项生成的鱼叉。
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [arrows = {-Stealth[harpoon]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [arrows = {-Stealth[harpoon,swap]}] (0,0) -- (1,0);
+\end{codeexample}
+    %
+    互换始终可行，箭头头部实现者无需写专门代码。
+\end{key}
+
+\begin{key}{/pgf/arrow keys/left}
+    |harpoon| 的简写。
+\end{key}
+
+\begin{key}{/pgf/arrow keys/right}
+    |harpoon, swap| 的简写。
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [arrows = {-Stealth[left]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [arrows = {-Stealth[right]}] (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{着色}
+
+箭头头部用与常规路径相同的基本机制绘制，故可描画（描边）和/或填充。不过，我们通常希望箭头头部颜色与路径描边颜色一致，即使填充路径用了别的颜色。另一方面，有时也希望为箭头头部使用一种特殊颜色，既不同于主线颜色，也不同于填充颜色。
+
+以下选项用于配置箭头头部如何着色：
+
+\begin{key}{/pgf/arrow keys/color=\meta{颜色或空} (initially \normalfont empty)}
+    通常，箭头头部取其所附路径的颜色。更准确地说，它取当前“描边色”（也称“描画色”），可用 |draw=|\meta{某颜色} 设置。给箭头头部添加选项 |color=|（注意，这样指定的是“空”颜色），即要求箭头头部取路径的默认描画色。由于这是默认行为，通常无需指定任何东西：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [red, arrows = {-Stealth}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [blue, arrows = {-Stealth}] (0,0) -- (1,0);
+\end{codeexample}
+
+    而为本选项提供 \meta{颜色} 时，即要求箭头头部\emph{改用}该颜色，而非主路径颜色：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [red, arrows = {-Stealth[color=blue]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [red, arrows = {-Stealth[color=black]}] (0,0) -- (1,0);
+\end{codeexample}
+
+    与常规 \tikzname 选项中的 |color| 选项类似，可省略选项的 |color=| 部分。每当遇到 \tikzname 不认识的 \meta{箭头键}，它会检查该键是否为颜色名，若是则执行 |color=|\meta{箭头键}。故上例第一个可改写为：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [red, arrows = {-Stealth[blue]}] (0,0) -- (1,0);
+\end{codeexample}
+
+    该 \meta{颜色} 同时作用于构造路径所用的描画与填充操作。例如，尽管 |Stealth| 箭头头部看起来像填色四边形，实际是先描画一个四边形，再用与描画相同的颜色填充（区别见下文 |fill| 选项）。
+
+    |color| 设为空文本时，始终用描画色填充箭头头部，即使为填充路径指定了别的颜色：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [draw=red, fill=red!50, arrows = {-Stealth[length=10pt]}]
+                          (0,0) -- (1,1) -- (2,0);
+\end{codeexample}
+    %
+    如上例所示，填充区域与预期不尽相同。原因是路径在内部被略微缩短，使“粗线”末端位于箭头头部内部，从而得到“干净”的箭头头部。
+
+    一般而言，最好不要给已填充的路径加箭头头部。
+\end{key}
+
+\begin{key}{/pgf/arrow keys/fill=\meta{颜色} (default \normalfont is scope's color setting)}
+    用本键显式设置填充箭头头部所用颜色。该颜色可不同于描画（描边）箭头头部所用颜色：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \draw [help lines] (0,-.5) grid [step=1mm] (1,.5);
+  \draw [thick, red, arrows = {-Stealth[fill=white,length=15pt]}] (0,0) -- (1,0);
+}
+\end{codeexample}
+    %
+    也可指定特殊“颜色”|none|，此时箭头头部完全不填充（连白色也不填）：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \draw [help lines] (0,-.5) grid [step=1mm] (1,.5);
+  \draw [thick, red, arrows = {-Stealth[fill=none,length=15pt]}] (0,0) -- (1,0);
+}
+\end{codeexample}
+    %
+    参数留空或完全省略时，不设置显式填充色，即填充色由当前作用域内最近一次使用的填充色决定。
+
+    注意，这种“开放”箭头头部在某些情形下较难绘制：问题在于线条必须缩短恰好的量，使其正好终止于箭头头部后端。某些情形（尤其使用双线时）无法做到。
+
+    \begin{key}{/pgf/arrow keys/open}
+        |fill=none| 的简写。
+    \end{key}
+
+    同时使用 |color| 和 |fill| 选项时，|color| 必须在前，因为它会把填充重置为描画所指定的颜色。
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \draw [help lines] (0,-.5) grid [step=1mm] (1,.5);
+  \draw [thick, red, arrows = {-Stealth[color=blue, fill=white, length=15pt]}]
+        (0,0) -- (1,0);
+}
+\end{codeexample}
+
+    注意：把 |fill| 设为特殊颜色 |pgffillcolor|，可使箭头头部用填充主路径的颜色填充。（该特殊颜色始终可用，且始终设为图形状态当前填充色。）：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [ultra thick] \draw [draw=red, fill=red!50,
+                           arrows = {-Stealth[length=15pt, fill=pgffillcolor]}]
+                          (0,0) -- (1,1) -- (2,0);
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{线条样式}
+\label{section-arrow-key-caps}
+
+箭头头部由描画并可能填充构成头部的路径来创建。\tikzname 描画路径时，该路径可有不同描画方式（如虚线）。三个尤其重要的参数是：线连接、线帽（入门见第~\ref{section-line-cap} 节）以及线宽（粗细）。
+
+每次描画箭头头部时，\tikzname 都会重置线帽和线连接，因为通常不希望它们的设置“溢出”到箭头头部的绘制方式。不过，可以为某个箭头头部显式修改这些值：
+
+\begin{key}{/pgf/arrow keys/line cap=\meta{|round| 或 |butt|}}
+    把箭头中所画线条的线帽设为圆帽或平帽。（与常规线条不同，不允许 |rect| 帽。）自然，对路径闭合的箭头本键无效。
+
+    每个箭头头部都有默认线帽值，可用本选项覆盖。
+
+    改变帽型不应对箭头尺寸有影响。但会影响箭头精确“尖端”的位置，因为尖端始终恰在箭头末端：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Computer Modern Rightarrow[line cap=butt]}]
+        (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Computer Modern Rightarrow[line cap=round]}]
+        (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Bracket[reversed,line cap=butt]}]
+        (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Bracket[reversed,line cap=round]}]
+        (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/arrow keys/line join=\meta{|round| 或 |miter|}}
+    把线连接设为圆角或斜接（不允许 |bevel|）。本键只对含“角”的路径有效。规则与 |line cap| 相同：不影响尺寸，但影响尖端：
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Computer Modern Rightarrow[line join=miter]}]
+        (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Computer Modern Rightarrow[line join=round]}]
+        (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Bracket[reversed,line join=miter]}]
+        (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Bracket[reversed,line join=round]}]
+        (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{key}
+
+以下键同时设置上述两者：
+
+\begin{key}{/pgf/arrow keys/round}
+    |line cap=round, line join=round| 的简写，得到“圆角”箭头头部。
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Computer Modern Rightarrow[round]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Bracket[reversed,round]}] (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/arrow keys/sharp}
+    |line cap=butt, line join=miter| 的简写，得到“尖锐”或“尖细”箭头头部。
+    %
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Computer Modern Rightarrow[sharp]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=3cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [line width=2mm]
+  \draw [arrows = {-Bracket[reversed,sharp]}] (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{key}
+
+也可设置箭头头部内部所用线条的宽度：
+
+\begin{key}{/pgf/arrow keys/line width=\meta{尺寸}| |\opt{\meta{线宽因子}}%
+        | |\opt{\meta{外因子}}}
+    本键设置箭头头部内部描画（外）轮廓所用线宽。把该宽度设为 |0pt|（只对闭合头部有意义）时，箭头头部只填充。这对某些小箭头头部、以及弯曲箭头头部可能渲染更好（因为线连接也会弯曲，而非“斜接”）。
+
+    因子含义与 |length|、|width| 键相同。
+    %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Latex[line width=0.1pt, fill=white, length=10pt]}] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [arrows = {-Latex[line width=1pt, fill=white, length=10pt]}] (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/arrow keys/line width'=\meta{尺寸}| |\opt{\meta{长度因子}}}
+    同 |line width|，只是因子相对 |length| 取值。
+\end{key}
+
+
+\subsubsection{弯曲与伸缩}
+\label{section-arrow-flex}
+
+到目前为止，我们只在直线末端加箭头头部，这在某种意义上“容易”。若要加箭头的线条是曲线，事情就困难得多。下面看看可采取的不同做法及其配置。
+
+先体会其中的困难：考虑如下情形：在某 $x$ 坐标处有一面“灰墙”，一条红线终止于墙的中央。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\def\wall{ \fill     [fill=black!50]  (1,-.5) rectangle (2,.5);
+           \pattern  [pattern=bricks] (1,-.5) rectangle (2,.5);
+           \draw     [line width=1pt]  (1cm+.5pt,-.5) -- ++(0,1); }
+\begin{tikzpicture}
+  \wall
+  % The "line"
+  \draw [red,line width=1mm] (-1,0) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+现在想给红线加一个蓝色开放箭头头部，如 |Stealth[length=1cm,open,blue]|：
+%
+\begin{codeexample}[setup code,hidden]
+\usetikzlibrary{patterns}
+\def\wall{ \fill     [fill=black!50]  (1,-.5) rectangle (2,.5);
+           \pattern  [pattern=bricks] (1,-.5) rectangle (2,.5);
+           \draw     [line width=1pt]  (1cm+.5pt,-.5) -- ++(0,1); }
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red,line width=1mm,-{Stealth[length=1cm,open,blue]}]
+        (-1,0) -- (1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+关于这个蓝色箭头头部有几点值得注意：
+%
+\begin{enumerate}
+    \item 注意，红线不再一直延伸到墙。事实上，红线大致正好终止于与蓝线相交处，箭头头部留空。回想红线本应是路径 |(-2,0)--(1,0)|；但它显然短了不少（精确说缩短了 6.25mm）。这种效果在 \tikzname 中称为\emph{路径缩短}。
+    \item 即使大幅缩小，箭头尖端也只“触及”墙。原路径终止、箭头头部当前应位于的这个点，在 \tikzname 中称为\emph{尖端终点}（tip end）。
+    \item 最后，红线与蓝线接触处即原路径“视觉上终止”的点。注意，它并不等于距墙为箭头 |length| 的点，而是距墙为 |length| 减 |inset| 的点。我们称此点为箭头的\emph{视觉终点}。
+\end{enumerate}
+
+如前所述，对直线，缩短路径、旋转并平移箭头头部，使其精确终止于尖端终点、且视觉终点位于从尖端终点到线条起点的连线上，相对容易。
+
+对曲线，事情困难得多，\tikzname 依据给箭头添加的不同选项，以不同方式应对。下面是一条想加箭头头部的红色曲线（原直线以浅红显示）：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm] (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+处理曲线的第一种方式称为“快速但粗糙”法（不过选择该方式的选项被客气地称作 |quick|……）：
+
+\begin{key}{/pgf/arrow keys/quick}
+    回想，\tikzname 中的曲线实际是贝塞尔曲线：它们在特定点起止，我们指定两个向量，起点一个、终点一个，给出曲线在这些点的切线。尤其，对曲线终点，存在一个称为曲线\emph{第二支撑点}的点，曲线终点的切线经过它。上例中，第二支撑点位于浅红线中点，而红线接触墙处的切线确实完全水平。
+
+    要把箭头头部加到曲线路径，首要目标是把路径“缩短”6.25mm。遗憾的是，这比直线路径困难得多。给箭头头部添加 |quick| 选项（未加载专门库时也是默认）时，我们略作弊：并不真的沿路径走 6.25mm，而只是把曲线末端\emph{沿切线}平移 6.25mm（这容易计算）。同时须把第二支撑点平移相同距离，以保证末端切线不变。结果如下：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Stealth[length=1cm,open,blue,quick]}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    上图主要问题是红线不再等于原红线（注意末端曲率更尖）。本例中这不算太糟，但给曲线加箭头头部竟改变了曲线整体形状，这“绝不是好事”。若有几条相似曲线而箭头头部不同，尤其令人困扰：原本相似的曲线突然看起来不一样了。
+
+    该法另一大问题是：只有单个箭头头部时效果才好。多个头部时，像 |quick| 选项那样只沿切线平移，结果难以令人满意：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{[quick,sep]>>>}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    注意，第三个箭头头部已不真正位于曲线上。
+\end{key}
+
+由于 |quick| 键的不足，已实现更强大的线条缩短与箭头旋转机制。要用它们，需加载以下库：
+
+\begin{tikzlibrary}{bending}
+    加载本库以使用 |flex|、|flex'| 或 |bending| 箭头键。加载后，除非为箭头头部显式选择 |quick|，否则 |flex| 成为所有路径的默认模式。
+\end{tikzlibrary}
+
+\begin{key}{/pgf/arrow keys/flex=\opt{\meta{因子}} (default 1)}
+    加载 |bending| 库后，本键默认作用于所有箭头头部。效果如下：
+    %
+    \begin{enumerate}
+        \item 不再只把箭头视觉终点沿曲线末端切线平移，而是真正沿曲线移动必要距离。该操作比 |quick| 昂贵——但并\emph{不那么}昂贵，只是贵到不值得为所有箭头头部默认选用。实现中确实做了取舍：以精度换速度，故线端平移的距离未必\emph{恰好}6.25mm，只是相当接近。
+        \item 相应更新线条的支撑点，使缩短后的线条仍\emph{精确}沿原线。即 |quick| 造成的曲线变形不会发生。
+        \item 接着按以下方式旋转并平移箭头头部：先平移，使其尖端恰在原线终止的尖端终点；再旋转箭头，使\emph{视觉终点位于线上}：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Stealth[length=1cm,open,blue,flex]}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    \end{enumerate}
+
+    如例所示，|flex| 选项结果美观且不使路径变形。
+
+    不过 |flex| 选项有一个可能的问题：箭头头部不再沿路径末端切线指向。这是否构成问题因人而异，但尤其对较大的箭头头部，读者会借助头部朝向判断线条切线方向。若该切线很重要（例如应水平），就可能需要强制箭头“真正指向切线方向”。
+
+    为此，|flex| 选项带可选 \meta{因子} 参数，默认 |1|。该因子规定箭头头部旋转多少：设为 |0| 时，箭头恰沿尖端处曲线切线指向；设为 |1| 时，箭头恰沿曲线上视觉终点到尖端的连线指向。取中间值时，在两个极端之间插值旋转；故 |flex=.5| 把箭头视觉终点“从切线方向向线上实际位置转一半”。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Stealth[length=1cm,open,blue,flex=0]}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Stealth[length=1cm,open,blue,flex=.5]}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    注意上例中红线在开放箭头头部内可见。开放箭头头部与 |1| 以外的 flex 值配合不佳。下面是 |flex=0| 键更现实的用法：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Stealth[length=1cm,flex=0]}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    一条路径上有多个箭头头部时，|flex| 选项独立定位它们，使每个都最优地落在路径上：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{[flex,sep]>>>}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/arrow keys/flex'=\opt{\meta{因子}} (default 1)}
+    |flex'| 键几乎与 |flex| 键相同。唯一区别是：因子 |1| 对应的旋转使箭头头部落在红线上的不是视觉终点，而是箭头头部的“最终后端”。例中，不是距尖端 |6.25mm| 的点落在路径上，而是距尖端 |1cm| 的点落在路径上：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Stealth[length=1cm,open,blue,flex']}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    其余方面，因子作用同 |flex|；事实上 |flex=0| 与 |flex'=0| 效果相同。
+
+    本选项主要并非用于 |Stealth| 这类箭头头部，而是用于大曲率曲线中标准 |>| 这类头部：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Computer Modern Rightarrow[flex]}]
+        (0,-.5) .. controls (1,-.5) and (0.5,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    例中，|flex| 选项并未真正伸缩箭头，因为对 Computer Modern 这类箭头，视觉终点就是箭头头部本身——红线确实几乎终止于原处。
+
+    不过你可能觉得箭头头部“不对”，应当旋转。这正是 |flex'| 选项的作用：它让头部“后端”与红线对齐：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Computer Modern Rightarrow[flex'=.75]}]
+        (0,-.5) .. controls (1,-.5) and (0.5,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    例中我用 |flex'=.75|，以免效果过于夸张。通常需要调一调才能得到“完美对齐的箭头头部”，但 |.75| 一般是个好起点。
+\end{key}
+
+\begin{key}{/pgf/arrow keys/bend}
+    \emph{弯曲}箭头头部是在曲线上定位箭头头部的激进解法：箭头头部不再“刚性”，而是图形本身沿曲线弯曲。优点是切线错误、过度伸缩等问题全部消失。缺点是计算时间更长（弯曲箭头比伸缩\emph{昂贵得多}，更不用说快速模式），且过度弯曲会得到难看的头部。另一方面，多数箭头头部的弯曲版本视觉上相当悦目，显得精致：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Stealth[length=20pt,bend]}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{[bend,sep]>>>}]
+        (-1,-.5) .. controls (0,-.5) and (0,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\begin{tikzpicture}
+  \wall
+  \draw [red!25,line width=1mm] (-1,0) -- (1,0);
+  \draw [red,line width=1mm,-{Stealth[bend,round,length=20pt]}]
+        (0,-.5) .. controls (1,-.5) and (0.25,0) .. (1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+% TODOsp: codeexamples: `bending` library is needed up to here
+% TODOsp: codeexamples: `\def\wall` + `patterns` library are needed up to here
+% TODOsp: codeexamples: `arrows.meta` library needed up to here
+
+
+\subsection{箭头头部规格}
+\label{section-arrow-spec}
+
+\subsubsection{语法}
+
+为路径起点和终点选择箭头头部时，可以指定一整串箭头头部，每个都有自己的局部选项。本节开头指出，选择起点、终点箭头头部的语法如下：
+%
+\begin{quote}
+    \meta{起点规格}|-|\meta{终点规格}
+\end{quote}
+
+下面细看这些规格可以是什么样。\meta{起点规格} 的一般语法如下：
+%
+\begin{quote}
+    \opt{|[|\meta{所有头部共用选项}|]|} \meta{第一个箭头规格}
+    \meta{第二个箭头规格} \meta{第三个箭头规格} \dots
+\end{quote}
+%
+可见，箭头规格可以以方括号中的若干选项开头。此时 \meta{所有头部共用选项} 确实会应用于其后所有箭头头部。（稍后会看到，还可在更多位置指定选项；选项应用顺序的列表见后文。）
+
+规格主体是一串单个箭头头部规格。这种规格有三种：
+%
+\begin{enumerate}
+    \item 形如 \meta{箭头头部种类名}|[|\meta{选项}|]|。
+    \item 形如 \meta{简写}|[|\meta{选项}|]|。
+    \item 形如 \meta{单字符简写}\opt{|[|\meta{选项}|]|}。注意，只有这种形式的方括号可省略。
+\end{enumerate}
+
+最简单的是第一种：它把 \meta{箭头头部种类名} 的头部加入箭头序列，并应用 \meta{选项}；在起点（\meta{起点规格}）或终点（\meta{终点规格}）。注意，\meta{起点规格} 中这样指定的第一个箭头头部位于曲线最起点，而 \meta{终点规格} 顺序相反：最后指定的箭头头部位于曲线最末端。
+
+这意味着下面这样的规格会在线上得到完全对称的箭头头部（如预期）：
+%
+\begin{quote}
+    |Stealth[] Latex[] - Latex[] Stealth[]|
+\end{quote}
+%
+
+重要的是：即使箭头头部没有 \meta{选项}，仍需写出方括号以标示头部名称结束。事实上，开方括号用于把箭头规格切分为各个名称。
+
+除 \meta{箭头头部种类名} 外，也可给出所谓\emph{简写}的名称。简写看起来与普通种类名无异，事实上你常常不知不觉就在用简写。其思路是：与其写 |Computer Modern Rightarrow|，不如只写 |Rightarrow|，或只写 |To|，甚至只写 |>|。为此可创建一个简写，告知 \tikzname：每次使用该简写，实际指另一种箭头头部。（实际上简写更强大，详见第~\ref{section-arrow-tip-macro} 节。）简写遵循与普通种类相同的规则：\emph{必须}提供方括号，以便 \tikzname 在更长的规格中找到名称结束。
+
+第三种规格只由单个字母构成，如 |>|、|)|、|*|，甚至 |o|、|x|（但不可用 |[|、|]|、|-|，它们会混淆解析器）。这些单字母规格无例外地都是选择某个“真正”箭头头部的简写。单字母箭头头部的一个重要特点是：后接选项并非必需（但可以有）。
+
+既然单字母简写可用任意字母，\tikzname 如何判断 |foo[]| 指的是无选项的种类 |foo|，还是名为 |f| 的箭头头部后跟两个名为 |o| 的头部？又或是 |f| 后跟名为 |oo| 的头部？为解决此问题，按以下规则判定适用上述三种规格中的哪一种：先检查从当前位置到下一个开方括号（或到末尾）的整段是否为箭头头部名或简写名。本例先按此规则测试 |foo|。只有当 |foo| 既非种类名也非简写名时，\tikzname 才考虑规格首字母（本例 |f|）。若它不是简写名，则报错；否则把 |f| 对应的头部加入列表，再对剩余部分重新开始。于是接着测试 |oo| 是否为头部名或简写名，若不是再测试 |o|。
+
+以上规则意味着：箭头序列若主要由单字母名或由较长名称构成，都比较容易指定。示例：
+%
+\begin{itemize}
+    \item |->>>| 解释为三次 |>| 简写，因为 |>>>| 不是任何种类名（|>>| 也不是）。
+    \item |->[]>>| 效果同上。
+    \item |-[]>>>| 效果相同。
+    \item |->[]>[]>[]| 亦然。
+    \item |->Stealth| 得到 |>| 头部，末端再跟一个 |Stealth| 箭头。
+    \item |-Stealth>| 非法，因为没有 |Stealth>| 这个头部，且 |S| 也不是任何头部名。
+    \item |-Stealth[] >| 合法，实现了上一条大概想表达的意思。
+    \item |< Stealth-| 合法，是 |-Stealth[] >| 的对应写法。
+    \item |-Stealth[length=5pt] Stealth[length=6pt]| 选择两个 stealth 头部，只是线端尺寸略有不同。
+\end{itemize}
+
+一个有趣的问题是：伸缩、弯曲与多个箭头头部如何相互作用？毕竟伸缩与快速模式缩短路径的方式不同，无法真正混用。规则如下：分别对起点、终点规格独立检查其中是否至少有一个头部使用了 |flex|、|flex'| 或 |bend| 选项。若是，则忽略其他头部的所有 |quick| 设置，视同也为它们选择了 |flex|。
+
+
+\subsubsection{指定留白}
+
+连用多个箭头头部时，它们都加在线条起点或终点：
+%
+\begin{codeexample}[]
+\tikz \draw [<<<->>>>] (0,0) -- (2,0);
+\end{codeexample}
+%
+问题在于它们之间的距离是多少。为此，以下箭头键很重要：
+
+\begin{key}{/pgf/arrow keys/sep=\meta{尺寸}| |\opt{\meta{线宽因子}}| |\opt{\meta{外因子}} (default 0.88pt .3 1)%
+}
+    为线端指定一串箭头头部时，通常把它们排成：每个箭头的尖端恰落在下一箭头的“后端”（起点规格当然顺序相反）。设置 |sep| 选项后，不再恰好接触下一箭头后端，而是额外加入指定 \meta{尺寸} 的间距（距离也可为负，使头部重叠）。可选因子含义与 |length| 键相同，详见该键。
+
+    看几个例子。先看两个头部、间距各不相同的情形：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \draw [-{>[sep=1pt]>[sep= 2pt]>}] (0,1.0) -- (1,1.0);
+  \draw [-{>[sep=1pt]>[sep=-2pt]>}] (0,0.5) -- (1,0.5);
+  \draw [-{>         >[sep]     >}] (0,0.0) -- (1,0.0);
+}
+\end{codeexample}
+
+    也可为序列最后一个头部（终点规格；否则为第一个）指定 |sep|。此时该头部不会恰好“接触”路径终点，而是留出指定间距。这通常很值得。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,positioning}}]
+\tikz {
+  \node [draw] (A) {A};
+  \node [draw] (B) [right=of A] {B};
+
+  \draw [-{>>[sep=2pt]}] (A) to [bend left=45] (B);
+  \draw [- >>          ] (A) to [bend right=45] (B);
+}
+\end{codeexample}
+    %
+    事实上，给头部加 |sep| \emph{非常}值得，故通常会在文件靠前处写类似 |>={To[sep]}| 的设置。
+
+    有一个箭头头部在此处很有用：种类 |_|。它什么也不画、长度为零，\emph{但}默认带 |sep| 选项。由于是单字母简写，可这样写出简洁“代码”：
+    %
+\begin{codeexample}[]
+\tikz \draw [->_>] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[]
+\tikz \draw [->__>] (0,0) -- (1,0);
+\end{codeexample}
+    %
+    不过，使用 |sep| 选项比用 |_| 头部更快，还可直接指定所需长度。
+\end{key}
+
+
+\subsubsection{指定线条终点}
+
+在前面的串列例子中，路径线条总是终止于最后一个头部（终点规格）或第一个头部（起点规格）。这常常正是所需，但并非总是。幸运的是，指定线条理想终点很容易：专门的单字符简写 |.| 用于标示仍属于线条的最后一个箭头；换言之，线条止于遇到 |.| 之前的最后一个箭头（终点规格），或 |.| 之后的第一个箭头（起点规格）。
+%
+\begin{codeexample}[]
+\tikz [very thick] \draw [<<<->>>] (0,0) -- (2,0);
+\end{codeexample}
+\begin{codeexample}[]
+\tikz [very thick] \draw [<.<<->.>>] (0,0) -- (2,0);
+\end{codeexample}
+\begin{codeexample}[]
+\tikz [very thick] \draw [<<.<-.>>>] (0,0) -- (2,0);
+\end{codeexample}
+\begin{codeexample}[]
+\tikz [very thick] \draw [<<.<->.>>] (0,0) to [bend left] (2,0);
+\end{codeexample}
+
+规格中可有多个点，此时第一个“胜出”（终点规格；否则最后一个）。
+
+注意，|.| 与其他简写一样被解析。尤其，若想在普通种类名后加一个点，需要加方括号：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [very thick] \draw [-{Stealth[] . Stealth[] Stealth[]}] (0,0) -- (2,0);
+\end{codeexample}
+%
+可给 |.| 加选项，但无效；尤其 |sep| 无效，因为点不是箭头。
+
+
+\subsubsection{定义简写}
+\label{section-arrow-tip-macro}
+
+为经常使用的箭头头部名创建“简写”往往很有好处。事实上，多数文档只需一种箭头头部，若能在规格中直接像 |>| 那样引用它会很方便。又如，可能不断在填充圆与非填充圆之间切换作为头部，希望用 |*|、|o| 作这两种情形的简写。最后，也可能只想把 |Computer Modern Rightarrow| 这类长名缩短为 |To| 之类。
+
+所有这些都可通过定义合适的简写解决。使用以下处理器：
+
+\begin{handler}{{.tip}{=\meta{终点规格}}}
+    把 \meta{键} 定义为可在箭头规格内使用的名称。若 \meta{键} 前有路径，该路径被忽略（故箭头头部只有一个“命名空间”）。每次使用它，都会被替换为 \meta{终点规格}。注意：必须\emph{只}提供终点规格；当 \meta{键} 在起点规格中使用时，其中各键的顺序与含义会自动转换。
+    \todosp{remaining instance of bug \#473}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [foo /.tip = {Stealth[sep]. >>}]
+  \draw [-foo] (0,0) -- (2,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [foo /.tip = {Stealth[sep] Latex[sep]},
+       bar /.tip = {Stealth[length=10pt,open]}]
+  \draw [-{foo[red] . bar}] (0,0) -- (2,0);
+\end{codeexample}
+
+    最后一例中，我们用 |foo[red]| 把箭头设为红色。使用简写时给出的任何选项都会传给简写所代表的真实箭头头部。故也可写 |Stealth[sep,red]|、|Latex[sep,red]| 代替 |foo[red]|。换言之，简写按其“含义”的替换是语义替换，而非语法替换。尤其，定义简写时会立即解析 \meta{终点规格}；但这只适用于规格内部立即求值的选项。相反，\meta{终点规格} 内所用某个简写究竟指哪种真实种类，只在每次使用该简写时解析。
+
+    这意味着写出
+    %
+\begin{quote}
+    |dup /.tip = >>|
+\end{quote}
+    %
+    之后又写
+    %
+\begin{quote}
+    |> /.tip = whatever|
+\end{quote}
+    %
+    时，|dup| 的效果如同写出 |whatever[]whatever[]|。你会发现这正是预期行为。
+
+还有一个问题未处理：|>|、|)| 这类单字母头部的不对称。写出
+%
+\begin{codeexample}[]
+\tikz \draw [<->] (0,0) -- (1,0);
+\end{codeexample}
+    %
+    时，我们理所当然期望左端一个朝左的头部、右端一个朝右的头部。但对比
+%
+\begin{codeexample}[]
+\tikz \draw [>->] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [Stealth-Stealth] (0,0) -- (1,0);
+\end{codeexample}
+    %
+    两种情形起点、终点规格文字\emph{完全相同}，但第一种情形我们理所当然期望左侧箭头翻转。
+
+解法是：可为同一箭头头部定义两个名字，分别用于起点规格和终点规格。于是可以规定：起点规格内“|>| 的名字”就是 |<|，上述问题便消失。
+
+    要为简写在起点、终点规格中分别指定不同名字，使用以下语法：不写 \meta{键}，而写 \meta{起点规格名}|-|\meta{终点规格名}。因此要正确设置 |>| 键，实际需要写：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [<-> /.tip = Stealth] \draw [<->>] (0,0) -- (1,0);
+\end{codeexample}
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz [<-> /.tip = Latex] \draw [>-<] (0,0) -- (1,0);
+\end{codeexample}
+
+    注意，即使未把 |<| 设为终点规格箭头名，上述写法也有效！原因是 \tikzname（更准确说是 \pgfname）内部实际使用以下定义：
+    %
+    \begin{quote}
+        |>-< /.tip = >[reversed]|
+    \end{quote}
+    %
+    翻译：“在终点规格中使用 |<| 时，请替换为反向的 |>|；在起点规格中使用 |>| 时，也指这个翻转的 |>|。”
+
+    默认情况下，未加载 |arrows.meta| 库时，|>| 是 |To| 的简写，|To| 是 |to|（旧库箭头）的简写。加载 |arrows.meta| 后，|To| 被重定义为与 |Computer Modern Rightarrow| 相同。
+\end{handler}
+
+\begin{key}{/tikz/>=\meta{终点箭头规格}}
+    这是 |<->/.tip=|\meta{终点箭头规格} 的简写。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\begin{tikzpicture}[scale=2,ultra thick]
+  \begin{scope}[>=Latex]
+    \draw[>->]    (0pt,3ex) -- (1cm,3ex);
+    \draw[|<->>|] (0pt,2ex) -- (1cm,2ex);
+  \end{scope}
+  \begin{scope}[>=Stealth]
+    \draw[>->]    (0pt,1ex) -- (1cm,1ex);
+    \draw[|<<.<->|] (0pt,0ex) -- (1cm,0ex);
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/shorten <=\meta{长度}}
+    沿起点方向把路径缩短 \meta{长度}。
+\end{key}
+
+\begin{key}{/tikz/shorten >=\meta{长度}}
+    沿终点方向把路径缩短 \meta{长度}。
+\end{key}
+
+
+\subsubsection{箭头键的作用域}
+\label{section-arrow-scopes}
+
+可在多处为箭头头部指定键。不过还有最后一处尚未提及：
+
+\begin{key}{/tikz/arrows=|[|\meta{箭头键}|]|}
+    |arrows| 键通常用于设置当前作用域的箭头头部，也可用于为当前作用域设置若干箭头键。当 |arrows| 的参数以开方括号开头、且只在最末尾再有一个闭方括号时，即按 |arrow| 键的这种语义处理。
+
+    \meta{箭头键} 将在当前作用域剩余部分生效。这便于统一设置某些设计参数，或统一开启弯曲，如：
+    %
+\begin{codeexample}[code only]
+\tikz [arrows={[bend]}] ... % Bend all arrows
+\end{codeexample}
+    %
+\end{key}
+
+现在归纳使用箭头头部时各箭头键按什么顺序应用：
+%
+\begin{enumerate}
+    \item 首先应用所谓\emph{默认值}，即一个键各参数的取值。它们在键定义中固定，不可更改。由于最先执行，只是最终兜底。
+    \item 各外层作用域中使用 |arrows=[|\meta{键}|]| 所给的 \meta{键}。
+    \item 递归地，简写内部随箭头头部给出的 \meta{键}。
+    \item 箭头规格开头方括号中给出的键。
+    \item 规格内紧贴箭头头部直接给出的键。
+\end{enumerate}
+
+
+\subsection{参考：箭头头部}
+\label{section-arrows-meta}
+
+\begin{pgflibrary}{arrows.meta}
+    本库定义大量标准“元”箭头头部。“元”指可以多种方式配置这些头部，如改变尺寸、线帽与连接以及许多其他细节。
+
+    本库默认不加载，唯一原因是兼容旧版 \tikzname。但可放心地与旧库 |arrows|、|arrows.spaced| 一并加载使用。
+\end{pgflibrary}
+
+|arrows.meta| 库定义的各类箭头头部可分为以下几组：
+%
+\begin{itemize}
+    \item \emph{倒刺式}（Barbed）箭头头部主要由从尖端“向后指”的线条构成，不填充；对它们填充无效。典型例子是 \tikz [baseline]
+        \draw (0,.5ex) -- (1.5em,.5ex) [-Straight Barb];。已定义的头部如下：
+        %
+        \begin{arrowexamples}
+            \arrowexample Arc Barb[]
+            \arrowexample Bar[]
+            \arrowexample Bracket[]
+            \arrowexample Hooks[]
+            \arrowexample Parenthesis[]
+            \arrowexample Straight Barb[]
+            \arrowexample Tee Barb[]
+        \end{arrowexamples}
+
+        这些头部都可按后文所述以多种方式配置和缩放。上图按“自然”尺寸显示，其选取标准是：线宽 0.4pt 时，宽度与 11pt Computer Modern 中字母“x”的高度相当（并略有“超出”以保持视觉一致）。
+    \item \emph{数学式}箭头头部实为倒刺式的子类，单列出来。它们看起来与数学字体中的箭头头部完全一致，例如标准 \TeX 的 |\to| 符号 $\to$。
+        %
+        \begin{arrowexamples}
+            \arrowexample Classical TikZ Rightarrow[]
+            \arrowexample Computer Modern Rightarrow[]
+            \arrowexampledouble Implies[]
+            \arrowexample To[]
+        \end{arrowexamples}
+        %
+        加载 |arrows.meta| 后，|To| 头部是 |Computer Modern Rightarrow| 的简写。
+    \item \emph{几何式}箭头头部由风筝形、圆形或“隐形战机状”等填充图形构成。典型例子是 \tikz [baseline] \draw (0,.5ex) -- (1.5em,.5ex) [-Stealth];。这些头部也可用“开放”变体，如 \tikz
+        [baseline] \draw (0,.5ex) -- (1.5em,.5ex) [-{Stealth[open]}];。
+        %
+        \begin{arrowexamples}
+            \arrowexample Circle[]
+            \arrowexample Diamond[]
+            \arrowexample Ellipse[]
+            \arrowexample Kite[]
+            \arrowexample Latex[]
+            \arrowexample Latex[round]
+            \arrowexample Rectangle[]
+            \arrowexample Square[]
+            \arrowexample Stealth[]
+            \arrowexample Stealth[round]
+            \arrowexample Triangle[]
+            \arrowexample Turned Square[]
+        \end{arrowexamples}
+
+        以下是“开放”变体：
+        %
+        \begin{arrowexamples}
+            \arrowexample Circle[open]
+            \arrowexample Diamond[open]
+            \arrowexample Ellipse[open]
+            \arrowexample Kite[open]
+            \arrowexample Latex[open]
+            \arrowexample Latex[round,open]
+            \arrowexample Rectangle[open]
+            \arrowexample Square[open]
+            \arrowexample Stealth[open]
+            \arrowexample Stealth[round,open]
+            \arrowexample Triangle[open]
+            \arrowexample Turned Square[open]
+        \end{arrowexamples}
+
+        注意，“开放”头部不同于“白色填充”（后者也可用，只需 |fill=white|）。区别在于：开放箭头会让背景“透过来”，而填充箭头始终遮住背景：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz {
+  \shade [left color=white, right color=red!50] (0,0) rectangle (4,1);
+
+  \draw [ultra thick,-{Triangle[open]}]       (0,2/3) -- ++ (3,0);
+  \draw [ultra thick,-{Triangle[fill=white]}] (0,1/3) -- ++ (3,0);
+}
+\end{codeexample}
+
+    \item \emph{端帽}（Cap）箭头头部用于给线条末端加“端帽”。\tikzname 底层图形语言（\textsc{pdf}、
+        \textsc{postscript} 或 \textsc{svg}）都在很低层级支持三种基本线帽：圆形、直角形、
+        “平端”。使用端帽头部可给线条加新端帽，并让起点、终点使用不同端帽。例子是线条 \tikz
+        [baseline] \draw [line width=1ex, {Round Cap[reversed]}-{Triangle
+        Cap[] . Fast Triangle[] Fast Triangle[]}] (0,0.5ex) -- (2em,0.5ex);。
+        %
+        \begin{arrowcapexamples}
+            \arrowcapexample Butt Cap[]
+            \arrowcapexample Fast Round[]
+            \arrowcapexample Fast Triangle[]
+            \arrowcapexample Round Cap[]
+            \arrowcapexample Triangle Cap[]
+        \end{arrowcapexamples}
+    \item \emph{特殊}箭头头部用于特定用途，不归入以上类别。
+        %
+        \begin{arrowexamples}
+            \arrowexample Rays[]
+            \arrowexample Rays[n=8]
+        \end{arrowexamples}
+\end{itemize}
+
+
+\subsubsection{倒刺式箭头头部}
+
+\begin{arrowtip}{Arc Barb}{
+    本头部在线条末端接一段圆弧，圆弧角度由 |arc| 选项给出。|length|、|width| 参数指 |arc| 取 180 度时的头部尺寸，故 |arc=210| 例中实际长度大于指定 |length|。计算长度、宽度时计入线宽。用 |round| 选项给弧端加圆帽。
+}%
+{length=1.5cm,arc=210}%
+{length=1.5cm,width=3cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[arc=120]
+        \arrowexample[arc=270]
+        \arrowexample[length=2pt]
+        \arrowexample[length=2pt,width=5pt]
+        \arrowexample[line width=2pt]
+        \arrowexample[reversed]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[harpoon,reversed]
+        \arrowexample[red]
+    \end{arrowexamples}
+    %
+    以下选项无效：|open|、|fill|。
+
+    在 |double| 双线线上，头部外观不正确。
+\end{arrowtip}
+
+\begin{arrowtipsimple}{Bar}
+    简单横杠。是长度为零的 |Tee Barb| 的简单实例。
+\end{arrowtipsimple}
+
+\begin{arrowtip}{Bracket}{
+    这是 |Tee Barb| \todosp{no space shown here} 头部的一个实例，外观近似方括号。与 |Parenthesis| 头部一样，|Bracket| 并非仿照文本方括号建模，而是选取尺寸使之与其他头部协调。
+}%
+{}%
+{}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[reversed]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[harpoon,reversed]
+        \arrowexample[red]
+    \end{arrowexamples}
+    %
+    以下选项无效：|open|、|fill|。
+
+    在 |double| 双线线上，头部外观不正确。
+\end{arrowtip}
+
+\begin{arrowtip}{Hooks}{
+    本头部在线条末端接两个“钩”。|length|、|width| 指两弧均为 180 度时的头部尺寸；例中弧为 210 度，故箭头实际比 |length| 规定的更长。计算长度、宽度时计入线宽。|arc| 选项用于指定圆弧角度。用 |round| 选项给弧端加圆帽。
+}%
+{length=1cm,width=3.5cm,arc=210}%
+{length=1cm,width=3.5cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[arc=120]
+        \arrowexample[arc=270]
+        \arrowexample[length=2pt]
+        \arrowexample[length=2pt,width=5pt]
+        \arrowexample[line width=2pt]
+        \arrowexample[reversed]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[harpoon,reversed]
+        \arrowexample[red]
+    \end{arrowexamples}
+    %
+    以下选项无效：|open|、|fill|。
+
+    在 |double| 双线线上，头部外观不正确。
+\end{arrowtip}
+
+\begin{arrowtip}{Parenthesis}{
+    本头部是 |Arc Barb| \todosp{no space shown here} 的实例，外观近似圆括号。但思路并非复刻文本中“真正”的圆括号，而是一个尺寸与其他头部默认大小协调的“弓形”。
+}%
+{}%
+{}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[reversed]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[harpoon,reversed]
+        \arrowexample[red]
+    \end{arrowexamples}
+    %
+    以下选项无效：|open|、|fill|。
+
+    在 |double| 双线线上，头部外观不正确。
+\end{arrowtip}
+
+\begin{arrowtip}{Straight Barb}{
+    这是“原型”箭头头部，只由两条直线构成。|length|、|width| 指构成头部的路径各点之间的水平、竖直距离。可见，头部路径的线宽未计入。|angle| 选项对设置头部尖端张角尤其有用。|round| 选项给出更“柔和”“更圆”的版本。
+}%
+{length=2cm,width=3cm}%
+{length=2cm/-4mm,width=3cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+%        \arrowexampledouble[]
+        \arrowexampledup[]
+        \arrowexampledupdot[]
+        \arrowexample[length=5pt]
+        \arrowexample[length=5pt,width=5pt]
+        \arrowexample[line width=2pt]
+        \arrowexample[reversed]
+        \arrowexample[angle=60:2pt 3]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[harpoon,reversed]
+        \arrowexample[red]
+    \end{arrowexamples}
+    %
+    以下选项无效：|open|、|fill|。
+
+    在 |double| 双线线上，头部外观不正确。
+\end{arrowtip}
+
+\begin{arrowtip}{Tee Barb}{
+    本头部在尖端两侧各加一个小“T”。|inset| 规定从后端到 T 形竖杆中点的距离。当 inset 等于 length 时，头部画成单线而非三线（这对“round”版本重要，那样角会被圆角处理）。
+}%
+{length=1.5cm,width=3cm,inset=1cm}%
+{length=1.5cm,width=3cm,inset=1cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[inset=0pt]
+        \arrowexample[inset'=0pt 1]
+        \arrowexample[line width=2pt]
+        \arrowexample[round]
+        \arrowexample[round,inset'=0pt 1]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[harpoon,reversed]
+        \arrowexample[red]
+    \end{arrowexamples}
+    %
+    以下选项无效：|open|、|fill|。
+
+    在 |double| 双线线上，头部外观不正确。
+\end{arrowtip}
+
+
+\subsubsection{数学式倒刺箭头头部}
+
+\begin{arrowtip}{Classical TikZ Rightarrow}{
+    本头部是旧版 \tikzname 中曾作标准的“老式”“经典”箭头头部，仿照早期版本 Computer Modern 字体 \texttt{\string\rightarrow}（$\rightarrow$）的尖端建模。但这个“旧版本”非常古老：Donald Knuth（\TeX 与 Computer Modern 字体的设计者）于 1992 年更换了数学字体的箭头头部。
+}%
+{length=1cm,width=2cm}%
+{length=1cm,width=2cm}
+
+    本头部主要问题是自然尺寸“偏小”。建议改用与现行 $\to$ 匹配的新 \texttt{Computer Modern Rightarrow} 头部。现在这个新版本也是 |>| 与 |To| 的默认值。
+    %
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[length=3pt]
+        \arrowexample[sharp]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[harpoon,reversed]
+        \arrowexample[red]
+    \end{arrowexamples}
+    %
+    以下选项无效：|open|、|fill|。
+
+    在 |double| 双线线上，头部外观不正确。
+\end{arrowtip}
+
+\begin{arrowtip}{Computer Modern Rightarrow}{
+    线宽 0.4pt（默认）时，本头部非常接近 Computer Modern 数学字体的 \texttt{\string\rightarrow}（$\to$）。但并非“完美”一致：“真正”的 $\to$ 其线帽、连接的圆角方式与此头部不同，只是差别需敏锐眼光才能察觉。加载 |arrows.meta| 库后，本头部成为 |To| 的默认，故使用 |>| 时即采用它（除非你重定义了 |>|）。
+}%
+{length=1cm,width=2cm}%
+{length=1cm,width=2cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[length=3pt]
+        \arrowexample[sharp]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[harpoon,reversed]
+        \arrowexample[red]
+    \end{arrowexamples}
+    %
+    以下选项无效：|open|、|fill|。
+
+    在 |double| 双线线上，头部外观不正确。
+\end{arrowtip}
+
+\begin{arrowtipsimple}{Implies}
+    本头部只与 |double| 选项配合才有意义。思路是把它接到双线上，得到近似 \TeX 的 \texttt{\string\implies} 箭头（$\implies$）的效果。典型用法是
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,graphs}}]
+\tikz \graph [clockwise=3, math nodes,
+              edges = {double equal sign distance, -Implies}] {
+  "\alpha", "\beta", "\gamma";
+  "\alpha" -> "\beta" -> "\gamma" -> "\alpha"
+};
+\end{codeexample}
+    %
+    \begin{arrowexamples}
+        \arrowexampledouble[]
+        \arrowexampledouble[red]
+    \end{arrowexamples}
+\end{arrowtipsimple}
+
+\begin{arrowtipsimple}{To}
+    加载 |arrows.meta| 库时，它是 |Computer Modern Rightarrow| 的简写；否则是经典 \tikzname 右箭头的简写。
+\end{arrowtipsimple}
+
+
+\subsubsection{几何式箭头头部}
+
+\begin{arrowtip}{Circle}{
+    尽管名为“circle”，把 length、width 设为不同值也可用它画椭圆。|round| 与 |reversed| 对本头部均无效。
+}%
+{length=2cm,width=2cm}%
+{length=2cm,width=2cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=3pt]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtip}
+
+\begin{arrowtipsimple}{Diamond}
+    这是 |Kite| 的一个实例，length 大于 width。
+    %
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[]
+        \arrowexampledupdot[]
+        \arrowexample[open]
+        \arrowexample[length=10pt]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+        \arrowexample[fill=red!50]
+    \end{arrowexamples}
+\end{arrowtipsimple}
+
+\begin{arrowtipsimple}{Ellipse}
+    这是宽为高两倍的“circle”的简写。
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=10pt]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+        \arrowexample[fill=red!50]
+    \end{arrowexamples}
+\end{arrowtipsimple}
+
+\begin{arrowtip}{Kite}{
+    本头部由四条线构成“风筝形”。|inset| 规定风筝宽轴距后端的距离。注意 inset 不能为负，需要负值时用 |Stealth| 头部。
+}%
+{length=3cm,width=2cm,inset=1cm}%
+{length=3cm,width=2cm,inset=1cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=6pt,width=4pt]
+        \arrowexample[length=6pt,width=4pt,inset=1.5pt]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtip}
+
+\begin{arrowtip}{Latex}{
+    若把 length 设为 4pt，本头部与 \LaTeX 标准图片环境中（经 \texttt{\string\vec} 命令）使用的箭头头部相同。本头部默认尺寸略放大，以便与其他几何头部更协调。
+}%
+{length=3cm,width=2cm}%
+{length=3cm,width=2cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=4pt]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtip}
+
+\begin{arrowtipsimple}{LaTeX}
+    |Latex| 头部的另一种拼写。
+\end{arrowtipsimple}
+
+\begin{arrowtip}{Rectangle}{
+    矩形箭头头部。默认长为高的两倍。
+}%
+{length=3cm,width=2cm}%
+{length=3cm,width=2cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=4pt]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtip}
+
+\begin{arrowtipsimple}{Square}
+    |Rectangle| 的实例，width 与 length 相同。
+    %
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=4pt]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtipsimple}
+
+\begin{arrowtip}{Stealth}{
+    本头部类似 |Kite|，只是 |inset| 改为“向内”计量。由于尖角，是否用 |round| 选项在视觉上差别明显。另外，使用 |harpoon|（或 |left|、|right|）会使头部\emph{变长}，因为尖端转角更尖锐。
+}%
+{length=3cm,width=2cm,inset=1cm}%
+{length=3cm,width=2cm,inset=1cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=6pt,width=4pt]
+        \arrowexample[length=6pt,width=4pt,inset=1.5pt]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtip}
+
+\begin{arrowtipsimple}{Triangle}
+    inset 为零的 |Kite| 实例。
+    %
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=4pt]
+        \arrowexample[angle=45:1pt 3]
+        \arrowexample[angle=60:1pt 3]
+        \arrowexample[angle=90:1pt 3]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtipsimple}
+
+\begin{arrowtipsimple}{Turned Square}
+    宽高相等、inset 居中的 |Kite| 实例。
+    %
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[open]
+        \arrowexample[length=4pt]
+        \arrowexample[round]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtipsimple}
+
+
+\subsubsection{端帽}
+
+回想，\emph{端帽}是线条收尾的一种方式。\tikzname 底层图形语言（\textsc{pdf}、\textsc{postscript} 或 \textsc{svg}）都在很低层级支持三种基本线帽：圆形、直角形、“平端”。用端帽头部可为线条添加新端帽，并让起点、终点使用不同端帽。
+
+\begin{arrowtipsimple}{Butt Cap}
+    本头部以平直末端“按常规方式”收尾。仅当实际线帽与常规不同时，才需要用它“盖住”原线帽。下例中，线帽为“圆形”，但右端仍是“平端”帽：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [line width=1ex, line cap=round, -Butt Cap] (0,0) -- (1,0);
+\end{codeexample}
+    %
+\end{arrowtipsimple}
+
+\begin{arrowcap}{Fast Round}{
+    本头部并非真正的端帽，通常与 |Round Cap| 配合使用。思路是：先用圆帽收尾，再加若干 \texttt{Fast Round}。与 |Round Cap| 一样，|length| 参数规定“主体”长度，inset 设置本头部之前一段线的长度。
+}%
+{length=5mm,inset=1cm}%
+{length=5mm,inset=-1cm}%
+{-15mm}
+
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [line width=1ex,
+             -{Round Cap []. Fast Round[] Fast Round[]}]
+  (0,0) -- (1,0);
+\end{codeexample}
+    %
+    注意，配合 |bend| 选项时，它对曲线效果也相当好：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\tikz [f/.tip = Fast Round] % shorthand
+  \draw [line width=1ex, -{[bend] Round Cap[] . f f f}]
+  (0,0) to [bend left] (1,0);
+\end{codeexample}
+
+    \begin{arrowcapexamples}
+        \arrowcapexample[]
+        \arrowcapexample[reversed]
+        \arrowcapexample[cap angle=60]
+        \arrowcapexample[cap angle=60,inset=5pt]
+        \arrowcapexample[length=.5ex]
+        \arrowcapexample[slant=.3]
+    \end{arrowcapexamples}
+\end{arrowcap}
+
+\begin{arrowcap}{Fast Triangle}{
+    本头部类似 |Fast Round|，只是用于三角形端帽。
+}%
+{length=5mm,inset=1cm}%
+{length=5mm,inset=-1cm}%
+{-15mm}
+
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\tikz \draw [line width=1ex,
+             -{Triangle Cap []. Fast Triangle[] Fast Triangle[]}]
+  (0,0) -- (1,0);
+\end{codeexample}
+    %
+    同样，本头部对曲线效果良好：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,bending}}]
+\tikz [f/.tip = Fast Triangle] % shorthand
+  \draw [line width=1ex, -{[bend] Triangle Cap[] . f f f}]
+  (0,0) to [bend left] (1,0);
+\end{codeexample}
+
+    \begin{arrowcapexamples}
+        \arrowcapexample[]
+        \arrowcapexample[reversed]
+        \arrowcapexample[cap angle=60]
+        \arrowcapexample[cap angle=60,inset=5pt]
+        \arrowcapexample[length=.5ex]
+        \arrowcapexample[slant=.3]
+    \end{arrowcapexamples}
+\end{arrowcap}
+
+
+\begin{arrowcap}{Round Cap}{
+    本头部用半圆收尾；若修改过 length，则用半椭圆。
+  }%
+{length=5mm}%
+{length=5mm}%
+{-5mm}
+
+    \begin{arrowcapexamples}
+        \arrowcapexample[]
+        \arrowcapexample[reversed]
+        \arrowcapexample[length=.5ex]
+        \arrowcapexample[slant=.3]
+    \end{arrowcapexamples}
+\end{arrowcap}
+
+\begin{arrowcap}{Triangle Cap}{
+    本头部用三角形收尾，三角形长度由 |length| 选项给出。
+}%
+{length=5mm}%
+{length=5mm}%
+{-5mm}
+
+    指定长度为线宽的合适倍数，即可在尖端得到任意张角。以下选项代为完成该计算：
+    %
+    \begin{key}{/pgf/arrow keys/cap angle=\meta{角度}}
+        把 |length| 设为线宽的合适倍数，使 |Triangle Cap| 尖端张角恰为 \meta{角度}。
+    \end{key}
+
+    \begin{arrowcapexamples}
+        \arrowcapexample[]
+        \arrowcapexample[reversed]
+        \arrowcapexample[cap angle=60]
+        \arrowcapexample[cap angle=60,reversed]
+        \arrowcapexample[length=.5ex]
+        \arrowcapexample[slant=.3]
+    \end{arrowcapexamples}
+\end{arrowcap}
+
+
+\subsubsection{特殊箭头头部}
+
+\begin{arrowtip}{Rays}{
+    本头部在尖端接一“束光线”。等间距光线数量由 |n| 箭头键给出（见下）。数量为偶数时，光线分列箭头方向左右两侧；数量为奇数时，光线旋转至其中一条垂直于箭头方向（这是为避免某条光线沿线条方向，那样看起来很怪）。|length|、|width| 描述容纳光线的椭圆的长、宽。
+}%
+{length=3cm,width=3cm,n=6}%
+{length=3cm,width=3cm}
+
+    \begin{arrowexamples}
+        \arrowexample[]
+        \arrowexampledup[sep]
+        \arrowexampledupdot[sep]
+        \arrowexample[width'=0pt 2]
+        \arrowexample[round]
+        \arrowexample[n=2]
+        \arrowexample[n=3]
+        \arrowexample[n=4]
+        \arrowexample[n=5]
+        \arrowexample[n=6]
+        \arrowexample[n=7]
+        \arrowexample[n=8]
+        \arrowexample[n=9]
+        \arrowexample[slant=.3]
+        \arrowexample[left]
+        \arrowexample[right]
+        \arrowexample[left,n=5]
+        \arrowexample[right,n=5]
+        \arrowexample[red]
+    \end{arrowexamples}
+\end{arrowtip}
+
+\begin{key}{/pgf/arrow keys/n=\meta{数量} (initially 4)}
+    设置 |Rays| 头部的光线数量。
+\end{key}

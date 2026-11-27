@@ -1,0 +1,276 @@
+% Copyright 2019 by Till Tantau and Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{阴影库}
+\label{section-libs-shadows}
+
+\begin{tikzlibrary}{shadows}
+    本库定义若干样式，便于向路径或节点添加（部分）透明阴影。
+\end{tikzlibrary}
+
+
+\subsection{概述}
+
+\emph{阴影}通常是画在路径或节点后方的黑色或灰色区域，从而为画面增加
+视觉深度。|shadows| 库定义了便于向路径添加阴影的选项。其内部基于
+|preaction| 选项把路径使用两次：一次用于绘制（略微偏移的）阴影，一次
+用于实际使用路径。
+
+注意，只能向\emph{路径}添加阴影，不能向整个作用域添加。
+
+除通用 |shadow| 选项外，还有 |circular shadow| 之类的特殊选项。它们
+只能（合理地）与特定种类路径配合使用（|circular shadow| 配圆），因此
+通用性较弱；优点是视觉上更悦目，因为这些阴影与背景平滑融合。注意这些
+特殊阴影使用 fade，很少有打印机会支持。
+
+
+\subsection{通用阴影选项}
+
+阴影内部通过一个名为 |general shadow| 的选项创建。|drop shadow|、
+|copy shadow| 等不同选项只是预置的命令不同。
+
+通常无需直接使用本选项。
+
+\begin{key}{/tikz/general shadow=\meta{shadow options} (default \normalfont empty)}
+    本选项应给予 |\path| 或 |node|。效果如下：在路径正常使用前，先在
+    \meta{shadow options} 生效的情况下使用一次。此外，路径被这样
+    “预使用”时会略微平移并缩放一点。
+
+    具体过程如下：先用 |preaction| 以特殊方式绘制路径，再实际绘制。
+    这种“特殊”方式为：用 \meta{shadow options} 中的选项绘制该路径。
+    通常 \meta{shadow options} 会含 |fill=black| 之类选项，以生成黑色
+    阴影。此外，设置好 \meta{shadow options} 后，对路径施加以下额外
+    画布变换：按 |shadow scale| 缩放（缩放原点在路径中心），并按
+    |shadow xshift|、|shadow yshift| 平移。
+
+    注意，由于缩放与平移用画布变换完成，计算画面包围盒时不计入阴影。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\tikz [even odd rule]
+  \draw [general shadow={fill=red}]
+    (0,0) circle [radius=.5] (0.5,0) circle [radius=.5];
+\end{codeexample}
+
+    \begin{key}{/tikz/shadow scale=\meta{factor} (initially 1)}
+        阴影按 \meta{factor} 缩放。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\tikz [even odd rule]
+  \draw [general shadow={fill=red,shadow scale=1.25}]
+    (0,0) circle [radius=.5] (0.5,0) circle [radius=.5];
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/shadow xshift=\meta{dimension} (initially 0pt)}
+        阴影水平平移 \meta{dimension}。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\tikz [even odd rule]
+  \draw [general shadow={fill=red,shadow xshift=-5pt}]
+    (0,0) circle [radius=.5] (0.5,0) circle [radius=.5];
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/shadow yshift=\meta{dimension} (initially 0pt)}
+        阴影竖直平移 \meta{dimension}。
+    \end{key}
+\end{key}
+
+
+\subsection{适用于任意路径与形状的阴影}
+
+\subsubsection{投影阴影（drop shadow）}
+
+\begin{key}{/tikz/drop shadow=\meta{shadow options} (default \normalfont empty)}
+    本选项向 |\path| 或 |node| 添加投影阴影。它使用 |general shadow|，
+    把 \meta{shadow options} 传给它，并在其前附加以下额外选项：
+    %
+\begin{codeexample}[code only]
+  shadow scale=1, shadow xshift=.5ex, shadow yshift=-.5ex,
+  opacity=.5, fill=black!50, every shadow
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\tikz [even odd rule]
+  \filldraw [drop shadow,fill=white]
+    (0,0) circle [radius=.5] (0.5,0) circle [radius=.5];
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shadows,shapes.symbols}}]
+\begin{tikzpicture}
+  \foreach \i in {1,...,4}
+    \node[starburst,drop shadow,fill=white,draw] at (0,\i) {Burst \i};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  \filldraw [drop shadow={opacity=1},fill=white]
+    (1,2)  circle [radius=.5] (1.5,2)  circle [radius=.5];
+
+  \filldraw [drop shadow={opacity=0.25},fill=white]
+    (1,.5) circle [radius=.5] (1.5,.5) circle [radius=.5];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{stylekey}{/tikz/every shadow (initially \normalfont empty)}
+    对每个阴影，本样式在任何 \meta{shadow options} 之外额外执行。用它
+    重新配置阴影的绘制方式。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\begin{tikzpicture}[every shadow/.style={opacity=.8,fill=blue!50!black}]
+  \filldraw [drop shadow,fill=white]
+    (0,0) circle [radius=.5] (0.5,0) circle [radius=.5];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsubsection{复制阴影（copy shadow）}
+
+\emph{复制阴影}其实不是阴影。它看起来像是路径的另一个副本，画在路径
+后方并略微偏移，营造出存在多个路径/对象副本的视觉印象。
+
+\begin{key}{/tikz/copy shadow=\meta{shadow options} (default \normalfont empty)}
+    本阴影安装以下默认选项：
+    %
+\begin{codeexample}[code only]
+  shadow scale=1, shadow xshift=.5ex, shadow yshift=-.5ex, every shadow
+\end{codeexample}
+    %
+    此外还设置 |fill=|\meta{fill color} 与 |draw=|\meta{draw color}，
+    其中二者分别是主路径使用的填充色与描边色。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shadows,shapes.symbols}}]
+\begin{tikzpicture}
+  \node [copy shadow,fill=blue!20,draw=blue,thick] {Hello World!};
+
+  \node at (0,-1) [copy shadow={shadow xshift=1ex,shadow yshift=1ex},
+                   fill=blue!20,draw=blue,thick]
+    {Hello World!};
+
+  \node at (0,-2) [copy shadow={opacity=.5},tape,
+                   fill=blue!20,draw=blue,thick]
+    {Hello World!};
+
+  % We have to repeat the left color since shadings are not
+  % automatically applied to shadows
+  \node at (0,-3) [copy shadow={left color=blue!50},
+                   left color=blue!50,draw=blue,thick]
+    {Hello World!};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/double copy shadow=\meta{shadow options} (default \normalfont empty)}
+    与 |copy shadow| 类似，只是阴影添加两次，第二次使用双倍的 |xshift|
+    与 |yshift|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shadows,shapes.symbols}}]
+\begin{tikzpicture}
+  \node [double copy shadow,fill=blue!20,draw=blue,thick] {Hello World!};
+
+  \node at (0,-1) [double copy shadow={shadow xshift=1ex,shadow yshift=1ex},
+                   fill=blue!20,draw=blue,thick]
+    {Hello World!};
+
+  \node at (0,-2) [double copy shadow={opacity=.5},tape,
+                   fill=blue!20,draw=blue,thick]
+    {Hello World!};
+
+  \node at (0,-3) [double copy shadow={left color=blue!50},
+                   left color=blue!50,draw=blue,thick]
+    {Hello World!};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{适用于特殊路径与节点的阴影}
+
+本节的阴影通常只应添加到具有特殊形状的路径上，配其他形状会显得怪异。
+
+\begin{key}{/tikz/circular drop shadow=\meta{shadow options}}
+    与投影阴影类似，只是给阴影加一个圆形 fade，即阴影在边界处淡出。
+    本阴影预置以下选项：
+    %
+\begin{codeexample}[code only]
+  shadow scale=1.1, shadow xshift=.3ex, shadow yshift=-.3ex,
+  fill=black, path fading={circle with fuzzy edge 15 percent},
+  every shadow,
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\begin{tikzpicture}
+  \foreach \i in {1,...,8}
+    \node[circle,circular drop shadow,draw=blue,fill=blue!20,thick]
+      at (\i*45:1) {Circle \i};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/circular glow=\meta{shadow options}}
+    与 |circular shadow| 非常类似，只是不平移，从而在圆后方营造“光晕”
+    视觉效果。本阴影预置以下选项：
+    %
+\begin{codeexample}[code only]
+  shadow scale=1.25, shadow xshift=0pt, shadow yshift=0pt,
+  fill=black, path fading={circle with fuzzy edge 15 percent},
+  every shadow,
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\begin{tikzpicture}
+  \foreach \i in {1,...,8}
+  \node[circle,circular glow,fill=red!20,draw=red,thick]
+    at (\i*45:1) {Circle \i};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\begin{tikzpicture}
+  \foreach \i in {1,...,8}
+  \node[circle,circular glow={fill=white},fill=red!20,draw=red,thick]
+    at (\i*45:1) {Circle \i};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\begin{tikzpicture}
+  \foreach \i in {1,...,8}
+  \node[circle,circular glow={fill=green},fill=black,text=green!50!black]
+    at (\i*45:1) {Circle \i};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    只使用光晕而不填充路径，可得到特别有趣的效果：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shadows}}]
+\begin{tikzpicture}
+  \foreach \i in {1,...,8}
+  \node[circle,circular glow={fill=red!\i0}]
+    at (\i*45:1) {Circle \i};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

@@ -1,0 +1,415 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{使用路径}
+
+\subsection{概述}
+
+路径构造完成后，可以以不同方式\emph{使用}它。例如，可以绘制路径、填充路径，或把它用于裁剪。
+
+众多图形参数影响路径的渲染方式。例如，绘制路径时，线宽和虚线图案都很重要。控制路径如何渲染的选项都可以用以 |\pgfset| 开头的命令设置。\emph{所有影响路径渲染方式的选项始终作用于整条路径。}因此，不可能用红色绘制路径的一部分、再用绿色绘制另一部分。要实现这种效果，必须使用两条路径。
+
+具体来说，路径可以按以下方式使用：
+%
+\begin{enumerate}
+    \item 你可以\emph{描画}（也称\emph{绘制}）一条路径。
+    \item 你可以向路径添加\emph{箭头头部}。
+    \item 你可以用均匀颜色\emph{填充}路径。
+    \item 你可以把后续渲染\emph{裁剪}到此路径之内。
+    \item 你可以对路径进行\emph{渐变着色}。
+    \item 你可以把路径\emph{用作整幅图片的边界框}。
+\end{enumerate}
+%
+你也可以组合使用上述任意操作，但同时填充并渐变着色一条路径没有意义。
+
+要执行前四种操作（或其组合），可使用以下命令：
+%
+\begin{command}{\pgfusepath\marg{操作}}
+    把给定的 \meta{actions} 应用于当前路径。之后，当前路径（全局）变空。可用操作如下：
+    %
+    \begin{itemize}
+        \item \declare{|fill|} 填充路径。详见节~\ref{section-fill}。
+            %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{1cm}{0cm}}
+  \pgfusepath{fill}
+\end{pgfpicture}
+\end{codeexample}
+            %
+        \item \declare{|stroke|} 描画路径。详见节~\ref{section-stroke}。
+            %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{1cm}{0cm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+            %
+        \item \declare{|draw|} 与 |stroke| 效果相同。
+        \item \declare{|clip|} 把后续所有绘图裁剪到此路径之内。始终抑制箭头头部。详见节~\ref{section-clip}。
+            %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{1cm}{0cm}}
+  \pgfusepath{stroke,clip}
+  \pgfpathcircle{\pgfpoint{1cm}{1cm}}{0.5cm}
+  \pgfusepath{fill}
+\end{pgfpicture}
+\end{codeexample}
+            %
+        \item \declare{|discard|} 丢弃路径，即完全不使用它。（单独）给出该选项与给出空选项列表效果相同。
+    \end{itemize}
+    %
+    当给出前三种操作中的多种时，无论它们在 \meta{actions} 中的顺序如何，都按上述顺序应用。因此，|{stroke,fill}| 与 |{fill,stroke}| 效果相同。
+\end{command}
+
+要对路径渐变着色，使用 |\pgfshadepath| 命令，见节~\ref{section-shadings}。
+
+
+\subsection{描画路径}
+\label{section-stroke}
+
+当你使用 |\pgfusepath{stroke}| 描画路径时，若干图形参数会影响路径的绘制方式。下面讲解设置这些参数的命令。
+
+注意，所有图形参数都作用于整条路径，绝不只作用于某一部分。
+
+所有图形参数在当前 |{pgfscope}| 内局部有效，但它们会跨越 \TeX\ 分组持续存在，\emph{内部规则（奇偶规则或非零规则）和箭头头部种类除外}。后两类图形参数只持续到当前 \TeX\ 分组结束，但将来可能改变，所以不要依赖这一点。
+
+
+\subsubsection{图形参数：线宽}
+
+\begin{command}{\pgfsetlinewidth\marg{线宽}}
+    该命令为后续描画（在当前 |pgfscope| 内）设置线宽。线宽以普通 \TeX\ 尺寸给出，如 |0.4pt| 或 |1mm|。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfsetlinewidth{1mm}
+  \pgfpathmoveto{\pgfpoint{0mm}{0mm}}
+  \pgfpathlineto{\pgfpoint{2cm}{0mm}}
+  \pgfusepath{stroke}
+  \pgfsetlinewidth{2\pgflinewidth} % double in size
+  \pgfpathmoveto{\pgfpoint{0mm}{5mm}}
+  \pgfpathlineto{\pgfpoint{2cm}{5mm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{textoken}{\pgflinewidth}
+    你可以通过 \TeX\ 尺寸 |\pgflinewidth| 访问当前线宽。它会被设为正确的线宽：也就是说，即使 \TeX\ 分组关闭，该值仍然正确，因为它是全局设置的；而当 |{pgfscope}| 关闭时，值会恢复为作用域之前的正确值。
+\end{textoken}
+
+
+\subsubsection{图形参数：线端与连接}
+
+\begin{command}{\pgfsetbuttcap}
+    将线端设为平头端。其含义见节~\ref{section-cap-joins}。
+\end{command}
+%
+\begin{command}{\pgfsetroundcap}
+    将线端设为圆头端。再次见节~\ref{section-cap-joins}。
+\end{command}
+\begin{command}{\pgfsetrectcap}
+    将线端设为方头端。再次见节~\ref{section-cap-joins}。
+\end{command}
+%
+\begin{command}{\pgfsetroundjoin}
+    将线连接设为圆连接。再次见节~\ref{section-cap-joins}。
+\end{command}
+%
+\begin{command}{\pgfsetbeveljoin}
+    将线连接设为斜面连接。再次见节~\ref{section-cap-joins}。
+\end{command}
+%
+\begin{command}{\pgfsetmiterjoin}
+    将线连接设为尖角连接。再次见节~\ref{section-cap-joins}。
+\end{command}
+%
+\begin{command}{\pgfsetmiterlimit\marg{尖角限制因子}}
+    将尖角限制设为 \meta{miter limit factor}。再次见节~\ref{section-cap-joins}。
+\end{command}
+
+
+\subsubsection{图形参数：虚线}
+
+\begin{command}{\pgfsetdash\marg{偶数长度的尺寸列表}\marg{相位}}
+    设置线条的虚线样式。列表第一项指定第一段实线段的长度，第二项指定随后间隙的长度，接着是第二段实线段长度，再接着第二个间隙长度，依此类推。\meta{phase} 指定第一段实线段相对于线条起点从何处开始。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfsetdash{{0.5cm}{0.5cm}{0.1cm}{0.2cm}}{0cm}
+  \pgfpathmoveto{\pgfpoint{0mm}{0mm}}
+  \pgfpathlineto{\pgfpoint{2cm}{0mm}}
+  \pgfusepath{stroke}
+  \pgfsetdash{{0.5cm}{0.5cm}{0.1cm}{0.2cm}}{0.1cm}
+  \pgfpathmoveto{\pgfpoint{0mm}{1mm}}
+  \pgfpathlineto{\pgfpoint{2cm}{1mm}}
+  \pgfusepath{stroke}
+  \pgfsetdash{{0.5cm}{0.5cm}{0.1cm}{0.2cm}}{0.2cm}
+  \pgfpathmoveto{\pgfpoint{0mm}{2mm}}
+  \pgfpathlineto{\pgfpoint{2cm}{2mm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+    使用 |\pgfsetdash{}{0pt}| 可得到实线。
+\end{command}
+
+
+\subsubsection{图形参数：描画颜色}
+
+\begin{command}{\pgfsetstrokecolor\marg{颜色}}
+    将描画线条所用颜色设为 \meta{color}，其中 \meta{color} 是像 |red| 或 |black!20!red| 这样的 \LaTeX\ 颜色。与 |\color| 命令不同，该命令的效果持续到当前 |{pgfscope}| 结束，而非当前 \TeX\ 分组结束。
+
+    描画所用颜色可以与填充所用颜色不同。不过，|\color| 命令总会“立即覆盖”描画色与填充色的任何特殊设置。
+
+    在 \hologo{plainTeX} 中，该命令也能工作，但会出现如何\emph{定义}颜色的问题。毕竟 \hologo{plainTeX} 不提供 \LaTeX\ 颜色。为此，\pgfname\ 对 |\definecolor|、|\colorlet| 和 |\color| 命令实现了一套极简“模拟”。仅支持灰度色和 rgb 颜色。对大多数情形这已足够。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfsetlinewidth{1pt}
+  \color{red}
+  \pgfpathcircle{\pgfpoint{0cm}{0cm}}{3mm} \pgfusepath{fill,stroke}
+  \pgfsetstrokecolor{black}
+  \pgfpathcircle{\pgfpoint{1cm}{0cm}}{3mm} \pgfusepath{fill,stroke}
+  \color{red}
+  \pgfpathcircle{\pgfpoint{2cm}{0cm}}{3mm} \pgfusepath{fill,stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetcolor\marg{颜色}}
+    同时设置描画色和填充色。与普通 |\color| 命令的区别在于，其效果持续到当前 |{pgfscope}| 结束，而不仅是当前 \TeX\ 分组结束。
+\end{command}
+
+
+\subsubsection{图形参数：描画透明度}
+
+你可以使用 |\pgfsetstrokeopacity| 设置描画透明度。该命令在节~\ref{section-transparency} 中介绍。
+
+
+\subsubsection{内线}
+
+描画路径时，可以要求描画两遍：第二遍使用不同的线宽和颜色。这对创建“双线”是一种有用效果：例如先把线宽设为 2pt 描画一条黑线，再把内线宽设为 1pt，在与原路径相同的路径上描画一条白线。最终看起来像两条各厚 0.5pt、间距 1pt 的线。
+
+你可能奇怪基础层为何直接支持这种“双重描画”。毕竟这种效果“手工”也容易实现。主要原因是：存在这种“双线”时，必须以特殊方式处理箭头头部。首先，操作顺序很重要：先描画（粗的）主线，再描画（细的）内线，最后才绘制箭头头部。其次，箭头头部的外观通常很大程度上取决于内线宽度，因此作为基础层一部分的箭头头部代码需要访问内线粗细。
+
+设置内线宽和内线色使用以下两条命令。
+
+\begin{command}{\pgfsetinnerlinewidth\marg{尺寸}}
+    该命令设置内线宽度。每当描画一条路径时（且仅在此时），先正常描画，然后再用内线色、线宽设为 \meta{dimension} 描画一遍。
+
+    若向路径添加箭头头部，先正常描画路径，再描画内线，然后添加箭头头部。若因添加箭头头部而缩短主路径，则双重描画的是这条缩短后的路径，而不是原路径（这正是你想要的）。
+
+    当内线宽设为默认值 0pt 时，完全不描画内线（连 0pt 宽的线也不画）。因此要“关闭”双重描画，把 \meta{dimension} 设为 |0pt|。
+
+    内线宽设置在当前 \TeX\ 分组内局部有效，而\emph{不}在当前 \pgfname\ 作用域内局部有效。
+
+    注意，对于同时用于裁剪的路径，\emph{不会}绘制内线。不过将来可能改变，所以不要依赖这一点。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{1cm}{0cm}}
+  \pgfsetlinewidth{2pt}
+  \pgfsetinnerlinewidth{1pt}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetinnerstrokecolor\marg{颜色}}
+    该命令设置描画内线时使用的 \meta{color}。该命令的效果同样只在当前 \TeX\ 分组内局部有效。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{1cm}{0cm}}
+  \pgfsetlinewidth{2pt}
+  \pgfsetinnerlinewidth{1pt}
+  \pgfsetinnerstrokecolor{red!50}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{路径上的箭头头部}
+\label{section-tips}
+
+路径绘制完成后，\pgfname\ 可以在端点处添加箭头头部，具体取决于 |tips| 键的设置、是否使用 |stroke| 或 |clip|，以及路径是否包含闭合子路径。添加箭头头部的确切规则见节~\ref{section-arrow-tips-where}。
+
+\begin{command}{\pgfsetarrowsstart\marg{起点箭头头部规格}}
+    设置在（可能弯曲的）路径起点使用的箭头头部种类。\meta{start arrow specification} 的语法详见节~\ref{section-arrow-spec}。
+
+    要“清除”起点箭头，写 |\pgfsetarrowsstart{}|。
+    %
+\begin{codeexample}[preamble={\usepgflibrary{arrows.meta}}]
+\begin{pgfpicture}
+  \pgfsetarrowsstart{Latex[length=10pt]}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{0cm}}
+  \pgfusepath{stroke}
+  \pgfsetarrowsstart{Computer Modern Rightarrow}
+  \pgfpathmoveto{\pgfpoint{0cm}{2mm}}
+  \pgfpathlineto{\pgfpoint{1cm}{2mm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+    该命令的效果只持续到当前 \TeX\ 作用域结束。
+\end{command}
+
+\begin{command}{\pgfsetarrowsend\marg{终点箭头头部规格}}
+    设置在路径终点使用的箭头头部种类。
+    %
+\begin{codeexample}[preamble={\usepgflibrary{arrows.meta}}]
+\begin{pgfpicture}
+  \pgfsetarrowsstart{Latex[length=10pt]}
+  \pgfsetarrowsend{Computer Modern Rightarrow}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{0cm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetarrows\marg{参数}}
+    \meta{argument} 可以取 \meta{start arrow tip specification}|-|\meta{end arrow tip specification} 的形式。此时，起点箭头和终点箭头的规格都被设置：
+    %
+\begin{codeexample}[preamble={\usepgflibrary{arrows.meta}}]
+\begin{pgfpicture}
+  \pgfsetarrows{Latex[length=10pt]->>}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{0cm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    或者，\meta{argument} 可以取 |[|\meta{arrow keys}|]| 的形式。此时，\meta{arrow keys} 将为当前作用域内所有箭头头部设置，见节~\ref{section-arrow-scopes}。
+\end{command}
+
+\begin{command}{\pgfsetshortenstart\marg{尺寸}}
+    该命令会把每条描画路径的起点缩短给定尺寸。这种缩短是在起点箭头自动缩短之外额外进行的，但即使未给出起点箭头也可使用。
+
+    通常更好的做法是为箭头头部使用 |sep| 键。
+
+    若你希望箭头或线条“在给定点前一点处停下”，该命令很有用。
+    %
+\begin{codeexample}[preamble={\usepgflibrary{arrows.meta}}]
+\begin{pgfpicture}
+  \pgfpathcircle{\pgfpointorigin}{5mm}
+  \pgfusepath{stroke}
+  \pgfsetarrows{Latex-}
+  \pgfsetshortenstart{4pt}
+  \pgfpathmoveto{\pgfpoint{5mm}{0cm}} % would be on the circle
+  \pgfpathlineto{\pgfpoint{2cm}{0cm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetshortenend\marg{尺寸}}
+    工作方式与 |\pgfsetshortenstart| 相同。
+\end{command}
+
+
+\subsection{填充路径}
+\label{section-fill}
+
+填充路径意味着用当前填充色给路径的每个内部点着色。当路径自相交和/或由多个部分组成时，一个点是否“在内部”并不总是显而易见。此时使用非零绕数规则或奇偶穿越规则来判定哪些点位于“内部”。这些规则见节~\ref{section-rules}。
+
+
+\subsubsection{图形参数：内部规则}
+
+你可以使用以下命令设置采用哪条规则：
+
+\begin{command}{\pgfseteorule}
+    规定在当前\emph{\TeX\ 作用域}内后续填充使用奇偶规则。因此，这一次该命令的效果不会跨越当前 \TeX\ 作用域持续存在。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfseteorule
+  \pgfpathcircle{\pgfpoint{0mm}{0cm}}{7mm}
+  \pgfpathcircle{\pgfpoint{5mm}{0cm}}{7mm}
+  \pgfusepath{fill}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetnonzerorule}
+    规定在当前 \TeX\ 作用域内后续填充使用非零绕数规则。这是默认规则。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfsetnonzerorule
+  \pgfpathcircle{\pgfpoint{0mm}{0cm}}{7mm}
+  \pgfpathcircle{\pgfpoint{5mm}{0cm}}{7mm}
+  \pgfusepath{fill}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{图形参数：填充颜色}
+
+\begin{command}{\pgfsetfillcolor\marg{颜色}}
+    将填充路径所用颜色设为 \meta{color}。与描画色一样，效果只持续到下一次使用 |\color|。
+\end{command}
+
+
+\subsubsection{图形参数：填充透明度}
+
+你可以使用 |\pgfsetfillopacity| 设置填充透明度。该命令在节~\ref{section-transparency} 中介绍。
+
+
+\subsection{裁剪路径}
+\label{section-clip}
+
+当你添加 |clip| 选项时，当前路径用于裁剪后续绘图。采用与填充相同的规则判定一个点在路径内部还是外部，即奇偶规则或非零规则。
+
+裁剪绝不会扩大裁剪区域。因此，当先裁剪到某条路径、再裁剪到另一条路径时，实际裁剪到的是二者的交集。
+
+扩大裁剪路径的唯一办法，是结束进行裁剪的那个 |{pgfscope}|。在 |{pgfscope}| 结束时，作用域开始时生效的裁剪路径会被恢复。
+
+
+\subsection{把路径用作边界框}
+\label{section-using-bb}
+
+当你添加 |use as bounding box| 选项时，图片边界框会扩大以包围该路径，但当前 \TeX\ 作用域内任何\emph{后续}路径都不会影响边界框尺寸。通常在 |{pgfpicture}| 环境一开始就使用该命令。或者，也可以先使用 |\pgfresetboundingbox|，再使用 |\pgfusepath{use as bounding box}|，以完全取代图片的边界框。
+%
+\begin{codeexample}[]
+Left
+\begin{pgfpicture}
+  \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2ex}{1ex}}
+  \pgfusepath{use as bounding box} % draws nothing
+
+  \pgfpathcircle{\pgfpointorigin}{2ex}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+right.
+\end{codeexample}

@@ -1,0 +1,303 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{矩阵}
+\label{section-base-matrices}
+
+\begin{pgfmodule}{matrix}
+本节介绍本模块的命令。
+\end{pgfmodule}
+
+\subsection{概述}
+
+矩阵是一种把若干所谓单元图片在水平和竖直方向对齐的机制。得到的对齐结果放入一个普通节点；创建矩阵的命令 |\pgfmatrix| 所取选项与 |\pgfnode| 命令非常相似。
+
+下面先讲解对齐机制背后的基本思路，然后介绍命令 |\pgfmatrix|。本节最后讨论修改列宽和行高的其他方法。
+
+
+\subsection{单元图片及其对齐}
+
+矩阵由若干\emph{单元}行组成。单元用特殊命令 |\pgfmatrixnextcell| 分隔，行用命令 |\pgfmatrixendrow| 结束（默认情况下，命令 |\\| 被设置为与 |\pgfmatrixendrow| 同义）。每个单元包含一张\emph{单元图片}，不过单元图片并不是完整图片，因为它们缺少层。然而，每张单元图片都像普通图片那样有自己的边界框。如下所述，这些边界框对对齐很重要。
+
+每张单元图片在图片内某处（甚至图片外）都有一个原点。这些原点的位置对对齐很重要：每行内所有原点位于同一条水平线上，每列内所有原点也位于同一条竖直线上。这两个要求意味着单元图片可能需要平移，使原点最终落在这些线上。一行的顶边由边界框最大 $y$ 坐标最大的那张单元图片的顶边决定；类似地，行的底边由边界框最小 $y$ 坐标最负的那张单元图片的底边决定。同样，一列的左端由边界框 $x$ 坐标最负的单元的左端决定；列的右端依此类推。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[x=3mm,y=3mm,fill=blue!50]
+  \def\atorig#1{\node[black] at (0,0) {\tiny #1};}
+
+  \pgfmatrix{rectangle}{center}{mymatrix}
+    {\pgfusepath{}}{\pgfpointorigin}{}
+    {
+      \fill (0,-3)  rectangle (1,1);\atorig1 \pgfmatrixnextcell
+      \fill (-1,0)  rectangle (1,1);\atorig2 \pgfmatrixnextcell
+      \fill (-1,-2) rectangle (0,0);\atorig3 \pgfmatrixnextcell
+      \fill (-1,-1) rectangle (0,3);\atorig4 \\
+      \fill (-1,0)  rectangle (4,1);\atorig5 \pgfmatrixnextcell
+      \fill (0,-1)  rectangle (1,1);\atorig6 \pgfmatrixnextcell
+      \fill (0,0)   rectangle (1,4);\atorig7 \pgfmatrixnextcell
+      \fill (-1,-1) rectangle (0,0);\atorig8 \\
+    }
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{矩阵命令}
+
+所有矩阵都使用以下命令排版：
+
+\begin{command}{\pgfmatrix\marg{形状}\marg{锚点}\marg{名称}\marg{用法}\marg{平移}\marg{前置代码}\marg{矩阵单元}}
+    该命令创建一个包含矩阵的节点。节点名为 \meta{name}，形状为 \meta{shape}，节点锚定于 \meta{anchor}。
+
+    \meta{matrix cell} 参数包含矩阵的各个单元。每个单元中可以给出绘图命令，由此创建所谓单元图片。为每张单元图片计算边界框，然后按上一节所述规则对齐各单元。
+
+    得到的矩阵用作节点的 |text| 盒子。与普通节点一样，应用 \meta{usage} 命令，于是得到节点的路径被描画、填充或做其他处理。
+
+
+    \medskip
+    \textbf{指定单元与行。}
+    尽管该命令内部使用 |\halign|，但指示单元有两条特殊规则：
+    %
+    \begin{enumerate}
+        \item 同一行中的单元必须用宏 |\pgfmatrixnextcell| 分隔，而不是 |&|。使用 |&| 会导致错误信息。
+
+            不过，你可以把 |&| 设为活动字符，让它展开为 |\pgfmatrixnextcell|。这样看起来就像使用了 |&|。
+        \item 行用命令 |\pgfmatrixendrow| 结束，但默认 |\\| 被设置为同义。不过，|{minipage}| 之类的环境会重新定义 |\\|，因此把 |\pgfmatrixendrow| 作为“后备”是好做法。
+        \item 每一行，\emph{包括最后一行}，都必须用命令 |\\| 或 |\pgfmatrixendrow| 结束。
+    \end{enumerate}
+
+    |\pgfmatrixnextcell| 和 |\pgfmatrixendrow|（因而也包括 |\\|）都接受一个可选参数，如节~\ref{section-matrix-spacing} 所述。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \pgfmatrix{rectangle}{center}{mymatrix}
+    {\pgfusepath{}}{\pgfpointorigin}{}
+    {
+      \node {a}; \pgfmatrixnextcell \node {b}; \pgfmatrixendrow
+      \node {c}; \pgfmatrixnextcell \node {d}; \pgfmatrixendrow
+    }
+\end{tikzpicture}
+\end{codeexample}
+
+
+    \medskip
+    \textbf{把矩阵锚定到矩阵内部的节点。}
+    参数 \meta{shift} 是给节点的附加负向平移。通常，这样的平移可以预先给出（即预先把平移应用到当前变换矩阵上）。不过，对 \meta{shift} 求值时，你可以引用矩阵内部节点的\emph{临时}位置。具体过程如下：矩阵排版完成后，矩阵中所有节点被临时分配它们在矩阵盒子中的位置。该坐标系原点位于矩阵盒子的左侧基线端，对应 |text| 锚点。然后在该坐标系内解释位置 \meta{shift}，再用于平移。
+
+    这使你可以按以下方式使用参数 \meta{shift}：若以 |text| 作为 \meta{anchor}，并为参数 \meta{shift} 指定 |\pgfpointanchor{inner node}{some anchor}|（其中 |inner node| 是在矩阵中创建的节点），则整个矩阵会被平移，使 |inner node.some anchor| 位于整幅图片的原点。
+
+
+    \medskip
+    \textbf{旋转与缩放。}
+    矩阵节点绝不会被旋转或缩放，因为在 |\pgfmatrix| 开头会重置当前坐标变换矩阵（平移部分除外）。这是有意为之，将来也不会改变。若需要旋转或缩放矩阵，必须自己安装适当的画布变换。
+
+    不过，单元图片内部的节点等内容可以正常旋转和缩放。
+
+
+    \medskip
+    \textbf{回调。}
+    在每个单元的开头和结尾，会调用特殊宏 |\pgfmatrixbegincode|、|\pgfmatrixendcode|，可能还有 |\pgfmatrixemptycode|。其效果见节~\ref{section-matrix-callbacks}。
+
+
+    \medskip
+    \textbf{执行额外代码。}
+    参数 \meta{pre-code} 在包围矩阵节点的最外层 \TeX\ 分组开头执行。它位于该 \TeX\ 分组内部、矩阵本身外部。可用于多种目的：
+    %
+    \begin{enumerate}
+        \item 可用于简化下一单元宏。例如，写 |\let\&=\pgfmatrixnextcell| 就可以用 |\&| 代替 |\pgfmatrixnextcell|。也可以把 |&| 的类别码设为活动。
+        \item 可用于发出 |\aftergroup| 命令，使你在 |\pgfmatrix| 命令之后重新获得控制权。（如果你不知道 |\aftergroup| 命令，那你大概正过着简单幸福的生活。）
+    \end{enumerate}
+
+
+    \medskip
+    \textbf{关于宏展开的特殊注意事项。}
+    如前所述，矩阵内部用 |\halign| 排版。该命令会做许多奇特而魔法般的事情，比如以极不寻常的方式展开每个单元的第一个宏。以下是一些你可能需要留意的效果：
+    %
+    \begin{itemize}
+        \item 不必在 \meta{matrix cells} 内部显式写出 |\pgfmatrixnextcell| 或 |\pgfmatrixendrow|；只要 \meta{matrix cells} 内部的宏迟早展开为这些宏即可。
+        \item 特别是，你可以定义巧妙的宏，根据需要插入列和行以实现特殊效果。
+    \end{itemize}
+\end{command}
+
+
+\subsection{行间距与列间距}
+\label{section-matrix-spacing}
+
+可以相当细致地控制列与行之间的间距。行间距有两条重要命令，列间距也有两条。
+
+\begin{command}{\pgfsetmatrixcolumnsep\marg{分隔列表}}
+    该宏设置列的默认分隔列表。该列表格式的细节在下一条命令的说明中讲解。
+\end{command}
+
+\begin{command}{\pgfmatrixnextcell\opt{\oarg{附加分隔列表}}}
+    该命令有两个用途：第一，用于分隔单元；第二，通过提供可选参数 \meta{additional sep list}，可以修改被该命令分隔的两列之间的间距。
+
+    可选 \meta{additional sep list} 只能在 |\pgfmatrixnextcell| 命令开启新列时给出。通常这只会出现在第一行，但有时后面某一行的元素比第一行多。此时，后面那一行中开启新列的 |\pgfmatrixnextcell| 命令也可以带可选参数。一列一旦开启，以后再为该列使用该可选参数便无效。
+
+    要确定被 |\pgfmatrixnextcell| 分隔的两列之间的间距，执行以下算法：
+    %
+    \begin{enumerate}
+        \item 依次处理默认分隔列表（由 |\pgfsetmatrixcolumnsep| 设置）和 \meta{additional sep list}。若缺少 \meta{additional sep list} 参数，则只处理默认分隔列表。
+        \item 两个列表都可以包含逗号分隔的尺寸，以及关键字 |between origins| 和 |between borders| 的出现。
+        \item 把任一列表中出现的所有尺寸相加，得到尺寸 $d$。
+        \item 找到两个关键字中最后出现的那个。若两个关键字都未出现，则视同存在 |between borders|。
+    \end{enumerate}
+    %
+    算法结束时，已算出尺寸 $d$，并确定了两种\emph{模式} |between borders| 与 |between origins| 之一。根据所确定的模式，发生以下情况：
+    %
+    \begin{itemize}
+        \item 对于 |between borders| 模式，在两列之间额外加入水平间距 $d$。注意 $d$ 可以为负。
+        \item 对于 |between origins| 模式，两列间距的计算方式不同：回忆一下，两张图中单元图片的原点位于两条竖直线上。两列间距被设置为这两条线之间的水平距离恰好等于 $d$。
+
+            该模式只能用于\emph{已在第一行引入}的列之间。
+    \end{itemize}
+    %
+    以上所有规则归结为以下效果：
+    %
+    \begin{itemize}
+        \item 应使用 |\pgfsetmatrixcolumnsep| 设置列的默认间距。例如，写 |\pgfsetmatrixcolumnsep{5pt}| 可让列间距为 |5pt|。也可以写
+            %
+\begin{verbatim}
+\pgfsetmatrixcolumnsep{1cm,between origins}
+\end{verbatim}
+            %
+            指定相邻列单元图片原点之间的水平间距默认为 1cm——无论单元图片实际大小如何。
+        \item 现在可以使用 |\pgfmatrixnextcell| 的可选参数局部覆盖两列间距。写 |\pgfmatrixnextcell[5pt]| 会\emph{在}两列间距上\emph{加} 5pt，与模式无关。
+
+            也可以（局部）更改这两列的间距模式。例如，即使常规间距模式是 |between origins|，也可以写
+            %
+\begin{verbatim}
+\pgfmatrixnextcell[5pt,between borders]
+\end{verbatim}
+            %
+            把这几列的模式局部改为 |between borders|。
+    \end{itemize}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[every node/.style=draw]
+  \pgfsetmatrixcolumnsep{1mm}
+  \pgfmatrix{rectangle}{center}{mymatrix}
+    {\pgfusepath{}}{\pgfpointorigin}{\let\&=\pgfmatrixnextcell}
+  {
+    \node {8}; \&[2mm] \node{1}; \&[-1mm] \node {6}; \\
+    \node {3}; \&      \node{5}; \&       \node {7}; \\
+    \node {4}; \&      \node{9}; \&       \node {2}; \\
+  }
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[every node/.style=draw]
+  \pgfsetmatrixcolumnsep{1mm}
+  \pgfmatrix{rectangle}{center}{mymatrix}
+    {\pgfusepath{}}{\pgfpointorigin}{\let\&=\pgfmatrixnextcell}
+  {
+    \node {8}; \&[2mm] \node(a){1}; \&[1cm,between origins] \node(b){6}; \\
+    \node {3}; \&      \node   {5}; \&                      \node   {7}; \\
+    \node {4}; \&      \node   {9}; \&                      \node   {2}; \\
+  }
+  \draw [<->,red,thick,every node/.style=] (a.center) -- (b.center)
+        node [above,midway] {11mm};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[every node/.style=draw]
+  \pgfsetmatrixcolumnsep{1cm,between origins}
+  \pgfmatrix{rectangle}{center}{mymatrix}
+    {\pgfusepath{}}{\pgfpointorigin}{\let\&=\pgfmatrixnextcell}
+  {
+    \node (a) {8}; \& \node (b) {1}; \&[between borders] \node (c) {6}; \\
+    \node     {3}; \& \node     {5}; \&                  \node     {7}; \\
+    \node     {4}; \& \node     {9}; \&                  \node     {2}; \\
+  }
+  \begin{scope}[every node/.style=]
+    \draw [<->,red,thick] (a.center) -- (b.center) node [above,midway] {10mm};
+    \draw [<->,red,thick] (b.east) -- (c.west) node [above,midway]
+    {10mm};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+行间距的机制相同，只是命令名称不同。
+
+\begin{command}{\pgfsetmatrixrowsep\marg{分隔列表}}
+    该宏设置行的默认分隔列表。
+\end{command}
+
+\begin{command}{\pgfmatrixendrow\opt{\oarg{附加分隔列表}}}
+    该命令结束一行。可选 \meta{additional sep list} 用于确定被结束行与下一行之间的间距。模式和 $d$ 的计算与列完全相同。对最后一行，可选参数无效。
+
+    在矩阵内部（且仅在其中），命令 |\\| 被设置为与本命令同义。
+\end{command}
+
+
+\subsection{回调}
+\label{section-matrix-callbacks}
+
+有三个宏会在单元开头和结尾被调用。这些宏默认为空，通过重新定义它们，可以以非常通用的方式改变单元外观。
+
+\begin{command}{\pgfmatrixemptycode}
+    该宏为空单元执行。也就是说，\pgfname\ 使用一些宏技巧判定单元是否为空（是否直接以 |\pgfmatrixemptycode| 或 |\pgfmatrixendrow| 结束），若为空就把该宏放入单元内部。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \def\pgfmatrixemptycode{\node{empty};}
+  \pgfmatrix{rectangle}{center}{mymatrix}
+    {\pgfusepath{}}{\pgfpointorigin}{\let\&=\pgfmatrixnextcell}
+  {
+    \node {a}; \&           \& \node {b}; \\
+               \& \node{c}; \& \node {d}; \& \\
+  }
+\end{tikzpicture}
+\end{codeexample}
+    %
+    可以看到，当列只是稍后才加入时，行末空单元不会执行该宏。
+\end{command}
+
+\begin{command}{\pgfmatrixbegincode}
+    该宏在非空单元开头执行。相应地，|\pgfmatrixendcode| 被添加到每个非空单元末尾。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \def\pgfmatrixbegincode{\node[draw]\bgroup}
+  \def\pgfmatrixendcode{\egroup;}
+  \pgfmatrix{rectangle}{center}{mymatrix}
+    {\pgfusepath{}}{\pgfpointorigin}{\let\&=\pgfmatrixnextcell}
+  {
+    a \& b \& c \\
+    d \&   \& e \\
+  }
+\end{tikzpicture}
+\end{codeexample}
+    %
+    注意，|\pgfmatrixbegincode| 与 |\pgfmatrixendcode| 之间\emph{不仅}有单元内容。相反，\pgfname\ 会添加一些用于簿记的（不可见）命令，涉及 |\let| 和 |\gdef|。特别是，让 |\pgfmatrixbegincode| 以 |\csname| 结尾、|\pgfmatrixendcode| 以 |\endcsname| 开头并不是好主意。
+\end{command}
+
+\begin{command}{\pgfmatrixendcode}
+    见上文说明。
+\end{command}
+
+以下两个计数器使你可以在回调中访问当前行和当前列：
+
+\begin{command}{\pgfmatrixcurrentrow}
+    该计数器存储矩阵当前单元的当前行。想都不要想修改它。
+\end{command}
+
+\begin{command}{\pgfmatrixcurrentcolumn}
+    该计数器存储矩阵当前单元的当前列。
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

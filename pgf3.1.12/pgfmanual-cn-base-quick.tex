@@ -1,0 +1,176 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{快速命令}
+
+本节介绍 \pgfname\ 的“快速”命令。这些命令比 \pgfname\ 的普通命令执行得
+更快，但提供的功能更少。只有当你需要处理的命令数量非常庞大，或者预计这些
+命令会被频繁执行时，才应使用它们。
+
+
+\subsection{快速坐标命令}
+
+\begin{command}{\pgfqpoint\marg{x}\marg{y}}
+    此命令与 |\pgfpoint| 功能相同，但 \meta{x} 和 \meta{y} 必须是像
+    |1pt| 或 |1cm| 这样的简单尺寸，不允许使用 |2ex| 或 |2cm+1pt| 这类
+    形式。
+\end{command}
+
+\begin{command}{\pgfqpointxy\marg{$s_x$}\marg{$s_y$}}
+    此命令与 |\pgfpointxy| 功能相同，但 \meta{$s_x$} 和
+    \meta{$s_y$} 必须是不带单位的简单数字，如 |1.234| 或 |5.0|。不允许
+    使用数学表达式或单位。
+\end{command}
+
+\begin{command}{\pgfqpointxyz\marg{$s_x$}\marg{$s_y$}\marg{$s_z$}}
+    与 |\pgfqpointxy| 相同，但用于三维坐标。每个参数都必须是不带单位的
+    数字。
+\end{command}
+
+\begin{command}{\pgfqpointscale\marg{factor}\marg{coordinate}}
+    与 |\pgfpointscale| 相同，但 \marg{factor} 必须是不带单位的简单数字，
+    与其他“快速”命令一样。
+\end{command}
+
+
+\subsection{快速路径构造命令}
+
+快速路径命令与普通路径命令的区别在于，快速路径命令
+%
+\begin{itemize}
+    \item 不记录边界框，
+    \item 不支持把拐角替换为圆弧，
+    \item 不应用坐标变换。
+\end{itemize}
+
+不过，它们确实使用软路径子系统（详见第~\ref{section-soft-paths}节），因此
+你可以任意混合使用快速路径命令和普通路径命令。
+
+所有快速路径构造命令都以 |\pgfpathq| 开头。
+
+\begin{command}{\pgfpathqmoveto\marg{x dimension}\marg{y dimension}}
+    在坐标 $(\meta{x dimension},\meta{y dimension})$ 处开始一条路径，
+    或开始一条路径的新部分。该坐标\emph{不会}被当前坐标变换矩阵变换，
+    但任何底层变换都会生效。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgftransformxshift{1cm}
+  \pgfpathqmoveto{0pt}{0pt} % not transformed
+  \pgfpathqlineto{1cm}{1cm} % not transformed
+  \pgfpathlineto{\pgfpoint{2cm}{0cm}}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfpathqlineto\marg{x dimension}\marg{y dimension}}
+    直线到（line-to）操作的快速版本。
+\end{command}
+
+\begin{command}{\pgfpathqcurveto\marg{$s^1_x$}\marg{$s^1_y$}\marg{$s^2_x$}\marg{$s^2_y$}\marg{$t_x$}\marg{$t_y$}}
+    曲线到（curve-to）操作的快速版本。第一个控制点为
+    $(s^1_x,s^1_y)$，第二个控制点为 $(s^2_x,s^2_y)$，目标点为
+    $(t_x,t_y)$。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfpathqmoveto{0pt}{0pt}
+  \pgfpathqcurveto{1cm}{1cm}{2cm}{1cm}{3cm}{0cm}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfpathqcircle\marg{radius}}
+    以原点为圆心、按给定 \meta{radius} 添加一个圆。此命令比
+    |\pgfpathcircle{\pgfpointorigin}{|\meta{radius}|}| 快几个数量级。
+    %
+\begin{codeexample}[]
+\colorlet{examplefill}{yellow!80!black}
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (1,1);
+  \pgfpathqcircle{10pt}
+  \pgfsetfillcolor{examplefill}
+  \pgfusepath{stroke,fill}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{快速路径使用命令}
+
+快速路径使用命令完成与 |\pgfusepath| 类似的任务，但它们
+%
+\begin{itemize}
+    \item 不添加箭头，
+    \item 不以任何方式修改路径，具体而言，
+    \item 不缩短端点，
+    \item 不把拐角替换为圆弧。
+\end{itemize}
+
+请注意，在箭头头部定义的代码中，你\emph{必须}使用快速版本，因为在这些
+定义内部，显然不希望绘制出箭头。
+
+\begin{command}{\pgfusepathqstroke}
+    直接描画路径，不做额外处理。不绘制箭头，也不把拐角圆弧化。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathqcircle{5pt}
+  \pgfusepathqstroke
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfusepathqfill}
+    直接填充路径，不做额外处理。
+\end{command}
+
+\begin{command}{\pgfusepathqfillstroke}
+    先填充再描画路径，不做额外处理。
+\end{command}
+
+\begin{command}{\pgfusepathqclip}
+    用当前路径裁剪此后的所有绘制内容。该路径本身不被处理。
+\end{command}
+
+
+\subsection{快速文本盒命令}
+
+\begin{command}{\pgfqbox\marg{box number}}
+    此命令通过“逃逸”到 \TeX，把一个 \TeX\ 盒子插入 |{pgfpicture}|：
+    在原点插入盒号为 \meta{box number} 的盒子，然后返回图片排版。
+\end{command}
+
+\begin{command}{\pgfqboxsynced\marg{box number}}
+    此命令的工作方式与 |\pgfqbox| 类似。不过，在插入 \meta{box number}
+    中的文本之前，会先把当前坐标变换矩阵应用到当前画布变换矩阵（即让它
+    与该矩阵“同步”，因此得名）。
+
+    因此，此命令的效果基本上等同于先调用 |\pgflowlevelsynccm|，再调用
+    |\pgfqbox|。不过，对于坐标变换矩阵的“平移部分”，此命令使用
+    |\hskip| 和 |\raise| 命令来实现，而不是直接把平移部分加到当前画布
+    变换矩阵上。两种方法效果相同（盒子 \meta{box number} 被平移到应在
+    的位置），但 |\pgfqboxsynced| 采用的方法能确保超链接放置正确。
+    请注意，缩放和旋转不会（实际上也无法）应用于超链接。
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

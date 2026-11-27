@@ -1,0 +1,784 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{让树生长}
+\label{section-trees}
+
+\subsection{child 操作简介}
+
+\emph{树}是可视化层次结构的一种常见方式。一棵简单的树如下所示：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node {root}
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+诚然，现实中的树更可能\emph{向上}生长，而不是像上面这样向下。通过观察一个
+论文作者的树往哪个方向生长，你就能判断他是数学家还是计算机科学家：计算机
+科学家的树向下生长，而数学家的树向上生长。自然地，\emph{正确}的方式是
+数学家的方式，可以按如下方式指定：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node {root} [grow'=up]
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+在 \tikzname 中，指定树有两种方式：使用 |graph| 路径操作（见
+第~\ref{section-library-graphs} 节），或使用 |child| 路径操作（本节讨论）。
+两种方法各有优点。
+
+在 \tikzname 中，树是通过使用 |child| 操作向路径上的一个节点添加
+\emph{子节点}来指定的：
+
+\begin{pathoperation}{child}{\opt{\oarg{options}}%
+        \opt{|foreach|\meta{variables}|in|\marg{values}}\opt{\marg{child path}}}
+    此操作应当紧跟在一个已完成的 |node| 操作或另一个 |child| 操作之后，
+    不过第一个 |child| 操作之前允许出现选项（我们稍后会讲到）。
+
+    当一个 |node| 操作（如 |node {X}|）后面跟着 |child| 时，\tikzname\
+    开始统计紧跟在原始 |node {X}| 之后的子节点数量。为此，它扫描输入，
+    把每个 |child| 及其参数保存起来，直到遇到一个不是 |child| 的路径操作。
+    请注意，这会固定子参数内所有文字的字符编码，本质上意味着你不能在
+    |child| 内的节点中使用 verbatim 文字。抱歉。
+
+    一旦收集并统计完子节点，\tikzname\ 就开始生成子节点。对于父节点的每个
+    子节点，\tikzname\ 计算出放置该子节点的合适位置。对于每个子节点，
+    坐标系会被变换，使原点位于该位置；然后绘制 \meta{child path}。通常，
+    子路径只包含一个 |node| 规格，结果就是在子节点位置绘制一个节点。
+    最后，会从 \meta{child path} 中的第一个节点向父节点绘制一条边。
+
+    可选的 |foreach| 部分（注意 |foreach| 前面没有反斜杠）允许你在一条
+    |child| 命令中指定多个子节点。思路如下：（内部）使用一条 |\foreach|
+    语句遍历 \meta{values} 列表。对于列表中的每个值，都会向该节点添加一个
+    新的 |child|。\meta{variables} 和 \meta{values} 的语法与 |\foreach|
+    语句相同，见第~\ref{section-foreach} 节。例如，当你写出
+    %
+\begin{codeexample}[code only]
+node {root} child [red] foreach \name in {1,2} {node {\name}}
+\end{codeexample}
+    %
+    效果等同于你写出
+    %
+\begin{codeexample}[code only]
+node {root} child[red] {node {1}} child[red] {node {2}}
+\end{codeexample}
+    %
+    当你写出
+    %
+\begin{codeexample}[code only]
+node {root} child[\pos] foreach \name/\pos in {1/left,2/right} {node[\pos] {\name}}
+\end{codeexample}
+    %
+    效果等同于
+    %
+\begin{codeexample}[code only]
+node {root} child[left] {node[left] {1}} child[right] {node[right] {2}}
+\end{codeexample}
+
+    你也可以像下面的例子那样嵌套：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [level distance=4mm,level/.style={sibling distance=8mm/#1}]
+  \coordinate
+    child foreach \x in {0,1}
+      {child foreach \y in {0,1}
+        {child foreach \z in {0,1}}};
+\end{tikzpicture}
+\end{codeexample}
+
+    此操作的细节和选项在本节其余部分描述。
+\end{pathoperation}
+
+
+\subsection{子路径与子节点}
+
+对于根节点的每个 |child|，其 \meta{child path} 会被插入到图片中的
+特定位置（放置规则见第~\ref{section-tree-placement} 节）。
+\meta{child path} 中的第一个节点（如果存在）是特殊的，称为\emph{子节点}。
+如果 \meta{child path} 中没有第一个节点，即 \meta{child path} 缺失
+（包括花括号），或者它不以 |node| 或 |coordinate| 开头，就会自动添加
+一个形状为 |coordinate| 的空子节点。
+
+考虑示例 |\node {x} child {node {y}} child;|。对于第一个子节点，
+\meta{child path} 含有子节点 |node {y}|；对于第二个子节点，没有指定
+子节点，因此它只是 |coordinate|。
+
+和任何普通节点一样，你可以给子节点命名、平移它，或使用选项来影响它的
+渲染方式。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\begin{tikzpicture}[sibling distance=15mm]
+  \node[rectangle,draw] {root}
+    child {node[circle,draw,yshift=-5mm] (left node) {left}}
+    child {node[ellipse,draw] (right node) {right}};
+  \draw[dashed,->] (left node) -- (right node);
+\end{tikzpicture}
+\end{codeexample}
+
+在很多情况下，\meta{child path} 只由一个子节点的规格，以及可能还有该
+子节点的子节点组成。不过，节点规格后面可以跟随任意其他内容，它们会被
+加入图片，并变换到子节点的坐标系中。为方便起见，路径开头会自动插入一个
+移动到 |(0,0)| 的操作。示例如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node {root}
+    child {[fill] circle [radius=2pt]}
+    child {[fill] circle [radius=2pt]};
+\end{tikzpicture}
+\end{codeexample}
+
+在 \meta{child path} 的末尾，你可以添加一个名为 |edge from parent| 的
+特殊路径操作。如果你没有在路径上自己给出此操作，它会在末尾被自动添加。
+该选项会导致一条从父节点连接到子节点的边被加入路径。通过给此操作提供
+选项，你可以影响这条边的渲染方式。此外，跟在 |edge from parent|
+操作之后的节点会被放置在这条边上，详见第~\ref{section-edge-from-parent} 节。
+
+总结一下：
+%
+\begin{enumerate}
+    \item 子路径以一个节点规格开头。若缺失，会自动添加。
+    \item 子路径以一个 |edge from parent| 操作结尾，其后可能跟随要放在
+          这条边上的节点。若该操作未在末尾给出，会自动添加。
+\end{enumerate}
+
+
+\subsection{为子节点命名}
+
+子节点可以像其他节点一样命名，使用 |name| 选项，或使用特殊语法：把节点名
+放在 |node| 操作与节点文字之间的圆括号里。
+
+如果你没有给子节点指定名称，\tikzname\ 会自动按如下方式命名：假设父节点
+名为（比方说）|parent|。（如果你没有给父节点命名，\tikzname\ 会自己取
+一个名，但该名称对用户不可访问。）|parent| 的第一个子节点将被命名为
+|parent-1|，第二个子节点为 |parent-2|，依此类推。
+
+这个命名约定是递归的。如果第二个子节点 |parent-2| 有子节点，那么这些
+子节点中的第一个将被称为 |parent-2-1|，第二个为 |parent-2-2|，依此类推。
+
+如果你自己给子节点指定了名称，就不会自动生成名称（一个节点不会有两个
+名字）。不过，“计数会继续”，也就是说，无论你是否给 |parent| 的第一个
+和/或第二个子节点命了名，|parent| 的第三个子节点都被称为 |parent-3|。
+
+示例如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[sibling distance=15mm]
+  \node (root) {root}
+    child
+    child {
+      child {coordinate (special)}
+      child
+    };
+  \node at (root-1) {root-1};
+  \node at (root-2) {root-2};
+  \node at (special) {special};
+  \node at (root-2-2) {root-2-2};
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{为树和子节点指定选项}
+\label{section-tree-options}
+
+每个 |child| 都可以有自己的 \meta{options}，它们应用于“整个子节点”，
+包括其所有孙节点。示例如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [thick,level 1/.style={sibling distance=15mm},
+         level 2/.style={sibling distance=10mm}]
+  \coordinate
+    child[red]   {child child}
+    child[green] {child child[blue]};
+\end{tikzpicture}
+\end{codeexample}
+
+根节点的选项对子节点没有影响，因为一个节点的选项总是“局部”于该节点。
+正因如此，下面这棵树中的边是黑色的，而不是红色的。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[thick]
+  \node [red] {root}
+    child
+    child;
+\end{tikzpicture}
+\end{codeexample}
+%
+这就带来了如何为\emph{所有}子节点设置选项的问题。自然地，你总是可以像
+|\path [red] node {root} child child;| 这样为整条路径设置选项，但在某些
+情况下这很麻烦。更简单的做法是按如下方式\emph{在第一个子节点之前}给出
+选项：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[thick]
+  \node [red] {root}
+    [green] % option applies to all children
+    child
+    child;
+\end{tikzpicture}
+\end{codeexample}
+
+规则如下：
+%
+\begin{enumerate}
+    \item 整棵树的选项在根节点之前给出。
+    \item 根节点的选项直接交给根的 |node| 操作。
+    \item 所有子节点的选项可以在根节点与第一个子节点之间给出。
+    \item 应用于特定子路径的选项，作为 |child| 操作的选项给出。
+    \item 只应用于子节点、而不应用于整条子路径的选项，作为
+          \meta{child path} 内 |node| 命令的选项给出。
+\end{enumerate}
+%
+\begin{codeexample}[code only]
+\begin{tikzpicture}
+  \scoped
+    [...]              % Options apply to the whole tree
+    \node[...] {root}  % Options apply to the root node only
+       [...]           % Options apply to all children
+       child[...]      % Options apply to this child and all its children
+       {
+         node[...] {}  % Options apply to the child node only
+         ...
+       }
+       child[...]      % Options apply to this child and all its children
+    ;
+\end{tikzpicture}
+\end{codeexample}
+
+还有一些额外的样式会影响子节点的渲染方式：
+%
+\begin{stylekey}{/tikz/every child (initially \normalfont empty)}
+    此样式在每个子节点的开头使用，就好像你把该样式的内容作为选项交给了
+    |child| 操作一样。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/every child node (initially \normalfont empty)}
+    除 |every node| 样式外，此样式在每个子节点的开头额外使用。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/level=\meta{number} (initially \normalfont empty)}
+    此样式在每一组子节点的开头执行，其中 \meta{number} 是当前树中的当前
+    层号。例如，当你写出 |\node {x} child child;| 时，第一个 |child|
+    之前会使用 |level=1|。此键的样式或代码会把 \meta{number} 作为第一个
+    参数传入。如果第一个 |child| 自己又有子节点，则对它们使用
+    |level=2|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[level/.style={sibling distance=20mm/#1}]
+  \node {root}
+    child { child child }
+    child { child child child };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/level \meta{number} (initially \normalfont empty)}
+    此样式在 |level| 样式之外额外使用。因此，当你写出
+    |\node {x} child child;| 时，会执行以下键列表：|level=1,level 1|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [level 1/.style={sibling distance=20mm},
+   level 2/.style={sibling distance=5mm}]
+  \node {root}
+    child { child child }
+    child { child child child };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsection{放置子节点}
+\label{section-tree-placement}
+
+\subsubsection{基本思路}
+
+绘制一棵树时，最困难的部分或许是正确地布局子节点。通常，各子节点大小
+不一，要把它们安排得既不浪费太多空间、又不相互重叠，而且间距均匀（或中心
+均匀分布），并不容易。计算好位置尤其困难，因为第一个子节点的合适位置可能
+取决于最后一个子节点的大小。
+
+在基础的 \tikzname 中，当你不使用第~\ref{part-gd} 部分讲解的图绘制功能时，
+放置子节点采用一种相对简单的方法。为计算一个子节点的位置，只考虑该子节点
+在子节点列表中的序号以及列表中子节点的总数。因此，如果一个节点有五个
+子节点，第一个子节点有固定位置，第二个子节点有一个位置，依此类推。这些
+位置\emph{不取决于子节点的大小}，因此子节点很容易重叠。不过，由于你可以
+使用选项把个别子节点平移一点，问题并没有看上去那么严重。
+
+尽管子节点的放置只取决于它们在子节点列表中的序号和子节点总数，但放置的
+其他所有方面都高度可配置。你可以改变子节点之间的距离（恰当地称为
+|sibling distance|，兄弟间距）以及树各层之间的距离。这些距离可以逐层
+变化。树的生长方向可以全局修改，也可以只对树的局部修改。你甚至可以指定
+自己的“生长函数”，把儿子节点排布在一个圆上，或沿特殊的直线、曲线排布。
+
+
+\subsubsection{默认生长函数}
+
+默认生长函数工作方式如下：假设给定一个节点和五个子节点。这些子节点被
+放在一条直线上，它们的中心（更一般地说，它们的锚点）按当前
+|sibling distance| 间隔排列。该直线与当前\emph{生长方向}正交，生长方向
+由 |grow| 和 |grow'| 选项设置（后者反转子节点的顺序）。从这条直线到父
+节点的距离由 |level distance| 给出。
+%
+{\catcode`\|=12
+\begin{codeexample}[]
+\begin{tikzpicture}[sibling distance=15mm, level distance=15mm]
+  \path [help lines]
+    node (root) {root}
+    [grow=-10]
+    child {node {1}}
+    child {node {2}}
+    child {node {3}}
+    child {node {4}};
+
+  \draw[|<->|,thick] (root-1.center)
+    -- node[above,sloped] {sibling distance} (root-2.center);
+
+  \draw[|<->|,thick] (root.center)
+    -- node[above,sloped] {level distance} +(-10:\tikzleveldistance);
+\end{tikzpicture}
+\end{codeexample}
+}
+
+\begin{key}{/tikz/level distance=\meta{distance} (initially 15mm)}
+    此键决定树不同层之间的距离，更准确地说，是父节点与其子节点所在直线
+    之间的距离。当交给单个子节点时，只为该子节点设置距离。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node {root}
+    [level distance=20mm]
+    child
+    child {
+      [level distance=5mm]
+      child
+      child
+      child
+    }
+    child[level distance=10mm];
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [level 1/.style={level distance=10mm},
+   level 2/.style={level distance=5mm}]
+  \node {root}
+    child
+    child {
+      child
+      child[level distance=10mm]
+      child
+    }
+    child;
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/sibling distance=\meta{distance} (initially 15mm)}
+    此键指定一个父节点的各子节点锚点之间的距离。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [level distance=4mm,
+   level 1/.style={sibling distance=8mm},
+   level 2/.style={sibling distance=4mm},
+   level 3/.style={sibling distance=2mm}]
+  \coordinate
+     child {
+       child {child child}
+       child {child child}
+     }
+     child {
+       child {child child}
+       child {child child}
+     };
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [level distance=10mm,
+   every node/.style={fill=red!60,circle,inner sep=1pt},
+   level 1/.style={sibling distance=20mm,nodes={fill=red!45}},
+   level 2/.style={sibling distance=10mm,nodes={fill=red!30}},
+   level 3/.style={sibling distance=5mm,nodes={fill=red!25}}]
+  \node {31}
+     child {node {30}
+       child {node {20}
+         child {node {5}}
+         child {node {4}}
+       }
+       child {node {10}
+         child {node {9}}
+         child {node {1}}
+       }
+     }
+     child {node {20}
+       child {node {19}
+         child {node {1}}
+         child[missing]
+       }
+       child {node {18}}
+     };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/grow=\meta{direction}}
+    此键用于定义树将生长的 \meta{direction}（方向）。\meta{direction}
+    既可以是角度（度数），也可以是以下特殊文字串之一：|down|、|up|、
+    |left|、|right|、|north|、|south|、|east|、|west|、|north east|、
+    |north west|、|south east| 和 |south west|。所有这些都有“其显而易见的
+    含义”，例如 |south west| 与角度 $-135^\circ$ 相同。
+
+    作为副作用，此选项会安装默认生长函数。
+
+    除了设置方向外，此选项还有一个看似奇怪的效果：它把当前层的兄弟间距
+    设为 |0pt|，但保持后续层的兄弟间距不变。
+
+    这种略显奇怪的行为有一个非常理想的效果：如果你在一个节点的子节点列表
+    开始之前给出此选项，“当前层”仍是父层。每个子节点都处于更靠后的一层，
+    因此兄弟间距保持最初指定的值。这会使各子节点整齐地排列在一条与给定
+    \meta{direction} 正交的直线上。然而，如果你把此选项局部交给单个子节点，
+    那么“当前层”就与该子节点所在层相同。零兄弟间距会使该子节点恰好放在
+    沿 \meta{direction} 方向、距离 |level distance| 的一点上。而该子节点
+    的子节点则会“正常地”排在一条与 \meta{direction} 正交的直线上。
+
+    这些放置效果最好通过一些示例来说明：
+    %
+\begin{codeexample}[]
+\tikz \node {root} [grow=right] child child;
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \node {root} [grow=south west] child child;
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[level distance=10mm,sibling distance=5mm]
+  \node {root}
+    [grow=down]
+    child
+    child
+    child[grow=right] {
+      child child child
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[level distance=2em]
+  \node {C}
+    child[grow=up]    {node {H}}
+    child[grow=left]  {node {H}}
+    child[grow=down]  {node {H}}
+    child[grow=right] {node {C}
+        child[grow=up]    {node {H}}
+        child[grow=right] {node {H}}
+        child[grow=down]  {node {H}}
+      edge from parent[double]
+        coordinate (wrong)
+    };
+  \draw[<-,red] ([yshift=-2mm]wrong) -- +(0,-1)
+    node[below]{This is wrong!};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node[rectangle,draw] (a) at (0,0) {start node};
+  \node[rectangle,draw] (b) at (2,1) {end};
+
+  \draw (a) -- (b)
+    node[coordinate,midway] {}
+      child[grow=100,<-] {node[above] {the middle is here}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/grow'=\meta{direction}}
+    此键效果与 |grow| 相同，只是子节点按相反顺序排列。
+\end{key}
+
+
+\subsubsection{缺失的子节点}
+
+有时，一个节点的一个或多个子节点是“缺失的”。这样的缺失子节点在子节点
+总数计数以及当前子节点计数中都算作一个子节点，但它不会被渲染。
+
+\begin{key}{/tikz/missing=\meta{true or false} (default true)}
+    如果把此选项交给一个子节点，当前子节点计数器会增加，但该子节点在
+    其他方面被忽略。特别地，子节点的正常内容被完全忽略。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[level distance=10mm,sibling distance=5mm]
+  \node {root} [grow=down]
+    child          { node {1} }
+    child          { node {2} }
+    child          { node {3} }
+    child[missing] { node {4} }
+    child          { node {5} }
+    child          { node {6} };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{自定义生长函数}
+
+\begin{key}{/tikz/growth parent anchor=\meta{anchor} (initially center)}
+    此键允许你指定：计算子节点位置时使用父节点的哪个锚点。例如，当只有
+    一个子节点且 |level distance| 为 |2cm| 时，子节点将被放在父节点
+    \meta{anchor} 下方两厘米处。“被放置”意味着子节点的锚点（即在子节点的
+    |node| 命令中用 |anchor=| 选项指定的锚点）位于父节点 \meta{anchor}
+    下方两厘米处。
+
+    在下例中，两条红线长度均为 |1cm|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[level distance=1cm]
+  \node [rectangle,draw] (a) at (0,0) {root}
+  [growth parent anchor=south] child;
+
+  \node [rectangle,draw] (b) at (2,0) {root}
+  [growth parent anchor=north east] child;
+
+  \draw [red,thick,dashed] (a.south) -- (a-1);
+  \draw [red,thick,dashed] (b.north east) -- (b-1);
+\end{tikzpicture}
+\end{codeexample}
+
+    在下一例中，上方两个节点在顶部对齐，下方两个节点在底部对齐。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [level distance=2cm,growth parent anchor=north,
+   every node/.style={anchor=north,rectangle,draw}
+   every child node/.style={anchor=south}]
+
+  \node at (0,0) {root} child {node {small}};
+
+  \node at (2,0) {big root} child {node {\large big}};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/growth function=\meta{macro name} (initially \normalfont an internal function)}
+    这个相当底层的选项允许你设置一个新的生长函数。\meta{macro name} 必须
+    是一个无参数宏的名称。该宏会对一个节点的每个子节点被调用。初始函数是
+    一个内部函数，对应向下生长。
+
+    执行该宏应当达到如下效果：它应以这样的方式变换坐标系，使原点成为
+    当前子节点应当锚定的位置。调用宏时，当前坐标系会被设置为父节点的锚点
+    位于原点。因此，每次调用中，\meta{macro name} 本质上必须完成一次向
+    子节点原点的平移。调用宏时，\TeX\ 计数器 |\tikznumberofchildren|
+    会被设为父节点的子节点总数，计数器 |\tikznumberofcurrentchild|
+    会被设为当前子节点的序号。
+
+    除平移坐标系外，该宏还可以进一步变换坐标系，例如旋转或缩放。
+
+    额外的生长函数在库中定义，见第~\ref{section-tree-library} 节。
+\end{key}
+
+
+\subsection{来自父节点的边}
+\label{section-edge-from-parent}
+
+每个子节点都通过一种特殊的边与父节点相连，这种边称为 |edge from parent|。
+当遇到以下路径操作时，这条边会被加入 \meta{child path}：
+
+\begin{pathoperation}{edge from parent}{\opt{\oarg{options}}}
+    此路径操作只能在 \meta{child paths} 内部使用，且应放在末尾，其后可能
+    跟随 |node {a}| 这样的 \meta{node specifications}。如果 \meta{child path}
+    不包含此操作，它会被自动添加到 \meta{child path} 末尾。
+
+    默认情况下，此操作执行以下步骤：
+    %
+    \begin{enumerate}
+        \item 执行以下样式：
+            %
+            \begin{stylekey}{/tikz/edge from parent (initially draw)}
+                此样式紧接在 |edge from parent path| 之前、在
+                \meta{options} 插入之前插入。
+                %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [edge from parent/.style={draw,red,thick}]
+  \node {root}
+    child {node {left} edge from parent[dashed]}
+    child {node {right}
+      child {node {child}}
+      child {node {child} edge from parent[draw=none]}
+    };
+\end{tikzpicture}
+\end{codeexample}
+            \end{stylekey}
+        \item 接着执行 \meta{options}。
+        \item 接着插入以下键中存储的文字：
+            %
+            \begin{key}{/tikz/edge from parent path=\meta{path} (initially \normalfont code shown below)}
+                此选项允许你把 |edge from parent path| 设置为一条新路径。
+                初始时，此路径如下：
+                %
+\begin{codeexample}[code only]
+(\tikzparentnode\tikzparentanchor) -- (\tikzchildnode\tikzchildanchor)
+\end{codeexample}
+                %
+                |\tikzparentnode| 是一个宏，会展开为父节点的名称。即使你没有
+                给父节点命名，这也能工作；此时会自动生成一个内部名称。
+                |\tikzchildnode| 是一个宏，会展开为子节点的名称。两个
+                |...anchor| 宏默认为空。因此，本质上插入的只是路径段
+                |(\tikzparentnode) -- (\tikzchildnode)|，这正是一条从父节点
+                到子节点的边。
+
+                你可以修改这条来自父节点的边路径，以实现各种各样的效果。
+                例如，我们可以用一条曲线代替直线，如下所示：
+                %
+\begin{codeexample}[]
+\begin{tikzpicture}[level distance=15mm, sibling distance=15mm,
+  edge from parent path=
+  {(\tikzparentnode.south) .. controls +(0,-1) and +(0,1)
+                           .. (\tikzchildnode.north)}]
+  \node {root}
+    child {node {left}}
+    child {node {right}
+      child {node {child}}
+      child {node {child}}
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+                更多有用的 |edge from parent path| 在树库中定义，见
+                第~\ref{section-tree-library} 节。
+
+                |edge from parent| 路径命令之后、\meta{node specification}
+                中的节点，其执行效果等同于给所有这些节点都添加了 |pos|
+                选项，另见第~\ref{section-pos-option} 节。
+
+                作为示例，考虑以下代码：
+                %
+\begin{codeexample}[code only]
+\node (root) {} child {node (child) {} edge to parent node {label}};
+\end{codeexample}
+                %
+                |edge to parent| 操作及其后的 |node| 操作合在一起，效果等同
+                于我们写出：
+                %
+\begin{codeexample}[code only]
+(root) -- (child) node [pos=0.5] {label}
+\end{codeexample}
+
+                下面是一个更复杂的例子：
+                %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node {root}
+    child {
+      node {left}
+      edge from parent
+        node[left] {a}
+        node[right] {b}
+    }
+    child {
+      node {right}
+        child {
+          node {child}
+          edge from parent
+            node[left] {c}
+        }
+        child {node {child}}
+      edge from parent
+        node[near end] {x}
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+                如前所述，默认 |edge from parent path| 中的锚点为空。不过，
+                你可以使用以下键设置它们：
+                %
+                \begin{key}{/tikz/child anchor=\meta{anchor} (initially border)}
+                    通过把宏 |\tikzchildanchor| 设置为 |.|\meta{anchor}，
+                    指定来自父节点的边与子节点在何处相接的锚点。
+
+                    如果你把 |border| 指定为 \meta{anchor}，宏
+                    |\tikzchildanchor| 会被设为空串。其效果是：来自父节点
+                    的边会在边界上一个自动计算出的位置与子节点相接。
+                    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node {root}
+    [child anchor=north]
+    child {node {left} edge from parent[dashed]}
+    child {node {right}
+      child {node {child}}
+      child {node {child} edge from parent[draw=none]}
+    };
+\end{tikzpicture}
+\end{codeexample}
+                \end{key}
+
+                \begin{key}{/tikz/parent anchor=\meta{anchor} (initially border)}
+                    此选项工作方式与 |child anchor| 相同，只是作用于父节点。
+                \end{key}
+            \end{key}
+    \end{enumerate}
+
+    以上描述的都是 |edge from parent| 命令的标准行为。不过，有时你可能
+    需要更细粒度的控制（例如图绘制引擎就需要）。这种情况下，以下键提供
+    完全控制：
+    %
+    \begin{key}{/tikz/edge from parent macro=\meta{macro}}
+        每次使用 |edge from parent| 路径操作时，都会展开 \meta{macro}。
+        此 \meta{macro} 必须接受两个参数，并展开为一段文字，随后由
+        解析器解析。第一个参数是传给 |edge from parent| 命令的那组
+        \meta{options}，第二个参数是跟在该命令之后的 \meta{node
+        specifications}。
+
+        从父节点到子节点绘制直线的标准行为，可以通过把 \meta{macro}
+        设置为以下内容来实现：
+        %
+\begin{codeexample}[code only]
+\def\mymacro#1#2{
+  [style=edge from parent, #1]
+  (\tikzparentnode\tikzparentanchor) -- #2 (\tikzchildnode\tikzchildanchor)
+}
+\end{codeexample}
+        %
+        请注意，|#2| 被放在 |--| 与节点之间，以确保节点被放在直线“之上”。
+    \end{key}
+\end{pathoperation}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

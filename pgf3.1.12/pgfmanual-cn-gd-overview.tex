@@ -1,0 +1,249 @@
+% Copyright 2019 by Renée Ahrens, Olof Frahm, Jens Kluttig, Matthias Schulz, Stephan Schuster
+% Copyright 2019 by Till Tantau
+% Copyright 2019 by Jannis Pohlmann
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{算法图绘制简介}
+\label{section-intro-gd}
+
+\emph{Till Tantau 著}
+
+\ifluatex
+\else
+    本手册本节只能使用 \hologo{LuaTeX} 排版
+    \expandafter\endinput
+\fi
+
+
+\subsection{什么是算法图绘制？}
+
+\emph{算法图绘制}（下文简称\emph{图的绘制}）是指通过算法计算图中各节点
+在页面上的位置，使图“看起来美观”的过程。其思路是：你作为人（或者，
+如果你恰好是一台正在阅读本文档的机器，那就作为机器）只需指定图中有
+哪些节点、哪些边。此外，你还可以给出一些“提示”，比如“这个节点应
+靠近中心”或“这条边相当重要”。你\emph{不}需要指定节点和边的确切
+位置，这交给\emph{图的绘制算法}完成。算法以你对图的描述为输入，然后
+决定节点应放在页面何处。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{trees}}]
+\tikz \graph [binary tree layout, level distance=5mm] {
+  4 -- {
+    3 -- 0 -- 1[second],
+    10 -- {
+      8 -- {
+        6 -- {5,7},
+        9
+  } } }
+};
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{graphs,graphdrawing,quotes}
+\usegdlibrary{force}}]
+\tikz \graph [spring layout,
+  edge quotes mid,
+  edges={nodes={font=\scriptsize, fill=white, sloped, inner sep=1pt}}]
+{
+  1 ->["Das"] 2 ->["ist"] 3 ->["das"] 4 ->["Haus"]
+  2 ->["vom" near start] 5 ->["Ni"] 4 ->["ko" near start]
+  1 ->["laus", orient=right] 5;
+};
+\end{codeexample}
+
+当然，图的绘制多少是一门（黑色？）艺术。绘制图不存在“完美”的方式；
+相反，视情形不同，同一张图可以有多种不同画法，而读者更喜欢哪种布局
+往往只取决于其审美。正因如此，“外面”存在数量庞大的图的绘制算法，
+还有专门研究这类算法的学术会议，每年都会提出数十种新算法。
+
+与纯粹用 \TeX 实现的 \pgfname 和 \tikzname 其余部分不同，图的绘制算法
+过于复杂，无法直接在 \TeX 中实现。|graphdrawing| 库改用编程语言
+Lua——一种已集成进近期 \TeX 版本的语言。这意味着：(a) 作为图的绘制
+引擎的用户，你照常以常规方式对文档运行 \TeX，不会调用任何外部程序，
+因为 Lua 已集成进 \TeX；(b) 为 \tikzname 实现新的图的绘制算法相当
+容易，因为可以使用 Lua，且不需要 \TeX 编程知识。
+
+
+\subsection{使用图的绘制系统}
+
+图的绘制引擎的“用户”通常只需向图片添加一个选项即可调用图的绘制算法。
+下面是一个典型示例，其中 |layered layout| 选项告诉 \tikzname：应使用
+所谓的“分层图绘制算法”来绘制（即“布局”）该图（这类算法是什么稍后
+解释）：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,graphs,graphdrawing}
+\usegdlibrary{layered}}]
+\tikz [>={Stealth[round,sep]}]
+  \graph [layered layout, components go right top aligned, nodes=draw, edges=rounded corners]
+  {
+    first root -> {1 -> {2, 3, 7} -> {4, 5}, 6 }, 4 -- 5;
+    second root -> x -> {a -> {u,v}, b, c -> d -> {w,z} };
+    third root -> child -> grandchild -> youngster -> third root;
+  };
+\end{codeexample}
+%
+下面是另一个示例，使用了更适合树的另一种布局方法：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{graphdrawing}
+\usegdlibrary{trees}}]
+\tikz [grow'=up, binary tree layout, nodes={circle,draw}]
+  \node {1}
+  child { node {2}
+    child { node {3} }
+    child { node {4}
+      child { node {5} }
+      child { node {6} }
+    }
+  }
+  child { node {7}
+    child { node {8}
+      child[missing]
+      child { node {9} }
+    }
+  };
+\end{codeexample}
+%
+最后一个示例，这次使用“弹簧电气布局”（不管它究竟是什么\dots）：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{decorations.pathmorphing,graphdrawing}
+\usegdlibrary{force}}]
+\tikz [spring electrical layout, node distance=1.3cm,
+       every edge/.style={
+         decoration={coil, aspect=-.5, post length=1mm,
+                     segment length=1mm, pre length=2mm},
+         decorate, draw}]
+{
+  \foreach \i in {1,...,6}
+    \node (node \i) [fill=blue!50, text=white, circle] {\i};
+
+  \draw (node 1) edge (node 2)
+        (node 2) edge (node 3)
+                 edge (node 4)
+        (node 3) edge (node 4)
+                 edge (node 5)
+                 edge (node 6);
+}
+\end{codeexample}
+%
+在所有示例中，节点位置都是在\emph{所有节点创建完毕、边指定完成之后}
+才计算的。例如，在最后一个示例中，若没有 |spring electrical layout|
+选项，所有节点都会叠放在一起。
+
+
+\subsection{扩展图的绘制系统}
+
+图的绘制引擎还旨在让实现新的图的绘制算法（相对）容易。这些算法既可以
+用编程语言 Lua 实现（编程比 \TeX 本身\emph{容易得多}），也可以用
+C/C++ 实现（但可移植性代价很大）。图的绘制算法的 Lua 代码以输入图的
+面向对象模型为输入，只需计算出节点期望的新位置即可。在不同的
+\tikzname 与 \pgfname 层之间来回传递选项和配置的全部工作，都由图的
+绘制引擎处理。
+
+需要说明的是，图的绘制引擎附带一个函数和方法库，可简化新算法的编写。
+举个典型例子：当你实现一个用于树的图的绘制算法时，通常要求输入是
+一棵树；但可以肯定，用户会把各种各样的图喂给你的算法，包括若干团的
+不相交并。图的绘制引擎允许你声明：运行算法的前置条件是图为 |tree|，
+于是提供给算法的将不是原图，而是该图的一棵生成树，算法可在其上工作。
+此外还有大量自动的预处理和后处理步骤，例如连通分量的定向、锚定和
+打包，这里仅举几例。
+
+总之，图的绘制引擎让你可以在 Lua 中轻松试验面向中等规模图（多达
+几百个节点）的新算法。对于更大的图，则必须使用 C/C++ 代码。
+
+
+\subsection{图的绘制系统的各层}
+\label{section-gd-layers}
+
+尽管以下各节介绍的图的绘制系统是作为 \pgfname 的一部分开发的，但它
+可以独立于 \pgfname 和 \tikzname 使用：它经过（重新）设计，只要任意
+程序能够运行 Lua，便可使用它。为此，图的绘制系统由三层组成：
+%
+\begin{enumerate}
+    \item 在“底层”是\emph{算法层}。该层用 Lua 编写，包含全部图的绘制
+        算法。有趣的是，选项也必须在这一层声明，因此一个算法连同它
+        使用的所有选项，可以且必须完全在这一层指定。如果你打算实现
+        新的图的绘制算法，只会对这一层的功能感兴趣。算法通过一个
+        定义良好的接口与图的绘制系统“通信”，该接口封装在
+        |InterfaceToAlgorithms| 类中。
+    \item 在“顶层”是\emph{展示层}。这一层实际上并不是图的绘制系统的
+        一部分，而是一类“展示”图的软件，\tikzname 只是这类软件的
+        一个例子。另一个例子可以是一个图编辑器，它使用图的绘制系统
+        来布局其所显示的图；再一个例子可以是一个命令行工具，用于
+        绘制文件中描述的图。最后，你也可能希望把图的绘制系统用作
+        一个简单子程序，用于渲染较大程序中产生的图。
+        由于展示层可能的各种实例差异很大，所有展示层都必须通过一个
+        特殊接口与图的绘制系统通信，该接口封装在 |InterfaceToDisplay|
+        类中。该类的主要职责是提供一组方法，用于声明一张图具有某些
+        节点和边、并已为它们设置了某些选项。不过，该接口还允许你
+        查询算法已声明的全部选项，包括它们的文档。这样，编辑器或
+        命令行工具就可以列出所有图的绘制算法以及它们的配置方式。
+    \item 算法层与展示层通过\emph{绑定层}“绑定在一起”。关于待绘制图
+        的大部分簿记工作由图的绘制系统完成，与使用哪个算法、使用
+        哪个展示层都无关；但仍有一些事情是各展示层特有的。例如，
+        某些算法可能创建新节点，随后算法需要知道这些节点有多大。
+        为此，在算法运行期间必须“查询”展示层——实现这种回调正是
+        绑定层的职责。一般规则是：绑定层实现从图的绘制系统回传到
+        展示层的“反向”通信，而展示层的接口类只提供由展示层调用、
+        但不会“回话”的函数。
+\end{enumerate}
+
+所有与图的绘制相关的文件都位于 |generic/pgf| 的 |graphdrawing|
+子目录中。
+
+
+\subsection{图的绘制文档的组织结构}
+
+图的绘制引擎的文档组织如下：
+%
+\begin{enumerate}
+    \item 在本概览节之后，下一节从“\tikzname 用户的视角”介绍图的绘制
+        引擎。该节不需要 Lua 或算法图绘制的知识，每个打算在
+        \tikzname 中使用算法图绘制的人都可能有兴趣阅读。
+    \item 使用图的绘制系统时，你通常只会用到 \tikzname 的键和命令；
+        但在内部，这些键会调用更基础的 \pgfname 命令，完成把
+        \TeX 盒子与宏的世界绑定到 Lua 面向对象世界的“艰苦工作”。
+        第~\ref{section-gd-pgf}节解释其工作原理，并说明对于需要在
+        \pgfname 内部直接使用图的绘制系统、以避免 \tikzname 开销的
+        宏包作者，有哪些命令可用。大多数读者可以放心跳过本节。
+    \item 后续各节详细介绍当前作为 \tikzname 发行版一部分实现的图的
+        绘制算法，见第~\ref{section-first-graphdrawing-library-in-manual}节
+        至第~\ref{section-last-graphdrawing-library-in-manual}节。
+    \item 第~\ref{section-gd-algorithm-layer}节面向希望实现自己图的
+        绘制算法的读者。为此\emph{完全不需要} \TeX 编程知识。该节
+        讲解 Lua 中使用的图模型、可用的库、图的绘制流水线，以及
+        引擎 Lua 侧的其他全部内容。
+    \item 第~\ref{section-gd-display-layer}节详细介绍图的绘制系统的
+        展示层。如果你希望实现一个打算使用图的绘制系统的新展示系统
+        （即非基于 \TeX 的程序），应阅读本节。
+    \item 第~\ref{section-gd-binding-layer}节讲解如何实现绑定层。
+        本节同样只对希望编写新展示系统的读者有意义。
+\end{enumerate}
+
+
+\subsection{致谢}
+
+\tikzname 中的图的绘制最初是我指导下的一个学生项目。Ren\'ee Ahrens、
+Olof-Joachim Frahm、Jens Kluttig、Matthias Schulz 和 Stephan Schuster
+编写了 \tikzname 内部第一个图的绘制系统原型，使用 \hologo{LuaTeX}
+实现图的绘制算法。
+
+Jannis Pohlmann 在我指导下以图的绘制为题完成 Diplom 学位论文，在
+算法侧大幅扩展了这个早期版本。他尤其实现了 Sugiyama 方法
+（|layered layout|）和基于力的算法，还重写了原型中的部分代码。
+
+后来逐渐发现，第一版实现在结构、接口以及（尤其是）性能上都存在不少
+缺陷。因此，我重写了图的绘制系统在 \TeX 侧和 Lua 侧的代码，形成
+现在的形式。但我想强调：没有上述各位的工作，\tikzname 中的图的
+绘制根本不会存在。
+
+文档几乎全部由我本人撰写，不过我从 Jannis 的 Diplom 论文中抄录了
+若干段落，我向大家强烈推荐阅读该论文。
+
+未来，我希望更多人贡献算法，并以库的形式提供。

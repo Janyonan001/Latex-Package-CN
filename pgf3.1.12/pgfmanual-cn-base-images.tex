@@ -1,0 +1,194 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{声明与使用图片}
+\label{section-images}
+
+本节描述创建图片的命令。
+
+
+\subsection{概述}
+
+坦率地说，\LaTeX\ 的 |\includegraphics| 设计得比 \pgfname\ 的图片机制更好。因此，\emph{我建议你使用所用格式的标准图片包含机制}。也就是说，鼓励 \LaTeX\ 用户使用 |\includegraphics| 来包含图片。
+
+不过，你也可能出于以下原因需要使用 \pgfname\ 的图片包含设施：
+%
+\begin{itemize}
+    \item 你的格式中没有标准的图片包含机制。例如，\hologo{plainTeX} 就没有，因此 \pgfname\ 的包含机制“聊胜于无”。
+
+        不过，这只适用于 |pdftex| 后端。对于所有其他后端，\pgfname\ 目前把自己的命令映射回 |graphicx| 宏包。因此在 \hologo{plainTeX} 中，这实际上帮不上什么忙。将来最好能修复这一点，使 \pgfname\ 独立于 \LaTeX，从而为所有格式提供统一的图片抽象。
+    \item 你希望使用遮罩。这是一个仅由 \pgfname\ 支持的功能，不过我希望将来有人也会在 \LaTeX\ 的 graphics 宏包中实现它。
+\end{itemize}
+
+无论你作何选择，仍然可以使用 |graphics| 宏包常用的图片包含设施。
+
+\pgfname\ 包含图片的一般方法如下：首先用 |\pgfdeclareimage| 声明图片，这必须在图片首次使用之前完成。声明好图片后，就可以用 |\pgfuseimage| 把它插入文本。这种两阶段方法的优点在于，至少对 \textsc{pdf} 而言，图片数据在文件中只会被包含一次。若你重复使用同一图片（例如在叠层中），这可以大幅减小文件体积。此外还有一条命令 |\pgfimage|，它先声明图片再立即使用。
+
+为加快编译，你可能希望使用以下文档类选项：
+%
+\begin{packageoption}{draft}
+    在草稿模式下，用显示图片名称的盒子代替图片。会检查图片文件是否存在，但不读取它们。若未给出高度或宽度，则改用 1cm。
+\end{packageoption}
+
+
+\subsection{声明图片}
+
+\begin{command}{\pgfdeclareimage\oarg{选项}\marg{图片名}\marg{文件名}}
+    声明一张图片，但不绘制任何内容。要绘制该图片，使用 |\pgfuseimage{|\meta{image name}|}|。\meta{filename} 不得带扩展名。对于 \textsc{pdf}，会自动尝试 |.pdf|、|.jpg| 和 |.png| 扩展名；对于 PostScript，会尝试 |.eps|、|.epsi| 和 |.ps| 扩展名。
+
+    可用选项如下：
+    %
+    \begin{itemize}
+        \item \declare{|height=|\meta{dimension}} 设置图片高度。若未同时指定宽度，则保持图片的宽高比。
+        \item \declare{|width=|\meta{dimension}} 设置图片宽度。若未同时指定高度，则保持图片的宽高比。
+        \item \declare{|page=|\meta{page number}} 从多页文档中选择指定页码。指定该选项将产生如下效果：首先，\pgfname\ 尝试寻找名为
+            %
+            \begin{quote}
+                \meta{filename}|.page|\meta{page number}|.|\meta{extension}
+            \end{quote}
+            %
+            的文件。若找到这样的文件，就用它代替最初指定的文件名；若未找到，\pgfname\ 插入存放在 \meta{filename}|.|\meta{extension} 中的图片，并且若使用较新版本的 |pdflatex|，只插入所选页面。对于较旧版本的 |pdflatex| 和 |dvips|，会插入完整文档并打印一条警告。
+        \item \declare{|interpolate=|\meta{true or false}} 选择缩放时图片是否应被“平滑”处理。默认 false。
+        \item \declare{|mask=|\meta{mask name}} 选择一个透明度遮罩。遮罩必须事先用 |\pgfdeclaremask| 声明（见下文）。该选项仅对 |pdf| 有效。并非所有查看器都支持遮罩。
+    \end{itemize}
+    %
+\begin{codeexample}[code only]
+\pgfdeclareimage[interpolate=true,height=1cm]{image1}{brave-gnu-world-logo}
+\pgfdeclareimage[interpolate=true,width=1cm,height=1cm]{image2}{brave-gnu-world-logo}
+\pgfdeclareimage[interpolate=true,height=1cm]{image3}{brave-gnu-world-logo}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfaliasimage\marg{新图片名}\marg{已有图片名}}
+    \marg{existing image name} 被“克隆”，此后每当使用原图片时都可以使用 \marg{new image name}。该命令适合为备用扩展名创建别名，以及访问用 |\pgfimage| 插入的最后一张图片。
+
+    \example |\pgfaliasimage{image.!30!white}{image.!25!white}|
+\end{command}
+
+
+\subsection{使用图片}
+
+\begin{command}{\pgfuseimage\marg{图片名}}
+    把先前声明的图片插入\emph{普通文本}。若希望在 |{pgfpicture}| 环境中使用它，必须用 |\pgftext| 把它包起来。
+
+    若宏 |\pgfalternateextension| 展开为某个非空的 \meta{alternate extension}，\pgfname\ 会先尝试使用名为 \meta{image name}|.|\meta{alternate extension} 的图片。若该图片未定义，\pgfname\ 接着检查 \meta{alternate extension} 是否包含 |!| 字符。若包含，就从 \meta{alternate extension} 中删除直到该感叹号（含）为止的全部内容，然后 \pgfname\ 再次尝试使用图片 \meta{image name}|.|\meta{alternate extension}。如此重复，直到 \meta{alternate extension} 不再包含 |!|，然后使用原图片。
+
+    |xxcolor| 宏包把备用扩展名设为当前颜色混合值。
+    %
+\begin{codeexample}[]
+\pgfdeclareimage[interpolate=true,width=1cm,height=1cm]
+  {image1}{brave-gnu-world-logo}
+\pgfdeclareimage[interpolate=true,width=1cm]{image2}{brave-gnu-world-logo}
+\pgfdeclareimage[interpolate=true,height=1cm]{image3}{brave-gnu-world-logo}
+\begin{pgfpicture}
+  \pgftext[at=\pgfpoint{1cm}{5cm},left,base]{\pgfuseimage{image1}}
+  \pgftext[at=\pgfpoint{1cm}{3cm},left,base]{\pgfuseimage{image2}}
+  \pgftext[at=\pgfpoint{1cm}{1cm},left,base]{\pgfuseimage{image3}}
+
+  \pgfpathrectangle{\pgfpoint{1cm}{5cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfpathrectangle{\pgfpoint{1cm}{3cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfpathrectangle{\pgfpoint{1cm}{1cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+    下面的示例演示了在 colormixin 环境内部使用 |\pgfuseimage| 的效果。
+    %
+\begin{codeexample}[preamble={\usepackage{xxcolor}}]
+\pgfdeclareimage[interpolate=true,width=1cm,height=1cm]
+  {image1.!25!white}{brave-gnu-world-logo.25}
+\pgfdeclareimage[interpolate=true,width=1cm]
+  {image2.25!white}{brave-gnu-world-logo.25}
+\pgfdeclareimage[interpolate=true,height=1cm]
+  {image3.white}{brave-gnu-world-logo.25}
+\begin{colormixin}{25!white}
+\begin{pgfpicture}
+  \pgftext[at=\pgfpoint{1cm}{5cm},left,base]{\pgfuseimage{image1}}
+  \pgftext[at=\pgfpoint{1cm}{3cm},left,base]{\pgfuseimage{image2}}
+  \pgftext[at=\pgfpoint{1cm}{1cm},left,base]{\pgfuseimage{image3}}
+
+  \pgfpathrectangle{\pgfpoint{1cm}{5cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfpathrectangle{\pgfpoint{1cm}{3cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfpathrectangle{\pgfpoint{1cm}{1cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{colormixin}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfalternateextension}
+    你应重新定义该命令，以安装不同的备用扩展名。
+
+    \example |\def\pgfalternateextension{!25!white}|
+\end{command}
+
+\begin{command}{\pgfimage\oarg{选项}\marg{文件名}}
+    以名称 |pgflastimage| 声明该图片并立即使用。你可以对 |pgflastimage| 调用 |\pgfaliasimage|，把图片“保存”下来供以后使用。
+    %
+\begin{codeexample}[preamble={\usepackage{xxcolor}}]
+\begin{colormixin}{25!white}
+\begin{pgfpicture}
+  \pgftext[at=\pgfpoint{1cm}{5cm},left,base]
+    {\pgfimage[interpolate=true,width=1cm,height=1cm]{brave-gnu-world-logo}}
+  \pgftext[at=\pgfpoint{1cm}{3cm},left,base]
+    {\pgfimage[interpolate=true,width=1cm]{brave-gnu-world-logo}}
+  \pgftext[at=\pgfpoint{1cm}{1cm},left,base]
+    {\pgfimage[interpolate=true,height=1cm]{brave-gnu-world-logo}}
+
+  \pgfpathrectangle{\pgfpoint{1cm}{5cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfpathrectangle{\pgfpoint{1cm}{3cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfpathrectangle{\pgfpoint{1cm}{1cm}}{\pgfpoint{1cm}{1cm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{colormixin}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{遮罩图片}
+
+\begin{command}{\pgfdeclaremask\oarg{选项}\marg{遮罩名}\marg{文件名}}
+    声明一个名为 \meta{mask name} 的透明度遮罩（在 \textsc{pdf} 规范中称为\emph{软遮罩}）。该遮罩从文件 \meta{filename} 读取。此文件应包含一张与实际图片同样大的灰度图像。遮罩中的白像素对应“透明”，黑像素对应“实心”，灰度值对应中间值。遮罩必须只有单个“颜色通道”。这意味着遮罩必须是“真正的”灰度图像，而不是那种所有 \textsc{rgb} 三元组恰好分量都相同的 \textsc{rgb} 图像。
+
+    你只能遮罩“像素格式”的图片。对于输出 \textsc{pdf} 的驱动程序，这类图片是 |.jpg| 和 |.png| 图像文件；不能用这种方式遮罩 |.pdf| 图片。|dvips|+|ps2pdf| 工作流所用的像素图片必须以 |.eps| 或 |.ps| 文件提供。此外，遮罩文件与图片文件必须再次尺寸相同。
+
+    可给出以下选项：
+    %
+    \begin{itemize}
+        \item |matte=|\marg{color components} 设置实际图片所谓的\emph{蒙版色}（奇怪的是，它必须与遮罩一起指定，而不是与图片本身一起指定）。蒙版色是用于预先混合图片的颜色。例如，若图片已与红色背景预先混合，则 \meta{color components} 应设为 |{1 0 0}|。默认为 |{1 1 1}|，即 rgb 模型中的白色。
+
+            蒙版色按父图片的色彩空间指定。因此，若父图片是灰度图像，蒙版色必须设为 |{1}|。
+    \end{itemize}
+    %
+    \example
+    %
+\begin{codeexample}[]
+%% Draw a large colorful background
+\pgfdeclarehorizontalshading{colorful}{5cm}{color(0cm)=(red);
+color(2cm)=(green); color(4cm)=(blue); color(6cm)=(red);
+color(8cm)=(green); color(10cm)=(blue); color(12cm)=(red);
+color(14cm)=(green)}
+\hbox{\pgfuseshading{colorful}\hskip-14cm\hskip1cm
+\pgfimage[height=4cm]{brave-gnu-world-logo}\hskip1cm
+\pgfimage[height=4cm]{brave-gnu-world-logo-mask}\hskip1cm
+\pgfdeclaremask{mymask}{brave-gnu-world-logo-mask}
+\pgfimage[mask=mymask,height=4cm,interpolate=true]{brave-gnu-world-logo}}
+\end{codeexample}
+    %
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

@@ -1,0 +1,149 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{软路径子系统}
+\label{section-soft-paths}
+
+\makeatletter
+
+本节描述一组用于创建\emph{软路径}的命令，上一节的命令则用于创建\emph{硬路径}。软路径是一条仍可被“修改”或“塑形”的路径。一旦你（或 \pgfname 系统）对软路径感到满意，就会把它转换为硬路径，后者可被插入最终的 |.pdf| 或 |.ps| 文件。
+
+请注意，本节描述的命令是“高层”的：它们并不在驱动程序文件中实现，而是直接由 \pgfname 系统层实现。正因如此，创建软路径的命令不以 |\pgfsys@| 开头，而以 |\pgfsyssoftpath@| 开头。另一方面，作为用户你永远不会直接使用这些命令；它们作为低层接口的一部分在此描述。
+
+
+\subsection{路径创建过程}
+
+当用户写下像 |\draw (0bp,0bp) -- (10bp,0bp);| 这样的命令时，幕后会发生不少事情：
+%
+\begin{enumerate}
+    \item 前端命令由 \tikzname\ 翻译为基础层的命令。本质上，该命令被翻译为类似下面这样的代码：
+%
+\begin{codeexample}[code only]
+\pgfpathmoveto{\pgfpoint{0bp}{0bp}}
+\pgfpathlineto{\pgfpoint{10bp}{0bp}}
+\pgfusepath{stroke}
+\end{codeexample}
+        %
+    \item |\pgfpathxxxx| 命令\emph{并不}直接调用像 |\pgfsys@xxxx| 这样的“硬”命令。相反，命令 |\pgfpathmoveto| 会调用一个名为 |\pgfsyssoftpath@moveto| 的特殊命令，|\pgfpathlineto| 则调用 |\pgfsyssoftpath@lineto|。
+
+        下面描述的 |\pgfsyssoftpath@xxxx| 命令用于构造一条软路径。每次使用这类命令，都会把特殊记号（token）追加到一个内部宏的末尾，该宏保存着当前正在构造的软路径。
+    \item 遇到 |\pgfusepath| 时，内部宏中保存的软路径被“调用”。直到此时，才有一个特殊宏遍历该软路径。对路径上的每一个 line-to 或 move-to 操作，它都会调用相应的 |\pgfsys@moveto| 或 |\pgfsys@lineto|，最终创建出所需的硬路径，即 |.pdf| 或 |.ps| 文件中的字面命令串。
+    \item 路径被调用之后，再调用 |\pgfsys@stroke| 插入描画该路径的字面命令。
+\end{enumerate}
+
+为什么要如此复杂的过程？为什么不让 |\pgfpathlineto| 直接调用 |\pgfsys@lineto| 了事？原因有二：
+%
+\begin{enumerate}
+    \item \pdf\ 规范要求路径不得被任何非路径构造命令打断。因此，下面的代码会得到一个损坏的 |.pdf|：
+        %
+\begin{codeexample}[code only]
+\pgfsys@moveto{0}{0}
+\pgfsys@setlinewidth{1}
+\pgfsys@lineto{10}{0}
+\pgfsys@stroke
+\end{codeexample}
+        %
+        这类损坏的代码大多会被阅读器\emph{容忍}，但并非总是如此。只生成（相对）合法的代码要好得多。
+    \item 软路径仍可修改，而硬路径已经固定。例如，仍可改变软路径的起点和终点，或对其做优化。这些变换在硬路径上是不可能的。
+\end{enumerate}
+
+
+\subsection{软路径的开始与结束}
+
+开始构造软路径无需采取任何特殊动作。相反，每次调用像 |\pgfsyssoftpath@lineto| 这样的命令，都会把一个特殊记号追加到（全局的）当前正在构造的软路径中。
+
+不过，你可以访问并修改当前软路径。借助这一机制，可以保存软路径、对其进行操作，或调用它。
+
+\begin{command}{\pgfsyssoftpath@getcurrentpath\marg{宏名}}
+    本命令将当前软路径存入 \meta{宏名}。
+\end{command}
+
+\begin{command}{\pgfsyssoftpath@setcurrentpath\marg{宏名}}
+    本命令将当前软路径设置为 \meta{宏名} 中保存的路径。该宏保存的应是先前使用 |\pgfsyssoftpath@getcurrentpath| 命令提取出、并可能在此后被修改过的路径。
+\end{command}
+
+\begin{command}{\pgfsyssoftpath@invokecurrentpath}
+    本命令将当前软路径转换为一条“硬”路径。为此，它遍历软路径，并对路径的每个元素调用相应的 |\pgfsys@xxxx| 命令。请注意，本命令\emph{不会改变}当前软路径。因此，在旧软路径被调用、不再需要之后，若要开始一条新的软路径，需要把当前软路径设置为空。这看似奇怪，但常常需要立即再次使用上一条软路径，因而很有用。
+\end{command}
+
+\begin{command}{\pgfsyssoftpath@flushcurrentpath}
+    本命令先调用当前软路径，然后将其设置为空。
+\end{command}
+
+
+\subsection{软路径创建命令}
+
+\begin{command}{\pgfsyssoftpath@moveto\marg{x}\marg{y}}
+    本命令向当前软路径追加一个“move-to”（移至）线段。坐标 \meta{x} 与 \meta{y} 以普通 \TeX\ 长度给出。
+
+    \example 绘制直线的一种方式：
+    %
+\begin{codeexample}[code only]
+\pgfsyssoftpath@moveto{0pt}{0pt}
+\pgfsyssoftpath@lineto{10pt}{10pt}
+\pgfsyssoftpath@flushcurrentpath
+\pgfsys@stroke
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsyssoftpath@lineto\marg{x}\marg{y}}
+    向当前软路径追加一个“line-to”（画线至）线段。
+\end{command}
+
+\begin{command}{\pgfsyssoftpath@curveto\marg{a}\marg{b}\marg{c}\marg{d}\marg{x}\marg{y}}
+    向当前软路径追加一个“curve-to”（曲线至）线段，控制点为 $(a,b)$ 和 $(c,d)$。
+\end{command}
+
+\begin{command}{\pgfsyssoftpath@rect\marg{左下角 x}\marg{左下角 y}\marg{宽度}\marg{高度}}
+    向当前软路径追加一个矩形线段。
+\end{command}
+
+\begin{command}{\pgfsyssoftpath@closepath}
+    向当前软路径追加一个“close-path”（闭合路径）线段。
+\end{command}
+
+
+\subsection{软路径的数据结构}
+
+软路径以标准化方式保存，这使得它在变为“硬”路径之前可以被修改。基本上，软路径是一长串三元组。每个三元组以一个\emph{记号}（token）开头，用于标识正在进行的操作；记号之后是花括号中的两个长度。例如，下面是一条软路径，表示“路径从 $(0\mathrm{bp},0\mathrm{bp})$ 开始，然后沿直线继续到 $(10\mathrm{bp},0\mathrm{bp})$”。
+%
+\begin{codeexample}[code only]
+\pgfsyssoftpath@movetotoken{0bp}{0bp}\pgfsyssoftpath@linetotoken{10bp}{0bp}
+\end{codeexample}
+
+curve-to 难以用这种方式表达，因为它需要六个数而不是两个。因此，curve-to 用如下三个三元组表示：命令
+%
+\begin{codeexample}[code only]
+\pgfsyssoftpath@curveto{1bp}{2bp}{3bp}{4bp}{5bp}{6bp}
+\end{codeexample}
+%
+\noindent 得到以下三个三元组：
+%
+\begin{codeexample}[code only]
+\pgfsyssoftpath@curvetosupportatoken{1bp}{2bp}
+\pgfsyssoftpath@curvetosupportbtoken{3bp}{4bp}
+\pgfsyssoftpath@curvetotoken{5bp}{6bp}
+\end{codeexample}
+
+这三个三元组必须始终“保持在一起”。因此，不允许出现孤立的 |supportbtoken|。
+
+具体而言，存在以下记号：
+%
+\begin{itemize}
+    \item \declare{|\pgfsyssoftpath@movetotoken|} 表示一次 move-to 操作。随后的两个数给出当前点应移动到的位置。
+    \item \declare{|\pgfsyssoftpath@linetotoken|} 表示一次 line-to 操作。
+    \item \declare{|\pgfsyssoftpath@curvetosupportatoken|} 表示一次 curve-to 操作的第一个控制点。该三元组之后必须紧跟 |\pgfsyssoftpath@curvetosupportbtoken|。
+    \item \declare{|\pgfsyssoftpath@curvetosupportbtoken|} 表示一次 curve-to 操作的第二个控制点。该三元组之后必须紧跟 |\pgfsyssoftpath@curvetotoken|。
+    \item \declare{|\pgfsyssoftpath@curvetotoken|} 表示一次 curve-to 操作的目标点。
+    \item \declare{|\pgfsyssoftpath@rectcornertoken|} 表示软路径上一个矩形的角点。该三元组之后必须紧跟 |\pgfsyssoftpath@rectsizetoken|。
+    \item \declare{|\pgfsyssoftpath@rectsizetoken|} 表示软路径上一个矩形的尺寸。
+    \item \declare{|\pgfsyssoftpath@closepath|} 表示应闭合以上一次 move-to 操作开始的子路径。参数数字目前并不重要；但若被设置为不同于 |{0pt}{0pt}| 的值，则应设置为路径现在“返回”到的那次原始 move-to 操作的坐标。
+\end{itemize}

@@ -1,0 +1,790 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{用 C 编写图的绘制算法}
+\label{section-algorithms-in-c}
+
+\noindent{\emph{Till Tantau 著}}
+\bigskip
+\ifluatex
+\else
+    本手册本节只能使用 \hologo{LuaTeX} 排版。
+    \expandafter\endinput
+\fi
+
+本节考察如何在图的绘制框架中使用用 C 编程语言（或 C++）编写的
+图的绘制算法。
+
+\begin{quote}
+    \emph{警告：}如果正确使用 C 的设施，用 C 编写的图的绘制算法可以
+    快得惊人。\emph{然而，}C 代码的可移植性远不如 Lua 代码：它必须
+    为用户使用的特定平台编译，并且必须在 \TeX 程序运行期间动态
+    链接。这一切都可行（而且有效，\textsc{ogdf} 框架的链接已证明
+    这一点），但它比写 Lua 代码\emph{难}得多。总之，\emph{你确实
+    只应在真正必要时（即 Lua 代码实在不够快时）才使用这种方法。}
+\end{quote}
+
+下文先总体解释 \TeX 与 C 代码之间的链接如何工作。随后各节考察
+直接支持这种链接的各类编程语言和框架。
+
+
+\subsection{C 与 \TeX 如何通信}
+
+在 \TeX 程序运行期间使用 C 代码实现图的绘制算法，无需构建新版本
+\TeX。相反，可以在运行时把 C 代码链接进 \TeX 可执行文件。这之所以
+可能，是因为 Lua（它是 \hologo{LuaTeX}$\dots$ 的一部分）能够在
+运行时链接 C 库——前提是严格遵守一套规则：
+%
+\begin{enumerate}
+    \item 在 Lua 中写 |require| 时，它通常会查找 |.lua| 文件；但
+        也会尝试查找 |.so| 文件（共享 C 库）作为后备。
+    \item 若找到这样的共享库，Lua(\TeX) 会尝试在运行时动态链接
+        该库。
+    \item 库内部必须有一个特殊名称的函数（称为入口点）：它必须
+        以 |luaopen_| 开头，其余部分是库的路径和名称，斜杠替换为
+        下划线。
+    \item Lua 调用该函数一次。它的职责是设置库，使其可供 Lua
+        使用。主要意味着某些 C 函数以 Lua 可调用的方式被注册。
+    \item 此时控制返回 Lua，现在 Lua 层上出现了一些可用函数，调用
+        它们时实际调用我们所链接库的 C 代码。
+\end{enumerate}
+
+以上每一点都有一些附带的讲究：
+%
+\begin{enumerate}
+    \item \hologo{LuaTeX} 在略不方便的位置查找共享库：默认
+        （2013 年现状）在包含 \hologo{LuaTeX} 可执行文件的目录的
+        |lib| 子目录中查找。背后的逻辑是：共享库依赖于可执行文件
+        的特定架构。因此，与普通 Lua 文件不同，库需要安装在远离
+        其所属实际宏包的位置。
+    \item 某些版本的 \hologo{LuaTeX} 对 C 库文件名的处理有缺陷。
+        例如 TL2013 版 \hologo{LuaTeX} 在共享库文件名不含完整
+        路径时会崩溃（而普通文件可以正常工作）。希望未来版本也能
+        修复此问题。
+    \item 在某些平台上，由于 Lua 库的符号表已被剥离，对
+        \hologo{LuaTeX} 的动态链接支持有缺陷。希望很快修复；在此
+        期间，一个极其脆弱的权宜之计是再链接一份 Lua 库的副本。
+    \item Lua 调用的入口点要求特定签名（以 Lua 状态作为唯一
+        参数），并必须返回它在 Lua 栈上返回的对象数量。
+    \item C 函数的注册过程有些棘手，且随 Lua 版本变化。
+    \item 被 Lua 调用的 C 函数必须遵守各种棘手规则，才能与 Lua
+        正确通信。
+\end{enumerate}
+
+尽管有上述障碍，原则上仍可按如下方式在 Lua 中使用用 C 编写的
+图的绘制算法：用 |require| 加载一个经过适当准备、放置妥当的
+C 库，该库用 |declare| 之类命令把自己的函数注册到图的绘制系统，
+这样调用 |run| 方法时就改为调用一个 C 函数。
+
+遗憾的是，上述方法极其繁琐且容易出错，而且从 C 访问 Lua 数据
+结构（如语法有向图）并不好玩。为此，我编写了一些库，（尽可能）
+封装 C 与 Lua 之间的这种通信。事实上，使用这些库时，你可以
+完全专注于图的绘制问题，甚至不会注意到代码“在与 Lua 对话”。
+（入口点名称除外，它固定以 |luaopen_| 开头，若不改写 Lua 模块
+系统内部大量内容就无法更改。）
+
+有一些库可用于简化图的绘制系统与以下语言编写的图的绘制算法
+之间的通信：
+%
+\begin{itemize}
+    \item C，见第~\ref{section-gd-c}节，
+    \item C++，见第~\ref{section-gd-c++}节，
+    \item 开放图绘制框架（OGDF），见第~\ref{section-gd-ogdf-interface}节。
+\end{itemize}
+
+
+\subsection{用 C 编写图的绘制算法}
+\label{section-gd-c}
+
+\subsubsection{C 中图的绘制的 Hello World}
+
+照例，第一个示例是图的绘制的“hello world”，简单地把节点放在
+圆上。为此，我们在文件 |SimpleDemoC.c| 中实现函数
+|fast_hello_world|。它开头如下：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+#include <pgf/gd/interface/c/InterfaceFromC.h>
+#include <math.h>
+
+static void fast_hello_world (pgfgd_SyntacticDigraph* graph) {
+  ...
+}
+\end{codeexample}
+
+可以看到，我们首先包含一个相当小的库的特殊头文件，它替我们
+完成 Lua 与 C 之间转换的全部艰苦工作（|InterfaceFromC|）。这些
+头文件位于 |pgf| 宏包的 |c| 子目录。注意我们\emph{不}需要包含
+Lua 库的头文件；事实上，使用接口头文件不需要访问 Lua 源码。
+副作用是：我们必须在代码中（具体是入口点声明处）写一次
+|struct lua_State| 而不是更常见的 |lua_State|；但这是唯一的
+缺点。
+
+库 |InterfaceFromC| 声明了类型 |pgfgd_SyntacticDigraph|。稍后
+我们会看到，可以设置一个键 |fast simple demo layout|，使该键
+在展示层使用时调用函数 |fast_hello_world|。调用时，|graph|
+参数将是待布局图的完整表示。我们可以访问图的字段，甚至直接
+修改其中一些字段（尤其可以修改顶点的 |pos| 字段）。以下是
+算法的完整代码：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+static void fast_hello_world (pgfgd_SyntacticDigraph* graph) {
+  double angle  = 6.28318530718 / graph->vertices.length;
+  double radius = pgfgd_tonumber(graph->options, "fast simple demo radius");
+
+  int i;
+  for (i = 0; i < graph->vertices.length; i++) {
+    pgfgd_Vertex* v = graph->vertices.array[i];
+    v->pos.x = cos(angle*i) * radius;
+    v->pos.y = sin(angle*i) * radius;
+  }
+}
+\end{codeexample}
+
+这就是所需的全部；C 库会负责创建 |graph| 对象、删除它，以及
+回传计算得到的顶点 |pos| 字段值。
+
+下一个任务是设置键 |fast simple demo layout|。我们也可以
+（而且必须）从 C 完成，使用以下代码：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+int luaopen_pgf_gd_examples_c_SimpleDemoC (struct lua_State *state) {
+
+  pgfgd_Declaration* d = pgfgd_new_key ("fast simple demo layout");
+  pgfgd_key_summary          (d, "The C version of the hello world of graph drawing");
+  pgfgd_key_algorithm        (d, fast_hello_world);
+  pgfgd_key_add_precondition (d, "connected");
+  pgfgd_key_add_precondition (d, "tree");
+  pgfgd_declare              (state, d)
+  pgfgd_free_key             (d);
+\end{codeexample}
+
+函数 |luaopen_pgf_gd_examples_c_SimpleDemoC| 是将由 Lua 调用的
+函数（稍后讲）。目前对我们更重要的是键的声明：用
+|pgfgd_new_key| 创建一条声明记录，然后用相应函数调用填充各
+字段。尤其地，调用 |pgfgd_key_algorithm| 让我们把键与特定 C
+函数关联。|pgfgd_declare| 随后把整条声明回传给 Lua，因此
+上述操作的效果本质上等同于在 Lua 中写：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+declare {
+  key = "fast simple demo layout",
+  summary = "The C version of the hello world of graph drawing",
+  preconditions = {
+    connected = true,
+    tree = true,
+  },
+  algorithm = {
+    run =  -- something magic we cannot express in Lua
+  }
+}
+\end{codeexample}
+
+在我们的算法中，除上述键外，还使用 |fast simple demo radius|
+键，它是一个简单的长度键。该键也可以在 C 层声明：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+  d = pgfgd_new_key ("fast simple demo radius");
+  pgfgd_key_summary (d, "A radius value for the hello world of graph drawing");
+  pgfgd_key_type    (d, "length");
+  pgfgd_key_initial (d, "1cm");
+  pgfgd_declare     (state, d);
+  pgfgd_free_key    (d);
+
+  return 0;
+}
+\end{codeexample}
+
+我们只需把这段代码加到上面的启动函数中。
+
+现在该编译并链接代码了。为此，你必须编译它、把它与库
+|InterfaceFromC| 链接，并据此构建一个共享库。此外，必须把它
+放在 \hologo{LuaTeX} 能找到的位置。在目录
+|pgf/c/graphdrawing/pgf/gd/examples/c| 中可以找到一个应能完成
+这一切的 Makefile，上述示例的代码也在那里。
+
+现在，要使用它，通常只需在 Lua 中（当然要先加载 |pgf.gd|
+库）调用
+%
+\begin{codeexample}[code only, tikz syntax=false]
+require 'pgf.gd.examples.c.SimpleDemoC'
+\end{codeexample}
+%
+或在 \tikzname 中
+%
+\begin{codeexample}[code only]
+\usegdlibrary {examples.c.SimpleDemoC}
+\end{codeexample}
+
+这应会使 \hologo{LuaTeX} 找到共享库、加载它，然后调用库中
+那个长名称函数（名称总是 |luaopen_| 后接路径和文件名，斜杠
+替换为下划线）。
+
+\emph{注意：}遗憾的是，由于一个导致“用斜杠替换点”失败的
+bug，上述做法在 \hologo{TeXLive} 2013 版 \hologo{LuaTeX} 上
+不可用。因此，目前我们需要把共享库文件重命名为
+%
+\begin{codeexample}[code only, tikz syntax=false]
+pgf_gd_examples_c_SimpleDemoC.so
+\end{codeexample}
+%
+然后调用
+%
+\begin{codeexample}[code only, tikz syntax=false]
+require 'pgf_gd_examples_c_SimpleDemoC'
+\end{codeexample}
+%
+或在 \tikzname 中
+%
+\begin{codeexample}[code only]
+\usegdlibrary {pgf_gd_examples_c_SimpleDemoC}
+\end{codeexample}
+
+在未来版本的 \hologo{LuaTeX} 中，这方面应“恢复正常”。此外，
+该 bug 只涉及共享库；你仍可创建一个名称好听、位置妥当的
+普通 Lua 文件，其唯一内容就是上述 |require| 命令。
+
+总之，加载共享库后，我们可以这样写：
+%
+\begin{codeexample}[code only]
+\tikz \graph [fast simple demo layout, fast simple demo radius=1.25cm]
+{ a -> b -> c -> d -> e -> a };
+\end{codeexample}
+
+
+\subsubsection{为 C 编写的算法编写文档}
+\label{section-gd-documenting-c-algos}
+
+在上面的示例中，我们在 C 代码里为键附带了摘要。若能再添加
+更长的文档和一些展示键如何工作的示例会更好；但在 C 中这不太
+可行，因为多行字符串在 C 中难以书写。诀窍是使用键的
+|documentation_in| 字段：它允许我们指定一个应（用 |require|）
+加载的 Lua 文件名，以安装缺失的文档字段。如
+第~\ref{section-gd-documentation-in}节所述，该 Lua 文件可以
+充分利用 |pgf.gd.doc| 宏包。还要注意，以这种方式记录的键，
+其文档可以通过 |\includedocumentationof| 命令方便地收录进
+本手册。
+
+在示例中，假设文档位于文件
+|pgf/gd/doc/examples/SimpleDemoC.lua|，我们先在 C 代码中
+添加以下两行（每个键一行）：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+  pgfgd_key_documentation_in (d, "pgf.gd.doc.examples.SimpleDemoC");
+\end{codeexample}
+
+注意，由于文档是普通 Lua 文件，它会在 Lua 文件通常所在位置
+（texmf 树）搜索，而不像 C 共享库那样在 \hologo{LuaTeX}
+二进制的特殊 |lib| 子目录搜索。
+
+下面是文档文件的典型内容：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+-- File pgf/gd/doc/examples/SimpleDemoC.lua
+local key           = require 'pgf.gd.doc'.key
+local documentation = require 'pgf.gd.doc'.documentation
+local summary       = require 'pgf.gd.doc'.summary
+local example       = require 'pgf.gd.doc'.example
+
+key           "fast simple demo layout"
+documentation
+[[
+This layout is used...
+]]
+example
+[[
+\tikz \graph [fast simple example layout]
+{ a -- b -- c -- d -- e; };
+]]
+
+key           "fast simple demo radius"
+documentation
+[[
+The radius parameter is used to ...
+]]
+example
+[[
+\tikz \graph [fast simple demo layout, fast simple demo radius=1.25cm]
+{ a -> b -> c -> d -> e -> a };
+]]
+\end{codeexample}
+
+
+\subsubsection{来自 C 的接口}
+
+在上面的示例中，我们已经看到库 |InterfaceFromC| 中一些替我们
+从 Lua 转换到 C 的函数。当前所有可用函数的完整列表，请直接
+查阅 |graphdrawing/c/pgf/gd/interface/c/InterfaceFromC.h|。
+
+目前，该库提供 C 函数，可直接访问语法有向图的各个方面，以及
+布局流水线预处理计算出的图。不过尚缺对（子）布局树和集合的
+访问。希望未来补上。
+
+
+\subsection{用 C++ 编写图的绘制算法}
+\label{section-gd-c++}
+
+在上一节 C 接口之上，还有一个 C++ 接口可用。它尽可能把 C
+函数封装进 C++ 类。因此，该接口主要为了便利，并不提供本质
+上全新的功能。
+
+
+\subsubsection{C++ 中图的绘制的 Hello World}
+
+看看我们钟爱的图的绘制 hello world 在 C++ 中是什么样子。
+虽然仍可以把图的绘制算法放在函数里，但在 C++ 中把它们变成
+类的方法更自然。因此，我们按如下方式开始
+|SimpleDemoCPlusPlus.c++| 的代码：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+#include <pgf/gd/interface/c/InterfaceFromC++.h>
+#include <pgf/gd/interface/c/InterfaceFromC.h>
+
+#include <math.h>
+
+struct FastLayout : scripting::declarations, scripting::runner {
+  ...
+}
+\end{codeexample}
+
+可以看到，我们不仅包含来自 C++ 的接口，也包含来自 C 的接口
+（因为目前 C 库的并非全部功能都封装在 C++ 中）。
+
+有趣的部分是 |struct FastLayout|，它将包含我们的算法（你同样
+可以用 |class| 代替 |struct|）。它派生自两个类：首先是
+|declarations| 类，其次是 |runner| 类。二者与接口的其他一切
+一样，都位于命名空间 |scripting|。选这个名称是因为该接口的
+主要目的是通过 Lua 为 C 代码提供“脚本设施”。
+
+我们目前关注 |runner| 类。该类有一个虚函数 |run|，当 Lua 侧
+有人选择了该类所代表的算法时调用。于是，我们把算法放在这个
+方法中：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+void run () {
+  pgfgd_SyntacticDigraph* graph = parameters->syntactic_digraph;
+
+  double angle  = 6.28318530718 / graph->vertices.length;
+  double radius = parameters->option<double>("fast simple demo radius c++");
+
+  for (int i = 0; i < graph->vertices.length; i++) {
+    pgfgd_Vertex* v = graph->vertices.array[i];
+    v->pos.x = cos(angle*i) * radius;
+    v->pos.y = sin(angle*i) * radius;
+  }
+}
+\end{codeexample}
+
+|run| 方法可访问成员变量 |parameters|，其中包含关于待绘制图
+的各种信息。尤其地，|syntactic_digraph| 字段让我们访问语法
+有向图结构，它在纯 C 接口中已可用。此外，我们还看到像
+|option| 这样的模板函数让我们能以简单方式访问图的选项表。
+
+与 C 代码一样，下一个任务是设置一个键，它在 \tikzname 层
+使用时会运行我们的算法。为此，可以使用派生自 |declarations|
+的对象。在示例中，|FastLayout| 既派生自 |runner|（因为它
+包含算法），也派生自 |declarations|（因为它还包含声明该算法
+所需代码）。若你愿意，也可以拆成两个类。|declarations| 对象
+必须覆盖 |declare| 方法。该方法以一个 |script| 对象作为输入，
+它是 Lua 在 C++ 代码内部的“表示”：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+void declare(scripting::script s) {
+  using namespace scripting;
+
+  s.declare(key ("fast simple demo layout c++")
+            .summary ("The C++ version of the hello world of graph drawing")
+            .precondition ("connected")
+            .precondition ("tree")
+            .algorithm (this));
+
+  s.declare(key ("fast simple demo radius c++")
+            .summary ("A radius value for the hello world of graph drawing")
+            .type ("length")
+            .initial ("1cm"));
+}
+\end{codeexample}
+
+对每个希望声明的键，我们调用脚本的 |declare| 方法一次。该
+方法以一个 |key| 对象作为输入，可通过一系列对不同成员函数
+（如 |summary| 或 |algorithm|）的调用配置它。这些成员函数
+大多不言自明；只有 |algorithm| 稍棘手：它不接收函数作为
+输入，而是接收一个 |runner| 类型对象，每当算法运行时调用该
+对象的 |run| 方法。
+
+最后，还需要编写入口点：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+extern "C" int luaopen_pgf_gd_examples_c_SimpleDemoCPlusPlus (struct lua_State *state) {
+  scripting::script s (state);
+  s.declare (new FastLayout);
+  return 0;
+}
+\end{codeexample}
+
+注意，释放传入的 |declarations| 对象是接口类的职责。因此，
+你确实需要调用 |new|，不能传递临时对象的地址。
+
+与之前一样，由于某些 \hologo{LuaTeX} 版本的 bug，要在运行时
+实际加载库，需要把它重命名为
+%
+\begin{codeexample}[code only, tikz syntax=false]
+pgf_gd_examples_c_SimpleDemoCPlusPlus.so
+\end{codeexample}
+%
+然后调用
+%
+\begin{codeexample}[code only, tikz syntax=false]
+require 'pgf_gd_examples_c_SimpleDemoCPlusPlus'
+\end{codeexample}
+%
+或在 \tikzname 中
+%
+\begin{codeexample}[code only]
+\usegdlibrary {pgf_gd_examples_c_SimpleDemoCPlusPlus}
+\end{codeexample}
+
+现在可以使用它：
+%
+\begin{codeexample}[code only]
+\tikz \graph [fast simple demo layout c++, fast simple demo radius c++=1.25cm]
+{ a -> b -> c -> d -> e -> a };
+\end{codeexample}
+
+
+\subsubsection{来自 C++ 的接口}
+
+头文件 |graphdrawing/c/pgf/gd/interface/c/InterfaceFromC++.h|
+顾名思义包含来自 C++ 的接口。完整文档尚缺，但下面过一下
+主要概念：
+
+
+\medskip
+\noindent\textbf{运行器（Runner）。}
+算法由 |runner| 类型对象表示。如示例所见，算法会覆盖 |run|
+方法，并应修改运行器对象的 |parameters|。
+
+除 |run| 方法外，还有另外两个虚方法，名为 |bridge| 和
+|unbridge|。前者在调用 |run| 方法之前调用，后者在之后调用。
+思路是：另一个框架（如 \textsc{ogdf}）可以实现一个新类
+|ogdf_runner|，覆盖这两个方法，以便在调用 |run| 方法之前把
+输入图的 Lua/C 表示转换为 \textsc{ogdf} 表示。随后 |run|
+方法可以访问额外成员变量，它们以 \textsc{ogdf} 形式（或
+取决于框架的其他形式）存储图表示。|unbridge| 方法允许框架
+回译。
+
+虽然每个算法都必须创建一个 |runner| 对象，但算法也可以放在
+函数中。类 |function_runner| 是一个简单包装器，把函数变成
+这样的对象。
+
+
+\medskip
+\noindent\textbf{键。}
+键对象是传给脚本 |declare| 方法的临时对象，它代表传给 Lua
+函数 |declare| 的表。为便于设置字段，每个字段名都有一个
+对应函数（如 |summary|），它接收应设给该字段的字符串并再次
+返回键对象，以便链式调用。
+
+|algorithm| 方法以运行器对象作为参数，并把指向该对象的指针
+存进 Lua。每次使用算法时，都用该对象“运行”算法，即按顺序
+调用 |prepare|、|bridge|、|run|、|unbridge| 方法。由于对象
+每次复用，只需一个对象；但该对象不得提前释放。事实上，你
+通常用 |new| 创建该对象一次，此后永不删除。
+
+代码中常见的典型写法是
+%
+\begin{codeexample}[code only, tikz syntax=false]
+s.declare (key (...)
+           .algorithm(this)
+           ...);
+\end{codeexample}
+%
+这段代码出现在既是声明者又是运行器的对象的 |declare| 方法
+内部。它们通过上述代码“注册自己”。但注意，这要求 |this|
+指针不是临时对象。（C++ 的类型规则使这种情形难以发生，
+但可以做到。）
+
+
+\medskip
+\noindent\textbf{读取选项。}
+声明选项后，你的 C++ 算法会希望读回它们。为此，运行器对象
+的 |parameters| 字段提供若干模板方法：
+%
+\begin{itemize}
+    \item |option_is_set| 方法在传入选项已设置\emph{且}可
+        转换为模板类型时返回 |true|。因此，若已为整张图设置
+        |node distance| 键，|option_is_set<double>("node distance")|
+        返回真（目前无法从 C++ 读取顶点或边的选项，请改用
+        C 方法）。
+    \item |option| 函数有两种形式：第一种，它接收单个选项名，
+        只返回选项值；若选项未设置或类型不同，则返回某种
+        空值。因此，|option<double>("node distance")| 会以
+        double 返回配置的节点距离。当选项有初始值时，此调用
+        总会返回合理值。第二种 |option| 形式允许你传入一个
+        对象引用，选项值将存入其中；若选项已设置（从而向
+        引用写入了内容），函数返回真。这是访问选项“最安全”
+        的方式：
+        %
+\begin{codeexample}[code only, tikz syntax=false]
+double dist;
+if (parameters->option ("node distance", dist))
+  ...
+\end{codeexample}
+
+        对 |char*| 选项须小心：返回的字符串必须显式释放；
+        它是 Lua 表中存储字符串的副本。
+    \item |configure_option| 方法用于根据某个选项的值设置对象
+        的成员。为此，必须传入一个指向设置该成员的成员函数
+        的指针。示例如下：
+        %
+\begin{codeexample}[code only, tikz syntax=false]
+class MyClass {
+public:
+  void setMyDistance (double distance);
+...
+};
+...
+
+MyClass m;
+parameters->configure_option("node distance", &MyClass::setMyDistance, m);
+\end{codeexample}
+        %
+        若选项未设置或类型不正确，则不调用该成员函数。
+\end{itemize}
+
+
+\medskip
+\noindent\textbf{工厂与模块。}
+Lua 键通常是布尔值、double 或字符串。但在 C++ 中，我们
+有时也可能希望让 Lua 用户配置用哪个 C 函数实现某功能。
+可以用字符串或数字，再用搜索算法或长长的 |switch| 实现，
+但这既不灵活也不优雅。
+
+相反，可以在 Lua 键中存储\emph{工厂}。工厂是派生自
+|factory|、实现虚函数 |make| 的类。该函数返回一个模板类型
+的新对象。你可以把这样的工厂存进键。
+
+parameters 对象的 |make| 方法让你调用存于键中的工厂。（若
+其中未存工厂，返回 |null|。）
+
+|configure_module| 方法类似 |configure_option|，只是把应用
+工厂的结果传给类的成员函数。
+
+
+\medskip
+\noindent\textbf{脚本。}
+“脚本”是 Lua 与 C++ 之间通信的抽象。从 C++ 视角看，脚本
+对象提供不同的 |declare| 方法，让我们“使对象和函数可
+脚本化”，即随后可从 Lua 调用和配置。脚本必须用 Lua 状态
+初始化，并绑定到该状态（基本上脚本只存储这一个指针）。
+
+调用 |declare| 时，要么传入单个键对象（随后在 Lua 层声明
+它），要么传入一个 |declarations| 对象，随后调用其虚
+|declare| 方法。|declarations| 对象用于把若干声明打包成
+一个。
+
+
+\subsection{使用 OGDF 编写图的绘制算法}
+\label{section-gd-ogdf-interface}
+
+在 C++ 接口之上，一个小型接口让你能方便地把为 \textsc{ogdf}
+（开放图绘制框架）编写的算法与 Lua 中的图的绘制链接起来。
+
+
+\subsubsection{OGDF 中图的绘制 Hello World——从零开始}
+
+我们从一些启动代码开始：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+#include <pgf/gd/ogdf/c/InterfaceFromOGDF.h>
+#include <math.h>
+
+using namespace ogdf;
+using namespace scripting;
+\end{codeexample}
+
+注意，来自 \textsc{ogdf} 的接口位于 |ogdf| 文件夹，而非
+|interface| 文件夹。
+
+与纯 C++ 接口一样，现在必须派生 |runner| 类和
+|declarations| 类。也与纯 C++ 接口一样，可以使用多重继承。
+区别在于：我们不直接从 |runner| 派生，而从 |ogdf_runner|
+派生。该类实现了 |InterfaceFromC++| 世界与 \textsc{ogdf}
+之间复杂的“桥接”或“转换”过程：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+struct FastLayoutOGDF : declarations, ogdf_runner {
+
+  void run () {
+    double angle  = 6.28318530718 / graph.numberOfNodes();
+    double radius = parameters->option<double>("my radius ogdf");
+
+    int i = 0;
+    for (node v = graph.firstNode(); v; v=v->succ(), i++) {
+      graph_attributes.x(v) = cos(angle*i) * radius;
+      graph_attributes.y(v) = sin(angle*i) * radius;
+    }
+  }
+\end{codeexample}
+
+可以看到，在 |ogdf_runner| 的子类中，|run| 方法可访问名为
+|graph| 的成员和另一个名为 |graph_attributes| 的成员。它们
+会用 Lua 层的图设置好；算法运行后，图属性 |x|、|y| 字段中
+存储的信息以及边的弯曲信息会自动回写。
+
+接下来需要声明算法。做法与纯 C++ 接口相同：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+  void declare(script s) {
+    using namespace scripting;
+
+    s.declare(key ("fast simple demo layout ogdf")
+          .summary ("The OGDF version of the hello world of graph drawing")
+          .precondition ("connected")
+          .algorithm (this));
+
+    s.declare(key ("my radius ogdf")
+          .summary ("A radius value for the hello world of graph drawing")
+          .type ("length")
+          .initial ("1cm"));
+  }
+};
+\end{codeexample}
+
+最后，需要入口点，它也“照常”：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+extern "C" int luaopen_pgf_gd_examples_c_SimpleDemoOGDF (struct lua_State *state) {
+  script (state).declare (new FastLayoutOGDF);
+  return 0;
+}
+\end{codeexample}
+
+再次需要重命名所得共享库，然后对它调用 |require|。现在可以
+使用它：
+%
+\begin{codeexample}[code only]
+\tikz \graph [fast simple demo layout ogdf, my radius ogdf=1cm]
+{ a -> b -> c -> d -> e -> a };
+\end{codeexample}
+
+
+\subsubsection{OGDF 中图的绘制 Hello World——适配现有类}
+
+上一个示例中，我们“从零开始”用 \textsc{ogdf} 实现了一个
+供 Lua 使用的图的绘制算法。尤其地，整个算法包含在主类的
+|run| 方法中。但实践中，图的绘制算法通常放在“对脚本一无所
+知”的类中。例如，我们的图的绘制 hello world 实际可能这样
+实现：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+// File HelloWorldLayout.h
+#include <ogdf/module/LayoutModule.h>
+
+class HelloWorldLayout : public ogdf::LayoutModule {
+public:
+
+  virtual void call(ogdf::GraphAttributes &GA)
+  {
+    using namespace ogdf;
+
+    const Graph &graph = GA.constGraph();
+    double angle  = 6.28318530718 / graph.numberOfNodes();
+    int i = 0;
+    for (node v = graph.firstNode(); v; v=v->succ(), i++) {
+      GA.x(v) = cos(angle*i) * radius;
+      GA.y(v) = sin(angle*i) * radius;
+    }
+  }
+
+  void setRadius (double r) { radius = r; }
+
+private:
+
+  double radius;
+};
+\end{codeexample}
+
+现在，我们实际想做的是“使这个类可脚本化”。为此，设置一个
+新类，其 |run| 方法会创建一个新的 |HelloWorldLayout|、配置
+它，然后运行它。以下是这个 run 方法：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+void run ()
+{
+  HelloWorldLayout layout;
+  parameters->configure_option("HelloWorldLayout.radius", &HelloWorldLayout::setRadius, layout);
+  layout.call(graph_attributes);
+}
+\end{codeexample}
+
+接下来需要编写声明代码。它与“从零开始”版本非常相似：
+%
+\begin{codeexample}[code only, tikz syntax=false]
+void declare(script s) {
+  using namespace scripting;
+
+  s.declare(key ("HelloWorldLayout")
+            .summary ("The OGDF version of the hello world of graph drawing")
+            .precondition ("connected")
+            .algorithm (this));
+
+  s.declare(key ("HelloWorldLayout.radius")
+            .summary ("A radius value for the hello world of graph drawing")
+            .type ("length")
+            .alias ("radius"));
+}
+\end{codeexample}
+
+有两点说明：第一，展示系统的键按惯例与类同名。第二，算法
+的不同配置选项以“类名后跟选项名”命名。这使被配置者一目
+了然。不过，这些键还应设置 |alias| 字段，它会把键自动转发
+到更“用户友好”的东西，比如直接的 |radius|。
+
+剩下的就是把上述方法放进一个“脚本”文件。编译后，正是这个
+文件必须在运行时链接到 \hologo{LuaTeX}
+%
+\begin{codeexample}[code only, tikz syntax=false]
+// File HelloWorldLayout_script.c++
+
+#include <pgf/gd/ogdf/c/InterfaceFromOGDF.h>
+#include <HelloWorldLayout.h>
+
+using namespace ogdf;
+using namespace scripting;
+
+struct HelloWorldLayout_script : declarations, ogdf_runner {
+  void run ()             { ... see above ... }
+  void declare (script s) { ... see above ... }
+};
+
+extern "C" int luaopen_my_path_HelloWorldLayout_script (struct lua_State *state) {
+  script (state).declare (new HelloWorldLayout_script);
+  return 0;
+}
+\end{codeexample}
+
+
+\subsubsection{为 OGDF 算法编写文档}
+
+如第~\ref{section-gd-documenting-c-algos}节所述，我们可以为
+C 编写的算法添加外部文档；利用 |key| 类的 |documentation_in|
+方法，可以用完全相同的方法为 \textsc{ogdf} 算法编写文档。
+
+我强烈建议利用此功能，因为目前许多 \textsc{ogdf} 类的文档
+充其量只是简略，而使用 \tikzname 示例似乎是解释算法提供的
+不同参数效果的好方法。
+
+
+\subsubsection{来自 OGDF 的接口}
+
+|InterfaceFromOGDF.h| 内提供的对 \textsc{ogdf} 的支持，
+就是我们在示例中已见过的类 |ogdf_runner|。此外还有一个
+包装类 |ogdf_function_runner|，让你包装用 \textsc{ogdf}
+实现于函数中的算法，但我预计这种情形很少见。

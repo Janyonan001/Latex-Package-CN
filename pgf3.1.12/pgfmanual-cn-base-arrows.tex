@@ -1,0 +1,590 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{定义新的箭头头部种类}
+\label{section-arrows}
+
+\subsection{概述}
+
+本节介绍如何定义供 \pgfname\ 使用的新箭头头部。选择使用哪些箭头头部的低层命令已在节~\ref{section-tips} 中介绍，使用箭头的一般语法规则详见节~\ref{section-tikz-arrows}。尽管节~\ref{section-tikz-arrows} 描述的是 \tikzname 中箭头的用法，但实际上 \tikzname\ 本身并不对箭头头部做任何处理；全部功能都在 \pgfname\ 层面、由节~\ref{section-tikz-arrows} 所述命令实现。事实上，连节~\ref{section-tikz-arrows} 所述的 |/.tip| 键处理器也是在 \pgfname\ 层实现的。
+
+已经讲到了许多内容，但\emph{尚未}讲到如何真正定义一个完整的新箭头头部。在 \pgfname\ 中，箭头是“元箭头”，正如 \TeX\ 中的字体是“元字体”。元箭头调整大小时并非简单缩放，而是对尺寸施加一个可能复杂的变换。
+
+元字体并不是某个特定字号、特定笔画宽度（以及大量其他参数固定）下的某一款字体。相反，它是在特定字号和宽度下生成这种字体的“蓝图”（实际上更像一个程序）。这使元字体设计者可以确保，例如，字体在很小字号下略微更粗更宽。体会一下差别：比较下面两段文字：“Berlin”和“\tikz{\node [scale=2,inner sep=0pt,outer sep=0pt]{\tiny Berlin};}”。第一段是“普通”文字，第二段是把微小字号放大两倍的版本。显然第一段更好看。再比较“\tikz{\node [scale=.5,inner sep=0pt,outer sep=0pt]{Berlin};}”和“{\tiny Berlin}”。这一次，普通文字被缩小，而第二段是“普通”的微小文字。第二段更易读。
+
+\pgfname\ 的元箭头以类似方式工作：箭头头部的形状可以随大量参数变化，箭头头部的线宽只是其中之一。因此，以 5pt 线宽画出的箭头头部通常\emph{不会}是 1pt 线宽箭头头部的五倍大。相反，随着线宽增加，箭头尺寸只会缓慢变大。
+
+体会这一差别：下面是 \pgfname\ 以四种不同尺寸画出的 |Latex| 和 |Classical TikZ Rightarrow| 箭头：
+
+\medskip
+\begin{tikzpicture}[1/.tip=Latex, 2/.tip=Classical TikZ Rightarrow]
+    \draw[-1, line width=0.1pt] (0pt,0ex) -- +(3,0)  node[thin,right] {line width is 0.1pt};
+    \draw[-1, line width=0.4pt] (0pt,-2em) -- +(3,0) node[thin,right] {line width is 0.4pt};
+    \draw[-1, line width=1.2pt] (0pt,-4em) -- +(3,0) node[thin,right] {line width is 1.2pt};
+    \draw[-1, line width=5pt]   (0pt,-6em) -- +(3,0) node[thin,right] {line width is 5pt};
+
+    \draw[-2, line width=0.1pt] (6cm,0ex) -- +(3,0)  node[thin,right] {line width is 0.1pt};
+    \draw[-2, line width=0.4pt] (6cm,-2em) -- +(3,0) node[thin,right] {line width is 0.4pt};
+    \draw[-2, line width=1.2pt] (6cm,-4em) -- +(3,0) node[thin,right] {line width is 1.2pt};
+    \draw[-2, line width=5pt]   (6cm,-6em) -- +(3,0) node[thin,right] {line width is 5pt};
+\end{tikzpicture}
+
+\medskip
+相比之下，下面是同样的箭头被简单“调整大小”后的样子：
+
+\medskip
+\begin{tikzpicture}[1/.tip=Latex, 2/.tip=Classical TikZ Rightarrow]
+  \draw[-{1[length=1pt]}, line width=0.1pt] (0pt,0ex) -- +(3,0)  node[thin,right] {line width is 0.1pt};
+  \draw[-{1[length=4pt]}, line width=0.4pt] (0pt,-2em) -- +(3,0) node[thin,right] {line width is 0.4pt};
+  \draw[-{1[length=12pt]}, line width=1.2pt] (0pt,-4em) -- +(3,0) node[thin,right] {line width is 1.2pt};
+  \draw[-{1[length=32pt]}, line width=5pt]   (0pt,-6em) -- +(3,0) node[thin,right] {line width is 5pt};
+
+  \draw[-{2[length=0.455pt]}, line width=0.1pt] (6cm,0ex) -- +(3,0)  node[thin,right] {line width is 0.1pt};
+  \draw[-{2[length=1.82pt]}, line width=0.4pt] (6cm,-2em) -- +(3,0) node[thin,right] {line width is 0.4pt};
+  \draw[-{2[length=5.46pt]}, line width=1.2pt] (6cm,-4em) -- +(3,0) node[thin,right] {line width is 1.2pt};
+  \draw[-{2[length=14.56pt]}, line width=5pt]   (6cm,-6em) -- +(3,0) node[thin,right] {line width is 5pt};
+\end{tikzpicture}
+
+\bigskip
+可以看到，简单缩放得到的箭头头部在大尺寸下过大、在小尺寸下过小。
+
+除线宽外，其他选项也可能影响箭头头部外观。特别是，内线宽度（用于产生双线效果的那条线）会影响箭头头部，此外还有箭头头部特有的其他选项。
+
+
+\subsection{术语}
+\label{section-arrow-terminology}
+
+在查看定义箭头头部的确切命令之前，我们先确定一些术语。考虑下面这幅箭头头部图，箭头头部以透明方式画出，以便我们看清“它背后发生了什么”：
+%
+\begin{tikzpicture}
+    \draw [red!50, ,line width=1cm] (0,0) -- (4,0);
+    \path [tips, opacity=.25,line width=1cm, -{Stealth[black,line width=0pt,length=4cm, width=4cm, inset=1cm]}] (0,0) -- (6,0);
+
+    \draw [->,thick] (1,0) -- (8,0) node [right] {$x$-axis};
+    \draw [->,thick] (5,-2.25) -- (5,2.25) node [above] {$y$-axis};
+
+    \foreach \i in {-3,-2,-1,1,2} \draw (\i+5,-1mm) -- (\i+5,1mm) node [above] {\small$\i$};
+    \foreach \i in {-2,-1,1,2} \draw (49mm,\i) -- (51mm,\i) node [right] {\small$\i$};
+\end{tikzpicture}
+
+我还加了一个坐标系。绘制箭头头部的代码总是按上图方式绘制：沿 $x$ 轴指向右方。
+
+我们使用以下术语：
+%
+\begin{itemize}
+    \item 箭头尖端结束的点称为\emph{尖端末端}。在我们的示例中它位于 $(1,0)$，我们总假定它在 $x$ 轴上，因此只把它当作一个距离，此处为 1。这是原路径本应结束的位置（也就是说，若没有给红色路径添加箭头头部，它就会在这里结束）。
+    \item 箭头的\emph{后端}是箭头左侧紧邻的竖直线与 $x$ 轴的交点。在我们的示例中即点 $(-3,0)$，同样把它当作距离，此处为 $-3$。
+    \item \emph{线端}是路径当前结束的位置。它应位于箭头头部内部、被路径“覆盖”的位置。注意，路径可能有圆头或方头，仍应被覆盖。显然，路径所需的缩短量就是尖端末端与线端之差。
+    \item \emph{视觉后端}是路径与箭头头部在路径上“最后相遇”的位置。在我们的示例中，由于内缩量，视觉后端与后端并不相同：箭头“视觉上”结束于 $(-2,0)$。当箭头头部弯曲时，后端与视觉后端之差很重要，弯曲的解释见节~\ref{section-arrow-flex}。
+    \item 还有一个\emph{视觉尖端末端}，是前端与视觉后端对应的概念。在我们的示例中，视觉尖端末端与尖端末端显然重合；但若反转箭头头部，视觉尖端末端将不同于尖端末端（而视觉后端此时会与新的后端重合）。
+    \item 构成箭头头部\emph{凸包}的有四个点：$(1,0)$、$(-3,2)$ 和 $(-3,-2)$。
+
+        通常，\pgfname\ 会自动跟踪你所绘制一切的边界框。然而，由于箭头头部绘制得非常频繁，\pgfname\ 在内部缓存绘制箭头头部所需的代码；由于有这一缓存，它无法仅凭绘制尖端所用的绘图命令确定箭头头部尺寸。因此，定义中必须显式给出箭头头部的凸包。
+\end{itemize}
+
+设计新箭头头部时，以上所有参数都必须定义。
+
+
+\subsection{箭头的缓存与渲染}
+
+在介绍声明箭头的命令之前，最后一项准备工作是理解 \pgfname\ 绘制箭头的确切过程，这很重要。
+%
+\begin{enumerate}
+    \item 首先，必须用 |\pgfdeclarearrow{name=foo,...| 定义一种箭头头部。这会告诉 \pgfname，|foo| 现在是一个箭头头部的名称。特别是，箭头头部规格解析器现在会把 |foo| 当作箭头头部名称，而不会试图把 |f|、|o|、|o| 当作单字符简写。
+
+        除了在内部存储声明中的定义外，该命令几乎没有其他效果。特别是，不发生任何绘图或其他处理。
+    \item 现在假设某个时刻真正使用了箭头头部 |foo|。此时可能已设置了某些选项，例如用户请求了箭头头部 |foo[length=5pt,open]|。接下来发生什么，取决于这是否是\emph{以这些确切选项}首次使用箭头头部 |foo|。
+    \item 假设这是首次以 5pt 长度、“开放”版本请求 |foo|。\pgfname\ 取出第一步存储的箭头头部种类定义，执行所谓\emph{设置}代码。执行该代码时，所有选项都已生效（例如，我们的示例中 |\pgfarrowlength| 等于 |5pt|）。设置代码有两项任务：第一，计算节~\ref{section-arrow-terminology} 列出的全部参数，即必须算出在\emph{5pt 这一特定尺寸下}尖端末端在箭头头部坐标系中的位置、后端位置、凸包点位置等；第二，预先计算构造箭头路径所需的重要值。在我们的示例中这方面几乎无事可做，但对更复杂的箭头，所有耗时的准备工作都在此完成。
+
+        真正绘制箭头头部\emph{不是}设置代码的任务，它只负责尽可能“准备”好。
+
+        对给定选项集合，每种箭头头部的设置代码始终只执行一次。因此，以后用户在文档任何地方再次使用 |foo[length=5pt,open]| 时，设置代码不会再次执行。
+    \item 接下来查看存储在箭头 |code| 字段中的\emph{绘图代码}。在我们的示例中，绘图代码由创建一条含四段直线的填充路径组成。
+
+        多数情况下，绘图代码在一个特殊沙箱中执行，其中真正绘图的低层驱动命令被拦截并存入所谓\emph{缓存}。缓存一旦建立，每当用户请求 |foo[length=5pt,open]| 时就复用其内容；与设置代码一样，绘图代码不会再次执行。
+
+        但有两种情形每次使用箭头都会执行绘图代码：第一，箭头头部种类可在定义中写 |cache=false| 指定始终如此。当绘图代码包含无法拦截的低层绘图命令时必须如此，例如“包含文字”的箭头头部使用 |\pgftext|。第二，使用 |bend| 选项时，同一箭头头部每次使用外观都不同，具体取决于它所附加路径的确切曲率。
+
+        由于绘图代码可能执行多次而设置代码不会，我们必须找到把设置代码算出的值“传达”给绘图代码的方法。做法是在设置代码内部显式调用 |\pgfarrowssave|。以这种方式“保存”的内容，每次执行绘图代码前都会被恢复。
+\end{enumerate}
+
+可以看到，这个过程有点复杂，但它带来了相当快速的箭头头部管理。
+
+
+\subsection{声明箭头头部种类}
+
+\begin{command}{\pgfdeclarearrow\marg{配置}}
+    该命令既用于定义新的箭头头部种类，也用于声明所谓简写。先看创建完整新箭头头部种类的情形，再看如何用该命令创建简写。
+
+
+    \medskip
+    \noindent\textbf{定义完整的新箭头头部种类。}
+    \meta{config} 是一个键--值列表，其中不同键用于设置待定义的箭头。可给出以下键：
+    %
+    \begin{itemize}
+        \item \declare{|name|}|=|\meta{name} 或 |name=|\meta{start name}|-|\meta{end name}
+
+            定义箭头头部名称。第二次定义箭头头部是合法的，此时前一定义在当前 \TeX\ 作用域内被覆盖。习惯上，“完整”箭头头部种类使用首字母大写的名称。在文档内部会改变含义的简写应使用短名和小写名；首字母大写的箭头头部不应被重新定义。
+
+            若名称含连字符，则采用第二种语法：连字符之前的部分用于起点箭头规格，连字符之后的文字用于终点规格。
+        \item \declare{|parameters|}|=|\marg{宏列表}
+
+            如前所述，每次更改 |length| 或 |inset| 之类选项时，箭头头部通常需要重绘。不过，对某些箭头头部 |inset| 没有影响，对另一些则箭头是否反转很重要。（|length| 之类的键如何实际设置 |\pgfarrowlength| 这样的 \TeX\ 尺寸，见节~\ref{section-arrow-options}。）
+
+            |parameters| 键的任务是指定箭头头部有哪些依赖。凡会影响设置代码计算出的、或绘图代码使用的任一参数的内容，都应列在这里。
+
+            \meta{list of macros} 将在一对 |\csname|-|\endcsname| 内部使用，应展开为相关参数的当前值。例如，若箭头头部只依赖 |\pgfarrowlength| 和 |\pgfarrowwidth| 的当前值，则 \meta{list of macros} 应设为 |\the\pgfarrowlength,\the\pgfarrowwidth|。（实际上逗号是可选的，\meta{list of macros} 不必真是列表，只要是能无歧义展开的内容即可。）
+
+            注意，线宽（|\pgflinewidth|）和内线宽（|\pgfinnerlinewidth|）始终是参数，无需在 |parameters| 中指定。
+
+            正确设置该参数很重要。否则箭头头部可能看起来错误，因为 \pgfname\ 以为可以复用某段代码，而实际上这段代码依赖于此处未列出的参数。
+        \item \declare{|setup code|}|=|\marg{代码}
+
+            使用箭头头部时，展开 |parameters| 中存储的值，并测试该结果以前是否遇到过。若没有，就执行 \meta{code}（仅此一次）。该代码现在可以进行任意复杂的计算，为稍后绘制箭头头部做准备。此外，\meta{code} 必须指定各个尖端末端、后端以及凸包点。做法是在 \meta{code} 内部调用以下宏：
+            %
+            \begin{command}{\pgfarrowssettipend\marg{尺寸}}
+                在箭头头部设置代码内部调用该命令时，它指定所绘箭头的尖端恰好结束于 \meta{dimension}。例如，对前面那个大箭头头部示例（尖端末端在 1cm 处），我们会调用
+                %
+\begin{codeexample}[code only]
+\pgfarrowssettipend{1cm}
+\end{codeexample}
+                %
+                注意，出于效率考虑，\meta{dimension} 不经过 |\pgfmathsetlength|；实际执行的是 |\pgf@x=|\meta{dimension}。特别是，你可以把进一步计算打包进 \meta{dimension}：只需以一个数字开头，再追加一些修改 |\pgf@x| 的代码。下面的示例不用 1cm，而用 $1\mathrm{cm} - \frac12\mathrm{linewidth}$ 作为尖端末端：
+                %
+\begin{codeexample}[code only]
+\pgfarrowssettipend{1cm\advance\pgf@x by-.5\pgflinewidth}
+\end{codeexample}
+                %
+                若设置代码内部完全不调用该命令，尖端末端设为 |0pt|。
+            \end{command}
+
+            \begin{command}{\pgfarrowssetbackend\marg{尺寸}}
+                工作方式与尖端末端命令相同，只是设置后端。在我们的示例中会调用
+                %
+\begin{codeexample}[code only]
+\pgfarrowssettipend{-3cm}
+\end{codeexample}
+                %
+                默认为 |0pt|。
+            \end{command}
+
+            \begin{command}{\pgfarrowssetlineend\marg{尺寸}}
+                设置线端，因此示例中为 |\pgfarrowssettipend{-1cm}|。默认为 |0pt|。
+            \end{command}
+
+            \begin{command}{\pgfarrowssetvisualbackend\marg{尺寸}}
+                设置视觉后端，示例中为 |\pgfarrowssetvisualbackend{-2cm}|。默认为普通后端的值。
+            \end{command}
+
+            \begin{command}{\pgfarrowssetvisualtipend\marg{尺寸}}
+                设置视觉尖端末端。默认为普通尖端末端的值，因此示例中无需设置。
+            \end{command}
+
+            \begin{command}{\pgfarrowshullpoint\marg{x 尺寸}\marg{y 尺寸}}
+                向箭头头部凸包添加一个点。与前面的命令一样，不做数学解析；而是由 \pgfname\ 执行 |\pgf@x=|\meta{x dimension}，再执行 |\pgf@y=|\meta{y dimension}。因此两个“尺寸”都可以包含推进并修改 |\pgf@x|、|\pgf@y| 的代码。
+
+                在示例中我们会写
+                %
+\begin{codeexample}[code only]
+\pgfarrowshullpoint{1cm}{0pt}
+\pgfarrowshullpoint{-3cm}{2cm}
+\pgfarrowshullpoint{-3cm}{-2cm}
+\end{codeexample}
+            \end{command}
+
+            \begin{command}{\pgfarrowsupperhullpoint\marg{x 尺寸}\marg{y 尺寸}}
+                该命令工作方式与上一条相同，只是通常向凸包添加\emph{两个}点：先点 $(\meta{x dimension},\meta{y dimension})$，再点 $(\meta{x dimension},-\meta{y dimension})$。不过，第二个点仅在箭头不是鱼叉箭头时添加。
+
+                因此在示例中可把凸包简化为
+                %
+\begin{codeexample}[code only]
+\pgfarrowshullpoint{1cm}{0pt}
+\pgfarrowsupperhullpoint{-3cm}{2cm}
+\end{codeexample}
+                %
+                若 \meta{y dimension} 小于等于零，只向凸包添加一个点，即 $(\meta{x dimension},\meta{y dimension})$。因此上面两条命令中的第一条也可以使用上凸包命令。
+            \end{command}
+
+            \begin{command}{\pgfarrowssave\marg{宏}}
+                如前所述，设置代码需要通过“保存的值”与绘图代码“沟通”。该命令接收一个宏名，在内部存储该宏当时的值。此后每次执行绘图代码时，都会恢复该宏的值。
+            \end{command}
+
+            \begin{command}{\pgfarrowssavethe\marg{寄存器}}
+                工作方式与 |\pgfarrowssave| 相同，只是参数必须是寄存器，保存的是 |\the|\meta{register}。通常你会写类似
+                %
+\begin{codeexample}[code only]
+\pgfarrowssavethe{\pgfarrowlength}
+\pgfarrowssavethe{\pgfarrowwidth}
+\end{codeexample}
+                %
+                以确保绘图代码内部尺寸寄存器 |\pgfarrowlength| 和 |\pgfarrowwidth| 被设置为设置阶段的值。
+            \end{command}
+        \item \declare{|drawing code|}|=|\marg{代码}
+
+            真正绘制箭头头部时，对参数的每种设置，该代码至少执行一次。通常这一次执行就够了，\meta{code} 内部生成的低层命令会存入特殊缓存；但在某些情形下每次使用箭头头部都会执行 \meta{code}，所以不要对此做任何假设。在 \meta{code} 内部，你可以访问设置代码中保存的全部值以及线宽。
+
+            \meta{code} 应绘制“沿 $x$ 轴向右”的箭头头部。\pgfname\ 会事先负责设置一个旋转变换的画布变换，使渲染时实际画出的箭头头部指向线条方向。或者，开启弯曲时，更复杂的低层变换会自动完成。
+
+            关于 \meta{code} 有一些特殊注意事项：
+            %
+            \begin{itemize}
+                \item 在 \meta{code} 中\emph{不得}使用 |\pgfusepath|，因为它会试图给箭头头部再添加箭头头部，导致递归。改用“快速”版本 |\pgfusepathqstroke| 等，它们从不尝试添加箭头头部。
+                \item 若描画你构造的路径，应先把虚线设为实线，并按需设置固定连接和线端。这可确保箭头头部外观始终一致。
+                \item 执行箭头头部代码时，它自动被置于低层作用域内部，因此不会有内容“漏出”作用域。
+                \item 首次执行该代码时，高层坐标变换矩阵被设为单位矩阵。
+            \end{itemize}
+        \item \declare{|cache|}|=|\meta{true or false}
+
+            设为 |true|（默认值）时，对参数的特定值，\meta{code} 只执行一次，绘图代码创建的低层命令（使用系统层协议子系统，见节~\ref{section-protocols}）会被缓存并在以后复用。但当绘图代码包含“不可缓存”代码（如调用 |\pgftext|）时，必须写 |cache=false| 关闭缓存。
+        \item \declare{|bending mode|}|=|\meta{mode}
+
+            该键仅在箭头使用 |bend| 选项时重要，该选项介绍见节~\ref{section-arrow-flex}。|bend| 选项要求我们弯曲箭头头部。对某些箭头头部这不可能或会导致非常奇怪的图形（例如使用 |\pgftext| 命令时），此时最好为该箭头头部关闭弯曲（改用 |flex|）。为此把 \meta{mode} 设为 |none|。
+
+            不过，对大多数箭头头部，弯曲是有意义的。至少有两种不同的数学方式，详见节~\ref{section-library-curvilinear}。用哪种方式可通过把 \meta{mode} 设为 |orthogonal| 或 |polar| 来配置。设计箭头头部时最好两种都试一下，看哪种更好。由于 |orthogonal| 更快且常给出良好甚至更好的结果，它是默认值。不过有些箭头头部受益于 |bending mode=polar|。
+        \item \declare{|defaults|}|=|\meta{arrow keys}
+
+            \meta{arrow keys} 使你可以配置箭头头部所依赖参数的默认值。\meta{arrow keys} 先于其他任何箭头头部选项执行，确切顺序见节~\ref{section-arrow-scopes}。箭头选项的更多细节另见下文节~\ref{section-arrow-options}。
+    \end{itemize}
+
+以上完成了箭头声明所用各键的介绍。现在看一个使用这些特性的简单示例：我们想定义一种箭头头部 |foo|，产生作为贯穿示例的那个箭头头部。不过为了更有趣，让它“可配置”：箭头头部长度可通过 |length| 选项配置，该选项设置 |\pgfarrowlength|。默认长度应为示例中那个巨大的 4cm，但用户应能把它设为任意值。为保持简单，本例不考虑箭头宽度、内缩、箭头线宽、鱼叉或其他任何内容。
+
+代码如下：
+%
+\begin{codeexample}[code only]
+\pgfdeclarearrow{
+  name = foo,
+  parameters = { \the\pgfarrowlength },
+  setup code = {
+    % The different end values:
+    \pgfarrowssettipend{.25\pgfarrowlength}
+    \pgfarrowssetlineend{-.25\pgfarrowlength}
+    \pgfarrowssetvisualbackend{-.5\pgfarrowlength}
+    \pgfarrowssetbackend{-.75\pgfarrowlength}
+    % The hull
+    \pgfarrowshullpoint{.25\pgfarrowlength}{0pt}
+    \pgfarrowshullpoint{-.75\pgfarrowlength}{.5\pgfarrowlength}
+    \pgfarrowshullpoint{-.75\pgfarrowlength}{-.5\pgfarrowlength}
+    % Saves: Only the length:
+    \pgfarrowssavethe\pgfarrowlength
+  },
+  drawing code = {
+    \pgfpathmoveto{\pgfqpoint{.25\pgfarrowlength}{0pt}}
+    \pgfpathlineto{\pgfqpoint{-.75\pgfarrowlength}{.5\pgfarrowlength}}
+    \pgfpathlineto{\pgfqpoint{-.5\pgfarrowlength}{0pt}}
+    \pgfpathlineto{\pgfqpoint{-.75\pgfarrowlength}{-.5\pgfarrowlength}}
+    \pgfpathclose
+    \pgfusepathqfill
+  },
+  defaults = { length = 4cm }
+}
+\end{codeexample}
+    %
+现在可以使用它了：
+%
+\pgfdeclarearrow{
+  name = foo,
+  parameters = { \the\pgfarrowlength },
+  setup code = {
+    % The different end values:
+    \pgfarrowssettipend{.25\pgfarrowlength}
+    \pgfarrowssetlineend{-.25\pgfarrowlength}
+    \pgfarrowssetvisualbackend{-.5\pgfarrowlength}
+    \pgfarrowssetbackend{-.75\pgfarrowlength}
+    % The hull
+    \pgfarrowshullpoint{.25\pgfarrowlength}{0pt}
+    \pgfarrowshullpoint{-.75\pgfarrowlength}{.5\pgfarrowlength}
+    \pgfarrowshullpoint{-.75\pgfarrowlength}{-.5\pgfarrowlength}
+    % Saves: Only the length:
+    \pgfarrowssavethe\pgfarrowlength
+  },
+  drawing code = {
+    \pgfpathmoveto{\pgfqpoint{.25\pgfarrowlength}{0pt}}
+    \pgfpathlineto{\pgfqpoint{-.75\pgfarrowlength}{.5\pgfarrowlength}}
+    \pgfpathlineto{\pgfqpoint{-.5\pgfarrowlength}{0pt}}
+    \pgfpathlineto{\pgfqpoint{-.75\pgfarrowlength}{-.5\pgfarrowlength}}
+    \pgfpathclose
+    \pgfusepathqfill
+  },
+  defaults = { length = 4cm }
+}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{arrows.meta}},
+    pre={\pgfdeclarearrow{
+  name = foo,
+  parameters = { \the\pgfarrowlength },
+  setup code = {
+    % The different end values:
+    \pgfarrowssettipend{.25\pgfarrowlength}
+    \pgfarrowssetlineend{-.25\pgfarrowlength}
+    \pgfarrowssetvisualbackend{-.5\pgfarrowlength}
+    \pgfarrowssetbackend{-.75\pgfarrowlength}
+    % The hull
+    \pgfarrowshullpoint{.25\pgfarrowlength}{0pt}
+    \pgfarrowshullpoint{-.75\pgfarrowlength}{.5\pgfarrowlength}
+    \pgfarrowshullpoint{-.75\pgfarrowlength}{-.5\pgfarrowlength}
+    % Saves: Only the length:
+    \pgfarrowssavethe\pgfarrowlength
+  },
+  drawing code = {
+    \pgfpathmoveto{\pgfqpoint{.25\pgfarrowlength}{0pt}}
+    \pgfpathlineto{\pgfqpoint{-.75\pgfarrowlength}{.5\pgfarrowlength}}
+    \pgfpathlineto{\pgfqpoint{-.5\pgfarrowlength}{0pt}}
+    \pgfpathlineto{\pgfqpoint{-.75\pgfarrowlength}{-.5\pgfarrowlength}}
+    \pgfpathclose
+    \pgfusepathqfill
+  },
+  defaults = { length = 4cm }
+}},
+]
+\tikz \draw [-foo] (0,0) -- (8,0);
+\end{codeexample}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{arrows.meta,bending}},
+    pre={\pgfdeclarearrow{
+  name = foo,
+  parameters = { \the\pgfarrowlength },
+  setup code = {
+    % The different end values:
+    \pgfarrowssettipend{.25\pgfarrowlength}
+    \pgfarrowssetlineend{-.25\pgfarrowlength}
+    \pgfarrowssetvisualbackend{-.5\pgfarrowlength}
+    \pgfarrowssetbackend{-.75\pgfarrowlength}
+    % The hull
+    \pgfarrowshullpoint{.25\pgfarrowlength}{0pt}
+    \pgfarrowshullpoint{-.75\pgfarrowlength}{.5\pgfarrowlength}
+    \pgfarrowshullpoint{-.75\pgfarrowlength}{-.5\pgfarrowlength}
+    % Saves: Only the length:
+    \pgfarrowssavethe\pgfarrowlength
+  },
+  drawing code = {
+    \pgfpathmoveto{\pgfqpoint{.25\pgfarrowlength}{0pt}}
+    \pgfpathlineto{\pgfqpoint{-.75\pgfarrowlength}{.5\pgfarrowlength}}
+    \pgfpathlineto{\pgfqpoint{-.5\pgfarrowlength}{0pt}}
+    \pgfpathlineto{\pgfqpoint{-.75\pgfarrowlength}{-.5\pgfarrowlength}}
+    \pgfpathclose
+    \pgfusepathqfill
+  },
+  defaults = { length = 4cm }
+}},
+]
+\tikz \draw [-{foo[length=2cm,bend]}] (0,0) to [bend left] (3,0);
+\end{codeexample}
+
+
+    \medskip
+    \noindent\textbf{定义简写。}
+    |\pgfdeclarearrow| 命令也可用于定义\emph{简写}。方法如下：
+    \begin{itemize}
+        \item 第一，必须像定义完整新箭头头部种类那样提供一个 |name|。
+        \item 第二，不使用上面列出的其他所有选项，只再用一个选项：
+
+            \smallskip
+            \declare{|means|}|=|\meta{end arrow specification}
+
+            这样设置后，每当箭头规格中使用 \meta{name}，它都会被替换为 \meta{end arrow specification}（\meta{name} 用于起点箭头规格所产生的问题会自动处理）。此类情况下选项执行顺序的细节另见节~\ref{section-arrow-tip-macro}。
+
+            注意，\meta{end arrow specification} 会立即执行，以构建所谓箭头选项缓存，该概念在节~\ref{section-arrow-option-cache} 中更详细探讨。实践中这主要有两个效果：第一，规格中引用的所有箭头头部必须已存在（至少作为“虚拟”版本）；第二，\meta{end arrow specification} 选项中提到的所有尺寸都会立即求值。例如，当你写
+            %
+\begin{codeexample}[code only]
+\pgfdeclarearrow{ name=foo, means = bar[length=2cm+\mydimen] }
+\end{codeexample}
+            %
+            值 |2cm+\mydimen| 立即求值。以后使用 |foo| 且 |\mydimen| 已改变时，这不再有影响。
+    \end{itemize}
+\end{command}
+
+
+\subsection{处理箭头选项}
+\label{section-arrow-options}
+
+声明箭头头部时，绘图代码应考虑为它设置的不同箭头键（如箭头头部长度、宽度或鱼叉化）。可用的各种箭头键已在节~\ref{section-arrow-config} 中详细描述；但在绘图代码中如何访问 |length|、|harpoon| 或 |bend| 之类选项设置的值？本节介绍其工作方式。
+
+
+\subsubsection{尺寸选项}
+
+大多数箭头键（如 |length| 或 |width'|）只是把某个 \TeX\ 尺寸寄存器设为特定值。例如，|length| 设置 \TeX\ 尺寸寄存器 |\pgfarrowlength| 的值。注意，|length| 接受多个值作为输入，语义复杂，如第~\pageref{length-arrow-key} 页对 |length| 键的解释。所有这些设置对设置代码都不重要：设置代码执行时，|length| 键背后的代码已算出一个简单数字存入 |\pgfarrowlength|。事实上，在设置代码内部你无法访问给 |length| 键的确切值，只能访问最终算出的值。
+
+设置代码可使用以下 \TeX\ 尺寸：
+%
+\begin{itemize}
+    \item |\pgfarrowslength|，由箭头键 |length| 和 |angle| 设置。
+    \item |\pgfarrowswidth|，由 |width|、|width'| 和 |angle| 设置。
+    \item |\pgfarrowsinset|，由 |inset| 和 |inset'| 设置。
+    \item |\pgfarrowslinewidth|，由 |line width| 和 |line width'| 设置。
+\end{itemize}
+
+若设置代码依赖其中任何一个，把它加入箭头头部的 |parameters| 键。
+
+
+\subsubsection{真假选项}
+
+许多箭头键只做是/否切换，如 |reversed|。它们都会设置一个 \TeX\ 条件，供设置代码访问：
+%
+\begin{itemize}
+    \item |\ifpgfarrowreversed|，由 |reversed| 设置。
+    \item |\ifpgfarrowswap|，由 |swap| 以及 |right| 设置。
+    \item |\ifpgfarrowharpoon|，由 |harpoon| 以及 |left|、|right| 设置。
+    \item |\ifpgfarrowroundcap|，由 |line cap=round| 设为真、|line cap=butt| 设为假，也由 |round| 和 |sharp|（重新）设置。
+    \item |\ifpgfarrowroundjoin|，由 |line join=round| 设为真、|line join=miter| 设为假，也由 |round| 和 |sharp|（重新）设置。
+    \item |\ifpgfarrowopen|，由 |fill=none| 和 |open|（|fill=none| 的简写）设为真，由 |color| 及所有其他 |fill=|\meta{color} 设为假。
+\end{itemize}
+
+若代码依赖其中任何一个，必须把它们加入 |parameters|，方式要使 \TeX\ 条件置位与未置位时参数不同。一个简单办法是写类似
+%
+\begin{codeexample}[code only]
+  parameters = { \the\pgfarrowlength,...,
+                 \ifpgfarrowharpoon h\fi\
+                 \ifpgfarrowroundjoin j\fi}
+\end{codeexample}
+%
+也就是说，对箭头头部依赖的每个集合参数，向参数添加一个特定字母，使其唯一。
+
+上面前两个键有点特殊：反转和交换箭头头部只需摆弄变换矩阵即可完成：反转是沿 $y$ 轴“翻转”，交换是沿 $x$ 轴翻转。这由 \pgfname\ 自动完成。
+
+尽管如此，你可能仍希望尤其根据 |reverse| 键修改代码：当 |\ifpgfarrowreverse| 为真时，\pgfname\ 会沿 $y$ 轴翻转坐标系，取反所有末端值（如线端、尖端末端等），并交换后端与尖端末端、以及视觉后端与视觉尖端末端的含义。通常这正是所需；\emph{例外}是线端可能不再合适。毕竟线端应选在被箭头完全覆盖的位置。现在，当箭头头部开放时，反转箭头的线端不应再靠近旧视觉后端，而应靠近旧视觉尖端末端。
+
+因此，你可能需要让线端计算依赖于箭头是否反转。注意，为反转箭头头部指定不同线端时，坐标系的变换和反转仍会进行，也就是说，若 |reverse| 为真，你需要在“旧”坐标系中指定一个线端，使一切反转后它落在正确位置。通常这意味着：若设置了 |reverse| 选项，你需要\emph{增大}线端。
+
+
+\subsubsection{不可访问的选项}
+
+有些选项影响箭头头部外观，但你无法在设置代码内部访问。这些选项完全由 \pgfname\ 处理。若希望设置代码处理它们，必须自己设置“平行”选项。
+%
+\begin{itemize}
+    \item |quick|、|flex|、|flex'| 和 |bend| 全部自动处理。不过你可以设置 |bending mode| 以避免箭头头部弯曲。
+    \item 由 |color| 和 |fill| 设置的颜色。不过你可以间接访问，即通过当前描画色和填充色。
+    \item |sep|
+\end{itemize}
+
+
+\subsubsection{定义新箭头键}
+\label{section-arrow-option-cache}
+
+预定义选项集合已经相当长，大多数箭头头部不需要超出预定义选项的内容。不过有时箭头头部可能需要引入一个新的专用选项。例如，假设想引入一个虚构的新箭头键 |depth|。这种情况下必须做两件事：
+%
+\begin{enumerate}
+    \item 引入一个新的尺寸寄存器或宏，保存配置值并供设置代码访问。可通过写
+        %
+\begin{codeexample}[code only]
+\newdimen\pgfarrowdepth
+\end{codeexample}
+        %
+    \item 引入新箭头键选项 |/pgf/arrow keys/depth|，使用户可以配置新宏或寄存器。
+\end{enumerate}
+
+当通过例如 |foo[depth=5pt]| 选择箭头时，方括号内的键--值对以路径前缀 |/pgf/arrow keys| 执行。因此示例中我们的 depth 键会被执行。于是很想写类似
+%
+\begin{codeexample}[code only]
+\pgfkeys{/pgf/arrow keys/depth/.code = \pgfmathsetlength{\pgfarrowdepth}{#1}}
+\end{codeexample}
+
+可惜这行不通。原因是 \pgfname\ 处理箭头头部时还涉及另一层缓存：选项缓存！问题在于，每次使用箭头头部，即使其绘图代码已妥善缓存，我们仍需处理 |foo[length=5pt]| 中的选项，以确定要访问缓存中的哪个版本。更糟的是，|foo| 可能是调用其他箭头头部的简写，后者又添加更多选项，依此类推。遗憾的是，执行键是相当昂贵的操作（\pgfname\ 的键--值解析器功能强大，但强大是有代价的）。因此只要可能，我们\emph{不}希望启动键--值解析器。
+
+因此，在简写内部遇到 |foo[|\meta{options}|]| 之类内容时，\meta{options} 只执行一次。它们现在应设置\emph{箭头选项缓存}，即一段代码，执行时应设置 \meta{options} 所配置的值。在示例中，|depth| 键应向箭头选项缓存添加一段把 |\pgfarrowdepth| 设为给定值的代码。
+
+向箭头选项缓存添加内容使用以下命令：
+
+\begin{command}{\pgfarrowsaddtooptions\marg{代码}}
+    前缀为 |/pgf/arrow keys| 的键应调用该命令，向箭头选项缓存添加代码。对 |depth| 键示例，可如下使用该键：
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/pgf/arrow keys/depth/.code=
+  \pgfarrowsaddtooptions{\pgfmathsetlength{\pgfarrowdepth}{#1}}
+\end{codeexample}
+    %
+    实际上这仍非最优，因为昂贵的 |\pgfmathsetlength| 命令现在每次使用带 |depth| 选项的箭头头部都会被调用。诀窍是只做一次昂贵操作，然后在箭头选项缓存中只存非常快的代码：
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/pgf/arrow keys/depth/.code=
+  \pgfmathsetlength{\somedimen}{#1}
+  \pgfarrowsaddtooptions{\pgfarrowdepth=\somedimen} % buggy
+\end{codeexample}
+    %
+    上面的代码（目前）行不通，因为缓存执行时 |\somedimen| 必定已是不同的值。诀窍是使用若干 |\expandafter|：
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/pgf/arrow keys/depth/.code=
+  \pgfmathsetlength{\somedimen}{#1}
+  \expandafter\pgfarrowsaddtooptions\expandafter{\expandafter\pgfarrowdepth\expandafter=\the\somedimen}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfarrowsaddtolateoptions\marg{代码}}
+    工作方式与 |\pgfarrowsaddtooptions| 相同，只是 \meta{code} 比普通版本添加的代码“更晚”执行。这对依赖箭头长度的键很有用：|width'| 之类的键想把箭头宽度定义为箭头长度的倍数，但给出 |width'| 键时长度可能尚未指定。把宽度计算做成“晚期”选项，可确保 |\pgfarrowlength| 已被正确设置。
+\end{command}
+
+若定义了一个设置尺寸的新选项，且该尺寸应随 |scale length| 或 |scale width| 的设置而变化，需要用以下键让 \pgfname\ “知晓”这一点：
+
+\begin{command}{\pgfarrowsaddtolengthscalelist\marg{尺寸寄存器}}
+    每次使用箭头头部时，实际绘图前给定 \meta{dimension register} 会乘以 |scale length| 因子。你只需在前言某处调用该命令一次。
+\end{command}
+
+\begin{command}{\pgfarrowsaddtowidthscalelist\marg{尺寸寄存器}}
+    工作方式与 |\pgfarrowsaddtolengthscalelist| 相同，只是用于宽度参数。
+\end{command}
+
+
+\begin{command}{\pgfarrowsthreeparameters\marg{与线宽相关的尺寸规格}}
+    该命令用于解析给 |length| 或 |width| 之类键的值，这些键期望一个尺寸，后面可选地跟若干数字。该命令把 \meta{line-width dependent size specification}（可由一、二或三个数字组成）转换为花括号包裹的三元组，存入宏 |\pgfarrowstheparameters|。下面是示例，其中 |\showvalueofmacro| 用于显示宏中存储的值：
+    %
+\begin{codeexample}[setup code,hidden]
+    \makeatletter
+    \def\showvalueofmacro#1{%
+        \texttt{\expandafter\expandafter\expandafter\expandafter\expandafter\expandafter\expandafter\pgfutil@gobble\expandafter\expandafter\expandafter\string\expandafter\csname#1\endcsname}
+    }%
+\end{codeexample}
+%
+\begin{codeexample}[]
+\pgfarrowsthreeparameters{2pt 1}
+\showvalueofmacro\pgfarrowstheparameters
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfarrowslinewidthdependent\marg{尺寸}\marg{线宽因子}\marg{外因子}}
+    该命令接收三个参数，执行第~\pageref{length-arrow-key} 页为 |length| 键所述的“线宽相关计算”。结果返回在 |\pgf@x| 中。
+
+    思路是可以用如下代码设置 |length| 或 |width| 之类与线宽相关的键：
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/pgf/arrow keys/depth/.code={%
+  \pgfarrowsthreeparameters{#1}%
+  \expandafter\pgfarrowsaddtolateoptions\expandafter{%
+    \expandafter\pgfarrowslinewidthdependent\pgfarrowstheparameters% compute...
+    \pgfarrowdepth\pgf@x% ... and store.
+  }%
+}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfarrowslengthdependent\marg{尺寸}\marg{长度因子}\marg{占位}}
+    该命令接收三个参数（最后一个被忽略），执行为 |width'| 和 |inset'| 键所述的“长度相关计算”。结果返回在 |\pgf@x| 中。
+
+    可用如下代码设置与长度相关的键：
+    %
+\begin{codeexample}[code only]
+\pgfkeys{/pgf/arrow keys/depth'/.code={%
+  \pgfarrowsthreeparameters{#1}%
+  \expandafter\pgfarrowsaddtolateoptions\expandafter{%
+    \expandafter\pgfarrowslengthdependent\pgfarrowstheparameters% compute...
+    \pgfarrowdepth\pgf@x% ... and store.
+  }%
+}
+\end{codeexample}
+    %
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

@@ -1,0 +1,317 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{自动机绘制库}
+
+\begin{tikzlibrary}{automata}
+    本宏包提供用于绘制有限状态自动机和图灵机的形状和样式。
+\end{tikzlibrary}
+
+
+\subsection{绘制自动机}
+
+|automata|（绘制）库旨在让绘制有限自动机和图灵机变得容易。它并不覆盖
+所有可以想象的情况，但教科书中出现的大多数有限自动机和图灵机都能借助
+本库以美观、便捷的方式绘制出来。
+
+要绘制一个自动机，按以下步骤进行：
+%
+\begin{enumerate}
+    \item 自动机的每个状态都应有一个带 |state| 选项的节点。
+    \item 放置状态时，你既可以使用绝对位置，也可以使用 |above| 或
+        |right| 之类的选项给出相对位置。
+    \item 给每个状态节点取一个唯一的名称。
+    \item 终态和初始状态分别通过给状态节点添加 |accepting| 和
+        |initial| 选项来标示。
+    \item 状态确定后，就可以添加边。为此 |edge| 操作最为有用。不过，
+        也可以在每个节点放置完成之后再添加边。
+    \item 对于自环，使用 |edge [loop]| 操作。
+\end{enumerate}
+
+现在通过一个真实例子看看如何使用。考虑一个不确定四状态自动机，它检查
+输入是否包含序列 $0^*1$ 或序列 $1^*0$。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{automata,positioning}}]
+\begin{tikzpicture}[shorten >=1pt,node distance=2cm,on grid,auto]
+  \draw[help lines] (0,0) grid (3,2);
+
+  \node[state,initial]  (q_0)                      {$q_0$};
+  \node[state]          (q_1) [above right=of q_0] {$q_1$};
+  \node[state]          (q_2) [below right=of q_0] {$q_2$};
+  \node[state,accepting](q_3) [below right=of q_1] {$q_3$};
+
+  \path[->] (q_0) edge              node        {0} (q_1)
+                  edge              node [swap] {1} (q_2)
+            (q_1) edge              node        {1} (q_3)
+                  edge [loop above] node        {0} ()
+            (q_2) edge              node [swap] {0} (q_3)
+                  edge [loop below] node        {1} ();
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{带输出与不带输出的状态}
+
+|state| 样式实际上只是“选择”一个默认的底层样式。因此，你可以定义多个
+新的复杂状态样式，然后只需把 |state| 样式设为你指定的样式，即可得到
+所需的样式种类。
+
+默认定义了以下状态样式：
+%
+\begin{stylekey}{/tikz/state without output}
+    此节点样式把节点绘制成圆。此外，此样式会调用 |every state|。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/state with output}
+    此节点样式把节点绘制成分裂圆，即使用 |circle split| 形状。形状的
+    上半部分放置状态名称，下半部分放置输出。要指定输出，在节点内部
+    使用命令 |\nodepart{lower}|。此样式同样会调用 |every state|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{automata}}]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \node[state without output] {$q_0$};
+
+  \node[state with output] at (2,0) {$q_1$ \nodepart{lower} $00$};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/state (initially state without output)}
+    如果你希望使用不同性质的状态，应把它重新定义为其他样式。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{automata}}]
+\begin{tikzpicture}[state/.style=state with output]
+  \node[state]          {$q_0$ \nodepart{lower} $11$};
+  \node[state] at (2,0) {$q_1$ \nodepart{lower} $00$};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/every state (initially \normalfont empty)}
+    此样式被 |state with output| 和 |state without output| 使用。默认
+    情况下它什么也不做，但你可以用它让状态看起来更花哨：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,automata,positioning}}]
+\begin{tikzpicture}[shorten >=1pt,node distance=2cm,on grid,>={Stealth[round]},
+    every state/.style={draw=blue!50,very thick,fill=blue!20}]
+
+  \node[state,initial]  (q_0)                      {$q_0$};
+  \node[state]          (q_1) [above right=of q_0] {$q_1$};
+  \node[state]          (q_2) [below right=of q_0] {$q_2$};
+
+  \path[->] (q_0) edge              node [above left]  {0} (q_1)
+                  edge              node [below left]  {1} (q_2)
+            (q_1) edge [loop above] node               {0} ()
+            (q_2) edge [loop below] node               {1} ();
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsection{初始状态与终态}
+
+|initial| 和 |accepting| 样式与 |state| 样式类似，它们也只是选择一个
+“底层”样式，由后者安装初始状态和终态的实际设置。
+
+先从初始状态说起。
+%
+\begin{stylekey}{/tikz/initial (initially initial by arrow)}
+    此样式用于绘制初始状态。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/initial by arrow}
+    此样式会给节点添加一个箭头（可能还有一些文字）。箭头从文字指向
+    节点。节点文字、方向和距离可用以下键设置：
+    %
+    \begin{key}{/tikz/initial text=\meta{text} (initially start)}
+        此键设置要使用的文字。使用空文字可抑制所有文字。
+    \end{key}
+    %
+    \begin{key}{/tikz/initial where=\meta{direction} (initially left)}
+        设置文字显示的位置。允许的值为 |above|、|below|、|left| 和
+        |right|。
+    \end{key}
+    %
+    \begin{key}{/tikz/initial distance=\meta{distance} (initially 3ex)}
+        设置从文字指向状态节点的箭头长度。
+    \end{key}
+    %
+    \begin{stylekey}{/tikz/every initial by arrow (initially \normalfont empty)}
+        此样式在每条包含箭头和文字的路径开头执行。你可以用它（例如）
+        把文字设为红色，或做其他处理。
+    \end{stylekey}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{automata}}]
+\begin{tikzpicture}[every initial by arrow/.style={text=red,->>}]
+  \node[state,initial,initial distance=2cm] {$q_0$};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/initial above}
+    这是 |initial by arrow,initial where=above| 的简写。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/initial below}
+    工作方式与上一选项类似。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/initial left}
+    工作方式与上一选项类似。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/initial right}
+    工作方式与上一选项类似。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/initial by diamond}
+    此样式使用菱形来标示初始节点。
+\end{stylekey}
+
+终态的情况类似：同样有一个 |accepting| 样式来选择终态的渲染方式。现在
+有两种选择：第一种是 |accepting by arrow|，其工作方式与
+|initial by arrow| 相同，只是箭头方向相反；第二种是
+|accepting by double|，即终态外围加一条双线。
+
+\begin{stylekey}{/tikz/accepting (initially accepting by double)}
+    此样式用于绘制终态。你可以用样式 |accepting by arrow| 替换它，
+    得到带向外箭头的终态。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/accepting by double}
+    此样式在状态外围绘制一条双线。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/accepting by arrow}
+    此样式会给节点添加一个箭头（可能还有一些文字）。箭头从节点指向
+    文字。
+
+    可以使用与初始状态相同的选项，只需把 |initial| 替换为
+    |accepting|：
+    %
+    \begin{key}{/tikz/accepting text=\meta{text} (initially \normalfont empty)}
+        此键设置要使用的文字。
+    \end{key}
+    %
+    \begin{key}{/tikz/accepting where=\meta{direction} (initially right)}
+        设置文字显示的位置。允许的值为 |above|、|below|、|left| 和
+        |right|。
+    \end{key}
+    %
+    \begin{key}{/tikz/initial distance=\meta{distance} (initially 3ex)}
+        设置从文字指向状态节点的箭头长度。
+    \end{key}
+    %
+    \begin{stylekey}{/tikz/every accepting by arrow (initially \normalfont empty)}
+        在每条包含箭头和文字的路径开头执行。
+    \end{stylekey}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,automata,positioning}}]
+\begin{tikzpicture}
+  [shorten >=1pt,node distance=2cm,on grid,>={Stealth[round]},initial text=,
+   every state/.style={draw=blue!50,very thick,fill=blue!20},
+   accepting/.style=accepting by arrow]
+
+  \node[state,initial]  (q_0)                      {$q_0$};
+  \node[state]          (q_1) [above right=of q_0] {$q_1$};
+  \node[state]          (q_2) [below right=of q_0] {$q_2$};
+  \node[state,accepting](q_3) [below right=of q_1] {$q_3$};
+
+  \path[->] (q_0) edge              node [above left]  {0} (q_1)
+                  edge              node [below left]  {1} (q_2)
+            (q_1) edge              node [above right] {1} (q_3)
+                  edge [loop above] node               {0} ()
+            (q_2) edge              node [below right] {0} (q_3)
+                  edge [loop below] node               {1} ();
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/accepting above}
+    这是 |accepting by arrow,accepting where=above| 的简写。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/accepting below}
+    工作方式与上一选项类似。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/accepting left}
+    工作方式与上一选项类似。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/accepting right}
+    工作方式与上一选项类似。
+\end{stylekey}
+
+
+\subsection{示例}
+
+下面的例子再次排版前面各节给出的自动机。这一次，我们对终态/初始状态
+采用以下规则：初始状态为红色，终态为绿色，普通状态为橙色。然后，我们
+需要找到一条从红色状态到绿色状态的路径。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,automata,positioning,shadows}}]
+\begin{tikzpicture}
+  [shorten >=1pt,node distance=2cm,on grid,>={Stealth[round]},thick,
+   every state/.style={fill,draw=none,orange,text=white,circular drop shadow},
+   accepting/.style  ={green!50!black,text=white},
+   initial/.style    ={red,text=white}]
+
+  \node[state,initial]  (q_0)                      {$q_0$};
+  \node[state]          (q_1) [above right=of q_0] {$q_1$};
+  \node[state]          (q_2) [below right=of q_0] {$q_2$};
+  \node[state,accepting](q_3) [below right=of q_1] {$q_3$};
+
+  \path[->] (q_0) edge              node [above left]  {0} (q_1)
+                  edge              node [below left]  {1} (q_2)
+            (q_1) edge              node [above right] {1} (q_3)
+                  edge [loop above] node               {0} ()
+            (q_2) edge              node [below right] {0} (q_3)
+                  edge [loop below] node               {1} ();
+\end{tikzpicture}
+\end{codeexample}
+
+下一个例子是当前五状态忙碌海狸的候选者：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta,automata,positioning}}]
+\begin{tikzpicture}[->,>={Stealth[round]},shorten >=1pt,
+                    auto,node distance=2cm,on grid,semithick,
+                    inner sep=2pt,bend angle=45]
+  \node[initial,state] (A)                    {$q_a$};
+  \node[state]         (B) [above right=of A] {$q_b$};
+  \node[state]         (D) [below right=of A] {$q_d$};
+  \node[state]         (C) [below right=of B] {$q_c$};
+  \node[state]         (E) [below=of D]       {$q_e$};
+
+  \path [every node/.style={font=\footnotesize}]
+        (A) edge              node {0,1,L} (B)
+            edge              node {1,1,R} (C)
+        (B) edge [loop above] node {1,1,L} (B)
+            edge              node {0,1,L} (C)
+        (C) edge              node {0,1,L} (D)
+            edge [bend left]  node {1,0,R} (E)
+        (D) edge [loop below] node {1,1,R} (D)
+            edge              node {0,1,R} (A)
+        (E) edge [bend left]  node {1,0,R} (A);
+\end{tikzpicture}
+\end{codeexample}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual-pdftex-version"
+%%% End:

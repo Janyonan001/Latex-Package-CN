@@ -1,0 +1,687 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{渐变}
+\label{section-shadings}
+
+\subsection{概述}
+
+渐变（shading）是一片颜色在不同颜色之间平滑过渡的区域。与图像一样，
+渐变必须先声明才能使用；也与图像一样，渐变被放入一个 \TeX\ 盒子中。
+因此，要把渐变包含进 |{pgfpicture}|，必须用 |\pgftext| 把它包起来。
+
+渐变有不同种类：水平渐变、竖直渐变、径向渐变和函数渐变。不过，你可以
+像旋转和裁剪任何其他图形对象那样旋转和裁剪渐变，从而创建更复杂的渐变。
+水平渐变本可以通过把竖直渐变旋转 90 度得到，但为方便起见，仍提供了
+分别创建水平和竖直渐变的显式命令。
+
+声明渐变之后，可以用命令 |\pgfuseshading| 把它插入文本。此命令不能直接
+在 |{pgfpicture}| 中使用，必须用 |\pgftext| 包起来。另一个使用渐变的
+命令 |\pgfshadepath| 则只能在 |{pgfpicture}| 环境内部使用，它会用
+渐变“填充”当前路径。
+
+水平渐变是一条具有一定高度、颜色平滑变化的水平色带。你至少必须指定
+色带左端和右端的颜色，也可以为中间各点添加颜色说明。例如，假设你想
+创建一条左端为红、中间为绿、右端为蓝、长 4cm 的色带，可以按如下
+方式指定：
+%
+\begin{codeexample}[code only]
+rgb(0cm)=(1,0,0); rgb(2cm)=(0,1,0); rgb(4cm)=(0,0,1)
+\end{codeexample}
+%
+这一行表示：在色带 0cm（左端）处，颜色应为红色，其红--绿--蓝（rgb）
+分量为 (1,0,0)；在 2cm 处为绿色；在 4cm 处为蓝色。除 |rgb| 外，目前
+还可以指定 |cmyk| 作为颜色模型（此时需要四个值）、|gray|（此时只需
+一个值），或 |color|（此时必须在括号中给出颜色名称）。在颜色说明中，
+各条说明必须用分号分隔，分号后可跟空白（如空格或换行）。各条说明必须
+按位置递增顺序给出。
+
+\subsubsection{颜色模型}
+
+\noindent\emph{作者：David Purton}
+
+系统会尽量使渐变与当前选用的 |xcolor| 宏包颜色模型保持一致。支持
+|xcolor| 宏包的 |rgb|、|cmyk| 和 |gray| 颜色模型。
+
+\textbf{注意：} 为渐变选择的颜色模型基于\emph{创建渐变时}的
+|xcolor| 颜色模型。具体时机为：不带可选参数调用 |\pgfdeclare*shading|
+时；或者，若 |\pgfdeclare*shading| 带可选参数调用过，则在调用
+|\pgfuseshading| 时。
+
+如果使用 |xcolor| 宏包的 |natural| 颜色模型，渐变颜色模型默认取
+\textsc{rgb}。实际后果是：在 |natural| 模型下，例如从绿色（定义为
+\textsc{rgb}）渐变到品红（定义为 \textsc{cmyk}）时，可能出现颜色
+不匹配：渐变终点用的是 \textsc{rgb} 品红，看起来与纯色所用的
+\textsc{cmyk} 品红不同。
+
+可以在加载 |xcolor| 宏包时显式指定颜色模型（|rgb|、|cmyk| 或
+|gray|），从而避免颜色不匹配。
+
+\begin{codeexample}[code only]
+\begin{tikzpicture}
+  \fill[green] (0,0) rectangle (1,1);
+  \shade[left color=green, right color=magenta] (1.25,0) rectangle (3.75,1);
+  \fill[magenta] (4,0) rectangle (5,1);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{center}
+  \begin{minipage}{5cm}
+    |xcolor| |natural| 颜色模型:\medskip
+
+    \begin{tikzpicture}
+      \fill[green] (0,0) rectangle (1,1);
+      \shade[left color=green, right color=magenta] (1.25,0) rectangle (3.75,1);
+      \fill[magenta] (4,0) rectangle (5,1);
+    \end{tikzpicture}
+  \end{minipage}\hspace{2cm}%
+  \begin{minipage}{5cm}
+    |xcolor| |cmyk| 颜色模型:\medskip
+
+    \selectcolormodel{cmyk}
+    \begin{tikzpicture}
+      \fill[green] (0,0) rectangle (1,1);
+      \shade[left color=green, right color=magenta] (1.25,0) rectangle (3.75,1);
+      \fill[magenta] (4,0) rectangle (5,1);
+    \end{tikzpicture}
+  \end{minipage}\medskip
+
+  \begin{minipage}{5cm}
+    |xcolor| |rgb| 颜色模型:\medskip
+
+    \selectcolormodel{rgb}
+    \begin{tikzpicture}
+      \fill[green] (0,0) rectangle (1,1);
+      \shade[left color=green, right color=magenta] (1.25,0) rectangle (3.75,1);
+      \fill[magenta] (4,0) rectangle (5,1);
+    \end{tikzpicture}
+  \end{minipage}\hspace{2cm}%
+  \begin{minipage}{5cm}
+    |xcolor| |gray| 颜色模型:\medskip
+
+    \selectcolormodel{gray}
+    \begin{tikzpicture}
+      \fill[green] (0,0) rectangle (1,1);
+      \shade[left color=green, right color=magenta] (1.25,0) rectangle (3.75,1);
+      \fill[magenta] (4,0) rectangle (5,1);
+    \end{tikzpicture}
+  \end{minipage}
+\end{center}
+
+\subsection{声明渐变}
+
+\subsubsection{水平渐变与竖直渐变}
+
+\begin{command}{\pgfdeclarehorizontalshading\oarg{color list}\marg{shading name}\marg{shading height}\marg{color specification}}
+    声明一个名为 \meta{shading name}、高度为指定 \meta{height}、颜色
+    按指定说明的水平渐变。色带宽度由颜色说明中的最大尺寸自动推出。
+    %
+\begin{codeexample}[]
+\pgfdeclarehorizontalshading{myshadingA}
+  {1cm}{rgb(0cm)=(1,0,0); color(2cm)=(green); color(4cm)=(blue)}
+\pgfuseshading{myshadingA}
+\end{codeexample}
+
+    \meta{color list} 是逗号分隔的颜色列表，其作用如下：通常，当此
+    列表为空时，渐变一旦声明就会被“冻结”，也就是说，即使之后更改了
+    声明中使用过的某个颜色，渐变也不会改变。通过指定 \meta{color list}，
+    可以要求：每当列表中任一颜色发生变化（包括颜色混合、|xcolor|
+    颜色模型等效果）时，重新计算渐变。因此，指定 \meta{color list} 后，
+    每当使用渐变时，\pgfname 会先利用各颜色的当前值（并计入所有混合
+    和调配），把列表中的颜色转换为当前 |xcolor| 颜色模型下的元组；若
+    所得元组尚未使用过，就在内部创建并使用一个新渐变。请注意，使用
+    \meta{color list} 选项时，在第一次调用 |\pgfuseshading| 之前不会
+    创建渐变；尤其，给出声明时，渐变中提到的颜色无需已经定义。
+
+    当因 \meta{color list} 中颜色变化而重新计算渐变时，整个渐变都会
+    重新计算。因此，即便是列表中未提到的颜色，也使用其当前值，而非
+    声明时的值。
+    %
+\begin{codeexample}[]
+\pgfdeclarehorizontalshading[mycolor]{myshadingB}
+  {1cm}{rgb(0cm)=(1,0,0); color(2cm)=(mycolor)}
+\colorlet{mycolor}{green}
+\pgfuseshading{myshadingB}
+\colorlet{mycolor}{blue}
+\pgfuseshading{myshadingB}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfdeclareverticalshading\oarg{color list}\marg{shading name}\marg{shading width}\marg{color specification}}
+    声明一个名为 \meta{shading name}、宽度为指定 \meta{width} 的竖直
+    渐变。色带高度自动推出。\meta{color list} 的作用与水平渐变相同。
+    %
+\begin{codeexample}[]
+\pgfdeclareverticalshading{myshadingC}
+  {4cm}{rgb(0cm)=(1,0,0); rgb(1.5cm)=(0,1,0); rgb(2cm)=(0,0,1)}
+\pgfuseshading{myshadingC}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{径向渐变}
+
+\begin{command}{\pgfdeclareradialshading\oarg{color list}\marg{shading name}\marg{center point}\marg{color specification}}
+    声明一个径向渐变。径向渐变是一个圆，其内部颜色按颜色说明变化。
+    假定渐变中心在原点，则圆心颜色为 0cm 处指定的颜色，圆周颜色为
+    \meta{color specified} 中给出的最大尺寸处的颜色，该最大值也就是
+    圆的半径。若 \meta{center point} 不在原点，圆内整个渐变（圆的
+    大小保持完全相同）会被扭曲，使给定中心呈现 0cm 处指定的颜色。
+    \meta{color list} 的作用与水平渐变相同。
+    %
+\begin{codeexample}[]
+\pgfdeclareradialshading{sphere}{\pgfpoint{0.5cm}{0.5cm}}%
+  {rgb(0cm)=(0.9,0,0);
+   rgb(0.7cm)=(0.7,0,0);
+   rgb(1cm)=(0.5,0,0);
+   rgb(1.05cm)=(1,1,1)}
+\pgfuseshading{sphere}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{通用（函数）渐变}
+
+\begin{command}{\pgfdeclarefunctionalshading\oarg{color list}\marg{shading
+    name}\marg{lower left corner}\marg{upper right corner}\\
+    \marg{init code}\marg{type 4 function}%
+}
+    \emph{警告：这类渐变可移植性最差，给渲染器带来的负担也最重。它们
+    速度慢，而且可能无法正确打印！}
+
+    此命令创建一个\emph{函数渐变}。对这种渐变，每个点的颜色通过调用
+    一个函数计算：函数以该点坐标为输入，以颜色为输出。请注意，函数由
+    \emph{渲染器}求值，而不是由 \pgfname、\TeX 或其他程序在编译期
+    求值。这意味着函数必须\emph{极快}求值，且函数应\emph{非常简单}。
+    因此，函数中只允许使用很有限的一组运算，函数应保持简短。函数中的
+    任何错误都只会被渲染器察觉。
+
+    指定函数的语法如下：使用 PostScript 语言一个子集的简化形式。该
+    子集可被 PDF 渲染器理解（是的，PDF 渲染器确实对 PostScript 有
+    基本理解），也可被 PostScript 渲染器理解。该子集详见 PDF 规范
+    （1.7 版）第 3.9.4 节。本质上，规范规定这些函数只能包含“仅涉及
+    整数、实数和布尔值的表达式；没有字符串或数组等复合数据结构，没有
+    过程，也没有变量或名称”。允许使用的运算符（恰好）如下：
+    \texttt{abs}, \texttt{add}, \texttt{atan}, \texttt{ceiling}, \texttt{cos},
+    \texttt{cvi}, \texttt{cvr}, \texttt{div}, \texttt{exp}, \texttt{floor},
+    \texttt{idiv}, \texttt{ln}, \texttt{log}, \texttt{mod}, \texttt{mul},
+    \texttt{neg}, \texttt{round}, \texttt{sin}, \texttt{sqrt}, \texttt{sub},
+    \texttt{truncate}, \texttt{and}, \texttt{bitshift}, \texttt{eq},
+    \texttt{false}, \texttt{ge}, \texttt{gt}, \texttt{le}, \texttt{lt},
+    \texttt{ne}, \texttt{not}, \texttt{or}, \texttt{true}, \texttt{xor},
+    \texttt{if}, \texttt{ifelse}, \texttt{copy}, \texttt{dup}, \texttt{exch},
+    \texttt{index}, \texttt{pop}, \texttt{roll}.
+
+    函数求值时，栈顶两个元素是待计算颜色的点的坐标。坐标无量纲，以
+    bp（大点）给出，因此对于坐标 $(50bp, 72.27pt)$，栈顶两个元素为
+    \texttt{50.0} 和 \texttt{72.0}。除此之外，（虚拟）栈为空（或应
+    视为空）。随后函数应把这两个值替换为：三个值，表示 \textsc{rgb}
+    渐变该点的红、绿、蓝；或四个值，表示 \textsc{cmyk} 渐变该点的
+    青、品、黄、黑；或一个值，表示灰度渐变的灰色。数字应为实数而非
+    整数，因为 Apple 的 PDF 渲染器在这方面有缺陷（必要时在末尾使用
+    \texttt{cvr}）。
+
+    概念上，函数会对从 \meta{lower left corner} 到 \meta{upper right
+    corner} 的矩形中的每个点求值一次；这两个角应为像
+    |\pgfpoint{100bp}{100bp}| 这样的 \pgfname 点表达式。渲染器可以
+    选择在更少的点上求值，但原则上函数会对每个像素独立求值。
+
+    由于 PostScript 语法相当难，\emph{只有在你确实明白自己在做什么}
+    时（或者，当然，如果你喜欢冒险）才使用此宏。
+
+    与其他渐变一样，可选的 \meta{color list} 用于判断颜色变化时是否
+    需要重新计算渐变。
+
+    每次（重新）计算渐变时都会执行 \meta{init code}。它通常包含从
+    颜色中提取分量的代码。
+    %
+\begin{codeexample}[]
+\pgfdeclarefunctionalshading{twospots}
+    {\pgfpointorigin}{\pgfpoint{4cm}{4cm}}{}{
+  % Save coordinates for later
+  2 copy
+  % Compute distance from (40bp,45bp), with x doubled
+  45 sub dup mul exch
+  40 sub dup mul 0.5 mul add sqrt
+  % exponential decay
+  dup mul neg 1.0005 exch exp 1.0 exch sub
+  % Compute distance from (70bp,70bp) from stored coordinate, scaled
+  3 1 roll
+  70 sub dup mul .5 mul exch
+  70 sub dup mul add sqrt
+  % Decay
+  dup mul neg 1.002 exch exp 1.0 exch sub
+  % red component
+  1.0 3 1 roll
+}
+\pgfuseshading{twospots}
+\end{codeexample}
+
+    在 PostScript 函数 \meta{type 4 function} 内部不能直接使用颜色，
+    而必须把颜色分量压入栈。为此，在 \meta{init code} 中调用
+    |\pgfshadecolortorgb|、|\pgfshadecolortocmyk| 或
+    |\pgfshadecolortogray| 之一会很有用：
+
+    \begin{command}{\pgfshadecolortorgb\marg{color name}\marg{macro}}
+        此命令以 \meta{color name} 为输入，将其转换为 \textsc{rgb}，
+        并把该颜色红/绿/蓝分量（0.0 到 1.0 之间的实数，以空格
+        分隔——这正是压栈所需的形式）存入 \meta{macro}。之后可在
+        |\pgfdeclarefunctionalshading| 的 \meta{type 4 function}
+        参数内部使用该宏。
+        %
+\begin{codeexample}[]
+\pgfdeclarefunctionalshading[mycol]{sweep}{\pgfpoint{-1cm}{-1cm}}
+{\pgfpoint{1cm}{1cm}}{\pgfshadecolortorgb{mycol}{\myrgb}}{
+  2 copy        % whirl
+  % Calculate "safe" atan of position
+  2 copy abs exch abs add 0.0001 ge { atan } { pop } ifelse
+  3 1 roll
+  dup mul exch
+  dup mul add sqrt
+  30 mul
+  add
+  sin
+  1 add 2 div
+  dup
+  \myrgb        % push mycol
+  5 4 roll      % multiply all components by calculated value
+  mul
+  3 1 roll
+  3 index
+  mul
+  3 1 roll
+  4 3 roll
+  mul
+  3 1 roll
+}
+\colorlet{mycol}{white}%
+\pgfuseshading{sweep}%
+\colorlet{mycol}{red}%
+\pgfuseshading{sweep}
+\end{codeexample}
+
+        此外，还定义了三个以 |red|、|green|、|blue| 为后缀的宏，分别
+        保存 \meta{color name} 的各个分量，也可在 \meta{type 4
+        function} 参数中使用。
+        %
+\begin{codeexample}[preamble={\usepackage{shortvrb} \MakeShortVerb{\|}}]
+\pgfshadecolortorgb{orange}{\mycol}
+|\mycol|=\mycol |\mycolred|=\mycolred |\mycolgreen|=\mycolgreen |\mycolblue|=\mycolblue
+\end{codeexample}
+    \end{command}
+
+\begin{codeexample}[]
+\pgfdeclarefunctionalshading[col1,col2,col3,col4]{bilinear interpolation}
+{\pgfpointorigin}{\pgfpoint{100bp}{100bp}}
+{
+\pgfshadecolortorgb{col1}{\first}\pgfshadecolortorgb{col2}{\second}
+\pgfshadecolortorgb{col3}{\third}\pgfshadecolortorgb{col4}{\fourth}
+}{
+  100 div exch 100 div 2 copy                   % Calculate y/100 x/100.
+  neg 1 add exch neg 1 add                      % Calculate 1-y/100 1-x/100.
+  3 1 roll 2 copy exch 5 2 roll 6 copy 6 copy   % Set up stack.
+  \firstred mul exch \secondred mul add mul     % Process red component.
+  4 1 roll
+  \thirdred mul exch \fourthred mul add mul
+  add
+  13 1 roll
+  \firstgreen mul exch \secondgreen mul add mul % Process green component.
+  4 1 roll
+  \thirdgreen mul exch \fourthgreen mul add mul
+  add
+  7 1 roll
+  \firstblue mul exch \secondblue mul add mul   % Process blue component.
+  4 1 roll
+  \thirdblue mul exch \fourthblue mul add mul
+  add
+}
+
+\colorlet{col1}{blue}
+\colorlet{col2}{yellow}
+\colorlet{col3}{red}
+\colorlet{col4}{green}
+\pgfuseshading{bilinear interpolation}
+\end{codeexample}
+
+    \begin{command}{\pgfshadecolortocmyk\marg{color name}\marg{macro}}
+        此命令以 \meta{color name} 为输入，将其转换为 \textsc{cmyk}，
+        并把该颜色青/品/黄/黑分量（0.0 到 1.0 之间的实数，以空格
+        分隔）存入宏。
+
+        此外，定义了四个以 |cyan|、|magenta|、|yellow|、|black| 为
+        后缀的宏，分别保存 \meta{color name} 的各个分量。
+        %
+    \end{command}
+
+    \begin{command}{\pgfshadecolortogray\marg{color name}\marg{macro}}
+        此命令以 \meta{color name} 为输入，转换为灰度，并把颜色值
+        存为 0.0 到 1.0 之间的实数。
+
+        尽管并非必需，为保持一致也定义了一个以 |gray| 为后缀的第二个
+        宏。
+        %
+    \end{command}
+    %
+\end{command}
+
+\paragraph{与颜色模型无关的函数渐变。}
+
+从本质上说，函数渐变中使用的 PostScript 代码必须输出 \textsc{rgb}、
+\textsc{cmyk} 或灰度数据之一。因此，|\pgfdeclarefunctionalshading|
+\emph{不能}跨颜色模型移植。
+
+对于带可选参数声明的函数渐变，要特别注意声明时和使用时使用同一颜色
+模型，否则 PostScript 数据与声明的颜色空间不匹配，最终会得到格式
+错误的 PDF。
+
+话虽如此，通过提供条件代码、向 PostScript 数据追加颜色变换，
+\emph{确实可以}创建可移植的函数渐变。系统提供了一系列
+|\pgffuncshading*to*| 宏（如 |\pgffuncshadingrgbtocmyk|）以及
+|\ifpgfshadingmodel*| 条件（如 |\ifpgfshadingmodelcmyk|）来辅助这些
+变换。显然，这会使 PostScript 代码的效率低于直接在目标颜色模型中
+工作。
+
+\pgfdeclarefunctionalshading[black]{portabletwospots}
+    {\pgfpointorigin}{\pgfpoint{3.5cm}{3.5cm}}{}{
+  2 copy
+  45 sub dup mul exch
+  40 sub dup mul 0.5 mul add sqrt
+  dup mul neg 1.0005 exch exp 1.0 exch sub
+  3 1 roll
+  70 sub dup mul .5 mul exch
+  70 sub dup mul add sqrt
+  dup mul neg 1.002 exch exp 1.0 exch sub
+  1.0 3 1 roll
+  \ifpgfshadingmodelcmyk
+    \pgffuncshadingrgbtocmyk
+  \fi
+  \ifpgfshadingmodelgray
+    \pgffuncshadingrgbtogray
+  \fi
+}
+\begin{center}
+  \begin{minipage}{3.5cm}
+    |xcolor| |rgb| 模型:\medskip
+
+    \selectcolormodel{rgb}
+    \pgfuseshading{portabletwospots}
+  \end{minipage}\hspace{2cm}
+  \begin{minipage}{3.5cm}
+    |xcolor| |cmyk| 模型:\medskip
+
+    \selectcolormodel{cmyk}
+    \pgfuseshading{portabletwospots}
+  \end{minipage}\hspace{2cm}
+  \begin{minipage}{3.5cm}
+    |xcolor| |gray| 模型:\medskip
+
+    \selectcolormodel{gray}
+    \pgfuseshading{portabletwospots}
+  \end{minipage}
+\end{center}
+
+\begin{codeexample}[code only]
+\pgfdeclarefunctionalshading[black]{portabletwospots}{\pgfpointorigin}{\pgfpoint{3.5cm}{3.5cm}}{}{
+  2 copy
+  45 sub dup mul exch
+  40 sub dup mul 0.5 mul add sqrt
+  dup mul neg 1.0005 exch exp 1.0 exch sub
+  3 1 roll
+  70 sub dup mul .5 mul exch
+  70 sub dup mul add sqrt
+  dup mul neg 1.002 exch exp 1.0 exch sub
+  1.0 3 1 roll
+  \ifpgfshadingmodelcmyk
+    \pgffuncshadingrgbtocmyk
+  \fi
+  \ifpgfshadingmodelgray
+    \pgffuncshadingrgbtogray
+  \fi
+}
+\end{codeexample}
+
+\begin{command}{\pgffuncshadingrgbtocmyk}
+  在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+  内部，此命令可把栈顶 3 个元素从 \textsc{rgb} 转换为 \textsc{cmyk}。
+  配合 |\ifpgfshadingmodelcmyk| 条件，此宏可使函数渐变声明更易跨
+  颜色模型移植。
+\end{command}
+
+\begin{command}{\pgffuncshadingrgbtogray}
+  在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+  内部，此命令可把栈顶 3 个元素从 \textsc{rgb} 转换为灰度。配合
+  |\ifpgfshadingmodelgray| 条件，此宏可使函数渐变声明更易跨颜色模型
+  移植。
+\end{command}
+
+\begin{command}{\pgffuncshadingcmyktorgb}
+  在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+  内部，此命令可把栈顶 4 个元素从 \textsc{cmyk} 转换为 \textsc{rgb}。
+  配合 |\ifpgfshadingmodelrgb| 条件，此宏可使函数渐变声明更易跨颜色
+  模型移植。
+\end{command}
+
+\begin{command}{\pgffuncshadingcmyktogray}
+  在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+  内部，此命令可把栈顶 4 个元素从 \textsc{cmyk} 转换为灰度。配合
+  |\ifpgfshadingmodelgray| 条件，此宏可使函数渐变声明更易跨颜色模型
+  移植。
+\end{command}
+
+\begin{command}{\pgffuncshadinggraytorgb}
+  在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+  内部，此命令可把栈顶元素从灰度转换为 \textsc{rgb}。配合
+  |\ifpgfshadingmodelrgb| 条件，此宏可使函数渐变声明更易跨颜色模型
+  移植。
+\end{command}
+
+\begin{command}{\pgffuncshadinggraytocmyk}
+  在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+  内部，此命令可把栈顶元素从灰度转换为 \textsc{cmyk}。配合
+  |\ifpgfshadingmodelcmyk| 条件，此宏可使函数渐变声明更易跨颜色模型
+  移植。
+\end{command}
+
+{\let\ifpgfshadingmodelrgb=\relax
+ \let\ifpgfshadingmodelcmyk=\relax
+ \let\ifpgfshadingmodelgray=\relax
+ \begin{command}{\ifpgfshadingmodelrgb}
+   在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+   内部，此命令可用于测试 |xcolor| 颜色模型是否为 |rgb|
+   （\emph{在创建渐变时}）。可用于确保 \meta{type 4 function} 输出
+   的数据与当前活动颜色模型正确匹配。
+ \end{command}
+
+ \begin{command}{\ifpgfshadingmodelcmyk}
+   在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+   内部，此命令可用于测试 |xcolor| 颜色模型是否为 |cmyk|
+   （\emph{在创建渐变时}）。可用于确保 \meta{type 4 function} 输出
+   的数据与当前活动颜色模型正确匹配。
+ \end{command}
+
+ \begin{command}{\ifpgfshadingmodelgray}
+   在 |\pgfdeclarefunctionalshading| 的 \meta{type 4 function} 参数
+   内部，此命令可用于测试 |xcolor| 颜色模型是否为 |gray|
+   （\emph{在创建渐变时}）。可用于确保 \meta{type 4 function} 输出
+   的数据与当前活动颜色模型正确匹配。
+ \end{command}
+}
+
+\subsection{使用渐变}
+\label{section-shading-a-path}
+
+\begin{command}{\pgfuseshading\marg{shading name}}
+    把先前声明的渐变插入文本。若希望在 |pgfpicture| 环境中使用，应用
+    |\pgftext| 把它包起来。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfdeclareverticalshading{myshadingD}
+    {20pt}{color(0pt)=(red); color(20pt)=(blue)}
+  \pgftext[at=\pgfpoint{1cm}{0cm}]  {\pgfuseshading{myshadingD}}
+  \pgftext[at=\pgfpoint{2cm}{0.5cm}]{\pgfuseshading{myshadingD}}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfshadepath\marg{shading name}\marg{angle}}
+    此命令必须在 |{pgfpicture}| 环境内部使用。其效果略复杂，我们一步步
+    来看。
+
+    第一，\pgfname 会建立一个局部作用域。
+
+    第二，用当前路径裁剪该作用域内的一切。不过，作用域结束后当前路径
+    仍然可用，例如可以再描画它。
+
+    此时，\meta{shading name} 应是一个宽高均为 100\,bp（100 个
+    大点）的渐变。\pgfname 查看当前路径的边界框。该边界框在计算路径
+    时自动算出；但有时它（明显）偏大，尤其在涉及复杂曲线时。
+
+    在作用域内部，底层变换矩阵被修改。渐变中心被平移到路径边界框的
+    中心；底层坐标系也被缩放，使渐变“覆盖”路径（细节略复杂，见下）。
+    然后坐标系按 \meta{angle} 旋转。最后，若使用过宏
+    |\pgfsetadditionalshadetransform|，再应用一个附加变换。
+
+    全部设置完成后插入渐变。由于上述变换和裁剪，效果是渐变似乎
+    “填充”了路径。
+
+    如果路径和渐变始终都是矩形，且从不涉及旋转，那么很容易缩放渐变
+    使其始终覆盖路径。但竖直渐变旋转时，显然必须“放大”才能仍覆盖
+    路径；当路径本身不是矩形时，情况更复杂。
+
+    因此，“实际”做法略有不同：渐变被缩放和平移，使渐变中点
+    $(50\mathrm{bp},50\mathrm{bp})$ 落在路径中心，使点
+    $(25\mathrm{bp},25\mathrm{bp})$ 落在路径左下角，点
+    $(75\mathrm{bp},75\mathrm{bp})$ 落在右上角。
+
+    换言之，若路径是矩形，实际“在裁剪中存活”的只有渐变中央四分之一
+    区域；若路径不是矩形而比如是圆，则可见的渐变更少。下面的示例
+    演示了这一效果：
+    %
+\begin{codeexample}[]
+\pgfdeclareverticalshading{myshadingE}{100bp}
+ {color(0bp)=(red); color(25bp)=(green);  color(75bp)=(blue);  color(100bp)=(black)}
+\pgfuseshading{myshadingE}
+\hskip 1cm
+\begin{pgfpicture}
+  \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+  \pgfshadepath{myshadingE}{0}
+  \pgfusepath{stroke}
+  \pgfpathrectangle{\pgfpoint{3cm}{0cm}}{\pgfpoint{1cm}{2cm}}
+  \pgfshadepath{myshadingE}{0}
+  \pgfusepath{stroke}
+  \pgfpathrectangle{\pgfpoint{5cm}{0cm}}{\pgfpoint{2cm}{2cm}}
+  \pgfshadepath{myshadingE}{45}
+  \pgfusepath{stroke}
+  \pgfpathcircle{\pgfpoint{9cm}{1cm}}{1cm}
+  \pgfshadepath{myshadingE}{45}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+    如上例最后一种情形所示，渐变旋转时，“隐藏”部分其实\emph{可能}
+    变得可见。原因是先按“未旋转”缩放，然后再旋转。
+
+    下图显示渐变中实际显示的是哪一部分：
+    %
+\begin{codeexample}[]
+\pgfdeclareverticalshading{myshadingF}{100bp}
+ {color(0bp)=(red); color(25bp)=(green);  color(75bp)=(blue);  color(100bp)=(black)}
+\begin{tikzpicture}
+  \draw (50bp,50bp) node {\pgfuseshading{myshadingF}};
+  \draw[white,thick] (25bp,25bp) rectangle (75bp,75bp);
+  \draw (50bp,0bp) node[below] {first two applications};
+
+  \begin{scope}[xshift=5cm]
+    \draw (50bp,50bp) node{\pgfuseshading{myshadingF}};
+    \draw[rotate around={45:(50bp,50bp)},white,thick] (25bp,25bp) rectangle (75bp,75bp);
+    \draw (50bp,0bp) node[below] {third application};
+  \end{scope}
+
+  \begin{scope}[xshift=10cm]
+    \draw (50bp,50bp) node{\pgfuseshading{myshadingF}};
+    \draw[white,thick] (50bp,50bp) circle [radius=25bp];
+    \draw (50bp,0bp) node[below] {fourth application};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+    这种做法的一个优点是：旋转径向渐变时不会引入扭曲：
+    %
+\begin{codeexample}[]
+\pgfdeclareradialshading{ballshading}{\pgfpoint{-10bp}{10bp}}
+ {color(0bp)=(red!15!white); color(9bp)=(red!75!white);
+ color(18bp)=(red!70!black); color(25bp)=(red!50!black); color(50bp)=(black)}
+\pgfuseshading{ballshading}
+\hskip 1cm
+\begin{pgfpicture}
+  \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{1cm}{1cm}}
+  \pgfshadepath{ballshading}{0}
+  \pgfusepath{}
+  \pgfpathcircle{\pgfpoint{3cm}{0cm}}{1cm}
+  \pgfshadepath{ballshading}{0}
+  \pgfusepath{}
+  \pgfpathcircle{\pgfpoint{6cm}{0cm}}{1cm}
+  \pgfshadepath{ballshading}{45}
+  \pgfusepath{}
+\end{pgfpicture}
+\end{codeexample}
+
+    若指定旋转 $90^\circ$，且路径不是正方形而是狭长矩形，就会得到
+    “理想”效果：渐变恰好在 25bp 与 75bp 边界之间的颜色上变化。
+    示例如下：
+    %
+\begin{codeexample}[]
+\pgfdeclareverticalshading{myshadingG}{100bp}
+ {color(0bp)=(red); color(25bp)=(green);  color(75bp)=(blue);  color(100bp)=(black)}
+\begin{pgfpicture}
+  \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+  \pgfshadepath{myshadingG}{0}
+  \pgfusepath{stroke}
+  \pgfpathrectangle{\pgfpoint{3cm}{0cm}}{\pgfpoint{2cm}{1cm}}
+  \pgfshadepath{myshadingG}{90}
+  \pgfusepath{stroke}
+  \pgfpathrectangle{\pgfpoint{6cm}{0cm}}{\pgfpoint{2cm}{1cm}}
+  \pgfshadepath{myshadingG}{45}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+    最后一个示例，定义一个供 \tikzname 使用的“彩虹光谱”渐变。
+    %
+\begin{codeexample}[]
+\pgfdeclareverticalshading{rainbow}{100bp}
+ {color(0bp)=(red); color(25bp)=(red); color(35bp)=(yellow);
+  color(45bp)=(green); color(55bp)=(cyan); color(65bp)=(blue);
+  color(75bp)=(violet); color(100bp)=(violet)}
+\begin{tikzpicture}[shading=rainbow]
+  \shade (0,0) rectangle node[white] {\textsc{pride}} (2,1);
+  \shade[shading angle=90] (3,0) rectangle +(1,2);
+\end{tikzpicture}
+\end{codeexample}
+
+    请注意，在几乎所有应用中，彩虹渐变都\emph{过于}鲜艳。
+\end{command}
+
+\begin{command}{\pgfsetadditionalshadetransform\marg{transformation}}
+    此命令允许指定一个附加变换，在使用 |\pgfshadepath| 命令时应用于
+    渐变。\meta{transformation} 应为像 |\pgftransformrotate{20}|
+    这样的变换代码。
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

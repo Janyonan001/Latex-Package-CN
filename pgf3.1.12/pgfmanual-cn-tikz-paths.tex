@@ -1,0 +1,1042 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{路径描述语法}
+\label{section-paths}
+
+\emph{路径}是一系列直线段和曲线段。它在 |\path| 命令之后给出，且描述必须遵循特殊语法，本节各小节将予以说明。
+
+\begin{command}{\path\meta{描述}|;|}
+    此命令只能在 |{tikzpicture}| 环境内部使用。
+
+    \meta{描述}是一长串\emph{路径操作}。其中大多数路径操作告诉 \tikzname\ 如何构造路径。例如，写 |--(0,0)| 时，使用的是\emph{线到操作}，意为“从当前所在位置继续画到原点”。
+
+    在 \tikzname\ 期待路径操作的任何位置，也可以给出一些图形选项，即方括号中的选项列表，如 |[rounded corners]|。这些选项可以有不同效果：
+    %
+    \begin{enumerate}
+        \item 有些选项具有“即时”效果，作用于路径上随后的所有路径操作。例如，|rounded corners| 选项会把之后所有拐角倒圆，但不包括“之前”的拐角；若稍后在路径上（在一组新的方括号中）给出 |sharp corners|，倒圆效果即告结束。
+            %
+\begin{codeexample}[]
+\tikz \draw (0,0) -- (1,1)
+           [rounded corners] -- (2,0) -- (3,1)
+           [sharp corners] -- (3,0) -- (2,1);
+\end{codeexample}
+            %
+            另一个例子是变换选项，它们也只作用于随后的坐标。
+        \item 具有即时效果的选项可以通过把路径的一部分放进花括号而被“限定作用域”。例如，上面的例子也可以写成：
+            %
+\begin{codeexample}[]
+\tikz \draw (0,0) -- (1,1)
+           {[rounded corners] -- (2,0) -- (3,1)}
+           -- (3,0) -- (2,1);
+\end{codeexample}
+            %
+        \item 有些选项只作用于路径整体。例如，用于确定绘制路径所用颜色的 |color=| 选项总是作用于路径的所有部分。若为路径不同部分给出几种不同颜色，只有（最外层作用域上的）最后一种“胜出”：
+            %
+\begin{codeexample}[]
+\tikz \draw (0,0) -- (1,1)
+           [color=red] -- (2,0) -- (3,1)
+           [color=blue] -- (3,0) -- (2,1);
+\end{codeexample}
+
+            大多数选项都属于这一类。在上面的例子中，我们不得不把路径“拆”成若干条 |\path| 命令：
+            %
+\begin{codeexample}[]
+\tikz{\draw (0,0) -- (1,1);
+      \draw [color=red] (1,1) -- (2,0) -- (3,1);
+      \draw [color=blue] (3,1) -- (3,0) -- (2,1);}
+\end{codeexample}
+    \end{enumerate}
+
+    默认情况下，|\path| 命令对路径“什么也不做”，只是把它“丢弃”。因此，写 |\path(0,0)--(1,1);| 时，图片中什么也不绘制。唯一效果是（可能）扩大图片所占区域，使路径能放入该区域。要真正对路径“做”些什么，必须在路径某处给出 |draw| 或 |fill| 之类的选项。|\draw| 之类的命令会隐式完成这一点。
+
+    最后，也可以在路径上给出\emph{节点描述}。这些描述可以出现在不同位置，但只要后面可以跟普通路径操作的地方就总是允许。节点描述以 |node| 开头。其效果基本上是：把节点文字作为普通 \TeX\ 文字排版，并把它放在路径的“当前位置”。细节见第~\ref{section-nodes}节。
+
+    不过要注意，节点\emph{不以任何方式}成为路径的一部分。相反，在按路径选项完成对路径的一切处理之后（例如由于 \meta{描述} 某处的 |fill| 和 |draw| 选项而填充、绘制路径），节点是在一个后处理步骤中加入的。
+
+    \emph{注意：}扫描路径操作时，\tikzname\ 会展开记号并寻找有效的路径操作。这意味着这些记号必须一直完全可展开，直到得到一个有效的路径操作为止。
+\end{command}
+
+\begin{key}{/tikz/name=\meta{路径名}}
+    为路径赋一个名称以便引用（具体用于动画中的引用；若用于交点引用，应使用 |name path| 命令，其用途不同，细节见 |intersections| 库）。由于该名称是“高层”名称（驱动程序并不知道它），命名路径时可以使用空格、数字、字母或任何喜欢的符号，但名称\emph{不得}包含任何标点，如点、逗号或冒号。
+\end{key}
+
+下面的样式影响作用域：
+%
+\begin{stylekey}{/tikz/every path (initially \normalfont empty)}
+    此样式在每条路径的开头安装。这对于（临时地）为一个作用域内的一切添加 |draw| 之类的选项很有用。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [fill=yellow!80!black,      % only sets the color
+   every path/.style={draw}]  % all paths are drawn
+  \fill  (0,0) rectangle +(1,1);
+  \shade (2,0) rectangle +(1,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{key}{/tikz/insert path=\meta{路径}}
+    此键可在选项内部使用，向当前路径添加内容。这主要用于定义创建图形内容的样式。此选项应谨慎使用，例如不应作为 |node| 之类的参数。下面的例子中，我们用一个样式向路径添加小圆。
+    %
+\begin{codeexample}[]
+\tikz [c/.style={insert path={circle[radius=2pt]}}]
+  \draw (0,0) -- (1,1) [c] -- (3,2) [c];
+\end{codeexample}
+    %
+    效果与 |(0,0) -- (1,1) circle[radius=2pt] -- (3,2) circle[radius=2pt]| 相同。
+\end{key}
+
+以下选项仅供专家使用：
+
+\begin{key}{/tikz/append after command=\meta{路径}}
+    后续各节描述的某些路径命令接受可选参数。对于这些命令，当你在其选项内部使用此键时，\meta{路径} 会在路径命令完成\emph{之后}插入。例如，在节点的选项列表中给出此命令时，\meta{路径} 会加在节点之后。|label| 选项就利用这一点：它允许你在节点的选项列表中指定一个标签，但让该 |label| 在另一个节点之后添加一个节点。
+    %
+\begin{codeexample}[]
+\tikz \draw node [append after command={(foo)--(1,1)},draw] (foo){foo};
+\end{codeexample}
+    %
+    若多次调用此键，效果会累积，即所有路径按键被发现的顺序依次加入。
+\end{key}
+
+\begin{key}{/tikz/prefix after command=\meta{路径}}
+    作用与 |append after command| 相同，只是累积顺序相反：\meta{路径} 会加在先前用 |append after command| 或 |prefix after command| 添加的任何路径之前。
+\end{key}
+
+
+\subsection{移动到操作}
+
+也许最简单的操作是移动到操作，只需在期待路径操作处给出一个坐标即可指定。
+
+\begin{pathoperation}[noindex]{}{\meta{坐标}}
+        \index{empty@\protect\meta{empty} path operation}%
+        \index{Path operations!empty@\protect\texttt{\meta{empty}}}%
+    移动到操作通常在某一点开始一条路径。它不会创建线段，而是指定下一段的起点。若路径已经在构造中（即已创建若干线段），移动到操作会开启路径的一个新部分，它不与任何先前线段相连。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) --(2,0) (0,1) --(2,1);
+\end{tikzpicture}
+\end{codeexample}
+
+    在描述 |(0,0) --(2,0) (0,1) --(2,1)| 中指定了两个移动到操作：|(0,0)| 和 |(0,1)|。另外两个操作 |--(2,0)| 和 |--(2,1)| 是线到操作，下一节介绍。
+\end{pathoperation}
+
+有一个名为 |current subpath start| 的特殊坐标，它始终位于当前路径上最后一个移动到操作的位置。
+%
+\begin{codeexample}[]
+\tikz [line width=2mm]
+  \draw (0,0) -- (1,0) -- (1,1)
+        -- (0,1) -- (current subpath start);
+\end{codeexample}
+
+注意上面的例子中路径并未闭合（不像 |--cycle| 那样）。相反，线条只是在原点开始并结束，而不是闭合路径。
+
+
+\subsection{线到操作}
+
+\subsubsection{直线}
+
+\begin{pathoperation}{--}{\meta{坐标或 cycle}}
+    线到操作从当前点沿直线把当前路径延伸到给定的 \meta{坐标}（“或 cycle”部分稍后解释）。“当前点”是上一个绘制操作的端点，或先前移动到操作指定的点。
+
+    使用线到操作且刚刚构造出某段路径（例如另一个线到操作的结果）时，两段线会接合在一起。这意味着绘制时，两段相接之处会被平滑地“连接”起来。要体会其中区别，考虑下面两个例子：左例中路径由两段未接合、只是恰好共享一点的线段组成；右例则展示了平滑连接。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[line width=10pt]
+  \draw (0,0) --(1,1)  (1,1) --(2,0);
+  \draw (3,0) -- (4,1) -- (5,0);
+  \useasboundingbox (0,1.5); % make bounding box higher
+\end{tikzpicture}
+\end{codeexample}
+
+    在两个减号之后，除坐标外也可以写文字 |cycle|。它使直线从当前点走到最后一个移动到操作指定的点。注意这未必是路径的起点。此外，最后一个移动到操作之后创建的第一段与 cycle 操作追加的直线之间会形成平滑连接。
+
+    考虑下面的例子。左例中用三条直线创建两个三角形，但两端没有接合。第二个例子使用 cycle 操作。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[line width=10pt]
+  \draw (0,0) -- (1,1) -- (1,0) -- (0,0) (2,0) -- (3,1) -- (3,0) -- (2,0);
+  \draw (5,0) -- (6,1) -- (6,0) -- cycle (7,0) -- (8,1) -- (8,0) -- cycle;
+  \useasboundingbox (0,1.5); % make bounding box higher
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{pathoperation}
+
+在路径操作末尾用 |cycle| 代替坐标，适用于所有以坐标结尾的路径操作（如 |--|、|..|、|sin|、|grid|，但不适用于 |graph| 或 |plot|）。在所有情形下，效果都是：把最后一个移动到的坐标用作该路径操作期待的坐标，并添加平滑连接。（实际发生的是：与 |--| 以外的任何路径操作一起使用的文字 |cycle| 会被替换为 |(current subpath start)--cycle|。）
+
+
+\subsubsection{水平线与竖直线}
+
+有时你希望只用水平、竖直的直线连接两点。为此，可以使用两个路径构造操作。
+
+{\catcode`\|=12
+\begin{pathoperation}[noindex]{-|}{\meta{坐标或 cycle}}
+    \index{--1@\protect\texttt{-\protect\pgfmanualbar} path operation}%
+    \index{Path operations!--1@\protect\texttt{-\protect\pgfmanualbar}}%
+    \pgfmanualpdflabel[\catcode`\|=12 ]{-|}{}%
+    此操作意为“先水平，后竖直”。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) node(a) [draw] {A}  (1,1) node(b) [draw] {B};
+  \draw (a.north) |- (b.west);
+  \draw[color=red] (a.east) -| (2,1.5) -| (b.north);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    除坐标外也可以写 \verb!cycle! 来闭合路径：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[ultra thick]
+  \draw (0,0) -- (1,1) -| cycle;
+\end{tikzpicture}
+\end{codeexample}
+\end{pathoperation}
+
+\begin{pathoperation}[noindex]{|-}{\meta{坐标或 cycle}}
+    \index{--2@\protect\texttt{\protect\pgfmanualbar-} path operation}%
+    \index{Path operations!--2@\protect\texttt{\protect\pgfmanualbar-}}%
+    \pgfmanualpdflabel[\catcode`\|=12 ]{|-}{}%
+    此操作意为“先竖直，后水平”。
+\end{pathoperation}
+}
+
+
+\subsection{曲线到操作}
+
+曲线到操作允许你用贝塞尔曲线延伸路径。
+
+\begin{pathoperation}{..}{\declare{|controls|}\meta{c}\opt{|and|\meta{d}}\declare{|..|\meta{y 或 cycle}}}
+    此操作从当前点（记为 $x$）经一条曲线延伸到点 $y$（若末尾用 |cycle| 代替坐标，则 $y$ 为最后一个移动到操作的坐标）。该曲线是三次贝塞尔曲线。对于这种曲线，除 $y$ 外还要指定两个控制点 $c$ 和 $d$。其思路是：曲线从 $x$ 出发，“朝向”$c$ 的方向。用数学语言说，曲线在 $x$ 处的切线经过 $c$。类似地，曲线在 $y$ 处结束，“来自”另一个控制点 $d$。$x$ 与 $c$、$d$ 与 $y$ 之间距离越大，曲线就越大。
+
+    若未给出“|and|\meta{d}”部分，则假定 $d$ 等于 $c$。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[line width=10pt] (0,0) .. controls (1,1) .. (4,0)
+                               .. controls (5,0) and (5,1) .. (4,1);
+  \draw[color=gray] (0,0) -- (1,1) -- (4,0) -- (5,0) -- (5,1) -- (4,1);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[line width=10pt] (0,0) -- (2,0) .. controls (1,1) .. cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+    与线到操作一样，两段曲线是因为连续的曲线到或线到操作而接合，还是只是恰好拥有共同的（端）点，是有区别的：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[line width=10pt]
+  \draw (0,0) -- (1,1) (1,1) .. controls (1,0) and (2,0) .. (2,0);
+  \draw [yshift=-1.5cm]
+        (0,0) -- (1,1)       .. controls (1,0) and (2,0) .. (2,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{pathoperation}
+
+
+\subsection{矩形操作}
+
+矩形显然可以用四条直线加一个 cycle 操作创建。但由于矩形如此常用，因此为它提供了专门语法。
+
+\begin{pathoperation}{rectangle}{\meta{角点或 cycle}}
+    使用此操作时，一个角是当前点，另一个角由 \meta{角点} 给出，后者成为新的当前点。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) rectangle (1,1);
+  \draw (.5,1) rectangle (2,0.5) (3,0) rectangle (3.5,1.5) -- (2,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    为保持一致，也可以用 |cycle| 代替坐标，但这有什么用处并不太清楚。
+\end{pathoperation}
+
+
+\subsection{圆角}
+
+到目前为止提到的所有路径构造操作都受以下选项影响：
+
+\begin{key}{/tikz/rounded corners=\meta{内缩量} (default 4pt)}
+    此选项生效时，所有拐角（通过线到或曲线到操作延续线条之处）都被替换为小圆弧，使拐角变得平滑。
+    %
+\begin{codeexample}[]
+\tikz \draw [rounded corners] (0,0) -- (1,1)
+           -- (2,0) .. controls (3,1) .. (4,0);
+\end{codeexample}
+
+    \meta{内缩量} 描述拐角的大小。注意，若使用 |scale=2| 之类的缩放选项，\meta{内缩量} \emph{不会}被缩放。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[color=gray,very thin] (10pt,15pt) circle[radius=10pt];
+  \draw[rounded corners=10pt] (0,0) -- (0pt,25pt) -- (40pt,25pt);
+\end{tikzpicture}
+\end{codeexample}
+
+    可以“在路径中间”开关圆角，同一路径中不同拐角也可以有不同半径：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) [rounded corners=10pt] -- (1,1) -- (2,1)
+                     [sharp corners] -- (2,0)
+               [rounded corners=5pt] -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+    下面是一个圆角矩形：
+    %
+\begin{codeexample}[]
+\tikz \draw[rounded corners=1ex] (0,0) rectangle (20pt,2ex);
+\end{codeexample}
+
+    应当注意，使用此选项时有几个陷阱。首先，只有当角度为 $90^\circ$ 时圆角才是一段圆弧（圆的一部分）。其他情况下圆角仍然是圆的，但“没那么漂亮”。
+
+    其次，若路径中有很短的线段，“倒圆”可能造成意外效果。此时可能需要用 |sharp corners| 临时关闭倒圆。
+\end{key}
+
+\begin{key}{/tikz/sharp corners}
+    此选项关闭路径后续所有拐角的倒圆。
+\end{key}
+
+
+\subsection{圆与椭圆操作}
+
+圆和椭圆是常见路径元素，为此提供了专门的路径操作。
+
+\begin{pathoperation}{circle}{\opt{|[|\meta{选项}|]|}}
+    此命令向当前路径添加一个圆，圆心默认为当前点，但可以用 |at| 选项改变。路径的新当前点（通常保持不变）是圆心。
+
+    圆半径用以下选项指定：
+    %
+    \begin{key}{/tikz/x radius=\meta{值}}
+        设置圆的水平半径（当此值与竖直半径不同时，实际就是椭圆）。\meta{值} 既可以是尺寸，也可以是无量纲数。后者情况下，该数在 $xy$ 坐标系中解释（若 $x$ 单位设为 |2cm|，则 |x radius=3| 与 |x radius=6cm| 效果相同）。
+    \end{key}
+    %
+    \begin{key}{/tikz/y radius=\meta{值}}
+        作用与 |x radius| 相同。
+    \end{key}
+    %
+    \begin{key}{/tikz/radius=\meta{值}}
+        同时设置 |x radius| 和 |y radius|。
+    \end{key}
+    %
+    \begin{key}{/tikz/at=\meta{坐标}}
+        若在 \meta{选项} 内部显式设置此选项（或通过 |every circle| 样式间接设置），则用 \meta{坐标} 代替当前点作为圆心。在外层作用域中给 |at| 赋某个值没有效果。
+    \end{key}
+    \meta{选项} 还可以包含 |rotate| 或 |scale| 之类的额外选项，它们只对该圆生效。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (1,0) circle [radius=1.5];
+  \fill (1,0) circle [x radius=1cm, y radius=5mm, rotate=30];
+\end{tikzpicture}
+\end{codeexample}
+
+    也可以在某个外层作用域中设置 |radius|，此时可以省略选项（但请看下面关于后续内容的注意）：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[radius=2pt]
+  \draw (0,0) circle -- (1,1) circle -- ++(0,1) circle;
+\end{tikzpicture}
+\end{codeexample}
+
+    下面的样式用于每个圆：
+    %
+    \begin{stylekey}{/tikz/every circle}
+        可以用此键为每个圆设置默认半径。此键也会用于 |ellipse| 操作。
+    \end{stylekey}
+
+    若觉得 |radius| 和 |x radius| 名称太长，可以轻松创建更短的别名：
+    %
+\begin{codeexample}[code only]
+\tikzset{r/.style={radius=#1},rx/.style={x radius=#1},ry/.style={y radius=#1}}
+\end{codeexample}
+    %
+    之后就可以写 |circle [r=1cm]| 或 |circle [rx=1,ry=1.5]|。\tikzname\ 默认使用较长名称的原因，是鼓励人们写出更易读的代码。
+
+    \emph{注意：}圆还有一种较旧的语法，即在 |circle| 命令后直接在括号中给出半径，如 |circle (1pt)|。虽然这种语法更简洁一些，但代码读者较难理解，而且把括号用于坐标以外的用途并不妥当。
+
+    \tikzname\ 用以下规则判断使用旧语法还是普通语法：若 |circle| 后面紧跟一个（展开后为）左括号的东西，则使用旧语法，且随后括号内必须有一个表示半径的数字或尺寸。其他所有情况使用新语法。
+\end{pathoperation}
+
+\begin{pathoperation}{ellipse}{|[|\meta{选项}|]|}
+    此命令效果与 |circle| 完全相同。此命令的旧语法是 |ellipse (|\meta{x 半径} |and| \meta{y 半径}|)|。与 |circle| 命令一样，这种语法不如标准语法好。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+  \draw (1,1) ellipse [x radius=1cm,y radius=.5cm];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{pathoperation}
+
+
+\subsection{圆弧操作}
+
+\emph{圆弧操作}允许向当前路径添加一段圆弧。
+%
+\begin{pathoperation}{arc}{\oarg{选项}}
+    |arc| 操作向当前路径添加椭圆的一部分。椭圆半径由应在 \meta{选项} 中设置的 |x radius| 和 |y radius| 的值给出。圆弧从当前点开始，在弧的末端结束。圆弧的起止角度由 |start angle|、|end angle|、|delta angle| 三个键计算。通常前两个键指定起始角和终止角。但若其中一个为空，则由另一个键加或减 |delta angle| 计算得出。具体地，若 |end angle| 为空，则设为起始角加增量角；若缺少起始角，则设为终止角减增量角。若三个键都设置，则忽略增量角。
+    %
+    \begin{key}{/tikz/start angle=\meta{角度}}
+        设置起始角。
+    \end{key}
+    %
+    \begin{key}{/tikz/end angle=\meta{角度}}
+        设置终止角。
+    \end{key}
+    %
+    \begin{key}{/tikz/delta angle=\meta{角度}}
+        设置增量角。
+    \end{key}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[radius=1cm]
+  \draw (0,0)  arc[start angle=180, end angle=90]
+     -- (2,.5) arc[start angle=90,  delta angle=-90];
+  \draw (4,0) -- +(30:1cm)
+              arc [start angle=30,  delta angle=30] -- cycle;
+  \draw (8,0) arc [start angle=0,   end angle=270,
+                   x radius=1cm, y radius=5mm] -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[radius=1cm,delta angle=30]
+  \draw (-1,0) -- +(3.5,0);
+  \draw (1,0) ++(210:2cm) -- +(30:4cm);
+  \draw (1,0) +(0:1cm) arc [start angle=0];
+  \draw (1,0) +(180:1cm) arc [start angle=180];
+  \path (1,0) ++(15:.75cm) node{$\alpha$};
+  \path (1,0) ++(15:-.75cm) node{$\beta$};
+\end{tikzpicture}
+\end{codeexample}
+
+    圆弧操作还有一种更短的语法，即 |arc| 后直接跟
+    |(|\meta{起始角}|:|\meta{终止角}|:|\meta{半径})。但这种语法较难读，一般应优先使用普通语法。
+\end{pathoperation}
+
+
+\subsection{网格操作}
+
+可以用 |grid| 路径操作向当前路径添加网格。
+
+\begin{pathoperation}{grid}{\opt{\oarg{选项}}\meta{角点或 cycle}}
+    此操作添加一个填满矩形的网格，该矩形的两个角由 \meta{角点} 和前一个坐标给出。（除坐标外，也可以写 |cycle|，把最后一个移动到的位置作为角点坐标，但这样做不太自然。）因此绘制网格的典型方式是 |\draw (1,1) grid (3,3);|，它生成填满角点位于 $(1,1)$ 和 $(3,3)$ 的矩形的网格。所有坐标变换都作用于网格。
+    %
+\begin{codeexample}[]
+\tikz[rotate=30] \draw[step=1mm] (0,0) grid (2,2);
+\end{codeexample}
+
+    局部于 |grid| 操作的 \meta{选项} 可用于影响网格外观。网格步距由以下选项控制：
+    %
+    \begin{key}{/tikz/step=\meta{数或尺寸或坐标} (initially 1cm)}
+        设置 $x$、$y$ 两个方向的步距。若给出尺寸，则直接使用；若给出数字，则该数在 $xy$ 坐标系中解释。例如给出数字 |2|，则 $x$ 步距为 $x$ 向量的两倍、$y$ 步距为 |x=| 和 |y=| 选项所设 $y$ 向量的两倍。最后，若给出坐标，则用该坐标的 $x$ 分量作为 $x$ 步距、$y$ 分量作为 $y$ 步距。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}[x=.5cm]
+  \draw[thick] (0,0) grid [step=1]     (3,2);
+  \draw[red]   (0,0) grid [step=.75cm] (3,2);
+\end{tikzpicture}
+\begin{tikzpicture}
+  \draw        (0,0) circle [radius=1];
+  \draw[blue]  (0,0) grid [step=(45:1)] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+
+        当 $x$ 和/或 $y$ 向量不沿坐标轴时会出现复杂情况。因此计算 $x$ 步距和 $y$ 步距的实际规则如下：作为 $x$、$y$ 步距，我们使用以下两个向量的 $x$、$y$ 分量：第一个向量为 $(\meta{x 网格步距数},0)$ 或 $(\meta{x 网格步距尺寸},0\mathrm{pt})$，第二个向量为 $(0,\meta{y 网格步距数})$ 或 $(0\mathrm{pt},\meta{y 网格步距尺寸})$。
+
+        若 $x$ 步距或 $y$ 步距为 $0$ 或为负，则不绘制相应直线。
+    \end{key}
+
+    \begin{key}{/tikz/xstep=\meta{尺寸或数} (initially 1cm)}
+        设置 $x$ 方向的步距。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) grid [xstep=.5,ystep=.75] (3,2);
+  \draw[ultra thick] (0,0) grid [ystep=0] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/ystep=\meta{尺寸或数} (initially 1cm)}
+        设置 $y$ 方向的步距。
+    \end{key}
+
+    重要的是要注意：只要 $(0,0)$ 点恰好落在矩形内，网格总是“相位对齐”地包含该点。因此网格\emph{不}总在角点处有交点；只有当角点是步距的整数倍时才如此。注意，由于舍入误差，网格的“最后”几条线可能被省略。此时必须给角点加一个极小量 epsilon。
+
+    下面的样式适合绘制网格：
+    %
+    \begin{stylekey}{/tikz/help lines (initially {line width=0.2pt,gray})}
+        此样式用细灰线使线条显得“柔和”。但它不会自动安装，必须显式写出，例如：
+        %
+\begin{codeexample}[]
+\tikz \draw[help lines] (0,0) grid (3,3);
+\end{codeexample}
+    \end{stylekey}
+\end{pathoperation}
+
+
+\subsection{抛物线操作}
+
+|parabola| 路径操作用一条抛物线延续当前路径。抛物线是由方程 $f(x) = x^2$ 定义的（经平移和缩放的）曲线，形状如下：\tikz \draw (-1ex,1.5ex) parabola[parabola height=-1.5ex]
++(2ex,0ex);.
+
+\begin{pathoperation}{parabola}{\opt{\oarg{选项}|bend|\meta{弯点
+        坐标}}\meta{坐标或 cycle}}
+    此操作添加一条经过当前点和给定 \meta{坐标} 的抛物线；若末尾用 |cycle| 代替坐标，则 \meta{坐标} 设为最后一个移动到的位置，并在抛物线之后闭合路径。若给出 |bend|，它指定弯点应在何处；\meta{选项} 也可用于指定弯点位置。默认弯点在旧当前点处。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw                (0,0) rectangle                (1,1.5)
+                       (0,0) parabola                 (1,1.5);
+  \draw[xshift=1.5cm]  (0,0) rectangle                (1,1.5)
+                       (0,0) parabola[bend at end]    (1,1.5);
+  \draw[xshift=3cm]    (0,0) rectangle                (1,1.5)
+                       (0,0) parabola bend (.75,1.75) (1,1.5);
+
+  \draw[yshift=-2cm]   (1,1.5) --
+                       (0,0) parabola                 cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+    以下选项影响抛物线：
+    %
+    \begin{key}{/tikz/bend=\meta{坐标}}
+        与在 \meta{选项} 之外写 |bend|\meta{坐标} 效果相同。此选项指定抛物线的弯点应在给定 \meta{坐标}。你必须自行保证弯点位置“有效”，即：若不存在一条形如 $f(x) = a x^2 + b x + c$、经过旧当前点、给定弯点和新当前点的抛物线，结果就不会是抛物线。
+
+        该 \meta{坐标} 有一个特殊性质：当给出 |+(0,0)| 这样的相对坐标时，它相对于此坐标的位置是“灵活”的。更准确地说，该位置位于从旧当前点到新当前点的某条直线上。确切位置取决于下一个选项。
+    \end{key}
+
+    \begin{key}{/tikz/bend pos=\meta{比例}}
+        指定计算弯点所参照的“前一点”位于何处。前一点位于从旧当前点到新当前点连线的第 \meta{比例} 处。
+
+        思路如下：若写 |bend pos=0| 和 |bend +(0,0)|，弯点在旧当前点；若写 |bend pos=1| 和 |bend +(0,0)|，弯点在新当前点；若写 |bend pos=0.5| 和 |bend +(0,2cm)|，弯点在起止点连线中点上方 2cm 处。这在如下情形中最有用：
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw (-1,0) parabola[bend pos=0.5] bend +(0,2) +(3,0);
+\end{tikzpicture}
+\end{codeexample}
+
+        上例中 |bend +(0,2)| 本质上表示“一条高 2cm 的抛物线”，|+(3,0)| 表示“宽 3cm”。由于这种情形很常见，提供了一个专门的快捷选项：
+        %
+        \begin{key}{/tikz/parabola height=\meta{尺寸}}
+            此选项与 |[bend pos=0.5,bend={+(0pt,|\meta{尺寸}|)}]| 效果相同。
+            %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw (-1,0) parabola[parabola height=2cm] +(3,0);
+\end{tikzpicture}
+\end{codeexample}
+        \end{key}
+    \end{key}
+
+    下面的样式是有用的快捷方式：
+    %
+    \begin{stylekey}{/tikz/bend at start}
+        把弯点放在抛物线起点。它是以下选项的快捷方式：|bend pos=0,bend={+(0,0)}|。
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/bend at end}
+        把弯点放在抛物线终点。
+    \end{stylekey}
+\end{pathoperation}
+
+
+\subsection{正弦与余弦操作}
+
+|sin| 和 |cos| 操作与 |parabola| 操作类似。它们也可用于绘制正弦或余弦曲线的（一部分）。
+
+\begin{pathoperation}{sin}{\meta{坐标或 cycle}}
+    |sin| 的效果是绘制区间 $[0,\pi/2]$ 内一条正弦曲线经缩放和平移后的版本。缩放和平移的方式使：区间内正弦曲线的起点在旧当前点，曲线终点在 \meta{坐标}。下面的例子应能澄清这一点：
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) rectangle (1,1)     (0,0) sin (1,1)
+            (2,0) rectangle +(1.57,1) (2,0) sin +(1.57,1);
+\end{codeexample}
+    %
+\end{pathoperation}
+
+\begin{pathoperation}{cos}{\meta{坐标或 cycle}}
+    此操作类似，只是绘制区间 $[0,\pi/2]$ 内的余弦。正确交替使用 |sin| 和 |cos| 操作，可以创建完整的正弦或余弦曲线：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[xscale=1.57]
+  \draw (0,0) sin (1,1) cos (2,0) sin (3,-1) cos (4,0) sin (5,1);
+  \draw[color=red] (0,1.5) cos (1,0) sin (2,-1.5) cos (3,0) sin (4,1.5) cos (5,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{pathoperation}
+
+注意，没有（简便的）方法绘制端点不是 $\pi/2$ 整数倍的正弦或余弦曲线区间。
+
+
+\subsection{SVG 操作}
+
+|svg| 操作可用 \textsc{svg} 路径数据语法给出的路径延伸当前路径。该语法在 \textsc{svg 1.1} 规范第 8.3 节中有详细描述，细节请查阅该规范。
+
+\begin{pathoperation}{svg}{\opt{\oarg{选项}}\marg{路径数据}}
+    此操作把用 \textsc{svg 1.1 path data} 语法在 \meta{路径数据} 中指定的路径加入当前路径。与 \textsc{svg} 规范不同，这里允许路径数据不以移动到命令（|m| 或 |M|）开头，此时用当前路径的最后一点作为起点。可选的 \meta{选项} 局部作用于此路径操作，通常用于设置某些变换。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{svg.path}}]
+\begin{tikzpicture}
+  \filldraw [fill=red!20] (0,1) svg[scale=2] {h 10 v 10 h -10}
+    node [above left] {upper left} -- cycle;
+
+  \draw svg {M 0 0 L 20 20 h 10 a 10 10 0 0 0 -20 0};
+\end{tikzpicture}
+\end{codeexample}
+
+    |10 20| 这样的 \textsc{svg} 坐标总是解释为 |(10pt,20pt)|，因此基本单位总是点（|pt|），不使用 $xy$ 坐标系。不过可以用缩放（局部地）改变基本单位。例如 |svg[scale=1cm]|（没错，这是可行的，尽管其中涉及相当巧妙的技巧）会使 1cm 成为基本单位。
+
+    除花括号外，也可以用引号标示 \textsc{svg} 路径的起止。
+
+    \emph{警告：}圆弧操作（|a| 和 |A|）在数值上不稳定。这意味着它们会相当不精确，除非角度是 $90^\circ$ 的整数倍（所幸多数情况正是如此）。
+\end{pathoperation}
+
+
+\subsection{绘图操作}
+
+|plot| 操作可用于向路径追加一条经过大量坐标的直线或曲线。这些坐标要么以简单坐标列表给出，要么从某文件读取，要么现场计算。
+
+由于此命令的语法和行为稍复杂，在独立的第~\ref{section-tikz-plots}节描述。
+
+
+\subsection{to 路径操作}
+
+|to| 操作用于添加一条用户自定义路径，从前一个坐标连到随后的坐标。写 |(a) to (b)| 时，会从 |a| 到 |b| 添加一条直线，正如写成 |(a) -- (b)| 一样。但写 |(a) to [out=135,in=45] (b)| 时，会向路径添加一条曲线，它在 |a| 处以 135$^\circ$ 离开，在 |b| 处以 45$^\circ$ 到达。这是因为 |in|、|out| 选项触发使用一条特殊路径代替直线。
+
+\begin{pathoperation}{to}{\opt{|[|\meta{选项}|]|}
+        \opt{\meta{节点}} \meta{坐标或 cycle}}
+    此路径操作在当前位置插入当前通过 |to path| 选项设置的路径。\meta{选项} 可用于（或许隐式地）修改 |to path|，并设置路径如何渲染。
+
+    插入 |to path| 之前，会设置若干可“帮助”|to path| 的宏，即 |\tikztostart|、|\tikztotarget|、|\tikztonodes|，下面逐一说明。
+
+    \medskip
+    \textbf{起点与目标坐标。}\ \
+    |to| 操作后面总是跟一个 \meta{坐标}，称为目标坐标；或文字 |cycle|，此时用最后一个移动到作为坐标并闭合路径。宏 |\tikztotarget| 被设为此坐标（不含括号）。还有一个\emph{起点坐标}，即 |to| 操作之前的坐标，可通过宏 |\tikztostart| 访问。下面的例子中，第一个 |to| 的 |\tikztostart| 为 |0pt,0pt|，|\tikztotarget| 为 |0,2|；第二个 |to| 的 |\tikztostart| 为 |10pt,10pt|，|\tikztotarget| 为 |a|；第三个则设为 |a| 和 |current subpath start|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \node       (a)         at (2,2) {a};
+
+  \draw       (0,0)       to (0,2);
+  \draw[red]  (10pt,10pt) to (a);
+  \draw[blue] (3,0) -- (3,2) -- (a) to cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+    \medskip
+    \textbf{to 路径上的节点。}\ \
+    可以向 |to| 操作构造的路径添加节点。为此，把节点写在 |to| 关键字与坐标之间（若 |to| 操作有选项，选项放在最前）。|(a) to node {x} (b)| 的效果（通常）与写成 |(a) -- node {x} (b)| 相同，即节点放在 |to| 上。这可用于为 |to| 添加标签：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) to node [sloped,above] {x} (3,2);
+
+  \draw (0,0) to[out=90,in=180] node [sloped,above] {x} (3,2);
+\end{tikzpicture}
+\end{codeexample}
+
+    除了把节点写在 |to| 关键字与目标坐标之间，也可以用以下键创建这类节点：
+    %
+    \begin{key}{/tikz/edge node=\meta{节点描述}}
+        此键可在 |to| 路径命令的 \meta{选项} 内部使用。它会把 \meta{节点描述} 加入待放在连线上的节点列表，正如把 \meta{节点描述} 直接写在 |to| 关键字之后一样：
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) to [edge node={node [sloped,above] {x}}] (3,2);
+
+  \draw (0,0) to [out=90,in=180,
+                  edge node={node [sloped,above] {x}}] (3,2);
+\end{tikzpicture}
+\end{codeexample}
+        %
+        此键主要用于借助其他键自动创建标签。
+    \end{key}
+    %
+    \begin{key}{/tikz/edge label=\meta{文字}}
+        |edge node={node[auto]{|\meta{文字}|}}| 的简写。
+        %
+\begin{codeexample}[]
+\tikz \draw (0,0) to [edge label=x] (3,2);
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/edge label'=\meta{文字}}
+        |edge node={node[auto,swap]{|\meta{文字}|}}| 的简写。
+        %
+\begin{codeexample}[]
+\tikz \draw (0,0) to [edge label=x, edge label'=y] (3,2);
+\end{codeexample}
+    \end{key}
+
+    加载 |quotes| 库后，还会有其他在 to 路径上指定节点的方式，见第~\ref{section-edge-quotes}节。
+
+    \medskip
+    \textbf{to 路径的样式。}\ \
+    除 |to| 操作之后给出的 \meta{选项} 外，to 路径开头还会设置以下样式：
+    %
+    \begin{stylekey}{/tikz/every to (initially \normalfont empty)}
+        此样式在每个 to 的开头安装。
+        %
+\begin{codeexample}[]
+\tikz[every to/.style={bend left}]
+  \draw (0,0) to (3,2);
+\end{codeexample}
+        %
+        注意，如下所述，每条 to 路径都隐式地被花括号包围。这意味着在 |every to| 中给出的 |draw| 之类选项实际上并不影响路径。可以用 |append after command| 选项解决：
+        %
+\begin{codeexample}[]
+\tikz[every to/.style={append after command={[draw,dashed]}}]
+  \draw (0,0) to (3,2);
+\end{codeexample}
+    \end{stylekey}
+
+    \medskip
+    \textbf{选项。}\ \
+    与 |to| 一起给出的 \meta{选项} 可影响 |to path| 的外观。这些选项主要用于改变 |to path|，可把路径从直线改为曲线等。
+
+    使用以下选项设置所用路径：
+    %
+    \begin{key}{/tikz/to path=\meta{路径}}
+        每当使用 |to| 操作，就插入 \meta{路径}。更准确地说，加入的是以下路径：
+        %
+        \begin{quote}
+            |{[every to,|\meta{选项}|] |\meta{路径} |}|
+        \end{quote}
+
+        \meta{选项} 是给 |to| 操作的选项，\meta{路径} 是由 |to path| 此选项设置的路径。
+
+        \meta{路径} 内部使用不同宏引用起点坐标和终点坐标，具体为：
+        %
+        \begin{itemize}
+            \item \declareandlabel{\tikztostart} 展开为起点坐标（不含括号）。
+            \item \declareandlabel{\tikztotarget} 展开为终点坐标。
+            \item \declareandlabel{\tikztonodes} 展开为 |to| 操作与坐标之间的节点。此外，这些节点会被隐式设置 |pos| 选项。
+        \end{itemize}
+
+        看一个简单例子。|to| 的标准直线由以下 \meta{路径} 实现：
+        %
+        \begin{quote}
+            |-- (\tikztotarget) \tikztonodes|
+        \end{quote}
+
+        这正是该路径的默认设置。写 |(a) to (b)| 时，\meta{路径} 展开为 |(a) -- (b)|；写
+        %
+        \begin{quote}
+            |(a) to[red] node {x} (b)|
+        \end{quote}
+        %
+        时，\meta{路径} 展开为
+        %
+        \begin{quote}
+            |(a) -- (b) node[red] {x}|
+        \end{quote}
+
+        无法指定如下路径
+        %
+        \begin{quote}
+            |-- \tikztonodes (\tikztotarget)|
+        \end{quote}
+        %
+        因为 \tikzname\ 不允许在 |--| 之后放一个展开为节点的宏。
+
+        现在看如何合理地修改 \meta{路径}。最简单的方式是使用曲线。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}[to path={
+    .. controls +(1,0) and +(1,0) .. (\tikztotarget) \tikztonodes}]
+
+  \node (a) at (0,0) {a};
+  \node (b) at (2,1) {b};
+  \node (c) at (1,2) {c};
+
+  \draw (a) to node {x} (b)
+        (a) to          (c);
+\end{tikzpicture}
+\end{codeexample}
+
+        再看一个例子：
+        %
+\begin{codeexample}[]
+\tikzset{
+  my loop/.style={to path={
+    .. controls +(80:1) and +(100:1) .. (\tikztotarget) \tikztonodes}},
+  my state/.style={circle,draw}}
+
+\begin{tikzpicture}[shorten >=2pt]
+  \node [my state] (a) at (210:1) {$q_a$};
+  \node [my state] (b) at (330:1) {$q_b$};
+
+  \draw[->] (a) to           node[below]       {1} (b)
+                to [my loop] node[above right] {0} (b);
+\end{tikzpicture}
+\end{codeexample}
+
+        \begin{key}{/tikz/execute at begin to=\meta{代码}}
+            在 |to| 之前执行 \meta{代码}。可用于绘制一条或多条额外路径，或做额外计算。
+        \end{key}
+
+        \begin{key}{/tikz/execute at end to=\meta{代码}}
+            与上一选项相同，只是此代码在 to 路径加入之后执行。
+            % FIXME : provide examples...
+        \end{key}
+
+        \begin{stylekey}{/tikz/every to (initially \normalfont empty)}
+            此样式在每个 to 的开头安装。
+        \end{stylekey}
+    \end{key}
+\end{pathoperation}
+
+有若干预定义的 |to path|，参考见第~\ref{library-to-paths}节。
+
+
+\subsection{foreach 操作}
+
+\begin{pathoperation}{foreach}{\meta{变量}\opt{\oarg{选项}} |in|
+        \meta{列表} \marg{路径命令}}
+    |foreach| 操作可用于把 \meta{路径命令} 重复插入当前路径。自然地，\meta{路径命令} 内部应引用某些 \meta{变量}，这样重复插入的就不是完全相同的路径，而是各种变体。出于历史原因，也可以写 |\foreach| 代替 |foreach|。
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) foreach \x in {1,...,3} { -- (\x,1) -- (\x,0) };
+\end{codeexample}
+    %
+    关于 foreach 命令的更多细节见第~\ref{section-foreach}节。
+\end{pathoperation}
+
+
+\subsection{let 操作}
+
+\emph{let 操作}是若干并不真正延伸路径、而是具有其他（多为局部）效果的路径操作中的第一个。它需要 |calc| 库，见第~\ref{tikz-lib-calc}节。
+
+\begin{pathoperation}{let}{\meta{赋值}
+        \opt{|,|\meta{赋值}}%
+        \opt{|,|\meta{赋值}\dots}\declare{| in |}}
+    遇到此路径操作时，逐个计算各 \meta{赋值}。这会把坐标和数字存入特殊\emph{寄存器}（它们是 \tikzname\ 局部的，与 \TeX\ 寄存器无关）。随后可用宏 |\p|、|\x|、|\y|、|\n| 访问这些寄存器的内容。
+
+    第一类允许的 \meta{赋值} 形式如下：
+    %
+    \begin{quote}
+        |\n|\meta{数字寄存器}|={|\meta{公式}|}|
+    \end{quote}
+    %
+    当赋值为这种形式时，用 |\pgfmathparse| 操作计算 \meta{公式}，结果存入 \meta{数字寄存器}。若 \meta{公式} 任何地方涉及尺寸（如 |2*3cm/2|），则 \meta{数字寄存器} 存储结果尺寸并带尾随 |pt|。\meta{数字寄存器} 可任意命名，是 |\n| 宏的普通 \TeX\ 参数。名称可以是 |{left corner}|，也可以只是单个数字如 |5|。
+
+    把 let 操作之后的路径称为它的\emph{主体}。主体内部可用 |\n| 宏访问寄存器。
+    %
+    \begin{command}{\n\marg{数字寄存器}}
+        在此宏用于 let 操作中 |=| 号左侧时，它没有效果，只是为了可读性而存在。当宏用于 |=| 号右侧或 let 操作主体中时，它展开为 \meta{数字寄存器} 中存储的值，可能是 |2.0| 这样的无量纲数，或 |5.6pt| 这样的尺寸。
+
+        例如，写 |let \n1={1pt+2pt}, \n2={1+2} in ...| 时，在 |...| 部分内部，宏 |\n1| 展开为 |3pt|，|\n2| 展开为 |3|。
+    \end{command}
+
+    第二类 \meta{赋值} 形式如下：
+    %
+    \begin{quote}
+        |\p|\meta{点寄存器}|=|\meta{坐标}
+    \end{quote}
+    %
+    点位置寄存器存储单个点，由以 \TeX\ 点（|pt|）度量的 $x$ 分量和 $y$ 分量组成。特别地，点寄存器不存储节点或节点名。例子如下：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \draw let \p{foo} = (1,1), \p2 = (2,0) in
+          (0,0) -- (\p2) -- (\p{foo});
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{command}{\p\marg{点寄存器}}
+        在此宏用于 let 操作中 |=| 号左侧时，它没有效果，只是为了可读性而存在。当宏用于 |=| 号右侧或 let 操作主体中时，它展开为 \meta{寄存器} 中存储坐标的 $x$ 分量（以 \TeX\ 点度量），后跟逗号，再跟 $y$ 分量。
+
+        例如，写 |let \p1=(1pt,1pt+2pt) in ...| 时，在 |...| 部分内部，宏 |\p1| 恰好展开为七个字符“1pt,3pt”。这意味着写 |(\p1)| 时，它展开为 |(1pt,3pt)|，想必正是你想要的。
+    \end{command}
+    %
+    \begin{command}{\x\marg{点寄存器}}
+        此宏只展开为点寄存器的 $x$ 分量。如前所述写 |let \p1=(1pt,1pt+2pt) in ...| 时，在 |...| 部分内部，宏 |\x1| 展开为 |1pt|。
+    \end{command}
+    %
+    \begin{command}{\y\marg{点寄存器}}
+        作用与 |\x| 相同，只是针对 $y$ 分量。
+    \end{command}
+    %
+    注意上述宏只在 let 操作内部可用。
+
+    下面的例子用 let 子句，由第一个点的 $x$ 坐标和第二个点的 $y$ 坐标拼出一个坐标。自然地，用 \verb!|-! 记号可以写得紧凑得多。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \draw    (1,0) coordinate (first point)
+        -- (3,2) coordinate (second point);
+
+  \fill[red] let \p1 = (first point),
+                 \p2 = (second point) in
+               (\x1,\y2) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+    注意 let 操作的效果局部于其主体。若想在主体之外访问计算出的坐标，必须使用 |coordinate| 路径操作：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \path % let's define some points:
+    let
+      \p1        = (1,0),
+      \p2        = (3,2),
+      \p{center} = ($ (\p1) !.5! (\p2) $) % center
+    in
+      coordinate (p1) at (\p1)
+      coordinate (p2) at (\p2)
+      coordinate (center) at (\p{center});
+
+  \draw (p1) -- (p2);
+  \fill[red] (center) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+    let 操作更有用的应用，请看下面绘制一个与给定直线相切的圆：
+    %
+\begin{codeexample}[pre={\pgfmathsetseed{1}},preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,3);
+
+  \coordinate (a) at (rnd,rnd);
+  \coordinate (b) at (3-rnd,3-rnd);
+  \draw (a) -- (b);
+
+  \node (c) at (1,2) {x};
+
+  \draw let \p1 = ($ (a)!(c)!(b) - (c) $),
+            \n1 = {veclen(\x1,\y1)}
+        in circle [at=(c), radius=\n1];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{pathoperation}
+
+
+\subsection{作用域操作}
+
+当 \tikzname\ 在本应出现路径操作的位置遇到左花括号或右花括号（|{| 或 |}|）时，就会打开或关闭一个作用域。所有可以“局部”应用的选项都被限定在该作用域内。例如，若在作用域区域内应用 |[xshift=1cm]| 这样的变换，平移只作用于该作用域。另一方面，|color=red| 之类选项在作用域内没有任何效果，因为它只能作用于路径整体。
+
+关于作用域对相对坐标的影响，见第~\ref{section-scopes-relative}节。
+
+
+\subsection{节点与边操作}
+
+|node| 操作向路径添加一个所谓节点。此操作在以下意义上特殊：它不以任何方式改变当前路径。换句话说，它其实不是路径操作，其效果对路径而言是“外部的”。|edge| 操作有类似效果，即在主路径绘制\emph{之后}添加东西。不过它像 |to| 操作一样工作，即在主路径绘制之后向图片添加一条 |to| 路径。
+
+由于这些操作相当复杂，在独立的第~\ref{section-nodes}节描述。
+
+
+\subsection{图操作}
+
+|graph| 操作可用于简便地指定大量节点如何连接。此操作在独立章节中记录，见第~\ref{section-library-graphs}节。
+
+
+\subsection{pic 操作}
+
+|pic| 操作用于在路径当前位置插入一个“小图”（因此得名这个简短的名字）。此操作与 |node| 操作有些相似，在第~\ref{section-pics}节详细讨论。
+
+
+\subsection{属性动画操作}
+
+\begin{pathoperation}{:}{\meta{动画属性}|=|\marg{选项}}
+    此路径操作的效果等同于写出：
+    %
+    \begin{quote}
+        |[animate = { myself:|\meta{动画属性}|=|\marg{选项}|} ]|
+    \end{quote}
+    %
+    这会向当前路径添加 \meta{动画属性} 的动画，细节见第~\ref{section-tikz-animations}节。
+    %
+\begin{codeexample}[width=2cm,preamble={\usetikzlibrary{animations}}]
+\tikz \draw :xshift = {0s = "0cm", 30s = "-3cm", repeats} (0,0) circle [radius=5mm];
+\end{codeexample}
+    %
+\end{pathoperation}
+
+
+\subsection{PGF-Extra 操作}
+
+某些情况下，构造路径时你可能需要“做些计算或其他事情”。为此，你希望暂停路径构造、暂停 \tikzname\ 对路径的解析，执行一些 \TeX\ 代码，然后恢复路径解析。可用以下路径操作 |\pgfextra| 实现此效果。注意此操作只应由真正的专家使用，且只用于巧妙宏的深处，不要用于普通路径。为在路径上使用它时增加一点安全性，若 |\pgfextra| 内容含绘制命令，应把这些命令包在 |\pgfinterruptpath| 和 |\endpgfinterruptpath| 之间。
+
+\begin{command}{\pgfextra\marg{代码}}
+    此命令只能在 \tikzname\ 路径内部使用，在那里像普通路径操作一样使用。路径构造被临时暂停，执行 \meta{代码}，然后恢复路径构造。
+    %
+\begin{codeexample}[]
+\newdimen\mydim
+\begin{tikzpicture}
+  \mydim=1cm
+  \draw (0pt,\mydim) \pgfextra{\mydim=2cm} -- (0pt,\mydim);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfextra \meta{代码} \texttt{\char`\\endpgfextra}}
+    这是 |\pgfextra| 命令的另一种语法。若 |\pgfextra| 之后的代码不以花括号开头，则执行 \meta{代码} 直到遇到 |\endpgfextra|。实际发生的是：当 |\pgfextra| 后不跟花括号时，它完全关闭 \tikzname\ 解析器，而 |\endpgfextra| 是一个重启解析器的普通宏。
+    %
+\begin{codeexample}[]
+\newdimen\mydim
+\begin{tikzpicture}
+  \mydim=1cm
+  \draw (0pt,\mydim)
+    \pgfextra \mydim=2cm \endpgfextra -- (0pt,\mydim);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{与软路径子系统交互}
+
+构造过程中，\tikzname\ 在内部把路径存储为\emph{软路径}。有时希望在构造阶段保存一条路径，在别处恢复并继续使用。有两个键便于此操作，下面说明。要进一步了解软路径子系统，参考第~\ref{section-soft-paths}节。
+
+\begin{key}{/tikz/save path=\meta{宏}}
+    把当前软路径保存到 \meta{宏}。
+\end{key}
+
+\begin{key}{/tikz/use path=\meta{宏}}
+    把当前路径设为 \meta{宏} 中存储的软路径。
+\end{key}
+
+\begin{codeexample}[preamble={\usetikzlibrary{intersections}}]
+\begin{tikzpicture}
+  \path[save path=\pathA,name path=A] (0,1) to [bend left] (1,0);
+  \path[save path=\pathB,name path=B]
+    (0,0) .. controls (.33,.1) and (.66,.9) .. (1,1);
+
+  \fill[name intersections={of=A and B}] (intersection-1) circle [radius=1pt];
+
+  \draw[blue][use path=\pathA];
+  \draw[red] [use path=\pathB];
+\end{tikzpicture}
+\end{codeexample}

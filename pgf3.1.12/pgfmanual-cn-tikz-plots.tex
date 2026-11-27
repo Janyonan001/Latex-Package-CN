@@ -1,0 +1,703 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{函数的曲线图}
+\label{section-tikz-plots}
+
+开始之前先提个醒：\emph{如果你只是想找一种简便方法，绘制带科学坐标轴的
+普通函数曲线图，那么请忽略本节，转而查看 |pgfplots| 宏包，或
+第~\ref{part-dv}部分中的 |datavisualization| 命令。}
+
+
+\subsection{概述}
+\label{section-why-pgname-for-plots}
+
+\tikzname 可用于创建函数曲线图，这项工作通常由 \textsc{gnuplot} 或
+\textsc{mathematica} 等强大程序完成。这些程序可以产生两种不同类型的
+输出：第一，它们可以以某种格式（如 \pdf）输出一幅完整的曲线图图片，其中
+包含绘制整幅曲线所需的全部底层命令（包括坐标轴和标签）。第二，它们通常
+也能以一长串坐标的形式输出“纯粹的数据”。大多数强大程序认为只输出表格
+数据“有点乏味”，因此更倾向于生成华丽的图片。不过，只要稍加引导，它们也
+能提供纯粹数据。
+
+直接使用 \tikzname 创建曲线图的优势在于\emph{一致性：}用 \tikzname 创建
+的曲线图会自动采用与文档其余部分相同的样式和字体——而一旦引入外部程序，
+这一点很难做好。人们使用外部程序还会遇到其他问题：公式即使能够渲染，
+看起来也会不一样；线宽通常过粗或过细；插图时的缩放效应会造成曲线中
+尺寸与正文中尺寸不一致；大多数程序自动生成的网格大多喧宾夺主；大多数
+程序自动生成的刻度是含义晦涩的数字（试着在正确位置加一个读作“$\pi$”的
+刻度看看）；大多数程序让人极其方便地制造“图表垃圾（chart junk）”；
+箭头和绘图标记几乎从不会与文档其余部分使用的箭头匹配。遗憾的是，这个
+清单还不算详尽。
+
+使用 \tikzname 创建曲线图基本上有三种方式：
+%
+\begin{enumerate}
+    \item 使用 |plot| 路径操作。其工作方式在本节讲解。这是三种方式中
+        最“基础”的一种，要求你手工完成许多事情，比如添加坐标轴或刻度。
+    \item 使用 |datavisualization| 路径命令，文档见第~\ref{part-dv}部分。
+        此命令比 |plot| 路径操作强大得多，能生成包含坐标轴和刻度的完整
+        曲线图。缺点是你无法用它“简简单单”快速绘制一条简单曲线（更
+        确切地说，很难这样使用它）。
+    \item 使用 |pgfplots| 宏包，它基本上是 |datavisualization| 命令的
+        替代方案。虽然该宏包背后的理念不如 |datavisualization| 命令那样
+        “雄心勃勃”，但它更为成熟、设计更简单、支持基础更广泛。
+\end{enumerate}
+
+
+\subsection{绘图路径操作}
+
+|plot| 路径操作可用于向路径追加一条穿过大量坐标的直线或曲线。这些坐标
+要么以简单坐标列表给出，要么从某个文件读取，要么当场计算得到。
+
+|plot| 的语法有不同版本。
+
+\begin{pathoperation}{--plot}{\meta{further arguments}}
+    此操作绘制穿过 \meta{附加参数} 所指定坐标的曲线。当前（子）路径直接
+    继续，也就是说，隐式地追加一个到曲线第一个点的 line-to 操作。
+    \meta{附加参数} 的细节稍后解释。
+\end{pathoperation}
+
+\begin{pathoperation}{plot}{\meta{further arguments}}
+    此操作绘制穿过 \meta{附加参数} 所指定坐标的曲线，做法是先“移动”到
+    曲线的第一个坐标。
+\end{pathoperation}
+
+\meta{附加参数} 以不同方式用于指定待绘制点的坐标：
+%
+\begin{enumerate}
+    \item \opt{|--|}|plot|\oarg{local
+        options}\declare{|coordinates{|\meta{coordinate 1}\meta{coordinate
+        2}\dots\meta{coordinate $n$}|}|}
+    \item \opt{|--|}|plot|\oarg{local
+        options}\declare{|file{|\meta{filename}|}|}
+    \item \opt{|--|}|plot|\oarg{local options}\declare{\meta{coordinate
+        expression}}
+    \item \opt{|--|}|plot|\oarg{local options}\declare{|function{|\meta{gnuplot
+        formula}|}|}
+\end{enumerate}
+
+下面分别解释这些不同方式。
+
+
+\subsection{绘制内联给出的点}
+
+点可以直接在 \TeX 文件中给出，如下例所示：
+%
+\begin{codeexample}[]
+\tikz \draw plot coordinates {(0,0) (1,1) (2,0) (3,1) (2,1) (10:2cm)};
+\end{codeexample}
+
+下面是一个展示 |plot| 与 |--plot| 区别的例子：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) -- (1,1) plot coordinates {(2,0)  (4,0)};
+  \draw[color=red,xshift=5cm]
+        (0,0) -- (1,1) -- plot coordinates {(2,0)  (4,0)};
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{绘制从外部文件读取的点}
+
+指定点的第二种方式是把它们放入名为 \meta{filename} 的外部文件。目前，
+\tikzname 只允许以下文件格式：\meta{filename} 的每一行应包含以两个
+数字开头、由空格分隔的一行内容。一行也可以为空；若以 |#| 或 |%|
+开头，则视为空行。遇到这样的行，会开始一个“新数据集”，通常导致绘图中
+开启一条新的子路径（必要时如何改变这一行为，见
+第~\ref{section-plot-jumps}节）。对于包含两个数字的行，两个数字必须由
+空格分隔。数字之后可以跟任意文字，这些文字会被忽略，\emph{除非}它是
+|o| 或 |u|。第一种情形下，该点被视为\emph{异常值（outlier）}，通常
+也会开启一条新的子路径。第二种情形下，该点被视为\emph{未定义}，同样会
+开启一条新的子路径。必要时如何改变这一点，同样见
+第~\ref{section-plot-jumps}节。（这正是你写下 |set table| 时
+\textsc{gnuplot} 产生的格式。）
+%
+\begin{codeexample}[]
+\tikz \draw plot[mark=x,smooth] file {plots/pgfmanual-sine.table};
+\end{codeexample}
+
+文件 |plots/pgfmanual-sine.table| 的内容如下：
+%
+\begin{codeexample}[code only]
+#Curve 0, 20 points
+#x y type
+0.00000 0.00000  i
+0.52632 0.50235  i
+1.05263 0.86873  i
+1.57895 0.99997  i
+...
+9.47368 -0.04889  i
+10.00000 -0.54402  i
+\end{codeexample}
+%
+它由以下源文件使用 |gnuplot| 生成：
+%
+\begin{codeexample}[code only]
+set table  "../plots/pgfmanual-sine.table"
+set format "%.5f"
+set samples 20
+plot [x=0:10] sin(x)
+\end{codeexample}
+
+|plot| 操作的 \meta{局部选项} 只对本次绘图局部有效，不影响“同一条
+路径上”的其他绘图。例如，|plot[yshift=1cm]| 会把该绘图局部向上平移
+1cm。但请记住，大多数选项只能整体作用于路径。例如，|plot[red]| 并不
+会把绘图变成红色。毕竟，你是想“局部地”把路径的一部分变红，而这是
+不可能的。
+
+
+\subsection{绘制函数}
+\label{section-tikz-plot}
+
+绘制函数时，绘图数据的坐标可以通过计算一个数学表达式得到。由于
+\pgfname 自带数学引擎，你可以指定该表达式，然后让 \tikzname 自动为你
+产生所需坐标。
+
+由于绘制函数时这种情形相当常见，语法很简单：在 |plot| 命令及其局部
+选项之后，直接给出一个 \meta{坐标表达式}。它看起来像普通坐标，但
+内部可以使用一个特殊宏，默认为 |\x|，不过可以用 |variable| 选项更改。
+随后对 |\x| 的不同取值计算 \meta{坐标表达式}，并绘制得到的坐标。
+
+请注意，每当使用含圆括号的表达式时，你常常需要把 $x$ 或 $y$ 坐标放进
+花括号。
+
+以下选项影响 \meta{坐标表达式} 的计算方式：
+%
+\begin{key}{/tikz/variable=\meta{macro} (initially \string\x)}
+    设置在计算 \meta{坐标表达式} 时，其值被赋为各个取值的宏。
+\end{key}
+
+\begin{key}{/tikz/samples=\meta{number} (initially 25)}
+    设置绘图中使用的采样点数。
+\end{key}
+
+\begin{key}{/tikz/domain=\meta{start}|:|\meta{end} (initially -5:5)}
+    设置采样取自的定义域。
+\end{key}
+
+\begin{key}{/tikz/samples at=\meta{sample list}}
+    此选项指定一个位置列表，变量将在这些位置上被求值。例如，可以写
+    |samples at={1,2,8,9,10}|，让变量恰好对值 $1$、$2$、$8$、$9$、
+    $10$ 求值。可以使用 |\foreach| 语法，因此 \meta{采样列表} 内部可以
+    使用 |...|。
+
+    使用此选项时，|samples| 和 |domain| 选项被覆盖。反过来，设置
+    |samples| 或 |domain| 中的任一个都会覆盖此选项。
+\end{key}
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[domain=0:4]
+  \draw[very thin,color=gray] (-0.1,-1.1) grid (3.9,3.9);
+
+  \draw[->] (-0.2,0) -- (4.2,0) node[right] {$x$};
+  \draw[->] (0,-1.2) -- (0,4.2) node[above] {$f(x)$};
+
+  \draw[color=red]    plot (\x,\x)             node[right] {$f(x) =x$};
+  % \x r means to convert '\x' from degrees to _r_adians:
+  \draw[color=blue]   plot (\x,{sin(\x r)})    node[right] {$f(x) = \sin x$};
+  \draw[color=orange] plot (\x,{0.05*exp(\x)}) node[right] {$f(x) = \frac{1}{20} \mathrm e^x$};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \draw[scale=0.5,domain=-3.141:3.141,smooth,variable=\t]
+  plot ({\t*sin(\t r)},{\t*cos(\t r)});
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \draw[domain=0:360,smooth,variable=\t]
+  plot ({sin(\t)},\t/360,{cos(\t)});
+\end{codeexample}
+
+
+\subsection{使用 Gnuplot 绘制函数}
+\label{section-tikz-gnuplot}
+
+你常常希望绘制由 $f(x) = x \sin x$ 这样的函数给出的点。遗憾的是，
+\TeX 并没有足够的计算能力来高效生成这种函数的点（毕竟它是一个文字处理
+程序）。不过，只要你允许，\TeX 可以尝试调用外部程序来轻松产生所需的点。
+目前，\tikzname 知道如何调用 \textsc{gnuplot}。
+
+当 \tikzname 第一次遇到你的操作
+|plot[id=|\meta{id}|] function{x*sin(x)}| 时，它会创建一个名为
+\meta{前缀}\meta{id}|.gnuplot| 的文件，其中 \meta{前缀} 默认为
+|\jobname.|，也就是主 |.tex| 文件的名字。若未给出 \meta{id}，它将为
+空，这也没问题，但出于稍后解释的原因，最好让每次绘图都有一个唯一的
+\meta{id}。接着，\tikzname 向该文件写入一些初始化代码，随后是
+|plot x*sin(x)|。初始化代码进行设置，使 |plot| 操作把坐标写入另一个
+名为 \meta{前缀}\meta{id}|.table| 的文件。最后，这个表文件会被读取，
+就像你写了 |plot file{|\meta{前缀}\meta{id}|.table}| 一样。
+
+要让绘图机制工作，必须满足两个条件：
+%
+\begin{enumerate}
+    \item 你必须允许 \TeX 调用外部程序。这一点通常默认关闭，因为存在
+        安全风险（你可能在不知情的情况下运行了一个调用各种“不良”
+        命令的 \TeX 文件）。要启用“调用外部程序”，必须给 \TeX 程序
+        提供一个命令行选项。它通常叫做 |shell-escape| 或
+        |enable-write18|。例如，对我的 |pdflatex| 可以给出选项
+        |--shell-escape|。
+    \item 你必须安装 |gnuplot| 程序，且 \TeX 在编译你的文件时必须能
+        找到它。
+\end{enumerate}
+
+遗憾的是，这些条件并不总能满足。尤其当你把某个源文件传给合作者，而
+合作者没有安装 \textsc{gnuplot} 时，他/她编译你的文件会遇到麻烦。
+
+为此，第二次编译你的图形时，\tikzname 的行为有所不同：如果在到达
+|plot[id=|\meta{id}|] function{...}| 时，文件
+\meta{前缀}\meta{id}|.table| 已经存在\emph{并且}
+\meta{前缀}\meta{id}|.gnuplot| 文件包含 \tikzname 认为它“应当”包含的
+内容，那么就直接读取 |.table| 文件，不再尝试调用 |gnuplot| 程序。这种
+方式有以下优点：
+%
+\begin{enumerate}
+    \item 如果你把 |.tex| 文件连同所有 |.gnuplot| 和 |.table| 文件
+        一起打包传给别人，那个人无需安装 |gnuplot| 就能用 \TeX 处理
+        该 |.tex| 文件。
+    \item 如果出于安全原因关闭了 |\write18| 功能（这是个好主意），那么
+        第一次编译 |.tex| 文件时，仍会生成 |.gnuplot|，但不会生成
+        |.table| 文件。之后你只需对每个 |.gnuplot| 文件手工调用
+        |gnuplot|，即可产生所有必要的 |.table| 文件。
+    \item 如果你更改了要绘制的函数或其定义域，\tikzname 会自动尝试
+        重新生成 |.table| 文件。
+    \item 如果出于懒惰没有提供 |id|，不同绘图会使用同一个
+        |.gnuplot|，但这不成问题，因为每次绘图都会当场自动重新生成
+        |.table|。\emph{注意：如果你打算把文件分享给别人，务必使用
+        id，这样别人无需安装 \textsc{gnuplot} 就能排版该文件。}此外，
+        为每次绘图提供唯一 id 还能提高编译速度，因为除非确有必要，
+        否则无需调用外部程序。
+\end{enumerate}
+
+使用 |plot function{|\meta{gnuplot formula}|}| 时，\meta{gnuplot 公式}
+必须以 |gnuplot| 语法给出，其细节超出本手册范围。下面给出最精简的
+要点：普通绘图用 |x| 作为变量并使用 C 语法；参数式绘图用 |t| 作为
+变量。例子如下：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[domain=0:4]
+  \draw[very thin,color=gray] (-0.1,-1.1) grid (3.9,3.9);
+
+  \draw[->] (-0.2,0) -- (4.2,0) node[right] {$x$};
+  \draw[->] (0,-1.2) -- (0,4.2) node[above] {$f(x)$};
+
+  \draw[color=red]    plot[id=x]   function{x}           node[right] {$f(x) =x$};
+  \draw[color=blue]   plot[id=sin] function{sin(x)}      node[right] {$f(x) = \sin x$};
+  \draw[color=orange] plot[id=exp] function{0.05*exp(x)} node[right] {$f(x) = \frac{1}{20} \mathrm e^x$};
+\end{tikzpicture}
+\end{codeexample}
+
+绘图受以下选项影响：首先是前面解释过的 |samples| 和 |domain| 选项。
+其次还有一些更专用的选项。
+
+\begin{key}{/tikz/parametric=\meta{boolean} (default true)}
+    设置绘图是否为参数式绘图。若为 true，则必须用 |t| 代替 |x| 作为
+    参数，并在 \meta{gnuplot 公式} 中给出两个以逗号分隔的函数。例子
+    如下：
+    %
+\begin{codeexample}[]
+\tikz \draw[scale=0.5,domain=-3.141:3.141,smooth]
+  plot[parametric,id=parametric-example] function{t*sin(t),t*cos(t)};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/range=\meta{start}|:|\meta{end}}
+    此键设置绘图的范围。若设置，所有 $y$ 坐标落在该范围之外的点都被
+    视为异常值，默认会在绘图中造成跳变：
+    %
+\begin{codeexample}[]
+\tikz \draw[scale=0.5,domain=-3.141:3.141, samples=100, smooth, range=-3:3]
+  plot[id=tan-example] function{tan(x)};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/yrange=\meta{start}|:|\meta{end}}
+    与 |range| 相同。
+\end{key}
+
+\begin{key}{/tikz/xrange=\meta{start}|:|\meta{end}}
+    设置 $x$ 范围。这只对参数式绘图有意义。
+    %
+\begin{codeexample}[]
+\tikz \draw[scale=0.5,domain=-3.141:3.141,smooth,xrange=0:1]
+  plot[parametric,id=parametric-example-cut] function{t*sin(t),t*cos(t)};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/id=\meta{id}}
+    设置当前绘图的标识符。每次绘图都应有一个唯一标识符（即使不唯一，
+    事情也能工作，但效果没那么好，见上面的解释）。\meta{id} 会成为
+    文件名的一部分，因此不应包含 |*| 或 |$| 之类花哨的字符。%$
+\end{key}
+
+\begin{key}{/tikz/prefix=\meta{prefix}}
+    \meta{前缀} 置于每个绘图文件名之前。默认为 |\jobname.|，但如果
+    绘图很多，最好改用例如 |plots/|，让所有绘图放在一个目录中。目录
+    需要你自己创建。
+\end{key}
+
+\begin{key}{/tikz/raw gnuplot}
+    此键使 \meta{gnuplot 公式} 直接传给 \textsc{gnuplot}，而不进行采样
+    设置或 |plot| 操作。因此你可以写
+    %
+\begin{codeexample}[code only]
+plot[raw gnuplot,id=raw-example] function{set samples 25; plot sin(x)}
+\end{codeexample}
+    %
+    这对于需要传给 \textsc{gnuplot} 的复杂内容可能有用。不过，对于
+    真正复杂的情形，你应当创建一个专门的外部生成用 \textsc{gnuplot}
+    文件，并用 |file| 语法“手工”纳入该表。
+\end{key}
+
+以下样式影响绘图：
+%
+\begin{stylekey}{/tikz/every plot (initially \normalfont empty)}
+    此样式在每次绘图中被安装，也就是说，就好像你总是写
+    %
+\begin{codeexample}[code only]
+  plot[every plot,...]
+\end{codeexample}
+    %
+    这最常用于全局地为所有绘图设置前缀，写法为：
+    %
+\begin{codeexample}[code only]
+\tikzset{every plot/.style={prefix=plots/}}
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsection{在绘图上放置标记}
+
+我们已经看到，可以用 |mark| 选项向绘图添加\emph{标记}。使用此选项时，
+绘图的每个点上都会放置一份绘图标记的副本。请注意，标记是在整条路径
+被绘制/填充/渐变\emph{之后}才放置的。在这方面，它们像文字节点一样
+处理。
+
+具体而言，以下选项控制标记的绘制方式：
+%
+\begin{key}{/tikz/mark=\meta{mark mnemonic}}
+    把标记设置为先前用 |\pgfdeclareplotmark| 定义的助记名。默认可用
+    的有 |*|、|+| 和 |x|，分别绘制填充圆、加号和叉作为标记。加载
+    |plotmarks| 库后还会有更多标记可用。第~\ref{section-plot-marks}节
+    列出了可用的绘图标记。
+
+    有一个绘图标记是特殊的：|ball| 绘图标记仅在 \tikzname 中可用。
+    |ball color| 选项决定球的颜色。不要在大量标记上使用此选项，因为
+    在 PostScript 中渲染会非常耗时。
+
+    \begin{tabular}{lc}
+        Option & Effect \\
+            \hline
+        \vrule height14pt width0pt \plotmarkentrytikz{ball}
+    \end{tabular}
+\end{key}
+
+\begin{key}{/tikz/mark repeat=\meta{r}}
+    此选项告诉 \tikzname 只绘制每隔 $r$ 个的标记。
+    %
+\begin{codeexample}[]
+\tikz \draw plot[mark=x,mark repeat=3,smooth] file {plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/mark phase=\meta{p}}
+    此选项告诉 \tikzname 第一个要绘制的标记是第 $p$ 个，随后是第
+    $(p+r)$ 个、第 $(p+2r)$ 个，依此类推。
+    %
+\begin{codeexample}[]
+\tikz \draw plot[mark=x,mark repeat=3,mark phase=6,smooth] file {plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/mark indices=\meta{list}}
+    此选项允许你显式指定放置标记的下标。计数从 1 开始。可以使用
+    |\foreach| 语法，即可以使用 |...|。
+    %
+\begin{codeexample}[]
+\tikz \draw plot[mark=x,mark indices={1,4,...,10,11,12,...,16,20},smooth]
+  file {plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/mark size=\meta{dimension}}
+    设置绘图标记的尺寸。对于圆形绘图标记，\meta{尺寸} 是半径；对于
+    其他绘图标记，\meta{尺寸} 应约为宽和高的一半。
+
+    此选项并非真正必要，因为把 |scale=|\meta{因子} 作为局部选项也能
+    达到相同效果，其中 \meta{因子} 是期望尺寸与默认尺寸之比。不过，
+    使用 |mark size| 稍快也更自然。
+\end{key}
+
+\begin{stylekey}{/tikz/every mark}
+    此样式在绘制绘图标记之前安装。例如，你可以缩放（或以其他方式
+    变换）绘图标记，或设置其颜色。
+\end{stylekey}
+
+\begin{key}{/tikz/mark options=\meta{options}}
+    重新定义 |every mark|，使其设置 \marg{options}。
+    %
+\begin{codeexample}[]
+\tikz \fill[fill=blue!20]
+  plot[mark=triangle*,mark options={color=blue,rotate=180}]
+    file{plots/pgfmanual-sine.table} |- (0,0);
+\end{codeexample}
+    %
+\end{key}
+
+\begin{stylekey}{/tikz/no marks}
+    禁用标记（与 |mark=none| 相同）。
+\end{stylekey}
+%
+\begin{stylekey}{/tikz/no markers}
+    禁用标记（与 |mark=none| 相同）。
+\end{stylekey}
+
+
+\subsection{平滑绘图、锐折绘图、跳变绘图、梳形绘图与柱状绘图}
+
+对于从文件或内联点列表读取的点，|plot| 操作可以做不同的处理。默认
+情况下，它用直线连接这些点。不过，你也可以用选项改变 |plot| 的行为。
+
+\begin{key}{/tikz/sharp plot}
+    这是默认值，使点用直线连接。包含此选项只是为了让你在“全局”安装
+    了例如 |smooth| 之后能够“切回”。
+\end{key}
+
+\begin{key}{/tikz/smooth}
+    此选项使路径上的点用平滑曲线连接：
+    %
+\begin{codeexample}[]
+\tikz\draw plot[smooth] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+
+    请注意，平滑算法并不很智能。当弯折角度较小（即小于约 $30^\circ$），
+    而且更重要的是，当整个绘图路径上各点间距大致相等时，才能得到最佳
+    结果。
+\end{key}
+
+\begin{key}{/tikz/tension=\meta{value}}
+    此选项影响平滑的“紧”程度。值越小，拐角越尖锐；值越大，曲线越
+    “圆”。若给出圆上四个四等分位置的点，值为 $1$ 时得到一个圆。
+    默认为 $0.55$。“正确”的值取决于绘图的具体情况。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[smooth cycle]
+  \draw                 plot[tension=0.2]
+    coordinates{(0,0) (1,1) (2,0) (1,-1)};
+  \draw[yshift=-2.25cm] plot[tension=0.5]
+    coordinates{(0,0) (1,1) (2,0) (1,-1)};
+  \draw[yshift=-4.5cm]  plot[tension=1]
+    coordinates{(0,0) (1,1) (2,0) (1,-1)};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/smooth cycle}
+    此选项使路径上的点用闭合的平滑曲线连接。
+    %
+\begin{codeexample}[]
+\tikz[scale=0.5]
+  \draw plot[smooth cycle] coordinates{(0,0) (1,0) (2,1) (1,2)}
+        plot               coordinates{(0,0) (1,0) (2,1) (1,2)} -- cycle;
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/const plot}
+    此选项使路径上的点用分段恒定的一系列线段连接：
+    %
+\begin{codeexample}[]
+\tikz\draw plot[const plot] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/const plot mark left}
+    只是 |/tikz/const plot| 的别名。
+    %
+\begin{codeexample}[]
+\tikz\draw plot[const plot mark left,mark=*] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/const plot mark right}
+    |/tikz/const plot| 的一个变体，把标记放在右端：
+    %
+\begin{codeexample}[]
+\tikz\draw plot[const plot mark right,mark=*] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/const plot mark mid}
+    |/tikz/const plot| 的一个变体，把标记放在水平线的中点：
+    %
+\begin{codeexample}[]
+\tikz\draw plot[const plot mark mid,mark=*] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+    更确切地说，它在每对相邻点之间的中点生成竖直线。若网格宽度恒定，
+    这会得到对称放置的标记（“中点”）。
+\end{key}
+
+\begin{key}{/tikz/jump mark left}
+    此选项使路径上的点用分段恒定、互不连接的一系列线段绘制。若有标记，
+    它们放在左端开口处：
+    %
+\begin{codeexample}[]
+\tikz\draw plot[jump mark left, mark=*] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/jump mark right}
+    此选项使路径上的点用分段恒定、互不连接的一系列线段绘制。若有标记，
+    它们放在右端开口处：
+    %
+\begin{codeexample}[]
+\tikz\draw plot[jump mark right, mark=*] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/jump mark mid}
+    此选项使路径上的点用分段恒定、互不连接的一系列线段绘制。若有标记，
+    它们放在水平线段的中点：
+    %
+\begin{codeexample}[]
+\tikz\draw plot[jump mark mid, mark=*] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+
+    若网格宽度不恒定，则适用与 |const plot mark mid| 相同的说明。
+\end{key}
+
+\begin{key}{/tikz/ycomb}
+    此选项使 |plot| 操作以不同方式解释绘图点。它不连接这些点，而是
+    为绘图的每个点向路径添加一条从 $x$ 轴到该点的直线，从而形成一种
+    “梳形”或“条形图”。
+    %
+\begin{codeexample}[]
+\tikz\draw[ultra thick] plot[ycomb,thin,mark=*] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[ycomb]
+  \draw[color=red,line width=6pt]
+    plot coordinates{(0,1) (.5,1.2) (1,.6) (1.5,.7) (2,.9)};
+  \draw[color=red!50,line width=4pt,xshift=3pt]
+    plot coordinates{(0,1.2) (.5,1.3) (1,.5) (1.5,.2) (2,.5)};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/xcomb}
+    此选项的工作方式与 |ycomb| 相同，只不过条是水平的。
+    %
+\begin{codeexample}[]
+\tikz \draw plot[xcomb,mark=x] coordinates{(1,0) (0.8,0.2) (0.6,0.4) (0.2,1)};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/polar comb}
+    此选项为每个绘图点向路径添加一条从原点到该点的直线。
+    %
+\begin{codeexample}[]
+\tikz \draw plot[polar comb,
+     mark=pentagon*,mark options={fill=white,draw=red},mark size=4pt]
+   coordinates {(0:1cm) (30:1.5cm) (160:.5cm) (250:2cm) (-60:.8cm)};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/ybar}
+    此选项产生可填充的柱状图。因此它与 |ycomb| 非常相似，但使用矩形
+    形状而非 line-to 操作，因而可以使用任意填充或图案样式。
+    %
+\begin{codeexample}[]
+\tikz\draw[draw=blue,fill=blue!60!black] plot[ybar] file{plots/pgfmanual-sine.table};
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[ybar]
+  \draw[color=red,fill=red!80,bar width=6pt]
+    plot coordinates{(0,1) (.5,1.2) (1,.6) (1.5,.7) (2,.9)};
+  \draw[color=red!50,fill=red!20,bar width=4pt,bar shift=3pt]
+    plot coordinates{(0,1.2) (.5,1.3) (1,.5) (1.5,.2) (2,.5)};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    |bar width| 和 |bar shift| 的用法在 |plothandlers| 库文档
+    第~\ref{section-plotlib-bar-handlers}节解释。请参阅
+    第~\pageref{key-bar-width}页。
+\end{key}
+
+\begin{key}{/tikz/xbar}
+    此选项的工作方式与 |ybar| 相同，只不过条是水平的。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{patterns}}]
+\tikz \draw[pattern=north west lines] plot[xbar]
+   coordinates{(1,0) (0.4,1) (1.7,2) (1.6,3)};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/ybar interval}
+    与 |/tikz/ybar| 一样，此选项产生竖条。不过，条以坐标\emph{区间}
+    为中心，而不是以区间边缘为中心，且条宽也相对于区间长度确定：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[ybar interval,x=10pt]
+  \draw[color=red,fill=red!80]
+    plot coordinates{(0,2) (2,1.2) (3,.3) (5,1.7) (8,.9) (9,.9)};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    对于给定的 $N+1$ 个坐标，有 $N$ 个区间 $[x_i,x_{i+1}]$，因此坐标
+    总比条多一个。最后一个 $y$ 值会被忽略。
+
+    你可以配置相对平移和相对条宽，这在 |plothandlers| 库文档
+    第~\ref{section-plotlib-bar-handlers}节解释。请参阅
+    第~\pageref{key-bar-interval-width}页。
+\end{key}
+
+\begin{key}{/tikz/xbar interval}
+    工作方式与 |ybar interval| 相同，但用于水平柱状图。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[xbar interval,x=0.5cm,y=0.5cm]
+  \draw[color=red,fill=red!80]
+    plot coordinates {(3,0) (2,1) (4,1.5) (1,4) (2,6) (2,7)};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/only marks}
+    此选项只显示标记；不向实际路径添加任何路径段。这对于快速向路径
+    添加一些标记很有用。
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) sin (1,1) cos (2,0)
+  plot[only marks,mark=x] coordinates{(0,0) (1,1) (2,0) (3,-1)};
+\end{codeexample}
+\end{key}

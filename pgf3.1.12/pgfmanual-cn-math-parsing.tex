@@ -1,0 +1,1331 @@
+% Copyright 2019 by Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{数学表达式}
+\label{pgfmath-syntax}
+
+使用 \pgfname 数学引擎最简单的方式，是给出一个用熟悉的中缀记号书写的
+数学表达式，例如 |1cm+4*2cm/5.5| 或 |2*3+3*sin(30)|。该表达式可由
+数学引擎解析，结果可放入长度寄存器、计数器或宏。
+
+需要注意，在\emph{任何}时刻，所有计算都不得超过 $\pm16383.99999$，
+因为底层计算依赖 \TeX{} 长度。这意味着许多底层计算必然是近似的，而且
+速度也不算快。毕竟 \TeX{} 是一门排版语言，并不理想地适合相对高级的
+数学运算。不过，可以按 Section~\ref{pgfmath-reimplement} 所述更换
+计算。
+
+本节先解释用于解析表达式的高层宏，然后解释表达式的语法。
+
+
+\subsection{解析表达式}
+\label{pgfmath-registers}
+\label{pgfmath-parsing}
+
+\subsubsection{命令}
+
+\todosp{why 2 labels?} 调用 \pgfname 数学引擎解析器的基本命令
+如下：
+
+\begin{command}{\pgfmathparse\marg{expression}}
+    该宏解析 \meta{expression}，把不带单位的结果返回在宏
+    |\pgfmathresult| 中。
+
+    \example |\pgfmathparse{2pt+3.5pt}| 会把 |\pgfmathresult| 设为
+    文本 |5.5|。
+
+    下面说明该命令的特殊性质。数学表达式的精确语法在 Sections
+    \ref{pgfmath-operators} 和~\ref{pgfmath-functions} 中解释。
+    %
+    \begin{itemize}
+        \item 存入宏 |\pgfmathresult| 的结果是一个\emph{不带单位}的
+            十进制数。无论 \meta{expression} 是否包含单位说明，均
+            如此。所有带单位的数字先转换为点。单位详见
+            Section~\ref{pgfmath-units}。
+        \item 解析器会识别 \TeX{} 寄存器和盒子尺寸，因此 |\mydimen|、
+            |0.5\mydimen|、|\wd\mybox|、|0.5\dp\mybox|、
+            |\mycount\mydimen| 等都可解析。
+        \item \hologo{eTeX} 扩展 |\dimexpr|、|\numexpr|、|\glueexpr|
+            和 |\muexpr| 会被识别并求值。它们得到的值会用于后续
+            求值，就像你在它们前面加了 |\the| 一样。
+        \item 可使用括号改变求值顺序。
+        \item 识别各种函数，因此可以解析 |sin(.5*pi r)*60|，意为
+            “$0.5$ 乘以 $\pi$ 弧度的正弦，再乘以 60”。函数的参数
+            可以是任意表达式。
+        \item 识别 |1.234e+4| 形式的科学记数法（但取值范围限制仍然
+            适用）。指数符号可大写或小写（即 |E| 或 |e|）。
+        \item 带前导零的整数（当然零本身除外）被解释为八进制数，
+            并自动转换为十进制。
+        \item 带前缀 |0x| 或 |0X| 的整数被解释为十六进制数，并自动
+            转换为十进制。字母数位可大写或小写。
+        \item 带前缀 |0b| 或 |0B| 的整数被解释为二进制数，并自动
+            转换为十进制。
+        \item 用双引号（即字符 |"|）包裹的表达式（或表达式的一部分）
+            不会被求值。显然应非常谨慎地使用它。
+    \end{itemize}
+\end{command}
+
+\begin{command}{\pgfmathqparse\marg{expression}}
+    该宏与 |\pgfmathparse| 类似：解析 \meta{expression}，把结果返回在
+    宏 |\pgfmathresult| 中。它有两点不同。首先，|\pgfmathqparse| 不
+    解析函数、科学记数法、二进制/八进制/十六进制数的前缀，也不接受
+    |"|、|?| 或 |:| 字符的特殊用法。其次，\meta{expression} 中的数字
+    \emph{必须}指定 \TeX{} 单位（|0.5\pgf@x| 这类情形除外），这大大
+    简化了实数解析问题。由于这些限制，|\pgfmathqparse| 大约比
+    |\pgfmathparse| 快一倍。注意结果仍是不带单位的数字。
+\end{command}
+
+\begin{command}{\pgfmathpostparse}
+    解析结束时执行该命令，允许对解析结果执行某些自定义动作。执行该
+    命令时，宏 |\pgfmathresult| 保存解析结果（一如既往，不带单位）。
+    自定义动作的结果应用于适当地重新定义 |\pgfmathresult|。默认情况下，
+    该命令等同于 |\relax|。这与旧版本不同：旧版本中，若解析后的表达式
+    不含单位，解析结果会按 |\pgfmathresultunitscale| 的值（默认为
+    |1|）缩放。
+
+    可以用 |\let\pgfmathpostparse=\pgfmathscaleresult| 重新开启这种
+    缩放。但注意：缩放结果会使进制转换函数失效，且不应使用 |"| 字符
+    引用表达式的部分内容。
+\end{command}
+
+除 |\pgfmathparse| 宏之外，也可以使用包装命令，其用法与
+\calcname{} 宏包中的同类命令非常相似。唯一区别是：表达式可以是
+|\pgfmathparse| 能处理的任意表达式。对下列所有命令，若
+\meta{expression} 以 |+| 开头，则不做解析，而用普通 \TeX\ 赋值或
+增量完成简单赋值/增量。这比调用解析器快几个数量级。
+
+下列命令的效果始终局限于当前 \TeX\ 作用域。
+
+\begin{command}{\pgfmathsetlength\marg{register}\marg{expression}}
+    基本上，该命令把 \TeX{} \meta{register} 的长度设为
+    \meta{expression} 指定的值。不过有一些细节：
+
+    首先，若 \meta{expression} 以 |+| 开头，则做一次简单的 \TeX\
+    赋值。特别地，\meta{register} 可以是粘连寄存器，\meta{expression}
+    可以是 |+1pt plus 1fil| 之类，\meta{register} 将被赋予预期值。
+
+    其次，当 \meta{expression} 不以 |+| 开头时，先用 |\pgfmathparse|
+    解析，得到一个（无量纲）值 |\pgfmathresult|。若解析器在表达式
+    某处遇到单位 |mu|，则假定 \meta{register} 是 |\muskip| 寄存器，
+    并尝试把 |\pgfmathresult| 后接 |mu| 赋给它。否则（未遇到 |mu|），
+    假定 \meta{register} 是长度寄存器或粘连寄存器，把
+    |\pgfmathresult| 后接 |pt| 赋给它。
+
+    综合上述，你可以写出如下代码：
+    %
+\begin{codeexample}[]
+  \muskipdef\mymuskip=0
+  \pgfmathsetlength{\mymuskip}{1mu+3*4mu} \the\mymuskip
+\end{codeexample}
+    %
+\begin{codeexample}[]
+  \dimendef\mydimen=0
+  \pgfmathsetlength{\mydimen}{1pt+3*4pt}  \the\mydimen
+\end{codeexample}
+    %
+\begin{codeexample}[]
+  \skipdef\myskip=0
+  \pgfmathsetlength{\myskip}{1pt+3*4pt}  \the\myskip
+\end{codeexample}
+
+    有一件事\emph{行不通}：|\pgfmathsetlength{\myskip}{1pt plus 1fil}|，
+    因为解析器不支持 fill。不过这种情况下可以使用 |+| 记号：
+    %
+\begin{codeexample}[]
+  \skipdef\myskip=0
+  \pgfmathsetlength{\myskip}{+1pt plus 1fil}  \the\myskip
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfmathaddtolength\marg{register}\marg{expression}}
+    把 \meta{expression} 的值加到 \TeX{} \meta{register} 上。
+    |\pgfmathsetlength| 提到的所有特殊注意事项同样适用于此处。
+\end{command}
+
+\begin{command}{\pgfmathsetcount\marg{count register}\marg{expression}}
+    把 \TeX{} \meta{count register} 的值设为 \meta{expression} 指定的
+    \emph{截断}值。
+\end{command}
+
+\begin{command}{\pgfmathaddtocount\marg{count register}\marg{expression}}
+    把 \meta{expression} 的\emph{截断}值加到 \TeX{} \meta{count register}
+    上。
+\end{command}
+
+\begin{command}{\pgfmathsetcounter\marg{counter}\marg{expression}}
+    把 \LaTeX{} \meta{counter} 的值设为 \meta{expression} 指定的
+    \emph{截断}值。
+\end{command}
+
+\begin{command}{\pgfmathaddtocounter\marg{counter}\marg{expression}}
+    把 \meta{expression} 的\emph{截断}值加到 \meta{counter} 上。
+\end{command}
+
+\begin{command}{\pgfmathsetmacro\marg{macro}\marg{expression}}
+    把 \meta{macro} 定义为 \meta{expression} 的值。结果是不带单位的
+    十进制数。
+\end{command}
+
+\begin{command}{\pgfmathsetlengthmacro\marg{macro}\marg{expression}}
+    把 \meta{macro} 定义为 \meta{expression}\emph{以点为单位}的值。
+\end{command}
+
+\begin{command}{\pgfmathtruncatemacro\marg{macro}\marg{expression}}
+    把 \meta{macro} 定义为 \meta{expression} 的截断值。
+\end{command}
+
+
+\subsubsection{关于单位的注意事项}
+\label{pgfmath-units}
+
+如前所述，|\pgfmathparse| 这类解析命令始终返回不带单位的结果；所有
+带单位（如 |10pt| 或 |1in|）的长度会先转换为 \TeX\ 点（|pt|），然后
+丢弃单位。
+
+不过，有时弄清表达式是否含单位是有用的。为此，可使用下面的命令：
+
+{\let\ifpgfmathunitsdeclared\relax
+  \begin{command}{\ifpgfmathunitsdeclared}
+    调用 |\pgfmathparse| 之后，当且仅当表达式中遇到了某个单位时，该
+    条件开关为真。每次调用时它总是全局设置。
+
+    注意：表达式内部\emph{任何}“提及”单位都会把该 \TeX-if 置真。
+    特别地，即使是 |2pt/1pt| 这样理应视为“标量”或“无单位”的表达式，
+    仍会把该 \TeX-if 置真。不过，可参见 |scalar| 函数了解改变这一
+    行为的方法。
+  \end{command}
+}
+
+\begin{math-function}{scalar(\mvar{value})}
+\mathcommand
+    该函数对输入取恒等，但会重置 \TeX-if |\ifpgfmathunitsdeclared|。
+    因此，即使给定 \meta{value} 含单位，也可用它把该值指示为“标量”；
+    但注意，即使 \meta{value} 是字符串或其他内容，它同样有效。该
+    函数的唯一作用是清除单位声明。
+    %
+\begin{codeexample}[]
+\pgfmathparse{scalar(1pt/2pt)} \pgfmathresult\
+\ifpgfmathunitsdeclared with \else without \fi unit
+\end{codeexample}
+
+    但注意，该命令（目前）实际上只是在从左到右扫描输入时清除
+    \TeX-if。因此，即使在使用 |scalar| 函数之前使用了单位，\TeX-if
+    仍会被清除：
+    %
+\begin{codeexample}[]
+\pgfmathparse{1pt+scalar(1pt)} \pgfmathresult\
+\ifpgfmathunitsdeclared with \else without \fi unit
+\end{codeexample}
+
+    反过来，在 |scalar| 函数之后使用单位会再次设置单位标志。
+    %
+\begin{codeexample}[]
+\pgfmathparse{scalar(1pt)+1pt} \pgfmathresult\
+\ifpgfmathunitsdeclared with \else without \fi unit
+\end{codeexample}
+
+    由于这些原因，只应在表达式的最外层使用该函数。
+
+    该函数的一个典型用法如下：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calc,quotes}}]
+\tikz{
+  \coordinate["$A$"]       (A) at (2,2);
+  \coordinate["$B$" below] (B) at (0,0);
+  \coordinate["$C$" below] (C) at (3,0);
+  \draw (A) -- (B) -- (C) -- cycle;
+  \path
+    let \p1 =($(A)-(B)$), \p2 =($(A)-(C)$),
+        \n1 = {veclen(\x1,\y1)}, \n2 = {veclen(\x2,\y2)}
+    in  coordinate ["$D$" below] (D) at ($ (B)!scalar(\n1/(\n1+\n2))!(C) $);
+  \draw (A) -- (D);
+}
+\end{codeexample}
+    %
+\end{math-function}
+
+有一类特殊单位是 \TeX 的“数学单位”（|mu|）。它会被当作使用了
+|pt| 处理，但可用下面的命令检查表达式是否包含数学单位：
+%
+{\let\ifpgfmathmathunitsdeclared\relax
+  \begin{command}{\ifpgfmathmathunitsdeclared}
+    该 \TeX-if 与 |\ifpgfmathunitsdeclared| 类似，但只有在至少遇到
+    一次单位 |mu| 时才设置。此时 |\ifpgfmathunitsdeclared|\emph{也}
+    会被置真。|scalar| 函数对该 \TeX-if 无效。
+  \end{command}
+}
+
+
+\subsection{数学表达式语法：运算符}
+
+|\pgfmathparse| 及其同类所识别表达式的语法相当直观。我们先从运算符
+讲起。
+
+\label{pgfmath-operators}
+
+识别下列运算符（按其使用语境列出）：
+%
+\begin{math-operator}{+}{infix}{add}
+    把 \mvar{x} 加到 \mvar{y} 上。
+\end{math-operator}
+
+\begin{math-operator}{-}{infix}{subtract}
+    从 \mvar{x} 中减去 \mvar{y}。
+\end{math-operator}
+
+\begin{math-operator}{-}{prefix}{neg}
+    反转 \mvar{x} 的符号。
+\end{math-operator}
+
+\begin{math-operator}{*}{infix}{multiply}
+    把 \mvar{x} 乘以 \mvar{y}。
+\end{math-operator}
+
+\begin{math-operator}{/}{infix}{divide}
+    用 \mvar{x} 除以 \mvar{y}。若 \mvar{y} 为 0，或除法结果对数学
+    引擎过大，将报错。使用该命令时请记住：在 \TeX 中，对非整数实数
+    进行准确（且速度尚可）的除法尤其棘手。
+\end{math-operator}
+
+\begin{math-operator}{\char`\^}{infix}{pow}
+    把 \mvar{x} 提升到 \mvar{y} 次幂。
+\end{math-operator}
+
+\begin{math-operator}{\protect\exclamationmarktext}{postfix}{factorial}
+    计算 \mvar{x} 的阶乘。
+\end{math-operator}
+
+\begin{math-operator}{r}{postfix}{deg}
+    把 \mvar{x} 转换为角度（假定 \mvar{x} 以弧度表示）。该运算符与
+    乘法优先级相同。
+\end{math-operator}
+
+\begin{math-operators}{?}{:}{conditional}{ifthenelse}
+    |?| 和 |:| 是特殊运算符，可在解析器内作为 |if| \mvar{x} |then|
+    \mvar{y} |else| \mvar{z} 的简写。当 \mvar{x} 求值为任意非零值时，
+    视为真。
+\end{math-operators}
+
+\begin{math-operator}{==}{infix}{equal}
+    若 \mvar{x}$=$\mvar{y} 返回 |1|，否则返回 |0|。
+\end{math-operator}
+
+\begin{math-operator}{>}{infix}{greater}
+    若 \mvar{x}$>$\mvar{y} 返回 |1|，否则返回 |0|。
+\end{math-operator}
+
+\begin{math-operator}{<}{infix}{less}
+    若 \mvar{x}$<$\mvar{y} 返回 |1|，否则返回 |0|。
+\end{math-operator}
+
+\begin{math-operator}{\protect\exclamationmarktext=}{infix}{notequal}
+    若 \mvar{x}$\neq$\mvar{y} 返回 |1|，否则返回 |0|。
+\end{math-operator}
+
+\begin{math-operator}{>=}{infix}{notless}
+    若 \mvar{x}$\geq$\mvar{y} 返回 |1|，否则返回 |0|。
+\end{math-operator}
+
+\begin{math-operator}{<=}{infix}{notgreater}
+    若 \mvar{x}$\leq$\mvar{y} 返回 |1|，否则返回 |0|。
+\end{math-operator}
+
+\begin{math-operator}{{\char`\&}{\char`\&}}{infix}{and}
+    若 \mvar{x} 与 \mvar{y} 都求值为某个非零值，返回 |1|。两个参数
+    都会被求值。
+\end{math-operator}
+
+{
+ \catcode`\|=12
+\begin{math-operator}[no index]{||}{infix}{or}
+        \index{*pgfmanualvbarvbarr@\protect\texttt{\protect\pgfmanualvbarvbar} math operator}%
+        \index{Math operators!*pgfmanualvbarvbar@\protect\texttt{\protect\pgfmanualvbarvbar}}%
+    若 \mvar{x} 或 \mvar{y} 任一求值为某个非零值，返回 {\tt 1}。
+\end{math-operator}
+}
+
+\begin{math-operator}{\protect\exclamationmarktext}{prefix}{not}
+    若 \mvar{x} 求值为零返回 |1|，否则返回 |0|。
+\end{math-operator}
+
+\begin{math-operators}{(}{)}{group}{}
+    这些运算符按通常方式起作用，即控制运算符的执行顺序，例如
+    |(1+2)*3|。这也包括函数参数的分组，例如 |sin(30*10)| 或
+    |mod(72,3)|（逗号字符也被当作运算符）。
+
+    单参数函数的括号并非总是必需的，|sin 30|（注意空格）与
+    |sin(30)| 相同。不过，函数具有最高优先级，因此 |sin 30*10| 与
+    |sin(30)*10| 相同。
+\end{math-operators}
+
+\begin{math-operators}{\char`\{}{\char`\}}{array}{}
+    这些运算符用于处理类数组结构（在表达式内部，这些字符不作为
+    \TeX{} 分组记号起作用）。\meta{array specification} 由逗号分隔
+    的元素组成，例如 |{1, 2, 3, 4, 5}|。数组中每个元素在解析时都会
+    被求值，因此可使用表达式。此外，数组的一个元素本身也可以是数组，
+    从而可模拟多维数组：|{1, {2,3}, {4,5}, 6}|。把数组存入宏时，
+    不要忘了外围花括号：|\def\myarray{{1,2,3}}|，而不是
+    |\def\myarray{1,2,3}|。
+    %
+\begin{codeexample}[]
+\def\myarray{{1,"two",2+1,"IV","cinq","sechs",sin(\i*5)*14}}
+\foreach \i in  {0,...,6}{\pgfmathparse{\myarray[\i]}\pgfmathresult, }
+\end{codeexample}
+    %
+\end{math-operators}
+
+\chardef\lbrack=`\[
+\chardef\rbrack=`\]
+\begin{math-operators}{\lbrack}{\rbrack}{array access}{array}
+    |[| 和 |]| 是用于某一特定场合的两个运算符：用索引 \mvar{x} 访问
+    数组（用 |{| 和 |}| 运算符指定）。索引从零开始，因此若索引大于或
+    等于数组中的值个数，将发生错误并返回零。
+    %
+\begin{codeexample}[]
+\def\myarray{{7,-3,4,-9,11}}
+\pgfmathparse{\myarray[3]} \pgfmathresult
+\end{codeexample}
+
+    若数组定义为多维，数组访问运算符可以紧接着重复使用。
+    %
+\begin{codeexample}[]
+\def\print#1{\pgfmathparse{#1}\pgfmathresult}
+\def\identitymatrix{{{1,0,0},{0,1,0},{0,0,1}}}
+\tikz[x=0.5cm,y=0.5cm]\foreach \i in {0,1,2} \foreach \j in {0,1,2}
+  \node at (\j,-\i) [anchor=base] {\print{\identitymatrix[\i][\j]}};
+\end{codeexample}
+    %
+\end{math-operators}
+
+\begin{math-operators}{\char`\"}{\char`\"}{group}{}
+    这些运算符用于引用 \mvar{x}。不过，由于每个表达式在解析前都用
+    |\edef| 展开，宏（例如 |\tt| 或 |\Huge| 等字体命令）可能需要
+    “保护”以免被展开（例如 |\noexpand\Huge|）。理想情况下本来就应
+    避免使用这类宏。显然，应非常谨慎地使用这些运算符，因为结果几乎
+    无法再参与进一步计算。
+    %
+\begin{codeexample}[]
+\def\x{5}
+\foreach \y in {0,10}{
+  \pgfmathparse{\x > \y ? "\noexpand\Large Bigger" : "\noexpand\tiny smaller"}
+  \x\ is \pgfmathresult\ than \y.
+}
+\end{codeexample}
+    %
+\end{math-operators}
+
+
+\subsection{数学表达式语法：函数}
+\label{pgfmath-functions}
+
+识别下列函数：
+
+\medskip
+\def\mathlink#1{\hyperlink{math:#1}{\tt#1}}
+\begin{tikzpicture}
+\foreach \f [count=\i from 0] in
+{abs,acos,add,and,array,asin,atan,atan2,bin,ceil,cos,
+ cosec,cosh,cot,deg,depth,dim,div,divide,e,equal,factorial, false,
+ floor,frac,gcd,greater,height,hex,Hex,int,ifthenelse,iseven,isodd,isprime,
+ less,ln,log10,log2,max,min,mod,Mod,multiply,
+ neg,not,notequal,notgreater,notless,
+ oct,or,pi,pow,rad,rand,random,real,rnd,round,
+ scalar,sec,sign,sin,sinh,sqrt,subtract,tan,tanh,true, veclen,width}
+\node [anchor=base west] at ({int(\i/12)*2.5cm},{-mod(\i,12)*1.1*\baselineskip}) {\mathlink{\f}};
+\end{tikzpicture}
+\bigskip
+
+每个函数都关联一个 \pgfname{} 命令（下面随函数一并列出）。一般地，
+该命令就是函数名前加 |\pgfmath| 前缀，例如 |\pgfmathadd|，但有一些
+值得注意的例外。
+
+
+\subsubsection{基本算术函数}
+\label{pgfmath-functions-basic}
+
+\begin{math-function}{add(\mvar{x},\mvar{y})}
+\mathcommand
+    把 $x$ 与 $y$ 相加。
+    %
+\begin{codeexample}[]
+\pgfmathparse{add(75,6)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{subtract(\mvar{x},\mvar{y})}
+\mathcommand
+    从 $x$ 中减去 $y$。
+    %
+\begin{codeexample}[]
+\pgfmathparse{subtract(75,6)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{neg(\mvar{x})}
+\mathcommand
+    返回 $-\mvar{x}$。
+    %
+\begin{codeexample}[]
+\pgfmathparse{neg(50)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{multiply(\mvar{x},\mvar{y})}
+\mathcommand
+    把 $x$ 乘以 $y$。
+    %
+\begin{codeexample}[]
+\pgfmathparse{multiply(75,6)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{divide(\mvar{x},\mvar{y})}
+\mathcommand
+    用 $x$ 除以 $y$。
+    %
+\begin{codeexample}[]
+\pgfmathparse{divide(75,6)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{div(\mvar{x},\mvar{y})}
+\mathcommand
+    用 $x$ 除以 $y$，返回结果的整数部分。
+    %
+\begin{codeexample}[]
+\pgfmathparse{div(75,9)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{factorial(\mvar{x})}
+\mathcommand
+    返回 \mvar{x}!。
+    %
+\begin{codeexample}[]
+\pgfmathparse{factorial(5)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{sqrt(\mvar{x})}
+\mathcommand
+    计算 $\sqrt{\textrm{\mvar{x}}}$。
+    %
+\begin{codeexample}[]
+\pgfmathparse{sqrt(10)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{sqrt(8765.432)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{pow(\mvar{x},\mvar{y})}
+\mathcommand
+    把 \mvar{x} 提升到 \mvar{y} 次幂。为获得最高精度，\mvar{y}
+    应为整数。若 \mvar{y} 不是整数，实际计算是 $e^{y \ln(x)}$ 的
+    近似。
+    %
+\begin{codeexample}[]
+\pgfmathparse{pow(2,7)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{e}
+\mathcommand
+    返回值 2.718281828。
+    %
+{
+\catcode`\^=7
+\begin{codeexample}[]
+\pgfmathparse{(e^2-e^-2)/2} \pgfmathresult
+\end{codeexample}
+}
+\end{math-function}
+
+\begin{math-function}{exp(\mvar{x})}
+\mathcommand
+{ \catcode`\^=7
+
+    $e^x$ 的麦克劳林级数。
+}
+\begin{codeexample}[]
+\pgfmathparse{exp(1)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{exp(2.34)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{ln(\mvar{x})}
+\mathcommand
+{ \catcode`\^=7
+    $\ln(\textrm{\mvar{x}})$ 的近似。它采用 Rouben Rostamian 的算法，
+    系数由 Alain Matthes 建议。
+}
+\begin{codeexample}[]
+\pgfmathparse{ln(10)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{ln(exp(5))} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{log10(\mvar{x})}
+\mathcommand[logten(\mvar{x})]
+    $\log_{10}(\textrm{\mvar{x}})$ 的近似。
+    %
+\begin{codeexample}[]
+\pgfmathparse{log10(100)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{log2(\mvar{x})}
+\mathcommand[logtwo(\mvar{x})]
+    $\log_2(\textrm{\mvar{x}})$ 的近似。
+    %
+\begin{codeexample}[]
+\pgfmathparse{log2(128)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{abs(\mvar{x})}
+\mathcommand
+    求 $x$ 的绝对值。
+    %
+\begin{codeexample}[]
+\pgfmathparse{abs(-5)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{-abs(4*-3)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{mod(\mvar{x},\mvar{y})}
+\mathcommand
+    用截断除法计算 \mvar{x} 模 \mvar{y}。结果的符号与
+    $\frac{\textrm{\mvar{x}}}{\textrm{\mvar{y}}}$ 的符号相同。
+    %
+\begin{codeexample}[]
+\pgfmathparse{mod(20,6)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{mod(-100,30)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{Mod(\mvar{x},\mvar{y})}
+\mathcommand
+    用向下取整除法计算 \mvar{x} 模 \mvar{y}。结果的符号永不为负。
+    %
+\begin{codeexample}[]
+\pgfmathparse{Mod(-100,30)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{sign(\mvar{x})}
+\mathcommand
+    返回 $x$ 的符号。
+    %
+\begin{codeexample}[]
+\pgfmathparse{sign(-5)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{sign(0)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{sign(5)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+
+\subsubsection{舍入函数}
+\label{pgfmath-functions-rounding}
+
+\begin{math-function}{round(\mvar{x})}
+\mathcommand
+    把 \mvar{x} 舍入到最近整数。它采用“非对称半上入”舍入。因此
+    |1.5| 舍入为 |2|，但 |-1.5| 舍入为 |-2|（\emph{不是} |-1|）。
+    %
+\begin{codeexample}[]
+\pgfmathparse{round(32.5/17)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{round(398/12)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{floor(\mvar{x})}
+\mathcommand
+    把 \mvar{x} 向下舍入到最近整数。
+    %
+\begin{codeexample}[]
+\pgfmathparse{floor(32.5/17)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{floor(398/12)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{floor(-398/12)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{ceil(\mvar{x})}
+\mathcommand
+    把 \mvar{x} 向上舍入到最近整数。
+    %
+\begin{codeexample}[]
+\pgfmathparse{ceil(32.5/17)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{ceil(398/12)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{ceil(-398/12)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{int(\mvar{x})}
+\mathcommand
+    返回 \mvar{x} 的整数部分。
+    %
+\begin{codeexample}[]
+\pgfmathparse{int(32.5/17)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{frac(\mvar{x})}
+\mathcommand
+    返回 \mvar{x} 的小数部分。
+    %
+\begin{codeexample}[]
+\pgfmathparse{frac(32.5/17)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{real(\mvar{x})}
+\mathcommand
+    确保 \mvar{x} 包含小数点。
+    %
+\begin{codeexample}[]
+\pgfmathparse{real(4)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+
+\subsubsection{整数算术函数}
+\label{pgfmath-functions-integerarithmetic}
+
+\begin{math-function}{gcd(\mvar{x},\mvar{y})}
+\mathcommand
+    计算 \mvar{x} 与 \mvar{y} 的最大公约数。
+    %
+\begin{codeexample}[]
+\pgfmathparse{gcd(42,56)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{isodd(\mvar{x})}
+\mathcommand
+    若 \mvar{x} 的整数部分为奇数返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{isodd(2)} \pgfmathresult,
+\pgfmathparse{isodd(3)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{iseven(\mvar{x})}
+\mathcommand
+    若 \mvar{x} 的整数部分为偶数返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{iseven(2)} \pgfmathresult,
+\pgfmathparse{iseven(3)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{isprime(\mvar{x})}
+\mathcommand
+    若 \mvar{x} 的整数部分为素数返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{isprime(1)} \pgfmathresult,
+\pgfmathparse{isprime(2)} \pgfmathresult,
+\pgfmathparse{isprime(31)} \pgfmathresult,
+\pgfmathparse{isprime(64)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+
+\subsubsection{三角函数}
+\label{pgfmath-functions-trigonometric}
+
+\begin{math-function}{pi}
+\mathcommand
+    返回值 $\pi=3.141592654$。
+    %
+\begin{codeexample}[]
+\pgfmathparse{pi} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{pi r} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{rad(\mvar{x})}
+\mathcommand
+    把 \mvar{x} 转换为弧度。假定 \mvar{x} 以角度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{rad(90)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{deg(\mvar{x})}
+\mathcommand
+    把 \mvar{x} 转换为角度。假定 \mvar{x} 以弧度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{deg(3*pi/2)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{sin(\mvar{x})}
+\mathcommand
+    %
+    \mvar{x} 的正弦。借助 |r| 运算符，\mvar{x} 可以弧度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{sin(60)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{sin(pi/3 r)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{cos(\mvar{x})}
+\mathcommand
+    \mvar{x} 的余弦。借助 |r| 运算符，\mvar{x} 可以弧度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{cos(60)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{cos(pi/3 r)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{tan(\mvar{x})}
+\mathcommand
+    \mvar{x} 的正切。借助 |r| 运算符，\mvar{x} 可以弧度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{tan(45)} \pgfmathresult
+\end{codeexample}
+
+\begin{codeexample}[]
+\pgfmathparse{tan(2*pi/8 r)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{sec(\mvar{x})}
+\mathcommand
+    \mvar{x} 的正割。借助 |r| 运算符，\mvar{x} 可以弧度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{sec(45)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{cosec(\mvar{x})}
+\mathcommand
+    \mvar{x} 的余割。借助 |r| 运算符，\mvar{x} 可以弧度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{cosec(30)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{cot(\mvar{x})}
+\mathcommand
+    \mvar{x} 的余切。借助 |r| 运算符，\mvar{x} 可以弧度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{cot(15)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{asin(\mvar{x})}
+\mathcommand
+    \mvar{x} 的反正弦。结果以角度表示，范围为 $\pm90^\circ$。
+    %
+\begin{codeexample}[]
+\pgfmathparse{asin(0.7071)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{acos(\mvar{x})}
+\mathcommand
+    \mvar{x} 的反余弦，以角度表示。结果范围为 $[0^\circ,180^\circ]$。
+    %
+\begin{codeexample}[]
+\pgfmathparse{acos(0.5)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{atan(\mvar{x})}
+\mathcommand
+    $x$ 的反正切，以角度表示。
+    %
+\begin{codeexample}[]
+\pgfmathparse{atan(1)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{atan2(\mvar{y},\mvar{x})}
+\mathcommand[atantwo(\mvar{y},\mvar{x})]
+    $y\div x$ 的反正切，以角度表示。它还考虑象限。
+    %
+\begin{codeexample}[]
+\pgfmathparse{atan2(-4,3)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{key}{/pgf/trig format=\mchoice{deg,rad} (initially deg)}
+    允许定义三角函数（即本小节中的全部函数）以角度还是弧度运算。
+    %
+\begin{codeexample}[]
+\pgfmathparse{cos(45)} \pgfmathresult
+\end{codeexample}
+\begin{codeexample}[]
+\pgfkeys{/pgf/trig format=rad}
+\pgfmathparse{cos(pi/2)} \pgfmathresult
+\end{codeexample}
+
+    初始配置 |trig format=deg| 是 \pgfname 的基础：几乎全部基于角度。
+
+    指定 |trig format=rad| 最适合数据可视化，其中角度通常以弧度给出。
+    不过，它会应用于所有适用该选项的三角函数，包括任何作用于角度的
+    绘制指令。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+    \draw[-stealth]
+        (0:1) -- (45:1) -- (90:1) -- (135:1) -- (180:1);
+
+    \draw[-stealth,trig format=rad,red]
+        (pi:1) -- (5/4*pi:1) -- (6/4*pi:1) -- (7/4*pi:1) -- (2*pi:1);
+\end{tikzpicture}
+\end{codeexample}
+
+    \paragraph{警告：}撰写本文时，该特性仍是“实验性”的。请谨慎使用：
+    \pgfname\ 中可能有依赖 |trig format=deg| 的路径指令或库。
+    |trig format=rad| 的预期用途是局部作用域——以及作为数据可视化的
+    选项。
+\end{key}
+
+
+\subsubsection{比较与逻辑函数}
+\label{pgfmath-functions-comparison}
+
+\begin{math-function}{equal(\mvar{x},\mvar{y})}
+\mathcommand
+    若 $\mvar{x}=\mvar{y}$ 返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{equal(20,20)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{greater(\mvar{x},\mvar{y})}
+\mathcommand
+    若 $\mvar{x}>\mvar{y}$ 返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{greater(20,25)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{less(\mvar{x},\mvar{y})}
+\mathcommand
+    若 $\mvar{x}<\mvar{y}$ 返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{less(20,25)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{notequal(\mvar{x},\mvar{y})}
+\mathcommand
+    若 $\mvar{x}=\mvar{y}$ 返回 |0|，否则返回 |1|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{notequal(20,25)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{notgreater(\mvar{x},\mvar{y})}
+\mathcommand
+    若 $\mvar{x}\leq\mvar{y}$ 返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{notgreater(20,25)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{notless(\mvar{x},\mvar{y})}
+\mathcommand
+    若 $\mvar{x}\geq\mvar{y}$ 返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{notless(20,25)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{and(\mvar{x},\mvar{y})}
+\mathcommand
+    若 \mvar{x} 与 \mvar{y} 都求值为非零值，返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{and(5>4,6>7)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{or(\mvar{x},\mvar{y})}
+\mathcommand
+    若 \mvar{x} 或 \mvar{y} 求值为非零值，返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{or(5>4,6>7)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{not(\mvar{x})}
+\mathcommand
+    若 $\mvar{x}=0$ 返回 |1|，否则返回 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{not(true)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{ifthenelse(\mvar{x},\mvar{y},\mvar{z})}
+\mathcommand
+    若 \mvar{x} 求值为某个非零值，返回 \mvar{y}，否则返回 \mvar{z}。
+    %
+\begin{codeexample}[]
+\pgfmathparse{ifthenelse(5==4,"yes","no")} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{true}
+\mathcommand
+    求值为 |1|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{true ? "yes" : "no"} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{false}
+\mathcommand
+    求值为 |0|。
+    %
+\begin{codeexample}[]
+\pgfmathparse{false ? "yes" : "no"} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+
+\subsubsection{伪随机函数}
+\label{pgfmath-functions-random}
+
+\begin{math-function}{rnd}
+\mathcommand
+    生成 $0$ 到 $1$ 之间均匀分布的伪随机数。
+    %
+\begin{codeexample}[pre={\pgfmathsetseed{1}}]
+\foreach \x in {1,...,10}{\pgfmathparse{rnd}\pgfmathresult, }
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{rand}
+\mathcommand
+    生成 $-1$ 到 $1$ 之间均匀分布的伪随机数。
+    %
+\begin{codeexample}[pre={\pgfmathsetseed{1}}]
+\foreach \x in {1,...,10}{\pgfmathparse{rand}\pgfmathresult, }
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{random(\opt{\mvar{x},\mvar{y}})}
+\mathcommand
+    该函数接受零个、一个或两个参数。零个参数时，生成 $0$ 到 $1$
+    之间的均匀随机数；一个参数 \mvar{x} 时，生成 $1$ 到 \mvar{x}
+    之间的随机整数；两个参数时，生成 \mvar{x} 到 \mvar{y} 之间的
+    随机整数。无参数时，\pgfname{} 命令应如下调用：|\pgfmathrandom{}|。
+    %
+\begin{codeexample}[pre={\pgfmathsetseed{1}}]
+\foreach \x in {1,...,10}{\pgfmathparse{random()}\pgfmathresult, }
+\end{codeexample}
+
+\begin{codeexample}[pre={\pgfmathsetseed{1}}]
+\foreach \x in {1,...,10}{\pgfmathparse{random(100)}\pgfmathresult, }
+\end{codeexample}
+
+\begin{codeexample}[pre={\pgfmathsetseed{1}}]
+\foreach \x in {1,...,10}{\pgfmathparse{random(232,762)}\pgfmathresult, }
+\end{codeexample}
+    %
+\end{math-function}
+
+
+\subsubsection{进制转换函数}
+\label{pgfmath-functions-base}
+
+\begin{math-function}{hex(\mvar{x})}
+\mathcommand
+    把 \mvar{x}{}（假定为十进制整数）转换为十六进制表示，使用小写
+    字母数位。结果无法再参与进一步计算。
+    %
+\begin{codeexample}[]
+\pgfmathparse{hex(65535)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{Hex(\mvar{x})}
+\mathcommand
+    把 \mvar{x}{}（假定为十进制整数）转换为十六进制表示，使用大写
+    字母数位。结果无法再参与进一步计算。
+    %
+\begin{codeexample}[]
+\pgfmathparse{Hex(65535)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{oct(\mvar{x})}
+\mathcommand
+    把 \mvar{x}{}（假定为十进制整数）转换为八进制表示。不应尝试用
+    结果做进一步计算，因为解析器只能处理转换为十进制的数字。
+    %
+\begin{codeexample}[]
+\pgfmathparse{oct(63)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{bin(\mvar{x})}
+\mathcommand
+    把 \mvar{x}{}（假定为十进制整数）转换为二进制表示。不应尝试用
+    结果做进一步计算，因为解析器只能处理转换为十进制的数字。
+    %
+\begin{codeexample}[]
+\pgfmathparse{bin(185)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+
+\subsubsection{杂项函数}
+\label{pgfmath-functions-misc}
+
+\begin{math-function}{min(\mvar{x$_1$},\mvar{x$_2$},\ldots,\mvar{x$_n$})}
+\mathcommand[min({\mvar{x$_1$},\mvar{x$_2$},\ldots},{\ldots,\mvar{x$_{n-1}$},\mvar{x$_n$}})]
+    返回 \mvar{x$_1$}\ldots\mvar{x$_n$} 中的最小值。出于历史原因，
+    命令 |\pgfmathmin| 接受两个参数，但每个参数都可包含任意多个逗号
+    分隔的值。
+    %
+\begin{codeexample}[]
+\pgfmathparse{min(3,4,-2,250,-8,100)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{max(\mvar{x$_1$},\mvar{x$_2$},\ldots,\mvar{x$_n$})}
+\mathcommand[max({\mvar{x$_1$},\mvar{x$_2$},\ldots},{\ldots,\mvar{x$_{n-1}$},\mvar{x$_n$}})]
+    返回 \mvar{x$_1$}\ldots\mvar{x$_n$} 中的最大值。同样出于历史
+    原因，命令 |\pgfmathmax| 接受两个参数，但每个参数都可包含任意多个
+    逗号分隔的值。
+    %
+\begin{codeexample}[]
+\pgfmathparse{max(3,4,-2,250,-8,100)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{veclen(\mvar{x},\mvar{y})}
+\mathcommand
+    计算 $\sqrt{\left(\textrm{\mvar{x}}^2+\textrm{\mvar{y}}^2\right)}$。
+    它采用基于 Rouben Rostamian 思路的多项式近似。
+    %
+\begin{codeexample}[]
+\pgfmathparse{veclen(12,5)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{array(\mvar{x},\mvar{y})}
+\mathcommand
+    在数组 \mvar{x} 的索引 \mvar{y} 处取值。数组必须以花括号开头和
+    结尾（例如 |{1,2,3,4}|），数组索引从 |0| 开始。
+    %
+\begin{codeexample}[]
+\pgfmathparse{array({9,13,17,21},2)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{dim(\mvar{x})}
+\mathcommand
+    返回数组 \mvar{x} 的维度。数组必须以花括号开头和结尾（例如
+    |{1,2,3,4}|）。
+    %
+\begin{codeexample}[]
+\pgfmathparse{dim({1,2,3,4})} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+下列双曲函数改编自 Martin Heller 建议的代码：
+
+\begin{math-function}{sinh(\mvar{x})}
+\mathcommand
+    \mvar{x} 的双曲正弦
+    %
+\begin{codeexample}[]
+\pgfmathparse{sinh(0.5)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{cosh(\mvar{x})}
+\mathcommand
+    \mvar{x} 的双曲余弦
+    %
+\begin{codeexample}[]
+\pgfmathparse{cosh(0.5)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{tanh(\mvar{x})}
+\mathcommand
+    \mvar{x} 的双曲正切
+    %
+
+\begin{codeexample}[]
+\pgfmathparse{tanh(0.5)} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{width("\mvar{x}")}
+\mathcommand
+    返回包含 \mvar{x} 的 \TeX{}（水平）盒子的宽度。引号字符用于防止
+    \mvar{x}{} 被解析。重要的是记住：任何表达式在解析前都用 |\edef|
+    展开，因此任何宏（例如 |\tt| 或 |\Huge| 等字体命令）都需要“保护”
+    （例如 |\noexpand\Huge| 通常就足够）。
+    %
+\begin{codeexample}[]
+\pgfmathparse{width("Some Lovely Text")} \pgfmathresult
+\end{codeexample}
+
+    注意：该方法的结果以点为单位给出。
+\end{math-function}
+
+\begin{math-function}{height("\mvar{x}")}
+\mathcommand
+    返回包含 \mvar{x} 的盒子的高度。
+    %
+\begin{codeexample}[]
+\pgfmathparse{height("Some Lovely Text")} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}
+
+\begin{math-function}{depth("\mvar{x}")}
+\mathcommand
+    返回包含 \mvar{x} 的盒子的深度。
+    %
+\begin{codeexample}[]
+\pgfmathparse{depth("Some Lovely Text")} \pgfmathresult
+\end{codeexample}
+    %
+\end{math-function}

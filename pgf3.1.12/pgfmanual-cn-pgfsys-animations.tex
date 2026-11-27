@@ -1,0 +1,1335 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{动画系统层}
+\label{section-pgfsys-anim}
+
+\begin{codeexample}[setup code,hidden]
+\makeatletter
+
+\def\animationexample#1#2#3{%
+  \tikz[fill=blue!25, draw=blue, ultra thick] {
+    \pgfidrefnextuse{\objid}{#1}
+    \pgfsysanimkeywhom{\objid}{#2}
+    \pgfidrefnextuse{\nodeid}{node}
+    \pgfsysanimkeyevent{\nodeid}{}{click}{}{begin}
+    #3
+    \node [font=\footnotesize, circle, fill, draw, align=center]
+      (node) {Click \\ here};
+  }%
+}
+\end{codeexample}
+
+配合正确的输出格式（即\textsc{svg}），你可以指定图形的某些部分被动画化。为此，有一系列命令，目前覆盖了\textsc{svg 1.1}在动画方面所能做的事情。动画的详细介绍见第~\ref{section-base-animations}节；本节假设你已熟悉那里解释的概念。
+
+动画系统本身由两层组成：以|\pgfsys@anim...|开头的命令，和以|\pgfsysanim|开头的命令。它们的工作方式如下：
+%
+\begin{enumerate}
+    \item 以|\pgfsys@anim...|开头的命令把实际的动画命令插入输出流。驱动程序必须实现这些命令。
+    \item 以|\pgfsysanim...|开头的命令提供一层抽象。这些命令应由更高层调用，它们实现快照机制：使用|\pgfsysanimsnapshot|命令时，|\pgfsysanim...|命令\emph{不}调用|\pgfsys@anim...|命令，而是插入非动画命令，以显示属性在快照时刻的值。要使用这一抽象层，必须加载文件|pgfsysanimations.code.tex|，它默认不加载（但由\pgfname{}模块|animations|加载）。
+\end{enumerate}
+
+总之：若要实现新驱动，需要实现|\pgfsys@anim...|命令；若使用动画层，则调用|\pgfsysanim...|命令。
+
+
+\subsection{动画与快照}
+
+要为图形添加动画，使用下面的命令（如上所述，第一个命令是你实际调用的，第二个是驱动程序实现的）：
+
+\begin{command}{\pgfsysanimate\marg{attribute}}
+\end{command}
+
+\begin{command}{\pgfsys@animate\marg{attribute}}
+    系统层动画子系统遵循如下理念：动画始终关乎某个\emph{图形对象}的一个\emph{属性}。\emph{时间线}指定属性的值如何随时间变化。最后，一组\emph{键}从整体上配置动画，例如时间线是否重复，或触发动画开始的事件。动画的四个部分——\emph{属性}、\emph{图形对象}、\emph{时间线}和\emph{键}——以不同方式指定：
+    %
+    \begin{enumerate}
+        \item 你用系统层命令
+            |\pgfsysanimate|选择\emph{属性}。
+        \item 要被动画化其属性的\emph{图形对象}，\emph{始终}通过在对象\emph{创建之前}命名其 ID 来指定，见第~\ref{section-sys-id}节。（不过在\tikzname{}语境中，只需把动画写在对象的选项里即可，因为这些选项在实际对象创建之前执行。）
+        \item \emph{时间线}用|\pgfsysanimkeytime|命令（以秒指定一个时刻）和|\pgfsys@animation@val...|命令（指定该时刻的值）来指定。时间线为一系列时刻指定属性在这些时刻将取的值。在这些\emph{关键时刻}之间，值被插值。
+        \item \emph{动画键}由以|\pgfsys@animation@...|开头的命令指定，效果如下：它们把某个属性（例如动画是否重复、其效果是否累加）设为给定值，\emph{仅对当前\TeX{}作用域}有效，但不创建任何动画。相反，调用|\pgfsysanimate|时，会对所有动画键的当前值拍一张快照，并附加到该属性的这个动画上。
+
+            把某个动画键设为值时，会替换此前为该键存储的值（所有键初始默认为空）。
+
+            注意，动画键局限于\TeX{}作用域，而非图形作用域；事实上，除了图形作用域同时也是\TeX{}作用域、从而会影响这些键的值之外，它们与图形作用域的设置几乎无关。
+    \end{enumerate}
+
+    下面是这一切如何运作的一个典型例子：
+    %
+\begin{codeexample}[code only]
+\pgfsysanimkeyrepeatindefinite % Both of the following animations
+                                    % repeat indefinitely
+{
+  \pgfsysanimkeywhom{\someid}{}% The id of a later object
+  \pgfsysanimkeyevent{}{}{click}{0}{begin}% Begin on a click ...
+  \pgfsysanimkeytime{5}{1}{1}{0}{0} % Timeline starts after 5s
+  \pgfsysanimvalscalar{0} % With a value of 0
+  \pgfsysanimkeytime{8}{1}{1}{0}{0} % Timeline ends after 8s
+  \pgfsysanimvalscalar{0.9} % With a value of 0.9
+  \pgfsysanimate{fillopacity}% ... and the attribute is the fill opacity
+}
+{
+  \pgfsysanimkeywhom{\someid}{}% The id of a later object
+  \pgfsysanimkeyoffset{0}{begin}% Begin right away ...
+  \pgfsysanimkeytime{1}{1}{1}{0}{0} % Timeline starts after 1s
+  \pgfsysanimvalcurrent % With the current value
+  \pgfsysanimkeytime{5}{1}{1}{0}{0} % Timeline ends after 5s
+  \pgfsysanimvaldimension{5pt} % With a value of 5pt
+  \pgfsysanimate{linewidth}% ... and the attribute is the line width
+}
+\end{codeexample}
+    %
+    作为真实例子，请看下面的定义，本节其余部分的许多例子都会用到它们。二者都接受三个参数：待动画化对象的\pgfname/\tikzname{}名称、一个类型（对有子类型或部件的对象有意义），以及用于触发实际动画的一些代码。动画始终在按钮被点击时开始。第二个宏把动画时长设为两秒，第一个则不固定时长。
+    %
+\begin{codeexample}[code only]
+\def\animationexample#1#2#3{
+  \tikz[fill=blue!25, draw=blue, ultra thick] {
+    \pgfidrefnextuse{\objid}{#1}
+    \pgfsysanimkeywhom{\objid}{#2}
+    \pgfidrefnextuse{\nodeid}{node}
+    \pgfsysanimkeyevent{\nodeid}{}{click}{}{begin}
+    #3
+    \node [font=\scriptsize, circle, fill, draw, align=center]
+      (node) {Click \\ here};
+  }
+}
+\end{codeexample}
+    %
+    下面的例子中，圆在被点击时会消失：
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2}]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{1}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}
+  \pgfsysanimate{opacity}
+}
+\end{codeexample}
+    %
+\end{command}
+
+|\pgfsysanimate|的“对立面”是下面这条命令：
+
+\begin{command}{\pgfsysanimsnapshot\marg{time}}
+    在调用本节所述其他任何动画配置命令之前，于某个作用域中使用此命令。此时，该\TeX{}作用域内所有|\pgfsysanimate|的使用都不再向输出文件插入动画，而是插入一张动画“在时刻\meta{time}将会呈现为何样”的“快照”。例如，若一个动画让对象在 2s 内移动 4cm，而你以$\meta{time} = 2\mathrm s$拍快照，得到的图中对象移动了 1cm。
+
+    我们已尽力让快照产生的输出尽可能接近动画在时刻\meta{time}的真实样子，但请注意以下限制：
+    %
+    \begin{enumerate}
+        \item 各类交互事件（如|click|或|mouseover|）对快照意义不大，因为快照在文档排版时一次性生成。因此，快照会忽略所有事件（即使是同步基，以及|begin|和|end|事件——后者在快照场景中或许还有些意义）。
+
+            不过，有一条命令可以帮你“模拟”事件的效果：
+            %
+            \begin{command}{\pgfsysanimkeysnapshotstart\marg{time offset}}
+                此命令指定：对当前动画，时间线的“|0s|时刻”位于\meta{time offset}处。因此它的作用类似|\pgfsysanimkeyoffset|，只是该偏移现在仅用于快照时间线，对实际动画无影响。
+            \end{command}
+            %
+        \item 命令|\pgfsysanimvalcurrent|不能用于快照，因为\pgfname{}没有机会计算正确的当前值。你必须始终显式指定起始值。
+        \item 时间样条（进入和退出样条）的计算，以及大量重复后的值累加，在数值上可能不稳定。
+    \end{enumerate}
+    %
+\begin{codeexample}[width=5cm,preamble={\usetikzlibrary{animations}}]
+\foreach \t in {0.5,1,1.5,2} {
+  \pgfsysanimsnapshot{\t}
+  \tikz {
+    \pgfidrefnextuse{\objid}{node}
+    \pgfsysanimkeywhom{\objid}{}
+    \pgfsysanimkeytime{0}{1}{1}{0}{0}
+    \pgfsysanimvalscalar{1}
+    \pgfsysanimkeytime{2}{1}{1}{0}{0}
+    \pgfsysanimvalscalar{0}
+    \pgfsysanimate{opacity}
+    \node (node) [draw = blue, very thick, fill=blue!20, circle] {Hi};
+  }
+}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimsnapshotafter\marg{time}}
+    作用同前一条命令，只是\meta{time}所指的“时刻”在概念上是$\meta{time} + \epsilon$：当时间线为\meta{time}指定了多个值时，此命令选取\meta{time}处的最后一个值，而|\pgfsnapshot|选取第一个值。类似地，当时间线在\meta{time}结束时，|\pgfsnapshot|选取时间线的最后一个值，而|\pgfsnapshotafter|不再应用该动画。
+\end{command}
+
+
+\subsection{动画化属性的命令：颜色、不透明度、可见性、出场}
+
+本节和下一节的命令指定某个属性应被动画化。我们先从颜色、可见性和不透明度这些较基础的动画属性讲起。
+
+\begin{sysanimateattribute}{opacity}
+    为用|\pgfsysanimkeywhom|指定的图形对象添加不透明度动画。若驱动支持，这与分别动画化填充和描边不透明度略有不同：对此键，路径被视为透明组。通常“这正是你想要的”。
+
+    用|\pgfsysanimvalscalar|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{1}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}
+  \pgfsysanimate{opacity}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{fillopacity}
+    只添加填充操作不透明度的动画。
+
+    用|\pgfsysanimvalscalar|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{1}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}
+  \pgfsysanimate{fillopacity}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{strokeopacity}
+    只添加绘制（描边）操作不透明度的动画。
+
+    用|\pgfsysanimvalscalar|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{1}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}
+  \pgfsysanimate{strokeopacity}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{visibility}
+    添加“可见性”动画。
+
+    用|\pgfsysanimvaltext|指定值。但只允许两个值：|visible|和|hidden|。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={-1,0,1,2,3},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltext{hidden}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltext{hidden}
+  \pgfsysanimate{visibility}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{strokecolor}
+    添加描边颜色动画。
+
+    用|\pgfsysanimvalcolorrgb|及其同类命令指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalcolorrgb{0}{0}{0}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalcolorrgb{1}{0}{0}
+  \pgfsysanimate{strokecolor}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{fillcolor}
+    添加填充颜色动画。
+
+    用|\pgfsysanimvalcolorrgb|及其同类命令指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalcolorrgb{0}{0}{0}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalcolorrgb{1}{0}{0}
+  \pgfsysanimate{fillcolor}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+
+\subsection{动画化属性的命令：路径及其渲染}
+
+以下属性影响路径及其渲染方式。
+
+\begin{sysanimateattribute}{path}
+    添加路径本身的动画。这意味着路径会从一种形态变形为另一种形态。变形时，所有“值”（即各条路径）必须由\emph{完全相同}的路径构造命令组成；它们只能在这些描述所用的数字上不同。
+
+    用|\pgfsysanimvalpath|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+    animation bb={(0.9,-0.1)rectangle(2.1,1.1)},
+]
+\animationexample{my path}{path}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalpath{\pgfsys@moveto{1cm}{0cm}%
+                     \pgfsys@lineto{1cm}{1cm}%
+                     \pgfsys@lineto{2cm}{0cm}}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalpath{\pgfsys@moveto{1cm}{1cm}%
+                     \pgfsys@lineto{2cm}{1cm}%
+                     \pgfsys@lineto{1cm}{0cm}}
+  \pgfsysanimate{path}
+  \filldraw [ultra thick,draw=blue,fill=blue!20, name=my path]
+    (1,0) -- (1,1) -- (2,0); }
+\end{codeexample}
+
+    你可以给被动画化的路径附加箭头，只要注意以下几点，这些箭头就会随路径端点正确地“旋转并沿路径移动”：
+    %
+    \begin{itemize}
+        \item 随路径“旋转并移动”的箭头必须用专门的动画命令指定，见下文。普通地加到路径上的箭头\emph{不会}自动动画化；事实上，若你用|\pgfsetarrows|给路径加箭头再动画化该路径，会得到错误消息。
+        \item 内部上，“旋转并移动”的箭头用所谓\emph{标记}绘制。标记是小图形对象，可加到路径的起点和终点，并随路径自动旋转、移动。
+
+            原则上，\textsc{svg}对标记使用的渲染规则与普通箭头相同：标记被旋转并移动，使其落在路径起点或终点处沿切线的点上。但遇到特殊情形——多段路径、含退化段的路径、闭合路径等——例如\textsc{svg}所用规则可能与\pgfname{}计算出的放置位置不同。因此，最好只给由单个开放路径段构成、两端可略微缩短而不致退化的“普通”路径加箭头。
+        \item 给路径加箭头时，路径通常要略微缩短，使箭头\emph{尖}到达路径通常会结束的位置。对于待动画化的路径，系统层不会做这种缩短；你必须自行计算并动画化这些缩短后的路径。（不过，基础层动画模块会替你完成，因此只有直接使用系统层时才需操心此事。）
+    \end{itemize}
+
+    现在看看如何添加箭头标记：
+    %
+    \begin{command}{\pgfsysanimkeytipmarkers\marg{start marker}\marg{end marker}}
+    \end{command}
+    %
+    \begin{command}{\pgfsys@animation@tip@markers\marg{start marker}\marg{end marker}}
+        此命令指定：在路径动画期间，作为参数提供的两个标记应分别加到起点和终点（并随路径旋转、移动）。\meta{start marker}要么为空（此时起点不加标记），要么必须是一个宏，其中存放|\pgfsys@marker@declare|命令返回的值。这时，动画期间会把该已声明标记符号加到起点。终点同理。
+
+        如前所述，只有用此命令加到路径上的箭头/标记才会随路径动画化。特别地，\emph{不要}用|\pgfsetarrow|给待动画化路径加箭头。不过，当你用基值（|\pgfsys@animation@base|）设置路径时，箭头也会加到这条基路径上。
+
+        总之，给被动画化路径加箭头的“正确”做法如下：
+        %
+        \begin{enumerate}
+            \item 用此命令为路径指定箭头。
+            \item 指定待动画化路径的时刻和值，并按箭头长度需要把路径缩短。
+            \item 把时间--值序列中的第一个（或其他某个）值指定为基值。
+            \item 创建一个作用于未来路径的路径动画。
+            \item 把这条未来路径创建为不带箭头的空路径并绘制。由于设置了基值，会用基路径而非空路径作为“真实”路径，动画的箭头作为箭头加上去。
+        \end{enumerate}
+
+        当给定路径有多个动画时，这些不同动画可以使用不同箭头/标记。这让你能随时间动画化（更改）路径上使用的箭头。
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+    animation bb={(0.7,-0.3)rectangle(2.3,1.3)},
+]
+% Declare a marker:
+\pgfsys@marker@declare\mymarker{%
+  \pgfscope%
+    \pgfsetcolor{red!75}%
+    \pgfpathmoveto{\pgfpoint{0pt}{5pt}}\pgfpathlineto{\pgfpoint{8pt}{0pt}}%
+    \pgfpathlineto{\pgfpoint{0pt}{0pt}}\pgfpathclose%
+    \pgfusepathqfill%
+  \endpgfscope%
+  \pgfpathmoveto{\pgfpoint{0pt}{5pt}}\pgfpathlineto{\pgfpoint{8pt}{0pt}}%
+  \pgfpathlineto{\pgfpoint{0pt}{-5pt}}\pgfpathclose%
+  \pgfusepathqstroke%
+}%
+\animationexample{my path}{path}{
+  \pgfsysanimkeytipmarkers{\mymarker}{\mymarker}
+  \pgfsysanimkeybase
+  \pgfsysanimvalpath{\pgfsys@moveto{1cm}{0cm}%
+                     \pgfsys@lineto{1cm}{1cm}%
+                     \pgfsys@lineto{2cm}{0cm}}
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalpath{\pgfsys@moveto{1cm}{0cm}%
+                     \pgfsys@lineto{1cm}{1cm}%
+                     \pgfsys@lineto{2cm}{0cm}}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalpath{\pgfsys@moveto{1cm}{1cm}%
+                     \pgfsys@lineto{2cm}{1cm}%
+                     \pgfsys@lineto{1cm}{0cm}}
+  \pgfsysanimate{path}
+  \filldraw [ultra thick,draw=blue,fill=blue!20, name=my path];
+  \path (1,0) (2,1);}
+\end{codeexample}
+    \end{command}
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{linewidth}
+    添加线宽动画。
+
+    用|\pgfsysanimvaldimension|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaldimension{1pt}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaldimension{10pt}
+  \pgfsysanimate{linewidth}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{dash}
+    添加虚线相位和样式的动画（类似|\pgfsys@setdash|）。
+
+    用|\pgfsysanimvaldash|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaldash{1pt,10pt}{0pt}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaldash{10pt,3pt}{0pt}
+  \pgfsysanimate{dash}
+}
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaldash{1cm,1pt}{0pt}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaldash{1cm,1pt}{1cm}
+  \pgfsysanimate{dash}
+}
+\end{codeexample}
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaldash{3pt,1pt}{0pt}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaldash{1pt,3pt}{10pt}
+  \pgfsysanimate{dash}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+
+\subsection{动画化属性的命令：变换与视图}
+
+本节的命令让你动画化某个作用域的画布变换矩阵。不过有一条命令需要先解释。
+
+\begin{command}{\pgfsysanimkeycanvastransform\marg{pre}\marg{post}}
+\end{command}
+%
+\begin{command}{\pgfsys@animation@canvas@transform\marg{pre}\marg{post}}
+    要动画化画布，你会指定：例如画布应在一秒内从左到右平移 2cm。为此，你指定给画布变换矩阵追加一个位移，该位移从$(0,0)$出发、到$(2\,\mathrm{cm},0)$结束。不过，“向右”或$(2\,\mathrm{cm},0)$到底指什么并不显而易见：是相对纸张的“右”？相对动画创建时刻坐标系的“右”？还是相对对象局部坐标系的“右”？
+
+    用此命令可以指定所有画布动画相对其进行指定的坐标系。具体地，当你为对象 foo 的画布添加动画 $a$ 时，发生如下事情：
+    %
+    \begin{enumerate}
+        \item 我们从对象启动时已安装的画布变换矩阵开始。更准确地说，这是对该对象调用|\pgfsys@begin@idscope|命令时生效的画布变换矩阵。动画创建时生效的画布变换矩阵（通常远早于对象创建，甚至可能在完全不同的图形作用域中）与动画无关。
+        \item 然后，创建对象时执行代码\meta{pre}。它至多调用一次|\pgfsys@transformcm|。这个画布变换被追加到对象的画布变换上。
+        \item 此后，画布动画 $a$ 相对所得画布变换进行。这意味着，当动画把对象“向右”平移时，实际方向是上述两个变换所得画布变换中“右”的当前方向。
+        \item 最后，在待动画对象创建时执行代码\meta{post}。同样，该代码至多调用一次|\pgfsys@transformcm|。所得变换也追加到对象画布变换上，但\emph{不}影响动画。
+    \end{enumerate}
+
+    综合效果是：通常你用\meta{pre}代码设置一个希望相对其进行动画的变换矩阵，再用\meta{post}撤销该变换（用逆矩阵），以确保无动画生效时，对象仍落在与未使用动画相同的位置。
+
+    现在看几个例子。我们使用下面的宏，它接受一段 pre 代码和一段 post 代码，让红球在两秒内向右移动 1cm，并让蓝球绕原点旋转 90$^\circ$。球放在$(1,0)$。
+    %
+\begin{codeexample}[code only,setup code]
+\def\animationcanvasexample#1#2{%
+  \animationexample{ball}{}{%
+    \pgfsysanimkeycanvastransform{#1}{#2}%
+    \pgfsysanimkeytime{0}{1}{1}{0}{0}
+    \pgfsysanimvaltranslate{0cm}{0cm}%
+    \pgfsysanimkeytime{2}{1}{1}{0}{0}
+    \pgfsysanimvaltranslate{1cm}{0cm}%
+    \pgfsysanimate{translate}
+    \fill [ball color=red,name=ball] (1,0) circle [radius=3mm]; }
+  \animationexample{ball}{}{%
+    \pgfsysanimkeycanvastransform{#1}{#2}%
+    \pgfsysanimkeytime{0}{1}{1}{0}{0}
+    \pgfsysanimvalscalar{0}%
+    \pgfsysanimkeytime{2}{1}{1}{0}{0}
+    \pgfsysanimvalscalar{90}%
+    \pgfsysanimate{rotate}
+    \fill [ball color=blue,name=ball] (1,0) circle [radius=3mm]; } }
+\end{codeexample}
+    %
+% TODOsp: codeexamples: this definition is needed for the next 4 `codeexample`s
+%                       but because of the hash sign it can't simply be added `pre`
+\def\animationcanvasexample#1#2{%
+  \animationexample{ball}{}{%
+    \pgfsysanimkeycanvastransform{#1}{#2}%
+    \pgfsysanimkeytime{0}{1}{1}{0}{0}
+    \pgfsysanimvaltranslate{0cm}{0cm}%
+    \pgfsysanimkeytime{2}{1}{1}{0}{0}
+    \pgfsysanimvaltranslate{1cm}{0cm}%
+    \pgfsysanimate{translate}
+    \fill [ball color=red,name=ball] (1,0) circle [radius=3mm]; }
+  \animationexample{ball}{}{%
+    \pgfsysanimkeycanvastransform{#1}{#2}%
+    \pgfsysanimkeytime{0}{1}{1}{0}{0}
+    \pgfsysanimvalscalar{0}%
+    \pgfsysanimkeytime{2}{1}{1}{0}{0}
+    \pgfsysanimvalscalar{90}%
+    \pgfsysanimate{rotate}
+    \fill [ball color=blue,name=ball] (1,0) circle [radius=3mm]; } }
+
+\begin{codeexample}[
+    width=9.9cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationcanvasexample
+{}
+{}
+\end{codeexample}
+    %
+\begin{codeexample}[
+    width=9.9cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationcanvasexample
+{\pgfsys@transformshift{10mm}{0mm}}
+{\pgfsys@transformshift{-10mm}{0mm}}
+\end{codeexample}
+    %
+\begin{codeexample}[
+    width=9.9cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationcanvasexample
+{\pgfsys@transformcm{0.5}{0.5}{-0.5}{0.5}
+                    {0pt}{0pt}}
+{}
+\end{codeexample}
+    %
+\begin{codeexample}[
+    width=9.9cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationcanvasexample
+{\pgfsys@transformcm{0.5}{0.5}{-0.5}{0.5}
+                    {0pt}{0pt}}
+{\pgfsys@transformcm{1}{-1}{1}{1}
+                    {0pt}{0pt}}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{sysanimateattribute}{translate}
+    添加一个（附加的）平移动画。实际上这使组被平移到不同位置。
+
+    用|\pgfsysanimvaltranslate|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}%
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{5mm}{-1cm}
+  \pgfsysanimate{translate}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{scale}
+    添加相对原点的缩放动画。这会缩放画布，包括字体和线宽。
+
+    用|\pgfsysanimvalscale|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscale{1}{1}%
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscale{0.5}{2}
+  \pgfsysanimate{scale}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{rotate}
+    添加绕原点的旋转动画。
+
+    用|\pgfsysanimvalscalar|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+    ]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}%
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{90}
+  \pgfsysanimate{rotate}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{skewx}
+    添加沿$x$轴的画布斜切动画。与\tikzname{}的|slant|选项不同，斜切以角度给出。
+
+    用|\pgfsysanimvalscalar|指定值。
+    %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}%
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{45}
+  \pgfsysanimate{skewx}
+}
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{skewy}
+    添加沿$y$轴的画布斜切动画。
+
+    用|\pgfsysanimvalscalar|指定值。
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{motion}
+    作用有点像|\pgfsysanimvaltranslate|：它也给画布添加一个动画位移变换。不过，你现在不是指定某个位移坐标作为值，而是指定一整条路径（可含曲线）。效果是：为该路径上的各个点安装一个动画平移变换。此外，若使用|\pgfsysanimkeyrotatealong|，还会追加一个自适应旋转变换，使被动画化的图形作用域“沿路径指向”。
+
+    用|\pgfsysanimkeymovealong|指定你希望对象沿之移动的路径。你用时间线，以标量值指定对象沿该路径移动多远，其中|0|是路径起点、|1|是终点。于是，把时间线在时刻$t_0$设为标量|0|、在时刻$t_1$设为|1|，将使对象在$t_0$与$t_1$之间沿整条路径移动。
+
+    用|\pgfsysanimvalscalar|指定值。
+
+    \begin{command}{\pgfsysanimkeymovealong\marg{path}}
+    \end{command}
+    %
+    \begin{command}{\pgfsys@animation@movealong\marg{path}}
+        定义运动将沿之发生的\meta{path}。它会被直接执行，必须调用|\pgfsys@lineto|及类似路径构造命令，但不应调用其他命令。
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+    render instead={
+\animationexample{node}{}{
+  \pgfsysanimkeymovealong{
+    \pgfsyssoftpath@movetotoken{0pt}{0pt}
+    \pgfsyssoftpath@linetotoken{0pt}{-5mm}
+    \pgfsyssoftpath@curvetosupportatoken{0pt}{-1cm}%
+    \pgfsyssoftpath@curvetosupportbtoken{0pt}{-1cm}%
+    \pgfsyssoftpath@curvetotoken{-5mm}{-1cm} }
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{1}
+  \pgfsysanimate{motion}
+}
+  }]
+\animationexample{node}{}{
+  \pgfsysanimkeymovealong{
+    \pgfsyssoftpath@movetotoken{0pt}{0pt}
+    \pgfsyssoftpath@linetotoken{0pt}{-5mm}
+    \pgfsyssoftpath@curvetosupportatoken{0pt}{-1cm}%
+    \pgfsyssoftpath@curvetosupportbtoken{0pt}{-1cm}%
+    \pgfsyssoftpath@curvetotoken{-5mm}{-1cm} }
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{1}
+  \pgfsysanimate{motion}
+}
+\end{codeexample}
+    \end{command}
+
+    \begin{command}{\pgfsysanimkeynorotatealong}
+    \end{command}
+    %
+    \begin{command}{\pgfsys@animation@norotatealong}
+        表示移动期间不应追加额外旋转。这是默认值。
+    \end{command}
+
+    \begin{command}{\pgfsysanimkeyrotatealong}
+    \end{command}
+    %
+    \begin{command}{\pgfsys@animation@rotatealong}
+        表示待动画化的组应自动旋转，使其随时间推进沿路径指向。此选项仅适用于运动动画。
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{animations}},
+    animation list={0.5,1,1.5,2},
+    render instead={
+\animationexample{node}{}{
+  \pgfsysanimkeyrotatealong
+  \pgfsysanimkeymovealong{
+    \pgfsyssoftpath@movetotoken{0pt}{0pt}
+    \pgfsyssoftpath@linetotoken{0pt}{-5mm}
+    \pgfsyssoftpath@curvetosupportatoken{0pt}{-1cm}%
+    \pgfsyssoftpath@curvetosupportbtoken{0pt}{-1cm}%
+    \pgfsyssoftpath@curvetotoken{-5mm}{-1cm} }
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{1}
+  \pgfsysanimate{motion}
+}}]
+\animationexample{node}{}{
+  \pgfsysanimkeyrotatealong
+  \pgfsysanimkeymovealong{%
+    \pgfsyssoftpath@movetotoken{0pt}{0pt}%
+    \pgfsyssoftpath@linetotoken{0pt}{-5mm}%
+    \pgfsyssoftpath@curvetosupportatoken{0pt}{-1cm}%
+    \pgfsyssoftpath@curvetosupportbtoken{0pt}{-1cm}%
+    \pgfsyssoftpath@curvetotoken{-5mm}{-1cm}}
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{0}%
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalscalar{1}
+  \pgfsysanimate{motion}
+}
+\end{codeexample}
+    \end{command}
+\end{sysanimateattribute}
+
+\begin{sysanimateattribute}{viewbox}
+    添加视框动画。添加此动画的图形作用域必须是用|\pgfsys@viewboxmeet|或|\pgfsys@viewboxslice|创建的；加到其他作用域无效。注意，此命令\emph{不}更改或动画化作用域的变换矩阵——它只动画化“我们透过视框看到的内容”。
+
+    用|\pgfsysanimvalviewbox|指定值。
+    %
+\begin{codeexample}[
+    width=5cm,
+    preamble={\usetikzlibrary{animations,views}},
+    animation list={0.5,1,1.5,2},
+    animation bb={(0.9,-2.1) rectangle (3.1,2.1)},
+]
+\animationexample{my view}{view}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvalviewbox{-10mm}{-20mm}{10mm}{20mm}%
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvalviewbox{15mm}{-15mm}{27mm}{8mm}%
+  \pgfsysanimate{viewbox}
+  \scoped [xshift=2cm] {
+    \draw [red] (-1,-2) rectangle (1,2) node [font=\scriptsize,
+               below left, align=right] {original\\ view\\ box};
+    \scoped [meet={(-1,-2) (1,2)}, name=my view]  {
+      \draw (-5mm,-15mm) rectangle (7mm,8mm)
+        node [font=\scriptsize, align=right, below left]
+          {target\\ view\\ box};
+      \filldraw (0,0) circle [radius=3mm];
+} } }
+\end{codeexample}
+    %
+\end{sysanimateattribute}
+
+
+\subsection{指定目标对象的命令}
+
+\begin{command}{\pgfsysanimkeywhom\marg{id}\marg{type}}
+\end{command}
+%
+\begin{command}{\pgfsys@animation@whom\marg{id}\marg{type}}
+    设置动画的目标。\marg{id}必须此前已用|\pgfsys@new@id|创建，\marg{type}必须是一个类型（也允许空类型）。ID 与类型的细节见第~\ref{section-sys-id}节。
+\end{command}
+
+
+\subsection{指定时间线的命令：指定时刻}
+
+动画用\emph{时间线}指定，时间线是把时刻映射到该时刻值的函数。这些函数是三次样条，用时间--值对再加控制点指定。
+
+要指定一个时间--值对，先用|\pgfsysanimkeytime|命令指定时刻，再用|\pgfsysanimval...|指定值，从而把该时间--值对加入时间线。注意，时刻必须按非递减顺序给出。时间--值对之间的值用样条插值。
+
+时间线的首个和末个时刻有点特殊：时间线从首个时刻开始，时间线时长是首末时刻之差。在起始时刻“开始”实际意味着：任何起点（见指定起点和终点的命令）都以起始时刻作为偏移；终点时刻同理被此值偏移。
+
+\begin{command}{\pgfsysanimkeytime\marg{time}\marg{entry spline
+      control x}\marg{entry spline  control y}\marg{exit spline
+      control x}\marg{exit spline control y}%
+}
+\end{command}
+\begin{command}{\pgfsys@animation@time\marg{time}\marg{entry spline
+      control x}\marg{entry spline  control y}\marg{exit spline
+      control x}\marg{exit spline control y}%
+}
+    \meta{time}是表示秒的数字（因此|0.5|表示 500\,ms）。
+
+    一个时间--值对与下一个对之间的样条，由时刻后面的四个参数指定。前两个指定该时间--值对之前区间的第二个控制点（称为“进入”控制点），后两个指定该对之后区间的第一个控制点（称为“退出”控制点）。例如看下面的调用：
+    %
+\begin{codeexample}[code only]
+\pgfsysanimkeytime{10}{0.1}{0.2}{0.3}{0.4}
+\pgfsysanimvalscalar{100}
+\pgfsysanimkeytime{15}{0.5}{0.6}{0.7}{0.8}
+\pgfsysanimvalscalar{200}
+\end{codeexample}
+    %
+    这将创建（至少）时间区间$[10\,\mathrm s,15\,\mathrm s]$，该区间的控制点为$(0.3,0.4)$和$(0.5,0.6)$。
+
+    控制点所在的“坐标”系不同于时间--值对本身：时间--值对用表示秒的数字和某个专用命令给出的值指定，而控制点用$0$到$1$之间的数字指定，各自表示时间区间或值区间的一个分数。例子中，时间区间为$[10\,\mathrm s,15\,\mathrm s]$，值区间为$[100,200]$。这意味着控制点$(0.3,0.4)$实际指向时间--值$(11.5\,\mathrm s,140)$。该区间内的“时间--值曲线”于是为“\texttt{(10s,100) .. controls (11.5s,140) and (12.5s,160) .. (15s,200)}”。
+
+    注意，把控制点始终设为$(1,1)$和$(0,0)$，即可在时间--值对之间得到线性插值。
+
+    有两种特殊情形：当后两个参数（退出样条）取特殊值|stay|和|0|时，属性值会“保持”到下一时刻的下一个值（然后再“跳”到下一个值）。这大致对应一个“无穷大”的\meta{exit spline control x}。类似地，当进入样条参数取特殊值|jump|和|1|时，指定前一个值的瞬间，值立即从前一个值跳到下一个值。
+\end{command}
+
+\begin{command}{\pgfsysanimkeybase}
+\end{command}
+%
+\begin{command}{\pgfsys@animation@base}
+    此命令可用在通常使用|\pgfsys@animation@time|的任何位置。效果是：下一个值不成为时间线的一部分，而成为无动画生效时该属性所用的值。（通常，动画未生效时根本不设值，值从周围作用域继承。）
+\end{command}
+
+可能存在多个活跃时间线同时“试图修改”给定属性。此时用以下规则判断哪条时间线“胜出”：
+%
+\begin{enumerate}
+    \item 若当前时刻没有动画生效（所有动画要么尚未开始，要么已经结束），则使用代码中最后遇到的动画所给的基值。（若无基值，属性取自周围作用域。）
+    \item 若有多个活跃动画，使用最后开始的那个，取其值。
+    \item 若有多个同时开始的活跃动画，使用代码中最后出现的那个。
+\end{enumerate}
+
+注意，这些规则不适用于画布变换，因为画布变换总是可加的（换句话说，它们始终全部活跃，效果累加）。
+
+
+\subsection{指定时间线的命令：指定值}
+
+以下命令用于指定时间线的值。每使用其中一条命令，就向时间线添加一个时间--值对。必须使用哪条命令取决于待动画化属性的类型（见|\pgfsysanimate|各命令条目，其中列出了必须使用的命令）。
+
+\begin{command}{\pgfsysanimvalcurrent}
+\end{command}
+\begin{command}{\pgfsys@animation@val@current}
+    创建一个时间--值对，其值为属性当前所具有的值。此命令只能配合“真实”动画使用；与快照一起使用会报错。
+\end{command}
+
+\begin{command}{\pgfsysanimvaltext\marg{text}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@text\marg{text}}
+    创建一个时间--值对，其值为某段文本。允许哪些文本取决于待动画化属性。
+\end{command}
+
+\begin{command}{\pgfsysanimvalscalar\marg{number}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@scalar\marg{number}}
+    创建一个时间--值对，其值为像|0.5|或|-2.25|这样的数字。
+\end{command}
+
+\begin{command}{\pgfsysanimvaldimension\marg{dimension}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@dimension\marg{dimension}}
+    创建一个时间--值对，其值为像|0.5pt|或|-2in|这样的\TeX{}长度。
+\end{command}
+
+\begin{command}{\pgfsysanimvalcolorrgb\marg{red}\marg{green}\marg{blue}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@color@rgb\marg{red}\marg{green}\marg{blue}}
+    创建一个时间--值对，其值为颜色，由红、绿、蓝三部分的三个 0 到 1 之间的分数指定。
+\end{command}
+
+\begin{command}{\pgfsysanimvalcolorcmyk\marg{cyan}\marg{magenta}\marg{yellow}\marg{black}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@color@cmyk\marg{cyan}\marg{magenta}\marg{yellow}\marg{black}}
+    创建一个时间--值对，其值为颜色，由青、品红、黄、黑四部分的四个 0 到 1 之间的分数指定。
+\end{command}
+
+\begin{command}{\pgfsysanimvalcolorcmy\marg{cyan}\marg{magenta}\marg{yellow}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@color@cmy\marg{cyan}\marg{magenta}\marg{yellow}}
+    同|\pgfsysanimvalcolorcmyk|，但不含黑色部分。
+\end{command}
+
+\begin{command}{\pgfsysanimvalcolorgray\marg{gray value}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@color@gray\marg{gray value}}
+    创建一个时间--值对，其值为灰度值（0 到 1 之间的分数）。
+\end{command}
+
+\begin{command}{\pgfsysanimvalpath\marg{low-level path construction commands}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@path\marg{low-level path construction command}}
+    创建一个时间--值对，其值为路径。\meta{low-level commands}必须由一串路径构造命令组成，如|\pgfsys@lineto|或|\pgfsyssoftpath@linetotoken|（更准确地说，这些命令应构成由花括号包裹的\TeX{}记号和长度列表）。每次调用此命令，记号和数字的序列必须相同。动画期间，只且恰好对数字进行插值。
+\end{command}
+
+\begin{command}{\pgfsysanimvaltranslate\marg{x dimension}\marg{y dimension}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@translate\marg{x dimension}\marg{y dimension}}
+    创建一个时间--值对，其值为坐标。长度必须是\TeX{}长度。
+\end{command}
+
+\begin{command}{\pgfsysanimvalscale\marg{x scale}\marg{y scale}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@scale\marg{x scale}\marg{y scale}}
+    创建一个时间--值对，其值为一对标量值。
+\end{command}
+
+\begin{command}{\pgfsysanimvalviewbox\marg{$x_1$}\marg{$y_1$}\marg{$x_2$}\marg{$y_2$}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@viewbox\marg{$x_1$}\marg{$y_1$}\marg{$x_2$}\marg{$y_2$}}
+    创建一个时间--值对，其值为视框。左下角为$(x_1,y_1)$，由两个\TeX{}长度组成，右上角为$(x_2,y_2)$。
+\end{command}
+
+\begin{command}{\pgfsysanimvaldash\marg{pattern}\marg{phase}}
+\end{command}
+\begin{command}{\pgfsys@animation@val@dash\marg{pattern}\marg{phase}}
+    创建一个时间--值对，其值为虚线样式和相位，语法与|\pgfsys@setdash|相同。
+\end{command}
+
+
+\subsection{指定计时的命令：重复}
+
+\begin{command}{\pgfsysanimkeyrepeat{number of times}}
+\end{command}
+\begin{command}{\pgfsys@animation@repeat\marg{number of times}}
+    指定动画应重复\meta{number of times}次，可为分数。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyrepeat{2.5}
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeyrepeatindefinite}
+\end{command}
+\begin{command}{\pgfsys@animation@repeat@indefinite}
+    指定动画应无限重复。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyrepeatindefinite
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeyrepeatdur\meta{seconds}}
+\end{command}
+\begin{command}{\pgfsys@animation@repeat@dur\meta{seconds}}
+    指定动画应重复，直到经过\meta{seconds}秒。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyrepeatdur{5}
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{指定计时的命令：起点与终点}
+
+通常，动画在图形显示时开始。用以下命令可以改变此行为：例如，你可以指定动画在某个按钮被按下或某个键被击中时开始。类似地，也可以用这些命令指定动画提前停止，例如在按钮被按下时。
+
+注意，所有指定动画时间线非标准起点（或终点）的命令，都指时间线的$0\,\mathrm s$时刻实际应在何时。若时间线的首个时间--值点在 2\,s，而你指定动画起点为按钮点击后一秒，则按钮被按下三秒后，属性才达到该时间--值点所指定的值。
+
+以下所有命令的最后一个参数取文本|begin|或|end|。
+
+可以多次调用这些命令，从而得到多个不同的可能起点（或终点）。
+
+\begin{command}{\pgfsysanimkeyoffset\marg{time offset}\marg{begin or end}}
+\end{command}
+\begin{command}{\pgfsys@animation@offset\marg{time offset}\marg{begin or end}}
+    指定（除其他起点或终点外）动画时间线应在图形显示后\meta{time offset}秒开始（或结束）。例如，下例中动画会在 5\,s 后自动开始，\emph{或}在按钮被按下时开始。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+render instead={
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyoffset{5}{begin}
+  \pgfsysanimkeysnapshotstart{5}
+  \pgfsysanimate{translate} }
+    }]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyoffset{5}{begin}
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeysyncbegin\marg{sync base id}\marg{type}\marg{time offset}\marg{begin or end}}
+\end{command}
+\begin{command}{\pgfsys@animation@syncbegin\marg{sync base id}\marg{type}\marg{time offset}\marg{begin or end}}
+    指定动画应在给定\meta{type}的\meta{sync base id}开始后\meta{time offset}秒开始。这里的\meta{sync base id}必须已用|\pgfsys@new@id|取得。
+
+    同步基的思路是：你设置一个动画并为其命名，其他动画可以与它同时开始。唯一目的是以这种方式编排其他动画的动画，称为\emph{同步基}。
+\end{command}
+
+\begin{command}{\pgfsysanimkeysyncend\marg{sync base id}\marg{type}\marg{time offset}\marg{begin or end}}
+\end{command}
+\begin{command}{\pgfsys@animation@syncend\marg{sync base id}\marg{type}\marg{time offset}\marg{begin or end}}
+    作用同|\pgfsysanimkeysyncbegin|，只是动画在同步基结束时开始（或结束）。
+\end{command}
+
+\begin{command}{\pgfsysanimkeyevent\marg{id}\marg{type}\marg{event name}\marg{time offset}\marg{begin or end}}
+\end{command}
+\begin{command}{\pgfsys@animation@event\marg{id}\marg{type}\marg{event name}\marg{time offset}\marg{begin or end}}
+    指定动画应在某个\emph{事件}发生后\meta{time offset}秒开始（或结束）。可能有哪些事件取决于具体输出语言，以下是\textsc{svg}目前支持的事件：
+    %
+    \begin{itemize}
+        \item |click|：给定\meta{id}和\meta{type}的对象被点击时发生。
+        \item |focusin|和|focusout|：焦点进入或离开对象时发生。
+        \item |mouseup|、|mousedown|、|mouseover|、|mousemove|和|mouseout|：鼠标在对象上按下抬起、移到对象上、划过对象、或移出对象时发生。
+    \end{itemize}
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyevent{\nodeid}{}{mouseup}{}{begin}
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyevent{\nodeid}{}{mousedown}{}{begin}
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyevent{\nodeid}{}{mouseover}{}{begin}
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyevent{\nodeid}{}{mousemove}{}{begin}
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyevent{\nodeid}{}{mouseout}{}{begin}
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeyrepeatevent\marg{id}\marg{type}\marg{repeat count}\marg{time offset}\marg{begin or end}}
+\end{command}
+\begin{command}{\pgfsys@animation@repeat@event\marg{id}\marg{type}\marg{repeat count}\marg{time offset}\marg{begin or end}}
+    当另一个动画达到某个重复次数时，本动画以一定偏移开始（或结束）。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-5mm}
+  \pgfsysanimkeyrepeatdur{5}
+  \pgfsys@new@id{\animationid}
+  \pgfsys@use@id{\animationid}
+  \pgfsysanimate{translate}
+  \global\let\animationid\animationid }
+\tikz {
+  \pgfidrefnextuse{\objid}{other}
+  \pgfsysanimkeyrepeatevent{\animationid}{}{2}{0}{begin}
+  \pgfsysanimkeysnapshotstart{4}
+  \pgfsysanimkeywhom{\objid}{}
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-5mm}
+  \pgfsysanimate{translate}
+  \node [fill=red, text=white, circle] (other) {Other}; }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeyaccesskey\marg{character}\marg{time offset}\marg{begin or end}}
+\end{command}
+\begin{command}{\pgfsys@animation@accesskey\marg{character}\marg{time offset}\marg{begin or end}}
+    按下某个键时开始或结束动画。注意，出于安全原因（防止键盘记录器），某些浏览器可能不支持此事件。
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyaccesskey{s}{}{begin}
+  \pgfsysanimate{translate}
+}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{指定计时的命令：重启行为}
+
+\begin{command}{\pgfsysanimkeyrestartalways}
+\end{command}
+\begin{command}{\pgfsys@animation@restart@always}
+    定义动画可在任何时候重启。这是默认值。
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyrestartalways
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeyrestartnever}
+\end{command}
+\begin{command}{\pgfsys@animation@restart@never}
+    定义动画一旦播放过就不能重启。
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyrestartnever
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeyrestartwhennotactive}
+\end{command}
+\begin{command}{\pgfsys@animation@restart@whennotactive}
+    定义动画运行期间不能重启。
+    %
+\begin{codeexample}[
+    width=2cm,
+    preamble={\usetikzlibrary{animations}},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyrestartwhennotactive
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeyfreezeatend}
+\end{command}
+\begin{command}{\pgfsys@animation@freezeatend}
+    动画结束时，问题在于动画的“效果”（如更改颜色或平移坐标系）应消失还是“保持有效”。用此键指定：动画结束时，属性的最后一个值保持生效。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyfreezeatend
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeyremoveatend}
+\end{command}
+\begin{command}{\pgfsys@animation@removeatend{}}
+    |\pgfsysanimkeyfreezeatend|的对立面。这是默认值。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-1cm}
+  \pgfsysanimkeyremoveatend
+  \pgfsysanimate{translate} }
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{指定累加的命令}
+
+动画指定对象的属性如何随时间变化。当多个动画同时更改同一值时，为该属性给出的最后一个值“胜出”，但画布动画例外——它总是累加。此外，当为属性指定重复时，每一轮重复期间的值可以累加：
+
+\begin{command}{\pgfsysanimkeyaccumulate{}}
+\end{command}
+\begin{command}{\pgfsys@animation@accumulate{}}
+    指定动画的每一轮重复，都像把此前各轮重复达到的最后值加到当前值上那样工作。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-5mm}
+  \pgfsysanimkeyaccumulate
+  \pgfsysanimkeyrepeatdur{5}
+  \pgfsysanimate{translate}  }
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsysanimkeynoaccumulate{}}
+\end{command}
+\begin{command}{\pgfsys@animation@noaccumulate{}}
+    指定每一轮重复都重置待动画化的值。这是默认值。
+    %
+\begin{codeexample}[
+    width=6cm,
+    preamble={\usetikzlibrary{animations}},
+    animation list={1,2,3,4,5,6,7,8},
+]
+\animationexample{node}{}{
+  \pgfsysanimkeytime{0}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{0cm}
+  \pgfsysanimkeytime{2}{1}{1}{0}{0}
+  \pgfsysanimvaltranslate{0cm}{-5mm}
+  \pgfsysanimkeynoaccumulate
+  \pgfsysanimkeyrepeatdur{5}
+  \pgfsysanimate{translate}  }
+\end{codeexample}
+    %
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

@@ -1,0 +1,555 @@
+% Copyright 2019 by Mark Wibrow
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{带装饰的路径}
+\label{section-tikz-decorations}
+
+\subsection{概述}
+
+装饰是一个通用概念，用于让（子）路径“更有趣”。
+在深入细节之前，先看几个例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{
+    decorations.pathmorphing,
+    decorations.pathreplacing,
+    decorations.shapes,
+}}]
+\begin{tikzpicture}[thick]
+  \draw                                                (0,3)   -- (3,3);
+  \draw[decorate,decoration=zigzag]                    (0,2.5) -- (3,2.5);
+  \draw[decorate,decoration=brace]                     (0,2)   -- (3,2);
+  \draw[decorate,decoration=triangles]                 (0,1.5) -- (3,1.5);
+  \draw[decorate,decoration={coil,segment length=4pt}] (0,1)   -- (3,1);
+  \draw[decorate,decoration={coil,aspect=0}]           (0,.5)  -- (3,.5);
+  \draw[decorate,decoration={expanding waves,angle=7}] (0,0)   -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \node [fill=red!20,draw,decorate,decoration={bumps,mirror},
+         minimum height=1cm]
+  {Bumpy};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \filldraw[fill=blue!20]                    (0,3)
+  decorate [decoration=saw]             { -- (3,3) }
+  decorate [decoration={coil,aspect=0}] { -- (2,1) }
+  decorate [decoration=bumps]           { -| (0,3) };
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[pre={\pgfmathsetseed{1}},preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \node [fill=yellow!50,draw,thick, minimum height=2cm, minimum width=3cm,
+         decorate, decoration={random steps,segment length=3pt,amplitude=1pt}]
+    {Saved from trash};
+\end{tikzpicture}
+\end{codeexample}
+
+装饰的总体思路如下：首先，你使用常规的路径构造命令构造一条路径。
+得到的路径本质上是一系列直线和曲线。你并不直接用这条路径进行
+填充或绘制，而是可以指定它作为某种装饰的
+基础。此时，根据所用装饰的不同，会沿着你所指定的
+路径构造出一条新路径。例如，使用 |zigzag|
+装饰时，新路径就是沿旧路径走向的一条锯齿线。
+
+来看一个例子：第一幅图中是一条
+由一条直线、一段圆弧和另一条直线组成的路径。第二幅图中，
+这条路径被用作装饰的基础。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz \fill
+  [fill=blue!20,draw=blue,thick] (0,0) -- (2,1) arc (90:-90:.5) -- cycle;
+\end{codeexample}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz \fill [decorate,decoration={zigzag}]
+  [fill=blue!20,draw=blue,thick] (0,0) -- (2,1) arc (90:-90:.5) -- cycle;
+\end{codeexample}
+
+也可以只装饰某条子路径（确切语法将在本节后文解释）。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz \fill [decoration={zigzag}]
+  [fill=blue!20,draw=blue,thick] (0,0) -- (2,1)
+    decorate { arc (90:-90:.5) } -- cycle;
+\end{codeexample}
+
+|zigzag| 装饰被称为\emph{路径变形}装饰，
+因为它把一条路径变形为另一条不同但拓扑等价的路径。
+并非所有装饰都是路径变形；装饰共有三种类型。
+
+\begin{enumerate}
+    \item 刚才提到的\emph{路径变形}装饰对路径进行
+变形：原本的直线之后可能变成波浪线，也可能
+带上凸起。不过，线终究还是线，
+路径变形装饰不会改变子路径的数量。
+
+        这类装饰的例子有 |snake| 或 |zigzag|
+装饰。许多此类装饰定义在库
+|decorations.pathmorphing| 中。
+
+    \item \emph{路径替换}装饰用一条
+完全不同的路径替换原路径，新路径只是“松散地基于”
+原路径。例如，|crosses| 装饰把路径替换为由
+一串十字组成的路径。注意下面的例子中填充
+路径没有效果，因为路径仅由（大量）
+互不相连的直线子路径组成：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes}}]
+\tikz \fill [decorate,decoration={crosses}]
+  [fill=blue!20,draw=blue,thick] (0,0) -- (2,1) arc (90:-90:.5) -- cycle;
+\end{codeexample}
+
+        路径替换装饰的例子有 |crosses|、|ticks| 或
+|shape backgrounds|。此类装饰定义在库
+|decorations.pathreplacing| 中，也定义在 |decorations.shapes| 中。
+    \item \emph{路径移除}装饰会完全删除
+待装饰的路径。因此，它们对正在构造的主路径没有
+影响；相反，它们通常带有大量\emph{副作用}。
+例如，它们可能沿（被移除的）路径“写出一些文字”，
+或者沿此路径放置节点。注意，对于
+这类装饰，主路径的路径使用命令不会影响
+装饰的外观。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\tikz \fill [decorate,decoration={text along path,
+               text=This is a text along a path. Note how the path is lost.}]
+  [fill=blue!20,draw=blue,thick] (0,0) -- (2,1) arc (90:-90:.5) -- cycle;
+\end{codeexample}
+        %
+\end{enumerate}
+
+各种装饰定义在不同的装饰库中，详见
+第~\ref{section-library-decorations}节。也可以
+定义自己的装饰，见第~\ref{section-base-decorations}节，但
+需要使用 \pgfname\ 基础层，并涉及一些理论知识。
+
+装饰可以用于装饰已经被装饰过的路径。下面
+三幅图中，我们从一条简单路径开始，先装饰一次，然后
+再对装饰后的路径再次装饰。
+%
+\begin{codeexample}[]
+\tikz \fill [fill=blue!20,draw=blue,thick]
+  (0,0) rectangle (3,2);
+\end{codeexample}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz \fill [fill=blue!20,draw=blue,thick]
+  decorate[decoration={zigzag,segment length=10mm,amplitude=2.5mm}]
+    { (0,0) rectangle (3,2) };
+\end{codeexample}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{
+    decorations.pathmorphing,
+    decorations.shapes,
+}}]
+\tikz \fill [fill=blue!20,draw=blue,thick]
+  decorate[decoration={crosses,segment length=2mm}] {
+    decorate[decoration={zigzag,segment length=10mm,amplitude=2.5mm}] {
+      (0,0) rectangle (3,2)
+    }
+  };
+\end{codeexample}
+
+最后提一句警示：装饰的排版可能相当慢，而且
+可能不够精确。原因在于 \pgfname\ 必须在后台进行
+\emph{大量}相当复杂的计算，而 \TeX\ 并不
+擅长数学运算。装饰应用于直线段时最快，但即便
+如此也比其他替代方案慢得多。例如，|ticks|
+装饰可以通过巧妙使用虚线图案来模拟，而虚线
+图案的排版速度实际上要快上千倍。不过，对
+大多数装饰而言，并没有真正的替代方案。
+
+\begin{tikzlibrary}{decorations}
+    要使用装饰，首先必须加载一个 |decorations| 库。
+这个 |decorations| 库定义了下文描述的基本选项，
+但不定义任何新装饰。新装饰由
+|decorations.text| 之类的库定义。由于这些更专用的库
+会自动包含 |decorations| 库，你通常无需为此
+操心。
+\end{tikzlibrary}
+
+
+\subsection{使用 decorate 路径命令装饰子路径}
+
+装饰（子）路径最通用的方式是下面这个路径命令。
+
+\begin{pathoperation}{decorate}{\opt{\oarg{选项}}\marg{子路径}}
+    该路径操作使用当前装饰来装饰
+\meta{子路径}。根据装饰的不同，它可能延伸
+也可能不延伸当前路径。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \draw decorate [decoration={name=zigzag}]
+         { (0,0) .. controls (0,2) and (3,0) .. (3,2) |- (0,0) };
+\end{tikzpicture}
+\end{codeexample}
+    %
+    路径可以包含直线、曲线、矩形、圆弧、圆、
+椭圆，甚至已经被装饰过的路径（也就是说，你可以嵌套
+应用 |decorate| 路径命令，见下文）。
+
+    由于 \TeX\ 的精度有限，
+在跨越输入线段边界时，偶尔可能出现
+定位上的小误差。
+
+    你可以在 \meta{子路径} 内部正常使用节点。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{
+    decorations.pathmorphing,
+    decorations.shapes,
+}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \draw decorate [decoration={name=zigzag}]
+    { (0,0) -- (2,2) node (hi) [left,draw=red] {Hi!} arc(90:0:1)};
+
+  \draw [blue] decorate [decoration={crosses}] {(3,0) -- (hi)};
+\end{tikzpicture}
+\end{codeexample}
+
+    下面的键用于选择装饰，并为装饰选择
+进一步的“渲染选项”。
+
+    \begin{key}{/pgf/decoration=\meta{装饰选项}}
+            \keyalias{tikz}
+        该选项用于指定使用哪一种装饰及其外观。注意，
+这个键\emph{不会}立即应用任何装饰；真正装饰
+路径需要借助 |decorate| 路径命令或 |decorate|
+选项。|decoration| 选项原则上只用于指定应使用
+哪一种装饰。你也可以在图片或作用域的开头
+使用此选项，指定每次调用
+|decorate| 路径命令时所用的装饰。自然，任何局部选项
+都会覆盖 |decorate| 路径命令的这些“全局”
+选项。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{
+    decorations.pathmorphing,
+    decorations.shapes,
+}}]
+\begin{tikzpicture}[decoration=zigzag]
+  \draw       decorate                      {(0,0) -- (3,2)};
+  \draw [red] decorate [decoration=crosses] {(0,2) -- (3,0)};
+\end{tikzpicture}
+\end{codeexample}
+
+        \meta{装饰选项}是一些特殊选项（路径
+前缀为 |/pgf/decoration/|），用于决定装饰的
+属性。哪些选项适合某种装饰，很大程度上取决于
+该装饰本身，你需要在该装饰的文档中查阅相应
+选项，见第~\ref{section-library-decorations}节。
+
+        有一个选项（仅在 \tikzname 中可用）比较特殊：
+        %
+        \begin{key}{/pgf/decoration/name=\meta{名称} (initially none)}
+            使用此键设置要使用的装饰。\meta{名称}
+既可以是一个普通装饰，也可以是一个元装饰（只有当你希望
+定义自己的装饰时，才需要关心二者的区别）。
+
+            如果把 \meta{名称} 设为 |none|，则不添加任何装饰。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \draw decorate [decoration={name=zigzag}]
+         { (0,0) .. controls (0,2) and (3,0) .. (3,2) };
+\end{tikzpicture}
+\end{codeexample}
+            %
+            由于此选项使用得非常频繁，你也可以省略
+|name=| 部分。因此上面的例子可以改写得更
+简洁：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+  \draw [help lines] grid (3,2);
+  \draw decorate [decoration=zigzag]
+         { (0,0) .. controls (0,2) and (3,0) .. (3,2) };
+\end{tikzpicture}
+\end{codeexample}
+            %
+            一般而言，在解析 \meta{装饰选项}
+时，对于每个未知的键，都会检查该键是否恰好是一个
+（元）装饰；若是，则为该键执行
+|name| 选项。
+        \end{key}
+
+        还有一些选项允许你调整装饰
+相对于待装饰路径的位置，详见下文
+第~\ref{section-decorations-adjust}节。
+    \end{key}
+
+    请记住，有些装饰实际上会完全删除待装饰
+路径。在这种情况下，主路径的构造会在
+|decorate| 路径命令结束后继续。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}[decoration={text along path,text=
+      around and around and around and around we go}]
+
+  \draw (0,0) -- (1,1) decorate { -- (2,1) } -- (3,0);
+\end{tikzpicture}
+\end{codeexample}
+
+    允许嵌套 |decorate| 命令。此时，
+第一次装饰过程得到的路径会作为第二次装饰过程的
+待装饰路径。这在绘制分形时特别有用。
+|Koch snowflake| 装饰会把像
+\tikz\draw (0,0) -- (1,0); 这样的直线替换为
+\tikz[decoration=Koch snowflake] \draw decorate{(0,0) -- (1,0)};。
+把这一变换反复应用于三角形，会得到一个
+有点像雪花的分形，其名称也由此而来。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.fractals}}]
+\begin{tikzpicture}[decoration=Koch snowflake,draw=blue,fill=blue!20,thick]
+  \filldraw (0,0) -- ++(60:1) -- ++(-60:1) -- cycle ;
+  \filldraw decorate{ (0,-1) -- ++(60:1) -- ++(-60:1) -- cycle };
+  \filldraw decorate{ decorate{ (0,-2.5) -- ++(60:1) -- ++(-60:1) -- cycle }};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{pathoperation}
+
+
+\subsection{装饰整条路径}
+
+有时你可能希望装饰一条自己无法控制构造
+过程的路径。例如，节点背景路径被创建时，你
+没有机会发出 |decorate| 路径命令。在这种情况下可以使用
+下面的选项，它允许你“事后”装饰一条路径。
+
+\begin{key}{/tikz/decorate=\opt{\meta{布尔值}} (default true)}
+    设置此键后，整条路径在完成构造后会被
+装饰。用于装饰路径的装饰通过
+|decoration| 方式设置，与 |decorate| 路径
+命令完全相同。事实上，下面两条命令效果相同：
+    %
+    \begin{enumerate}
+        \item |\path decorate[|\meta{选项}|] {|\meta{路径}|};|
+        \item |\path [decorate,|\meta{选项}|] |\meta{路径}|;|
+    \end{enumerate}
+    %
+    |decorate| 选项的主要用途在于：你也可以把它
+用于节点。这时它会装饰节点的背景路径。注意，
+用这种方式只能装饰背景路径一次。也就是说，
+与 |decorate| 路径命令不同，你不能两次应用
+此选项（再应用一次只会把它设为 |true|）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{
+    decorations.pathmorphing,
+    decorations.text,
+    shapes.geometric,
+}}]
+\begin{tikzpicture}[decoration=zigzag]
+  \draw [help lines] (0,0) grid (3,5);
+
+  \draw [fill=blue!20,decorate] (1.5,4) circle [radius=1cm];
+
+  \node at (1.5,2.5) [fill=red!20,decorate,ellipse] {Ellipse};
+
+  \node at (1.5,1) [inner sep=6mm,fill=red!20,decorate,ellipse,decoration=
+    {text along path,text={This is getting silly}}] {Ellipse};
+\end{tikzpicture}
+\end{codeexample}
+
+    上一个例子中，|text along path| 装饰
+删除了路径。在这种情况下，使用前动作（preaction）
+或后动作（postaction），让装饰只在主路径
+被使用之前或之后应用，会很有用。顺便说一句，
+这是 |decorate| 选项的又一种用法，
+是 decorate 路径命令无法实现的。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{
+    decorations.pathmorphing,
+    decorations.text,
+    shapes.geometric,
+}}]
+\begin{tikzpicture}[decoration=zigzag]
+  \node at (1.5,1) [inner sep=6mm,fill=red!20,ellipse,
+    postaction={decorate,decoration=
+    {text along path,text={This is getting silly}}}] {Ellipse};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    这里是一个更实用的例子，使用后动作
+在主路径绘制完成后再添加路径。
+    %
+% \catcode`\|12 % !?
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.text}}]
+\begin{tikzpicture}
+\draw [help lines] grid (3,2);
+\fill [draw=red,fill=red!20,
+         postaction={decorate,decoration={raise=2pt,text along path,
+           text=around and around and around and around we go}}]
+  (0,1) arc (180:-180:1.5cm and 1cm);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{调整装饰}
+\label{section-decorations-adjust}
+
+\subsubsection{相对于待装饰路径定位装饰}
+
+以下选项仅在 \tikzname 中可用，允许你
+修改装饰相对于待装饰路径的定位。
+
+\begin{key}{/pgf/decoration/raise=\meta{长度} (initially 0pt)}
+    装饰的各线段相对于待装饰路径抬高
+\meta{长度}。更准确地说，当我们沿路径前进时，
+路径线段向路径“左侧”偏移这么多。这种抬高
+是在使用 |transform| 选项（见下文）
+设置的任何变换之后、并在其基础上额外进行的。
+
+    负的 \meta{长度} 会把装饰向待装饰路径的“右侧”偏移。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \draw (0,0) -- (1,1) arc (90:0:2 and 1);
+  \draw      decorate [decoration=crosses]
+        { (0,0) -- (1,1) arc (90:0:2 and 1) };
+  \draw[red] decorate [decoration={crosses,raise=5pt}]
+        { (0,0) -- (1,1) arc (90:0:2 and 1) };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/decoration/mirror=\opt{\meta{布尔值}}}
+    使装饰的各线段沿待装饰路径镜像翻转。
+这是在使用 |transform| 和/或 |raise|
+选项设置的任何变换之后、并在其基础上额外进行的。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathreplacing}}]
+\begin{tikzpicture}
+  \node (a)          {A};
+  \node (b) at (2,1) {B};
+  \draw                                                    (a) -- (b);
+  \draw[decorate,decoration=brace]                         (a) -- (b);
+  \draw[decorate,decoration={brace,mirror},red]            (a) -- (b);
+  \draw[decorate,decoration={brace,mirror,raise=5pt},blue] (a) -- (b);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/decoration/transform=\meta{变换}}
+    此键允许你指定应用于装饰各线段的一般
+\meta{变换}。这些变换先于 |raise| 和 |mirror|
+变换应用，并且彼此独立。\meta{变换}应是普通的
+\tikzname\ 变换，如 |shift| 或 |rotate|。
+
+    下面的例子使用 |shift only| 变换，确保
+十字\emph{不}随路径倾斜。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.shapes}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \draw (0,0) -- (1,1) arc (90:0:2 and 1);
+  \draw[red,very thick] decorate [decoration={
+               crosses,transform={shift only},shape size=1.5mm}]
+        { (0,0) -- (1,1) arc (90:0:2 and 1) };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{提前或延后开始与结束装饰}
+
+有时你可能希望在路径上稍早一点“结束”
+装饰。例如，你可能希望 |snake| 装饰在距
+路径末端 5mm 处停止，然后以直线继续。实现这一
+效果有多种方式，但最简单的可能是 |pre| 和
+|post| 选项，它们仅在 \tikzname 中有效。
+不过请注意，它们只能用于普通装饰，
+不能用于元装饰。
+
+\begin{key}{/pgf/decoration/pre=\meta{装饰} (initially lineto)}
+    此键设置主装饰开始之前应使用的装饰。
+\meta{装饰}将在 |pre length| 长度内使用，
+默认该长度为 |0pt|。因此，要让 |pre|
+选项产生任何效果，还需要设置 |pre length|
+选项。
+    %
+    % TODO: Nesting tikzpictures is NOT supported
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz [decoration={zigzag,pre=lineto,pre length=1cm}]
+  \draw [decorate] (0,0) -- (2,1) arc (90:0:1);
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz [decoration={zigzag,pre=moveto,pre length=1cm}]
+  \draw [decorate] (0,0) -- (2,1) arc (90:0:1);
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{
+    decorations.pathmorphing,
+    decorations.shapes,
+}}]
+\tikz [decoration={zigzag,pre=crosses,pre length=1cm}]
+  \draw [decorate] (0,0) -- (2,1) arc (90:0:1);
+\end{codeexample}
+
+    注意，默认的 |pre| 选项是 |lineto|，
+而不是 |curveto|。这意味着默认的 |pre|
+装饰不会跟随曲线（出于效率
+原因）。如果你的路径是曲线，请把
+|pre| 键改为 |curveto|。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz [decoration={zigzag,pre length=3cm}]
+  \draw [decorate] (0,0) -- (2,1) arc (90:0:1);
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz [decoration={zigzag,pre=curveto,pre length=3cm}]
+  \draw [decorate] (0,0) -- (2,1) arc (90:0:1);
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/decoration/pre length=\meta{长度} (initially 0pt)}
+    此键设置使用前装饰的距离。
+如果你不需要/不想要前装饰，把此键设为 |0pt|（必须是这一确切字符串，而不只是取值相同的东西，例如 |0cm|）。
+\end{key}
+
+\begin{key}{/pgf/decorations/post=\meta{装饰} (initially lineto)}
+    作用与 |pre| 相同，只是用于装饰的末端。
+\end{key}
+
+\begin{key}{/pgf/decorations/post length=\meta{长度} (initially 0pt)}
+    作用与 |pre length| 相同，只是用于装饰的末端。
+\end{key}
+
+下面是一个典型例子，展示这些键的用法：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\begin{tikzpicture}
+  [decoration=snake,
+   line around/.style={decoration={pre length=#1,post length=#1}}]
+
+  \draw[->,decorate]                  (0,0)    -- ++(3,0);
+  \draw[->,decorate,line around=5pt]  (0,-5mm) -- ++(3,0);
+  \draw[->,decorate,line around=1cm]  (0,-1cm) -- ++(3,0);
+\end{tikzpicture}
+\end{codeexample}

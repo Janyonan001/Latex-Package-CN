@@ -1,0 +1,772 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{构造路径}
+
+\subsection{概述}
+
+\pgfname 中“绘图的基本实体”是\emph{路径}。路径由若干部分组成，每部分
+要么是闭合曲线，要么是开放曲线。开放曲线有起点和终点，中间由若干
+\emph{段}组成，每段要么是直线，要么是贝塞尔曲线。下面是一个路径（红色）
+示例，由两部分组成，一条开放、一条闭合：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=2]
+  \draw[thick,red]
+       (0,0) coordinate (a)
+    -- coordinate (ab) (1,.5) coordinate (b)
+    .. coordinate (bc) controls +(up:1cm) and +(left:1cm) .. (3,1)  coordinate (c)
+       (0,1) -- (2,1) -- coordinate (x) (1,2) -- cycle;
+
+  \draw (a)  node[below] {start part 1}
+        (ab) node[below right] {straight segment}
+        (b)  node[right] {end first segment}
+        (c)  node[right] {end part 1}
+        (x)  node[above right]  {part 2 (closed)};
+\end{tikzpicture}
+\end{codeexample}
+
+路径本身没有“效果”，也就是说不会在页面上留下任何痕迹，它只是平面上
+的一组点。不过，你可以以不同方式\emph{使用}路径。最自然的操作是
+\emph{描画}（也称\emph{绘制}）和\emph{填充}。描画可以想象成拿起一支
+一定直径的笔，“沿着路径移动”。填充意味着路径“内部”的一切都被纯色
+填满。当然，开放的部分必须先闭合，路径才能被填充。
+
+在 \pgfname 中，构造路径的命令很多，都以 |\pgfpath| 开头。也有
+\emph{使用}路径的命令，不过大多数操作都可以通过带适当参数调用
+|\pgfusepath| 完成。
+
+作为附带效果，路径构造命令会维护两个边界框：一个是当前路径的边界框，
+另一个是当前图片中所有路径的边界框。详见第~\ref{section-bb}节。
+
+每条路径构造命令都会以某种方式延伸当前路径。“当前路径”是一个跨
+\TeX\ 分组持续存在的全局实体。因此，在两次路径构造命令调用之间，你
+可以进行任意计算，甚至开关 \TeX\ 分组。只有调用 |\pgfusepath| 命令
+时（或直接使用软路径子系统时，见第~\ref{section-soft-paths}节），
+当前路径才被“清空”。
+
+
+\subsection{移动到路径操作}
+
+最基本的操作是移动到操作。它必须出现在路径开头，不过有些路径构造
+命令（如 |\pgfpathrectangle|）会隐式生成移动到。移动到操作也可用于
+开始路径的新部分。
+
+\begin{command}{\pgfpathmoveto\marg{coordinate}}
+    此命令以像 |\pgfpointorigin| 这样的 \pgfname 坐标为参数。当当前
+    路径为空时，此操作从给定 \meta{coordinate} 开始路径；若路径已
+    部分构造完成，此命令结束当前路径部分并开始新部分。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{2cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{3cm}{0.5cm}}
+  \pgfpathlineto{\pgfpoint{3cm}{0cm}}
+  \pgfsetfillcolor{yellow!80!black}
+  \pgfusepath{fill,stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{2cm}{1cm}}
+  \pgfpathmoveto{\pgfpoint{2cm}{1cm}} % New part
+  \pgfpathlineto{\pgfpoint{3cm}{0.5cm}}
+  \pgfpathlineto{\pgfpoint{3cm}{0cm}}
+  \pgfsetfillcolor{yellow!80!black}
+  \pgfusepath{fill,stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    使用前，此命令会把当前坐标变换矩阵应用于 \meta{coordinate}。
+
+    必要时会更新当前路径和图片的边界框。
+\end{command}
+
+
+\subsection{直线到路径操作}
+
+\begin{command}{\pgfpathlineto\marg{coordinate}}
+    此命令以直线把当前路径延伸到给定 \meta{coordinate}。如果在路径
+    开头、之前没有任何其他路径构造命令（尤其没有移动到操作）时使用
+    此命令，\TeX\ 文件可能编译不出错误信息，但查看器在尝试渲染图片
+    时可能显示错误。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{2cm}{1cm}}
+  \pgfsetfillcolor{yellow!80!black}
+  \pgfusepath{fill,stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    使用前，此命令会把当前坐标变换矩阵应用于 \meta{coordinate}。
+
+    必要时会更新当前路径和图片的边界框。
+\end{command}
+
+
+\subsection{曲线到路径操作}
+
+\begin{command}{\pgfpathcurveto\marg{support 1}\marg{support 2}\marg{coordinate}}
+    此命令用一条贝塞尔曲线把当前路径从路径最后一点延伸到
+    \meta{coordinate}。\meta{support 1} 和 \meta{support 2} 是该
+    贝塞尔曲线的第一、第二支撑点。贝塞尔曲线的更多信息请参阅标准
+    计算机图形学教材。
+
+    与直线到命令一样，此命令不能是路径中的第一条路径构造命令。
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathcurveto
+    {\pgfpoint{1cm}{1cm}}{\pgfpoint{2cm}{1cm}}{\pgfpoint{3cm}{0cm}}
+  \pgfsetfillcolor{yellow!80!black}
+  \pgfusepath{fill,stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    使用前，此命令会把当前坐标变换矩阵应用于 \meta{coordinate}。
+
+    必要时会更新当前路径和图片的边界框。不过，边界框只是被简单放大到
+    足以包含所有支撑点和 \meta{coordinate}。这保证曲线完全落在边界框
+    内，但边界框通常会明显偏大。（对我而言）不清楚若不借助“一些
+    严肃的数学”来计算精确边界框，如何避免这一点。
+\end{command}
+
+\begin{command}{\pgfpathquadraticcurveto\marg{support}\marg{coordinate}}
+    此命令的工作方式与 |\pgfpathcurveto| 类似，只是使用二次贝塞尔曲线
+    而非三次，因此只需一个支撑点。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathquadraticcurveto
+    {\pgfpoint{1cm}{1cm}}{\pgfpoint{2cm}{0cm}}
+  \pgfsetfillcolor{yellow!80!black}
+  \pgfusepath{fill,stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    在内部，二次曲线被转换为三次曲线。唯一明显的效果是：计算边界框
+    所用的点是转换后曲线的控制点，而非 \meta{support}。主要后果是
+    边界框会比预期略紧凑；尤其，\meta{support} 不一定落在边界框内。
+\end{command}
+
+有两条命令只绘制三次贝塞尔曲线的一部分：
+
+\begin{command}{\pgfpathcurvebetweentime\marg{time $t_1$}\marg{time $t_2$}\marg{point p}\marg{point $s_1$}\marg{point $s_2$}\marg{point q}}
+    此命令绘制由 $p$、$s_1$、$s_2$、$q$ 描述的曲线在时刻 $t_1$ 与
+    $t_2$ 之间的部分。时刻 0 表示点 $p$，时刻 1 表示点 $q$。此命令
+    包含一个到第一个点的移动到操作。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw [thin] (0,0) .. controls (0,2) and (3,0) .. (3,2);
+  \pgfpathcurvebetweentime{0.25}{0.9}{\pgfpointxy{0}{0}}{\pgfpointxy{0}{2}}
+    {\pgfpointxy{3}{0}}{\pgfpointxy{3}{2}}
+  \pgfsetstrokecolor{red}
+  \pgfsetstrokeopacity{0.5}
+  \pgfsetlinewidth{2pt}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfpathcurvebetweentimecontinue\marg{time $t_1$}\marg{time $t_2$}\marg{point p}\marg{point $s_1$}\marg{point $s_2$}\marg{point q}}
+    此命令的工作方式与 |\pgfpathcurvebetweentime| 相同，只是\emph{不}
+    执行到第一个点的移动到操作。
+\end{command}
+
+
+\subsection{闭合路径操作}
+
+\begin{command}{\pgfpathclose}
+    此命令通过向当前部分的起点追加一条直线来闭合路径的当前部分。
+    请注意，闭合路径与用直线到操作向当前路径起点添加直线是有
+    \emph{区别}的。下面示例中三角形的上角展示了这一区别：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfsetlinewidth{5pt}
+  \pgfpathmoveto{\pgfpoint{1cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{0cm}{-1cm}}
+  \pgfpathlineto{\pgfpoint{1cm}{-1cm}}
+  \pgfpathclose
+  \pgfpathmoveto{\pgfpoint{2.5cm}{1cm}}
+  \pgfpathlineto{\pgfpoint{1.5cm}{-1cm}}
+  \pgfpathlineto{\pgfpoint{2.5cm}{-1cm}}
+  \pgfpathlineto{\pgfpoint{2.5cm}{1cm}}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{圆弧、椭圆和圆路径操作}
+
+到目前为止讨论的路径构造命令，足以创建“所有可能创建的”路径。不过，
+提供专门命令来创建实践中常见的某些形状（如圆）会很方便。
+
+下面描述向路径添加（经变换的）圆（或其部分）的命令。
+
+\begin{command}{\pgfpatharc\marg{start angle}\marg{end angle}{\ttfamily\char`\{}\meta{radius}\opt{| and |\meta{y-radius}}{\ttfamily\char`\}}}
+    此命令向当前路径追加一段圆（或椭圆）弧。想象半径为 \meta{radius}
+    的圆上、\meta{start angle} 与 \meta{end angle} 之间的曲线（若
+    $\meta{start angle} < \meta{end angle}$，曲线沿逆时针方向绕圆，
+    否则顺时针）。现在移动该曲线，使曲线起点落在路径上一个已有的
+    最后一点处。请注意，此命令\emph{不会}开始路径的新部分，这一点
+    对填充等用途很重要。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{0cm}{1cm}}
+  \pgfpatharc{180}{90}{.5cm}
+  \pgfpathlineto{\pgfpoint{3cm}{1.5cm}}
+  \pgfpatharc{90}{-45}{.5cm}
+  \pgfusepath{fill}
+\end{tikzpicture}
+\end{codeexample}
+
+    |\pgfpatharc{0}{360}{1cm}|“几乎”给出一个完整的圆。“几乎”是指
+    圆不会被闭合；可以用 |\pgfpathclose| 闭合它。
+
+    若给出可选的 \meta{y-radius}，则 \meta{radius} 是所取曲线所在
+    椭圆的 $x$ 半径，\meta{y-radius} 是其 $y$ 半径：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpatharc{180}{45}{2cm and 1cm}
+  \pgfusepath{draw}
+\end{tikzpicture}
+\end{codeexample}
+
+    “取弧”所用圆或椭圆的轴始终指向向上和向右。不过，当前坐标变换矩阵
+    会作用于圆弧。例如，可以借此旋转圆弧：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgftransformrotate{30}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpatharc{180}{45}{2cm and 1cm}
+  \pgfusepath{draw}
+\end{tikzpicture}
+\end{codeexample}
+
+    必要时更新当前路径和图片的边界框。除非应用旋转或错切变换，否则
+    边界框是紧凑的。
+\end{command}
+
+\begin{command}{\pgfpatharcaxes\marg{start angle}\marg{end angle}\marg{first axis}\marg{second axis}}
+    此命令与 |\pgfpatharc| 类似。主要区别在于如何指定取弧所用的椭圆
+    或圆。参数 \meta{first axis} 和 \meta{second axis} 是取弧椭圆的
+    $0^\circ$ 轴和 $90^\circ$ 轴。因此，|\pgfpatharc{0}{90}{1cm and 2cm}| 与下面效果相同：
+%
+\begin{verbatim}
+\pgfpatharcaxes{0}{90}{\pgfpoint{1cm}{0cm}}{\pgfpoint{0cm}{2cm}}
+\end{verbatim}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw (0,0) -- (2cm,5mm) (0,0) -- (0cm,1cm);
+
+  \pgfpathmoveto{\pgfpoint{2cm}{5mm}}
+  \pgfpatharcaxes{0}{90}{\pgfpoint{2cm}{5mm}}{\pgfpoint{0cm}{1cm}}
+  \pgfusepath{draw}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfpatharcto\marg{x-radius}\marg{y-radius}\marg{rotation} \marg{large arc flag}\marg{counterclockwise flag}\\\marg{target point}}
+    此命令（直接对应 \textsc{svg} 的圆弧路径命令）用于向路径添加
+    一段从当前点开始、到 \meta{target point} 结束的圆弧。该弧是
+    某个椭圆的一部分，椭圆按如下方式确定：想象一个半径为
+    \meta{x-radius} 和 \meta{y-radius}、绕中心旋转 \meta{rotation}
+    度的椭圆。在平面中移动这个椭圆时，恰好存在两个位置，使当前点
+    和目标点都落在椭圆边界上（病态情形除外）。随后用标志
+    \meta{large arc flag} 和 \meta{clockwise flag} 决定选取哪个
+    椭圆，以及选取该椭圆上的哪段弧。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \pgfpathmoveto{\pgfpoint{0mm}{20mm}}
+  \pgfpatharcto{3cm}{1cm}{0}{0}{0}{\pgfpoint{3cm}{1cm}}
+  \pgfusepath{draw}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    两个标志仅在求值为 |0| 时视为 false，否则为 true。若
+    \meta{large arc flag} 为 true，弧张角大于 $180^\circ$，否则
+    小于 $180^\circ$。\meta{clockwise flag} 用于决定使用两个椭圆
+    中的哪一个：标志为 true 时，弧从当前点逆时针走到目标点，否则
+    顺时针。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \pgfsetlinewidth{2pt}
+  % Flags 0 0: red
+  \pgfsetstrokecolor{red}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpatharcto{20pt}{10pt}{0}{0}{0}{\pgfpoint{20pt}{10pt}}
+  \pgfusepath{stroke}
+  % Flags 0 1: blue
+  \pgfsetstrokecolor{blue}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpatharcto{20pt}{10pt}{0}{0}{1}{\pgfpoint{20pt}{10pt}}
+  \pgfusepath{stroke}
+  % Flags 1 0: orange
+  \pgfsetstrokecolor{orange}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpatharcto{20pt}{10pt}{0}{1}{0}{\pgfpoint{20pt}{10pt}}
+  \pgfusepath{stroke}
+  % Flags 1 1: black
+  \pgfsetstrokecolor{black}
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpatharcto{20pt}{10pt}{0}{1}{1}{\pgfpoint{20pt}{10pt}}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    \emph{警告：} 此命令所需的内部计算数值上非常不稳定。尤其，弧
+    不一定真正终止于 \meta{target coordinate}，可能偏差数磅。受
+    \TeX\ 数值能力所限，目前无法实现更精确定位。唯一效果良好的
+    情形是所得角度为~$90^\circ$ 的整数倍。
+\end{command}
+
+\begin{command}{\pgfpatharctoprecomputed\marg{center point}\marg{start angle}\marg{end angle}\marg{end point}\\\marg{x-radius}\marg{y-radius}\marg{ratio x-radius/y-radius}\marg{ratio y-radius/x-radius}}
+    一种专门的圆弧操作，只要事先给出大量信息，它就既快速又数值稳定。
+
+    与 |\pgfpatharc| 不同，它显式插值起点和终点。
+
+    与 |\pgfpatharcto| 不同，此例程数值稳定且相当快，因为它依赖
+    大量已有信息。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \def\cx{1.5cm}% center x
+  \def\cy{1cm}% center y
+  \def\startangle{0}%
+  \def\endangle{270}%
+  \def\a{1.5cm}% xradius
+  \def\b{0.5cm}% yradius
+  \pgfmathparse{\a/\b}\let\abratio=\pgfmathresult
+  \pgfmathparse{\b/\a}\let\baratio=\pgfmathresult
+  %
+  % start point:
+  \pgfpathmoveto{\pgfpoint{\cx+\a*cos(\startangle)}{\cy+\b*sin(\startangle)}}%
+  \pgfpatharctoprecomputed
+    {\pgfpoint{\cx}{\cy}}
+    {\startangle}
+    {\endangle}
+    {\pgfpoint{\cx+\a*cos(\endangle)}{\cy+\b*sin(\endangle)}}% end point
+    {\a}
+    {\b}
+    {\abratio}
+    {\baratio}
+  \pgfusepath{draw}
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{command}{\pgfpatharctomaxstepsize}
+        |\pgfpatharctoprecomputed| 通过贝塞尔样条逼近圆弧，逼近质量
+        由网格宽度控制，初始为
+
+        |\def\pgfpatharctoprecomputed{45}|.
+
+        网格宽度以（完整的！）度数给出。网格宽度越小，圆弧逼近
+        越精确。
+
+        置空值可禁用样条逼近（整条弧使用单个三次多项式）。
+
+        该值必须是整数！
+    \end{command}
+\end{command}
+
+\begin{command}{\pgfpathellipse\marg{center}\marg{first axis}\marg{second axis}}
+    此命令向当前路径追加一个椭圆（若路径非空，则开始新部分）。椭圆
+    中心为 \meta{center}，\meta{first axis} 和 \meta{second axis}
+    是轴\emph{向量}。用一串适当的移动到、圆弧和闭合操作也能达到
+    同样效果，但此命令更简单快速。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfpathellipse{\pgfpoint{1cm}{0cm}}
+                 {\pgfpoint{1.5cm}{0cm}}
+                 {\pgfpoint{0cm}{1cm}}
+  \pgfusepath{draw}
+  \color{red}
+  \pgfpathellipse{\pgfpoint{1cm}{0cm}}
+                 {\pgfpoint{1cm}{1cm}}
+                 {\pgfpoint{-0.5cm}{0.5cm}}
+  \pgfusepath{draw}
+\end{tikzpicture}
+\end{codeexample}
+
+    此命令会对椭圆的所有坐标应用坐标变换。不过，变换只在椭圆
+    “概念上完成”之后应用。因此，向右 1cm 的平移只会把椭圆整体
+    右移 1cm，而不会给两个轴向量的 $x$ 坐标各加 1cm。
+
+    必要时更新当前路径和图片的边界框。
+\end{command}
+
+\begin{command}{\pgfpathcircle\marg{center}\marg{radius}}
+    |\pgfpathellipse| 的简写，中心取 \meta{center}，两个轴向量为
+    $(\meta{radius},0)$ 和 $(0,\meta{radius})$。
+\end{command}
+
+
+\subsection{矩形路径操作}
+
+另一个常见形状是矩形。有两条命令可向当前路径添加矩形，二者都会
+开始路径的新部分。
+
+\begin{command}{\pgfpathrectangle\marg{corner}\marg{diagonal vector}}
+    向路径添加一个矩形，其一个角为 \meta{corner}，对角为
+    $\meta{corner} + \meta{diagonal vector}$。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfpathrectangle{\pgfpoint{1cm}{0cm}}{\pgfpoint{1.5cm}{1cm}}
+  \pgfpathrectangle{\pgfpoint{1.5cm}{0.25cm}}{\pgfpoint{1.5cm}{1cm}}
+  \pgfpathrectangle{\pgfpoint{2cm}{0.5cm}}{\pgfpoint{1.5cm}{1cm}}
+  \pgfusepath{draw}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    此命令应用坐标变换，并紧凑地更新边界框。
+\end{command}
+
+\begin{command}{\pgfpathrectanglecorners\marg{corner}\marg{opposite corner}}
+    向路径添加一个矩形，其两个对角为 \meta{corner} 和
+    \meta{opposite corner}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \pgfpathrectanglecorners{\pgfpoint{1cm}{0cm}}{\pgfpoint{1.5cm}{1cm}}
+  \pgfusepath{draw}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    此命令应用坐标变换，并紧凑地更新边界框。
+\end{command}
+
+
+\subsection{网格路径操作}
+
+\begin{command}{\pgfpathgrid\oarg{options}\marg{first corner}\marg{second corner}}
+    向当前路径追加一个网格，即向路径添加（可能很多）个部分，每部分
+    由一条水平或竖直直线段组成。
+
+    概念上，原点属于网格，网格被裁剪到 \meta{first corner} 和
+    \meta{second corner} 指定的矩形内。但实际上并不发生裁剪（此
+    命令只是向当前路径添加部分），而是计算线条进入和离开“裁剪
+    区域”的位置，并据此向当前路径添加简单直线。
+
+    以下键影响网格：
+    %
+    \begin{key}{/pgf/stepx=\meta{dimension} (initially 1cm)}
+        水平步距。
+    \end{key}
+    %
+    \begin{key}{/pgf/stepy=\meta{dimension} (initially 1cm)}
+        竖直步距。
+    \end{key}
+    %
+    \begin{key}{/pgf/step=\meta{vector}}
+        把水平步距设为 \meta{vector} 的 $x$ 坐标，竖直步距设为其
+        $y$ 坐标。
+    \end{key}
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfsetlinewidth{0.8pt}
+  \pgfpathgrid[step={\pgfpoint{1cm}{1cm}}]
+    {\pgfpoint{-3mm}{-3mm}}{\pgfpoint{33mm}{23mm}}
+  \pgfusepath{stroke}
+  \pgfsetlinewidth{0.4pt}
+  \pgfpathgrid[stepx=1mm,stepy=1mm]
+    {\pgfpoint{-1.5mm}{-1.5mm}}{\pgfpoint{31.5mm}{21.5mm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    此命令应用坐标变换并更新边界框。与椭圆一样，变换应用于“概念上
+    完成”的网格。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgftransformrotate{10}
+  \pgfpathgrid[stepx=1mm,stepy=2mm]{\pgfpoint{0mm}{0mm}}{\pgfpoint{30mm}{30mm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsection{抛物线路径操作}
+
+\begin{command}{\pgfpathparabola\marg{bend vector}\marg{end vector}}
+    此命令向当前路径追加两条半抛物线。第一条从当前点开始，结束于
+    当前点加 \meta{bend vector}，弯曲点就在该端点。第二条半抛物线
+    从该弯曲点开始，结束于弯曲点加 \meta{end vector} 给出的点。
+
+    若把 \meta{end vector} 设为零向量，只追加一条从当前点到弯曲点
+    的半抛物线；若把 \meta{bend vector} 设为零向量，则只追加一条
+    经过当前点和 \meta{end vector}、弯曲点在当前点的半抛物线。
+
+    无法用此命令绘制不含弯曲点的抛物线部分。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  % Half-parabola going ``up and right''
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathparabola{\pgfpointorigin}{\pgfpoint{2cm}{4cm}}
+  \color{red}
+  \pgfusepath{stroke}
+
+  % Half-parabola going ``down and right''
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathparabola{\pgfpoint{-2cm}{4cm}}{\pgfpointorigin}
+  \color{blue}
+  \pgfusepath{stroke}
+
+  % Full parabola
+  \pgfpathmoveto{\pgfpoint{-2cm}{2cm}}
+  \pgfpathparabola{\pgfpoint{1cm}{-1cm}}{\pgfpoint{2cm}{4cm}}
+  \color{orange}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    此命令应用坐标变换并更新边界框。
+\end{command}
+
+
+\subsection{正弦和余弦路径操作}
+
+经常需要绘制正弦、余弦曲线，下面的命令可提供帮助。不过，它们只允许
+追加区间为 $\pi/2$ 整数倍的正弦、余弦曲线。
+
+\begin{command}{\pgfpathsine\marg{vector}}
+    此命令向当前路径追加区间 $[0,\pi/2]$ 的正弦曲线。曲线被压缩或
+    拉伸，使其从当前点开始，结束于当前点加 \meta{vector}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,1);
+  \pgfpathmoveto{\pgfpoint{1cm}{0cm}}
+  \pgfpathsine{\pgfpoint{1cm}{1cm}}
+  \pgfusepath{stroke}
+
+  \color{red}
+  \pgfpathmoveto{\pgfpoint{1cm}{0cm}}
+  \pgfpathsine{\pgfpoint{-2cm}{-2cm}}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+    %
+    此命令应用坐标变换并更新边界框。
+\end{command}
+
+\begin{command}{\pgfpathcosine\marg{vector}}
+    此命令向当前路径追加区间 $[0,\pi/2]$ 的余弦曲线。曲线被压缩或
+    拉伸，使其从当前点开始，结束于当前点加 \meta{vector}。依次使用
+    若干正弦、余弦操作，即可产生完整的正弦或余弦曲线。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpoint{0cm}{0cm}}
+  \pgfpathsine{\pgfpoint{1cm}{1cm}}
+  \pgfpathcosine{\pgfpoint{1cm}{-1cm}}
+  \pgfpathsine{\pgfpoint{1cm}{-1cm}}
+  \pgfpathcosine{\pgfpoint{1cm}{1cm}}
+  \pgfsetfillcolor{yellow!80!black}
+  \pgfusepath{fill,stroke}
+\end{pgfpicture}
+\end{codeexample}
+    %
+    此命令应用坐标变换并更新边界框。
+\end{command}
+
+
+\subsection{绘图路径操作}
+
+有若干命令用于向路径追加曲线图。这些命令通过 |plot| 模块提供，见
+第~\ref{section-plots}节。
+
+
+\subsection{圆角}
+
+通常，连接两条直线段，或连接两条以“不同角度”首尾相接的曲线时，
+线条或曲线之间会得到“尖角”。某些情况下希望改为“圆角”，即把线条
+或曲线略微缩短，再用圆弧连接。
+
+\pgfname 通过下面两条命令提供了实现此效果的简便方法。
+
+\begin{command}{\pgfsetcornersarced\marg{point}}
+    此命令使之后所有拐角都被小圆弧替代。效果持续到当前 \TeX\ 作用域
+    结束。
+
+    \meta{point} 决定拐角圆弧的大小。考虑由两条线 $l$ 和~$r$ 构成的
+    拐角，并假定路径上 $l$ 在前。\meta{point} 的 $x$ 尺寸决定线~$l$
+    缩短多少，\meta{point} 的 $y$ 尺寸决定线 $r$ 缩短多少；然后用
+    圆弧连接缩短后的线条。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \pgfsetcornersarced{\pgfpoint{5mm}{5mm}}
+  \pgfpathrectanglecorners{\pgfpointorigin}{\pgfpoint{3cm}{2cm}}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \pgfsetcornersarced{\pgfpoint{10mm}{5mm}}
+  % 10mm entering,
+  % 5mm leaving.
+  \pgfpathmoveto{\pgfpointorigin}
+  \pgfpathlineto{\pgfpoint{0cm}{2cm}}
+  \pgfpathlineto{\pgfpoint{3cm}{2cm}}
+  \pgfpathcurveto
+    {\pgfpoint{3cm}{0cm}}
+    {\pgfpoint{2cm}{0cm}}
+    {\pgfpoint{1cm}{0cm}}
+  \pgfusepath{stroke}
+\end{tikzpicture}
+\end{codeexample}
+
+    若 \meta{point} 的 $x$、$y$ 坐标相同且拐角为直角，会得到一个
+    完美的四分之一圆（嗯，不算绝对完美，但精确到小数点后六位）。
+    角度不是 $90^\circ$ 时，只能得到相当不错的近似。
+
+    几乎“所有”拐角都会被圆化，甚至包括 |\pgfpathclose| 命令生成的
+    拐角。（作者对这个特性有点自豪。）
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfsetcornersarced{\pgfpoint{4pt}{4pt}}
+  \pgfpathmoveto{\pgfpointpolar{0}{1cm}}
+  \pgfpathlineto{\pgfpointpolar{72}{1cm}}
+  \pgfpathlineto{\pgfpointpolar{144}{1cm}}
+  \pgfpathlineto{\pgfpointpolar{216}{1cm}}
+  \pgfpathlineto{\pgfpointpolar{288}{1cm}}
+  \pgfpathclose
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+    要恢复普通（不圆化）拐角，使用
+    |\pgfsetcornersarced{\pgfpointorigin}|。
+
+    请注意，若拐角处线条过短，圆化会产生奇怪而不理想的效果：缩短
+    可能导致线条“突然延伸到另一端”，这很少是希望的。
+\end{command}
+
+
+\subsection{路径与图片边界框的内部跟踪}
+\label{section-bb}
+
+\makeatletter
+
+路径构造命令维护两个边界框：一个用于当前路径，每当路径被使用并因此
+清空时重置；另一个用于当前 |{pgfpicture}|。
+
+\begin{command}{\pgfresetboundingbox}
+    重置图片边界框。图片将直接遗忘此前所有边界框更新，从头开始收集。
+
+    可将此命令与 |\pgfusepath{use as bounding box}| 配合，用某条
+    特定路径的边界框替换图片边界框（忽略后续路径）。
+\end{command}
+
+边界框不能由“普通”宏访问，而是使用两组各四个尺寸变量，它们都含有
+字母~|@|。
+
+\begin{textoken}{\pgf@pathminx}
+    当前路径中“提及”的最小 $x$ 坐标。初始设为 $16000$pt。
+\end{textoken}
+
+\begin{textoken}{\pgf@pathmaxx}
+    当前路径中“提及”的最大 $x$ 坐标。初始设为 $-16000$pt。
+\end{textoken}
+
+\begin{textoken}{\pgf@pathminy}
+    当前路径中“提及”的最小 $y$ 坐标。初始设为 $16000$pt。
+\end{textoken}
+
+\begin{textoken}{\pgf@pathmaxy}
+    当前路径中“提及”的最大 $y$ 坐标。初始设为 $-16000$pt。
+\end{textoken}
+
+\begin{textoken}{\pgf@picminx}
+    当前图片中“提及”的最小 $x$ 坐标。初始设为 $16000$pt。
+\end{textoken}
+
+\begin{textoken}{\pgf@picmaxx}
+    当前图片中“提及”的最大 $x$ 坐标。初始设为 $-16000$pt。
+\end{textoken}
+
+\begin{textoken}{\pgf@picminy}
+    当前图片中“提及”的最小 $y$ 坐标。初始设为 $16000$pt。
+\end{textoken}
+
+\begin{textoken}{\pgf@picmaxy}
+    当前图片中“提及”的最大 $y$ 坐标。初始设为 $-16000$pt。
+\end{textoken}
+
+
+每次调用路径构造命令，上述变量都会（全局）更新。为此，可使用下面的
+命令：
+
+\begin{command}{\pgf@protocolsizes\marg{x-dimension}\marg{y-dimension}}
+    更新上述所有尺寸，使两个参数指定的点同时落在两个边界框内。对
+    图片边界框而言，仅当 |\ifpgf@relevantforpicturesize| 为真时才
+    更新，见下。
+\end{command}
+
+对图片边界框而言，并非总希望每条路径构造命令都影响它。例如，刚使用
+裁剪命令后，不希望裁剪区域外的任何东西影响边界框。为此，存在一个
+特殊的“\TeX\ 条件”，（局部）决定是否应对图片边界框进行更新。裁剪
+会把该条件设为 false，某些其他命令也会如此。
+
+\begin{command}{\pgf@relevantforpicturesizefalse}
+    禁止更新图片边界框。
+\end{command}
+
+\begin{command}{\pgf@relevantforpicturesizetrue}
+    允许更新图片边界框。
+\end{command}

@@ -1,0 +1,1318 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{指定坐标}
+
+\subsection{概述}
+
+\emph{坐标}是绘制图片的画布上的一个位置。
+\tikzname\ 使用一种特殊语法来指定坐标。坐标
+总是放在圆括号中。通用语法为
+\declare{|(|\opt{|[|\meta{选项}|]|}\meta{坐标描述}|)|}。
+
+\meta{坐标描述}使用众多可能的\emph{坐标系}之一来指定坐标。
+例如笛卡尔坐标系、极坐标或球坐标。无论
+使用哪种坐标系，最终都由该坐标表示画布上的
+一个特定点。
+
+指定使用哪个坐标系有两种方式：
+%
+\begin{description}
+    \item[显式地] 你可以显式指定坐标系。为此，
+在开头给出坐标系名称，后跟 |cs:|（代表“coordinate system”），
+再后跟使用键--值语法写出的坐标描述。因此，
+显式情形下 \meta{坐标描述} 的通用语法为
+|(|\meta{坐标系}| cs:|\meta{该坐标系特有的键--值对列表}|)|。
+    \item[隐式地] 当需要给出大量坐标时，显式描述
+往往过于冗长。因此，对于你可能经常使用的
+坐标系，提供了特殊语法。\tikzname\ 会识别出
+你使用的是特殊语法写出的坐标，并自动
+选择正确的坐标系。
+\end{description}
+
+下面是一个显式指定坐标系的例子：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw (canvas cs:x=0cm,y=2mm)
+     -- (canvas polar cs:radius=2cm,angle=30);
+\end{tikzpicture}
+\end{codeexample}
+%
+下一个例子中，坐标系是隐式的：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw (0cm,2mm) -- (30:2cm);
+\end{tikzpicture}
+\end{codeexample}
+
+也可以给出只作用于单个坐标的选项，不过
+这只对变换选项有意义。要为单个坐标给出变换
+选项，把这些选项放在开头的方括号中：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+  \draw      (0,0) -- (1,1);
+  \draw[red] (0,0) -- ([xshift=3pt] 1,1);
+  \draw      (1,0) -- +(30:2cm);
+  \draw[red] (1,0) -- +([shift=(135:5pt)] 30:2cm);
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{坐标系}
+
+\subsubsection{画布、XYZ 与极坐标系}
+
+先从基本坐标系讲起。
+
+\begin{coordinatesystem}{canvas}
+    指定坐标最简单的方式是使用 |canvas|
+坐标系。你用 |x=| 选项给出一个长度 $d_x$，
+用 |y=| 选项给出另一个长度 $d_y$。画布上的位置
+位于原点右侧 $d_x$、上方 $d_y$ 处。
+
+    \begin{key}{/tikz/cs/x=\meta{长度} (initially 0pt)}
+        坐标位于原点右侧的距离。你也可以
+写 |1cm+2pt| 之类的形式，因为数学引擎会
+对 \meta{长度} 求值。
+    \end{key}
+
+    \begin{key}{/tikz/cs/y=\meta{长度} (initially 0pt)}
+        坐标位于原点上方的距离。
+    \end{key}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \fill (canvas cs:x=1cm,y=1.5cm)    circle [radius=2pt];
+  \fill (canvas cs:x=2cm,y=-5mm+2pt) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+    要隐式地在该坐标系中指定坐标，使用两个
+用逗号分隔的长度，如 |(0cm,3pt)| 或
+|(2cm,\textheight)|。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \fill (1cm,1.5cm)    circle [radius=2pt];
+  \fill (2cm,-5mm+2pt) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{coordinatesystem}
+
+\begin{coordinatesystem}{xyz}
+    |xyz| 坐标系允许你把一个点指定为
+三个向量（称为 $x$、$y$、$z$ 向量）的倍数之和。默认情况下，
+$x$ 向量指向右方 1cm，$y$ 向量指向上方 1cm，
+但这可以任意改变，见第~\ref{section-xyz}节。
+默认的 $z$ 向量指向
+$\bigl(-3.85\textrm{mm},-3.85\textrm{mm}\bigr)$。
+
+    要指定各向量在相加前应乘以的因子，
+使用以下三个选项：
+    %
+    \begin{key}{/tikz/cs/x=\meta{因子} (initially 0)}
+        $x$ 向量所乘的因子。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/y=\meta{因子} (initially 0)}
+        作用与 |x| 相同。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/z=\meta{因子} (initially 0)}
+        作用与 |x| 相同。
+    \end{key}
+
+\begin{codeexample}[]
+\begin{tikzpicture}[->]
+  \draw (0,0) -- (xyz cs:x=1);
+  \draw (0,0) -- (xyz cs:y=1);
+  \draw (0,0) -- (xyz cs:z=1);
+\end{tikzpicture}
+\end{codeexample}
+
+    该坐标系也可以隐式选择。为此，只需
+给出两个或三个用逗号分隔的因子（不是长度）。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[->]
+  \draw (0,0) -- (1,0);
+  \draw (0,0) -- (0,1,0);
+  \draw (0,0) -- (0,0,1);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{coordinatesystem}
+
+\emph{注意：} 可以使用像 |(1,2cm)| 这样的坐标，它
+既不是 |canvas| 坐标也不是 |xyz| 坐标。规则如下：
+如果坐标是隐式形式 |(|\meta{x}|,|\meta{y}|)|，则
+分别独立检查 \meta{x} 和 \meta{y} 是否带有长度
+或是否无单位。若两者都带长度，则使用
+|canvas| 坐标系；若两者都无单位，则使用
+|xyz| 坐标系。若 \meta{x} 带长度而 \meta{y} 不带，则使用
+两个坐标 |(|\meta{x}|,0pt)| 与 |(0,|\meta{y}|)| 之和；
+若 \meta{y} 带长度而 \meta{x} 不带，则使用
+|(|\meta{x}|,0)| 与 |(0pt,|\meta{y}|)| 之和。
+
+\emph{进一步注意：} 像 |(2+3cm,0)| 这样的表达式
+与 |(2cm+3cm,0)|\emph{并不}等价。相反，若
+\meta{x} 或 \meta{y} 内部混用了长度和无单位值，
+则所有无单位值都会被“提升”为长度，即解释为
+|pt|。因此 |2+3cm| 与 |2pt+3cm| 是相同的长度。
+
+\begin{coordinatesystem}{canvas polar}
+    |canvas polar| 坐标系允许你指定极
+坐标。你用 |angle=| 选项给出角度，用
+|radius=| 选项给出半径。这得到画布上
+距原点给定半径、位于给定角度处的点。
+0 度角指向右方，90 度指向上方。
+    %
+    \begin{key}{/tikz/cs/angle=\meta{角度}}
+        坐标的角度。角度必须始终以度给出。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/radius=\meta{长度}}
+        距原点的距离。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/x radius=\meta{长度}}
+        极坐标终究只是给定 \meta{半径} 的圆上的一个点。
+当你同时给出 $x$ 半径和 $y$ 半径时，
+指定的是椭圆而不是圆。|radius| 选项的
+效果等同于指定相同的 |x radius| 和 |y radius| 选项。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/y radius=\meta{长度}}
+        作用与 |x radius| 相同。
+    \end{key}
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) -- (canvas polar cs:angle=30,radius=1cm);
+\end{codeexample}
+
+    画布极坐标的隐式形式如下：用冒号
+分隔角度和距离，如 |(30:1cm)|。
+    %
+\begin{codeexample}[]
+\tikz \draw    (0cm,0cm) -- (30:1cm) -- (60:1cm) -- (90:1cm)
+            -- (120:1cm) -- (150:1cm) -- (180:1cm);
+\end{codeexample}
+
+    两个不同半径写作 |(30:1cm and 2cm)|。
+
+    对于隐式形式，除了用数字给出角度，还可以
+使用某些词。例如 |up| 等同于 |90|，于是可以
+写 |\tikz \draw (0,0) -- (2ex,0pt) -- +(up:1ex);|，得到
+\tikz \draw (0,0) -- (2ex,0pt) -- +(up:1ex);。除 |up| 外，还可以使用
+|down|、|left|、|right|、|north|、|south|、|west|、|east|、|north east|、
+|north west|、|south east|、|south west|，它们都取其自然
+含义。
+\end{coordinatesystem}
+
+\begin{coordinatesystem}{xyz polar}
+    该坐标系的工作方式与 |canvas polar| 类似。
+不过，半径和角度是在 $xy$ 坐标系中
+解释的，而不是在画布坐标系中。更详细地说，考虑
+这样一个圆或椭圆：其半轴由当前 $x$ 向量和当前
+$y$ 向量给出。然后，考虑位于该椭圆上给定角度处的
+点，其中 0 度角与 $x$ 向量同向，90 度角与
+$y$ 向量同向。最后，把所得向量乘以
+给定的半径因子。完成。
+    %
+    \begin{key}{/tikz/cs/angle=\meta{角度}}
+        坐标的角度，在以 $x$ 向量和 $y$ 向量为轴的
+椭圆中解释。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/radius=\meta{因子}}
+        在形成椭圆之前，$x$ 向量和 $y$ 向量所乘的
+因子。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/x radius=\meta{长度}}
+        仅 $x$ 向量所乘的特定因子。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/y radius=\meta{长度}}
+        作用与 |x radius| 相同。
+    \end{key}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[x=1.5cm,y=1cm]
+  \draw[help lines] (0cm,0cm) grid (3cm,2cm);
+
+  \draw (0,0) -- (xyz polar cs:angle=0,radius=1);
+  \draw (0,0) -- (xyz polar cs:angle=30,radius=1);
+  \draw (0,0) -- (xyz polar cs:angle=60,radius=1);
+  \draw (0,0) -- (xyz polar cs:angle=90,radius=1);
+
+  \draw (xyz polar cs:angle=0,radius=2)
+     -- (xyz polar cs:angle=30,radius=2)
+     -- (xyz polar cs:angle=60,radius=2)
+     -- (xyz polar cs:angle=90,radius=2);
+ \end{tikzpicture}
+\end{codeexample}
+
+    该选项的隐式版本与 |canvas polar| 的隐式版本
+相同，只是不给出单位。
+
+\begin{codeexample}[]
+\tikz[x={(0cm,1cm)},y={(-1cm,0cm)}]
+  \draw  (0,0) -- (30:1) -- (60:1) -- (90:1)
+             -- (120:1) -- (150:1) -- (180:1);
+\end{codeexample}
+    %
+\end{coordinatesystem}
+
+\begin{coordinatesystem}{xy polar}
+    它只是 |xyz polar| 的别名；由于 |xyz polar|
+坐标不涉及 $z$ 坐标，有些人可能更喜欢这个名称。
+\end{coordinatesystem}
+
+
+\subsubsection{重心坐标系}
+\label{section-barycentric-coordinates}
+
+在重心坐标系中，一个点被表示为多个
+向量的线性组合。其思路是：指定向量 $v_1$、
+$v_2$、\dots、$v_n$ 和数字 $\alpha_1$、$\alpha_2$、\dots、$\alpha_n$。那么
+由这些向量和数字指定的重心坐标为
+%
+\begin{align*}
+    \frac{\alpha_1 v_1 + \alpha_2 v_2 + \cdots + \alpha_n v_n}{\alpha_1
+        + \alpha_2 + \cdots + \alpha_n}
+\end{align*}
+
+|barycentric cs| 让你可以方便地指定这样的坐标。
+
+\begin{coordinatesystem}{barycentric}
+    在该坐标系中，\meta{坐标描述}应为
+逗号分隔的表达式列表，形式为 \meta{节点名}|=|\meta{数字}。
+注意（目前）列表中 \meta{节点名} 前后
+不应有任何空格（这与普通键--值对
+不同）。
+
+    指定的坐标按如下方式计算：每一对提供一个
+向量和一个数字。向量是 \meta{节点名} 的
+|center| 锚点；数字即 \meta{数字}。注意（目前）你无法
+指定不同的锚点，因此若想使用某节点的 |north|
+锚点，必须先在该 north 锚点处创建一个新坐标。
+（例如使用 \texttt{\string\coordinate (mynorth) at
+(mynode.north);}。）
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \coordinate (content)   at (90:3cm);
+  \coordinate (structure) at (210:3cm);
+  \coordinate (form)      at (-30:3cm);
+
+  \node [above]       at (content)   {content oriented};
+  \node [below left]  at (structure) {structure oriented};
+  \node [below right] at (form)      {form oriented};
+
+  \draw [thick,gray] (content.south) -- (structure.north east) -- (form.north west) -- cycle;
+
+  \small
+  \node at (barycentric cs:content=0.5,structure=0.1 ,form=1)    {PostScript};
+  \node at (barycentric cs:content=1  ,structure=0   ,form=0.4)  {DVI};
+  \node at (barycentric cs:content=0.5,structure=0.5 ,form=1)    {PDF};
+  \node at (barycentric cs:content=0  ,structure=0.25,form=1)    {CSS};
+  \node at (barycentric cs:content=0.5,structure=1   ,form=0)    {XML};
+  \node at (barycentric cs:content=0.5,structure=1   ,form=0.4)  {HTML};
+  \node at (barycentric cs:content=1  ,structure=0.2 ,form=0.8)  {\TeX};
+  \node at (barycentric cs:content=1  ,structure=0.6 ,form=0.8)  {\LaTeX};
+  \node at (barycentric cs:content=0.8,structure=0.8 ,form=1)    {Word};
+  \node at (barycentric cs:content=1  ,structure=0.05,form=0.05) {ASCII};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{coordinatesystem}
+
+
+\subsubsection{节点坐标系}
+\label{section-node-coordinates}
+
+在 \pgfname\ 和 \tikzname\ 中，定义一个供
+稍后引用的节点相当容易。定义节点后，
+有多种方式引用节点上的点。为此，使用
+以下坐标系：
+
+\begin{coordinatesystem}{node}
+    该坐标系用于引用先前已定义节点内部或
+其边界上的某个特定点。它有多种用法，
+下面逐一介绍。
+
+    你可以使用三个选项来指定所指的坐标：
+    %
+    \begin{key}{/tikz/cs/name=\meta{节点名}}
+        指定你想用来指定坐标的节点。
+\meta{节点名} 就是先前使用 |name=|\meta{节点名}
+选项或特殊节点名语法为节点命名时所用的
+名称。
+    \end{key}
+    %
+    \begin{key}{/tikz/anchor=\meta{锚点}}
+        指定节点的一个锚点。例子如下：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{arrows.meta}}]
+\begin{tikzpicture}[node font=\ttfamily]
+  \node (shape)   at (0,2)  [draw] {class Shape};
+  \node (rect)    at (-2,0) [draw] {class Rectangle};
+  \node (circle)  at (2,0)  [draw] {class Circle};
+  \node (ellipse) at (6,0)  [draw] {class Ellipse};
+
+  \draw (node cs:name=circle,anchor=north) |- (0,1);
+  \draw (node cs:name=ellipse,anchor=north) |- (0,1);
+  \draw [arrows = -{Triangle[open, angle=60:3mm]}]
+           (node cs:name=rect,anchor=north)
+        |- (0,1) -| (node cs:name=shape,anchor=south);
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/angle=\meta{角度}}
+        也可以提供角度\emph{代替}锚点。
+该坐标指向节点边界上的一个点：从中心
+沿给定角度射出的射线与边界的交点。例子如下：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\begin{tikzpicture}
+  \node (start) [draw,shape=ellipse] {start};
+  \foreach \angle in {-90, -80, ..., 90}
+    \draw (node cs:name=start,angle=\angle)
+      .. controls +(\angle:1cm) and +(-1,0) .. (2.5,0);
+  \end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    也可以\emph{既不}提供 |anchor=| 选项，\emph{也不}提供
+|angle=| 选项。此时 \tikzname\ 会为你计算一个
+合适的边界位置。例子如下：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\begin{tikzpicture}
+  \path (0,0)  node(a) [ellipse,rotate=10,draw] {An ellipse}
+        (3,-1) node(b) [circle,draw]            {A circle};
+  \draw[thick] (node cs:name=a) -- (node cs:name=b);
+\end{tikzpicture}
+\end{codeexample}
+
+    \tikzname\ 在判断你“意指”的边界点方面会
+相当聪明，但自然地，某些情况下可能失败。若
+\tikzname\ 无法确定合适的边界点，就改用
+中心。
+
+    锚点的自动计算只对线到操作
+|--|、竖直/水平版本 \verb!|-! 和 \verb!-|!，以及
+曲线到操作 |..| 有效。对于其他路径命令，如
+|parabola| 或 |plot|，将使用中心。若不希望如此，
+应给出具名锚点或角度锚点。
+
+    注意，若在一条线到的起点和终点都使用
+自动坐标，如 |--(node cs:name=b)--|，则会
+计算\emph{两个}边界坐标，二者之间夹一个
+移动到操作。这通常正是你想要的。
+
+    若把相对坐标与自动锚点坐标一起使用，
+相对坐标是相对于节点中心计算的，而不是
+相对于边界点。例子如下：
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) node(x) [draw] {Text}
+            rectangle (1,1)
+            (node cs:name=x) -- +(1,1);
+\end{codeexample}
+
+    类似地，下面两个例子中两个控制点都是 $(1,1)$：
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) node(x) [draw] {X}
+            (2,0) node(y) {Y}
+            (node cs:name=x) .. controls +(1,1) and +(-1,1) ..
+            (node cs:name=y);
+\end{codeexample}
+
+    指定节点坐标系的隐式方式是：直接把
+节点名放在圆括号中，如 |(a)|；或者把名称
+与锚点或角度用点分隔给出，如 |(a.north)| 或
+|(a.10)|。
+
+    下面是一个更完整的例子：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\begin{tikzpicture}[fill=blue!20]
+  \draw[help lines] (-1,-2) grid (6,3);
+  \path (0,0)  node(a) [ellipse,rotate=10,draw,fill]    {An ellipse}
+        (3,-1) node(b) [circle,draw,fill]               {A circle}
+        (2,2)  node(c) [rectangle,rotate=20,draw,fill]  {A rectangle}
+        (5,2)  node(d) [rectangle,rotate=-30,draw,fill] {Another rectangle};
+  \draw[thick] (a.south) -- (b) -- (c) -- (d);
+  \draw[thick,red,->] (a) |- +(1,3) -| (c) |- (b);
+  \draw[thick,blue,<->] (b) .. controls +(right:2cm) and +(down:1cm) .. (d);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{coordinatesystem}
+
+% -----------------------------------------------------------------------------
+% Deprecated:
+% -----------------------------------------------------------------------------
+%
+% \subsubsection{Intersection Coordinate Systems}
+%
+% Often you wish to specify a point that is on the
+% intersection of two lines or shapes. For this, the following
+% coordinate system is useful:
+%
+% \begin{coordinatesystem}{intersection}
+%   First, you must specify two objects that should be
+%   intersected. These ``objects'' can either be lines or the shapes of
+%   nodes. There are two option to specify the first object:
+%   \begin{key}{/tikz/cs/first line={\ttfamily\char`\{}|(|\meta{first
+%           coordinate}|)--(|\meta{second coordinate}|)|{\ttfamily\char`\}}}
+%     Specifies that the first object is a line that goes from
+%     \meta{first coordinate} to meta{second coordinate}.
+%   \end{key}
+%   Note that you have to write |--| between the coordinate, but this
+%   does not mean that anything is added to the path. This is simply a
+%   special syntax.
+%   \begin{key}{/tikz/cs/first node=\meta{node}}
+%     Specifies that the first object is a previously defined node named
+%     \meta{node}.
+%   \end{key}
+%
+%   To specify the second object, you use one of the following keys:
+%   \begin{key}{/tikz/cs/second line={\ttfamily\char`\{}|(|\meta{first
+%           coordinate}|)--(|\meta{second coordinate}|)|{\ttfamily\char`\}}}
+%     As above.
+%   \end{key}
+%   \begin{key}{/tikz/cs/second node=\meta{node}}
+%     Specifies that the second object is a previously defined node
+%     named \meta{node}.
+%   \end{key}
+%
+%   Since it is possible that two objects have multiple intersections,
+%   you may need to specify which solution you want:
+%   \begin{key}{/tikz/cs/solution=\meta{number} (initially 1)}
+%     Specifies which solution should be used. Numbering starts with 1.
+%   \end{key}
+%   The coordinate specified in this way is the \meta{number}th
+%   intersection of the two objects.  If the objects do not intersect,
+%   an error may occur.
+%
+% \begin{codeexample}[]
+% \begin{tikzpicture}
+%   \draw[help lines] (0,0) grid (3,2);
+%   \draw (0,0) coordinate (A) -- (3,2) coordinate (B)
+%         (1,2)                -- (3,0);
+%
+%   \fill[red] (intersection cs:
+%     first line={(A)--(B)},
+%     second line={(1,2)--(3,0)}) circle [radius=2pt];
+% \end{tikzpicture}
+% \end{codeexample}
+%
+%   The implicit way of specifying this coordinate system is to write
+%   \declare{|(intersection |\opt{\meta{number}}| of |\meta{first
+%       object}%
+%     | and |\meta{second object}|)|}. Here, \meta{first object} either
+%   has the form \meta{$p_1$}|--|\meta{$p_2$} or it is just a node
+%   name. Likewise for \meta{second object}. Note that there are \emph{no}
+%   parentheses around the $p_i$. Thus, you would write
+%   |(intersection of A--B and 1,2--3,0)|  for the intersection of the
+%   line through the coordinates |A| and |B| and the line through the
+%   points $(1,2)$ and $(3,0)$. You would write
+%   |(intersection 2 of c_1 and c_2)| for the second
+%   intersection of the node named |c_1| and the node named
+%   |c_2|.
+%
+%   \tikzname\ needs an explicit algorithm for computing the
+%   intersection of two shapes and such an algorithm is available only
+%   for few shapes. Currently, the following intersection will be
+%   computed correctly:
+%   \begin{itemize}
+%   \item a line and a line
+%   \item a |circle| node and a line (in any order)
+%   \item a |circle| and a |circle|
+%   \end{itemize}
+% \begin{codeexample}[]
+% \begin{tikzpicture}[scale=.25]
+%   \coordinate [label=-135:$a$] (a) at ($ (0,0)   + (rand,rand) $);
+%   \coordinate [label=45:$b$]   (b) at ($ (3,2) + (rand,rand) $);
+%
+%   \coordinate [label=-135:$u$] (u) at (-1,1);
+%   \coordinate [label=45:$v$]   (v) at (6,0);
+%
+%   \draw (a) -- (b)
+%         (u) -- (v);
+%
+%   \node (c1) at (a) [draw,circle through=(b)] {};
+%   \node (c2) at (b) [draw,circle through=(a)] {};
+%
+%   \coordinate [label=135:$c$] (c) at (intersection 2 of c1 and c2);
+%   \coordinate [label=-45:$d$] (d) at (intersection of u--v and c2);
+%   \coordinate [label=135:$e$] (e) at (intersection of u--v and a--b);
+%
+%   \foreach \p in {a,b,c,d,e,u,v}
+%     \fill [opacity=.5] (\p) circle [radius=8pt];
+% \end{tikzpicture}
+% \end{codeexample}
+% \end{coordinatesystem}
+% -----------------------------------------------------------------------------
+
+
+\subsubsection{切线坐标系}
+
+\begin{coordinatesystem}{tangent}
+    该坐标系仅在加载了 \tikzname\ 库
+|calc| 时可用，它允许你计算与某形状相切的
+点。具体地说，考虑一个 \meta{节点} 和一个 \meta{点}。
+从 \meta{点} 画一条直线，使其“接触”\meta{节点}
+（更正式地说，使其与该 \meta{节点}\emph{相切}）。
+直线接触形状的那个点，就是 |tangent| 坐标系
+所指的点。
+
+    可以给出以下选项：
+    %
+    \begin{key}{/tikz/cs/node=\meta{节点}}
+        此键指定切线应位于其边界上的节点。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/point=\meta{点}}
+        此键指定切线应穿过的点。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/solution=\meta{数字}}
+        当存在多个解时，指定使用哪一个。
+    \end{key}
+
+    要为给定形状计算切线，需要特殊算法。
+目前，只能为形状为以下之一的节点
+计算切线：
+    %
+    \begin{itemize}
+        \item |coordinate|
+        \item |circle|
+    \end{itemize}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (3,2);
+
+  \coordinate (a) at (3,2);
+
+  \node [circle,draw] (c) at (1,1) [minimum size=40pt] {$c$};
+
+  \draw[red] (a)  -- (tangent cs:node=c,point={(a)},solution=1) --
+       (c.center) -- (tangent cs:node=c,point={(a)},solution=2) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+    该坐标系没有隐式语法。
+\end{coordinatesystem}
+
+
+\subsubsection{定义新坐标系}
+
+虽然 \tikzname\ 能通过特殊语法解析的
+坐标系集合是固定的，但定义新的具名显式
+坐标系是可行的，而且相当容易。为此，使用
+以下命令：
+
+\begin{command}{\tikzdeclarecoordinatesystem\marg{名称}\marg{代码}}
+    此命令声明一个名为 \meta{名称} 的新坐标系，
+之后可通过写 |(|\meta{名称}| cs:|\meta{参数}|)| 使用它。当
+\tikzname\ 遇到以这种方式指定的坐标时，
+\meta{参数} 作为参数 |#1| 传给 \meta{代码}。
+
+    接下来由 \meta{代码} 理解 \meta{参数} 的含义。
+在 \meta{代码} 末尾，两个 \TeX\ 长度 |\pgf@x| 和 |\pgf@y|
+应分别存放该坐标的 $x$ 和 $y$ 画布坐标。
+
+    并非必须，但通常会使用键--值语法
+解析 \meta{参数}。不过，你也可以按自己喜欢的
+任何方式解析。
+
+    下面的例子定义了一个 |cylindrical| 坐标系。
+    %
+\begin{codeexample}[]
+\makeatletter
+\define@key{cylindricalkeys}{angle}{\def\myangle{#1}}
+\define@key{cylindricalkeys}{radius}{\def\myradius{#1}}
+\define@key{cylindricalkeys}{z}{\def\myz{#1}}
+\makeatother
+\tikzdeclarecoordinatesystem{cylindrical}%
+{%
+  \setkeys{cylindricalkeys}{#1}%
+  \pgfpointadd{\pgfpointxyz{0}{0}{\myz}}{\pgfpointpolarxy{\myangle}{\myradius}}
+}
+\begin{tikzpicture}[z=0.2pt]
+  \draw [->] (0,0,0) -- (0,0,350);
+  \foreach \num in {0,10,...,350}
+    \fill (cylindrical cs:angle=\num,radius=1,z=\num) circle [radius=1pt];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\tikzaliascoordinatesystem\marg{新名称}\marg{旧名称}}
+    为 \meta{旧名称} 创建一个别名。
+\end{command}
+
+
+\subsection{交点坐标}
+\label{section-intersection-coordinates}
+
+你会需要计算两条路径的交点。对于两条
+垂直线这一特殊而常见的情形，提供了名为
+|perpendicular| 的特殊坐标系。对于更一般的
+情形，可以使用 |intersections| 库。
+
+
+\subsubsection{垂直线的交点}
+
+路径交点的一个常见特例是：过点 $p$ 的
+竖直线与过另一点 $q$ 的水平线的交点。
+针对这一情形，有一个很有用的坐标系。
+
+\begin{coordinatesystem}{perpendicular}
+    你可以使用以下键指定这两条线：
+
+    \begin{key}{/tikz/cs/horizontal line through={\ttfamily\char`\{}|(|\meta{坐标}|)|{\ttfamily\char`\}}}
+        指定其中一条线是过给定点的水平线。
+    \end{key}
+    %
+    \begin{key}{/tikz/cs/vertical line through={\ttfamily\char`\{}|(|\meta{坐标}|)|{\ttfamily\char`\}}}
+        指定另一条线是竖直线，且过给定点。
+    \end{key}
+
+    不过，几乎在所有情况下，你都应改用
+隐式语法。此时写 \declare{|(|\meta{p}\verb! |- !\meta{q}|)|} 或
+\declare{|(|\meta{q}\verb! -| !\meta{p}|)|}。
+
+    例如，\verb!(2,1 |- 3,4)! 和 \verb!(3,4 -| 2,1)! 都得到
+与 \verb!(2,4)! 相同的结果（前提是 $xy$ 坐标系
+未被修改）。
+
+    该语法最有用的应用是：把线画到某条
+竖直线或水平线上的某个点。例子如下：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \path (30:1cm) node(p1) {$p_1$}   (75:1cm) node(p2) {$p_2$};
+
+  \draw (-0.2,0) -- (1.2,0) node(xline)[right] {$q_1$};
+  \draw (2,-0.2) -- (2,1.2) node(yline)[above] {$q_2$};
+
+  \draw[->] (p1) -- (p1 |- xline);
+  \draw[->] (p2) -- (p2 |- xline);
+  \draw[->] (p1) -- (p1 -| yline);
+  \draw[->] (p2) -- (p2 -| yline);
+\end{tikzpicture}
+\end{codeexample}
+
+    注意，在 \declare{|(|\meta{c}\verb! |- !\meta{d}|)|} 中，坐标
+\meta{c} 和 \meta{d} \emph{不}用圆括号包围。若它们
+需要是复杂表达式（如使用 |$| 语法的计算），
+必须用花括号包围；然后会在它们外面
+加上圆括号。
+
+    作为例子，指定这样一个点：它水平方向位于
+从 $A$ 到 $B$ 线段的中点，竖直方向位于
+从 $C$ 到 $D$ 线段的中点：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \node (A) at (0,1)    {A};
+  \node (B) at (1,1.5)  {B};
+  \node (C) at (2,0)    {C};
+  \node (D) at (2.5,-2) {D};
+
+  \draw (A) -- (B) node [midway] {x};
+  \draw (C) -- (D) node [midway] {x};
+
+  \node at ({$(A)!.5!(B)$} -| {$(C)!.5!(D)$}) {X};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{coordinatesystem}
+
+
+\subsubsection{任意路径的交点}
+
+\begin{tikzlibrary}{intersections}
+    该库支持计算两条任意
+路径的交点。不过，由于 \TeX\ 精度有限，路径不应
+    “过于复杂”。特别是，不要尝试求由许多极小线段组成的路径
+（如绘图或装饰路径）的交点。
+\end{tikzlibrary}
+
+要在 \tikzname\ 中求两条路径的交点，必须先给它们“命名”。
+“具名路径”很简单，就是用下面这个键命名过的路径
+（注意，这是一个与 |name| 键\emph{不同}的键：|name| 只
+给路径附加一个超链接目标，并不以对交点计算有用的方式
+存储路径）：
+
+\begin{keylist}{%
+    /tikz/name path=\meta{名称},
+    /tikz/name path global=\meta{名称}%
+}
+    此键的效果是：在路径构造完成后、即将被使用前，
+把它与 \meta{名称} 关联。对于 |name path|，这种关联
+在路径最终分号之后仍然保留，但在周围作用域结束时
+失效。对于 |name path global|，关联在任何作用域之外
+也仍然保留。请谨慎使用。
+
+    （主）路径上节点产生的任何路径都会被忽略，
+除非显式使用此键。若主路径和节点路径使用了相同的
+\meta{名称}，则这些路径会被合并，然后关联到
+\meta{名称}。
+\end{keylist}
+
+要求具名路径的交点，使用下面这个键：
+
+\begin{key}{/tikz/name intersections=\marg{选项}}
+    此键把键路径切换到 |/tikz/intersection| 并处理
+\marg{选项}。这些选项决定使用哪些路径求交点等事项。
+处理完选项后，便会求出所有交点。每个交点处创建一个
+坐标，默认命名为 |intersection-1|、|intersection-2|，
+依此类推。还可以改前缀 |intersection|，并把交点总数
+存入一个 \TeX\ 宏。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{intersections}}]
+\begin{tikzpicture}[every node/.style={opacity=1, black, above left}]
+  \draw [help lines] grid (3,2);
+  \draw [name path=ellipse] (2,0.5) ellipse [x radius=0.75cm, y radius=1cm];
+  \draw [name path=rectangle, rotate=10] (0.5,0.5) rectangle +(2,1);
+  \fill [red, opacity=0.5, name intersections={of=ellipse and rectangle}]
+    (intersection-1) circle [radius=2pt] node {1}
+    (intersection-2) circle [radius=2pt] node {2};
+\end{tikzpicture}
+\end{codeexample}
+
+    在 \marg{选项} 中可以使用以下键：
+
+    \begin{key}{/tikz/intersection/of=\meta{路径 1}| and |\meta{路径 2}}
+        此键指定用于求交点的路径名称。
+    \end{key}
+
+    \begin{key}{/tikz/intersection/name=\meta{前缀} (initially intersection)}
+        此键指定放在每个交点处的坐标节点的前缀名。
+    \end{key}
+
+    \begin{key}{/tikz/intersection/total=\meta{宏}}
+        此键表示：求出的交点总数将存入 \meta{宏}。
+    \end{key}
+
+\begin{codeexample}[preamble={\usetikzlibrary{intersections}}]
+\begin{tikzpicture}
+  \clip (-2,-2) rectangle (2,2);
+  \draw [name path=curve 1] (-2,-1) .. controls (8,-1) and (-8,1) .. (2,1);
+  \draw [name path=curve 2] (-1,-2) .. controls (-1,8) and (1,-8) .. (1,2);
+
+  \fill [name intersections={of=curve 1 and curve 2, name=i, total=\t}]
+        [red, opacity=0.5, every node/.style={above left, black, opacity=1}]
+    \foreach \s in {1,...,\t}{(i-\s) circle [radius=2pt] node {\footnotesize\s}};
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{key}{/tikz/intersection/by=\meta{逗号分隔列表}}
+        此键允许你为交点坐标指定一个名称列表。交点坐标
+仍会命名为 \meta{前缀}|-|\meta{编号}，但此外第一个坐标
+还会被命名为 \meta{逗号分隔列表} 的第一个元素。实际做法是：
+把 \meta{逗号分隔列表} 传给 |\foreach| 语句，并对
+\meta{列表成员} 在已命名的交点处创建一个坐标。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{intersections}}]
+\begin{tikzpicture}
+  \clip (-2,-2) rectangle (2,2);
+  \draw [name path=curve 1] (-2,-1) .. controls (8,-1) and (-8,1) .. (2,1);
+  \draw [name path=curve 2] (-1,-2) .. controls (-1,8) and (1,-8) .. (1,2);
+
+  \fill [name intersections={of=curve 1 and curve 2, by={a,b}}]
+        (a) circle [radius=2pt]
+        (b) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+        在 \meta{逗号分隔列表} 内部，你也可以使用
+|\foreach| 语句的 |...| 记法。
+
+        若 \meta{逗号分隔列表} 的某个元素以方括号中的
+选项开头，则创建坐标时使用这些选项。坐标名
+仍然可以（但不必）跟在选项之后。这使得为交点
+添加标签变得容易：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{intersections}}]
+\begin{tikzpicture}
+  \clip (-2,-2) rectangle (2,2);
+  \draw [name path=curve 1] (-2,-1) .. controls (8,-1) and (-8,1) .. (2,1);
+  \draw [name path=curve 2] (-1,-2) .. controls (-1,8) and (1,-8) .. (1,2);
+
+  \fill [name intersections={
+          of=curve 1 and curve 2,
+          by={[label=center:a],[label=center:...],[label=center:i]}}];
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/intersection/sort by=\meta{路径名}}
+        默认情况下，交点直接按交点算法发现它们的
+顺序返回。遗憾的是，这不一定是“有用”的顺序。
+此键可用于沿 \meta{路径名} 指定的路径对交点排序，
+该路径应是 |/tikz/intersection/of| 键中提到的
+路径之一。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{intersections}}]
+\begin{tikzpicture}
+\clip (-0.5,-0.75) rectangle (3.25,2.25);
+\foreach \pathname/\shift in {line/0cm, curve/2cm}{
+  \tikzset{xshift=\shift}
+  \draw [->, name path=curve] (1,1.5) .. controls (-1,1) and (2,0.5) .. (0,0);
+  \draw [->, name path=line]  (0,-.5) -- (1,2) ;
+  \fill [name intersections={of=line and curve,sort by=\pathname, name=i}]
+    [red, opacity=0.5, every node/.style={left=.25cm, black, opacity=1}]
+    \foreach \s in {1,2,3}{(i-\s) circle [radius=2pt] node {\footnotesize\s}};
+}
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{key}
+
+
+\subsection{相对坐标与增量坐标}
+
+\subsubsection{指定相对坐标}
+
+可以在坐标前加 |++| 使其“相对”。像
+|++(1cm,0pt)| 这样的坐标意为“在前一位置右侧 1cm，并把它
+作为新的当前位置”。相对坐标在“局部”
+场合常常很有用：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0)     -- ++(1,0) -- ++(0,1) -- ++(-1,0) -- cycle;
+  \draw (2,0)     -- ++(1,0) -- ++(0,1) -- ++(-1,0) -- cycle;
+  \draw (1.5,1.5) -- ++(1,0) -- ++(0,1) -- ++(-1,0) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+除 |++| 外，也可以只用单个 |+|。它同样指定
+相对坐标，但不会为后续使用相对坐标而“更新”
+当前点。因此，可以用这种记法指定许多
+点，它们都相对于同一个“初始”点：
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0)     -- +(1,0) -- +(1,1) -- +(0,1) -- cycle;
+  \draw (2,0)     -- +(1,0) -- +(1,1) -- +(0,1) -- cycle;
+  \draw (1.5,1.5) -- +(1,0) -- +(1,1) -- +(0,1) -- cycle;
+\end{tikzpicture}
+\end{codeexample}
+
+有一种特殊情形，相对坐标会被
+不同地解释。若把相对坐标用作贝塞尔曲线的
+控制点，适用以下规则：第一，相对的第一个控制点
+相对于曲线起点取；第二，相对的第二个控制点
+相对于曲线终点取；第三，相对的曲线终点
+相对于曲线起点取。
+
+这种特殊行为使得容易指定曲线在起点或终点
+应“沿某方向离开或到达”。下面的例子中，曲线
+以 $30^\circ$“离开”，以 $60^\circ$“到达”：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (1,0) .. controls +(30:1cm) and +(60:1cm) .. (3,-1);
+  \draw[gray,->] (1,0) -- +(30:1cm);
+  \draw[gray,<-] (3,-1) -- +(60:1cm);
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{旋转相对坐标}
+
+有时你可能希望点不仅相对于前一个点指定，
+还要相对于进入前一点的切线指定。
+为此，下面这个键很有用：
+
+\begin{key}{/tikz/turn}
+    此键可作为 \meta{坐标} 的选项给出，如
+下面的例子：
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) -- (1,1) -- ([turn]-45:1cm) -- ([turn]-30:1cm);
+\end{codeexample}
+    %
+    此键的效果是局部移动坐标系，使
+到达的最后一点位于原点，并把坐标系
+“转动”，使 $x$ 轴指向进入最后一点的切线方向。
+这实际上意味着：当你把
+\meta{相对角度}|:|\meta{距离} 形式的极坐标
+与 |turn| 选项一起使用时，指定的点位于
+距最后一点 \meta{距离} 处、沿进入最后一点的
+最后切线方向，但旋转了 \meta{相对角度}。
+
+    此键对曲线同样有效 \dots
+    %
+\begin{codeexample}[]
+\tikz [delta angle=30, radius=1cm]
+  \draw (0,0) arc [start angle=0]  -- ([turn]0:1cm)
+              arc [start angle=30] -- ([turn]0:1cm)
+              arc [start angle=60] -- ([turn]30:1cm);
+\end{codeexample}
+\begin{codeexample}[]
+\tikz \draw (0,0) to [bend left] (2,1) -- ([turn]0:1cm);
+\end{codeexample}
+    %
+    \dots 对绘图也有效 \dots
+    %
+\begin{codeexample}[]
+\tikz \draw plot coordinates {(0,0) (1,1) (2,0) (3,0) } -- ([turn]30:1cm);
+\end{codeexample}
+
+    尽管上面的例子把极坐标与 |turn| 一起使用，
+你也可以使用任何普通坐标。例如，|([turn]1,1)| 会
+附加一条长度为 $\sqrt 2$ 的线，它相对于进入
+最后一点的切线旋转了 $45^\circ$。
+    %
+\begin{codeexample}[]
+\tikz \draw (0.5,0.5) -| (2,1) -- ([turn]1,1)
+         .. controls ([turn]0:1cm) .. ([turn]-90:1cm);
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{相对坐标与作用域}
+\label{section-scopes-relative}
+
+一个有趣的问题是：在存在作用域时，相对坐标
+如何表现？也就是说，假设我们在路径中使用花括号
+使其中一部分“局部化”，这会如何影响当前位置？
+一方面，当前位置肯定会改变，因为作用域只影响
+选项，不影响路径本身。另一方面，“临时避开”
+当前点的更新可能也很有用。
+
+由于当前点与作用域应如何“交互”的两种
+解释都有用，因此有一个（局部！）选项让你
+决定自己需要哪一种。
+
+\begin{key}{/tikz/current point is local=\opt{\meta{布尔值}} (initially false)}
+    通常，作用域路径操作对当前点没有影响。
+也就是说，路径上的花括号对当前位置
+没有影响：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw      (0,0) -- ++(1,0)   -- ++(0,1)   -- ++(-1,0);
+  \draw[red] (2,0) -- ++(1,0) { -- ++(0,1) } -- ++(-1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    若把此键设为 |true|，行为就会改变。此时，
+在路径上创建的组结束时，最后的当前位置
+会回退到作用域开始时的值。更准确地说，当
+\tikzname\ 在路径上遇到 |}| 时，它会检查
+此刻此键是否设为 |true|；若是，当前位置回退到
+读到匹配 |{| 时的值。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw      (0,0) -- ++(1,0)   -- ++(0,1)   -- ++(-1,0);
+  \draw[red] (2,0) -- ++(1,0)
+     { [current point is local] -- ++(0,1) } -- ++(-1,0);
+\end{tikzpicture}
+\end{codeexample}
+    %
+    在上面的例子中，我们也可以把选项给在
+作用域之外，例如作为整个作用域的参数。
+\end{key}
+
+
+\subsection{坐标计算}
+\label{tikz-lib-calc}
+
+\begin{tikzlibrary}{calc}
+    要使用本节描述的坐标计算
+函数，需要先加载本库。
+\end{tikzlibrary}
+
+可以进行一些涉及坐标的基本计算。本质上，
+你可以对坐标相加、相减、缩放、求中点，
+以及做投影。例如，|($(a) + 1/3*(1cm,0)$)| 是
+位于点 |a| 右侧 $1/3 \text{cm}$ 的坐标：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \node (a) at (1,1) {A};
+  \fill [red] ($(a) + 1/3*(1cm,0)$) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{通用语法}
+
+通用语法如下：
+%
+\begin{quote}
+    \declare{|(|\opt{|[|\meta{选项}|]|}|$|\meta{坐标计算}|$)|}。
+\end{quote}
+
+如你所见，语法使用 \TeX\ 数学符号 |$| 来
+表示涉及“数学计算”。不过，|$|
+没有其他作用，特别是不会排版任何数学文字。
+
+\meta{坐标计算} 具有以下结构：
+%
+\begin{enumerate}
+    \item 它以以下形式开始：
+        %
+        \begin{quote}
+            \opt{\meta{因子}|*|}\meta{坐标}\opt{\meta{修饰符}}
+        \end{quote}
+    \item 其后可选地跟 |+| 或 |-|，再跟另一个
+        %
+        \begin{quote}
+            \opt{\meta{因子}|*|}\meta{坐标}\opt{\meta{修饰符}}
+        \end{quote}
+    \item 再跟 |+| 或 |-| 和另一个上述
+修改后的坐标；如此继续。
+\end{enumerate}
+
+下面详细解释因子以及各种修饰符的
+语法。
+
+
+\subsubsection{因子的语法}
+
+\meta{因子} 是可选的，通过检查
+\meta{坐标计算} 是否以 |(| 开头来识别。此外，每个 $\pm$
+之后，当且仅当 |+| 或 |-| 号不直接紧跟~|(|
+时，存在一个 \meta{因子}。
+
+若存在 \meta{因子}，它用 |\pgfmathparse| 宏求值。
+这意味着你可以在因子内使用相当复杂的计算。
+\meta{因子} 甚至可以包含左括号，这带来一个
+复杂问题：\tikzname\ 如何知道 \meta{因子} 在哪里结束、
+坐标从哪里开始？例如，若 \meta{坐标计算}
+开头是 |2*(3+4|\dots，则不清楚 |3+4| 是
+\meta{坐标} 的一部分还是 \meta{因子} 的一部分。
+因此使用以下规则：一旦确定存在
+\meta{因子}，原则上 \meta{因子} 包含直到下一个
+|*(| 出现之前的全部内容。注意星号与括号之间
+没有空格。
+
+可以把 \meta{因子} 放在花括号中。每当
+\meta{因子} 在哪里结束不清楚时，都可以这样做。
+
+下面是一些坐标描述的例子，它们恰好由一个
+\meta{因子} 和一个 \meta{坐标} 组成：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \fill [red] ($2*(1,1)$) circle [radius=2pt];
+  \fill [green] (${1+1}*(1,.5)$) circle [radius=2pt];
+  \fill [blue] ($cos(0)*sin(90)*(1,1)$) circle [radius=2pt];
+  \fill [black] (${3*(4-3)}*(1,0.5)$) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{中途修饰符的语法}
+
+\meta{坐标} 后可以跟不同的 \meta{修饰符}。第一类
+修饰符是\emph{中途修饰符}。语法（粗略借鉴
+Uwe Kern 的 |xcolor| 宏包）如下：
+%
+\begin{quote}
+    \meta{坐标}\declare{|!|\meta{数字}|!|\opt{\meta{角度}|:|}\meta{第二坐标}}
+\end{quote}
+%
+例如可以写
+%
+\begin{codeexample}[code only]
+(1,2)!.75!(3,4)
+\end{codeexample}
+%
+其含义为：“使用从 |(1,2)| 到 |(3,4)| 四分之三处
+的坐标。”一般地，\meta{坐标 x}|!|\meta{数字}|!|\meta{坐标 y}
+得到坐标 $(1 - \meta{数字})\meta{坐标 x} + \meta{数字} \meta{坐标 y}$。注意这与
+|xcolor| 宏包中 \meta{数字} 的解释方式略有不同：
+第一，你使用 $0$ 到 $1$ 之间的因子，而不是
+百分比；第二，当 \meta{数字} 趋近 $1$ 时，我们趋近
+第二个坐标而不是第一个。允许使用
+小于 $0$ 或大于 $1$ 的 \meta{数字}。
+\meta{数字} 用 |\pgfmathparse| 命令求值，因此
+可以涉及复杂计算。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \draw (1,0) -- (3,2);
+
+  \foreach \i in {0,0.2,0.5,0.9,1}
+    \node at ($(1,0)!\i!(3,2)$) {\i};
+\end{tikzpicture}
+\end{codeexample}
+
+\meta{第二坐标} 前可以加一个用冒号分隔的
+\meta{角度}，如 |(1,1)!.5!60:(2,2)|。
+\meta{a}|!|\meta{因子}|!|\meta{角度}|:|\meta{b} 的一般含义是：
+“首先考虑从 \meta{a} 到 \meta{b} 的直线。然后把这条直线
+\emph{绕点 \meta{a} 旋转} \meta{角度}。于是这条直线的两个端点
+将是 \meta{a} 和某个点 \meta{c}。在随后的计算，即中途
+计算中使用这个点 \meta{c}。”
+
+下面是两个例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,3);
+
+  \coordinate (a) at (1,0);
+  \coordinate (b) at (3,2);
+
+  \draw[->] (a) -- (b);
+
+  \coordinate (c) at ($ (a)!1! 10:(b) $);
+
+  \draw[->,red] (a) -- (c);
+
+  \fill ($ (a)!.5! 10:(b) $) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (4,4);
+
+  \foreach \i in {0,0.125,...,2}
+    \fill ($(2,2) !\i! \i*180:(3,2)$) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+可以重复应用修饰符。也就是说，在任何修饰符之后
+可以再加另一个（可能不同的）修饰符。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \draw (0,0) -- (3,2);
+  \draw[red] ($(0,0)!.3!(3,2)$) -- (3,0);
+  \fill[red] ($(0,0)!.3!(3,2)!.7!(3,0)$) circle [radius=2pt];
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{距离修饰符的语法}
+
+\emph{距离修饰符} 的语法与中途修饰符几乎相同，
+只是用 \meta{长度}（如 |1cm|）代替
+\meta{因子}（如 |0.5|）：
+%
+\begin{quote}
+    \meta{坐标}\declare{|!|\meta{长度}|!|\opt{\meta{角度}|:|}\meta{第二坐标}}
+\end{quote}
+
+写 \meta{a}|!|\meta{长度}|!|\meta{b} 时，含义如下：
+使用从 \meta{a} 到 \meta{b} 的直线上、距 \meta{a}
+为 \meta{长度} 的点。例子如下：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \draw (1,0) -- (3,2);
+
+  \foreach \i in {0cm,1cm,15mm}
+    \node at ($(1,0)!\i!(3,2)$) {\i};
+\end{tikzpicture}
+\end{codeexample}
+
+与前面一样，若使用 \meta{角度}，则 \meta{第二坐标}
+在被使用前先绕 \meta{坐标} 旋转这么多角度。
+
+把 |90| 度的 \meta{角度} 与距离组合，可以
+相对于一条线“偏移”一个点。例如，假设你已经
+算出位于从 |(a)| 到 |(b)| 某条线上的点 |(c)|，
+现在希望把该点偏移 |1cm|，使偏移点到该线的
+距离为 |1cm|。可以按如下方式实现：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \coordinate (a) at (1,0);
+  \coordinate (b) at (3,1);
+
+  \draw (a) -- (b);
+
+  \coordinate (c) at ($ (a)!.25!(b) $);
+  \coordinate (d) at ($ (c)!1cm!90:(b) $);
+
+  \draw [<->] (c) -- (d) node [sloped,midway,above] {1cm};
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{投影修饰符的语法}
+
+投影修饰符也与上述修饰符类似：它同样给出
+从 \meta{坐标} 到 \meta{第二坐标} 直线上的
+一个点。不过，\meta{数字} 或 \meta{长度} 被
+替换为一个 \meta{投影坐标}：
+%
+\begin{quote}
+    \meta{坐标}\declare{|!|\meta{投影坐标}|!|\opt{\meta{角度}|:|}\meta{第二坐标}}
+\end{quote}
+
+例子如下：
+%
+\begin{codeexample}[code only]
+(1,2)!(0,5)!(3,4)
+\end{codeexample}
+
+效果如下：把 \meta{投影坐标}
+正交投影到从 \meta{坐标} 到 \meta{第二坐标} 的直线上。
+这使得计算投影点变得容易：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{calc}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \coordinate (a) at (0,1);
+  \coordinate (b) at (3,2);
+  \coordinate (c) at (2.5,0);
+
+  \draw (a) -- (b) -- (c) -- cycle;
+
+  \draw[red]    (a) -- ($(b)!(a)!(c)$);
+  \draw[orange] (b) -- ($(a)!(b)!(c)$);
+  \draw[blue]   (c) -- ($(a)!(c)!(b)$);
+\end{tikzpicture}
+\end{codeexample}

@@ -1,0 +1,2737 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{节点与边}
+\label{section-nodes}
+
+\subsection{概述}
+
+本节讲解 \tikzname 中\emph{节点}的用法。节点通常是一个矩形、圆或
+其他简单形状，上面带有一些文字。
+
+节点用特殊路径操作 |node| 添加到路径。节点\emph{不是路径本身的
+一部分}；相反，它们是在路径绘制之前或之后被添加到图片中的。
+
+第~\ref{section-nodes-basic}节讲解节点操作的基本语法，
+第~\ref{section-nodes-multi}节接着讲解多部分节点的语法，多部分节点
+是包含若干不同文字部分的节点。此后讲解节点文字的各种选项。
+第~\ref{section-nodes-anchors}节引入\emph{锚点}概念及其用法。
+第~\ref{section-nodes-transformations}节研究变换影响节点的不同方式。
+第~\ref{section-nodes-placing-1}节和第~\ref{section-nodes-placing-2}节
+讨论把节点放在直线、曲线之上或旁边。第~\ref{section-nodes-connecting}节
+讲解如何把节点用作“伪坐标”。第~\ref{section-nodes-edges}节引入
+|edge| 操作，它的工作方式类似 |to| 操作，也类似 |node| 操作。
+
+
+\subsection{节点及其形状}
+\label{section-nodes-basic}
+
+在最简单的情形下，节点只是放在某个坐标处的一些文字。不过，节点也可以
+在周围绘制边框，或拥有更复杂的背景和前景。事实上，有些节点根本没有
+文字，只由背景构成。你可以给节点命名，以便稍后在同一图片中引用其
+坐标；若按第~\ref{section-cross-picture-tikz}节所述采取某些预防措施，
+也可以在不同图片中引用。
+
+向图片添加节点没有专门的 \TeX 命令；而是有一个叫 |node| 的路径操作
+用于此目的。每当 \tikzname 在路径上某个点遇到 |node| 或
+|coordinate|（此处本应出现普通路径操作，如 |-- (1,1)| 或
+|rectangle (1,1)|），就创建一个节点。稍后还会讲到，也可以在某些
+路径操作\emph{内部}给出节点规格。
+
+节点操作后面通常跟若干选项，只作用于该节点。然后，你可以选择在圆括号
+中给出一个名字来\emph{命名}节点。最后，对于 |node| 操作，必须在花
+括号中为节点提供一些标签文字，而 |coordinate| 操作则不能。节点被
+放在路径的当前位置，时机是\emph{在路径绘制之后}，或（较少见，且仅当
+添加 |behind path| 选项时）\emph{恰在路径绘制之前}。因此，所有节点
+都绘制在路径“之上”或“之后”，并保留到路径完成。若一条路径上有多个
+节点，有些在路径后、有些在路径上，则先按遇到的顺序列出路径之后的
+节点，然后是路径本身，然后是其余节点，同样按遇到顺序排列。
+%
+\begin{codeexample}[]
+\tikz \fill [fill=yellow!80!black]
+     (0,0) node              {first node}
+  -- (1,1) node[behind path] {second node}
+  -- (2,0) node              {third node};
+\end{codeexample}
+
+
+\subsubsection{节点命令的语法}
+
+指定节点的语法如下：
+%
+\begin{pathoperation}{node}{
+    \opt{\meta{foreach statements}}
+    \opt{|[|\meta{options}|]|}
+    \opt{|(|\meta{name}|)|}
+    \opt{|at(|\meta{coordinate}|)|}
+    \opt{|:|\meta{animation attribute}|=|\marg{options}}
+    \opt{\marg{node contents}}%
+}
+    由于这个路径操作是最复杂的操作之一，我们逐步讲解。
+
+    \medskip
+    \textbf{各组成部分的顺序。}
+    “|node|”与节点左花括号之间的一切都是可选的。若有
+    \meta{foreach 语句}，它们必须最先出现，紧跟在“|node|”之后。
+    除此之外，节点规格所有其他元素（\meta{选项}、\meta{名字}、
+    \meta{坐标}、\meta{动画属性}）的顺序任意；事实上，这些元素中的
+    任何一个都可以出现多次（不过对名字和坐标而言这没有意义）。
+
+    \medskip
+    \textbf{节点的文字。}
+    在节点末尾，你必须（通常）在花括号中提供一些 \meta{节点内容}；
+    事实上，节点规格的“结束”通过左花括号识别。对普通节点，可以在
+    \meta{节点内容} 内使用 |\verb| 命令之类“脆弱”内容（懂技术的
+    读者：\meta{节点内容} 内的代码允许更改类别码；但此规则不适用于
+    稍后讨论的“路径上的节点”）。
+
+    除了在节点末尾用花括号给出 \meta{节点内容}，你也可以使用下面
+    这个键：
+    %
+    \begin{key}{/tikz/node contents=\meta{node contents}}
+    \label{option-node-contents}%
+        此键把节点内容设为给定文字，就像你在末尾用花括号给出它一样。
+        当此选项用于节点选项内部时，选项块结束后节点的解析立即停止。
+        尤其，选项块后面不能再跟其他选项块或花括号（或者说，这些
+        不计入节点规格的一部分）。还要注意，\meta{节点内容} 不能包含
+        脆弱内容，因为读取选项时类别码就被固定了。例子如下：
+        %
+\begin{codeexample}[]
+\tikz {
+  \path (0,0) node [red]                    {A}
+        (1,0) node [blue]                   {B}
+        (2,0) node [green, node contents=C]
+        (3,0) node [node contents=D]           ;
+}
+\end{codeexample}
+        %
+    \end{key}
+
+    \medskip
+    \textbf{指定节点的位置。}
+    节点放在路径上最后提到的位置。在节点规格中添加“|at|”的效果是
+    改用 |at| 之后给出的坐标。当节点在路径操作内部给出时，|at|
+    语法不可用（在那里没有意义）。
+
+    \begin{key}{/tikz/at=\meta{coordinate}}
+        这是指定 |at| 坐标的另一种方式。请注意，通常必须把
+        \meta{坐标} 放进花括号，使坐标内部的逗号不会弄混 \TeX。
+    \end{key}
+
+    节点“位置”的另一个方面是：它出现在当前路径\emph{之前}还是
+    \emph{之后}。可以用下面的键逐节点改变这两种可能中的哪一种
+    发生：
+    %
+    \begin{key}{/tikz/behind path}
+        设置此键后（无论是作为节点的局部选项还是某个外围作用域的
+        选项），节点将绘制在当前路径之后。为此，\tikzname 收集当前
+        路径上定义的所有设置了此选项的节点，然后在绘制路径之前按
+        出现顺序把它们全部插入。因此，几个设置了此选项的节点可能
+        互相遮挡，但绝不会遮挡路径本身。“恰在绘制路径之前”实际上
+        指：在对路径应用任何前置动作之前，节点就被插入页面输出
+        （前置动作是什么见下）。
+        %
+\begin{codeexample}[]
+\tikz \fill [fill=blue!50, draw=blue, very thick]
+      (0,0)   node [behind path, fill=red!50]   {first node}
+   -- (1.5,0) node [behind path, fill=green!50] {second node}
+   -- (1.5,1) node [behind path, fill=brown!50] {third node}
+   -- (0,1)   node [             fill=blue!30]  {fourth node};
+\end{codeexample}
+
+        请注意，|behind path| 只应用于当前路径，不应用于当前作用域
+        或图片。要把节点放到“一切之后”，需要使用层和
+        |on background layer| 之类选项，见
+        第~\ref{section-tikz-backgrounds}节的 |backgrounds| 库。
+    \end{key}
+
+    \begin{key}{/tikz/in front of path}
+        这是 |behind path| 的反面：它使节点绘制在路径之上。由于这是
+        默认行为，通常不需要此选项；只有当外围作用域使用了
+        |behind path|，而你现在希望“切回”正常行为时才需要。
+    \end{key}
+
+    \medskip
+    \textbf{节点的名字。}
+    |(|\meta{名字}|)| 是供稍后引用的名字，它是可选的。你也可以在
+    \meta{选项} 列表中添加选项 |name=|\meta{名字}；效果相同。
+
+    \begin{key}{/tikz/name=\meta{node name}}
+        为节点分配一个供稍后引用的名字。由于这是“高层”名字（驱动
+        程序永远不知道它），命名节点时可以使用空格、数字、字母或
+        任何喜欢的符号。因此，你可以把节点命名为 |1|、
+        |start of chart| 甚至 |y_1|。节点名\emph{不应}包含点、
+        逗号、冒号等标点，因为引用节点时用这些标点来判断你指的是
+        哪种坐标。
+    \end{key}
+
+    \begin{key}{/tikz/alias=\meta{another node name}}
+        此选项允许你为节点提供另一个名字。多次给出此选项可让你
+        通过多个别名访问该节点。使用 |node also| 语法，也可以稍后
+        为节点分配别名，见第~\ref{section-node-also}节。
+    \end{key}
+
+    \medskip
+    \textbf{节点的选项。}
+    \meta{选项}是可选的选项列表，\emph{只作用于该节点}，对外没有
+    影响。反过来，大多数“外部”选项也适用于节点，但并非全部。例如，
+    外部旋转不适用于节点（除非使用某些特殊选项，唉）。另外，外部
+    路径动作如 |draw| 或 |fill| 从不应用于节点，必须在节点内部给出
+    （除非使用某些特殊的其他选项，深深叹息）。
+
+    \medskip
+    \textbf{节点的形状。}
+    如前所述，我们可以给节点添加边框甚至背景：
+    %
+\begin{codeexample}[]
+\tikz \fill[fill=yellow!80!black]
+      (0,0) node {first node}
+   -- (1,1) node[draw, behind path] {second node}
+   -- (0,2) node[fill=red!20,draw,double,rounded corners] {third node};
+\end{codeexample}
+
+    “边框”实际上只是一个更通用得多的机制的特例。每个节点都有
+    某个\emph{形状}，默认为矩形。不过，我们也可以让 \tikzname
+    改用圆形状或椭圆形状（椭圆形状需要加载 |shapes.geometric|
+    库之一）：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\tikz \fill[fill=yellow!80!black]
+      (0,0) node                            {first node}
+   -- (1,1) node[ellipse,draw, behind path] {second node}
+   -- (0,2) node[circle,fill=red!20]        {third node};
+\end{codeexample}
+
+    还有更多形状可用，比如电阻形状或大箭头形状，细节见
+    第~\ref{section-libs-shapes}节的 |shapes| 库。
+
+    选择节点形状使用以下选项：
+    %
+    \begin{key}{/tikz/shape=\meta{shape name} (initially rectangle)}
+        选择当前节点的形状；当此选项不是在节点内部而是在外部某处
+        给出时，选择当前作用域内所有节点的形状。%
+        \indexoption{\meta{shape name}}
+
+        由于此选项经常使用，可以省略 |shape=|。当 \tikzname 遇到
+        一个它不认识的选项（如 |circle|）时，在其他一切都失败后，
+        会检查该选项是否是某个形状名。若是，则选择该形状，就像
+        你写了 |shape=|\meta{形状名} 一样。
+
+        默认可用的形状有：|rectangle|、|circle|、|coordinate|。
+        这些形状的细节（如锚点和尺寸选项）在
+        第~\ref{section-the-shapes}节讨论。
+    \end{key}
+
+    \medskip
+    \textbf{为节点添加动画。}
+    当你写下 |:|\meta{动画属性}|={|\meta{选项}|}|，就向节点添加了
+    该指定属性的\emph{动画}。动画在第~\ref{section-tikz-animations}节
+    详细讨论。下面是此语法典型用法的例子：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{animations}},animation list={0.5,1,1.5,2}]
+\tikz
+  \node  :fill opacity = { 0s="1", 2s="0", begin on=click }
+         :rotate = { 0s="0", 2s="90", begin on=click }
+         [fill = blue!20, draw = blue, ultra thick, circle]
+    {Click me!};
+\end{codeexample}
+
+    \medskip
+    \textbf{节点的 foreach 语句。}
+    在节点规格开头（且只在那里），可以给出多个 \meta{foreach 语句}，
+    每个形式为 |foreach| \meta{变量} |in| \meta{列表}（注意
+    |foreach| 前没有反斜杠）。给出它们时，创建的不是单个节点而是
+    多个节点：\meta{变量} 遍历 \meta{列表} 的所有取值，对每个取值
+    创建一个新节点。这些节点都使用 \meta{foreach 语句} 之后的全部
+    文字创建，但在每个副本中，\meta{变量} 取 \meta{列表} 当前元素
+    的当前值。
+
+    例如，下面两段代码效果相同：
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) node foreach \x in {1,2,3} at (\x,0) {\x};
+\end{codeexample}
+\begin{codeexample}[]
+\tikz \draw (0,0) node at (1,0) {1} node at (2,0) {2} node at (3,0) {3};
+\end{codeexample}
+%
+    给出多个 |foreach| 语句时，它们像“嵌套循环”一样工作：
+    %
+\begin{codeexample}[]
+\tikz \node foreach \x in {1,...,4} foreach \y in {1,2,3}
+            [draw] at (\x,\y) {\x,\y};
+\end{codeexample}
+    %
+    如例子所示，\meta{列表} 可以包含省略号（三个点），表示意味
+    更多数字。事实上，你可以在这里发挥 |\foreach| 命令的全部威力，
+    包括多个参数和选项，见第~\ref{section-foreach}节。
+
+    \medskip
+    \textbf{节点的样式。}
+    下面的样式影响节点的渲染方式：
+    %
+    \begin{stylekey}{/tikz/every node (initially \normalfont empty)}
+        此样式在每个节点开头安装。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}[every node/.style={draw}]
+  \draw (0,0) node {A} -- (1,1) node {B};
+\end{tikzpicture}
+\end{codeexample}
+    \end{stylekey}
+    %
+    \begin{stylekey}{/tikz/every \meta{shape} node (initially \normalfont empty)}
+        这些样式在给定 \meta{形状} 的节点开头安装。例如，
+        |every rectangle node| 用于矩形节点，依此类推。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [every rectangle node/.style={draw},
+   every circle node/.style={draw,double}]
+  \draw (0,0) node[rectangle] {A} -- (1,1) node[circle] {B};
+\end{tikzpicture}
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{key}{/tikz/execute at begin node=\meta{code}}
+        此选项使 \meta{代码} 在节点开头执行。多次使用此选项会使
+        代码累积。
+    \end{key}
+
+    \begin{key}{/tikz/execute at end node=\meta{code}}
+        此选项安装将在节点末尾执行的 \meta{代码}。多次使用此选项会
+        使代码累积。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [execute at begin node={A},
+   execute at end node={D}]
+  \node[execute at begin node={B}] {C};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    \end{key}
+
+    \medskip
+    \textbf{名称作用域。}
+    原来，节点的名字还可以用两个键进一步影响：
+    %
+    \begin{key}{/tikz/name prefix=\meta{text} (initially \normalfont empty)}
+        此键的值作为前缀加到当前作用域内的每个节点上。这既包括
+        节点的命名（通过 |name| 键或隐式的 |(|\meta{名字}|)|
+        语法），也包括对节点的任何引用。作用域外部，节点可以（且
+        需要）用由前缀和节点名组成的“全名”引用。
+
+        这样做的净效果是：你可以在作用域开头把名称前缀设为某个值，然后
+        在作用域内使用简短简单的节点名。稍后在作用域外部，可以通过全名
+        引用这些节点：
+        %
+\begin{codeexample}[]
+\tikz {
+  \begin{scope}[name prefix = top-]
+    \node (A) at (0,1) {A};
+    \node (B) at (1,1) {B};
+    \draw (A) -- (B);
+  \end{scope}
+  \begin{scope}[name prefix = bottom-]
+    \node (A) at (0,0) {A};
+    \node (B) at (1,0) {B};
+    \draw (A) -- (B);
+  \end{scope}
+
+  \draw [red] (top-A) -- (bottom-B);
+}
+\end{codeexample}
+        %
+        如所见，名称前缀让编写可复用代码变得容易。
+    \end{key}
+    %
+    \begin{key}{/tikz/name suffix=\meta{text} (initially \normalfont empty)}
+        工作方式同 |name prefix|，只是把 \meta{文字} 追加到当前作用域
+        内的每个节点名之后。
+    \end{key}
+\end{pathoperation}
+
+指定“轻量”节点有特殊语法：
+
+\begin{pathoperation}{coordinate}{\opt{|[|\meta{options}|]|}|(|\meta{name}|)|\opt{|at(|\meta{coordinate}|)|}}
+    效果与
+
+    |\node[shape=coordinate]|\verb|[|\meta{options}|](|\meta{name}|)at(|\meta{coordinate}|){}|,
+
+    相同，其中 |at| 部分可省略。
+\end{pathoperation}
+
+由于节点常常是路径上唯一的路径操作，有两个特殊命令用于创建只含一个
+节点的路径：
+
+\begin{command}{\node}
+    在 |{tikzpicture}| 内部，这是 |\path node| 的简写。
+\end{command}
+
+\begin{command}{\coordinate}
+    在 |{tikzpicture}| 内部，这是 |\path coordinate| 的简写。
+\end{command}
+
+
+\subsubsection{预定义形状}
+\label{section-nodes-predefined}
+\label{section-the-shapes}
+
+\pgfname\ \todosp{why two labels for the same point? The first doesn't seem to
+be used anywhere} 和 \tikzname 默认定义三个形状：
+%
+\begin{itemize}
+    \item |rectangle|,
+    \item |circle|, and
+    \item |coordinate|.
+\end{itemize}
+%
+通过加载库包，可以定义更多形状，如椭圆或菱形；完整形状列表见
+第~\ref{section-libs-shapes}节。
+
+\label{section-tikz-coordinate-shape}%
+|coordinate| 形状由 \tikzname 特殊处理。当形状为 |coordinate| 的
+节点 |x| 被用作坐标 |(x)| 时，效果等同于写了 |(x.center)|。这种情况
+下不适用任何特殊的“线段缩短规则”。这很有用，因为线段缩短通常会把
+路径分段，从而无法用于填充。下面的例子演示了区别：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[every node/.style={draw}]
+  \path[yshift=1.5cm,shape=rectangle]
+    (0,0) node(a1){} (1,0) node(a2){}
+    (1,1) node(a3){} (0,1) node(a4){};
+  \filldraw[fill=yellow!80!black] (a1) -- (a2) -- (a3) -- (a4);
+
+  \path[shape=coordinate]
+    (0,0) coordinate(b1) (1,0) coordinate(b2)
+    (1,1) coordinate(b3) (0,1) coordinate(b4);
+  \filldraw[fill=yellow!80!black] (b1) -- (b2) -- (b3) -- (b4);
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsubsection{常用选项：间距、外边距、内边距与边框旋转}
+\label{section-shape-seps}
+\label{section-shape-common-options}
+
+形状的\ \todosp{why two labels for the same point?}确切行为各不相同，
+为更特殊目的定义的形状（比如晶体管形状）甚至会有更多自定义行为。
+不过，有一些选项适用于大多数形状：
+
+\begin{key}{/pgf/inner sep=\meta{dimension} (initially .3333em)}
+        \keyalias{tikz}
+    会在形状内部、文字与形状背景路径之间添加 \meta{尺寸} 的额外
+    （不可见）间距。效果就像你在文字开头和结尾添加了适当的水平和
+    垂直间距，让文字稍微“变大”一点。
+
+    熟悉 \textsc{css} 的读者会知道，这等同于\emph{内边距（padding）}。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0)     node[inner sep=0pt,draw] {tight}
+        (0cm,2em) node[inner sep=5pt,draw] {loose}
+        (0cm,4em) node[fill=yellow!80!black]   {default};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/inner xsep=\meta{dimension} (initially .3333em)}
+        \keyalias{tikz}
+    仅指定 $x$ 方向的内部间距。
+\end{key}
+
+\begin{key}{/pgf/inner ysep=\meta{dimension} (initially .3333em)}
+        \keyalias{tikz}
+    仅指定 $y$ 方向的内部间距。
+\end{key}
+
+\begin{key}{/pgf/outer sep=\meta{dimension or ``auto''}}
+        \keyalias{tikz}
+    此选项在背景路径之外添加 \meta{尺寸} 的额外（不可见）间距。此
+    选项的主要效果是所有锚点都会稍微“向外”移动一点。
+
+    熟悉 \textsc{css} 的读者会知道，这等同于\emph{外边距（margin）}。
+
+    此选项默认为线宽的一半。使用默认值且背景路径被绘制时，锚点恰好
+    位于路径的“外边框”上（不在路径本身之上）。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[line width=5pt]
+    (0,0)  node[fill=yellow!80!black] (f) {filled}
+    (2,0)  node[draw]                 (d) {drawn}
+    (1,-2) node[draw,scale=2]         (s) {scaled};
+
+  \draw[->] (1,-1) -- (f);
+  \draw[->] (1,-1) -- (d);
+  \draw[->] (1,-1) -- (s);
+\end{tikzpicture}
+\end{codeexample}
+
+    如上例所示，outer sep 的标准设置并不总是“正确”。第一，当形状
+    只填充不绘制时，outer sep 实际上应为 |0|。第二，当节点被缩放
+    （比如缩放因子 5）时，外部间距也被放大 5 倍，而线宽保持原宽度，
+    这又会造成问题。
+
+    这种情况下，可以写 |outer sep=auto|，让 \tikzname\emph{尝试}补偿
+    上述效果。做法是：首先，不做绘制时把 outer sep 设为 |0|；其次，
+    把外部间距设为线宽的一半（同前）乘以两个调整因子，一个用于水平
+    间距，一个用于垂直间距（这些因子的细节见
+    第~\ref{section-adjustment-transformations}节）。但请注意，
+    这些因子只能补偿“缩放加旋转”或“水平、垂直方向幅度不同的缩放”
+    这两类变换。若应用倾斜，因子只能近似得到正确值。
+
+    一般来说，在较早阶段写 |outer sep=auto| 是个好主意。它不是默认
+    值，主要是为了与旧版本兼容。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[outer sep=auto]
+  \draw[line width=5pt]
+    (0,0)  node[fill=yellow!80!black] (f) {filled}
+    (2,0)  node[draw]                 (d) {drawn}
+    (1,-2) node[draw,scale=2]         (s) {scaled};
+
+  \draw[->] (1,-1) -- (f);
+  \draw[->] (1,-1) -- (d);
+  \draw[->] (1,-1) -- (s);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/outer xsep=\meta{dimension} (initially .5\string\pgflinewidth)}
+        \keyalias{tikz}
+    仅指定 $x$ 方向的外部间距。设置 |outer sep| 时，此值会被覆盖为
+    那里给出的值，或在 |auto| 情形下覆盖为计算值。
+\end{key}
+
+\begin{key}{/pgf/outer ysep=\meta{dimension} (initially .5\string\pgflinewidth)}
+        \keyalias{tikz}
+    仅指定 $y$ 方向的外部间距。
+\end{key}
+
+\begin{key}{/pgf/minimum height=\meta{dimension} (initially 1pt)}
+        \keyalias{tikz}
+    此选项保证形状高度（包含内部间距，但不含外部间距）至少为
+    \meta{尺寸}。因此，若文字加内部间距达不到 \meta{尺寸}，形状会
+    适当放大。但如果文字已经比 \meta{尺寸} 大，形状不会缩小。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) node[minimum height=1cm,draw] {1cm}
+        (2,0) node[minimum height=0cm,draw] {0cm};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/minimum width=\meta{dimension} (initially 1pt)}
+        \keyalias{tikz}
+    同 |minimum height|，只是针对宽度。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0) node[minimum height=2cm,minimum width=3cm,draw] {$3 \times 2$};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/minimum size=\meta{dimension}}
+        \keyalias{tikz}
+    同时设置最小高度和最小宽度。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw (0,0)  node[minimum size=2cm,draw] {square};
+  \draw (0,-2) node[minimum size=2cm,draw,circle] {circle};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/pgf/shape aspect=\meta{aspect ratio}}
+        \keyalias{tikz}
+    为形状设置期望的宽高比。对于 |diamond| 形状，此选项设置形状宽度
+    与高度之比。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\begin{tikzpicture}
+  \draw (0,0)  node[shape aspect=1,diamond,draw] {aspect 1};
+  \draw (0,-2) node[shape aspect=2,diamond,draw] {aspect 2};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+    \label{section-rotating-shape-borders}
+
+某些形状（但不是全部）支持一种特殊旋转。该旋转只影响形状边框，与节点
+内容无关，但\emph{附加}于任何其他变换之上。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\tikzset{every node/.style={dart, shape border uses incircle,
+  inner sep=1pt, draw}}
+\tikz \node foreach \a/\b/\c in {A/0/0, B/45/0, C/0/45, D/45/45}
+            [shape border rotate=\b, rotate=\c] at (\b/36,-\c/36) {\a};
+\end{codeexample}
+
+旋转有两种：受限和不受限。应用哪种旋转由形状边框的构造方式决定。如果
+边框用内切圆构造，即一个紧贴节点内容（含 |inner sep|）的圆，则旋转
+可以不受限。但如果边框用节点内容的自然尺寸构造，旋转被限制为 90 度
+的整数倍。
+
+为什么要有两种旋转和边框构造方式？用节点内容自然尺寸构造的边框与内容
+贴合紧密得多，但为维持这种紧密贴合，边框旋转必须限制为 90 度整数倍。
+使用内切圆则可以不受限旋转，但边框与节点内容贴合不那么紧密。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\tikzset{every node/.style={isosceles triangle, draw}}
+\begin{tikzpicture}
+  \node {abc};
+  \node [shape border uses incircle] at (2,0) {abc};
+\end{tikzpicture}
+\end{codeexample}
+
+有 \pgfname{} 键用于决定形状边框如何构造以及如何指定其旋转。需要
+注意，并非所有形状都支持这些键，因此应参考各形状自己的文档。
+
+\begin{key}{/pgf/shape border uses incircle=\opt{\meta{boolean}} (default true)}
+        \keyalias{tikz}
+    决定形状边框是否用内切圆构造。若不给值，\meta{布尔} 取默认值
+    |true|。
+\end{key}
+
+\begin{key}{/pgf/shape border rotate=\meta{angle} (initially 0)}
+        \keyalias{tikz}
+    独立于节点内容旋转形状边框，但附加于任何其他变换之上。若边框未
+    用内切圆构造，绘制形状时旋转角会被取整到最接近的 90 度整数倍。
+\end{key}
+
+请注意，若形状边框被旋转，方位锚点和“文本框”锚点（包括 |mid east|、
+|base west| 等）\emph{不旋转}，但其他锚点会旋转：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.geometric}}]
+\tikzset{every node/.style={shape=trapezium, draw, shape border uses incircle}}
+\begin{tikzpicture}
+  \node at (0,0)  (A) {A};
+  \node [shape border rotate=30] at (1.5,0) (B) {B};
+  \foreach \s/\t in
+    {left side/base east, bottom side/north, bottom left corner/base}{
+       \fill[red]  (A.\s) circle[radius=1.5pt] (B.\s) circle[radius=1.5pt];
+       \fill[blue] (A.\t) circle[radius=1.5pt] (B.\t) circle[radius=1.5pt];
+  }
+\end{tikzpicture}
+\end{codeexample}
+
+最后，旋转形状边框有个稍显遗憾的副作用：支撑形状不区分
+|outer xsep| 和 |outer ysep|，通常使用两者中较大的值。
+
+
+\subsection{多部分节点}
+\label{section-nodes-multi}
+
+大多数节点只有一个简单文字标签。不过，更复杂形状的节点可能由若干
+\emph{节点部分}组成。例如，在自动机理论中，所谓 Moore 状态有一个
+状态名（画在状态圆上半部）和一个输出文字（画在状态圆下半部）。这两
+部分相当独立。类似地，\textsc{uml} 类形状有名字部分、方法部分和
+属性部分。不同分子形状可能用不同部分表示画在不同位置的不同原子，
+等等。
+
+\pgfname\ 和 \tikzname 都支持这种多部分节点。在较低层，\pgfname
+提供一套机制来指定一个形状由几个部分组成。在 \tikzname 层，用
+下面的命令指定不同节点部分：
+
+\begin{command}{\nodepart\opt{|[|\meta{options}|]|}\marg{part name}}
+    此命令只能用于 |node| 路径操作的 \meta{文字} 参数内部。它的
+    工作有点像 \LaTeX 中的 |\part| 命令。它会停止排版目前排到的
+    节点部分，然后开始把后续所有文字放入名为 \meta{部分名} 的节点
+    部分——直到遇到另一个 |\nodepart| 或节点 \meta{文字} 结束。
+    \meta{选项} 对该部分局部有效。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.multipart}}]
+\begin{tikzpicture}
+  \node [circle split,draw,double,fill=red!20]
+  {
+    % No \nodepart has been used, yet. So, the following is put in the
+    % ``text'' node part by default.
+    $q_1$
+    \nodepart{lower} % Ok, end ``text'' part, start ``output'' part
+    $00$
+  }; % output part ended.
+\end{tikzpicture}
+\end{codeexample}
+
+    你需要查阅某个形状定义了哪些部分。
+
+    下面的样式影响节点部分：
+    %
+    \begin{stylekey}{/tikz/every \meta{part name} node part (initially \normalfont empty)}
+        此样式在每个名为 \meta{部分名} 的节点部分开头安装。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.multipart}}]
+\tikz [every lower node part/.style={red}]
+  \node [circle split,draw] {$q_1$ \nodepart{lower} $00$};
+\end{codeexample}
+    \end{stylekey}
+\end{command}
+
+
+\subsection{节点文字}
+\label{section-nodes-options}
+
+\subsubsection{文字参数：颜色与不透明度}
+
+节点文字最简单的选项是其颜色。通常，这个颜色就是用 |color=| 设置的
+最后一个颜色，可能继承自某个作用域。不过，可以用下面的选项专门设置
+文字所用颜色：
+
+\begin{key}{/tikz/text=\meta{color}}
+    设置文字标签所用颜色。|color=| 选项会立即覆盖此选项。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[red]       (0,0) -- +(1,1) node[above]     {red};
+  \draw[text=red]  (1,0) -- +(1,1) node[above]     {red};
+  \draw            (2,0) -- +(1,1) node[above,red] {red};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+和颜色本身一样，你可能也只想设置文字的不透明度。为此使用
+|text opacity| 选项，细节见第~\ref{section-tikz-transparency}节。
+
+
+\subsubsection{文字参数：字体}
+
+接下来，你可能想调整文字所用字体。自然，你可以在节点开头直接用
+|\small| 或 |\rm| 之类字体命令。不过，下面两个选项让更通用地设置
+节点所用字体变得更容易。先看：
+
+\begin{key}{/tikz/node font=\meta{font commands}}
+    此选项设置节点中所有文字所用字体。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[node font=\itshape] (1,0) -- +(1,1) node[above] {italic};
+\end{tikzpicture}
+\end{codeexample}
+    %
+    由于 \meta{字体命令} 在节点构造的非常早期就执行，用此命令选出的
+    字体还会决定以 |em| 或 |ex| 定义的尺寸取值。例如，当节点的
+    |minimum height| 为 |3em| 时，实际高度（至少）是 \meta{字体命令}
+    所选行距的三倍：
+\begin{codeexample}[]
+\tikz \node [node font=\tiny,  minimum height=3em, draw] {tiny};
+\tikz \node [node font=\small, minimum height=3em, draw] {small};
+\end{codeexample}
+    %
+\end{key}
+
+另一个字体命令是：
+%
+\begin{key}{/tikz/font=\meta{font commands}}
+    设置节点内文字所用字体。但是，计算节点各尺寸时，此字体\emph{尚未}
+    安装，因此 |1em| 之类尺寸参照的是节点外部所用字体（通常是图片
+    开始时生效的字体）。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node [font=\itshape] {italic};
+\end{tikzpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \node [font=\tiny,  minimum height=3em, draw] {tiny};
+\tikz \node [font=\small, minimum height=3em, draw] {small};
+\end{codeexample}
+
+    下面是 |font| 选项用法的一个有用例子：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.multipart}}]
+\tikz [every text node part/.style={font=\itshape},
+       every lower node part/.style={font=\footnotesize}]
+  \node [circle split,draw] {state \nodepart{lower} output};
+\end{codeexample}
+
+    如所见，可以为每个节点部分更改字体。这对 |node font| 命令
+    \emph{不适用}，因为顾名思义，该命令只能选择节点的“整体”字体，
+    而且在非常早期就完成了。
+\end{key}
+
+
+\subsubsection{文字参数：多行文字的对齐与宽度}
+
+通常，排版节点时，花括号里给的所有文字排成一长行（准确说是放在一个
+|\hbox| 里），节点按需变宽。
+
+你偶尔可能想创建含多行文字的节点。有三种不同方式实现：
+%
+\begin{enumerate}
+    \item 在节点内部，放入某个能产生多行对齐文字的标准环境。例如，
+        可以在节点内使用 |{tabular}|：
+        %
+\begin{codeexample}[width=5cm]
+\tikz \node [draw] {
+  \begin{tabular}{cc}
+    upper left & upper right\\
+    lower left & lower right
+  \end{tabular}
+};
+\end{codeexample}
+        %
+        就灵活性而言，这种方式最大，因为它允许你使用所选排版格式
+        提供的全部对齐命令。
+    \item 在节点内使用 |\\| 标记行尾，然后请 \tikzname 以某种方式
+        排列这些行。不过，只有给出了 |align| 选项才会这样做。
+        %
+\begin{codeexample}[]
+\tikz[align=left] \node[draw] {This is a\\demonstration.};
+\end{codeexample}
+        %
+\begin{codeexample}[]
+\tikz[align=center] \node[draw] {This is a\\demonstration.};
+\end{codeexample}
+        %
+        |\\| 命令在方括号中接受一个可选额外间距作为参数。
+        %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,align=right]
+  {This is a\\[-2pt] demonstration text for\\[1ex] alignments.};
+\end{codeexample}
+        %
+    \item 你也可以为节点指定固定的 |text width|，请 \tikzname 在
+        节点内自动为你换行。这种情况下，仍可用 |\\| 强制换行。
+        请注意，指定文字宽度后，节点就具有该宽度，与文字是否真正
+        “到达”节点末端无关。
+\end{enumerate}
+
+先看 |text width| 命令。
+    %
+\begin{key}{/tikz/text width=\meta{dimension}}
+    此选项把节点文字放进给定宽度的盒子（类似该宽度的 |{minipage}|，
+    只是可跨格式移植）。若节点文字没有 \meta{尺寸} 宽，仍会放进
+    该宽度的盒子；若更宽，则换行。
+
+    默认给出此选项时使用右边界参差不齐（|align=left|）。这很合理，
+    因为这类盒子通常很窄，两端对齐会显得难看。不过可以用 |align|
+    或直接用 |\centering| 之类命令改变对齐。
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) node[fill=yellow!80!black,text width=3cm]
+  {This is a demonstration text for showing how line breaking works.};
+\end{codeexample}
+    %
+    把 \meta{尺寸} 设为空字符串会关闭自动换行。
+\end{key}
+
+\begin{key}{/tikz/align=\meta{alignment option}}
+    此键用于为节点内多行文字设置对齐。若 |text width| 设为某个宽度
+    （我们称之为\emph{带换行的对齐}），|align| 键会设置 |\leftskip|
+    和 |\rightskip|，使文字按 \meta{对齐选项} 换行并对齐。若未设置
+    |text width|（即设为空字符串；我们称之为\emph{不带换行的对齐}），
+    则内部使用另一套机制，即把 |node halign header| 键设为适当值。
+    该键在下文文档中说明，不建议初学者使用，但净效果很简单：未设置
+    |text width| 时，可以用 |\\| 断行并按 \meta{对齐选项} 对齐，
+    所得节点宽度恰好容纳各行。
+
+    具体地，\meta{对齐选项} 可取下列值之一：
+    %
+    \begin{description}
+        \item[|align=|\declare{|left|}] 对不带换行的对齐，各行简单地
+            按左边界上下对齐排列。
+            %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,align=left]
+  {This is a\\ demonstration text for\\ alignments.};
+\end{codeexample}
+            %
+            对带换行的对齐，同样如此；只不过行还会自动断行：
+            %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,text width=3cm,align=left]
+  {This is a demonstration text for showing how line breaking works.};
+\end{codeexample}
+            %
+        \item[|align=|\declare{\texttt{flush left}}] 对不带换行的对齐，
+            此选项与 |left| 效果完全相同。但对带换行的对齐有区别：
+            |left| 使用 \hologo{plainTeX} 对参差右边界的原始定义，
+            其中 \TeX 会尽量平衡右边界；而 |flush left| 使右边界呈
+            \LaTeX 风格的参差，不做平衡。这看起来难看，但对很窄的
+            盒子以及想避免连字号时可能有用。
+            %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,text width=3cm,align=flush left]
+  {This is a demonstration text for showing how line breaking works.};
+\end{codeexample}
+            %
+        \item[|align=|\declare{|right|}] 工作方式同 |left|，只是用于
+            右对齐。
+            %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,align=right]
+  {This is a\\ demonstration text for\\ alignments.};
+\end{codeexample}
+            %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,text width=3cm,align=right]
+  {This is a demonstration text for showing how line breaking works.};
+\end{codeexample}
+            %
+        \item[|align=|\declare{\texttt{flush right}}] 工作方式同
+            |flush left|，只是用于右对齐。
+            %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,text width=3cm,align=flush right]
+  {This is a demonstration text for showing how line breaking works.};
+\end{codeexample}
+            %
+        \item[|align=|\declare{|center|}] 工作方式同 |left| 或 |right|，
+            只是用于居中对齐。
+            %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,align=center]
+  {This is a\\ demonstration text for\\ alignments.};
+\end{codeexample}
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,text width=3cm,align=center]
+  {This is a demonstration text for showing how line breaking works.};
+\end{codeexample}
+
+            |center| 对齐有一个恼人问题（但 |flush center| 和其他
+            选项没有）：若指定较大的行宽，而节点文字只占一行、且
+            实际比指定 |text width| 短很多，会产生过松的水平盒子。
+            遗憾的是，由于 \TeX 的工作方式，这无法避免（更确切地说，
+            我为此深思熟虑过，仍想不出合理的避免办法）。为此，
+            \tikzname 关闭了 |align=center| 盒子内的水平不良度警告。
+            由于这也会抑制一些“想要的”警告，也有一个选项用于重新
+            打开警告：
+            %
+            \begin{key}{/tikz/badness warnings for centered text=\meta{true or false} (initially false)}
+                设为 true 时，对居中盒子发出正常的不良度警告。请注意，
+                对完全正常的盒子也可能得到恼人警告，即当盒子很大而
+                内容长度不足以充分填满盒子时。
+            \end{key}
+        \item[|align=|\declare{\texttt{flush center}}] 工作方式同
+            |flush left| 或 |flush right|，只是用于居中。由于
+            |center| 选项配合窄行会产生种种麻烦，我建议\emph{除非}
+            文字较长（那时 |center| 排版效果更好），否则选择此选项
+            而非 |center|。
+            %
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,text width=3cm,align=flush center]
+  {This is a demonstration text for showing how line breaking works.};
+\end{codeexample}
+            %
+        \item[|align=|\declare{|justify|}] 对不带换行的对齐，效果同
+            |left|。对带换行的对齐，这使文字“两端对齐”。只在相当
+            宽的节点上使用。
+{%
+\hbadness=10000
+\begin{codeexample}[]
+\tikz \node[fill=yellow!80!black,text width=3cm,align=justify]
+  {This is a demonstration text for showing how line breaking works.};
+\end{codeexample}
+}
+            上例中，\TeX（理所当然地）抱怨三行排版极差。（本手册中
+            我用 |\hbadness=10000| 让 \TeX 停止抱怨，但这确实是个
+            歪招。）
+        \item[|align=|\declare{|none|}] 关闭所有对齐，且 |\\| 不会被
+            重定义。
+    \end{description}
+\end{key}
+
+\begin{key}{/tikz/node halign header=\meta{macro storing a header} (initially \normalfont empty)}
+    这是 |align| 内部用于不带换行对齐的键。只有熟悉 |\halign| 命令
+    才需读下面内容。
+
+    此键只在 |text width| 为空时生效，否则被忽略。此外，若
+    \meta{存放表头的宏} 为空，此键也无效果。假设 |text width| 为空
+    而 \meta{表头} 非空，则发生以下情况：
+
+    解析节点文字时，命令 |\\| 在内部被重定义。该重定义使：从节点
+    开头到第一个 |\\| 之间的文字放入一个 |\hbox|，然后 |\\| 之后到
+    下一个 |\\| 的文字放入另一个 |\hbox|，如此继续，直到最后一个
+    |\\| 到结尾 |}| 之间的文字也放进一个 |\hbox|。
+
+    \meta{存放表头的宏} 应是一个宏，包含适合用作 |\halign| 命令
+    表头的文字。例如，你可以定义：
+    %
+\begin{codeexample}[code only]
+\def\myheader{\hfil\hfil##\hfil\cr}
+\tikz [node halign header=\myheader] ...
+\end{codeexample}
+    %
+    不能直接写 |node halign header=\hfil\hfil#\hfil\cr|，因为这在
+    矩阵内部会弄混 \TeX，所以需要经由宏绕道。
+
+    接下来，在概念上所有这些盒子被递归放入 |\halign| 命令。设
+    \meta{first} 为上述第一个盒子，用命令 |\halign{|\meta{表头}
+    |\box|\meta{first} |\cr}| 创建一个新盒子，称之为 \meta{前一个
+    盒子}。然后创建下一个盒子，其中 \meta{second} 是第二个输入
+    盒子：|\halign{|\meta{表头} |\box|\meta{前一个盒子} |\cr|
+    |\box|\meta{second}|\cr}|。所得盒子再称为 \meta{前一个盒子}。
+    然后创建的下一个盒子是 |\halign{|\meta{表头}
+    |\box|\meta{前一个盒子} |\cr|
+    |\box|\meta{third}|\cr}|。
+
+    所有这些意味着：若 \meta{表头} 是 |\hfil#\hfil\cr| 这样的
+    |\halign| 表头，所有盒子将相对彼此居中。类似地，\meta{表头}
+    为 |\hfil#\cr| 时文字右对齐。
+
+    请注意，此机制不够灵活，无法在 \meta{表头} 中容纳多列。这种
+    情况下必须使用 |tabular| 或 |matrix|。
+
+    再说明一点：由于每行文字都放在一个盒子里，设置对每个“行”局部
+    有效。这与 |tabular| 或 |matrix| 中单元格的行为非常相似。
+\end{key}
+
+
+\subsubsection{文字参数：文字的高度与深度}
+
+除了改变节点宽度，也可以改变节点高度。有两种方式：第一，使用
+|minimum height| 选项，保证整个节点高度至少为给定高度（此选项
+稍后详述）。第二，使用 |text height| 选项，设置文字本身（更确切地
+说是文字的 \TeX 文本盒子）的高度。请注意，|text height| 通常不是
+形状盒子的高度：除 |text height| 外，还会加上内部 |inner sep|
+作为额外空间，并计入文字深度。
+
+除特殊情形外，我建议用 |minimum size| 代替 |text height|。
+
+\begin{key}{/tikz/text height=\meta{dimension}}
+    设置形状内文本盒子的高度。因此，当你写 |node {text}| 之类，
+    |text| 先排版得到某个特定高度的盒子。然后该高度被 |text height|
+    取代。所得盒子再用于决定形状尺寸，形状通常更大。写
+    |text height=| 而不指定任何值时，文本盒子的“自然”尺寸保持
+    不变。
+    %
+\begin{codeexample}[]
+\tikz \node[draw]                  {y};
+\tikz \node[draw,text height=10pt] {y};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/text depth=\meta{dimension}}
+    工作方式同 |text height|，只是针对文本盒子深度。此选项主要用于
+    需要保证待对齐文本盒子深度一致时。
+\end{key}
+
+
+\subsection{放置节点}
+\label{section-nodes-anchors}
+
+把节点放在某坐标时，默认节点以该坐标为中心。这常常不合意，把节点
+放在实际坐标右侧或上方通常更好。
+
+
+\subsubsection{使用锚点放置节点}
+
+\pgfname 使用所谓锚点机制，让你对位置进行精细控制。思路很简单：设想
+一个特定尺寸的矩形节点。\pgfname 在形状中定义了大量锚点位置。例如
+右上角不叫“右上锚点”，而叫形状的 |north east| 锚点。形状中心上方
+有一个叫 |center| 的锚点，等等。下面是一些例子（预定义形状的完整
+列表见第~\ref{section-predefined-shapes}节）。
+
+\medskip\noindent
+\begin{tikzpicture}
+  \path node[minimum height=2cm,minimum width=5cm,fill=blue!25](x) {Big node};
+  \fill (x.north)      circle [radius=2pt] node[above] {|north|}
+        (x.north east) circle [radius=2pt] node[above] {|north east|}
+        (x.north west) circle [radius=2pt] node[above] {|north west|}
+        (x.west) circle [radius=2pt]       node[left]  {|west|}
+        (x.east) circle [radius=2pt]       node[right] {|east|}
+        (x.base) circle [radius=2pt]       node[below] {|base|};
+\end{tikzpicture}
+
+现在，把节点放在某坐标时，可以让 \tikzname 平移节点，使某个锚点落在
+该坐标上。下面例子中，我们让 \tikzname 平移第一个节点，使其
+|north east| 锚点位于坐标 |(0,0)|，第二个节点的 |west| 锚点位于
+坐标 |(1,1)|。
+%
+\begin{codeexample}[]
+\tikz \draw           (0,0) node[anchor=north east] {first node}
+            rectangle (1,1) node[anchor=west] {second node};
+\end{codeexample}
+
+由于默认锚点是 |center|，默认行为是平移节点使其以当前位置为中心。
+
+\begin{key}{/tikz/anchor=\meta{anchor name}}
+    使节点平移，使其锚点 \meta{锚点名} 落在当前坐标上。
+
+    所有形状都有的唯一锚点是 |center|。不过，大多数形状至少会在
+    所有“方位”定义锚点。此外，标准形状还定义 |base| 锚点以及
+    |base west|、|base east|，用于把东西放在文字基线上。
+
+    标准形状还定义 |mid| 锚点（以及 |mid west|、|mid east|）。该
+    锚点在基线上方半个字符“x”的高度处。此锚点便于把高度和深度
+    不同的多个节点垂直居中。例子如下：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[scale=3,transform shape]
+  % First, center alignment -> wobbles
+  \draw[anchor=center] (0,1)  node{x} -- (0.5,1)  node{y} -- (1,1)  node{t};
+  % Second, base alignment -> no wobble, but too high
+  \draw[anchor=base]   (0,.5) node{x} -- (0.5,.5) node{y} -- (1,.5) node{t};
+  % Third, mid alignment
+  \draw[anchor=mid]    (0,0)  node{x} -- (0.5,0)  node{y} -- (1,0)  node{t};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{基本放置选项}
+
+遗憾的是，虽然完全合乎逻辑，但要把节点放在给定点\emph{上方}却需要
+指定 |south| 锚点，这常常相当违反直觉。为此，有一些实用选项让你更
+直观地选择标准锚点：
+
+\begin{key}{/tikz/above=\meta{offset} (default 0pt)}
+    同 |anchor=south|。若指定 \meta{偏移}，节点再向上平移给定
+    \meta{偏移}。
+    %
+\begin{codeexample}[]
+\tikz \fill (0,0) circle [radius=2pt] node[above] {above};
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\tikz \fill (0,0) circle [radius=2pt] node[above=2pt] {above};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/below=\meta{offset} (default 0pt)}
+    类似 |above|。
+\end{key}
+
+\begin{key}{/tikz/left=\meta{offset} (default 0pt)}
+    类似 |above|。
+\end{key}
+
+\begin{key}{/tikz/right=\meta{offset} (default 0pt)}
+    类似 |above|。
+\end{key}
+
+\begin{key}{/tikz/above left}
+    同 |anchor=south east|。注意，同时给出 |above| 和 |left| 选项并不
+    等同于 |above left|，而是只有最后一个 |left|“获胜”。实际上，此
+    选项也接受 \meta{偏移} 参数，但在未使用 |positioning| 库时使用
+    该参数已弃用。（|positioning| 库把该参数的含义改成了更合理的
+    东西。）
+    %
+\begin{codeexample}[]
+\tikz \fill (0,0) circle [radius=2pt] node[above left] {above left};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/above right}
+    类似 |above left|。
+    %
+\begin{codeexample}[]
+\tikz \fill (0,0) circle [radius=2pt] node[above right] {above right};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/below left}
+    类似 |above left|。
+\end{key}
+
+\begin{key}{/tikz/below right}
+    类似 |above left|。
+\end{key}
+
+\begin{key}{/tikz/centered}
+    |anchor=center| 的简写。
+\end{key}
+
+% A second set of options behaves similarly, namely the |above of|,
+% |below of|, and so on options. They cause the same anchors to be set
+% as the options without |of|, however, their parameter is different:
+% You must provide the name of another node. The current node will then
+% be placed, say, above this specified node at a distance given by the
+% option |node distance|.
+% \begin{key}{/tikz/above of=\meta{node}}
+%   This option causes the node to be placed at the distance
+%   |node distance| above of \meta{node}. The anchor is |center|.
+% \begin{codeexample}[]
+% \begin{tikzpicture}[node distance=1cm]
+%   \draw[help lines] (0,0) grid (3,2);
+%   \node (a)                    {a};
+%   \node (b) [above of=a]       {b};
+%   \node (c) [above of=b]       {c};
+%   \node (d) [right of=c]       {d};
+%   \node (e) [below right of=d] {e};
+% \end{tikzpicture}
+% \end{codeexample}
+% \end{key}
+%
+% \begin{key}{/tikz/above left of=\meta{node}}
+%   Works like |above of|, only the node is now put above and left. The
+%   |node distance| is the Euclidean distance between the two nodes, not
+%   the $L_1$-distance.
+% \end{key}
+%
+% \begin{key}{/tikz/above right of=\meta{node}}
+%   Works similarly.
+% \end{key}
+% \begin{key}{/tikz/left of=\meta{node}}
+%   Works similarly.
+% \end{key}
+% \begin{key}{/tikz/right of=\meta{node}}
+%   Works similarly.
+% \end{key}
+% \begin{key}{/tikz/below of=\meta{node}}
+%   Works similarly.
+% \end{key}
+% \begin{key}{/tikz/below left of=\meta{node}}
+%   Works similarly.
+% \end{key}
+% \begin{key}{/tikz/below right of=\meta{node}}
+%   Works similarly.
+% \end{key}
+% \begin{key}{/tikz/node distance=\meta{dimension}}
+%   Sets the distance between nodes that are placed using the
+%   |... of| options. Note that this distance is the distance between
+%   the centers of the nodes, not the distance between their borders.
+% \end{key}
+
+
+\subsubsection{高级放置选项}
+
+标准放置选项对简单情形够用，但 |positioning| 库提供更方便的放置选项。
+
+\begin{tikzlibrary}{positioning}
+    该库定义了便于放置节点的附加选项。它还重新定义 |above| 等标准
+    选项，让你对节点放置有更好控制。
+\end{tikzlibrary}
+
+加载此库后，|above|、|above left| 等选项行为不同。
+
+\begin{key}{/tikz/above=\opt{\meta{specification}} (default 0pt)}
+    加载 |positioning| 库后，|above| 选项不以简单 \meta{尺寸} 为参数。
+    相反，它（还）可以接受更精细的 \meta{规格} 作为参数。该
+    \meta{规格} 一般形式如下：以可选的 \meta{平移部分} 开头，后跟
+    可选的 \meta{of 部分}。先看 \meta{平移部分}，它有三种形式：
+    %
+    \begin{enumerate}
+        \item 它可以只是一个 \declare{\meta{dimension}}（或求值为
+            尺寸的数学表达式），如 |2cm| 或 |3cm/2+4cm|。这种情况下
+            发生以下事情：节点锚点设为 |south|，节点被竖直向上平移
+            \meta{尺寸}。
+            %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (2,2);
+  \node at (1,1) [above=2pt+3pt,draw] {above};
+\end{tikzpicture}
+\end{codeexample}
+            %
+            |above| 选项的这种用法与未加载 |positioning| 库时相同。
+        \item 它可以是一个 \declare{\meta{number}}（即不含 |pt|、
+            |cm| 之类单位的任何数学表达式）。例子：|2| 或
+            |3+sin(60)|。这种情况下锚点也设为 |south|，节点按坐标
+            |(0,|\meta{number}|)| 的竖直分量平移。
+            %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (2,2);
+  \node at (1,1) [above=.2,draw] {above};
+  % south border of the node is now 2mm above (1,1)
+\end{tikzpicture}
+\end{codeexample}
+            %
+        \item 它可以是
+            \declare{\meta{number or dimension 1}| and |\meta{number or dimension 2}}
+            的形式。此规格对 |above| 选项没有特别意义，对
+            |above left| 之类选项更有用。它之所以被允许用于 |above|，
+            是因为有时会自动使用，见后述。
+
+            此选项效果如下。首先按正常坐标求值规则计算点
+            |(|\meta{number or dimension 2}|,|\meta{number or dimension 1}|)|
+            （注意顺序颠倒），得到某个位置。然后节点按该点的竖直
+            分量平移。锚点设为 |south|。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}
+  \draw[help lines] (0,0) grid (2,2);
+  \node at (1,1) [above=.2 and 3mm,draw] {above};
+  % south border of the node is also 2mm above (1,1)
+\end{tikzpicture}
+\end{codeexample}
+    \end{enumerate}
+    %
+    \meta{平移部分} 后面可跟一个 \meta{of 部分}，它有以下形式之一：
+    %
+    \begin{enumerate}
+        \item \meta{of 部分}可以是
+            \declareandlabel{of}| |\meta{coordinate}，其中
+            \meta{坐标}\emph{不在}圆括号内，且\emph{不只是}节点名。
+            例子：|of somenode.north| 或 |of {2,3}|。这种情况下：
+            首先，节点的 |at| 参数设为 \meta{坐标}；其次，节点按
+            \meta{平移部分} 平移；第三，锚点设为 |south|。
+
+            基本例子如下：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}[every node/.style=draw]
+  \draw[help lines] (0,0) grid (2,2);
+  \node (somenode) at (1,1) {some node};
+
+  \node [above=5mm of somenode.north east] {\tiny 5mm of somenode.north east};
+  \node [above=1cm of somenode.north]      {\tiny 1cm of somenode.north};
+\end{tikzpicture}
+\end{codeexample}
+            %
+            如所见，|above=5mm of somenode.north east| 选项确实把
+            节点放在 |somenode| 东北锚点上方 5mm。同样效果可写成
+            |above=5mm| 后接 |at=(somenode.north east)|。
+
+            若缺省 \meta{平移部分}，平移不是 0，而是使用
+            |node distance| 键的值，见下。
+        \item \meta{of 部分}可以是 |of |\meta{node name}。例子：
+            |of somenode|。这种情况下通常发生：
+            %
+            \begin{itemize}
+                \item 锚点设为 |south|。
+                \item 节点按 \meta{平移部分} 平移；若缺省，按
+                    |node distance| 值平移。
+                \item 节点的 |at| 参数设为 \meta{node
+                    name}|.north|。
+            \end{itemize}
+            %
+            净效果：新节点放置后，其南边与 \meta{node name} 北边的
+            距离恰好为给定距离。
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}[every node/.style=draw]
+  \draw[help lines] (0,0) grid (2,2);
+  \node (some node) at (1,1) {some node};
+
+  \node (other node) [above=1cm of some node] {\tiny above=1cm of some node};
+
+  \draw [<->] (some node.north) -- (other node.south)
+                                node [midway,right,draw=none] {1cm};
+\end{tikzpicture}
+\end{codeexample}
+            %
+            可以用下面的键相当大幅度地改变此 \meta{规格} 的行为：
+            %
+            \begin{key}{/tikz/on grid=\meta{boolean} (initially false)}
+                设为 |true| 时，当前形式的 \meta{of 部分} 行为不同：
+                为当前节点设置的锚点以及为另一个 \meta{node name}
+                所用的锚点都设为 |center|。
+
+                效果如下：|on grid| 设为 true 时写
+                |above=1cm of somenode|，新节点放置后其中心位于
+                |somenode| 中心上方 1cm。反复这样放置节点，得到的
+                节点以“网格坐标”为中心，这也是该选项名称的由来。
+                %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}[every node/.style=draw]
+  \draw[help lines] (0,0) grid (2,3);
+
+  % Not gridded
+  \node (a1) at (0,0) {not gridded};
+  \node (b1) [above=1cm of a1] {fooy};
+  \node (c1) [above=1cm of b1] {a};
+
+  % gridded
+  \node (a2) at (2,0) {gridded};
+  \node (b2) [on grid,above=1cm of a2] {fooy};
+  \node (c2) [on grid,above=1cm of b2] {a};
+\end{tikzpicture}
+\end{codeexample}
+            \end{key}
+    \end{enumerate}
+
+    \begin{key}{/tikz/node distance=\meta{shifting part} (initially 1cm and 1cm)}
+        此键的值仅在存在 \meta{of 部分} 但缺省 \meta{平移部分} 时
+        用作 \meta{平移部分}。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}[every node/.style=draw,node distance=5mm]
+  \draw[help lines] (0,0) grid (2,3);
+
+  % Not gridded
+  \node (a1) at (0,0) {not gridded};
+  \node (b1) [above=of a1] {fooy};
+  \node (c1) [above=of b1] {a};
+
+  % gridded
+  \begin{scope}[on grid]
+    \node (a2) at (2,0) {gridded};
+    \node (b2) [above=of a2] {fooy};
+    \node (c2) [above=of b2] {a};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/below=\opt{\meta{specification}}}
+    此键以与 |above| 相同的方式重定义。
+\end{key}
+
+\begin{key}{/tikz/left=\opt{\meta{specification}}}
+    此键以与 |above| 相同的方式重定义，只是所有竖直平移换成水平
+    平移。
+\end{key}
+
+\begin{key}{/tikz/right=\opt{\meta{specification}}}
+    此键以与 |left| 相同的方式重定义。
+\end{key}
+
+\begin{key}{/tikz/above left=\opt{\meta{specification}}}
+    此键也以上述类似方式重定义，但 \meta{平移部分} 的行为更复杂：
+    %
+    \begin{enumerate}
+        \item 当 \meta{平移部分} 为
+            \meta{number or dimension}| and |\meta{number or dimension}
+            形式时，（本质上）效果是：节点竖直向上平移第一个
+            \meta{number or dimension}、向左平移第二个。更确切地
+            说，计算坐标
+            |(|\meta{second number or dimension}|,|\meta{first number or dimension}|)|，
+            然后节点按所得坐标的 $y$ 分量竖直平移、按结果 $x$ 分量的
+            负值水平平移。（这正是你期望的，除非你用过 |x|、|y|
+            选项修改 |xy| 坐标系使单位向量不再指向预期方向。）
+        \item 当 \meta{平移部分} 为 \meta{number or dimension} 形式
+            时，节点沿 $135^\circ$ 方向平移该 \meta{number or
+            dimension}。这意味着 |1cm| 与 |1cm and 1cm| 两种平移
+            部分有区别：后者节点向上平移 1cm、向左平移 1cm；前者
+            向上平移 $\frac{1}{2}\sqrt{2}$cm、向左平移同样的量。
+            更数学的说法是：单纯 \meta{dimension} 按 $l_2$ 范数
+            度量，而 \meta{dimension}| and |\meta{dimension} 按
+            $l_1$ 范数度量。
+    \end{enumerate}
+    %
+    下面的例子有助于说明区别：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}[every node/.style={draw,circle}]
+  \draw[help lines] (0,0) grid (2,5);
+  \begin{scope}[node distance=5mm and 5mm]
+    \node (b) at (1,4) {b};
+    \node [left=of b] {1};       \node [right=of b] {2};
+    \node [above=of b] {3};      \node [below=of b] {4};
+    \node [above left=of b] {5}; \node [above right=of b] {6};
+    \node [below left=of b] {7}; \node [below right=of b] {8};
+  \end{scope}
+  \begin{scope}[node distance=5mm]
+    \node (a) at (1,1) {a};
+    \node [left=of a] {1};       \node [right=of a] {2};
+    \node [above=of a] {3};      \node [below=of a] {4};
+    \node [above left=of a] {5}; \node [above right=of a] {6};
+    \node [below left=of a] {7}; \node [below right=of a] {8};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}[every node/.style={draw,rectangle}]
+  \draw[help lines] (0,0) grid (2,5);
+  \begin{scope}[node distance=5mm and 5mm]
+    \node (b) at (1,4) {b};
+    \node [left=of b] {1};       \node [right=of b] {2};
+    \node [above=of b] {3};      \node [below=of b] {4};
+    \node [above left=of b] {5}; \node [above right=of b] {6};
+    \node [below left=of b] {7}; \node [below right=of b] {8};
+  \end{scope}
+  \begin{scope}[node distance=5mm]
+    \node (a) at (1,1) {a};
+    \node [left=of a] {1};       \node [right=of a] {2};
+    \node [above=of a] {3};      \node [below=of a] {4};
+    \node [above left=of a] {5}; \node [above right=of a] {6};
+    \node [below left=of a] {7}; \node [below right=of a] {8};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}[every node/.style={draw,rectangle},on grid]
+  \draw[help lines] (0,0) grid (4,4);
+  \begin{scope}[node distance=1]
+    \node (a) at (2,3) {a};
+    \node [left=of a] {1};       \node [right=of a] {2};
+    \node [above=of a] {3};      \node [below=of a] {4};
+    \node [above left=of a] {5}; \node [above right=of a] {6};
+    \node [below left=of a] {7}; \node [below right=of a] {8};
+  \end{scope}
+  \begin{scope}[node distance=1 and 1]
+    \node (b) at (2,0) {b};
+    \node [left=of b] {1};       \node [right=of b] {2};
+    \node [above=of b] {3};      \node [below=of b] {4};
+    \node [above left=of b] {5}; \node [above right=of b] {6};
+    \node [below left=of b] {7}; \node [below right=of b] {8};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/below left=\opt{\meta{specification}}}
+    工作方式类似 |above left|。
+\end{key}
+
+\begin{key}{/tikz/above right=\opt{\meta{specification}}}
+    工作方式类似 |above left|。
+\end{key}
+
+\begin{key}{/tikz/below right=\opt{\meta{specification}}}
+    工作方式类似 |above left|。
+\end{key}
+
+|positioning| 包还引入以下新放置键：
+%
+\begin{key}{/tikz/base left=\opt{\meta{specification}}}
+    此键工作方式同 |left| 键，只是使用 |base east| 锚点代替 |east|；
+    使用 \meta{of 部分} 第二种形式时，使用对应的 |base west| 锚点。
+
+    此键便于把节点串接起来，使它们的基线对齐。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\begin{tikzpicture}[node distance=1ex]
+  \draw[help lines] (0,0) grid (3,1);
+  \huge
+  \node (X) at (0,1)     {X};
+  \node (a) [right=of X] {a};
+  \node (y) [right=of a] {y};
+
+  \node (X) at (0,0)          {X};
+  \node (a) [base right=of X] {a};
+  \node (y) [base right=of a] {y};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/base right=\opt{\meta{specification}}}
+    工作方式同 |base left|。
+\end{key}
+\begin{key}{/tikz/mid left=\opt{\meta{specification}}}
+    工作方式同 |base left|，但用 |mid east| 和 |mid west| 锚点代替
+    |base east| 和 |base west|。
+\end{key}
+
+\begin{key}{/tikz/mid right=\opt{\meta{specification}}}
+    工作方式同 |mid left|。
+\end{key}
+
+
+\subsubsection{节点的高级排列}
+
+简单的 |above| 和 |right| 选项排列大量节点时可能不够用。对此情形，
+\tikzname 提供让放置更轻松的库：|matrix| 库和 |graphdrawing| 库。
+这两个节点定位库在单独的第~\ref{section-matrices}节和
+第~\ref{section-intro-gd}节描述。
+
+
+\subsection{让节点适配一组坐标}
+\label{section-nodes-fitting}
+
+有时希望节点尺寸和位置不用锚点和尺寸参数给出，而是让一个盒子被
+放置并调整大小，使其“刚好大到能容纳这个点、那个点和另一个点”。
+这种情形通常出现在图画好之后，想把部分画面圈起来或高亮时。
+
+这时 |fit| 库的 |fit| 选项有用，细节见第~\ref{section-library-fit}节。
+思路是：可以给节点提供 |fit| 选项。|fit| 选项以坐标列表（一个接一个，
+无逗号）为参数。效果是节点文本区恰好调整到能容纳所有给定坐标的
+必要大小。例子如下：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{fit,shapes.geometric}}]
+\begin{tikzpicture}[level distance=8mm]
+  \node (root) {root}
+    child { node (a) {a} }
+    child { node (b) {b}
+      child { node (d) {d} }
+      child { node (e) {e} } }
+    child { node (c) {c} };
+
+  \node[draw=red,inner sep=0pt,thick,ellipse,fit=(root) (b) (d) (e)] {};
+  \node[draw=blue,inner sep=0pt,thick,ellipse,fit=(b) (c) (e)] {};
+\end{tikzpicture}
+\end{codeexample}
+
+若想填充适配后的节点，通常需要把它放在背景层。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{backgrounds,fit,shapes.geometric}}]
+\begin{tikzpicture}[level distance=8mm]
+  \node (root) {root}
+    child { node (a) {a} }
+    child { node (b) {b}
+      child { node (d) {d} }
+      child { node (e) {e} } }
+    child { node (c) {c} };
+
+  \begin{scope}[on background layer]
+    \node[fill=red!20,inner sep=0pt,ellipse,fit=(root) (b) (d) (e)] {};
+    \node[fill=blue!20,inner sep=0pt,ellipse,fit=(b) (c) (e)] {};
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{变换}
+\label{section-nodes-transformations}
+
+可以变换节点，但默认变换不应用于节点。原因是：即使主图形被变换，你
+通常\emph{不}希望文字被缩放或旋转。缩放文字很糟糕，旋转稍好一点。
+
+不过，有时你\emph{确实}想变换节点，例如把节点旋转 90 度有时确实
+合理。有两种方式实现：
+%
+\begin{enumerate}
+    \item 可以使用以下选项：
+        %
+        \begin{key}{/tikz/transform shape}
+            使当前“外部”变换矩阵应用于形状。例如，若写
+            |\tikz[scale=3]| 再写 |node[transform shape] {X}|，图中
+            得到一个“巨大”的 X。
+        \end{key}
+    \item 可以在节点选项列表\emph{内部}给出变换选项。\emph{这些}
+        变换总是应用于节点。
+        %
+\begin{codeexample}[
+    preamble={\usepgfmodule{nonlineartransformations}\usetikzlibrary{curvilinear}},
+    pre={\makeatletter},
+]
+\begin{tikzpicture}[every node/.style={draw}]
+  \draw[help lines](0,0) grid (3,2);
+  \draw            (1,0) node{A}
+                   (2,0) node[rotate=90,scale=1.5] {B};
+  \draw[rotate=30] (1,0) node{A}
+                   (2,0) node[rotate=90,scale=1.5] {B};
+  \draw[rotate=60] (1,0) node[transform shape] {A}
+                   (2,0) node[transform shape,rotate=90,scale=1.5] {B};
+\end{tikzpicture}
+\end{codeexample}
+        %
+\end{enumerate}
+
+虽然 \tikzname 目前不允许配置所谓\emph{非线性变换}（见
+第~\ref{section-nonlinear-transformations}节），但有一个选项影响
+非线性变换生效时节点如何变换：
+%
+\begin{key}{/tikz/transform shape nonlinear=\opt{\meta{true or false}}  (initially false)}
+    设为 true 时，\tikzname 会尝试把任何当前非线性变换也应用于
+    节点。通常，节点文字一般做不到这一点，这种情况下使用非线性
+    变换的线性近似。细节见
+    第~\ref{section-nonlinear-transformations}节。
+    %
+\makeatletter
+\begin{codeexample}[
+    preamble={\usepgfmodule{nonlineartransformations}\usetikzlibrary{curvilinear}},
+    pre={\makeatletter},
+]
+\begin{tikzpicture}
+   % Install a nonlinear transformation:
+   \pgfsetcurvilinearbeziercurve
+      {\pgfpoint{0mm}{20mm}}
+      {\pgfpoint{10mm}{20mm}}
+      {\pgfpoint{10mm}{10mm}}
+      {\pgfpoint{20mm}{10mm}}
+   \pgftransformnonlinear{\pgfpointcurvilinearbezierorthogonal\pgf@x\pgf@y}%
+
+   % Draw something:
+   \draw [help lines] (0,-30pt) grid [step=10pt] (80pt,30pt);
+
+   \foreach \x in {0,20,...,80}
+     \node [fill=red!20]  at (\x pt, -20pt) {\x};
+
+   \foreach \x in {0,20,...,80}
+     \node [fill=blue!20, transform shape nonlinear] at (\x pt, 20pt) {\x};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{显式地把节点放在直线或曲线上}
+\label{section-nodes-placing-1}
+
+到目前为止，我们总是把节点放在路径中提到的某个坐标上。但常常希望把
+节点放在直线“中间”，而不想“手工”计算这些坐标。为便于这种放置，
+\tikzname 允许指定某节点应位于直线“之上”某处。有两种指定方式：用
+|pos| 选项显式指定，或把节点“放在”路径操作内部隐式指定。下面分别
+说明。
+
+    \label{section-pos-option}
+
+\begin{key}{/tikz/pos=\meta{fraction}}
+    给出此选项时，节点不锚定在上一个坐标，而是锚定在从前一坐标到
+    当前点连线上的某个点。\meta{分数} 决定该点在直线上“多远”。
+    \meta{分数} 0 是前一坐标，1 是当前坐标，其余介于两者之间。
+    尤其，0.5 是中点。
+
+    那么，“前一条线”是什么？这取决于前一个路径构造操作。
+
+    最简单情形：前一个路径操作是“line-to”操作，即
+    |--|\meta{coordinate} 操作：
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) -- (3,1)
+    node[pos=0]{0} node[pos=0.5]{1/2} node[pos=0.9]{9/10};
+\end{codeexample}
+
+    对 |arc| 操作，位置就是弧上的对应位置：
+    %
+\begin{codeexample}[]
+\tikz {
+  \draw [help lines] (0,0) grid (3,2);
+  \draw (2,0) arc [x radius=1, y radius=2, start angle=0, end angle=180]
+              node foreach \t in {0,0.125,...,1} [pos=\t,auto] {\t};
+}
+\end{codeexample}
+
+    下一种情形是 curve-to 操作（|..| 操作）。这种情况下，曲线
+    “中间”即位置 |0.5|，不一定是直线上恰好一半距离的点；而是一个
+    点从曲线起点（时间 0）移动到曲线终点（时间 1）时在“时间”0.5
+    的位置。该点“速度”取决于支撑向量（把起点、终点连到控制点的
+    向量）的长度。具体数学有点复杂（当然取决于你的视角）；若感兴趣，
+    可查阅优秀的计算机图形学与 Bézier 曲线书籍。
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) .. controls +(right:3.5cm) and +(right:3.5cm) .. (0,3)
+  node foreach \p in {0,0.125,...,1} [pos=\p]{\p};
+\end{codeexample}
+
+    另一个有趣情形是水平/竖直 line-to 操作 \verb!|-! 和
+    \verb!-|!。对它们，位置（或时间）|0.5| 恰好是拐角点。
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) |- (3,1)
+  node[pos=0]{0} node[pos=0.5]{1/2} node[pos=0.9]{9/10};
+\end{codeexample}
+
+\begin{codeexample}[]
+\tikz \draw (0,0) -| (3,1)
+  node[pos=0]{0} node[pos=0.5]{1/2} node[pos=0.9]{9/10};
+\end{codeexample}
+
+    对于所有其他路径构造操作，目前\emph{位置放置不起作用}。
+\end{key}
+
+\begin{key}{/tikz/auto=\opt{\meta{direction}} (default \normalfont is scope's setting)}
+    此选项按以下规则自动计算锚点位置。设想两点之间一条线。若
+    \meta{方向} 为 |left|，选择锚点使节点位于该线左侧；若
+    \meta{方向} 为 |right|，节点位于该线右侧。省略 \meta{方向}
+    时，自动放置启用并沿用上次 |left| 或 |right| 的值。\meta{方向}
+    为 |false| 关闭自动放置。当用 |anchor| 选项或 |above|、|below|
+    等之一显式给出锚点时，也会关闭。
+
+    此选项只对放在直线或曲线上的节点生效。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  [scale=.8,auto=left,every node/.style={circle,fill=blue!20}]
+  \node (a) at (-1,-2) {a};
+  \node (b) at ( 1,-2) {b};
+  \node (c) at ( 2,-1) {c};
+  \node (d) at ( 2, 1) {d};
+  \node (e) at ( 1, 2) {e};
+  \node (f) at (-1, 2) {f};
+  \node (g) at (-2, 1) {g};
+  \node (h) at (-2,-1) {h};
+
+  \foreach \from/\to in {a/b,b/c,c/d,d/e,e/f,f/g,g/h,h/a}
+    \draw [->] (\from) -- (\to)
+               node[midway,fill=red!20] {\from--\to};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/swap}
+    此选项交换自动放置中 |left| 和 |right| 的角色。即若当前 |auto|
+    放置为 |left|，则改为设置 |right|，反之亦然。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{automata}}]
+\begin{tikzpicture}[auto]
+  \draw[help lines,use as bounding box] (0,-.5) grid (4,5);
+
+  \draw (0.5,0) .. controls (9,6) and (-5,6) .. (3.5,0)
+    node foreach \pos in {0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1}
+         [pos=\pos,swap,fill=red!20] {\pos}
+    node foreach \pos in {0.025,0.2,0.4,0.6,0.8,0.975}
+         [pos=\pos,fill=blue!20] {\pos};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{automata}}]
+\begin{tikzpicture}[shorten >=1pt,node distance=2cm,auto]
+  \draw[help lines] (0,0) grid (3,2);
+
+  \node[state] (q_0)                      {$q_0$};
+  \node[state] (q_1) [above right of=q_0] {$q_1$};
+  \node[state] (q_2) [below right of=q_0] {$q_2$};
+  \node[state] (q_3) [below right of=q_1] {$q_3$};
+
+  \path[->] (q_0) edge              node        {0} (q_1)
+                  edge              node [swap] {1} (q_2)
+            (q_1) edge              node        {1} (q_3)
+                  edge [loop above] node        {0} ()
+            (q_2) edge              node [swap] {0} (q_3)
+                  edge [loop below] node        {1} ();
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/'}
+    这是 |swap| 的极短别名。
+\end{key}
+
+\begin{key}{/tikz/sloped}
+    此选项使节点旋转，使一条水平线成为曲线切线。旋转通常使文字永远
+    不“颠倒”。要得到颠倒文字，可用 |[rotate=180]| 或
+    |[allow upside down]|，见下。
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) .. controls +(up:2cm) and +(left:2cm) .. (1,3)
+    node foreach \p in {0,0.25,...,1} [sloped,above,pos=\p]{\p};
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[->]
+  \draw (0,0)   -- (2,0.5) node[midway,sloped,above] {$x$};
+  \draw (2,-.5) -- (0,0)   node[midway,sloped,below] {$y$};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\begin{key}{/tikz/allow upside down=\meta{boolean} (default true, initially false)}
+    设为 |true| 时，\tikzname 不会把颠倒的文字“扶正”。
+    %
+\begin{codeexample}[]
+\tikz [allow upside down]
+  \draw (0,0) .. controls +(up:2cm) and +(left:2cm) .. (1,3)
+    node foreach \p in {0,0.25,...,1} [sloped,above,pos=\p]{\p};
+\end{codeexample}
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}[->,allow upside down]
+  \draw (0,0)   -- (2,0.5) node[midway,sloped,above] {$x$};
+  \draw (2,-.5) -- (0,0)   node[midway,sloped,below] {$y$};
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+有一些样式用于不那么“技术化”地指定位置：
+
+\begin{stylekey}{/tikz/midway}
+    同 |pos=0.5|。
+    %
+\begin{codeexample}[]
+\tikz \draw (0,0) .. controls +(up:2cm) and +(left:3cm) .. (1,5)
+       node[at end]          {\texttt{at end}}
+       node[very near end]   {\texttt{very near end}}
+       node[near end]        {\texttt{near end}}
+       node[midway]          {\texttt{midway}}
+       node[near start]      {\texttt{near start}}
+       node[very near start] {\texttt{very near start}}
+       node[at start]        {\texttt{at start}};
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/near start}
+    设为 |pos=0.25|。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/near end}
+    设为 |pos=0.75|。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/very near start}
+    设为 |pos=0.125|。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/very near end}
+    设为 |pos=0.875|。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/at start}
+    设为 |pos=0|。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/at end}
+    设为 |pos=1|。
+\end{stylekey}
+
+
+\subsection{隐式地把节点放在直线或曲线上}
+\label{section-nodes-placing-2}
+
+当想把节点放在直线 |(0,0) -- (1,1)| 上时，自然的做法不是把节点写在
+|(1,1)| 之后，而是“放在中间某处”。这确实可行：可以写
+|(0,0) -- node{a} (1,1)|，把节点放在 |(0,0)| 与 |(1,1)| 中点。
+
+发生的事情如下：line-to 路径操作的语法实际上是
+|--| \opt{|node|\meta{node specification}}\meta{coordinate}。（甚至
+可以这样给出多个节点。）遇到可选的 |node|（即 |--| 后紧跟 |node|）
+时，读取这些规格并“暂存”。然后，最终到达 \meta{coordinate} 后，再
+把它们重新插入，并设置 |pos| 选项。
+
+有两点需要注意：节点规格被“暂存”时，其类别码被固定。这意味着不能
+在其中使用过于复杂的 verbatim 文本。若确实需要 verbatim 文本，只能
+把它放在坐标之后的普通节点中并添加 |pos| 选项。
+
+第二，为节点选择哪个 |pos|？位置继承自外围作用域。但这只适用于以
+隐式方式指定的节点。因此，给作用域添加 |[near end]| 选项，并不意味
+着此作用域内给出的\emph{所有}节点都会放在线的末端附近。只有被加上
+隐式 |pos| 的节点才放在末端附近。通常这正是你想要的。下面的例子
+应能讲清：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[near end]
+  \draw (0cm,4em) -- (3cm,4em) node{A};
+  \draw (0cm,3em) --           node{B}          (3cm,3em);
+  \draw (0cm,2em) --           node[midway] {C} (3cm,2em);
+  \draw (0cm,1em) -- (3cm,1em) node[midway] {D} ;
+\end{tikzpicture}
+\end{codeexample}
+
+与 line-to 操作一样，curve-to 操作 |..| 也允许在操作“内部”指定
+节点。在第一个 |..| 之后和第二个 |..| 之后都可以放置节点规格。与
+|--| 操作一样，它们被收集，然后在操作之后带 |pos| 选项重新插入。
+
+
+\subsection{label 与 pin 选项}
+
+\subsubsection{概述}
+
+除 |node| 路径操作外，还可用 |label| 和 |pin| 两个选项“在另一节点
+旁边添加一个节点”。例如，假设要画一张图，节点是小圆：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\tikz [circle] {
+  \node [draw] (s) {};
+  \node [draw] (a) [right=of s] {} edge (s);
+  \node [draw] (b) [right=of a] {} edge (a);
+  \node [draw] (t) [right=of b] {} edge (b);
+}
+\end{codeexample}
+
+在上例中，假设想表明第一个节点是起始节点、最后一个是目标节点。可以
+写 |\node (s) {$s$};|，但这会放大第一个节点。我们更希望把“$s$”放在
+节点旁边。为此需要创建\emph{另一个}节点，但它在现有节点旁边。
+|label| 和 |pin| 选项正好让我们做到这一点，而无需使用繁琐的 |node|
+语法：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{positioning}}]
+\tikz [circle] {
+  \node [draw] (s) [label=$s$]  {};
+  \node [draw] (a) [right=of s] {} edge (s);
+  \node [draw] (b) [right=of a] {} edge (a);
+  \node [draw] (t) [right=of b, label=$t$] {} edge (b);
+}
+\end{codeexample}
+
+
+\subsubsection{label 选项}
+
+\begin{key}{/tikz/label=\opt{|[|\meta{options}|]|\meta{angle}|:|}\meta{text}}
+        \label{label-option}%
+    把此选项给 |node| 操作时，它使当前节点完成后向路径添加\emph{另
+    一个}节点。这个附加节点的文字为 \meta{text}。原则上它放在相对
+    主节点的 \meta{angle} 方向，但确切规则有点复杂。假设正在构造的
+    |node| 叫 |main node|，把标签节点称为 |label node|。然后发生：
+    %
+    \begin{enumerate}
+        \item 用 \meta{angle} 确定 |main node| 边框上的一个位置。若
+            缺省 \meta{angle}，改用下面键的值：
+            %
+            \begin{key}{/tikz/label position=\meta{angle} (initially above)}
+                设置标签的默认位置。
+            \end{key}
+            %
+            \meta{angle} 以两种方式确定形状边框上的位置。通常边框
+            位置由 |main node.|\meta{angle} 给出。这意味着 \meta{angle}
+            既可以是 |0|、|-340| 这样的数字，也可以是 |north| 这样的
+            锚点。此外，特殊角度 |above|、|below|、|left|、|right|、
+            |above left| 等会自动替换为对应角度 |90|、|270|、|180|、
+            |0|、|135| 等。
+
+            设置下面的键时出现特殊情形：
+            %
+            \begin{key}{/tikz/absolute=\meta{true or false} (default true)}
+                设置此键时，\meta{angle} 解释方式不同：仍使用
+                |main node| 边框上的一个点，但角度“绝对地”度量，即
+                |0| 指边框上位于从 |main node| 中心向右（相对纸面，
+                而非相对节点或作用域的局部坐标系）的直线上的点。
+
+                区别见下例：
+                %
+\begin{codeexample}[]
+\tikz [rotate=-80,every label/.style={draw,red}]
+  \node [transform shape,rectangle,draw,label=right:label] {main node};
+\end{codeexample}
+                %
+\begin{codeexample}[]
+\tikz [rotate=-80,every label/.style={draw,red},absolute]
+  \node [transform shape,rectangle,draw,label=right:label] {main node};
+\end{codeexample}
+            \end{key}
+        \item 然后计算 |label node| 的锚点。它的确定方式使 |label node|“背对”|main node| 的边框。所选锚点取决于所选边框点
+            的位置、它相对 |main node| 中心的位置，以及是否设置了
+            |transform shape| 选项。具体地，计算出的边框点在 $0^\circ$
+            时使用锚点 |west|；类似地，边框点在 $90^\circ$ 时用
+            |south|，$180^\circ$、$270^\circ$ 依此类推。
+
+            对于这些“主”角度之间的角度（如 $30^\circ$ 或
+            $110^\circ$），使用组合锚点，如 $30^\circ$ 用
+            |south west|、$110^\circ$ 用 |south east|。但对于接近
+            主角度的角度（与主角度相差不超过 $2^\circ$），使用主角度
+            的锚点。因此，$2^\circ$ 边框点上的标签锚点为 |west|，
+            而 $3^\circ$ 的标签锚点为 |south west|，造成锚点“跳跃”。
+            可以用 |anchor| 键或 |left| 之类间接键“手工”设置锚点。
+            %
+\begin{codeexample}[]
+\tikz
+  \node [circle, draw,
+         label=default,
+         label=60:$60^\circ$,
+         label=below:$-90^\circ$,
+         label=3:$3^\circ$,
+         label=2:$2^\circ$,
+         label={[below]180:$180^\circ$},
+         label={[centered]135:$135^\circ$}] {my circle};
+\end{codeexample}
+        \item 有一个 \meta{angle} 是特殊的：若把 \meta{angle} 设为
+            |center|，标签放在主节点中心。这主要用于向现有节点添加
+            标签文字，尤其当节点被旋转时。
+            %
+\begin{codeexample}[]
+\tikz \node [transform shape,rotate=90,
+             rectangle,draw,label={[red]center:R}] {main node};
+\end{codeexample}
+    \end{enumerate}
+
+    可以向节点 |label node| 传递 \meta{options}：在 \meta{angle} 前
+    用方括号给出选项。这样做时，需要用花括号包住 |label| 选项的整个
+    参数；若 \meta{text} 中有括号、逗号、分号或任何特殊符号，同样
+    需要。
+    %
+\begin{codeexample}[]
+\tikz \node [circle,draw,label={[red]above:X}] {my circle};
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node [circle,draw,label={[name=label node]above left:$a,b$}] {};
+  \draw (label node) -- +(1,1);
+\end{tikzpicture}
+\end{codeexample}
+
+    给出多个 |label| 选项时，按给出顺序添加多个额外标签节点。
+
+    下面的样式影响标签的绘制方式：
+    %
+    \begin{key}{/tikz/label distance=\meta{distance} (initially 0pt)}
+        \meta{距离} 额外插入在主节点与标签节点之间。
+        %
+\begin{codeexample}[]
+\tikz[label distance=5mm]
+  \node [circle,draw,label=right:X,
+                     label=above right:Y,
+                     label=above:Z]       {my circle};
+\end{codeexample}
+    \end{key}
+    %
+    \begin{stylekey}{/tikz/every label (initially \normalfont empty)}
+        此样式用于 |label| 选项创建的每个节点。默认
+        |draw=none,fill=none|。
+    \end{stylekey}
+\end{key}
+
+指定节点的更简单语法见第~\ref{section-label-quotes}节。
+
+
+\subsubsection{pin 选项}
+
+\begin{key}{/tikz/pin=\opt{|[|\meta{options}|]|}\meta{angle}|:|\meta{text}}
+    此选项与 |label| 选项非常相似，但有一点区别：除向图片添加一个
+    额外节点外，它还从该节点向主节点添加一条边。这使节点看起来像
+    插到主节点上的别针：
+    %
+\begin{codeexample}[]
+\tikz \node [circle,fill=blue!50,minimum size=1cm,pin=60:$q_0$] {};
+\end{codeexample}
+
+    \meta{options}、\meta{angle}、\meta{text} 的含义与 |node| 选项
+    完全相同。只是影响别针外观的选项和样式不同：
+    %
+    \begin{key}{/tikz/pin distance=\meta{distance} (initially 3ex)}
+        主节点与标签节点之间的距离使用此 \meta{距离}，代替
+        |label distance|。
+        %
+\begin{codeexample}[]
+\tikz[pin distance=1cm]
+  \node [circle,draw,pin=right:X,
+                     pin=above right:Y,
+                     pin=above:Z]       {my circle};
+\end{codeexample}
+        %
+    \end{key}
+
+    \begin{stylekey}{/tikz/every pin (initially {draw=none,fill=none})}
+        此样式用于 |pin| 选项创建的每个节点。
+    \end{stylekey}
+
+    \begin{key}{/tikz/pin position=\meta{angle} (initially above)}
+        默认 pin 位置。工作方式同 |label position|。
+    \end{key}
+
+    \begin{stylekey}{/tikz/every pin edge (initially help lines)}
+        此样式用于 |pin| 选项创建的每条边。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{decorations.pathmorphing}}]
+\tikz [pin distance=15mm,
+       every pin edge/.style={<-,shorten <=1pt,decorate,
+                              decoration={snake,pre length=4pt}}]
+  \node [circle,draw,pin=right:X,
+                     pin=above right:Y,
+                     pin=above:Z]       {my circle};
+\end{codeexample}
+    \end{stylekey}
+
+    \begin{key}{/tikz/pin edge=\meta{options} (initially \normalfont empty)}
+        此选项用于设置 |pin| 选项创建的边所用选项。
+        %
+\begin{codeexample}[]
+\tikz[pin distance=10mm]
+  \node [circle,draw,pin={[pin edge={blue,thick}]right:X},
+                     pin=above:Z]       {my circle};
+\end{codeexample}
+        %
+\begin{codeexample}[]
+\tikz [every pin edge/.style={},
+       initial/.style={pin={[pin distance=5mm,
+                             pin edge={<-,shorten <=1pt}]left:start}}]
+  \node [circle,draw,initial] {my circle};
+\end{codeexample}
+    \end{key}
+\end{key}
+
+
+\subsubsection{引号语法}
+\label{section-label-quotes}
+
+|label| 和 |pin| 选项提供了在现有节点旁创建节点的语法，但这种语法
+常常有点冗长。加载下面的库后，可以使用更简洁的语法：
+
+\begin{tikzlibrary}{quotes}
+    启用标签、别针、边节点和小图文字的引号语法。
+\end{tikzlibrary}
+
+先讲这个库的基础：加载后，在 |node| 命令的选项内部，除通常的
+\meta{key}|=|\meta{value} 对外，还可提供以下形式的字符串（实际
+语法更一般，细节见后）：
+%
+\begin{quote}
+    |"|\meta{text}|"|\opt{\meta{options}}
+\end{quote}
+%
+\meta{options} 含逗号时必须用花括号包住，否则花括号可选。
+\meta{options} 前可加可选空格。
+
+在 |node| 选项内遇到上述形式的 \meta{string} 时，内部转换为：
+%
+% (the double vertical bar after = is needed to avoid the two opening brackets
+%  being typeset in italics)
+\begin{quote}
+    |label=||{[|\meta{options}|]|\meta{text}|}|
+\end{quote}
+
+看个例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz \node ["my label" red, draw] {my node};
+\end{codeexample}
+%
+上面与下面效果相同：
+%
+\begin{codeexample}[]
+\tikz \node [label={[red]my label}, draw] {my node};
+\end{codeexample}
+
+再给一些例子：一个给 |label| 不加 \meta{options}，一个指定位置，
+以及花括号内更复杂选项的例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\begin{tikzpicture}
+  \matrix [row sep=5mm] {
+    \node [draw, "label"]                  {A}; \\
+    \node [draw, "label" left]             {B}; \\
+    \node [draw, "label" centered]         {C}; \\
+    \node [draw, "label" color=red]        {D}; \\
+    \node [draw, "label" {red,draw,thick}] {E}; \\
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+下面更详细地看这个库提供哪些命令：
+
+\begin{key}{/tikz/quotes mean label}
+    使用此选项时（加载本库时默认如此），如上所述，在节点选项内部
+    进行特殊语法检查。
+
+    \medskip
+    \noindent\textbf{语法。}
+    对选项列表中的每个字符串，测试它是否以引号开头（注意普通键
+    不会如此，因为 \tikzname 的普通键不以引号开头）。出现这种情况
+    时，\meta{string} 不应是键值对，而必须具有形式：
+    %
+    \begin{quote}
+        |"|\meta{text}|"|\opt{|'|}\opt{\meta{options}}
+    \end{quote}
+
+    （稍后讨论可选撇号。它对当前选项并不重要，只用于稍后讨论的边
+    标签。）
+
+    \medskip
+    \noindent\textbf{转换为 label 选项。}
+    \meta{string} 具有上述形式时，（几乎）当作你写了
+    %
+    \begin{quote}
+        |label={[|\meta{options}|]|\meta{text}|}|
+    \end{quote}
+    %
+    代替。“几乎”指以下附加特性：实际上，在 |label| 命令内执行
+    \meta{options} 之前，方向键 |above|、|left|、|below right| 等被
+    重定义，使 |above| 成为 |label position=90| 的简写，其他键
+    类似。净效果：为指定 \meta{text} 相对主节点的位置，只需在
+    \meta{options} 内放 |left| 或 |above right| 之类：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz
+  \node ["$90^\circ$" above, "$180^\circ$" left, circle, draw] {circle};
+\end{codeexample}
+
+    或者，也可以用 \meta{direction}|:|\meta{actual text} 作为
+    \meta{text}。这可行是因为 |label| 命令允许在开头用冒号分隔指定
+    方向：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz
+  \node ["90:$90^\circ$", "left:$180^\circ$", circle, draw] {circle};
+\end{codeexample}
+    %
+    可以说，把 |above| 或 |left| 放在 \meta{text} 后面比放在
+    \meta{text} 内部更自然。
+
+    此外，在执行 \meta{options} 之前，还会执行以下样式：
+    %
+    \begin{stylekey}{/tikz/every label quotes}
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz [every label quotes/.style=red]
+  \node ["90:$90^\circ$", "left:$180^\circ$", circle, draw] {circle};
+\end{codeexample}
+    \end{stylekey}
+
+    \medskip
+    \noindent\textbf{处理文字内部的逗号与冒号。}
+    \meta{text} 不能含逗号，除非在花括号内。原因是键处理器按找到的
+    逗号分隔 |node| 的全部选项。因此，要让文字含逗号，只需用花括号
+    包住逗号或整个 \meta{text}：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz \node ["{yes, we can}", draw] {foo};
+\end{codeexample}
+    %
+    冒号同理，只是这种情况下可能需要专门用花括号包住冒号，以阻止
+    |label| 选项把冒号前的一切解释为方向：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz \node ["yes{:} we can", draw] {foo};
+\end{codeexample}
+
+    \medskip
+    \noindent\textbf{可选撇号。}
+    \meta{string} 闭合引号之后可以（但不必）有一个单引号（撇号），
+    周围可有空白。若存在，它作为另一个选项简单加入 \meta{options}
+    （事实上，单个撇号在 \tikzname 中是合法选项，是 |swap| 的
+    简写）：
+
+    \begin{tabular}{ll}
+        String         & has the same effect as \\\hline
+        |"foo"'|       & |"foo" {'}| \\
+        |"foo"' red|   & |"foo" {',red}| \\
+        |"foo"'{red}|  & |"foo" {',red}| \\
+        |"foo"{',red}| & |"foo" {',red}| \\
+        |"foo"{red,'}| & |"foo" {red,'}| \\
+        |"foo"{'red}|  & |"foo" {'red}| (illegal; there is no key |'red|)\\
+        |"foo" red'|   & |"foo" {red'}| (illegal; there is no key |red'|)\\
+    \end{tabular}
+\end{key}
+
+\begin{key}{/tikz/quotes mean pin}
+    此选项效果与 |quotes mean label| 完全相同，只是不把引号文字
+    转换为 |label| 选项，而转换为 |pin| 选项：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz [quotes mean pin]
+  \node ["$90^\circ$" above, "$180^\circ$" left, circle, draw] {circle};
+\end{codeexample}
+    %
+    代替 |every label quotes|，每个这样的 pin 执行下面的样式：
+    %
+    \begin{stylekey}{/tikz/every pin quotes}
+    \end{stylekey}
+\end{key}
+
+若希望引号字符串以不同于 |label|、|pin| 的方式解释，也可以自定义
+处理器：
+
+\begin{key}{/tikz/node quotes mean=\meta{replacement}}
+    此键允许为引号选项定义自己的处理器。在 |node| 选项内，每当遇到
+    语法为
+    %
+    \begin{quote}
+        |"|\meta{text}|"|\opt{|'|}\opt{\meta{options}}
+    \end{quote}
+    %
+    的键值对，发生以下事情：上述字符串被 \meta{replacement} 替换，
+    其中 \meta{replacement} 内参数 |#1| 为 \meta{text}、|#2| 为
+    \meta{options}。若存在撇号（另见 |quotes mean label| 讨论），
+    \meta{options} 以 |',| 开头。
+
+    然后 \meta{replacement} 作为选项正常解析（用 |\pgfkeys|）。
+
+    例子：用引号定义按 |text| 自动命名的标签：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikzset{node quotes mean={label={[#2,name={#1}]#1}}}
+
+\tikz {
+  \node ["1", "2" label position=left, circle, draw] {circle};
+  \draw (1) -- (2);
+}
+\end{codeexample}
+    %
+\end{key}
+
+|quotes| 库还提供一些其他选项，关注边（而非节点）旁边的标签，见
+第~\ref{section-edge-quotes}节。
+
+
+\subsection{连接节点：把节点用作坐标}
+\label{section-nodes-connecting}
+
+定义节点并命名后，可以用名字引用它。有两种方式，另见
+第~\ref{section-node-coordinates}节。假设为定义名为 |x| 的节点写了
+|\path(0,0) node(x) {Hello World!};|。
+%
+\begin{enumerate}
+    \item 节点 |x| 定义后，可以在通常使用普通坐标的任何地方用
+        |(x.|\meta{anchor}|)|。它给出给定 \meta{anchor} 在图中的
+        位置。注意变换不应用于该坐标，即即使写了 |scale=3| 或
+        |xshift=4cm|，|(x.north)| 仍是 |x| 的北边锚点。这通常正是
+        你期望的。
+    \item 也可以直接把 |(x)| 用作坐标。多数情况下，这给出与
+        |(x.center)| 相同的坐标。事实上，若 |x| 的 |shape| 为
+        |coordinate|，|(x)| 与 |(x.center)| 效果完全相同。
+
+        但对大多数其他形状，|--| 等路径构造操作被要求从此类坐标
+        画线或画到此坐标时会尝试“耍小聪明”。写 |(x)--(1,1)| 时，
+        |--| 路径操作不会从 |x| 中心画线，而是\emph{从 |x| 朝
+        |(1,1)| 方向的边框}画线。类似地，|(1,1)--(x)| 的线也在
+        朝 |(1,1)| 来向的边框处结束。
+
+        若指定坐标几乎与节点中心重合，例如 |(x)--(0,0)|，不画线
+        并打印警告信息。
+
+        除 |--| 外，curve-to 路径操作 |..| 以及路径操作
+        \verb!-|! 和 \verb!|-! 也会正确处理无锚点的节点。例子见
+        第~\ref{section-node-coordinates}节：
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \path (0,0) node             (x) {Hello World!}
+        (3,1) node[circle,draw](y) {$\int_1^2 x \mathrm d x$};
+
+  \draw[->,blue]   (x) -- (y);
+  \draw[->,red]    (x) -| node[near start,below] {label} (y);
+  \draw[->,orange] (x) .. controls +(up:1cm) and +(left:1cm) .. node[above,sloped] {label} (y);
+\end{tikzpicture}
+\end{codeexample}
+        %
+\end{enumerate}
+
+
+\subsection{连接节点：使用 edge 操作}
+\label{section-nodes-edges}
+
+\subsubsection{edge 操作的基本语法}
+
+|edge| 操作类似在主路径绘制之后添加的 |to| 操作，很像节点在主路径
+绘制后添加。这使每个 |edge| 可有不同外观。与 |node| 操作一样，
+|edge| 暂时挂起当前路径的构造，并构造一条新路径 $p$。新路径 $p$
+在主路径绘制之后绘制。注意 $p$ 的选项可与主路径完全不同。还要
+注意，若主路径中有若干 |edge| 和/或 |node| 操作，各自创建自己的
+路径，并按在主路径上遇到的顺序绘制。
+
+\begin{pathoperation}{edge}{\opt{|[|\meta{options}|]|} \opt{\meta{nodes}} |(|\meta{coordinate}|)|}
+    |edge| 操作的效果是：在主路径之后向图片添加下面的路径：
+    %
+    \begin{quote}
+        |\path[every edge,|\meta{options}|] (\tikztostart) |\meta{path}|;|
+    \end{quote}
+    %
+    这里 \meta{path} 是 |to path|。注意，与 |to| 操作添加的路径
+    不同，|(\tikztostart)| 在 \meta{path} 之前添加（对 |to| 操作
+    这非必要，因为该坐标已是主路径的一部分）。
+
+    |\tikztostart| 是 |edge| 操作之前路径上最后一个坐标，同 |node|
+    或 |to| 操作。但此规则有一个例外：若 |edge| 操作紧接在 |node|
+    操作之后，则刚声明的节点是起点坐标（而不是通常那样的、该刚
+    声明节点被放置到的坐标——一个细小但微妙的区别）。在这方面，
+    |edge| 不同于 |node| 和 |to|。
+
+    若连续有多个 |edge| 操作，它们的起点坐标相同，因为目标坐标
+    毕竟不是主路径的一部分。因此起点坐标是第一个 |edge| 操作之前
+    的坐标。这与节点相似：|edge| 操作完全不修改当前路径，尤其不
+    改变访问过的最后坐标，见下例：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node (a) at   (0:1) {$a$};
+  \node (b) at  (90:1) {$b$} edge [->]     (a);
+  \node (c) at (180:1) {$c$} edge [->]     (a)
+                             edge [<-]     (b);
+  \node (d) at (270:1) {$d$} edge [->]     (a)
+                             edge [dotted] (b)
+                             edge [<-]     (c);
+\end{tikzpicture}
+\end{codeexample}
+
+    用 |edge| 操作指定上图的另一种方式如下：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node foreach \name/\angle in {a/0,b/90,c/180,d/270}
+        (\name) at (\angle:1) {$\name$};
+
+  \path[->] (b) edge (a)
+                edge (c)
+                edge [-,dotted] (d)
+            (c) edge (a)
+                edge (d)
+            (d) edge (a);
+\end{tikzpicture}
+\end{codeexample}
+
+    如所见，|edge| 操作的路径继承主路径选项，但可以局部覆盖。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node foreach \name/\angle in {a/0,b/90,c/180,d/270}
+        (\name) at (\angle:1.5) {$\name$};
+
+  \path[->] (b) edge            node[above right]  {$5$}     (a)
+                edge                                         (c)
+                edge [-,dotted] node[below,sloped] {missing} (d)
+            (c) edge                                         (a)
+                edge                                         (d)
+            (d) edge [red]      node[above,sloped] {very}
+                                node[below,sloped] {bad}     (a);
+\end{tikzpicture}
+\end{codeexample}
+
+    主路径开头安装的是样式 |every edge|，而不是 |every to|。
+    %
+    \begin{stylekey}{/tikz/every edge (initially draw)}
+        对每个 |edge| 执行。
+        %
+\begin{codeexample}[]
+\begin{tikzpicture}[every edge/.style={draw,dashed}]
+  \path (0,0) edge (3,2);
+\end{tikzpicture}
+\end{codeexample}
+    \end{stylekey}
+\end{pathoperation}
+
+
+\subsubsection{边上的节点：引号语法}
+\label{section-edge-quotes}
+
+指定放在边（或 to 路径；以下对 to 路径同样成立）“上”的节点，标准
+方式是把节点规格放在 |edge| 关键字之后、目标坐标之前。另一种方式是
+使用 |edge node| 选项及其同类。再一种方式是使用引号语法。
+
+语法与第~\ref{section-label-quotes}节所述为节点添加标签基本相同，
+同样需加载 |quotes| 库。
+
+具体地，加载 |quotes| 库后，每次传给 |edge| 或 |to| 路径命令的选项
+列表中某个键值对以 |"| 开头，该键值对实际必须是以下形式的字符串：
+%
+\begin{quote}
+    |"|\meta{text}|"|\opt{|'|}\opt{\meta{options}}
+\end{quote}
+%
+此字符串转换为：
+%
+\begin{quote}
+    |edge node=node [every edge quotes,|\meta{options}|]{|\meta{text}|}|
+\end{quote}
+%
+如第~\ref{section-label-quotes}节所述，撇号存在时成为
+\meta{options} 的一部分。
+
+下面的样式对标签位置很重要：
+
+\begin{stylekey}{/tikz/every edge quotes (initially auto)}
+    默认此样式为 |auto|，使引号语法指定的标签放在边旁边。除非
+    |auto| 设置被改变，标签放在左侧。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz \draw (0,0) edge ["left", ->] (2,0);
+\end{codeexample}
+    |auto=right|：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz [every edge quotes/.style={auto=right}]
+  \draw (0,0) edge ["right", ->] (2,0);
+\end{codeexample}
+
+    要把所有节点放在边“上”，只需把此样式清空（并可能把标签设为
+    不透明）：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz [every edge quotes/.style={fill=white,font=\footnotesize}]
+  \draw (0,0) edge ["mid", ->] (2,1);
+\end{codeexample}
+    %
+\end{stylekey}
+
+你常常希望把一些边节点放在边右侧、一些放在左侧。这时撇号的特殊处理
+特别方便：回想 \tikzname 有一个就叫 |'| 的选项，是 |swap| 的简写。
+现在，闭合引号之后是边节点的选项。因此，若闭合引号后紧跟撇号，就给
+边标签添加 |swap| 选项，把它放到另一侧。由于这种特殊处理，甚至可以
+在撇号后再加 |near end| 之类选项，而无需花括号和逗号：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz
+  \draw (0,0) edge ["left", "right"',
+                    "start" near start,
+                    "end"' near end] (4,0);
+\end{codeexample}
+
+要调整边标签与边的距离，可考虑引入一些样式：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{quotes}}]
+\tikz [tight/.style={inner sep=1pt}, loose/.style={inner sep=.7em}]
+  \draw (0,0) edge ["left"   tight,
+                    "right"' loose,
+                    "start"  near start] (4,0);
+\end{codeexample}
+
+
+\subsection{引用当前图片之外的节点}
+\label{section-cross-picture-tikz}
+
+\subsubsection{引用另一图片中的节点}
+
+引用当前图片之外图片中的节点是可行的（但不那么简单）。这意味着可以
+创建一幅图及其中的节点，稍后从某个其他位置向该节点画线。
+
+要引用不同图片中的节点，按以下步骤操作：
+%
+\begin{enumerate}
+    \item 需要给所有包含想引用节点的图片，以及所有要从其中引用另一
+        图片节点的图片，添加 |remember picture| 选项。
+    \item 需要给包含跨图片节点引用的路径或整幅图片添加 |overlay|
+        选项。（此选项关闭包围盒计算。）
+    \item 需要使用支持图片记忆的驱动，并需运行 \TeX 两遍。
+\end{enumerate}
+%
+（幕后原理更多细节见第~\ref{section-cross-pictures-pgf}节。）
+
+看一下这些选项的效果。
+%
+\begin{key}{/tikz/remember picture=\meta{boolean} (initially false)}
+    此选项告诉 \tikzname 尝试记住当前图片在页面上的位置。该尝试可能
+    因所用后端驱动而失败。此外，即使记忆成功，位置也可能要在
+    \TeX 第二遍才可获得。
+
+    若记忆可行，可以考虑写
+    %
+\begin{codeexample}[code only]
+\tikzset{every picture/.append style={remember picture}}
+\end{codeexample}
+    %
+    让 \tikzname 记住所有图片。这会在 |.aux| 文件中为文档中每张图
+    添加一行——通常数量不大。之后就完全不必操心被记住的图片了。
+\end{key}
+
+\begin{key}{/tikz/overlay=\meta{boolean} (default true)}
+    此选项主要用于引用其他图片中的节点，但也可用于其他情形。效果
+    是：计算当前图片包围盒时，不考虑当前作用域内的一切。
+
+    需要在所有包含引用另一图片节点的路径（或至少路径的所有部分）
+    上指定此选项。原因是：否则 \tikzname 会尝试把当前图片放大到
+    足以包含\emph{另一图片中的节点}。但在 \TeX 第二遍，这又会创建
+    更大的图，导致图片越来越大。除非知道自己在做什么，我建议给所有
+    包含引用其他图片的图片指定 |overlay| 选项。
+\end{key}
+
+现在看几个例子。这些例子只有在本文档用支持图片记忆的驱动处理时才
+有效。
+\medskip
+
+\noindent%
+\begin{minipage}{\textwidth}
+在当前文字中，我们放置两幅图片，分别包含名为 |n1| 和 |n2| 的节点，
+使用
+%
+\begin{codeexample}[code only]
+\tikz[remember picture] \node[circle,fill=red!50] (n1) {};
+\end{codeexample}
+%
+得到 \tikz[remember picture] \node[circle,fill=red!50] (n1) {};，以及
+%
+\begin{codeexample}[code only]
+\tikz[remember picture] \node[fill=blue!50] (n2) {};
+\end{codeexample}
+%
+得到节点 \tikz[remember picture] \node[fill=blue!50] (n2) {};。要连接
+这些节点，我们用 |overlay| 选项和 |remember picture| 选项再创建一幅
+图片。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[remember picture,overlay]
+  \draw[->,very thick] (n1) -- (n2);
+\end{tikzpicture}
+\end{codeexample}
+%
+注意最后一幅图看似为空。实际上它尺寸为零，包含一个远在其边界之外
+的箭头。作为最后一个例子，我们把另一图中的节点连到前两个节点。
+这里只给不想计入图片部分的线提供 |overlay| 选项。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[remember picture]
+  \node (c) [circle,draw] {Big circle};
+
+  \draw [overlay,->,very thick,red,opacity=.5]
+    (c) to[bend left] (n1) (n1) -| (n2);
+\end{tikzpicture}
+\end{codeexample}
+\end{minipage}
+
+
+\subsubsection{引用当前页节点——绝对定位}
+
+有一个叫 |current page| 的特殊节点，可用于访问当前页。它是矩形
+形状节点，|south west| 锚点为页面左下角，|north east| 锚点为页面
+右上角。虽然内部以特殊方式处理此节点，但可以像它定义在某个被记住
+的、非当前图片中那样引用它。因此，给一幅图提供 |remember picture|
+和 |overlay| 选项，就可以在页面上\emph{绝对地}定位节点。
+
+第一个例子在当前页左下角放一些文字：
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[remember picture,overlay]
+  \node [xshift=1cm,yshift=1cm] at (current page.south west)
+        [text width=7cm,fill=red!20,rounded corners,above right]
+  {
+    This is an absolutely positioned text in the
+    lower left corner. No shipout-hackery is used.
+  };
+\end{tikzpicture}
+\end{codeexample}
+
+下一个例子在页面中央加一个圆。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[remember picture,overlay]
+  \draw [line width=1mm,opacity=.25]
+    (current page.center) circle [radius=3cm];
+\end{tikzpicture}
+\end{codeexample}
+
+最后一个例子把一些文字叠加到页面上（取决于此例在页面上的位置，
+文字也可能在页面之后）。
+%
+\begin{codeexample}[]
+\begin{tikzpicture}[remember picture,overlay]
+  \node [rotate=60,scale=10,text opacity=0.2]
+    at (current page.center) {Example};
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{延后代码与延后选项}
+\label{section-node-also}
+
+给节点的所有选项只局部影响这一个节点。虽然多数情况下这是好事，但
+有时你可能希望选项“稍后”再生效。反过来，你可能有时“直到后来”才
+注意到某些选项应加到某节点的选项中。为此可使用 |node| 路径命令的
+以下版本：
+
+\begin{pathoperation}{node also}{\opt{|[|\meta{late options}|]|}|(|\meta{name}|)|}
+    注意 \meta{name} 必填，且\emph{不能}给文字。另外，选项与节点
+    标签的顺序必须如上。
+
+    上述效果如下：节点 \meta{name} 必须已存在。现在，
+    \meta{late options} 在局部作用域中执行。这些选项大多无效，因为
+    \emph{不能改变节点外观}，即不能用这些“延后”选项把红节点变成
+    绿节点。不过，在 \meta{late options} 内（直接或间接）给出
+    |append after command| 和 |prefix after command| 选项确实有预期
+    效果：给定路径在 |\tikzlastnode| 设为所确定节点的情况下执行。
+
+    净效果：可以在 \meta{options} 内提供 |label| 选项，向已构造好
+    的节点添加标签。
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node      [draw,circle]       (a) {Hello};
+  \node also [label=above:world] (a);
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{pathoperation}
+
+如第~\ref{section-paths}节所述，可以用 |append after command| 和
+|prefix after command| 选项在节点后添加路径。下面的宏在那里可能
+有用：
+%
+\begin{command}{\tikzlastnode}
+    展开为路径上最后一个节点。
+\end{command}
+
+除 |node also| 语法外，也可使用下面的选项：
+
+\begin{key}{/tikz/late options=\meta{options}}
+    此选项可给在路径上（但不作为 |node| 路径命令的参数），效果同
+    |node also| 路径命令。在 \meta{options} 内，应用 |name| 选项
+    指定要为其添加延后选项的节点：
+    %
+\begin{codeexample}[]
+\begin{tikzpicture}
+  \node      [draw,circle]       (a) {Hello};
+  \path [late options={name=a, label=above:world}];
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:

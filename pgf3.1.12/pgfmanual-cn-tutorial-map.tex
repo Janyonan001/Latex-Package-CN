@@ -1,0 +1,1259 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{教程：为约翰内斯制作课程地图}
+
+本教程探索 \tikzname 的树与思维导图机制。
+
+约翰内斯相当兴奋：新学期他将第一次完全独立地讲授一门课！不幸的是，
+这门课不是他最喜欢的科目（当然是理论免疫学），而是复杂度理论；但
+作为年轻学者，约翰内斯也不太会大声抱怨。为帮助学生对整门课将要
+讲什么有个总体概览，他打算画某种包含基本概念的树或图。这个想法
+来自他的老教授，后者似乎用这些“课程地图”取得了一些成效。不论
+这些地图成效如何，约翰内斯觉得它们看起来相当漂亮。
+
+
+\subsection{问题陈述}
+
+约翰内斯希望创建一张具有以下特征的课程地图：
+%
+\begin{enumerate}
+    \item 它应包含一棵描绘主要概念的树或图。
+    \item 它应以某种方式可视化将要讲授的各次课。注意，课程不一定
+        等同于概念，因为图中包含的概念可能多于课堂上讲到的，而且
+        有些概念可能在不止一次课中讲到。
+    \item 地图还应包含一个日历，显示各次课分别在何时进行。
+    \item 出于美学考虑，整张地图应有一个视觉美观、信息丰富的背景。
+\end{enumerate}
+
+一如既往，约翰内斯必须包含正确的库并搭建环境。他将使用 |mindmap|
+库；由于希望显示日历，还需要 |calendar| 库。为了把某些东西放到
+背景层，包含 |backgrounds| 库似乎也是个好主意。
+
+
+\subsection{树入门}
+
+约翰内斯必须做的第一个选择是：把概念组织成一棵带根概念、概念分支
+和叶概念的树，还是组织成一般的图。树会隐式地组织概念，而图更灵活。
+约翰内斯决定折中：基本上把概念组织成树，但他会选择性地在相关、
+却位于树不同层级或分支上的概念之间添加连接。
+
+约翰内斯先从一份他认为在计算复杂度中重要的概念树形清单开始：
+%
+\begin{itemize}
+    \item 计算问题
+        \begin{itemize}\itemsep=0pt\parskip=0pt
+            \item 问题度量
+            \item 问题方面
+            \item 问题领域
+            \item 关键问题
+        \end{itemize}
+    \item 计算模型
+        \begin{itemize}\itemsep=0pt\parskip=0pt
+            \item 图灵机
+            \item 随机存取机
+            \item 电路
+            \item 二元决策图
+            \item 预言机
+            \item 逻辑程序设计
+        \end{itemize}
+    \item 度量复杂度
+        \begin{itemize}\itemsep=0pt\parskip=0pt
+            \item 复杂度度量
+            \item 复杂度分类
+            \item 复杂度比较
+            \item 复杂度描述
+        \end{itemize}
+    \item 求解问题
+        \begin{itemize}\itemsep=0pt\parskip=0pt
+            \item 精确算法
+            \item 随机化
+            \item 固定参数算法
+            \item 并行计算
+            \item 部分解
+            \item 近似
+        \end{itemize}
+\end{itemize}
+
+约翰内斯稍后肯定还要修改这份清单，但作为初步版本它看起来不错。
+他还需要添加若干子主题（比如“复杂度分类”主题下\emph{大量}复杂度类），
+但他会在构造地图时再做这件事。
+
+把主题清单变成一棵 \tikzname 树，原则上很容易。基本想法是：一个
+节点可以有\emph{子节点}，子节点又可以有自己的子节点，如此等等。
+要给一个节点添加子节点，约翰内斯只需在节点后写 |child {|\meta{节点}|}|。
+该\meta{节点}反过来应是创建节点的代码。要再加一个节点，约翰内斯
+可以再用一次 |child|，依此类推。约翰内斯急于尝试这个构造，写下
+如下内容：
+%
+\begin{codeexample}[]
+\tikz
+  \node {Computational Complexity} % root
+    child { node {Computational Problems}
+      child { node {Problem Measures} }
+      child { node {Problem Aspects} }
+      child { node {Problem Domains} }
+      child { node {Key Problems} }
+    }
+    child { node {Computational Models}
+      child { node {Turing Machines} }
+      child { node {Random-Access Machines} }
+      child { node {Circuits} }
+      child { node {Binary Decision Diagrams} }
+      child { node {Oracle Machines} }
+      child { node {Programming in Logic} }
+    }
+    child { node {Measuring Complexity}
+      child { node {Complexity Measures} }
+      child { node {Classifying Complexity} }
+      child { node {Comparing Complexity} }
+      child { node {Describing Complexity} }
+    }
+    child { node {Solving Problems}
+      child { node {Exact Algorithms} }
+      child { node {Randomization} }
+      child { node {Fixed-Parameter Algorithms} }
+      child { node {Parallel Computation} }
+      child { node {Partial Solutions} }
+      child { node {Approximation} }
+    };
+\end{codeexample}
+
+嗯，结果并不完全如预期（不过，到底又能预期什么呢？）。有两个问题：
+%
+\begin{enumerate}
+    \item 节点重叠，是因为 \tikzname 在放置子节点方面并不特别聪明。
+        虽然可以配置 \tikzname 使用相当巧妙的放置方法，但
+        \tikzname 无法把子节点的实际尺寸纳入考虑。这看起来奇怪，
+        原因是子节点是逐个渲染、逐个放置的，处理第一个节点时并
+        不知道最后一个节点的尺寸。本质上，你必须“手工”指定合适
+        的层级间距和兄弟节点间距。
+    \item 计算机科学中标准的自上而下树渲染方式，很不适合可视化
+        这些概念。更好的做法是把地图旋转九十度，或者更好地，使用
+        某种环形排布。
+\end{enumerate}
+
+约翰内斯重画这棵树，但这次设置了一些更合适的选项，这些选项多半是
+他反复试错摸索出来的：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{trees}},
+    render instead={
+        \tikz [font=\footnotesize,
+               grow=right, level 1/.style={sibling distance=6em},
+                           level 2/.style={sibling distance=1em}, level distance=5cm]
+          \node {Computational Complexity} % root
+            child { node {Computational Problems}
+              child { node {Problem Measures} }           child { node {Problem Aspects} }
+              child { node {Problem Domains} }            child { node {Key Problems} }
+            }
+            child { node {Computational Models}
+              child { node {Turing Machines} }            child { node {Random-Access Machines} }
+              child { node {Circuits} }                   child { node {Binary Decision Diagrams} }
+              child { node {Oracle Machines} }            child { node {Programming in Logic} }
+            }
+            child { node {Measuring Complexity}
+              child { node {Complexity Measures} }        child { node {Classifying Complexity} }
+              child { node {Comparing Complexity} }       child { node {Describing Complexity} }
+            }
+            child { node {Solving Problems}
+              child { node {Exact Algorithms} }           child { node {Randomization} }
+              child { node {Fixed-Parameter Algorithms} } child { node {Parallel Computation} }
+              child { node {Partial Solutions} }          child { node {Approximation} }
+            };
+    },
+]
+\tikz [font=\footnotesize,
+       grow=right, level 1/.style={sibling distance=6em},
+                   level 2/.style={sibling distance=1em}, level distance=5cm]
+  \node {Computational Complexity} % root
+    child { node {Computational Problems}
+      child { node {Problem Measures} }
+      child { node {Problem Aspects} }
+      ... % as before
+\end{codeexample}
+
+仍然不完全是约翰内斯心中所想，但他有进展了。
+
+配置树时，有两个参数尤为重要：|level distance| 告诉 \tikzname 树
+相邻层级（层）上节点（中心）之间的距离。顾名思义，|sibling distance|
+是树中兄弟节点（中心）之间的距离。
+
+你可以在树开始前某处全局设置这些参数，但通常你希望树不同层级用
+不同值。这时应设置像 |level 1| 或 |level 2| 这样的样式：树第一
+层用 |level 1| 样式，第二层用 |level 2| 样式，依此类推。你也可以
+只对某些节点设置兄弟间距和层级间距，做法是把这些选项作为选项传给
+|child| 命令。（注意：|node| 命令的选项只对该节点局部有效，对子
+节点没有影响。还要注意，也可以指定对子节点确实有效的选项。最后
+注意，要“在正确位置”为子节点指定选项是一门晦涩的技艺，如果你真
+的感兴趣，可在一个下雨的周日下午细读第~\ref{section-tree-options}
+节。）
+
+|grow| 键用于配置树生长的方向。你可以“在树中间”改变生长方向，
+只需为单个子节点或一整层改变这个键。包含 |trees| 库后，你还能
+使用额外的生长策略，例如“环形”生长：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{trees}},
+    render instead={
+        \tikz [text width=2.7cm, align=flush center,
+               grow cyclic,
+               level 1/.style={level distance=2.5cm,sibling angle=90},
+               level 2/.style={text width=2cm, font=\footnotesize, level distance=3cm,sibling angle=30}]
+          \node[font=\bfseries] {Computational Complexity} % root
+            child { node {Computational Problems}
+              child { node {Problem Measures} }           child { node {Problem Aspects} }
+              child { node {Problem Domains} }            child { node {Key Problems} }
+            }
+            child { node {Computational Models}
+              child { node {Turing Machines} }            child { node {Random-Access Machines} }
+              child { node {Circuits} }                   child { node {Binary Decision Diagrams} }
+              child { node {Oracle Machines} }            child { node {Programming in Logic} }
+            }
+            child { node {Measuring Complexity}
+              child { node {Complexity Measures} }        child { node {Classifying Complexity} }
+              child { node {Comparing Complexity} }       child { node {Describing Complexity} }
+            }
+            child { node {Solving Problems}
+              child { node {Exact Algorithms} }           child { node {Randomization} }
+              child { node {Fixed-Parameter Algorithms} } child { node {Parallel Computation} }
+              child { node {Partial Solutions} }          child { node {Approximation} }
+            };
+    },
+]
+\tikz [text width=2.7cm, align=flush center,
+       grow cyclic,
+       level 1/.style={level distance=2.5cm,sibling angle=90},
+       level 2/.style={text width=2cm, font=\footnotesize, level distance=3cm,sibling angle=30}]
+  \node[font=\bfseries] {Computational Complexity} % root
+    child { node {Computational Problems}
+      child { node {Problem Measures} }
+      child { node {Problem Aspects} }
+      ... % as before
+\end{codeexample}
+
+约翰内斯高兴地得知，他可以像操作普通节点一样访问和操作树的节点。
+特别是，他可以用 |name=| 选项或 |(|\meta{name}|)| 记号给它们命名，
+并为树节点使用任何可用的形状或样式。稍后他可以用普通的
+|\draw (some node) -- (another node);| 语法连接树。本质上，|child|
+命令只是为节点计算一个合适位置，并添加一条从子节点到父节点的线。
+
+
+\subsection{创建课程地图}
+
+约翰内斯现在有了课程地图的第一个可行布局。下一步是让它“更好看”。
+为此，|mindmap| 库很有帮助，因为它提供了若干样式，能让一棵树看起来
+像一张漂亮的“思维导图”或“概念图”。
+
+第一步是包含 |mindmap| 库，约翰内斯已经做了。接下来，他必须给一个
+将容纳课程地图的作用域添加以下选项之一：|mindmap|、|large mindmap|
+或 |huge mindmap|。这些选项效果相同，区别只在于：|large mindmap|
+预定义的字号和节点尺寸比标准 |mindmap| 稍大，|huge mindmap| 则
+更大。所以 |large mindmap| 不一定需要很多概念，但会需要很多纸。
+
+第二步是给每个确实是思维导图概念的节点添加 |concept| 选项。想法是：
+树中有些节点是真正的概念，另一些可能只是“普通子节点”。通常并非
+如此，所以你可以考虑写 |every node/.style=concept|。
+
+第三步是设置兄弟\emph{角度}（而不是兄弟间距），以指定兄弟概念之间
+的夹角。
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{mindmap}},
+    render instead={
+        \tikz [mindmap, every node/.style=concept, concept color=black!20,
+               grow cyclic,
+               level 1/.append style={level distance=4.5cm,sibling angle=90},
+               level 2/.append style={level distance=3cm,sibling angle=45}]
+          \node [root concept] {Computational Complexity} % root
+            child { node {\hbox to 2cm{Computational\hss} Problems}
+              child { node {Problem Measures} }
+              child { node {Problem Aspects} }
+              child { node {Problem Domains} }
+              child { node {Key Problems} }
+            }
+            child { node {\hbox to 2cm{Computational\hss} Models}
+              child { node {Turing Machines} }
+              child { node {Random-Access Machines} }
+              child { node {Circuits} }
+              child { node {Binary Decision Diagrams} }
+              child { node {Oracle Machines} }
+              child { node {\hbox to1.5cm{Programming\hss} in Logic} }
+            }
+            child { node {Measuring Complexity}
+              child { node {Complexity Measures} }
+              child { node {Classifying Complexity} }
+              child { node {Comparing Complexity} }
+              child { node {Describing Complexity} }
+            }
+            child { node {Solving Problems}
+              child { node {Exact Algorithms} }
+              child { node {\hbox to 1.5cm{Randomization\hss}} }
+              child { node {Fixed-Parameter Algorithms} }
+              child { node {Parallel Computation} }
+              child { node {Partial Solutions} }
+              child { node {\hbox to1.5cm{Approximation\hss}} }
+            };
+    },
+]
+\tikz [mindmap, every node/.style=concept, concept color=black!20,
+       grow cyclic,
+       level 1/.append style={level distance=4.5cm,sibling angle=90},
+       level 2/.append style={level distance=3cm,sibling angle=45}]
+  \node [root concept] {Computational Complexity} % root
+    child { node {Computational Problems}
+      child { node {Problem Measures} }
+      child { node {Problem Aspects} }
+      ... % as before
+\end{codeexample}
+
+当约翰内斯排版上面这张地图时，\TeX（理所当然地）开始抱怨若干
+过满盒子，而且确实像“Randomization”这样的词伸出了概念圆圈之外。
+乍看这有点神秘：为什么 \TeX 不给这个词加连字符换行？原因是
+\TeX 永远不会对段落第一个词断行，因为它只在所谓“胶”之后才开始
+寻找“可断行”的字母。为了让 \TeX 对这些单个词断行，约翰内斯必须
+用一点小伎俩：他在词前插入一个 |\hskip0pt|。这除了在词前插入一个
+（不可见的）胶之外没有别的效果，从而也允许 \TeX 对第一个词断行。
+由于约翰内斯不想在每个节点内都加 |\hskip0pt|，他使用
+|execute at begin node| 选项，让 \tikzname 在每个节点处插入这段
+文字。
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{mindmap}},
+    render instead={
+        \begin{tikzpicture}
+          [mindmap,
+           every node/.style={concept, execute at begin node=\hskip0pt},
+           concept color=black!20,
+           grow cyclic,
+           level 1/.append style={level distance=4.5cm,sibling angle=90},
+           level 2/.append style={level distance=3cm,sibling angle=45}]
+          \clip (-1,2) rectangle ++ (-4,5);
+          \node [root concept] {Computational Complexity} % root
+            child { node {Computational Problems}
+              child { node {Problem Measures} }
+              child { node {Problem Aspects} }
+              child { node {Problem Domains} }
+              child { node {Key Problems} }
+            }
+            child { node {Computational Models}
+              child { node {Turing Machines} }
+              child { node {Random-Access Machines} }
+              child { node {Circuits} }
+              child { node {Binary Decision Diagrams} }
+              child { node {Oracle Machines} }
+              child { node {Programming in Logic} }
+            }
+            child { node {Measuring Complexity}
+              child { node {Complexity Measures} }
+              child { node {Classifying Complexity} }
+              child { node {Comparing Complexity} }
+              child { node {Describing Complexity} }
+            }
+            child { node {Solving Problems}
+              child { node {Exact Algorithms} }
+              child { node {Randomization} }
+              child { node {Fixed-Parameter Algorithms} }
+              child { node {Parallel Computation} }
+              child { node {Partial Solutions} }
+              child { node {Approximation} }
+            };
+        \end{tikzpicture}
+    },
+]
+\begin{tikzpicture}
+  [mindmap,
+   every node/.style={concept, execute at begin node=\hskip0pt},
+   concept color=black!20,
+   grow cyclic,
+   level 1/.append style={level distance=4.5cm,sibling angle=90},
+   level 2/.append style={level distance=3cm,sibling angle=45}]
+  \clip (-1,2) rectangle ++ (-4,5);
+  \node [root concept] {Computational Complexity} % root
+    child { node {Computational Problems}
+      child { node {Problem Measures} }
+      child { node {Problem Aspects} }
+      ... % as before
+\end{tikzpicture}
+\end{codeexample}
+
+上例中使用了裁剪，只显示课程地图的一部分以节省空间。下面的例子
+也会这样做；我们在本教程末尾再回到完整的课程地图。
+
+约翰内斯现在急于给地图上色。想法是给地图不同部分用不同颜色。这样
+他在讲课时可以谈论“绿色”或“红色”主题，学生更容易在地图上找到
+他正在讲的主题。由于“计算问题”听起来多少“有问题”，约翰内斯为
+它们选了红色，而为“求解问题”选了绿色。“度量复杂度”和“计算模型”
+这两个主题用更中性的颜色；约翰内斯选了橙色和蓝色。
+
+要设置颜色，约翰内斯必须使用 |concept color| 选项，而不是只写
+|node [fill=red]|。只把填充色设为 |red| 确实会让节点变红，但它
+\emph{只}让节点变红，不会让把概念连到父节点的横条变红，也不会
+让其子节点变红。相比之下，特殊的 |concept color| 选项不仅设置节点
+及其子节点的颜色，还会（神奇地）创建合适的渐变，使父概念颜色平滑
+过渡到子概念颜色。
+
+对于根概念，约翰内斯决定做点特别的：他把概念色设为黑色，把线宽
+设得很大，把填充色设为白色。效果是根概念会被一圈粗黑线环绕，
+子节点通过横条连到中心概念。
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{mindmap}},
+    render instead={
+        \begin{tikzpicture}
+          [mindmap,
+           every node/.style={concept, execute at begin node=\hskip0pt},
+           root concept/.append style={
+             concept color=black,
+             fill=white, line width=1ex,
+             text=black},
+           text=white,
+           grow cyclic,
+           level 1/.append style={level distance=4.5cm,sibling angle=90},
+           level 2/.append style={level distance=3cm,sibling angle=45}]
+          \clip (0,-1) rectangle ++(4,5);
+          \node [root concept] {Computational Complexity} % root
+            child [concept color=red] { node {Computational Problems}
+              child { node {Problem Measures} }
+              child { node {Problem Aspects} }
+              child { node {Problem Domains} }
+              child { node {Key Problems} }
+            }
+            child [concept color=blue] { node {Computational Models}
+              child { node {Turing Machines} }
+              child { node {Random-Access Machines} }
+              child { node {Circuits} }
+              child { node {Binary Decision Diagrams} }
+              child { node {Oracle Machines} }
+              child { node {Programming in Logic} }
+            }
+            child [concept color=orange] { node {Measuring Complexity}
+              child { node {Complexity Measures} }
+              child { node {Classifying Complexity} }
+              child { node {Comparing Complexity} }
+              child { node {Describing Complexity} }
+            }
+            child [concept color=green!50!black] { node {Solving Problems}
+              child { node {Exact Algorithms} }
+              child { node {Randomization} }
+              child { node {Fixed-Parameter Algorithms} }
+              child { node {Parallel Computation} }
+              child { node {Partial Solutions} }
+              child { node {Approximation} }
+            };
+        \end{tikzpicture}
+    },
+]
+\begin{tikzpicture}
+  [mindmap,
+   every node/.style={concept, execute at begin node=\hskip0pt},
+   root concept/.append style={
+     concept color=black, fill=white, line width=1ex, text=black},
+   text=white,
+   grow cyclic,
+   level 1/.append style={level distance=4.5cm,sibling angle=90},
+   level 2/.append style={level distance=3cm,sibling angle=45}]
+   \clip (0,-1) rectangle ++(4,5);
+  \node [root concept] {Computational Complexity} % root
+    child [concept color=red] { node {Computational Problems}
+      child { node {Problem Measures} }
+      ... % as before
+    }
+    child [concept color=blue] { node {Computational Models}
+      child { node {Turing Machines} }
+      ... % as before
+    }
+    child [concept color=orange] { node {Measuring Complexity}
+      child { node {Complexity Measures} }
+      ... % as before
+    }
+    child [concept color=green!50!black] { node {Solving Problems}
+      child { node {Exact Algorithms} }
+      ... % as before
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+约翰内斯又加了三处润色：第一，他把主要概念的字体改为小型大写。
+第二，他决定让某些概念“淡化”，即那些原则上重要、应留在地图上、
+但他课堂上不会讲的概念。为此，约翰内斯为四个主要分支各定义一个
+样式。这些样式 (a) 为整个分支设置正确的概念色，(b) 为该分支
+恰当地定义 |faded| 样式。第三，他给概念加上 |shadows| 库中定义的
+|circular drop shadow|，只是为了让东西看起来更花哨一点。
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{mindmap,shadows}},
+    render instead={
+        \begin{tikzpicture}[mindmap]
+          \begin{scope}[
+           every node/.style={concept, circular drop shadow,execute at begin node=\hskip0pt},
+           root concept/.append style={
+             concept color=black,
+             fill=white, line width=1ex,
+             text=black, font=\large\scshape},
+           text=white,
+           computational problems/.style={concept color=red,faded/.style={concept color=red!50}},
+           computational models/.style={concept color=blue,faded/.style={concept color=blue!50}},
+           measuring complexity/.style={concept color=orange,faded/.style={concept color=orange!50}},
+           solving problems/.style={concept color=green!50!black,faded/.style={concept color=green!50!black!50}},
+           grow cyclic,
+           level 1/.append style={level distance=4.5cm,sibling angle=90,font=\scshape},
+           level 2/.append style={level distance=3cm,sibling angle=45,font=\scriptsize}]
+          \node [root concept] {Computational Complexity} % root
+            child [computational problems] { node {Computational Problems}
+              child         { node {Problem Measures} }
+              child         { node {Problem Aspects} }
+              child [faded] { node {Problem Domains} }
+              child         { node {Key Problems} }
+            }
+            child [computational models] { node {Computational Models}
+              child         { node {Turing Machines} }
+              child [faded] { node {Random-Access Machines} }
+              child         { node {Circuits} }
+              child [faded] { node {Binary Decision Diagrams} }
+              child         { node {Oracle Machines} }
+              child         { node {Programming in Logic} }
+            }
+            child [measuring complexity] { node {Measuring Complexity}
+              child         { node {Complexity Measures} }
+              child         { node {Classifying Complexity} }
+              child         { node {Comparing Complexity} }
+              child [faded] { node {Describing Complexity} }
+            }
+            child [solving problems] { node {Solving Problems}
+              child         { node {Exact Algorithms} }
+              child         { node {Randomization} }
+              child         { node {Fixed-Parameter Algorithms} }
+              child         { node {Parallel Computation} }
+              child         { node {Partial Solutions} }
+              child         { node {Approximation} }
+            };
+          \end{scope}
+        \end{tikzpicture}
+    },
+]
+\begin{tikzpicture}[mindmap]
+  \begin{scope}[
+    every node/.style={concept, circular drop shadow,execute at begin node=\hskip0pt},
+    root concept/.append style={
+      concept color=black, fill=white, line width=1ex, text=black, font=\large\scshape},
+    text=white,
+    computational problems/.style={concept color=red,faded/.style={concept color=red!50}},
+    computational models/.style={concept color=blue,faded/.style={concept color=blue!50}},
+    measuring complexity/.style={concept color=orange,faded/.style={concept color=orange!50}},
+    solving problems/.style={concept color=green!50!black,faded/.style={concept color=green!50!black!50}},
+    grow cyclic,
+    level 1/.append style={level distance=4.5cm,sibling angle=90,font=\scshape},
+    level 2/.append style={level distance=3cm,sibling angle=45,font=\scriptsize}]
+    \node [root concept] {Computational Complexity} % root
+      child [computational problems] { node {Computational Problems}
+        child         { node {Problem Measures} }
+        child         { node {Problem Aspects} }
+        child [faded] { node {Problem Domains} }
+        child         { node {Key Problems} }
+      }
+      child [computational models] { node {Computational Models}
+        child         { node {Turing Machines} }
+        child [faded] { node {Random-Access Machines} }
+        ...
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{添加课程标注}
+
+在“计算复杂度”这门课中，约翰内斯将讲授约十二次课。每次课他都
+整理了一份（简短）学习目标清单，说明学生在这一次特定课上应掌握
+什么知识、获得什么能力（注意，学习目标不同于课程内容）。每次课
+他打算在地图上靠近该课主题的位置放一个小矩形，包含这些学习目标
+和课程名称。这种“小矩形”在 |mindmap| 库中被称为“标注”（annotation）。
+
+为了把标注放在概念旁边，约翰内斯必须给概念节点命名。他可以依赖
+\tikzname 对树节点的自动命名：名为 |root| 的节点的子节点依次
+名为 |root-1|、|root-2|、|root-3|，等等。不过，由于约翰内斯不
+确定树中概念的最终顺序，以下面方式显式命名树中所有概念似乎更好：
+%
+\begin{codeexample}[code only]
+\node [root concept] (Computational Complexity) {Computational Complexity}
+  child [computational problems] { node (Computational Problems) {Computational Problems}
+    child         { node (Problem Measures) {Problem Measures} }
+    child         { node (Problem Aspects) {Problem Aspects} }
+    child [faded] { node (Problem Domains) {Problem Domains} }
+    child         { node (Key Problems) {Key Problems} }
+  }
+...
+\end{codeexample}
+
+|mindmap| 库的 |annotation| 样式主要设置一个大小合适的矩形形状。
+约翰内斯通过恰当地定义 |every annotation| 来配置该样式。
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{mindmap,shadows}},
+    render instead={
+        \begin{tikzpicture}[mindmap]
+          \clip (-5.25,-3) rectangle ++ (4,5);
+          \begin{scope}[
+            every node/.style={concept, circular drop shadow,execute at begin node=\hskip0pt},
+            root concept/.append style={
+              concept color=black,
+              fill=white, line width=1ex,
+              text=black, font=\large\scshape},
+            text=white,
+            computational problems/.style={concept color=red,faded/.style={concept color=red!50}},
+            computational models/.style={concept color=blue,faded/.style={concept color=blue!50}},
+            measuring complexity/.style={concept color=orange,faded/.style={concept color=orange!50}},
+            solving problems/.style={concept color=green!50!black,faded/.style={concept color=green!50!black!50}},
+            grow cyclic,
+            level 1/.append style={level distance=4.5cm,sibling angle=90,font=\scshape},
+            level 2/.append style={level distance=3cm,sibling angle=45,font=\scriptsize}]
+            \node [root concept] (Computational Complexity) {Computational Complexity} % root
+              child [computational problems] { node (Computational Problems) {Computational Problems}
+                child         { node (Problem Measures) {Problem Measures} }
+                child         { node (Problem Aspects) {Problem Aspects} }
+                child [faded] { node (Problem Domains) {Problem Domains} }
+                child         { node (Key Problems) {Key Problems} }
+              }
+              child [computational models] { node (Computational Models) {Computational Models}
+                child         { node (Turing Machines) {Turing Machines} }
+                child [faded] { node (Random-Access Machines) {Random-Access Machines} }
+                child         { node (Circuits) {Circuits} }
+                child [faded] { node (Binary Decision Diagrams) {Binary Decision Diagrams} }
+                child         { node (Oracle Machines) {Oracle Machines} }
+                child         { node (Programming in Logic) {Programming in Logic} }
+              }
+              child [measuring complexity] { node (Measuring Complexity) {Measuring Complexity}
+                child         { node (Complexity Measures) {Complexity Measures} }
+                child         { node (Classifying Complexity) {Classifying Complexity} }
+                child         { node (Comparing Complexity) {Comparing Complexity} }
+                child [faded] { node (Describing Complexity) {Describing Complexity} }
+              }
+              child [solving problems] { node (Solving Problems) {Solving Problems}
+                child         { node (Exact Algorithms) {Exact Algorithms} }
+                child         { node (Randomization) {Randomization} }
+                child         { node (Fixed-Parameter Algorithms) {Fixed-Parameter Algorithms} }
+                child         { node (Parallel Computation) {Parallel Computation} }
+                child         { node (Partial Solutions) {Partial Solutions} }
+                child         { node (Approximation) {Approximation} }
+              };
+          \end{scope}
+          \begin{scope}[every annotation/.style={fill=black!40}]
+            \node [annotation, above] at (Computational Problems.north) {
+              Lecture 1: Computational Problems
+              \begin{itemize}
+              \item Knowledge of several key problems
+              \item Knowledge of problem encodings
+              \item Being able to formalize problems
+              \end{itemize}
+            };
+          \end{scope}
+        \end{tikzpicture}
+    },
+]
+\begin{tikzpicture}[mindmap]
+  \clip (-5,-5) rectangle ++ (4,5);
+  \begin{scope}[
+     every node/.style={concept, circular drop shadow, ...}] % as before
+    \node [root concept] (Computational Complexity)    ...   % as before
+  \end{scope}
+
+  \begin{scope}[every annotation/.style={fill=black!40}]
+    \node [annotation, above] at (Computational Problems.north) {
+      Lecture 1: Computational Problems
+      \begin{itemize}
+      \item Knowledge of several key problems
+      \item Knowledge of problem encodings
+      \item Being able to formalize problems
+      \end{itemize}
+    };
+  \end{scope}
+\end{tikzpicture}
+\end{codeexample}
+
+嗯，看起来还不够完美。|{itemize}| 的间距并不合适，节点也太大。
+约翰内斯可以“手工”配置这些，但定义一个宏替他处理这些似乎是个
+好主意。“正确”的做法是定义一个 |\lecture| 宏，它接受一组键值对
+作为参数并生成所需标注。不过为简单起见，约翰内斯的 |\lecture|
+宏只接受固定数量的参数，含义如下：第一个参数是课次编号，第二个
+是课程名称，第三个是 |above| 之类的定位选项，第四个是节点放置的
+位置，第五个是要显示的条目清单，第六个是课程进行的日期（这个参数
+暂时还用不到，但稍后会用到）。
+%
+% TODOsp: codeexamples: redo `\lecture` definition*s* when `preamble` can be emptied
+\begin{codeexample}[code only]
+\def\lecture#1#2#3#4#5#6{
+  \node [annotation, #3, scale=0.65, text width=4cm, inner sep=2mm] at (#4) {
+    Lecture #1: \textcolor{orange}{\textbf{#2}}
+    \list{--}{\topsep=2pt\itemsep=0pt\parsep=0pt
+              \parskip=0pt\labelwidth=8pt\leftmargin=8pt
+              \itemindent=0pt\labelsep=2pt}
+    #5
+    \endlist
+  };
+}
+\end{codeexample}
+% TODOsp: codeexamples: this definition can most likely be deleted,
+%         because it is moved to the `pre` key in the `codeexamples`
+\def\lecture#1#2#3#4#5#6{
+  \node [annotation, #3, scale=0.65, text width=4cm, inner sep=2mm] at (#4) {
+    Lecture #1: \textcolor{orange}{\textbf{#2}}
+    \list{--}{\topsep=2pt\itemsep=0pt\parsep=0pt
+              \parskip=0pt\labelwidth=8pt\leftmargin=8pt
+              \itemindent=0pt\labelsep=2pt}
+    #5
+    \endlist
+  };
+}
+
+\begin{codeexample}[
+    preamble={\usetikzlibrary{mindmap,shadows}},
+    pre={ % !!! replace all `##x` with `#x`
+\def\lecture##1##2##3##4##5##6{
+  \node [annotation, ##3, scale=0.65, text width=4cm, inner sep=2mm] at (##4) {
+    Lecture ##1: \textcolor{orange}{\textbf{##2}}
+    \list{--}{\topsep=2pt\itemsep=0pt\parsep=0pt
+              \parskip=0pt\labelwidth=8pt\leftmargin=8pt
+              \itemindent=0pt\labelsep=2pt}
+    ##5
+    \endlist
+  };
+}},
+    render instead={
+        \begin{tikzpicture}[mindmap,every annotation/.style={fill=white}]
+          \clip (-5.25,-3) rectangle ++ (4,5);
+          \begin{scope}[
+            every node/.style={concept, circular drop shadow,execute at begin node=\hskip0pt},
+            root concept/.append style={
+              concept color=black,
+              fill=white, line width=1ex,
+              text=black, font=\large\scshape},
+            text=white,
+            computational problems/.style={concept color=red,faded/.style={concept color=red!50}},
+            computational models/.style={concept color=blue,faded/.style={concept color=blue!50}},
+            measuring complexity/.style={concept color=orange,faded/.style={concept color=orange!50}},
+            solving problems/.style={concept color=green!50!black,faded/.style={concept color=green!50!black!50}},
+            grow cyclic,
+            level 1/.append style={level distance=4.5cm,sibling angle=90,font=\scshape},
+            level 2/.append style={level distance=3cm,sibling angle=45,font=\scriptsize}]
+            \node [root concept] (Computational Complexity) {Computational Complexity} % root
+              child [computational problems] { node (Computational Problems) {Computational Problems}
+                child         { node (Problem Measures) {Problem Measures} }
+                child         { node (Problem Aspects) {Problem Aspects} }
+                child [faded] { node (problem Domains) {Problem Domains} }
+                child         { node (Key Problems) {Key Problems} }
+              }
+              child [computational models] { node (Computational Models) {Computational Models}
+                child         { node (Turing Machines) {Turing Machines} }
+                child [faded] { node (Random-Access Machines) {Random-Access Machines} }
+                child         { node (Circuits) {Circuits} }
+                child [faded] { node (Binary Decision Diagrams) {Binary Decision Diagrams} }
+                child         { node (Oracle Machines) {Oracle Machines} }
+                child         { node (Programming in Logic) {Programming in Logic} }
+              }
+              child [measuring complexity] { node (Measuring Complexity) {Measuring Complexity}
+                child         { node (Complexity Measures) {Complexity Measures} }
+                child         { node (Classifying Complexity) {Classifying Complexity} }
+                child         { node (Comparing Complexity) {Comparing Complexity} }
+                child [faded] { node (Describing Complexity) {Describing Complexity} }
+              }
+              child [solving problems] { node (Solving Problems) {Solving Problems}
+                child         { node (Exact Algorithms) {Exact Algorithms} }
+                child         { node (Randomization) {Randomization} }
+                child         { node (Fixed-Parameter Algorithms) {Fixed-Parameter Algorithms} }
+                child         { node (Parallel Computation) {Parallel Computation} }
+                child         { node (Partial Solutions) {Partial Solutions} }
+                child         { node (Approximation) {Approximation} }
+              };
+          \end{scope}
+          \lecture{1}{Computational Problems}{above,xshift=-3mm}{Computational Problems.north}{
+            \item Knowledge of several key problems
+            \item Knowledge of problem encodings
+            \item Being able to formalize problems
+          }{2009-04-08}
+        \end{tikzpicture}
+    },
+]
+\begin{tikzpicture}[mindmap,every annotation/.style={fill=white}]
+  \clip (-5,-5) rectangle ++ (4,5);
+  \begin{scope}[
+     every node/.style={concept, circular drop shadow, ... % as before
+    \node [root concept] (Computational Complexity)    ... % as before
+  \end{scope}
+
+  \lecture{1}{Computational Problems}{above,xshift=-3mm}
+  {Computational Problems.north}{
+    \item Knowledge of several key problems
+    \item Knowledge of problem encodings
+    \item Being able to formalize problems
+  }{2009-04-08}
+\end{tikzpicture}
+\end{codeexample}
+
+约翰内斯现在可以用同样方式添加其余课程标注。显然，要把所有东西
+塞进单张 A4 页面会有些困难，但通过调整间距并反复试验，他能很快
+按需排好所有标注。
+
+
+\subsection{添加背景}
+
+约翰内斯已经用颜色把课程地图组织成四个区域，每个区域颜色不同。
+为了进一步强调这些区域，他希望给每个区域加上背景着色。
+
+添加这些背景色比约翰内斯预想的更棘手。乍看之下，他需要某种
+“色轮”：右下方向为蓝色，平滑过渡到右上方向的橙色，再到左上方向
+的绿色，如此等等。遗憾的是，创建这种色轮渐变并不容易（原则上
+可行，但代价很高，示例见第~\pageref{shading-color-wheel} 页）。
+
+约翰内斯决定做更基础一点的事：他创建四个大矩形，对应中心概念
+周围四个象限，每个象限用其浅色版本着色。然后，为了“平滑”相邻
+矩形之间的过渡，他在它们上面放四个渐变。
+
+由于这些背景矩形应放在其他一切“后面”，约翰内斯把所有背景内容
+放到 |background| 层上。
+
+下面的代码为节省空间只显示中心概念：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{backgrounds,mindmap,shadows}}]
+\begin{tikzpicture}[
+  mindmap,
+  concept color=black,
+  root concept/.append style={
+    concept,
+    circular drop shadow,
+    fill=white, line width=1ex,
+    text=black, font=\large\scshape}
+  ]
+
+  \clip (-1.5,-5) rectangle ++(4,10);
+
+  \node [root concept] (Computational Complexity) {Computational Complexity};
+
+  \begin{pgfonlayer}{background}
+    \clip (-1.5,-5) rectangle ++(4,10);
+
+    \colorlet{upperleft}{green!50!black!25}
+    \colorlet{upperright}{orange!25}
+    \colorlet{lowerleft}{red!25}
+    \colorlet{lowerright}{blue!25}
+
+     % The large rectangles:
+    \fill [upperleft]  (Computational Complexity) rectangle ++(-20,20);
+    \fill [upperright] (Computational Complexity) rectangle ++(20,20);
+    \fill [lowerleft]  (Computational Complexity) rectangle ++(-20,-20);
+    \fill [lowerright] (Computational Complexity) rectangle ++(20,-20);
+
+    % The shadings:
+    \shade [left color=upperleft,right color=upperright]
+      ([xshift=-1cm]Computational Complexity) rectangle ++(2,20);
+    \shade [left color=lowerleft,right color=lowerright]
+      ([xshift=-1cm]Computational Complexity) rectangle ++(2,-20);
+    \shade [top color=upperleft,bottom color=lowerleft]
+      ([yshift=-1cm]Computational Complexity) rectangle ++(-20,2);
+    \shade [top color=upperright,bottom color=lowerright]
+      ([yshift=-1cm]Computational Complexity) rectangle ++(20,2);
+  \end{pgfonlayer}
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{添加日历}
+
+约翰内斯打算相当细致地规划他的课程。特别是，他已经知道每次课在
+课程中的什么时候进行。当然，这并不意味着约翰内斯会死板地照计划
+执行，有些主题他可能比预想花更多时间；尽管如此，他对何时讲哪个
+主题已有一份详细计划。
+
+约翰内斯打算通过在课程地图上添加日历把这份计划分享给学生。日历
+除了用作“某个主题在哪一天讲到”的参考外，还有助于展示课程整体的
+时间顺序。
+
+要在 \tikzname 图中添加日历，|calendar| 库最有用。该库提供
+|\calendar| 命令，它接受大量选项，可用多种方式配置，几乎能生成
+任何能想象到的日历。对约翰内斯的目的而言，简单的 |day list downward|
+是个不错选项，因为它生成一份“向下”排列的日期清单。
+%
+\begin{codeexample}[
+    leave comments,
+    preamble={\usetikzlibrary{calendar}},
+]
+\tiny
+\begin{tikzpicture}
+  \calendar [day list downward,
+             name=cal,
+             dates=2009-04-01 to 2009-04-14]
+    if (weekend)
+      [black!25];
+\end{tikzpicture}
+\end{codeexample}
+
+我们用 |name| 选项给日历起了个名字，这样稍后就能引用组成日历各
+天的节点。例如，代表 2009 年 4 月 1 日、内含 |1| 的矩形节点可
+引用为 |(cal-2009-04-01)|。|dates| 选项用于指定应绘制日历的
+时间区间。约翰内斯的日历需要好几个月，但上例为节省空间只显示
+两周。
+
+注意 |if (weekend)| 构造。|\calendar| 命令后面先跟选项，再跟
+|if| 语句。这些 |if| 语句对日历的每一天逐一检查，当某个日期通过
+测试时，就执行 |if| 语句后面的选项或代码。上例中，我们让周末
+（确切地说是周六和周日）比普通日子更浅。（用你最喜欢的日历核对
+一下，2009 年 4 月 5 日确实是星期日。）
+
+如前所述，约翰内斯可以引用用于排版日期的节点。回忆一下，他的
+|\lecture| 宏已经收到一个日期参数，只是我们还没用。现在可以用它
+把课程标题放在课程进行日期旁边：
+%
+\begin{codeexample}[code only]
+\def\lecture#1#2#3#4#5#6{
+  % As before:
+  \node [annotation, #3, scale=0.65, text width=4cm, inner sep=2mm] at (#4) {
+    Lecture #1: \textcolor{orange}{\textbf{#2}}
+    \list{--}{\topsep=2pt\itemsep=0pt\parsep=0pt
+              \parskip=0pt\labelwidth=8pt\leftmargin=8pt
+              \itemindent=0pt\labelsep=2pt}
+    #5
+    \endlist
+  };
+  % New:
+  \node [anchor=base west] at (cal-#6.base east) {\textcolor{orange}{\textbf{#2}}};
+}
+\end{codeexample}
+\def\lecture#1#2#3#4#5#6{
+  \node [anchor=base west] at (cal-#6.base east) {\textcolor{orange}{\textbf{#2}}};
+}
+
+约翰内斯现在可以如下使用这个新的 |\lecture| 命令（示例中只使用了
+定义的新部分）：
+%
+\begin{codeexample}[
+    preamble={\usetikzlibrary{calendar}},
+    pre={ % !!! replace all `##x` with `#x`
+\def\lecture##1##2##3##4##5##6{
+  \node [anchor=base west] at (cal-##6.base east) {\textcolor{orange}{\textbf{##2}}};
+}},
+]
+\tiny
+\begin{tikzpicture}
+  \calendar [day list downward,
+             name=cal,
+             dates=2009-04-01 to 2009-04-14]
+    if (weekend)
+      [black!25];
+
+  % As before:
+  \lecture{1}{Computational Problems}{above,xshift=-3mm}
+  {Computational Problems.north}{
+    \item Knowledge of several key problems
+    \item Knowledge of problem encodings
+    \item Being able to formalize problems
+  }{2009-04-08}
+\end{tikzpicture}
+\end{codeexample}
+
+最后一步，约翰内斯需要给日历命令再加几个选项：他用 |month text|
+选项配置月份文字如何渲染（详见第~\ref{section-calender} 节），
+然后在每月开头的一个特殊位置排版月份文字。
+%
+\begin{codeexample}[
+    leave comments,
+    preamble={\usetikzlibrary{calendar}},
+    pre={ % !!! replace all `##x` with `#x`
+\def\lecture##1##2##3##4##5##6{
+  \node [anchor=base west] at (cal-##6.base east) {\textcolor{orange}{\textbf{##2}}};
+}},
+]
+\tiny
+\begin{tikzpicture}
+  \calendar [day list downward,
+             month text=\%mt\ \%y0,
+             month yshift=3.5em,
+             name=cal,
+             dates=2009-04-01 to 2009-05-01]
+    if (weekend)
+      [black!25]
+    if (day of month=1) {
+      \node at (0pt,1.5em) [anchor=base west] {\small\tikzmonthtext};
+    };
+
+  \lecture{1}{Computational Problems}{above,xshift=-3mm}
+  {Computational Problems.north}{
+    \item Knowledge of several key problems
+    \item Knowledge of problem encodings
+    \item Being able to formalize problems
+  }{2009-04-08}
+
+  \lecture{2}{Computational Models}{above,xshift=-3mm}
+  {Computational Models.north}{
+    \item Knowledge of Turing machines
+    \item Being able to compare the computational power of different
+      models
+  }{2009-04-15}
+\end{tikzpicture}
+\end{codeexample}
+
+
+\subsection{完整代码}
+
+把所有部分组合起来，约翰内斯得到如下代码：
+
+首先是 |\lecture| 命令的定义：
+%
+\begin{codeexample}[code only]
+\def\lecture#1#2#3#4#5#6{
+  % As before:
+  \node [annotation, #3, scale=0.65, text width=4cm, inner sep=2mm, fill=white] at (#4) {
+    Lecture #1: \textcolor{orange}{\textbf{#2}}
+    \list{--}{\topsep=2pt\itemsep=0pt\parsep=0pt
+              \parskip=0pt\labelwidth=8pt\leftmargin=8pt
+              \itemindent=0pt\labelsep=2pt}
+    #5
+    \endlist
+  };
+  % New:
+  \node [anchor=base west] at (cal-#6.base east) {\textcolor{orange}{\textbf{#2}}};
+}
+\end{codeexample}
+
+接下来是主要的思维导图设置\dots
+%
+\begin{codeexample}[code only]
+\noindent
+\begin{tikzpicture}
+  \begin{scope}[
+    mindmap,
+    every node/.style={concept, circular drop shadow,execute at begin node=\hskip0pt},
+    root concept/.append style={
+      concept color=black,
+      fill=white, line width=1ex,
+      text=black, font=\large\scshape},
+    text=white,
+    computational problems/.style={concept color=red,faded/.style={concept color=red!50}},
+    computational models/.style={concept color=blue,faded/.style={concept color=blue!50}},
+    measuring complexity/.style={concept color=orange,faded/.style={concept color=orange!50}},
+    solving problems/.style={concept color=green!50!black,faded/.style={concept color=green!50!black!50}},
+    grow cyclic,
+    level 1/.append style={level distance=4.5cm,sibling angle=90,font=\scshape},
+    level 2/.append style={level distance=3cm,sibling angle=45,font=\scriptsize}]
+\end{codeexample}
+%
+\dots 以及内容：
+%
+\begin{codeexample}[code only]
+  \node [root concept] (Computational Complexity) {Computational Complexity} % root
+      child [computational problems] { node [yshift=-1cm] (Computational Problems) {Computational Problems}
+        child         { node (Problem Measures) {Problem Measures} }
+        child         { node (Problem Aspects) {Problem Aspects} }
+        child [faded] { node (problem Domains) {Problem Domains} }
+        child         { node (Key Problems) {Key Problems} }
+      }
+      child [computational models] { node [yshift=-1cm]  (Computational Models) {Computational Models}
+        child         { node (Turing Machines) {Turing Machines} }
+        child [faded] { node (Random-Access Machines) {Random-Access Machines} }
+        child         { node (Circuits) {Circuits} }
+        child [faded] { node (Binary Decision Diagrams) {Binary Decision Diagrams} }
+        child         { node (Oracle Machines) {Oracle Machines} }
+        child         { node (Programming in Logic) {Programming in Logic} }
+      }
+      child [measuring complexity] { node [yshift=1cm] (Measuring Complexity) {Measuring Complexity}
+        child         { node (Complexity Measures) {Complexity Measures} }
+        child         { node (Classifying Complexity) {Classifying Complexity} }
+        child         { node (Comparing Complexity) {Comparing Complexity} }
+        child [faded] { node (Describing Complexity) {Describing Complexity} }
+      }
+      child [solving problems] { node [yshift=1cm] (Solving Problems) {Solving Problems}
+        child         { node (Exact Algorithms) {Exact Algorithms} }
+        child         { node (Randomization) {Randomization} }
+        child         { node (Fixed-Parameter Algorithms) {Fixed-Parameter Algorithms} }
+        child         { node (Parallel Computation) {Parallel Computation} }
+        child         { node (Partial Solutions) {Partial Solutions} }
+        child         { node (Approximation) {Approximation} }
+      };
+  \end{scope}
+\end{codeexample}
+%
+接下来是日历代码：
+%
+\begin{codeexample}[code only]
+  \tiny
+  \calendar [day list downward,
+             month text=\%mt\ \%y0,
+             month yshift=3.5em,
+             name=cal,
+             at={(-.5\textwidth-5mm,.5\textheight-1cm)},
+             dates=2009-04-01 to 2009-06-last]
+    if (weekend)
+      [black!25]
+    if (day of month=1) {
+      \node at (0pt,1.5em) [anchor=base west] {\small\tikzmonthtext};
+    };
+\end{codeexample}
+%
+课程标注：
+%
+\begin{codeexample}[code only]
+  \lecture{1}{Computational Problems}{above,xshift=-5mm,yshift=5mm}{Computational Problems.north}{
+    \item Knowledge of several key problems
+    \item Knowledge of problem encodings
+    \item Being able to formalize problems
+  }{2009-04-08}
+
+  \lecture{2}{Computational Models}{above left}
+  {Computational Models.west}{
+    \item Knowledge of Turing machines
+    \item Being able to compare the computational power of different
+      models
+  }{2009-04-15}
+\end{codeexample}
+%
+最后是背景：
+%
+\begin{codeexample}[code only]
+  \begin{pgfonlayer}{background}
+    \clip[xshift=-1cm] (-.5\textwidth,-.5\textheight) rectangle ++(\textwidth,\textheight);
+
+    \colorlet{upperleft}{green!50!black!25}
+    \colorlet{upperright}{orange!25}
+    \colorlet{lowerleft}{red!25}
+    \colorlet{lowerright}{blue!25}
+
+     % The large rectangles:
+    \fill [upperleft]  (Computational Complexity) rectangle ++(-20,20);
+    \fill [upperright] (Computational Complexity) rectangle ++(20,20);
+    \fill [lowerleft]  (Computational Complexity) rectangle ++(-20,-20);
+    \fill [lowerright] (Computational Complexity) rectangle ++(20,-20);
+
+    % The shadings:
+    \shade [left color=upperleft,right color=upperright]
+      ([xshift=-1cm]Computational Complexity) rectangle ++(2,20);
+    \shade [left color=lowerleft,right color=lowerright]
+      ([xshift=-1cm]Computational Complexity) rectangle ++(2,-20);
+    \shade [top color=upperleft,bottom color=lowerleft]
+      ([yshift=-1cm]Computational Complexity) rectangle ++(-20,2);
+    \shade [top color=upperright,bottom color=lowerright]
+      ([yshift=-1cm]Computational Complexity) rectangle ++(20,2);
+  \end{pgfonlayer}
+\end{tikzpicture}
+\end{codeexample}
+
+下一页展示了最终成品课程地图的全貌（如果课程标注再多一些会更壮观，
+但你应该领会了要领）。
+
+\def\lecture#1#2#3#4#5#6{
+  % As before:
+  \node [annotation, #3, scale=0.65, text width=4cm, inner sep=2mm, fill=white] at (#4) {
+    Lecture #1: \textcolor{orange}{\textbf{#2}}
+    \list{--}{\topsep=2pt\itemsep=0pt\parsep=0pt
+              \parskip=0pt\labelwidth=8pt\leftmargin=8pt
+              \itemindent=0pt\labelsep=2pt}
+    #5
+    \endlist
+  };
+  % New:
+  \node [anchor=base west] at (cal-#6.base east) {\textcolor{orange}{\textbf{#2}}};
+}
+
+\noindent
+\begin{tikzpicture}
+  \begin{scope}[
+    mindmap,
+    every node/.style={concept, circular drop shadow,execute at begin node=\hskip0pt},
+    root concept/.append style={
+      concept color=black,
+      fill=white, line width=1ex,
+      text=black, font=\large\scshape},
+    text=white,
+    computational problems/.style={concept color=red,faded/.style={concept color=red!50}},
+    computational models/.style={concept color=blue,faded/.style={concept color=blue!50}},
+    measuring complexity/.style={concept color=orange,faded/.style={concept color=orange!50}},
+    solving problems/.style={concept color=green!50!black,faded/.style={concept color=green!50!black!50}},
+    grow cyclic,
+    level 1/.append style={level distance=4.5cm,sibling angle=90,font=\scshape},
+    level 2/.append style={level distance=3cm,sibling angle=45,font=\scriptsize}]
+    \node [root concept] (Computational Complexity) {Computational Complexity} % root
+      child [computational problems] { node [yshift=-1cm] (Computational Problems) {Computational Problems}
+        child         { node (Problem Measures) {Problem Measures} }
+        child         { node (Problem Aspects) {Problem Aspects} }
+        child [faded] { node (problem Domains) {Problem Domains} }
+        child         { node (Key Problems) {Key Problems} }
+      }
+      child [computational models] { node [yshift=-1cm]  (Computational Models) {Computational Models}
+        child         { node (Turing Machines) {Turing Machines} }
+        child [faded] { node (Random-Access Machines) {Random-Access Machines} }
+        child         { node (Circuits) {Circuits} }
+        child [faded] { node (Binary Decision Diagrams) {Binary Decision Diagrams} }
+        child         { node (Oracle Machines) {Oracle Machines} }
+        child         { node (Programming in Logic) {Programming in Logic} }
+      }
+      child [measuring complexity] { node [yshift=1cm] (Measuring Complexity) {Measuring Complexity}
+        child         { node (Complexity Measures) {Complexity Measures} }
+        child         { node (Classifying Complexity) {Classifying Complexity} }
+        child         { node (Comparing Complexity) {Comparing Complexity} }
+        child [faded] { node (Describing Complexity) {Describing Complexity} }
+      }
+      child [solving problems] { node [yshift=1cm] (Solving Problems) {Solving Problems}
+        child         { node (Exact Algorithms) {Exact Algorithms} }
+        child         { node (Randomization) {Randomization} }
+        child         { node (Fixed-Parameter Algorithms) {Fixed-Parameter Algorithms} }
+        child         { node (Parallel Computation) {Parallel Computation} }
+        child         { node (Partial Solutions) {Partial Solutions} }
+        child         { node (Approximation) {Approximation} }
+      };
+  \end{scope}
+
+  \tiny
+  \calendar [day list downward,
+             month text=\%mt\ \%y0,
+             month yshift=3.5em,
+             name=cal,
+             at={(-.5\textwidth-5mm,.5\textheight-1cm)},
+             dates=2009-04-01 to 2009-06-last]
+    if (weekend)
+      [black!25]
+    if (day of month=1) {
+      \node at (0pt,1.5em) [anchor=base west] {\small\tikzmonthtext};
+    };
+
+  \lecture{1}{Computational Problems}{above,xshift=-5mm,yshift=5mm}{Computational Problems.north}{
+    \item Knowledge of several key problems
+    \item Knowledge of problem encodings
+    \item Being able to formalize problems
+  }{2009-04-08}
+
+  \lecture{2}{Computational Models}{above left}
+  {Computational Models.west}{
+    \item Knowledge of Turing machines
+    \item Being able to compare the computational power of different
+      models
+  }{2009-04-15}
+
+  \begin{pgfonlayer}{background}
+    \clip[xshift=-1cm] (-.5\textwidth,-.5\textheight) rectangle ++(\textwidth,\textheight);
+
+    \colorlet{upperleft}{green!50!black!25}
+    \colorlet{upperright}{orange!25}
+    \colorlet{lowerleft}{red!25}
+    \colorlet{lowerright}{blue!25}
+
+     % The large rectangles:
+    \fill [upperleft]  (Computational Complexity) rectangle ++(-20,20);
+    \fill [upperright] (Computational Complexity) rectangle ++(20,20);
+    \fill [lowerleft]  (Computational Complexity) rectangle ++(-20,-20);
+    \fill [lowerright] (Computational Complexity) rectangle ++(20,-20);
+
+    % The shadings:
+    \shade [left color=upperleft,right color=upperright]
+      ([xshift=-1cm]Computational Complexity) rectangle ++(2,20);
+    \shade [left color=lowerleft,right color=lowerright]
+      ([xshift=-1cm]Computational Complexity) rectangle ++(2,-20);
+    \shade [top color=upperleft,bottom color=lowerleft]
+      ([yshift=-1cm]Computational Complexity) rectangle ++(-20,2);
+    \shade [top color=upperright,bottom color=lowerright]
+      ([yshift=-1cm]Computational Complexity) rectangle ++(20,2);
+  \end{pgfonlayer}
+\end{tikzpicture}

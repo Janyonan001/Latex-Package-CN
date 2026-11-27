@@ -1,0 +1,907 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section[层级结构：软件包、环境、作用域与文字]
+        {层级结构:\\
+         软件包、环境、作用域与文字}
+
+\subsection{概述}
+
+\pgfname 使用两种层级组织方式：其一，软件包本身按层级组织，由一层层
+叠加构建的不同软件包组成；其二，\pgfname 允许你用环境和作用域按层级
+组织图形。
+
+
+\subsubsection{软件包的层级结构}
+
+\pgfname 系统由若干层组成：
+%
+\begin{description}
+    \item[系统层。]
+        最底层称为\emph{系统层}，不过也可称“驱动层”或“后端层”。它
+        的职责是对使用哪个驱动转换 |.dvi| 文件的细节加以抽象。系统
+        层由软件包 |pgfsys| 实现，它会按需加载相应的驱动文件。
+
+        系统层见第~\ref{part-system}部分。
+    \item[基础层。]
+        基础层由软件包 |pgfcore| 加载，之后用 |\usepgfmodule| 命令
+        加载基础层的附加模块。
+
+        基础层在本部分介绍。
+    \item[前端层。]
+        前端层不由单个软件包加载；相反，不同软件包（如 \tikzname
+        或 \textsc{pgfpict2e}）是基础层的不同前端。
+
+        \tikzname 前端见第~\ref{part-tikz}部分。
+\end{description}
+
+每一层都会自动加载其下一层所需的文件。
+
+除上述各层的软件包外，还有一些库软件包。它们提供额外定义，如新箭头
+尖端或新绘图处理器。
+
+库软件包见第~\ref{part-libraries}部分。
+
+
+\subsubsection{图形的层级结构}
+
+\pgfname 中的图形通常按层级组织。层级组织可用来标识应“以相同方式”
+处理的图形元素组。例如，可把若干条要画成红色的路径归为一组；日后若
+决定把它们画成（比方说）蓝色，只需改一次颜色。
+
+层级组织背后的通用机制在计算机科学中称为\emph{作用域}。其思想是：
+在作用域内对图形总体“状态”所做的一切更改都只在该作用域内有效。
+因此，在作用域内改颜色不会影响作用域外所用颜色；同样，在作用域内
+改线宽，作用域外的线宽也不变，依此类推。
+
+图形参数作用域的开启和结束有不同方式。遗憾的是，这些作用域有时彼此
+“冲突”，且哪些作用域生效有时并不一目了然。本质上有以下几种作用域
+机制：
+%
+\begin{enumerate}
+    \item \pgfname 支持的“最外层”作用域是 |{pgfpicture}| 环境。
+        在 |{pgfpicture}| 内对图形状态所做的更改都只对该图片有效。
+
+        一般而言，\emph{无法}在任何 |{pgfpicture}| 环境之外全局设置
+        图形参数。因此，\emph{不能}在文档开头写
+        |\pgfsetlinewidth{1pt}| 来得到 1 磅的默认线宽，而必须在每个
+        |{pgfpicture}| 内（重新）设置所有图形参数。（若觉得太麻烦，
+        可以定义一个替你完成这些工作的宏。）
+    \item 在 |{pgfpicture}| 内，可以用 |{pgfscope}| 环境把图形状态的
+        更改限制在该环境内。
+
+        改变图形状态的命令，其效果对当前 |{pgfscope}| 局部有效，但
+        不一定对当前 \TeX\ 分组局部有效。因此，若在 |{pgfscope}|
+        内开一个 \TeX\ 分组（花括号括起的文字），并例如更改虚线
+        样式，更改后的虚线样式会持续到 |{pgfscope}| 结束。
+
+        遗憾的是，并非总是如此。\emph{某些}图形参数只持续到当前
+        \TeX\ 分组结束。例如，在 \TeX\ 分组内用 |\pgfsetarrows|
+        设置箭头尖端，效果只持续到当前 \TeX\ 分组结束。
+    \item 有些图形参数不由 |{pgfscope}| 限定作用域，而是“已经”由
+        \TeX\ 分组限定。例如，坐标变换命令的效果始终只对当前
+        \TeX\ 分组局部有效。
+
+        由于每个 |{pgfscope}| 都会自动创建一个 \TeX\ 分组，所有对
+        当前 \TeX\ 分组局部有效的图形参数，也对当前 |{pgfscope}|
+        局部有效。
+    \item 有些图形参数只能用 \TeX\ 分组限定作用域，因为某些情形下
+        无法引入 |{pgfscope}|。例如，一条路径必须在同一个
+        |{pgfscope}| 内完整构造并使用。但我们可能希望对路径上不同
+        点应用不同坐标变换。这时可用 \TeX\ 分组把效果局部化，却
+        不能用 |{pgfscope}|。
+    \item |\pgftext| 命令可创建一个作用域，在其中 \TeX\ “退回”
+        普通 \TeX\ 模式。传给 |\pgftext| 的文字受到“严密防护”，
+        不会影响使用它的作用域。例如，可以在 |\pgftext| 的参数内
+        使用另一个 |{pgfpicture}| 环境。
+\end{enumerate}
+
+若遵守以下规则，多数麻烦都可避免：
+%
+\begin{itemize}
+    \item 只在 |{pgfpicture}| 环境内给出图形命令。
+    \item 用 |{pgfscope}| 组织图形。
+    \item 不要在图形内使用 \TeX\ 分组，\emph{除非}用于把坐标变换
+        的效果局部化。
+\end{itemize}
+
+
+\subsection{软件包的层级结构}
+
+在介绍 \pgfname 提供的图形组织命令之前，先看一下软件包本身的结构。
+
+
+\subsubsection{核心软件包}
+
+要使用 \pgfname，引入下面的软件包：
+
+\begin{package}{pgfcore}
+    此软件包加载 \pgfname“基础层”的完整核心，但不加载任何模块。
+    也就是说，它加载本手册当前部分介绍的全部命令，但不加载
+    \tikzname 之类前端；它也会加载系统层。要加载附加模块，使用
+    下面解释的 |\usepgfmodule| 命令。
+\end{package}
+
+下面的软件包只是为了方便。
+
+\begin{package}{pgf}
+    此软件包加载 |pgfcore| 以及 |shapes|、|plot| 两个模块。
+
+    在 \LaTeX 中，此软件包接受两个选项：
+    %
+    \begin{packageoption}{draft}
+        设置此选项后，所有图片都被替换为空矩形，可加快编译。
+    \end{packageoption}
+
+    \begin{packageoption}{version=\meta{version}}
+        表示需要定义版本 \meta{version} 的命令。若把
+        \meta{version} 设为 |0.65|，会加载一大批“兼容命令”；若把
+        \meta{version} 设为 |0.96|，则不加载这些兼容命令。
+
+        若完全不给出此选项，则定义所有版本的命令。
+    \end{packageoption}
+\end{package}
+
+
+\subsubsection{模块}
+
+\begin{command}{\usepgfmodule\marg{module names}}
+    核心加载后，可用此命令加载更多模块。\meta{module names} 列表
+    中的模块以逗号分隔。除花括号外，也可用方括号，\hologo{ConTeXt}
+    用户会喜欢这一点。重复加载同一模块不会产生任何效果。
+
+    \example |\usepgfmodule{matrix,shapes}|
+
+    此命令为 \meta{module names} 列表中的每个 \meta{module} 加载
+    文件 |pgfmodule|\meta{module}|.code.tex|。因此，要编写自己的
+    模块，只需把适当命名的文件放在 \TeX\ 能找到的位置，
+    \LaTeX、\hologo{plainTeX} 和 \hologo{ConTeXt} 用户即可使用你的
+    库。
+\end{command}
+
+以下模块可与 |pgfcore| 配合使用：\todosp{In the
+meantime there are some more modules. Also mention them here?}
+%
+\begin{itemize}
+    \item |plot| 模块提供绘制函数的命令，见第~\ref{section-plots}节。
+    \item |shapes| 模块提供绘制形状和节点的命令，见第~\ref{section-shapes}节。
+    \item |decorations| 模块提供向路径添加装饰的命令，见
+        第~\ref{section-base-decorations}节。
+    \item |matrix| 模块提供 |\pgfmatrix| 命令，见
+        第~\ref{section-base-matrices}节。
+\end{itemize}
+
+
+\subsubsection{库软件包}
+
+加载库软件包有专门命令。库与模块的区别如下：库只是用基础层定义额外
+对象，而模块增加全新功能。例如，|decorations| 库定义额外装饰，而
+装饰模块定义处理装饰的整套代码。
+
+\begin{command}{\usepgflibrary\marg{list of libraries}}
+    用此命令加载更多库。库名列表以逗号分隔。除花括号外也可用方括号。
+    重复加载同一库不会产生效果。
+
+    \example |\usepgflibrary{arrows}|
+
+    此命令为 \meta{list of libraries} 中的每个 \meta{library} 加载
+    文件 |pgflibrary|\meta{library}|.code.tex|。也就是说，要编写
+    自己的库文件，只需把适当命名的文件放在 \TeX\ 能找到的位置，
+    \LaTeX、\hologo{plainTeX}、\hologo{ConTeXt} 用户即可使用。
+
+    也可考虑再加一个 \tikzname 库，简单地包含你的 \pgfname 库。
+\end{command}
+
+
+\subsection{图形的层级结构}
+
+\subsubsection{主环境}
+
+\pgfname 软件包的大多数（但非全部）命令必须写在 |{pgfpicture}|
+环境内。（必须）写在外部的命令只有与包含图片有关的命令（如
+|\pgfuseimage|）以及插入完整渐变的命令（如 |\pgfuseshading|）。
+不过，为了增加趣味，|\pgfshadepath| 命令必须写在
+|{pgfpicture}| 环境\emph{内}。
+
+\begin{environment}{{pgfpicture}}
+    此环境在当前位置插入一个 \TeX\ 盒子，其中装有由
+    \meta{environment contents} 绘制的图形。
+
+
+    \medskip
+    \textbf{边界框的大小。}
+    盒子大小按如下方式确定：\pgfname 解析 \meta{environment
+    contents} 时，会为图形维护一个边界框。本质上，这个边界框是
+    包含图形中所有被提及坐标的最小盒子。有些坐标由 \pgfname
+    自身“提及”；例如，向当前路径添加圆时，构成圆的曲线的支撑点
+    也会被“提及”，尽管你在代码里看不到它们。
+
+    \meta{environment contents} 完全解析后，创建一个尺寸等于所算
+    边界框的 \TeX\ 盒子，并插入当前位置。
+    %
+\begin{codeexample}[]
+Hello \begin{pgfpicture}
+  \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2ex}{1ex}}
+  \pgfusepath{stroke}
+\end{pgfpicture} World!
+\end{codeexample}
+
+    有时你需要对边界框大小做更细粒度控制。例如，算出的边界框可能
+    太大，或你有意希望盒子“太小”。这些情形下，可使用命令
+    |\pgfusepath{use as bounding box}|，见第~\ref{section-using-bb}节。
+
+
+    \medskip
+    \textbf{边界框的基线。}
+    装有图形的盒子插入正文时，图形基线通常位于图形底部。因此，
+    下面两组代码效果相同，尽管第二幅图使用了比第一幅“更高”的
+    坐标：
+    %
+\begin{codeexample}[]
+Rectangles \begin{pgfpicture}
+  \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2ex}{1ex}}
+  \pgfusepath{stroke}
+\end{pgfpicture} and \begin{pgfpicture}
+  \pgfpathrectangle{\pgfpoint{0ex}{1ex}}{\pgfpoint{2ex}{1ex}}
+  \pgfusepath{stroke}
+\end{pgfpicture}.
+\end{codeexample}
+
+    可用 |\pgfsetbaseline| 命令改变基线，见下。
+    %
+\begin{codeexample}[]
+Rectangles \begin{pgfpicture}
+  \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2ex}{1ex}}
+  \pgfusepath{stroke}
+  \pgfsetbaseline{0pt}
+\end{pgfpicture} and \begin{pgfpicture}
+  \pgfpathrectangle{\pgfpoint{0ex}{1ex}}{\pgfpoint{2ex}{1ex}}
+  \pgfusepath{stroke}
+  \pgfsetbaseline{0pt}
+\end{pgfpicture}.
+\end{codeexample}
+
+
+    \medskip
+    \textbf{在图片中插入文字和图片。}
+    不能直接在图片中插入文字和图片。因此，\emph{不应}直接在
+    |{pgfpicture}| 里写文字，也不应使用 |\includegraphics| 甚至
+    |\pgfimage| 之类命令。所有这些情形都需把文字放进 |\pgftext|
+    命令。这会“退回”普通 \TeX\ 模式，详见第~\ref{section-text-command}节。
+
+
+    \medskip
+    \textbf{记住图片位置以备后查。}
+    图片排版完成后，其在页面上的位置通常会被 \pgfname 和 \TeX
+    遗忘，这意味着日后无法引用此图中的节点。尤其，通常无法自动
+    在不同图片的节点之间画线。
+
+    要让 \pgfname“记住”图片，应把 \TeX\ 条件
+    |\ifpgfrememberpicturepositiononpage| 设为 |true|。关键只在于
+    它在 |{pgfpicture}| 环境结束时为 |true|，因此可在环境内部
+    开启；当然也可全局开启，这样所有图片位置都会被记住。
+
+    默认不开启记忆有几个原因：其一，它不适用于所有后端驱动（目前
+    仅 \hologo{pdfTeX} 支持）；其二，需要 \TeX 两遍处理文件，
+    第一遍所有位置都不对；其三，每张被记住的图片都会向 |.aux|
+    文件增加一行，可能产生大量额外行。
+
+    尽管有这些“问题”，对于用 \hologo{pdfTeX} 处理、且图片数量很少
+    （约一百张以内）的文档，可全局开启此选项，不会明显拖慢
+    \TeX。
+\end{environment}
+
+\begin{plainenvironment}{{pgfpicture}}
+    此环境的 \hologo{plainTeX} 版本。注意，此版本同样在环境外围
+    创建一个 \TeX\ 分组。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfpicture}}
+    此环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+{\let\ifpgfrememberpicturepositiononpage=\relax
+\begin{command}{\ifpgfrememberpicturepositiononpage}
+    决定是否应记录图片在页面上的位置。重要的是此 \TeX\ 条件在
+    |{pgfpicture}| 环境结束时的值，而非开始时的值。
+
+    若为某张图片把此选项设为 true，\pgfname 会尝试记录其在页面上
+    的位置。（多数驱动下此尝试会失败；即便成功，通常也需要两遍
+    \TeX。）该位置不能直接访问；当你从另一张图访问节点时，节点
+    机制会使用此位置。详见第~\ref{section-cross-pictures-pgf}节和
+    第~\ref{section-cross-picture-tikz}节。
+\end{command}
+}
+
+\makeatletter
+\begin{command}{\pgfsetbaseline\marg{dimension}}
+    此命令指定图片的一个 $y$ 坐标，作为整幅图的基线。\pgfname 图片
+    完全排版后，必须决定基线位于哪个高度。默认基线设为图片底部
+    的 $y$ 坐标，但常常希望使用别的高度。
+    %
+\begin{codeexample}[]
+Text
+\begin{pgfpicture}
+  \pgfpathcircle{\pgfpointorigin}{1ex}\pgfusepath{stroke}
+\end{pgfpicture},
+\begin{pgfpicture}
+  \pgfsetbaseline{0pt}
+  \pgfpathcircle{\pgfpointorigin}{1ex}\pgfusepath{stroke}
+\end{pgfpicture},
+\begin{pgfpicture}
+  \pgfsetbaseline{.5ex}
+  \pgfpathcircle{\pgfpointorigin}{1ex}\pgfusepath{stroke}
+\end{pgfpicture},
+\begin{pgfpicture}
+  \pgfsetbaseline{-1ex}
+  \pgfpathcircle{\pgfpointorigin}{1ex}\pgfusepath{stroke}
+\end{pgfpicture}.
+\end{codeexample}
+    %
+\end{command}
+
+\begin{command}{\pgfsetbaselinepointnow\marg{point}}
+    此命令间接指定基线，即命令被调用时给定 \meta{point} 所具有的
+    $y$ 坐标。
+\end{command}
+
+\begin{command}{\pgfsetbaselinepointlater\marg{point}}
+    此命令同样间接指定基线，但给定 \meta{point} 的 $y$ 坐标只在
+    图片结束时才计算。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{shapes.misc}}]
+Hello
+\begin{pgfpicture}
+  \pgfsetbaselinepointlater{\pgfpointanchor{X}{base}}
+  % Note: no shape X, yet
+  \pgfnode{cross out}{center}{world.}{X}{\pgfusepath{stroke}}
+\end{pgfpicture}
+\end{codeexample}
+    %
+\end{command}
+
+
+\subsubsection{图形作用域环境}
+
+在 |{pgfpicture}| 环境内，可用下面的环境为图片划分子结构：
+
+\begin{environment}{{pgfscope}}
+    在此环境内对图形状态所做的更改都只对该环境局部有效。图形状态
+    包括：
+    %
+    \begin{itemize}
+        \item 线宽。
+        \item 描画色与填充色。
+        \item 虚线样式。
+        \item 线连接与线端。
+        \item 斜接限值。
+        \item 画布变换矩阵。
+        \item 裁剪路径。
+    \end{itemize}
+    %
+    其他参数也可能影响图形渲染，但它们\emph{不属于}图形状态。例如，
+    箭头尖端种类不属于图形状态，设置箭头尖端种类的命令，其效果对
+    当前 \TeX\ 分组局部有效，而非对当前 |{pgfscope}|。不过，由于
+    |{pgfscope}| 会自动开启并结束一个 \TeX\ 分组，可用
+    |{pgfscope}| 来限制（比如）设置箭头尖端种类的命令的效果。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \begin{pgfscope}
+    {
+      \pgfsetlinewidth{2pt}
+      \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2ex}{2ex}}
+      \pgfusepath{stroke}
+    }
+    \pgfpathrectangle{\pgfpoint{3ex}{0ex}}{\pgfpoint{2ex}{2ex}}
+    \pgfusepath{stroke}
+  \end{pgfscope}
+  \pgfpathrectangle{\pgfpoint{6ex}{0ex}}{\pgfpoint{2ex}{2ex}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \begin{pgfscope}
+    {
+      \pgfsetarrows{->}
+      \pgfpathmoveto{\pgfpointorigin}\pgfpathlineto{\pgfpoint{2ex}{2ex}}
+      \pgfusepath{stroke}
+    }
+    \pgfpathmoveto{\pgfpoint{3ex}{0ex}}\pgfpathlineto{\pgfpoint{5ex}{2ex}}
+    \pgfusepath{stroke}
+  \end{pgfscope}
+  \pgfpathmoveto{\pgfpoint{6ex}{0ex}}\pgfpathlineto{\pgfpoint{8ex}{2ex}}
+  \pgfusepath{stroke}
+\end{pgfpicture}
+\end{codeexample}
+
+    作用域开始时当前路径必须为空，也就是说不能在构造路径的过程中
+    开启作用域。
+
+    通常最好\emph{不要}在 |{pgfscope}| 环境内引入 \TeX\ 分组。
+\end{environment}
+
+\begin{plainenvironment}{{pgfscope}}
+    此环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfscope}}
+    此环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+下面几个作用域也封装了图形状态的某些属性，但通常不由用户直接使用。
+
+\begin{environment}{{pgfinterruptpath}}
+    此环境可临时中断当前路径的构造：正在构造的路径被“暂存”，并在
+    环境结束时恢复。环境内可构造一条新路径并对其操作。
+
+    此环境的一个应用是箭头尖端缓存。假设你要求 \pgfname 使用某种
+    特定箭头尖端。首次渲染该箭头尖端时，\pgfname 会“缓存”构成
+    箭头尖端的路径。为此它先中断当前路径构造，再记录箭头尖端的
+    路径。|{pgfinterruptpath}| 环境用于确保这不干扰箭头尖端应附着
+    的路径。
+
+    此命令\emph{不}安装 |{pgfscope}|。尤其，它完全不调用任何
+    |\pgfsys@| 命令——在路径构造中途调用这些命令确实危险。
+\end{environment}
+
+\begin{plainenvironment}{{pgfinterruptpath}}
+    此环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfinterruptpath}}
+    此环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+\begin{environment}{{pgfinterruptpicture}}
+    此环境可临时中断 |{pgfpicture}|。但它只用于（稍后）用
+    |\pgfqbox| 插入 |{pgfpicture}| 的盒子的开头和结尾；不能直接在
+    |{pgfpicture}| 内使用此环境。
+    %
+\begin{codeexample}[]
+\begin{pgfpicture}
+  \pgfpathmoveto{\pgfpoint{0cm}{0cm}} % In the middle of path, now
+  \newbox\mybox
+  \setbox\mybox=\hbox{
+    \begin{pgfinterruptpicture}
+      Sub-\begin{pgfpicture} % a subpicture
+        \pgfpathmoveto{\pgfpoint{1cm}{0cm}}
+        \pgfpathlineto{\pgfpoint{1cm}{1cm}}
+        \pgfusepath{stroke}
+      \end{pgfpicture}-picture.
+    \end{pgfinterruptpicture}
+  }
+  \pgfqbox{\mybox}%
+  \pgfpathlineto{\pgfpoint{0cm}{1cm}}
+  \pgfusepath{stroke}
+\end{pgfpicture}\hskip3.9cm
+\end{codeexample}
+    %
+\end{environment}
+
+\begin{plainenvironment}{{pgfinterruptpicture}}
+    此环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfinterruptpicture}}
+    此环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+\begin{environment}{{pgfinterruptboundingbox}}
+    此环境临时中断边界框计算并建立新边界框。环境开始时保存旧边界框
+    并安装空边界框；环境结束后恢复原边界框，仿佛什么都没发生。
+\end{environment}
+
+\begin{plainenvironment}{{pgfinterruptboundingbox}}
+    此环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfinterruptboundingbox}}
+    此环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+
+\subsubsection{插入文字和图片}
+\label{section-text-command}
+
+你常常希望在 |{pgfpicture}| 内某点添加普通 \TeX 文字。不能“直接”
+做到，即不能简单地把文字写进 |{pgfpicture}| 环境，而必须把文字作为
+参数传给 |\pgftext| 命令。
+
+向 |{pgfpicture}| 插入图片或渐变时，\emph{也}必须使用 |\pgftext|
+命令。
+
+\begin{command}{\pgftext\opt{\oarg{options}}\marg{text}}
+    此命令在普通 \TeX 模式排版 \meta{text}，并把所得盒子插入
+    |{pgfpicture}|。图形边界框会更新，使整个文字盒子都落在其内。
+    默认文字盒子以原点为中心，但可通过给出适当 \meta{options}
+    或预先应用适当坐标变换来改变。
+
+    \meta{text} 可包含逐字文字。（换言之，\meta{text}“参数”不是
+    普通参数，而是被放入盒子，并借助一些 |\aftergroup| 技巧找到
+    盒子结尾。）
+
+    插入文字盒子时，\pgfname 当前（高层）坐标变换会暂时与画布变换
+    矩阵同步。效果是：若当前有（比方说）30 度的高层旋转，
+    \meta{text} 也会被旋转 30 度。若不想要此效果，必须（可能
+    临时）重置高层变换矩阵。
+
+    \meta{options} 中的键配合路径 |/pgf/text/| 使用。该路径定义了
+    以下键：
+    %
+    \begin{key}{/pgf/text/left}
+        此键使文字盒子的左边对齐原点。
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[left] {lovely}}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/text/right}
+        此键使文字盒子的右边对齐原点。
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[right] {lovely}}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/text/top}
+        此键使文字盒子顶部对齐原点。可与 |left| 或 |right| 选项
+        合用。
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[top] {lovely}}
+\end{codeexample}
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[top,right] {lovely}}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/text/bottom}
+        此键使文字盒子底部对齐原点。
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[bottom] {lovely}}
+\end{codeexample}
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[bottom,right] {lovely}}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/text/base}
+        此键使文字盒子基线对齐原点。
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[base] {lovely}}
+\end{codeexample}
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[base,right] {lovely}}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/text/at=\meta{point}}
+        把原点（即文字显示的位置）平移到 \meta{point}。
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[base,at={\pgfpoint{1cm}{0cm}}] {lovely}}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/text/x=\meta{dimension}}
+        沿 $x$ 轴把原点平移 \meta{dimension}。
+        %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[base,x=1cm,y=-0.5cm] {lovely}}
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/pgf/text/y=\meta{dimension}}
+        此键的作用与 |x| 选项相同。
+    \end{key}
+    %
+    \begin{key}{/pgf/text/rotate=\meta{degree}}
+        将坐标系旋转 \meta{degree}，文字盒子也随之旋转。
+    %
+\begin{codeexample}[]
+\tikz{\draw[help lines] (-1,-.5) grid (1,.5);
+     \pgftext[base,x=1cm,y=-0.5cm,rotate=30] {lovely}}
+\end{codeexample}
+    \end{key}
+\end{command}
+
+
+\subsection{对象标识符}
+
+图形对象可以有一个\emph{标识符}，便于日后引用该对象。例如，可把对象
+作为超链接目标引用（尽管驱动未必实现此能力），或作为动画目标；
+事实上，动画始终需要对象标识符来标识待动画对象。
+
+给对象附加标识符分两步：
+%
+\begin{enumerate}
+    \item 调用 |\pgfuseid{|\meta{id}|}| 选定一个 id，它是普通字符串。
+    \item 接着调用若干创建对象的命令之一，如 |\pgfidscope| 或
+        |\pgftext|。该对象随后就会带有此 id。
+\end{enumerate}
+
+
+\subsubsection{创建图形对象的命令}
+
+以下系统层命令创建带 id 的对象：
+%
+\begin{enumerate}
+    \item |\pgfsys@begin@idscope|，创建图形作用域。
+    \item |\pgfsys@viewboxmeet| 或 |\pgfsys@viewboxslice|，创建
+        视框。
+    \item |\pgfsys@fill|、|\pgfsys@stroke| 及所有其他路径使用命令。
+    \item |\pgfsys@hbox| 或 |\pgfsys@hboxsynced|，创建文字盒子。
+    \item |\pgfsys@animate...|，创建动画。
+\end{enumerate}
+
+这些系统层命令又由以下基础层命令（以及反过来调用它们的命令）调用：
+%
+\begin{itemize}
+    \item |\pgfidscope|，创建 id 作用域（见下）。
+    \item |\pgfviewboxscope|，创建视框。
+    \item |\pgfusepath|，创建路径。
+    \item |\pgftext|、|\pgfnode|、|\pgfmultipartnode|，创建文字
+        盒子和节点。
+    \item |\pgfanimateattribute|，创建动画。
+\end{itemize}
+
+\begin{environment}{{pgfidscope}}
+    创建一个图形作用域，并把最近一次用 |\pgfuseid| 设置的 id 附给
+    它，前提是该 id 已设置且尚未用于另一对象。后一种情形下不创建
+    图形作用域。因此，若想确保创建图形作用域，必须（额外）在 id
+    作用域内或外调用 |\pgfscope|。
+\end{environment}
+
+\begin{plainenvironment}{{pgfidscope}}
+    此环境的 \hologo{plainTeX} 版本。
+\end{plainenvironment}
+
+\begin{contextenvironment}{{pgfidscope}}
+    此环境的 \hologo{ConTeXt} 版本。
+\end{contextenvironment}
+
+
+\subsubsection{设置与查询标识符}
+
+要给对象附加标识符，先使用下面的命令：
+
+\begin{command}{\pgfuseid\marg{name}}
+    \meta{name} 是引用对象所用的字符串（见 |\pgfidrefnextuse|）。
+    当前 \TeX\ 作用域内下一次创建图形对象时，该名字会附给它（实际
+    上是给它附一个用 |\pgfsys@new@id| 自动创建的系统层标识符，
+    \meta{name} 绑定到该标识符，可用 |\pgfidrefnextuse| 取回）。
+    这只对下一个对象成立：若创建第二个对象，它不会被附上该名字。
+    但这不意味着不能给不同对象附同一名字；只需在每个对象前再次调用
+    |\pgfuseid|。
+
+    除 \meta{name}（更准确地说，除它所引用的系统层标识符）外，
+    当前\emph{标识符类型}也很重要：实际上，图形对象不是由系统层
+    标识符单独引用，而是由标识符与类型的组合引用。可用下面的命令
+    修改创建对象时所用类型：
+
+    \begin{command}{\pgfusetype\marg{type}}
+        把当前作用域引用图形对象所用类型设为 \meta{type}；若
+        \meta{type} 以点开头，则把 \meta{type} 追加到当前类型
+        之后。
+
+        此命令用于复合图形对象：在图形对象每一部分之前把类型设为
+        适当值。若对象用 |\pgfuseid| 命名，日后即可用
+        |\pgfuseid| 所用 \meta{name} 与该部分类型的组合，访问复合
+        对象的所有部分。
+
+        例如，此系统用来让你访问节点的不同部分：写下
+        |\pgfuseid{mynode}| 再创建节点后，可用空类型的 |mynode|
+        引用包围整个节点的图形作用域，也可把 |mynode| 与类型
+        |background| 合用，访问节点的背景路径。
+
+        具体地，\pgfname 用此命令设置以下类型：
+        %
+        \begin{itemize}
+            \item 在 |\pgfviewboxscope| 命令内，视对象使用类型
+                |.view|。
+            \item 在 |\pgfmultipartnode| 命令内，背景之后绘制作用域
+                使用类型 |.behind background|；同理，
+                |.before background|、|.behind foreground| 以及
+                最后的 |.before foreground| 分别用于节点的相应部分。
+            \item 同样在节点内，|.background| 和 |.foreground|
+                分别用作背景路径和前景路径的类型。
+            \item 最后，在节点内，每个文字部分以其名字作为类型
+                （主部分使用 |.text|）。
+        \end{itemize}
+
+        此外，\tikzname 在以下情形使用此命令：
+        %
+        \begin{itemize}
+            \item 类型 |.path| 用于命名路径（用 |name| 键命名）。
+                想变形（morph）一条路径时，需要引用的就是这个图形
+                对象。
+            \item 类型 |.path picture| 用于可选路径图片的作用域。
+            \item 类型 |.path fill| 用于填充所用路径。例如，当路径
+                被填充并加图案时，它与普通路径并不相同。
+            \item 类型 |.path shade| 用于给路径上渐变所用的路径。
+        \end{itemize}
+    \end{command}
+
+    \begin{command}{\pgfpushtype}
+        把当前类型压入内部全局栈。其思想是让你临时更改当前类型，而
+        不必开启 \TeX 作用域。
+    \end{command}
+
+    \begin{command}{\pgfpoptype}
+        从内部全局类型栈恢复最近的类型。
+    \end{command}
+\end{command}
+
+\begin{command}{\pgfclearid}
+    清除局部作用域的当前 id（和类型）。
+\end{command}
+
+\begin{command}{\pgfidrefnextuse\marg{macro}\marg{name}}
+    此命令把一个系统层标识符（|\pgfsys@new@id| 返回的标识符）赋给
+    \meta{macro}，即\emph{下}一次使用 |\pgfuseid| 时将用到的那个。
+    此命令用于“前向引用”。
+
+    典型用例如下：动画的 |whom| 之类键用此命令取得将用于未来对象
+    的系统标识符，再把它传给 |\pgfsys@animation@whom| 之类系统层
+    命令。
+
+    注意，“下一次”使用不必在同一页（甚至可能根本不使用），此时引用
+    不会指向任何对象。
+\end{command}
+
+\begin{command}{\pgfidrefprevuse\marg{macro}\marg{name}}
+    与 |\pgfidrefnextuse| 相同，只是引用 \meta{name} 最近一次
+    \emph{上}一次使用。同 |\pgfidrefnextuse|，最近使用不必在同一页。
+\end{command}
+
+\begin{command}{\pgfaliasid\marg{alias}\marg{name}}
+    在当前 \TeX 作用域内为名字创建别名。调用此命令后，凡通常使用
+    \meta{name} 之处都可改用 \meta{alias}。注意，当对
+    \meta{name}（或 \meta{alias}）使用 |\pgfuseid| 时，
+    \meta{alias} 与 \meta{name} 之间的绑定不再保留。
+\end{command}
+
+\begin{command}{\pgfgaliasid\marg{1}\marg{2}}
+    与 |\pgfaliasid| 相同，只是别名全局设置。
+\end{command}
+
+\begin{command}{\pgfifidreferenced\marg{name}\marg{then code}\marg{else code}}
+    若 \meta{name} 已被引用，执行 \meta{then code}，否则执行
+    \meta{else code}。
+\end{command}
+
+
+\subsection{资源描述框架注解（RDFa）}
+\label{section-base-rdf}
+
+对某些输出格式（尤其 \textsc{svg}），可按\emph{资源描述框架}（即
+“\textsc{rdf}”，资源描述、本体及其总体用途的介绍请参阅
+\textsc{rdf} 与 \textsc{rdf}a 文献）所定标准向输出文件插入注解。
+为此，在调用 |\pgfidscope| 之前调用下面一个（或几个）命令。你用
+这些命令指定的属性和值随后会加入所得作用域（前提是驱动支持，目前
+仅 \textsc{svg} 支持）。例如，写下：
+%
+\begin{codeexample}[code only]
+\pgfrdfresource{/fruits/apple}
+\pgfidscope
+...
+\pgfendidscope
+\end{codeexample}
+
+则所得 \textsc{svg} 文件中得到：
+%
+\begin{codeexample}[code only]
+<g resource="/fruits/apple">
+  ...
+</g>
+\end{codeexample}
+
+下面多数命令只为下一个 id 作用域设置单个属性。但在某些情形下重复
+调用这些命令是有意义的，传入的值会累积，如下例：
+%
+\begin{codeexample}[code only]
+\pgfrdfresource{/fruits/apple}
+\pgfrdfproperty{http://foo.com/props/juicy}
+\pgfrdfproperty{http://foo.com/props/green}
+\pgfidscope
+...
+\pgfendidscope
+\end{codeexample}
+
+现在得到：
+%
+\begin{codeexample}[code only]
+<g resource="/fruits/apple"
+   property="http://foo.com/props/juicy http://foo.com/props/green">
+  ...
+</g>
+\end{codeexample}
+
+以下命令会“累积”：|\pgfrdfproperty|、|\pgfrdfrel|、|\pgfrdfrev|，
+以及命令 |\pgfrdftypeof|。
+
+\begin{command}{\pgfrdfabout\marg{text}}
+    向下一个 id 作用域添加 \textsc{rdf} 属性
+    |about="|\meta{text}|"|（在资源描述框架语境下 |about| 的语义
+    细节请见 \textsc{rdf}a 规范）。
+\end{command}
+
+以下命令工作方式相同。
+
+\begin{command}{\pgfrdfcontent\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfdatatype\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfhref\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfinlist}
+\end{command}
+
+\begin{command}{\pgfrdfprefix\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfproperty\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfrel\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfresource\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfrev\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfsrc\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdftypeof\marg{text}}
+\end{command}
+
+\begin{command}{\pgfrdfvocab\marg{text}}
+\end{command}
+
+
+\subsection{错误消息与警告}
+
+有时 \pgfname 内的命令会失败。这种情况下，两条命令可用于与作者
+沟通：
+
+\begin{command}{\pgferror\marg{message}}
+    停止处理当前文档并打印 \meta{message}。在 \LaTeX 中用
+    |\PackageError| 完成，否则直接使用 |\errmessage|。
+\end{command}
+
+\begin{command}{\pgfwarning\marg{message}}
+    在输出上打印 \meta{message}，但不中断处理。在 \LaTeX 中用
+    |\PackageWarning| 完成，否则写入流 $17$。
+\end{command}

@@ -1,0 +1,2884 @@
+% Copyright 2019 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{轴}
+\label{section-dv-axes}
+
+\subsection{概述}
+
+可视化一个数据点时，为其众多属性创建图形表示最显而易见的方式，就是改变数据点被显示的\emph{位置}。数据可视化系统使用\emph{轴}把数据点属性转换为页面上的位置。轴最简单——也最常见——的用法是：根据一个属性改变数据点的水平位置，根据另一个属性改变其竖直位置。相比之下，在极坐标图中，一个属性决定数据点距原点的距离，另一个属性描述角度。从数据可视化引擎的角度看，两种情形都涉及两条\emph{轴}。
+
+除了指定某个属性的值如何转换为页面上的位移外，轴通常（但不总是）还会在页面某处被可视化（“画出”）。在这种情况下，还习惯在这条轴上增加一种图形表示，标明哪些属性值对应页面上的哪些位置——这就是通常所说的\emph{刻度}。与刻度类似，\emph{网格线}也标明某个属性取某个值的位置；但网格线不只是标出轴上的单个位置，而是穿过共享同一属性值的所有点。
+
+下文先在第~\ref{section-dv-axes-main}节介绍如何定义和配置轴。如你所见，可用的强大配置很多，但你很少会从零开始定义和配置一条轴，更常见的做法是使用预配置好的轴。第~\ref{section-dv-axis-systems}节介绍\emph{轴系统}，即预定义的轴捆绑集合。你可以定义自己的轴系统，但同样，在大多数情况下，直接使用众多预配置轴系统之一、再用几个选项把它配置得符合需要就足够了。第~\ref{section-dv-ticks-and-grids}节说明如何配置刻度和网格线。同样，多层选项让你能够非常细致地配置刻度的外观及其放置位置。
+
+本节文档说明始终可用的标准轴系统。极坐标轴系统需要加载一个专用库，其文档见第~\ref{section-dv-polar}节。
+
+
+\subsection{轴的基本配置}
+\label{section-dv-axes-main}
+
+在数据可视化系统内部，\emph{轴}粗略地说是“把某个属性映射到页面位置的一种系统化、命名的方式”。例如，经典的“$x$轴”就是“把数据点|x|属性的值映射到页面水平位置的系统化方式”。轴\emph{并不等于}它的图形表示（例如为表示$x$轴而画出的带刻度水平线），但一旦定义了轴，就可以创建其图形表示。
+
+把一个属性值（如|x|属性的值|1000000000|）转换为对应数据点在页面上的特定位移，包含两个步骤：
+%
+\begin{enumerate}
+    \item 第一，可能取值的范围（如$[-5.6\cdot 10^{12},7.8\cdot 10^{12}]$）必须映射到一个“合理”区间，如$[0\mathrm{cm},5\mathrm{cm}]$或$[0^\circ,180^\circ]$。\tikzname\ 的绘图例程只能处理来自这种“合理”区间的值。
+    \item 第二，把合理区间中的值映射到一个变换。
+\end{enumerate}
+%
+第一步对所有轴都相同，第二步则需要不同策略。出于这个原因，命令|new axis base|用于创建一条“基本”轴，它带有一个“缩放映射器”，职责是把某个特定属性的取值范围映射到合理区间；但这样的基本轴并不定义实际的变换对象。第二步所需的附加对象（如|linear transformer|）需要单独创建。
+
+
+\subsubsection{用法}
+
+要创建轴，首先使用键|new axis base|。由于此键不创建变换对象，用户通常不直接使用它，而是由创建“真正”轴的其他键在内部使用。这些键列于第~\ref{section-dv-reference-axis-types}节。
+
+\begin{key}{/tikz/data visualization/new axis base=\meta{axis name}}
+    此键为当前数据可视化定义一条名为\meta{name}的新轴。这会产生两个效果：
+    %
+    \begin{enumerate}
+        \item 创建一个所谓的\emph{缩放映射器}，它将监视某个属性、重新缩放它，并把它映射到另一个属性。（稍后详细解释。）
+        \item \meta{axis name}作为一个可用键提供，用于配置该轴：
+            %
+            \begin{key}{/tikz/data visualization/\meta{axis name}=\meta{options}}
+                一旦调用了|new axis base=|\meta{axis name}，此键即可用。它会以路径前缀|/tikz/data visualization/axis options|执行\meta{options}。
+                %
+\begin{codeexample}[code only]
+[new axis base=my axis,
+ my axis={attribute=some attribute}]
+\end{codeexample}
+            \end{key}
+        \item \meta{axis name}成为当前轴集合的一部分。可通过以下键访问该集合：
+            %
+            \begin{key}{/tikz/data visualization/all axes=\meta{options}}
+                此键把\meta{options}传给当前作用域内的所有轴，就像你为当前作用域内的每个\meta{some axis name}（包括刚创建的\meta{axis name}）都写了\meta{some axis name}|=|\meta{options}一样。
+            \end{key}
+    \end{enumerate}
+    %
+    可传给新创建轴的\meta{options}有很多，其余部分将在本节后面解释。
+\end{key}
+
+请注意，|new axis base|\emph{不会}把属性映射到页面位置。相反，像|new Cartesian axis|这样的特殊键先用|new axis base|创建一条轴，然后创建一个内部对象，把属性线性映射到沿某向量的位置。
+
+
+\subsubsection{轴属性}
+\label{section-dv-axis-attribute}
+
+轴的第一个主要工作是把某个属性的不同值映射到合理区间。为此，以下选项很重要（回想一下，这些选项传给的是与轴同名的键）：
+
+\begin{key}{/tikz/data visualization/axis options/attribute=\meta{attribute}}
+    指定该轴用于根据键|/data point/|\meta{attribute}的不同值变换数据点。例如，当我们创建经典的二维笛卡尔坐标系时，有两条分别名为|x axis|和|y axis|的轴，分别监视属性|/data point/x|和|/data point/y|的值：
+    %
+\begin{codeexample}[code only]
+  [new axis base=x axis,
+   new axis base=y axis,
+   x axis={attribute=x},
+   y axis={attribute=y}]
+\end{codeexample}
+    %
+    另一个例子中，我们同样创建|x axis|和|y axis|。但这一次，我们想把|/data point/time|属性的值绘制在$x$轴上，把|height|属性的值绘制在$y$轴上：
+    %
+\begin{codeexample}[code only]
+  [new axis base=x axis,
+   new axis base=y axis,
+   x axis={attribute=time},
+   y axis={attribute=height}]
+\end{codeexample}
+    %
+    在数据可视化期间，\meta{attribute}会在考察阶段被“监视”。这意味着对每个数据点，都会检查|/data point/|\meta{attribute}的当前值，并在内部记录所有这些值中的最小值和最大值。请注意，即使涉及|100000000000|这样非常大的数字，这一机制也能工作。
+
+    下面是一个实际例子。|scientific axes|创建两条分别名为|x axis|和|y axis|的轴。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [scientific axes,
+                          x axis={attribute=people, length=2.5cm, ticks=few},
+                          y axis={attribute=year},
+                          visualize as scatter]
+  data {
+    year, people
+    1900, 100
+    1910, 200
+    1950, 200
+    1960, 250
+    2000, 150
+  };
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{轴属性取值区间}
+
+一旦为轴指定了属性，数据可视化引擎就开始监视该值。这意味着在任何实际可视化进行之前，先用一个“考察阶段”确定所有数据点中该属性遇到的取值范围。该取值范围形成所谓的\emph{属性取值区间}：其最小值是数据中遇到的最小值，最大值是遇到的最大值。
+
+尽管属性取值区间是自动计算的，尽管你通常无需操心它，但在某些情形下你可能希望设置或扩大该区间：
+%
+\begin{itemize}
+    \item 即使取值范围只含正值，你可能希望让区间从$0$开始。
+    \item 你可能希望略微扩大区间，使最大值成为|100|或|60|之类的“整齐”值。
+\end{itemize}
+
+以下键可用于影响属性取值区间的大小：
+%
+\begin{key}{/tikz/data visualization/axis options/include value=\meta{list of value}}
+    此键“伪造”若干数据点，其属性值位于逗号分隔的\meta{list of values}中。例如，写入|include value=0|后，属性取值区间保证包含|0|——即使实际数据点全为正或全为负。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes, all axes={length=3cm},
+                          visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes, all axes={length=3cm},
+                          visualize as line,
+                          x axis={include value=20},
+                          y axis={include value=0}]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/axis options/min value=\meta{value}}
+    此键允许你直接设置最小值，无论实际数据中出现了哪些值。使用此键需谨慎：若某些数据点的属性值小于\meta{value}，它们仍会被绘制，但通常落在正常可视化区域之外。通常，写|include value=|\meta{value}能达到与|min value=|\meta{value}相同的效果，但产生畸形可视化的风险更小。
+\end{key}
+
+\begin{key}{/tikz/data visualization/axis options/max value=\meta{value}}
+    工作方式与|min value|相同。
+\end{key}
+
+
+\subsubsection{缩放：通用机制}
+
+上面的键让我们指定应“监视”哪个属性。下一个键用于指定对观测到的值应做什么。
+
+\begin{key}{/tikz/data visualization/axis options/scaling=\meta{scaling spec}}
+    \meta{scaling spec}必须具有以下形式：
+    %
+    \begin{quote}
+        \meta{$s_1$}| at |\meta{$t_1$}| and |\meta{$s_2$}| at |\meta{$t_2$}
+    \end{quote}
+    %
+    这意味着把区间$[s_1,s_2]$内被监视的值映射到“合理”区间$[t_1,t_2]$。例如，我们可以写
+    %
+\begin{codeexample}[code only]
+[y axis = {scaling = 1900 at 0cm and 2000 at 5cm}]
+\end{codeexample}
+    %
+    以便把 1900 到 2000 之间的年份映射到尺寸区间$[0\mathrm{cm},5\mathrm{cm}]$。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization
+   [scientific axes,
+    x axis={attribute=people, length=2.5cm, ticks=few},
+    y axis={attribute=year, scaling=1900 at 0cm and 2000 at 5cm},
+    visualize as scatter]
+  data {
+    year, people
+    1900, 100
+    1910, 200
+    1950, 200
+    1960, 250
+    2000, 150
+  };
+\end{codeexample}
+    %
+    基本思路就说到这里。现在我们详细看看发生了什么。
+
+
+    \medskip
+    \textbf{数字格式以及 min、max 关键字。}
+    源值$s_1$和$s_2$通常只是|3.14|或|10000000000|这样的数字。不过，如第~\ref{section-dv-expressions}节所述，你也可以指定|(pi/2)|这样的表达式，条件是（目前）把它们放在括号中。
+
+    除了数字，你也可以对$s_1$和/或$s_2$使用两个关键字|min|和|max|。在这种情况下，|min|求值为数据中为该属性观测到的最小值，对称地，|max|求值为最大值。例如，上面|year|属性从|1900|到|2000|的例子中，关键字|min|代表|1900|，|max|代表|2000|。类似地，对|people|属性，|min|代表|100|，|max|代表|250|。请注意，|min|和|max|只能用于$s_1$和$s_2$，不能用于$t_1$和$t_2$。
+
+    |min|和|max|关键字的典型用法是写
+    %
+\begin{codeexample}[code only]
+scaling = min at 0cm and max at 5cm
+\end{codeexample}
+    %
+    把完整取值范围映射到长度为 5cm 的区间。
+
+    区间$[s_1,s_2]$不必包含\meta{attribute}可能取得的所有值。允许存在小于$s_1$或大于$s_2$的值。
+
+
+    \medskip
+    \textbf{属性的线性变换。}
+    如前所述，轴的主要工作是把值从“大”区间$[s_1,s_2]$映射到更合理的区间$[t_1,t_2]$。假设对当前数据点，键|/data point/|\meta{attribute}的值为数字$v$。在最简单的情形中，会发生以下情况：计算一个新值$v'$，使得$v=s_1$时$v'=t_1$，$v=s_2$时$v'=t_2$，而当$v$取$s_1$与$s_2$之间的某个值时，$v'$取$t_1$与$t_2$之间的某个值。（形式上，在此基本情形中$v' = t_1 + (v-s_1)\frac{t_2-t_1}{s_2-s_1}$。）
+
+    算出$v'$后，它被存入键|/data point/|\meta{attribute}|/scaled|。因此，“合理”值$v'$并不替换属性的值，而是放在另一个键中。这意味着可视化数据点时，原始值和更“缩放后”的值都可用。
+
+    举例来说，假设你写了
+    %
+\begin{codeexample}[code only]
+[x axis = {attribute = x, scaling=1000 at 20 and 2000 at 30}]
+\end{codeexample}
+    %
+    现在假设某个数据点的|/data point/x|等于|1200|。那么可视化该数据点时，键|/data point/x/scaled|将被设为|22|。
+
+
+    \medskip
+    \textbf{属性的非线性变换。}
+    默认情况下，$[s_1,s_2]$到$[t_1,t_2]$的变换就是上述线性变换。但在某些情形中，你可能希望另一种变换：例如，在对数图中，某个属性的值可能在|1|到|1000|之间，而我们希望轴长|3cm|。于是我们写
+    %
+\begin{codeexample}[code only]
+[x axis = {attribute = x, scaling=1 at 0cm and 1000 at 3cm}]
+\end{codeexample}
+    %
+    确实，|1|现在被映射到位置|0cm|，|1000|被映射到位置|3cm|。此时，值|10|会被映射到约|0.03cm|，因为它（几乎）位于|1|与|1000|之间的百分之一处。然而在对数图中，我们实际上希望|10|映射到位置|1cm|而非|0.03cm|，并希望|100|映射到位置|2cm|。这种映射就是区间之间的\emph{非线性}映射。
+
+    为实现这种非线性映射，可使用|function|键，其语法稍后介绍。此键的作用是指定一个函数$f \colon \mathbb{R} \to \mathbb{R}$，例如对数函数。指定这样一个函数后，$v$到$v'$的映射按如下方式计算：
+    %
+    \begin{align*}
+        v' = t_1 + (f(s_2) - f(v))\frac{t_2 - t_1}{f(s_2)-f(s_1)}.
+    \end{align*}
+
+    |function|键的语法接下来介绍，但你通常不会直接调用它，而是使用|logarithmic|这样的键，它会替你为|function|键安装适当代码。
+    %
+    \begin{key}{/tikz/data visualization/axis options/function=\meta{code}}
+        \meta{code}应指定一个函数$f$，它在区间$[s_1,s_2]$到区间$[t_1,t_2]$的变换中按以下方式应用：调用\meta{code}时，宏|\pgfvalue|已被设为待变换值$v$的内部表示。然后你可以调用数据可视化系统数学微内核的命令（见第~\ref{section-dv-math-kernel}节）计算新值，该新值必须再次存回|\pgfvalue|。
+
+        此键最常见的用法是写
+        %
+\begin{codeexample}[code only]
+some axis={function=\pgfdvmathln{\pgfvalue}{\pgfvalue}}
+\end{codeexample}
+        %
+        这指定函数$f$为对数函数。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization
+   [scientific axes,
+    x axis={ticks={major={at={1,10,100,1000}}},
+             scaling=1 at 0cm and 1000 at 3cm,
+             function=\pgfdvmathln{\pgfvalue}{\pgfvalue}},
+    visualize as scatter]
+  data [format=named] {
+    x={1,100,...,1000}, y={1,2,3}
+  };
+\end{codeexample}
+        %
+        另一种可能是改用平方根函数：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization
+   [scientific axes,
+    x axis={ticks=few,
+            scaling=1 at 0cm and 1000 at 3cm,
+            function=\pgfdvmathunaryop{\pgfvalue}{sqrt}{\pgfvalue}},
+    visualize as scatter]
+  data [format=named] {
+    x={0,100,...,1000}, y={1,2,3}
+  };
+\end{codeexample}
+    \end{key}
+
+    \medskip
+    \textbf{默认缩放。}
+    未指定缩放时，把$[0,1]$同时用作源区间和目标区间似乎很自然。然而，当对数函数被用作变换时这行不通：此时会计算零的对数，导致错误。事实上，对对数轴而言，用$[1,10]$作为源区间、$[0,1]$作为目标区间要自然得多。
+
+    出于这些原因，未显式指定值时所使用的|scaling|默认值，可用一个特殊键设置：
+    %
+    \begin{key}{/tikz/data visualization/axis options/scaling/default=\meta{text}}
+        每当未指定其他缩放时，\meta{text}被用作|scaling|。此键主要在使用|function|设置变换函数时使用；通常你不会直接使用它。
+    \end{key}
+\end{key}
+
+大多数时候，你既不会直接使用|scaling|键，也不会直接使用|function|键，而是使用下文记录的某个预定义样式。
+
+
+\subsubsection{缩放：对数轴}
+
+\begin{key}{/tikz/data visualization/axis options/logarithmic}
+    把此键用于某条轴时，会发生三件事：
+    %
+    \begin{enumerate}
+        \item 把轴的变换|function|设置为对数。
+        \item 把自动生成刻度和网格线的策略设为|exponential strategy|，详见第~\ref{section-dv-exponential-strategy}节。
+        \item 合理地设置默认缩放。
+    \end{enumerate}
+    %
+    总而言之，要把一条轴变成对数轴，只需把此选项加到该轴上。
+    %
+\begin{codeexample}[
+    width=8cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization [scientific axes,
+                          x axis={logarithmic},
+                          y axis={logarithmic},
+                          visualize as line]
+ data [format=function] {
+   var x : interval [0.01:100];
+   func y = \value x * \value x;
+ };
+\end{codeexample}
+    %
+    请注意，这对任何轴都有效，例如极坐标轴上的角度：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.polar}}]
+\tikz \datavisualization
+    [new polar axes,
+     angle axis={logarithmic, scaling=1 at 0 and 90 at 90},
+     radius axis={scaling=0 at 0cm and 100 at 3cm},
+     visualize as scatter]
+  data [format=named] {
+    angle={1,10,...,90}, radius={1,10,...,100}
+  };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.polar}}]
+\tikz \datavisualization
+    [new polar axes,
+     angle axis={degrees},
+     radius axis={logarithmic, scaling=1 at 0cm and 100 at 3cm},
+     visualize as scatter]
+  data [format=named] {
+    angle={1,10,...,90}, radius={1,10,...,100}
+  };
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{缩放：设置长度或单位长度}
+
+\begin{key}{/tikz/data visualization/axis options/length=\meta{dimension}}
+    把|scaling|设为|min at 0cm and max at |\meta{dimension}。效果是：该轴属性的全部取值范围被映射到长度恰好为\meta{dimension}的区间。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [scientific axes,
+                          x axis={length=3cm},
+                          y axis={length=2cm},
+                          all axes={ticks=few},
+                          visualize as line]
+    data {
+      x, y
+      10, 10
+      20, 20
+      15, 30
+      13, 20
+    };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [scientific axes,
+                          x axis={length=3cm},
+                          y axis={length=4cm},
+                          all axes={ticks=few},
+                          visualize as line]
+    data {
+      x, y
+      10, 10
+      20, 20
+      15, 30
+      13, 20
+    };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/axis options/unit length=\meta{dimension}\opt{| per |\meta{number}| units|}}
+    把|scaling|设为|0 at 0cm and 1 at |\meta{dimension}。换言之，此键允许你指定一个单位应有多长。当你希望确保多条轴或多张图片使用相同缩放时，此键特别有用。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [scientific axes,
+                          all axes={ticks=few, unit length=1mm},
+                          visualize as line]
+    data {
+      x, y
+      10, 10
+      40, 20
+      15, 30
+      13, 20
+    };
+\end{codeexample}
+    %
+    可选的|per |\meta{number}| units|允许你应用更剧烈的缩放。假设你想绘制一幅图，其中十亿对应一厘米。那么单位长度需要设为一纳米的百分之一——对 \TeX\ 作为尺寸处理而言太小了。这时可以写|unit length=1cm per 1000000000 units|：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization
+  [scientific axes,
+   x axis={unit length=1mm per 1000000000 units, ticks=few},
+   visualize as line]
+ data {
+   x, y
+   10000000000, 10
+   40000000000, 20
+   15000000000, 30
+   13000000000, 20
+ };
+\end{codeexample}
+    %
+\end{key}
+%
+\begin{key}{/tikz/data visualization/axis options/power unit length=\meta{dimension}}
+    此键与|logarithmic|设置配合使用。它把|scaling|设为|1 at 0cm and 10 at |\meta{dimension}。这使一个“幂单位”，即对数图中的一个十的幂，获得\meta{dimension}的长度。同样，此键有助于确保多条轴或多张图片使用相同缩放。
+    %
+\begin{codeexample}[width=8cm,preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization
+  [scientific axes,
+   y axis={logarithmic, power unit length=1mm, grid},
+   visualize as line]
+ data {
+   x, y
+   0, 0.0000000001
+   1, 1
+   2, 100000
+   3, 100000000000
+   4, 10000000000000000000000000000000
+   5, 500000000
+   6, 5000000000000000000
+ };
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{轴标签}
+
+轴可以有一个\emph{标签}，它是该轴据以在页面上改变位置的那个属性的文字表示。你可以用以下键设置标签：
+
+\begin{key}{/tikz/data visualization/axis options/label=\opt{|\char`\{[|\meta{options}|]|}\meta{text}\opt{|\char`\}|}
+        (默认 \normalfont 数学模式下的轴标签)%
+}
+    此键把轴的标签设为\meta{text}。该文本通常放在一个|node|内，\meta{options}可用于进一步配置此节点的渲染方式。\meta{options}以路径前缀|/tikz/data visualization/|执行，因此你需要用|node style|来配置节点样式，见第~\ref{section-dv-style}节。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [
+    scientific axes,
+    x axis = {label, length=2.5cm},
+    y axis = {label={[node style={fill=blue!20}]{$x^2$}}},
+    visualize as smooth line]
+ data [format=function] {
+   var x : interval [-3:5];
+   func y = \value x * \value x;
+ };
+\end{codeexample}
+    %
+\end{key}
+
+请注意，使用|label|键并不会真正创建节点，因为标签应放在何处尚不明确。相反，会使用|visualize label|键（通常由轴系统在内部使用）把标签显示在某个合理位置。此键记录于第~\ref{section-dv-visualize-label}节。
+
+
+\subsubsection{参考：轴类型}
+\label{section-dv-reference-axis-types}
+
+如前所述，当你使用|new axis base|创建新轴时，会安装一套强大的缩放与属性映射机制，但并不执行值到页面位置的映射。为此必须安装一个\emph{变换对象}。以下键会替你完成这件事。但请注意，即便是这些键也不会把轴的图形表示加入可视化——那是轴系统的工作，见第~\ref{section-dv-axis-systems}节。
+
+\begin{key}{/tikz/data visualization/new Cartesian axis=\meta{name}}
+    此键创建一条名为\meta{name}的新“笛卡尔”轴。对于这种轴，轴属性的（缩放后）值被转换为沿一条直线在页面上的位移。用以下键配置轴指向哪个“方向”：
+    %
+    \begin{key}{/tikz/data visualization/axis options/unit vector=\meta{coordinate} (initially {(1pt,0pt)})}
+        回想一下，轴取某属性的值并重新缩放，使其落入“合理”区间$[t_1,t_2]$。假设$v'$是以（\TeX）点为单位的缩放后尺寸。那么可视化数据点时，坐标系将平移$v'$倍的\meta{coordinate}。
+
+        举例来说，假设你写了|scaling=0 and 10pt and 50 and 20pt|。那么当底层属性的值为|25|时，它被映射为$v'=15$（因为|25|位于|0|与|50|的正中，而|15pt|位于|10pt|与|20pt|的正中）。这又使数据点位移$15$倍的\meta{coordinate}。
+
+        归根结底，\meta{coordinate}通常应表示一个距原点|1pt|、且指向轴方向的点。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \draw [help lines] (0,0) grid (3,2);
+
+  \datavisualization
+    [new Cartesian axis=x axis, x axis={attribute=x},
+     new Cartesian axis=y axis, y axis={attribute=y},
+     x axis={unit vector=(0:1pt)},
+     y axis={unit vector=(60:1pt)},
+     visualize as scatter]
+  data {
+    x, y
+    0, 0
+    1, 0
+    2, 0
+    1, 1
+    2, 1
+    1, 1.5
+    2, 1.5
+  };
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{key}
+
+
+\subsection{轴系统}
+\label{section-dv-axis-systems}
+
+顾名思义，\emph{轴系统}是一整套协同工作的轴。例如，在“标准”轴系统中，有一条水平的$x$轴监视|x|属性（默认如此，你可以轻松更改），还有一条竖直的$y$轴。此外，还会添加一定数量的刻度，并把标签放在合理位置。
+
+
+\subsubsection{用法}
+
+使用轴系统通常很简单：只需指定像|scientific axes|这样的键，所需轴就会以合理默认值初始化。如有必要，你随后可以开始修改这些默认值。
+
+第一，你可以（也应该）设置各条轴所引用的属性。例如，如果把|time|属性绘制在$x$轴上，就写
+%
+\begin{codeexample}[code only]
+x axis = {attribute = time}
+\end{codeexample}
+
+第二，你可能希望修改轴的长度。为此可以使用|length|之类的键，或后文参考部分所述的其他键。
+
+第三，你常常希望修改显示多少刻度和网格线。默认不显示网格线，但可以写以下内容来显示网格线：
+%
+\begin{codeexample}[code only]
+all axes={grid}
+\end{codeexample}
+%
+当然，除了|all axes|，你也可以指定单条轴，使其只显示该轴的网格线。要改变显示的刻度数量，可以写
+%
+\begin{codeexample}[code only]
+all axes={ticks=few}
+\end{codeexample}
+%
+也可以用|many|代替|few|，甚至用|none|。对刻度放置和渲染可以进行更细粒度的控制，详见第~\ref{section-dv-ticks-and-grids}节。
+
+第四，可以考虑给刻度添加单位（如厘米的“cm”或加速度的“$\mathrm{m}/\mathrm{s}^2$”）：
+%
+\begin{codeexample}[code only]
+x axis={ticks={tick unit=cm}}, y axis={ticks={tick unit=m/s^2}}
+\end{codeexample}
+
+最后，可以考虑给轴添加标签。为此使用标签选项：
+%
+\begin{codeexample}[code only]
+x axes={time $t$ (ms)}, y axis={distance $d$ (mm)}
+\end{codeexample}
+
+下面是一个使用了上述大部分特性的例子：
+%
+\begin{codeexample}[width=8.5cm,preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [
+  scientific axes=clean,
+  x axis={attribute=time, ticks={tick unit=ms},
+    label={elapsed time}},
+  y axis={attribute=v, ticks={tick unit=m/s},
+    label={speed of disc}},
+  all axes=grid,
+  visualize as line]
+data {
+  time, v
+  0, 0
+  1, 0.001
+  2, 0.002
+  3, 0.004
+  4, 0.0035
+  5, 0.0085
+  6, 0.0135
+};
+\end{codeexample}
+
+
+\subsubsection{参考：科学轴系统}
+
+\begin{key}{/tikz/data visualization/scientific axes=\opt{\meta{options}}}
+    此键安装一个基于属性|/data point/x|和|/data point/y|的二维坐标系。
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\begin{tikzpicture}
+  \datavisualization [scientific axes,
+                      visualize as smooth line]
+    data [format=function] {
+      var x : interval [0:100];
+      func y = sqrt(\value x);
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+    对于描绘“任意二维数据”，这个轴系统通常是不错的选择。由于轴会自动缩放，你无需担心值有多大或多小。名称|scientific axes|意在表示此轴系统常用于科学出版物。
+
+    你可以用\meta{options}微调轴系统。\meta{options}以以下路径前缀执行：
+    %
+\begin{codeexample}[code only]
+/tikz/data visualization/scientific axes
+\end{codeexample}
+    %
+    因此，所有带此前缀的键都可作为\meta{options}传入。
+
+    此轴系统总会扭曲两条轴上单位的相对大小。若希望两条轴上的单位相等，可以考虑直接“手工”指定单位长度：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [visualize as smooth line,
+                      scientific axes,
+                      all axes={unit length=1cm per 10 units, ticks={few}}]
+    data [format=function] {
+      var x : interval [0:100];
+      func y = sqrt(\value x);
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+    |scientific axes|具有以下性质：
+    %
+    \begin{itemize}
+        \item 考察|x|值，然后缩放并平移$x$轴，使其具有以下键指定的长度。
+            %
+            \begin{key}{/tikz/data visualization/scientific axes/width=\meta{dimension} (initially 5cm)}
+            \end{key}
+            %
+            最小值位于轴的左端和画布原点，最大值位于轴的右端。
+        \item 考察|y|值，然后缩放$y$轴，使其具有以下键指定的长度。
+            %
+            \begin{key}{/tikz/data visualization/scientific axes/height=\meta{dimension}}
+                默认情况下，|height|为|width|乘以黄金比例。
+            \end{key}
+            %
+            最小值位于轴的底部和画布原点，最大值位于轴的顶部。
+        \item 在各轴最小值和最大值处，以 50% 黑色绘出线条（构成边框）。
+    \end{itemize}
+
+    以下键默认作为选项执行：|outer ticks|和|standard labels|。
+
+    你可以用以下样式覆盖默认值：
+
+    \begin{stylekey}{/tikz/data visualization/every scientific axes}
+    \end{stylekey}
+\end{key}
+
+下文描述的键可用于微调科学轴系统的渲染方式。
+
+\begin{key}{/tikz/data visualization/scientific axes/outer ticks}
+    这使刻度画在边框“外侧”，使其对数据的干扰尽可能小。这是默认值。
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\begin{tikzpicture}
+  \datavisualization [scientific axes=outer ticks,
+                      visualize as smooth line]
+    data [format=function] {
+      var x : interval [-12:12];
+      func y = \value x*\value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/scientific axes/inner ticks}
+    此轴系统的工作方式与|scientific axes|相同，只是刻度在边框“内侧”。
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\begin{tikzpicture}
+  \datavisualization [scientific axes=inner ticks,
+                      visualize as smooth line]
+    data [format=function] {
+      var x : interval [-12:12];
+      func y = \value x*\value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+    此轴系统在出版物中也很常见，但当刻度靠近边界时，往往会与标记相互干扰，如下例所示：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \datavisualization [scientific axes={inner ticks, width=3.2cm},
+                      style sheet=cross marks,
+                      visualize as scatter/.list={a,b}]
+    data [set=a] {
+      x, y
+      0, 0
+      1, 1
+      0.5, 0.5
+      2, 1
+    }
+    data [set=b] {
+      x, y
+      0.05, 0
+      1.5, 1
+      0.5, 0.75
+      2, 0.5
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/scientific axes/clean}
+    把轴和刻度完全移离实际数据，使此轴系统对散点图尤其有用，对大多数其他科学绘图也同样适用。
+    %
+\begin{codeexample}[
+    width=7.5cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization [
+  scientific axes=clean,
+  visualize as smooth line]
+data [format=function] {
+  var x : interval [-12:12];
+  func y = \value x*\value x*\value x;
+};
+\end{codeexample}
+
+    轴与实际图形之间的距离由轴的内边距给出。
+\end{key}
+
+对所有科学轴系统，都可以指定不同的标签放置策略，下文讨论。
+
+\begin{key}{/tikz/data visualization/scientific axes/standard labels}
+    顾名思义，这是标准放置策略。$x$轴标签放在$x$轴中心下方，$y$轴标签旋转$90^\circ$后放在$y$轴中心左侧。
+    %
+
+\begin{codeexample}[
+    width=8cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+ [scientific axes={clean, standard labels},
+  visualize as smooth line,
+  x axis={label=degree $d$,
+    ticks={tick unit={}^\circ}},
+  y axis={label=$\sin d$}]
+data [format=function] {
+  var x : interval [-10:10] samples 10;
+  func y = sin(\value x);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/scientific axes/upright labels}
+    工作方式与|scientific axes standard labels|相同，只是$y$轴标签不旋转。
+    %
+\begin{codeexample}[
+    width=8cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization [
+  scientific axes={clean, upright labels},
+  visualize as smooth line,
+  x axis={label=degree $d$,
+    ticks={tick unit={}^\circ}},
+  y axis={label=$\cos d$, include value=1,
+    ticks={style={
+        /pgf/number format/precision=4,
+        /pgf/number format/fixed zerofill}}}]
+data [format=function] {
+  var x : interval [-10:10] samples 10;
+  func y = cos(\value x);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/scientific axes/end labels}
+    把标签放在$x$轴和$y$轴的末端，类似教科书轴系统的轴标签。
+    %
+\begin{codeexample}[
+    width=8cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization [
+  scientific axes={clean, end labels},
+  visualize as smooth line,
+  x axis={label=degree $d$,
+    ticks={tick unit={}^\circ}},
+  y axis={label=$\tan d$}]
+data [format=function] {
+  var x : interval [-80:80];
+  func y = tan(\value x);
+};
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{参考：教科书轴系统}
+
+\begin{key}{/tikz/data visualization/school book axes=\meta{options}}
+    此轴系统意在“看起来像”教科书常用的坐标系：两条轴绘制成在原点相交。此外，不进行自动缩放以确保各方向上的单位长度相同。
+
+    使用此轴系统需谨慎——几乎总是需要用选项|unit length|手工指定所需单位长度。若两条轴上单位的大小不同，通常需要为不同轴指定不同的单位长度。
+
+    最后，如果数据“远离”原点，此轴系统看起来也会“很差”。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes, visualize as smooth line]
+    data [format=function] {
+      var x : interval [-1.3:1.3];
+      func y = \value x*\value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+    刻度步长默认为一个单位。使用|ticks=some|之类的键可能有助于得到更好的步长。
+
+    \meta{options}以键本身作为路径前缀执行。因此，以下子键是允许的选项：
+    %
+    \begin{key}{/tikz/data visualization/school book axes/unit=\meta{value}}
+        设置缩放，使 1\,cm 对应\meta{value}个单位。同时，刻度步长也被设为\meta{value}。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes={unit=10},
+                      visualize as smooth line,
+                      clean ticks,
+                      x axis={label=$x$},
+                      y axis={label=$f(x)$}]
+    data [format=function] {
+      var x : interval [-20:20];
+      func y = \value x*\value x/10;
+    };
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/school book axes/standard labels}
+        此键使$x$轴标签出现在该轴右端，使$y$轴标签出现在$y$轴顶端。
+
+        目前，这是教科书轴系统唯一支持的放置策略。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes={standard labels},
+                      visualize as smooth line,
+                      clean ticks,
+                      x axis={label=$x$},
+                      y axis={label=$f(x)$}]
+    data [format=function] {
+      var x : interval [-1:1];
+      func y = \value x*\value x + 1;
+    };
+\end{tikzpicture}
+\end{codeexample}
+    \end{key}
+\end{key}
+
+
+\subsubsection{高级参考：底层笛卡尔轴系统}
+
+下文描述的轴系统通常不由用户直接使用。这些系统以某种合理方式为若干轴设置\emph{方向}，但实际上不在这些轴上绘制任何东西。例如，|xy Cartesian|创建两条名为|x axis|和|y axis|的轴，使$x$轴指向右、$y$轴指向上。相比之下，像|scientific axes|这样的轴系统在内部使用|xy Cartesian|轴系统，然后继续设置大量键，从而绘制轴线、刻度和网格线，并把标签放在正确位置。
+
+\begin{key}{/tikz/data visualization/xy Cartesian}
+    此轴系统创建两条分别指向右和上的轴，名为|x axis|和|y axis|。默认一个单位映射为一厘米。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [xy Cartesian, visualize as smooth line]
+    data [format=function] {
+      var x : interval [-1.25:1.25];
+      func y = \value x*\value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+    \begin{key}{/tikz/data visualization/xy axes=\meta{options}}
+        此键把\meta{options}同时应用于|x axis|和|y axis|。
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/data visualization/xyz Cartesian cabinet}
+    此轴系统的工作方式与|xy Cartesian|相同，只是它\emph{额外}创建一条名为|z axis|的轴，指向左下方。对该轴，一个单位对应$\frac{1}{2}\sin 45^\circ\mathrm{cm}$。这也称为柜式投影。
+
+    \begin{key}{/tikz/data visualization/xyz axes=\meta{options}}
+        此键把\meta{options}同时应用于|x axis|和|y axis|。
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/data visualization/uv Cartesian}
+    此轴系统的工作方式与|xy Cartesian|相同，但它引入名为|u axis|和|v axis|的两条轴，而不是|x axis|和|y axis|。其思路是：除了一个“主”$xy$坐标系外，这也是一个“较小”或“次要”坐标系，用于（比如说）相对于第二个坐标系描绘小向量。
+
+    \begin{key}{/tikz/data visualization/uv axes=\meta{options}}
+        把\meta{options}同时应用于|u axis|和|y axis|。
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/data visualization/uvw Cartesian cabinet}
+    类似|xyz Cartesian cabinet|，但用于$uvw$系统。
+
+    \begin{key}{/tikz/data visualization/uvw axes=\meta{options}}
+        类似|xyz axes|。
+    \end{key}
+\end{key}
+
+
+\subsection{刻度与网格}
+\label{section-dv-ticks-and-grids}
+
+\subsubsection{概念}
+
+\emph{刻度}是轴上一个小的图形标记，指示在刻度显示位置处轴属性的值。刻度还可附带文字表示，但非必需。\emph{网格线}与刻度类似，但它不是轴上的标记，而是一整条线，指示属性取某值的所有位置。与刻度不同，网格线（目前）不附带文字表示。
+
+与轴一样，数据可视化系统把“原则上有哪些刻度”的规范与“刻度在何处可视化”解耦。下文说明如何指定希望绘制哪些刻度和网格线，以及它们应长什么样（样式）。你所选的轴系统随后会把刻度可视化在所选系统的合理位置。关于如何改变整条轴连同刻度的显示位置，详见第~\ref{section-dv-visualize-ticks}节。
+
+指定你感兴趣的刻度按如下方式进行：首先使用|ticks|键（若要指定应有哪些网格线，则使用|grid|键）。此键接受若干可能选项，下文详细说明，它们效果各不相同：
+%
+\begin{enumerate}
+    \item |step=10|或|minor steps between steps|之类的键会触发对可能步长的“半自动”计算。这里你显式指定步长，但起始步长及其数量根据属性的可能取值范围自动计算。
+    \item |few|、|some|或|many|之类的键可传给|ticks|，让 \tikzname\ 自动计算良好的刻度位置。这通常正是你想要的，因此大多数轴系统会隐式写|ticks={some}|。
+    \item |at|或|also at|之类的键对显示哪些刻度或网格线提供“绝对控制”。对这些键，你不仅可以指定刻度应在哪个值显示，还能指定其样式，以及它是主刻度、次刻度还是次次级刻度（或网格线）。
+\end{enumerate}
+
+下文先记录主要键|ticks|和|grids|，然后说明指定刻度或网格线应在何处显示的各种方式。
+
+
+\subsubsection{主要选项：刻度与网格}
+
+\begin{key}{/tikz/data visualization/axis options/ticks=\meta{options} (default some)}
+    此键可传给某条轴，用于配置该轴应有哪些刻度。可能的\meta{options}包括例如|step|之类用于指定刻度步长的键，也包括|major|或|minor|之类用于详细指定主刻度和次刻度位置的键。可能选项列表在本节其余部分描述。
+
+    请注意，|ticks|选项只配置原则上应显示哪些刻度。实际渲染只在使用|visualize ticks|键时进行（记录于第~\ref{section-dv-visualize-ticks}节），通常仅由轴系统在内部完成。
+
+    \meta{options}以路径前缀|/tikz/data visualization/|执行。对一条轴多次使用|ticks|键时，\meta{options}累积。
+    %
+\begin{codeexample}[width=6cm,preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [
+  scientific axes, visualize as line,
+  x axis={ticks={step=24, minor steps between steps=3},
+          label=hours}]
+  data {
+    x, y
+    0, 0
+    10, 0
+    20, 0.5
+    30, 0.75
+    40, 0.7
+    50, 0.6
+    60, 0.5
+    70, 0.45
+    80, 0.47
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/axis options/grid=\meta{options} (default at default ticks)}
+    此键与|ticks|类似，只是用于配置网格线应在何处显示，而非刻度。特别地，可传给|ticks|键的选项也可传给|grid|键。与|ticks|一样，\meta{options}只指定原则上应绘制哪些网格线；实际显示网格线是|visualize grid|键的工作。
+
+    若不指定任何\meta{options}，使用默认文本|at default ticks|。此选项使网格线画在默认显示刻度的所有位置。由于这通常正是你想要的，大多数时候只需|all axes=grid|即可显示网格。
+\end{key}
+
+\begin{key}{/tikz/data visualization/axis options/ticks and grid=\meta{options}}
+    此键把\meta{options}同时传给|ticks|键和|grid|键。当你想显式指定一些希望同时显示刻度和网格线的特殊点时，这很有用。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes,
+   visualize as smooth line,
+   all axes= {grid, unit length=1.25cm},
+   y axis={ ticks=few },
+   x axis={ ticks=many, ticks and grid={ major also at={(pi/2) as $\frac{\pi}{2}$}}}]
+  data [format=function] {
+    var x : interval [-pi/2:3*pi] samples 50;
+    func y = sin(\value x r);
+  };
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{刻度与网格线位置的半自动计算}
+\label{section-dv-concept-tick-placement-strategies}
+
+考虑下面的问题：数据可视化引擎确定某幅图中$x$值在$17.4$到$34.5$之间变化。这时我们当然不希望（比如说）从$17.4$到$34.5$恰好等距地放十个刻度，因为这会在$32.6$这样的位置产生刻度。刻度应放在$20$、$25$、$30$这样的“整齐”位置。
+
+判断哪些位置“整齐”有点困难。上例中$20$、$25$、$30$当然整齐，但只有三个刻度或许偏少。更好的可能是刻度位置$17.5$、$20$、$22.5$直到$32.5$。然而，用户可能更喜欢偶数，而非$2.5$这样的分数作为步长。
+
+\emph{刻度放置策略}是一种自动判断哪些位置\emph{适合}放置刻度的方法。数据可视化引擎自带若干预定义策略，你也可以自己定义新策略。当要求数据可视化自动为某条轴决定“良好”的刻度位置时，它使用若干可能\emph{基本策略}之一。这些策略在所选刻度位置上差异巨大：对$5$到$1000$的取值范围，|linear steps|策略可能把刻度放在$100$、$200$直到$1000$的位置，而|exponential steps|策略更偏好$10$、$100$和$1000$。两种策略所选刻度位置的确切数量和值，可用|step|或|about|等附加选项微调。
+
+下面是改变刻度放置策略时所选不同步长的例子：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [scientific axes, visualize as smooth line]
+    data [format=function] {
+      var x : interval [1:11];
+      func y = \value x*\value x;
+    };
+\end{tikzpicture}
+\qquad
+\begin{tikzpicture}
+  \datavisualization [scientific axes, visualize as smooth line,
+    y axis={exponential steps},
+    x axis={ticks={quarter about strategy}},
+  ]
+    data [format=function] {
+      var x : interval [1:11];
+      func y = \value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+始终有两种策略可用：|linear steps|，在等距位置产生（半）自动刻度；以及|exponential steps|，在指数递增的位置产生（半）自动步长——这正是对数图所需。这些策略的细节见第~\ref{section-dv-strategies}节。
+
+以下选项用于配置|linear steps|之类的刻度放置策略。与作为轴选项的策略基本选择不同，以下内容只应传给|ticks|或|grid|选项。因此，你会写|x axis={ticks={step=2}}|这样的形式，而|x axis={linear steps}|。
+
+\begin{key}{/tikz/data visualization/step=\meta{value} (initially 1)}
+    此键的值用于确定主刻度间距。该键由|linear steps|和|exponential steps|策略使用，详见第~\ref{section-dv-strategies}节说明。基本上，所有刻度都放在属性取值区间内\meta{value}的所有倍数处。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [
+    school book axes, visualize as smooth line,
+    y axis={ticks={step=1.25}},
+  ]
+    data [format=function] {
+      var x : interval [0:3];
+      func y = \value x*\value x/2;
+    };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/minor steps between steps=\meta{number} (default 9)}
+    指定在任意两个主步（其位置由|step|键指定）之间应有\meta{number}个次步。请注意，默认值|9|恰好使两个次步之间的每个间隔正好是主步大小的十分之一。更多细节另见第~\ref{section-dv-strategies}节。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\begin{tikzpicture}
+  \datavisualization [school book axes, visualize as smooth line,
+    x axis={ticks={minor steps between steps=3}},
+    y axis={ticks={minor steps between steps}},
+  ]
+    data [format=function] {
+      var x : interval [-1.5:1.5];
+      func y = \value x*\value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/phase=\meta{value} (initially 0)}
+    步长相位如何影响刻度放置，详见第~\ref{section-dv-strategies}节。
+\end{key}
+
+
+\subsubsection{刻度与网格线位置的自动计算}
+
+|step|选项让你对轴上刻度步长拥有“完全控制”，但你常常事先不知道正确步长。这时，你可能更希望自动为你计算一个良好的|step|值。
+
+与|step|键一样，这些选项传给|ticks|选项。例如，你写|x axis={ticks={about=4}}|，要求在$x$轴上放置约四个刻度。
+
+\begin{key}{/tikz/data visualization/about=\meta{number}}
+    此键要求数据可视化在一条轴上放置\emph{约}\meta{number}个刻度。不保证\emph{恰好}使用\meta{number}个刻度，实际数量将是最接近\meta{number}、且步长仍然“良好”的刻度数。例如，写|about=10|时，实际可能选出恰好|10|个，甚至|13|个刻度，前提是这些刻度数能带来|5|或|2.5|这样的良好步长值，而非|3.4|或|7|这样的数字。判断哪些步长视为“良好”所用的方法，取决于当前刻度放置策略。
+
+
+    \medskip
+    \textbf{线性步长。}
+    从|linear steps|开始：首先计算轴上最大值$v_{\max}$与最小值$v_{\min}$之差，记作$r$（range，范围）。然后把$r$除以\meta{number}，得到目标步长$s$。若$s$是$1$、$5$或$10$这样的数字，可直接用作|step|的新值。然而$s$通常是$0.023\,45$或$345\,223.76$这样古怪的数，因此必须把$s$换成更好的值：第一种情形换成$0.02$，第二种情形也许换成$250\,000$。
+
+    为确定使用哪个数字，把$s$改写为$m \cdot 10^k$的形式，其中$1 \le m < 10$，$k \in \mathbb Z$。例如，$0.023\,45$改写为$2.345 \cdot 10^{-2}$，$345\,223.76$改写为$3.452\,2376 \cdot 10^5$。下一步是把$2.345$或$3.452\,237$这样仍不太好的$m$替换为“良好”值$m'$。为此使用|about strategy|的当前值：
+    %
+    \begin{key}{/tikz/data visualization/about strategy=\meta{list}}
+        \meta{list}是逗号分隔的\meta{threshold}/\meta{value}对序列，例如|1.5/1.0|或|2.3/2.0|。为给定$m$寻找良好值$m'$时，遍历列表，找到第一个\meta{threshold}超过$m$的\meta{threshold}/\meta{value}对，然后把$m'$设为\meta{value}。例如，\meta{list}为默认的|1.5/1.0,2.3/2.0,4/2.5,7/5,11/10|时，对$m=3.141$，因$4 > 3.141$而$2.3 \le 3.141$，得到$m'=2.5$；对$m=6.3$得到$m'=5$。
+    \end{key}
+    %
+    确定$m'$后，步长设为$s' = m' \cdot 10^k$。
+
+    % Define an axis type
+    \tikzdatavisualizationset{
+      one dimensional axis/.style={
+        new Cartesian axis=axis,
+        axis={
+          attribute=main,
+          unit vector={(0pt,1pt)},
+          visualize axis={style=->},
+          visualize ticks={major={tick text at low},direction axis=perpendicular},
+          length=3cm
+        },
+        new Cartesian axis=perpendicular,
+        perpendicular={
+          attribute=perp,
+          unit vector={(1pt,0pt)},
+          include value=0,
+          include value=1
+        }
+      }
+    }
+
+    \def\showstrategy#1{
+        % Show the effect for the different strategies
+        \medskip
+        \begin{tikzpicture}
+          \foreach \max/\about [count=\c] in {10/5,20/5,30/5,40/5,50/5,60/5,70/5,80/5,90/5,100/5,100/3,100/10}
+          {
+            \begin{scope}[xshift=\c pt*30]
+              \datavisualization [#1,
+              one dimensional axis,
+              axis={
+                ticks={about=\about},
+                include value=0,
+                include value=\max
+              }
+              ];
+
+              \node at (0,-5mm) [anchor=mid] {\texttt{\about}};
+            \end{scope}
+          }
+
+          \node at (30pt,-5mm) [anchor=mid east] {\texttt{about=\ \ }};
+      \end{tikzpicture}
+    }
+
+    这一切的净效果是：对默认策略，唯一有效的步长为$1$、$2$、$2.5$和$5$，以及把其中任一值乘以十的幂所得的每个值。下面的例子先展示设置|about=5|（对应|some|选项）、且最小值恒为|0|、最大值从|10|到|100|变化时的效果，再展示在最小值为|0|、最大值为|100|时，把|about|设为|3|（对应|few|选项）和|10|（对应|many|选项）的效果：
+
+    \showstrategy{standard about strategy}
+
+    \medskip
+    \textbf{指数步长。}
+    对|exponential steps|，判断良好步长值的策略与|linear steps|类似，但有以下区别：
+    %
+    \begin{itemize}
+        \item 自然，由于步长值指的是指数，良好步长值的整个计算都需要“在指数中”进行。用数学语言说，我们不考虑差$r = v_{\max} - v_{\min}$，而考虑差$r = \log v_{\max} - \log v_{\min}$。用这个差，仍计算$s = r / \meta{number}$，并令$s = m \cdot 10^k$，其中$1 \le m < 10$。
+        \item 对$m'$使用$2.5$这样的值不再有意义，因为会得到分数指数。事实上，$m'$唯一合理的值似乎是$1$、$3$、$6$和$10$。因此忽略|about strategy|，使用这些值之一，或它们之一乘以十的幂所得的倍数。
+    \end{itemize}
+
+    下面的例子展示在|about=3|时，最大值从$10^1$到$10^5$、从$10^{10}$到$10^{50}$变化以及$10^{100}$时所选的步长：
+
+    \medskip
+    \begin{tikzpicture}
+      \foreach \max [count=\c] in {1,...,5,10,20,...,50,100}
+        {
+          \begin{scope}[xshift=\c pt*40]
+            \datavisualization [
+            one dimensional axis,
+            axis={
+              logarithmic,
+              ticks={about=3},
+              include value=1,
+              include value=1e\max
+            }
+            ];
+          \end{scope}
+        }
+    \end{tikzpicture}
+
+
+    \medskip
+    \textbf{其他策略。}
+
+    除标准|about strategy|外，还有一些你可能想改用的策略：
+
+    \begin{key}{/tikz/data visualization/standard about strategy}
+        $m'$的允许值为：$1$、$2$、$2.5$和~$5$。这是默认策略。
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/euro about strategy}
+        $m'$的允许值为：$1$、$2$和~$5$。这些值与欧元硬币面额相同，因此得名。
+
+        \showstrategy{euro about strategy}
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/half about strategy}
+        $m'$的允许值：$1$和$5$。当只有十的幂或其一半显得合理时，使用此策略。
+
+        \showstrategy{half about strategy}
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/decimal about strategy}
+        $m'$唯一的允许值是$1$。这是上一策略更激进的版本。
+
+        \showstrategy{decimal about strategy}
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/quarter about strategy}
+        $m'$的允许值为：$1$、$2.5$和$5$。
+
+        \showstrategy{quarter about strategy}
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/int about strategy}
+        $m'$的允许值为：$1$、$2$、$3$、$4$和$5$。
+
+        \showstrategy{int about strategy}
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/data visualization/many}
+    这是|about=10|的缩写。
+\end{key}
+
+\begin{key}{/tikz/data visualization/some}
+    这是|about=5|的缩写。
+\end{key}
+
+\begin{key}{/tikz/data visualization/few}
+    这是|about=3|的缩写。
+\end{key}
+
+\begin{key}{/tikz/data visualization/none}
+    关闭自动步长计算。除非显式使用|step=|设置步长，否则不会（自动）添加刻度。
+\end{key}
+
+
+\subsubsection{手动指定刻度与网格线位置}
+
+刻度和网格线的自动计算通常做得不错，但并非总是如此。例如，你可能希望刻度恰好位于素数或斐波那契数处，或希望在$\pi$处增加一个刻度。这些情形下，你需要对刻度位置的指定进行更直接的控制。
+
+首先要理解：数据可视化系统区分三种刻度和网格线：主、次、次次级。主刻度最醒目，通常在此显示刻度的文字表示；主网格线最粗。次刻度更小、数量更多，位于主刻度之间，例如用于指示主刻度正中的位置，或主刻度之间的所有整数位置。最后，次次级刻度比次刻度更小，位于次刻度之间。
+
+用四个键配置不同种类：
+
+\begin{key}{/tikz/data visualization/major=\meta{options}}
+    此键可作为选项传给|ticks|键，也可传给|grid|键，后者再作为选项传给某条轴。传给|major|的\meta{options}指定主刻度/主网格线应在哪些位置显示（使用|at|选项和|also at|选项），以及任何特殊样式。各种可能选项在本节后文描述。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [ school book axes, visualize as smooth line,
+    x axis={ticks={major={at={1, 1.5, 2}}}}]
+  data [format=function] {
+    var x : interval [-1.25:2];
+    func y = \value x * \value x / 2;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/minor=\meta{options}}
+    类似|major|，但用于次刻度/次网格线。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [ school book axes, visualize as smooth line,
+    x axis={grid={minor={at={1, 1.5, 2}}}}]
+  data [format=function] {
+    var x : interval [-1.25:2];
+    func y = \value x * \value x / 2;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/subminor=\meta{options}}
+    类似|major|，但用于次次级刻度/次次级网格线。
+\end{key}
+
+\begin{key}{/tikz/data visualization/common=\meta{options}}
+    此键允许你指定同样应用于|major|、|minor|和|subminor|的\meta{options}。用|common|指定位置没有意义（因为你通常不希望同一位置既有主刻度又有次刻度），但用它配置（比如说）各类刻度的大小可能有用：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [ school book axes, visualize as smooth line,
+    x axis={ticks={minor steps between steps, common={low=0}}} ]
+  data [format=function] {
+    var x : interval [-1.25:2];
+    func y = \value x * \value x / 2;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+以下键现在可传给|major|、|minor|和|subminor|键，用于指定刻度或网格线应在何处显示：
+
+\begin{key}{/tikz/data visualization/at=\meta{list}}
+    基本上，\meta{list}必须是一个由|\foreach|宏处理的值列表（因此可用省略号指定值范围）。空值被跳过。
+
+    把|at|传给|major|、|minor|或|subminor|键的效果是：该轴上的刻度或网格线恰好放在\meta{list}中的值处。例子如下：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [ school book axes, visualize as smooth line,
+    x axis={ticks={major={at={-1,0.5,(pi/2)}}}}]
+  data [format=function] {
+    var x : interval [-1.25:2];
+    func y = \value x * \value x / 2;
+  };
+\end{codeexample}
+    使用此选项时，此前指定的任何刻度位置都被\meta{list}中的值覆盖，自动计算的刻度也被覆盖。因此，此选项让你完全控制刻度应放在何处。
+
+    通常，\meta{list}内的各个值只是像属性值那样指定的数字。不过，这样的值也可包含关键字|as|，使你能详细指定刻度样式。其工作方式详见第~\ref{section-dv-ticks-styling}节。
+
+    必须写出像下面这样的内容，往往有点繁琐：
+    %
+\begin{codeexample}[code only]
+some axis = {ticks = {major = {at = {...}}}}
+\end{codeexample}
+    %
+    以下键提供了一点简化，可直接传给|ticks|和|grid|：
+    %
+    \begin{key}{/tikz/data visualization/major at=\meta{list}}
+        |major={at={|\meta{list}|}}|的简写。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/minor at=\meta{list}}
+        |major={at={|\meta{list}|}}|的简写。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/subminor at=\meta{list}}
+        |major={at={|\meta{list}|}}|的简写。
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/data visualization/also at=\meta{list}}
+    此键与|at|类似，但它使刻度或网格线放在\meta{list}中的位置，\emph{此外}还保留已通过|at|直接指定、或通过|step|、|some|之类键间接指定的刻度。多次调用此键的效果累积。然而，当|at|在|also at|之后使用时，|at|键会完全重置刻度或网格线的显示位置。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [ school book axes, visualize as smooth line,
+    x axis={grid, ticks and grid={major={also at={0.5}}}}]
+  data [format=function] {
+    var x : interval [-1.25:2];
+    func y = \value x * \value x / 2;
+  };
+\end{codeexample}
+    %
+    与|at|一样，也有一些简写：
+    %
+    \begin{key}{/tikz/data visualization/major also at=\meta{list}}
+        |major={also at={|\meta{list}|}}|的简写。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/minor also at=\meta{list}}
+        |major={also at={|\meta{list}|}}|的简写。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/subminor also at=\meta{list}}
+        |major={also at={|\meta{list}|}}|的简写。
+    \end{key}
+\end{key}
+
+
+\subsubsection{刻度与网格线样式：简介}
+\label{section-dv-ticks-styling}
+
+当刻度、刻度标签或网格线在页面上可视化时，一整组样式都会影响其外观。之所以有如此多相互关联的样式，是因为我们常常只想影响刻度渲染中某个非常特定的部分，而保持其他方面不动：有时只需修改刻度标签的字体；有时希望同时改变刻度标签长度和标签位置；有时希望改变网格线、刻度和刻度标签的颜色；有时又希望统一改变所有刻度的粗细。
+
+我们逐一考察可以设置样式的各类对象（网格线、刻度、刻度标签），看看涉及哪些样式。先从网格线开始，因为它们最简单；但首先先看后文多处使用的通用|style|和|styling|机制：
+
+
+\subsubsection{刻度与网格线样式：style 与 node style 键}
+\label{section-dv-style}
+
+数据可视化系统的所有键都有路径前缀|/tikz/data visualization|。这不仅适用于|scientific axes|或|visualize as line|之类主键，也适用于控制刻度如何可视化的键。特别地，|every major grid|这样的样式带有|/tikz/data visualization|路径前缀，存储在该样式中的所有键也都以此前缀执行。
+
+通常这不会造成麻烦，因为数据可视化中使用的大多数键乃至样式，意在配置可视化中显示的内容。然而，有时我们还可能希望指定不再配置整体可视化、而是指定 \tikzname\ 层上某条线或某个节点外观的选项。
+
+用两个键与 \tikzname\ 层“通信”：
+
+\begin{key}{/tikz/data visualization/style=\meta{\tikzname\ options}}
+    此键接受路径前缀为|/tikz|（而非|/tikz/data visualization|）的选项。这些选项被\emph{追加}到当前此类选项列表（因此多次调用此键会累积）。所得键列表不立即执行，而是在数据可视化引擎调用 \tikzname\ 层绘制内容时执行（相应位置下文会指出）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes,
+   all axes={ticks={style=blue}, length=3cm},
+   y axis={grid, grid={minor steps between steps, major={style=red}}},
+   visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/styling}
+    执行此键会使此前调用|/tikz/data visualization/style|键所“累积”的全部 \tikzname\ 选项被执行。因此，用|style|设置 \tikzname\ 选项，用|styling|实际应用这些选项。通常你不直接调用此选项，因为应用只在数据可视化引擎内部深处完成。
+\end{key}
+
+与|style|（和|styling|）类似，还存在|node style|（和|node styling|）键，它接受只应用于节点的 \tikzname\ 选项——是在通常|style|之外附加的。
+
+\begin{key}{/tikz/data visualization/node style=\meta{\tikzname\ options}}
+    此键工作方式与|style|相同，但只对数据可视化期间创建的节点生效，包括刻度标签和轴标签：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes,
+   all axes={ticks={node style=red}, length=3cm},
+   visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    %
+    请注意，例子中刻度本身（略粗的小线条）不是红色。
+\end{key}
+
+\begin{key}{/tikz/data visualization/node styling}
+    执行此键会使所有“累积”的节点样式被执行。
+\end{key}
+
+
+\subsubsection{刻度与网格线样式：网格线样式}
+\label{section-dv-styling-grid-lines}
+
+可视化网格线时（何时发生详见第~\ref{section-dv-visualize-gridlines}节），按指定顺序执行以下样式。
+%
+\begin{enumerate}
+    \item |grid layer|.
+    \item |every grid|.
+    \item |every major grid|、|every minor grid|或|every subminor grid|，取决于网格线种类。
+    \item 为单条网格线局部指定的选项，见第~\ref{section-dv-local-styles}节。
+    \item |styling|，见第~\ref{section-dv-style}节。
+\end{enumerate}
+
+所有这些键都带|/tikz/data visualization|路径前缀。但存储在第一个样式（|grid layer|）和最后一个（|styling|）中的选项以|/tikz|路径前缀执行（见第~\ref{section-dv-style}节）。
+
+现在详细看看这些键：
+
+\begin{stylekey}{/tikz/data visualization/grid layer (initially on background layer)}
+\label{section-dv-grid-layer}%
+    此键用于指定网格线应绘制在哪个\emph{层}上（层见第~\ref{section-tikz-backgrounds}节）。默认所有网格线放在|background|层，即在数据可视化之后。这是合理策略，因为它避免用远不重要的网格线遮挡更重要的数据。不过，你可以改此样式以“把网格线提到前面”：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes,
+   all axes={
+     length=3cm,
+     grid,
+     grid={minor steps between steps}
+   },
+   grid layer/.style=, % none, so on top of data (bad idea)
+   visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    %
+    执行此样式时，其中存储的键以|/tikz|前缀执行。通常你只应把此样式设为空或|on background layer|。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/every grid}
+    此样式为网格线提供整体配置选项。默认设为：
+    %
+\begin{codeexample}[code only]
+low=min, high=max
+\end{codeexample}
+    %
+    这使网格线在可视化时横跨所有可能值，这通常正是期望行为（|low|和|high|键见第~\ref{section-dv-visualize-ticks}节）。你可向此样式追加|style|键以配置网格线整体外观。需要注意，|every grid|内对|style|的设置优先于|every major grid|和|every minor grid|中的设置。下面的例子让所有网格线变成虚线（一般来说这不是好主意，因为会造成干扰性的背景图案）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes,
+   all axes={length=3cm, grid},
+   every grid/.append style={style=densely dashed},
+   visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/every major grid}
+    此样式配置主网格线外观。它通过调用|style|键、设置适当的 \tikzname\ 选项来可视化主网格线。此样式的默认定义为：
+    %
+\begin{codeexample}[code only]
+style = {help lines, thin, black!25}
+\end{codeexample}
+    %
+    下面的例子使用细的蓝色主网格线：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes,
+   all axes={
+     length=3cm,
+     grid,
+     grid={minor steps between steps}
+   },
+   every major grid/.style = {style={blue, thin}},
+   visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    %
+    如所见，这在视觉上并不太悦目。网格线默认设置在大多数情形下应能工作；不过，当打印或投影图形遇到问题时，你可能希望提高黑色浓度。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/every minor grid}
+    工作方式同|every major grid|。默认是
+    %
+\begin{codeexample}[code only]
+style = {help lines, black!25}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/every subminor grid}
+    工作方式同|every major grid|。默认是
+    %
+\begin{codeexample}[code only]
+style = {help lines, black!10}
+\end{codeexample}
+    %
+\end{stylekey}
+
+
+\subsubsection{刻度与网格线样式：刻度与刻度标签样式}
+\label{section-dv-styling-ticks}
+
+刻度与刻度标签的样式与网格线样式有些类似。先从刻度\emph{标记}（表示刻度的小线）开始。绘制此标记时，应用以下样式：
+%
+\begin{enumerate}
+    \item |every ticks|.
+    \item |every major ticks|、|every minor ticks|或|every subminor ticks|，取决于要可视化的刻度种类。
+    \item 为单个刻度局部指定的选项，见第~\ref{section-dv-local-styles}节。
+    \item |tick layer|
+    \item |every odd tick|或|every even tick|，见第~\ref{section-dv-stacking}节。
+    \item |draw|
+    \item |styling|，见第~\ref{section-dv-style}节。
+\end{enumerate}
+
+对于刻度标签节点（在刻度位置包含属性值文字表示的节点），应用以下样式：
+%
+\begin{enumerate}
+    \item |every ticks|.
+    \item |every major ticks|、|every minor ticks|或|every subminor ticks|，取决于要可视化的刻度种类。
+    \item 为单个刻度局部指定的选项，见第~\ref{section-dv-local-styles}节。
+    \item |tick node layer|
+    \item |every odd tick|或|every even tick|，见第~\ref{section-dv-stacking}节。
+    \item |styling|，见第~\ref{section-dv-style}节。
+    \item |node styling|，见第~\ref{section-dv-style}节。
+\end{enumerate}
+
+\begin{stylekey}{/tikz/data visualization/every ticks}
+    此样式允许你用|style|和|node style|键配置刻度外观。下面是此样式的（大致）默认定义：
+    %
+\begin{codeexample}[code only]
+node style={
+  font=\footnotesize,
+  inner sep=1pt,
+  outer sep=.1666em,
+  rounded corners=1.5pt
+}
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/every major ticks}
+    默认是
+    %
+\begin{codeexample}[code only]
+  style={line cap=round}, tick length=2pt
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/every minor ticks}
+    默认是
+    %
+\begin{codeexample}[code only]
+  style={help lines,thin, line cap=round}, tick length=1.4pt
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/every subminor ticks}
+    默认是
+    %
+\begin{codeexample}[code only]
+  style={help lines, line cap=round}, tick length=0.8pt
+\end{codeexample}
+    %
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/tick layer (initially on background layer)}
+    与|grid layer|一样，此键指定刻度应放在哪个层。
+\end{stylekey}
+
+\begin{stylekey}{/tikz/data visualization/tick node layer (initially \normalfont empty)}
+    类似|tick layer|，但用于节点。默认刻度节点放在主层，因此当刻度节点位于数据内部时，它们在数据之上。
+\end{stylekey}
+
+
+\subsubsection{刻度与网格线样式：特殊刻度}
+
+有时你可能希望让少数刻度与其他刻度样式不同。例如，在|school book axes|轴系统中，|0|位置的刻度标签只应出现在一条轴上，且该标签应略微偏移。很多情况下这很容易实现：当你用|at|或|also at|选项“手工”添加刻度时，可以在方括号中加入任何特殊选项。
+
+然而，某些情形下特殊刻度位置已由你自动计算好，例如由|step|键或写|tick=some|计算。这时用|also at|添加带所需选项的刻度标记，会在选项错误的刻度标记之外再显示一个选项正确的刻度标记。这种情形下，以下选项可能有帮助：
+
+\begin{key}{/tikz/data visualization/options at=\meta{value} |as [|\meta{options}|]|}
+    此键使\meta{options}对\meta{value}处的任意刻度标记执行，此外还保留该位置已给出的任何选项：
+    %
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization [
+  scientific axes,
+  visualize as smooth line,
+  x axis={ticks={major={
+    options at = 3    as [no tick text],
+    also at    = (pi) as
+      [{tick text padding=1ex}] $\pi$}}}]
+data [format=function] {
+  var x : interval[0:2*pi];
+  func y = sin(\value x r);
+};
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/no tick text at=\meta{value}}
+    |options at=|\meta{value}| as [no tick text]|的简写。
+\end{key}
+
+\subsubsection{刻度与网格线样式：样式化与值的排版}
+\label{section-dv-local-styles}
+\label{section-dv-tick-labels}
+
+\todosp{why 2 labels?} |at|和|also at|键允许你提供逗号分隔的\meta{value}列表，指定刻度或网格线应放置的位置。最简单情形中，\meta{value}只是一个数字。但通用语法允许三种不同的\meta{value}：
+%
+\begin{enumerate}
+    \item \meta{value}
+    \item \meta{value} |as| |[|\meta{local options}|]|
+    \item \meta{value} |as| \opt{|[|\meta{local options}|]|} \meta{text}
+\end{enumerate}
+
+第一种情形中，\meta{value}只是像任何其他属性值那样解释的数字。
+
+第二种情形：出现关键字|as|，后跟方括号中的某些选项，但右方括号后没有内容。当显示位置\meta{value}处的刻度或网格线时，先执行\meta{local options}。它们可用|style|或|node style|键配置这单个刻度或网格线的外观。你也可以用|low|或|high|之类的键影响网格线或刻度的大小，或用|tick text at low|之类的键显式隐藏或显示刻度标签。
+
+第三种情形（只对|ticks|重要，对|grid|不重要）与第二种相同，但显示为刻度标签的文本是\meta{text}，而非自动生成的刻度标签。刻度标签的自动生成下文说明。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes=clean,
+   x axis={length=2.5cm, ticks={major at={
+         5,
+         6 as [style=red],
+         7 as [{style=blue, low=-1em}],
+         8 as [style=green] $2^3$,
+         10 as ten
+       }}},
+   visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+
+像“2”或“17”这样的值可直接用作\meta{text}显示在刻度标签节点中。然而，当待显示值为$0.0000000015$时就更麻烦了，因为我们通常（但不总是）更希望显示$1.5 \cdot 10^{-9}$这样的形式。我们还可能希望添加单位，如$23\mathrm{m}/\mathrm{s}$。最后，我们可能希望把$3.141$这样的数字替换为$\pi$。出于这些原因，数据可视化系统并不把待显示值作为纯文本直接放入节点，而是把数字传给一个\emph{排版器}，其职责是利用 \TeX\ 的排版能力把这个数字排得美观。如上所述，唯一例外是|at|和|also at|键的第三种语法：无论排版器通常会做什么，\meta{text}都被直接放入刻度标签节点。
+
+自动排版产生的文本按如下方式计算：
+%
+\begin{enumerate}
+    \item 把键|tick prefix|的当前内容放入节点。
+    \item 接着调用键|tick typesetter|，它以科学记数法的刻度\meta{value}为参数。
+    \item 最后加入键|tick suffix|的内容。
+\end{enumerate}
+
+下面详细看看这些键：
+
+\begin{key}{/tikz/data visualization/tick prefix=\meta{text} (initially \normalfont empty)}
+    \meta{text}被放在每个排版后刻度的前面：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes, all axes={ticks=few, length=2.5cm},
+   x axis={ticks={tick prefix=$\langle$, tick suffix=$]$}},
+   visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/tick suffix=\meta{text} (initially \normalfont empty)}
+    工作方式同|tick prefix|。此键特别适合给每个刻度标签添加“cm”或“$\mathrm m/\mathrm s$”之类的单位。为此有一个（近乎）更易记的别名：
+    %
+    \begin{key}{/tikz/data visualization/tick unit=\meta{roman math text}}
+        |tick suffix={$\,\rm|\meta{roman math text}|$}|的简写：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization
+  [scientific axes, all axes={length=3cm},
+   x axis={ticks={tick unit=s}},
+   y axis={ticks={tick unit=m/s^2}},
+   visualize as line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    \end{key}
+\end{key}
+
+\begin{key}{/tikz/data visualization/tick typesetter=\meta{value}}
+    对每个应排版的数字都会调用此键。参数\meta{value}为科学记数法（如$10$写作|1.0e1|）。默认此键对其参数应用|\pgfmathprintnumber|。该命令是功能强大的数字打印器，其配置见第~\ref{pgfmath-numberprinting}节。
+
+    你可以为此键编写底层代码，改用不同排版机制。下面是一个（尚未完全完成的）例子，展示如何（比如说）以$\pi$的倍数形式打印数字：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\def\mytypesetter#1{%
+  \pgfmathparse{#1/pi}%
+  \pgfmathprintnumber{\pgfmathresult}$\pi$%
+}
+\tikz \datavisualization
+  [school book axes, all axes={unit length=1.25cm},
+   x axis={ticks={step=(0.5*pi), tick typesetter/.code=\mytypesetter{##1}}},
+   y axis={include value={-1,1}},
+   visualize as smooth line]
+  data [format=function] {
+    var x : interval [0.5:7];
+    func y = sin(\value x r);
+  };
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{堆叠刻度}
+\label{section-dv-stacking}
+
+有时刻度标签文本太长或太多，相邻刻度标签的文本会重叠（或内边距过小）：
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes,
+                          all axes={length=2.5cm},
+                          visualize as smooth line]
+  data [format=function] {
+    var y : interval[-100:100];
+    func x = \value y*\value y;
+  };
+\end{codeexample}
+%
+有两种方法解决此问题：
+%
+\begin{itemize}
+    \item 可以旋转水平轴上的标签：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes,
+                          all axes={length=2.5cm},
+                          x axis={ticks={node style={rotate=90, anchor=east}}},
+                          visualize as smooth line]
+  data [format=function] {
+    var y : interval[-100:100];
+    func x = \value y*\value y;
+  };
+\end{codeexample}
+        %
+        这常是好方案，但可能不易读。也可考虑只把标签旋转$45^\circ$或$30^\circ$。
+    \item 可以为不同刻度指定节点的不同平移量，使刻度文本不再重叠。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes,
+                          all axes={length=2.5cm},
+                          x axis={ticks={major at={0,4000,8000,
+                                2000 as [node style={yshift=-1em}],
+                                6000 as [node style={yshift=-1em}],
+                                10000 as [node style={yshift=-1em}]}}},
+                          visualize as smooth line]
+  data [format=function] {
+    var y : interval[-100:100];
+    func x = \value y*\value y;
+  };
+\end{codeexample}
+        %
+        然而，上述“手工”指定平移并非总能可行，尤其当刻度位置应自动计算时。这时可使用|stack|选项，它易用得多且效果更好：
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes,
+                          all axes={length=2.5cm}, x axis={ticks=stack},
+                          visualize as smooth line]
+  data [format=function] {
+    var y : interval[-100:100];
+    func x = \value y*\value y;
+  };
+\end{codeexample}
+        %
+\end{itemize}
+
+|stack|选项实际上只是一个样式，让你使用带标签刻度的通用奇偶机制。每当创建一个还要绘制刻度标签的刻度标记时，会发生两件特殊的事：
+%
+\begin{enumerate}
+    \item 对每个奇数刻度标记执行|every odd tick|样式，对每个偶数刻度标记执行|every even tick|。这里“奇数”“偶数”是相对于刻度被加入各主、次、次次级刻度|at|位置列表的顺序，而非它们在轴上出现的顺序。因此，当你写
+        %
+\begin{codeexample}[code only]
+ticks={major at={1,2,3,4}, major at={0,-1,-2}, minor at={9,8,7}}
+\end{codeexample}
+        %
+        那么对|1|、|3|、|0|、|-2|以及|9|、|7|执行|every odd tick|，而对位置|2|、|4|、|-1|以及|8|执行|every even tick|。
+    \item 当刻度节点标签显示在刻度标记的|low|位置时，键|tick text low even padding|中存储的尺寸被加到|low|值上。只要此外边距非零（默认为零），偶数刻度标记的长度就会增加，刻度标签节点放在离轴更远的位置。
+
+        对高位标签刻度以及偶数位置，也存在类似的内边距键。
+\end{enumerate}
+
+\begin{key}{/tikz/data visualization/tick text low even padding=\meta{dimension} (initially 0pt)}
+    当刻度标签显示在偶数刻度的低位时，把\meta{distance}加到|low|值上，另见第~\ref{section-dv-visualize-ticks}节。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes,
+                          all axes={length=2.5cm},
+                          x axis={ticks={tick text low even padding=-1em}},
+                          visualize as smooth line]
+  data [format=function] {
+    var y : interval[-100:100];
+    func x = \value y*\value y;
+  };
+\end{codeexample}
+    %
+    请注意，\meta{dimension}通常应为非正。
+\end{key}
+
+以下键工作方式类似：
+%
+\begin{key}{/tikz/data visualization/tick text low odd padding=\meta{dimension} (initially 0pt)}
+\end{key}
+%
+\begin{key}{/tikz/data visualization/tick text high even padding=\meta{dimension} (initially 0pt)}
+\end{key}
+%
+\begin{key}{/tikz/data visualization/tick text high odd padding=\meta{dimension} (initially 0pt)}
+\end{key}
+
+\begin{key}{/tikz/data visualization/tick text odd padding=\meta{dimension}}
+    同时设置|tick text odd low padding|和|tick text odd high padding|的简写。
+\end{key}
+
+\begin{key}{/tikz/data visualization/tick text even padding=\meta{dimension}}
+    同时设置|tick text even low padding|和|tick text even high padding|的简写。
+\end{key}
+
+\begin{key}{/tikz/data visualization/tick text padding=\meta{dimension}}
+    把所有文本内边距设为\meta{dimension}。
+\end{key}
+
+\begin{key}{/tikz/data visualization/stack=\meta{dimension} (default 1em)}
+    |tick text even padding=|\meta{dimension}的简写。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes,
+                          all axes={length=2.5cm},
+                          x axis={ticks={stack=1.5em}},
+                          visualize as smooth line]
+  data [format=function] {
+    var y : interval[-100:100];
+    func x = \value y*\value y;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+\begin{key}{/tikz/data visualization/stack'=\meta{dimension}}
+    |tick text odd padding=|\meta{dimension}的简写。与|stack|的区别在于：被“下移”的值集合恰好与|stack|“下移”的值集合互换。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes,
+                          all axes={length=2.5cm},
+                          x axis={ticks=stack'},
+                          visualize as smooth line]
+  data [format=function] {
+    var y : interval[-100:100];
+    func x = \value y*\value y;
+  };
+\end{codeexample}
+    %
+\end{key}
+
+请注意，上述键影响一条轴的所有刻度标签，也包括你用|also at|键添加的特殊刻度。使用|stack|键时，应对此类键显式指定|tick text padding|：
+%
+\begin{codeexample}[
+    width=7cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\tikz \datavisualization
+  [scientific axes,
+   x axis={ticks={stack, many, major also at=
+     {(pi) as [{tick text padding=2.5em}] $\pi$}}},
+   visualize as smooth line]
+  data [format=function] {
+    var x : interval[0:(2*pi)];
+    func y = sin(\value x r);
+  };
+\end{codeexample}
+
+
+\subsubsection{参考：基本策略}
+\label{section-dv-strategies}
+
+\begin{key}{/tikz/data visualization/axis options/linear steps}
+    此策略把刻度放在按|step|当前值等距间隔的位置。
+
+    具体发生以下情况：设$a$为沿轴数据值的最小值，$b$为最大值。设当前\emph{步长}为$s$（步长用|step|选项设置，见下文），当前\emph{相位}为$p$（用|phase|选项设置）。然后把刻度放在区间$[a,b]$内所有位置$i\cdot s + p$处，其中$i$取所有整数。
+
+    以上述方式计算出的刻度位置是\emph{主}步位置。除此之外，若键|minor steps between steps|设为某数字$n$，则在每两个主刻度之间引入$n$个次刻度（在最后一个主刻度前后也引入，前提是值仍落在区间$[a,b]$内）。请注意，若$n$为$1$，则在任意两个主刻度正中添加一个次刻度。要把两个主刻度之间的区间等分为十个次间隔，使用值$9$（而非$10$）。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \datavisualization
+    [scientific axes={inner ticks, width=3cm},
+     x axis={ticks={step=3, minor steps between steps=2}},
+     y axis={ticks={step=.36}},
+     visualize as scatter]
+    data {
+      x, y
+      17, 30
+      34, 32
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+\label{section-dv-exponential-strategy}
+
+\begin{key}{/tikz/data visualization/axis options/exponential steps}
+    此策略在适合对数图的位置产生刻度。当你给某条轴使用|logarithmic|选项时，它被自动选中。
+
+    具体发生以下情况：与|linear steps|一样给定数字$a$、$b$、$s$、$p$。然后，把主刻度放在区间$[a,b]$内所有位置$10^{i\cdot s+p}$处，$i \in \mathbb{Z}$。
+
+    次步以与|linear steps|相同的方式添加，特别地，它们在主步之间\emph{线性}插值。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\begin{tikzpicture}
+  \datavisualization
+    [scientific axes,
+     x axis={logarithmic, length=2cm, ticks={step=1.5}},
+     y axis={logarithmic, ticks={step=1, minor steps between steps=9}},
+     visualize as scatter]
+    data {
+      x, y
+      1, 10
+      1000, 1000000
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsubsection{高级：定义新的放置策略}
+
+\begin{key}{/tikz/data visualization/axis options/tick placement strategy=\meta{macro}}
+    此键可用于安装所谓\emph{刻度放置策略}。每当使用|visualize ticks|请求可视化某些刻度时，都会检查是否应创建自动刻度。设置以下键时即属此情形：
+    %
+    \begin{key}{/tikz/data visualization/compute step=\meta{code}}
+        \meta{code}应为刻度放置策略中\meta{macro}所用的步长计算一个合适值。
+
+        例如，|step|键把|compute step|设为|\def\tikz@lib@dv@step{#1}|。因此，写|step=5|时，期望步长|5|通过宏|\tikz@lib@dv@step|传达给\meta{macro}。
+    \end{key}
+
+    只要|compute step|被设为非空值，可视化刻度时就执行\meta{macro}。通常\meta{macro}先调用存储在|compute step|键中的\meta{code}，然后实现某种策略，利用计算出或期望的步长值创建适当的|at|命令。确切地说，它应用适当的|at|值设置|major|、|minor|和/或|subminor|键。
+
+    在\meta{macro}调用内部，宏|\tikzdvaxis|已被设为需要计算默认刻度的轴名。这使你能访问该轴|scaling mapper|中存储的最小值和最大值。
+    %
+\begin{codeexample}[width=7cm,preamble={\usetikzlibrary{datavisualization}}]
+\def\silly{
+  \tikzdatavisualizationset{major={at={
+        2,3,5,7,11,13}}}
+}
+\begin{tikzpicture}
+  \datavisualization [
+    scientific axes, visualize as scatter,
+    x axis={tick placement strategy=\silly}
+    ]
+    data {
+      x, y
+      0, 0
+      15, 15
+    };
+\end{tikzpicture}
+\end{codeexample}
+    %
+\end{key}
+
+
+\subsection{高级：创建新轴系统}
+
+|datavisualization|库自带若干预定义轴系统，如|scientific axes=clean|，但也可以定义新轴系统。定义涉及以下步骤：
+%
+\begin{enumerate}
+    \item 创建若干条轴。
+    \item 配置这些轴的属性，如长度或默认缩放。
+    \item 创建轴的图形表示。
+    \item 创建刻度和网格线的图形表示。
+\end{enumerate}
+
+第一步用|new ... axis|键创建新轴，最后几步用|visualize ...|键创建轴的图形表示。
+
+请注意，轴系统无法控制实际属性取值范围，也无法控制需要绘制哪些刻度。轴系统只能提供良好默认值，然后指定刻度或标签应\emph{如何}绘制、在页面\emph{何处}——但不能指定在哪些值处。
+
+下文以一个贯穿例子开发轴系统|our system|，它实现以下功能：$x$轴看起来像普通科学轴系统，但实际上有两条$y$轴：一条在左、一条在右，各使用不同属性，二者共存于同一张图片。
+
+
+\subsubsection{创建轴}
+
+新轴系统作为带|/tikz/data visualization|前缀的样式键创建。于是我们写：
+%
+\begin{codeexample}[code only]
+\tikzset{
+  data visualization/our system/.style={
+    ...
+  }
+}
+\end{codeexample}
+
+我们的系统需要三条轴：$x$轴、左轴和右轴。由于它们都是笛卡尔轴，写如下内容：
+%
+\begin{codeexample}[code only]
+\tikzset{
+  data visualization/our system/.style={
+    new Cartesian axis=x axis,
+    new Cartesian axis=left axis,
+    new Cartesian axis=right axis,
+    x axis={attribute=x},
+    left axis={unit vector={(0cm,1pt)}},
+    right axis={unit vector={(0cm,1pt)}},
+  }
+}
+\end{codeexample}
+%
+如所见，我们还配置成$x$轴默认使用|x|属性（用户之后可写|x axis={attribute=|\meta{some other attribute}|}|更改），但不配置|left axis|或|right axis|的属性。我们还让左、右轴指向上方（|x axis|此处无需配置，因为笛卡尔轴默认指向右）。原因是|left|不是特别好的属性名，这样可确保用户自己挑选（希望是好的）名称。
+
+下一步为各轴定义标准缩放。这里可与|scientific axes|相同，于是向|our system|定义中加入以下键：
+%
+\begin{codeexample}[code only]
+x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}}
+\end{codeexample}
+
+现在已有足够内容可以试用系统，虽然还看不到任何轴或刻度，但能看到属性的正确缩放。先定义一个数据组：
+%
+\begin{codeexample}[setup code]
+\tikz \datavisualization data group {people and money} = {
+    data [set=people 1] {
+      time, people
+      1900, 1000000000
+      1920, 1500000000
+      1930, 2000000000
+      1980, 3000000000
+    }
+    data [set=people 2] {
+      time, people
+      1900, 2000000000
+      1920, 2500000000
+      1940, 4000000000
+      2000, 5700000000
+    }
+    data [set=money 1] {
+      time, money
+      1910, 1.1
+      1920, 2
+      1930, 5
+      1980, 2
+    }
+    data [set=money 2] {
+      time, money
+      1950, 3
+      1960, 3
+      1970, 4
+      1990, 3.5
+    }
+  };
+\end{codeexample}
+
+\begin{codeexample}[setup code,hidden]
+\tikzdatavisualizationset{
+  our system/.style={
+    new Cartesian axis=x axis,
+    new Cartesian axis=left axis,
+    new Cartesian axis=right axis,
+    x axis={attribute=x},
+    left axis={unit vector={(0cm,1pt)}},
+    right axis={unit vector={(0cm,1pt)}},
+    x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+    left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+    right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}}
+  }
+}
+\end{codeexample}
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=4cm},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={people 1, people 2, money 1, money 2},
+    people 1={style={visualizer color=blue}},
+    people 2={style={visualizer color=blue!50}},
+    money 1={style={visualizer color=red}},
+    money 2={style={visualizer color=red!50}}]
+  data group {people and money};
+\end{codeexample}
+
+\subsubsection{可视化轴}
+\label{section-dv-visualize-axis}
+
+现在必须把轴本身显示出来。为此可使用|visualize axis|键：
+
+\begin{key}{/tikz/data visualization/axis options/visualize axis=\meta{options}}
+    此键作为选项传给一条轴。它使数据可视化期间创建该轴的图形表示。\meta{options}用于确定轴应绘制在何处、应有多长。例如，我们可以指定一条轴绘制在另一条轴的最小值处，或另一条轴取|0|值的位置。
+
+
+    \medskip
+    \textbf{goto、high 与 low 键。}在我们的例子中，|left axis|应显示在左侧，即|x axis|取最小值的位置。为指定这一点，使用以下代码：
+    %
+\begin{codeexample}[code only]
+left axis={ visualize axis={ x axis={ goto=min } }
+\end{codeexample}
+    %
+    如所见，我们可把另一条轴作为\meta{option}传给|visualize axis|，再向该轴依次传入以下键：
+    %
+    \begin{key}{/tikz/data visualization/axis options/goto=\meta{value}}
+        此键可传给一条轴。它把该轴监控的属性设为给定\meta{value}，通常是某个数字。不过，\meta{value}也可以是以下之一，会触发特殊行为：
+        %
+        \begin{itemize}
+            \item |min|：把属性设为它沿该轴达到的最小值。
+            \item |max|：类似|min|。
+            \item |padded min|：这同样把轴监控的\meta{attribute}设为与|min|相同的值。此外，子键|/data point/|\meta{attribute}|/offset|被设为当前最小值内边距，详见后文|padding min|的描述。其效果是：属性所“意指”的实际点沿属性轴偏移该内边距。
+            \item |padded max|：类似|padded min|。
+        \end{itemize}
+    \end{key}
+
+    |right axis|以同样方式可视化，只是用|goto=max|。$x$轴实际上需要\emph{可视化两次}：一次在底部，一次在顶部。因此要为该轴调用两次|visualize axis|：
+    %
+\tikzdatavisualizationset{
+  our system/.style={
+    new Cartesian axis=x axis,
+    new Cartesian axis=left axis,
+    new Cartesian axis=right axis,
+    x axis={attribute=x},
+    left axis={unit vector={(0cm,1pt)}},
+    right axis={unit vector={(0cm,1pt)}},
+    x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+    left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+    right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}}
+  }
+}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{datavisualization}},
+    pre={\tikzdatavisualizationset{
+  our system/.style={
+    new Cartesian axis=x axis,
+    new Cartesian axis=left axis,
+    new Cartesian axis=right axis,
+    x axis={attribute=x},
+    left axis={unit vector={(0cm,1pt)}},
+    right axis={unit vector={(0cm,1pt)}},
+    x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+    left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+    right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}}
+  }
+}}]
+\tikzset{
+  data visualization/our system/.append style={
+    left axis= {visualize axis={x axis=   {goto=min}}},
+    right axis={visualize axis={x axis=   {goto=max}}},
+    x axis=    {visualize axis={left axis={goto=min}},
+                visualize axis={left axis={goto=max}}},
+ }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=4cm},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+
+    还有一个与|goto|类似但语义略有不同的键：
+    %
+    \begin{key}{/tikz/data visualization/axis options/goto pos=\meta{fraction}}
+        此键工作方式同|goto|，只是\meta{fraction}不解释为值，而解释为该轴最小值与最大值之间路程的比例。
+
+        设某轴的属性取值区间为$[500,1000]$，合理区间为$[1,3]$。那么\meta{fraction}为|0|时，映射过程从合理区间选值$1$；\meta{fraction}为|1|时选合理区间位置$3$；\meta{fraction}为|0.25|时选位置$1.5$，因为它距$1$到$3$的四分之一。
+
+        请注意，对|goto pos|选项而言，属性取值区间和属性变换函数都不重要——\meta{fraction}是相对合理区间计算的。还要注意，不计算合理区间中分数位置所对应的实际属性值。
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{datavisualization}},
+    pre={\tikzdatavisualizationset{
+  our system/.style={
+    new Cartesian axis=x axis,
+    new Cartesian axis=left axis,
+    new Cartesian axis=right axis,
+    x axis={attribute=x},
+    left axis={unit vector={(0cm,1pt)}},
+    right axis={unit vector={(0cm,1pt)}},
+    x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+    left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+    right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}}
+  }
+}}]
+\tikzset{
+  data visualization/our system/.append style={
+    x axis=    {visualize axis={left axis={goto pos=0.25}},
+                visualize axis={left axis={goto pos=0.5}}},
+ }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=4cm},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+    \end{key}
+
+    默认可视化一条轴时，它横跨被监控属性所有可能值的集合，即从|min|到|max|。但实际上有两个键允许你调整这一点：
+    %
+    \begin{key}{/tikz/data visualization/low=\meta{value}}
+        这是轴可视化起始处的属性值。允许使用与|goto|相同的特殊值（如|min|或|padded min|，也包括|0|或|1|）。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/high=\meta{value}}
+        类似|low|，但用于轴的结束处。
+    \end{key}
+
+    默认对轴可视化设置|low=min|和|high=max|。另一种合理设置是|low=padded min|和|high=padded max|。以下键提供其简写：
+    %
+    \begin{key}{/tikz/data visualization/padded}
+        |low=padded min, high=padded max|的简写。
+    \end{key}
+    %
+    以|scientific axes=clean|为例。这里每条轴实际绘制三次：一次在最小值、一次在最大值，再一次在填充后的最小值。
+
+
+    \medskip
+    \textbf{轴线。}绘制轴时，\tikzname{}并不只是从|low|位置向|high|位置画一条直线。实际上，数据可视化系统内部使用|\pgfpathdvmoveto|和|\pgfpathdvlineto|两条命令。某些情形下它们会用曲线替代直线。例如在极坐标系中，若某条轴应沿固定半径的角度轴绘制，则用圆弧代替直线。
+
+
+    \medskip
+    \textbf{轴的样式。}如所见，我们现在得到了想要的轴（但没有刻度，刻度可视化后文解释）。不过轴只是一条黑线。我们可以像设置刻度和网格线样式那样\emph{设置}轴样式，见第~\ref{section-dv-style}节。具体执行以下样式：
+    %
+    \begin{enumerate}
+        \item |axis layer|
+        \item |every axis|
+        \item |styling|
+    \end{enumerate}
+    %
+    此外，甚至在执行|every axis|之前，先执行|low=min|和|high=max|。
+
+    \begin{stylekey}{/tikz/data visualization/axis layer (initially on background layer)}
+        绘制轴所在的层。详见第~\pageref{section-dv-grid-layer}页|grid layer|的描述。
+    \end{stylekey}
+
+    \begin{stylekey}{/tikz/data visualization/every axis}
+        把轴的样式放这里。通常把此样式设为|style={black!50}|是个好主意。
+    \end{stylekey}
+
+    回忆一下，|styling|键用|style|键设置，见第~\ref{section-dv-style}节。
+    %
+% TODOsp: codeexamples: What is this empty `\tikzset` good for?
+\tikzset{
+}
+\begin{codeexample}[
+    preamble={\usetikzlibrary{datavisualization}},
+    pre={\tikzdatavisualizationset{
+  our system/.style={
+    new Cartesian axis=x axis,
+    new Cartesian axis=left axis,
+    new Cartesian axis=right axis,
+    x axis={attribute=x},
+    left axis={unit vector={(0cm,1pt)}},
+    right axis={unit vector={(0cm,1pt)}},
+    x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+    left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+    right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}}
+  }
+}}]
+\tikzset{
+  data visualization/our system/.append style={
+    every axis/.style={style=black!50}, % make this the default
+    left axis= {visualize axis={x axis=   {goto=min}, style=red!75}},
+    right axis={visualize axis={x axis=   {goto=max}, style=blue!75}},
+    x axis=    {visualize axis={left axis={goto=min}},
+                visualize axis={left axis={goto=max}}},
+ }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=4cm},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+\tikzset{
+  data visualization/our system/.append style={
+    every axis/.style={style=black!50}, % make this the default
+    left axis= {visualize axis={x axis=   {goto=min}, style=red!75}},
+    right axis={visualize axis={x axis=   {goto=max}, style=blue!75}},
+    x axis=    {visualize axis={left axis={goto=min}},
+                visualize axis={left axis={goto=max}}},
+ }
+}
+
+
+    \medskip
+    \textbf{轴的内边距。}可视化轴时，常宜让它“稍长一点”或“离边界远一点”，因为轴的可视化不应干扰实际数据。为此可为轴指定\emph{内边距}：
+
+    \begin{key}{/tikz/data visualization/axis options/padding min=\meta{dimension}}
+        每当使用|goto=padded min|时使用此尺寸。然后把\meta{dimension}放入轴所监控属性的|offset|子键。当数据点由线性变换器变换、且该子键非零时，加上此偏移。（对极坐标变换器的角度轴，\meta{dimension}解释为附加角度而非附加距离。）请注意，\meta{dimension}通常应为负，因为“加上\meta{dimension}”会使轴变长（因为它从更小的值开始）。标准轴系统把内边距设为某个默认值并将其纳入考虑：
+        %
+\begin{codeexample}[
+    width=8cm,
+    preamble={\usetikzlibrary{datavisualization.formats.functions}},
+]
+\begin{tikzpicture}
+  \datavisualization [scientific axes=clean,
+                      x axis={padding min=-1cm},
+                      visualize as smooth line]
+    data [format=function] {
+      var x : interval [-3:5];
+      func y = \value x * \value x;
+    };
+\end{tikzpicture}
+\end{codeexample}
+
+        使用填充并配合|padded|键，可把轴可视化得“离实际数据稍远”：
+        %
+\begin{codeexample}[
+    preamble={\usetikzlibrary{datavisualization}},
+    pre={\tikzdatavisualizationset{
+  our system/.style={
+    new Cartesian axis=x axis,
+    new Cartesian axis=left axis,
+    new Cartesian axis=right axis,
+    x axis={attribute=x},
+    left axis={unit vector={(0cm,1pt)}},
+    right axis={unit vector={(0cm,1pt)}},
+    x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+    left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+    right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}}
+  }
+}%
+\tikzset{
+  data visualization/our system/.append style={
+    every axis/.style={style=black!50}, % make this the default
+    left axis= {visualize axis={x axis=   {goto=min}, style=red!75}},
+    right axis={visualize axis={x axis=   {goto=max}, style=blue!75}},
+    x axis=    {visualize axis={left axis={goto=min}},
+                visualize axis={left axis={goto=max}}},
+ }
+}}]
+\tikzset{
+  data visualization/our system/.append style={
+    all axes=  {padding=.5em},
+    left axis= {visualize axis={x axis=   {goto=padded min}, padded}},
+    right axis={visualize axis={x axis=   {goto=padded max}, padded}},
+    x axis=    {visualize axis={left axis={goto=padded min}, padded},
+                visualize axis={left axis={goto=padded max}, padded}},
+ }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=3cm},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/axis options/padding max=\meta{dimension}}
+        工作方式同|padding min|，但\meta{dimension}通常应为正。
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/axis options/padding=\meta{dimension}}
+        把|padding min|设为\meta{dimension}的负值，|padding max|设为\meta{dimension}。
+    \end{key}
+\end{key}
+
+
+\subsubsection{可视化网格线}
+\label{section-dv-visualize-gridlines}
+
+如前所述，|grid|键用于原则上指定网格线应绘制在哪些位置。但此键并不真正导致任何网格线被绘制。相反，轴系统使用|visualize grid|键指定网格线如何绘制。
+
+\begin{key}{/tikz/data visualization/axis options/visualize grid=\meta{options}}
+    此键传给一条轴。它使网格线绘制在该轴|grid|键指定的位置。\meta{options}控制网格线在何处、如何绘制。
+
+
+    \medskip
+    \textbf{方向轴。}乍看之下，人们可能以为某条轴的网格线只需在该轴最小值与最大值之间垂直于轴绘制。然而实际情况要复杂一些：
+    %
+    \begin{enumerate}
+        \item 网格线意在指示某属性取固定值的所有位置。但这样一来，网格线其实不必是网格\emph{线}。例如考虑三维轴系统：$x$坐标|3|的“网格线”实际上是一个“网格平面”。
+        \item 对极坐标系和固定半径，某一半径处的位置集合不是直线而是圆弧。对更复杂的坐标系（如三维球面投影产生的坐标系），网格线完全可能是相当复杂的曲线。
+    \end{enumerate}
+    %
+    |visualize grid|命令按如下方式处理这些复杂情况：
+    %
+    \begin{enumerate}
+        \item 网格线始终是线，不是平面或体积。这意味着在三维轴系统、$x$属性为|3|的例子中，必须选择该位置的网格线“沿”$y$轴还是“沿”$z$轴。不过可以调用|visualize grid|命令两次，每个方向一次，使两个方向都显示网格线。
+        \item 网格线通过移动到起始位置、再 lineto 到目标位置创建。但“moveto”和“lineto”是通过调用数据可视化系统的特殊命令完成的。这些特殊命令让坐标系“察觉”线沿某条轴，从而允许用适当曲线替代直线。例如极轴系统就采用此策略。
+    \end{enumerate}
+
+    由上述讨论，要为取值$v$的属性$a$创建网格线，需要指定一条线应“沿”之绘制的轴。只有两条轴时，这通常是“另一条轴”。此“另一条轴”用以下键指定：
+    %
+    \begin{key}{/tikz/data visualization/direction axis=\meta{axis name}}
+        每次使用|visualize axis|时都必须把此键作为\meta{option}传入。绘制网格线时，属性$a$被设为$v$，轴\meta{axis name}的属性先设为|low|当前值、再设为|high|。然后用|\pgfpathdvlineto|在这两个位置之间画线。
+    \end{key}
+    %
+    |low|和|high|键与|visualize axis|键中使用的相同。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [
+    xyz Cartesian cabinet,
+    all axes={visualize axis={low=0, style=->}},
+    x axis={visualize grid={direction axis=y axis}, grid=many},
+    visualize as scatter]
+  data {
+    x, y, z
+    0, 0, 1
+    0, 1, 0
+    2, 2, 2
+  };
+\end{codeexample}
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [
+    xyz Cartesian cabinet,
+    all axes={visualize axis={low=0, style=->}, grid=many},
+    x axis={visualize grid={direction axis=z axis}},
+    z axis={visualize grid={direction axis=x axis},
+            visualize grid={direction axis=y axis},},
+    visualize as scatter]
+  data {
+    x, y, z
+    0, 0, 1
+    0, 1, 0
+    2, 2, 2
+  };
+\end{codeexample}
+
+
+    \medskip
+    \textbf{网格线样式。}绘制网格线时，按第~\ref{section-dv-styling-grid-lines}节所述应用样式。
+
+
+    \medskip
+    \textbf{主、次、次次级网格线。}|grid|选项允许你为每种网格线（主、次、次次级）指定一组应绘制这些网格线的不同值。相应地，也可以为每种网格线配置其绘制方式。为此，可在|visualize grid|的\meta{options}内使用|major|、|minor|、|subminor|以及|common|键。作为|grid|的选项时，这些键用于指定|at|值；作为|visualize grid|的选项时，它们用于配置不同种类的网格线。
+
+    大多数时候无需特殊配置，因为所有样式最好通过配置|every major grid|之类的键完成。只有当你希望（比如说）让|major|网格线的|low|或|high|值与|minor|网格线不同——这是相当不太可能的设置——或样式应偏离通常设置时，才需要使用|major|之类的键。
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikz \datavisualization [
+    xy Cartesian,
+    all axes={visualize axis={low=0, style=->},
+              grid={some, minor steps between steps}},
+    x axis=  {visualize grid={
+                direction axis=y axis,
+                minor={low=0.25, high=1.75, style=red!50}}},
+    visualize as scatter]
+  data {
+    x, y
+    0, 0
+    3, 3
+  };
+\end{codeexample}
+    %
+\end{key}
+
+回到带两个轴系统的|our system|例子，配置$x$轴网格线很直接：方向轴是另外两条轴之一（它们指向同一方向且取值范围相同）。对另外两条轴，我们用不同颜色彼此独立地可视化网格。
+%
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikzset{
+  data visualization/our system/.append style={
+    x axis=    {visualize grid={direction axis=left axis}},
+    left axis= {visualize grid={direction axis=x axis,
+                                common={style=red!50}}},
+    right axis={visualize grid={direction axis=x axis,
+                                common={style=blue!50}}},
+  }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=3cm, grid=many},
+    left axis ={attribute=money, grid=some},
+    right axis={attribute=people, grid=few},
+    visualize as line/.list={people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+
+
+\subsubsection{可视化刻度与刻度标签}
+\label{section-dv-visualize-ticks}
+
+\begin{key}{/tikz/data visualization/axis options/visualize ticks=\meta{options}}
+    可视化刻度包括（可能）绘制刻度标记和（可能）添加刻度节点。过程类似|visualize grid|：用户用|ticks|键配置一条轴想要多少刻度、在哪些位置。轴系统用|visualize ticks|键指定这些刻度实际应在何处显示。
+
+    网格线通常对每条轴与方向轴的组合只可视化一次；与此不同，同一轴的刻度标记可能在不同位置可视化。例如考虑|scientific axes|：
+    %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes, all axes={length=3cm},
+                          x axis={ticks={stack}},
+                          visualize as smooth line]
+  data [format=function] {
+    var x : interval [0:2];
+    func y = \value  x*\value x;
+  };
+\end{codeexample}
+    %
+    看看$y$轴上的刻度：在值|0|、|1|、|2|、|3|和~|4|处有刻度。它们既在左侧可视化（那里也显示刻度节点），又额外在右侧可视化，但只是小标记。类似地，$x$轴上的刻度出现在底部，也（以简单得多的形式）出现在顶部。$x$轴和$y$轴都调用了两次|visualize ticks|键。
+
+
+    \medskip
+    \textbf{刻度标记。}绘制刻度标记与可视化网格线相当类似；实际上可把刻度标记看作“迷你网格线”：它和网格线一样“指向一条轴”。但刻度始终是短直线——即使坐标系实际上是扭曲的（实验表明，像网格线那样跟随坐标系曲率的刻度难以辨认）。因此，|low|和|high|键的含义与|visualize grid|键中所用的不同。具体地，要为属性$a$的值$v$配置刻度标记的大小和位置，按如下步骤：
+    %
+    \begin{itemize}
+        \item |visualize ticks|键已把属性$a$设为$v$。
+        \item 现在应把|goto|或|goto pos|键与所有\emph{其他}轴配合使用，配置刻度标记相对这些其他选项应在何处显示。例如，假设我们想让|our system|中$x$轴的刻度标记在底部和顶部都出现。这对应于一次把|left axis|设为最小值、一次设为最大值：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikzset{
+  data visualization/our system/.append style={
+    x axis={visualize ticks={direction axis=left axis, left axis={goto=min}},
+            visualize ticks={direction axis=left axis, left axis={goto=max}},
+    }
+  }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=3cm, ticks=many},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+            %
+        \item 上例中，我们可能希望把底部和顶部的刻度缩短一点。为此使用|low|和|high|键：
+            %
+            \begin{key}{/tikz/data visualization/low=\meta{dimension}}
+                与|visualize ticks|选项配合使用时，|low|键包含一个尺寸，指定刻度“朝方向轴最小值方向”延伸的程度。更确切地说，可视化刻度标记时，在当前数据点处沿|direction axis|方向计算一个单位切向量，把该向量乘以\meta{dimension}得到刻度线的起始位置；结束位置由该向量乘以|high|值给出。
+
+                请注意，|low|键的\meta{dimension}通常应为负，|high|键的应为正。
+
+                对显示刻度标签节点的刻度标记，\meta{dimension}会被键（如|tick text even low padding|）的当前值增大，见
+                第~\ref{section-dv-stacking}节。
+            \end{key}
+            %
+            \begin{key}{/tikz/data visualization/high=\meta{dimension}}
+                类似|low|。
+            \end{key}
+            %
+            \begin{key}{/tikz/data visualization/tick length=\meta{dimension}}
+                |low=-|\meta{dimension}|, high=|\meta{dimension}的简写。
+            \end{key}
+
+            我们希望：上方的刻度可视化中|low|值为|0pt|，而下方的可视化中|high|值为|0pt|：
+            %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikzset{
+  data visualization/our system/.append style={
+    x axis={
+      visualize ticks={direction axis=left axis,high=0pt,left axis={goto=min}},
+      visualize ticks={direction axis=left axis,low=0pt,left axis={goto=max}},
+    }
+  }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=3cm, ticks=many},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+            %
+    \end{itemize}
+    %
+    要设置刻度标记样式，使用第~\ref{section-dv-styling-ticks}节详述的样式机制。
+
+
+    \medskip
+    \textbf{刻度标签节点。}在某些刻度位置，我们可能希望添加一个节点，指示该位置处属性的值。|visualize ticks|命令不影响节点中应显示什么文本——文本按第~\ref{section-dv-tick-labels}节所述指定并排版。
+
+    每次|visualize ticks|，对每个刻度位置最多创建两个刻度标签节点：一个在|low|位置，一个在|high|位置。以下键用于配置这两种情形中发生哪一种：
+    %
+    \begin{key}{/tikz/data visualization/tick text at low=\opt{\meta{true or false}} (default true)}
+        当你希望刻度标签节点放在每个刻度标记的|low|位置时，把此选项传给|visualize ticks|。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization}}]
+\tikzset{
+  data visualization/our system/.append style={
+    x axis={
+      visualize ticks={direction axis=left axis, left axis={goto=min},
+                       high=0pt, tick text at low, stack},
+      visualize ticks={direction axis=left axis, left axis={goto=max},
+                       low=0pt, tick text at high, stack}
+    }
+  }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, length=3cm, ticks=some},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/tick text at high=\opt{\meta{true or false}} (default true)}
+        类似|tick text at low|。
+    \end{key}
+
+    \begin{key}{/tikz/data visualization/no tick text}
+        |tick text at low=false, tick text at high=false|的简写。
+        %
+\begin{codeexample}[preamble={\usetikzlibrary{datavisualization.formats.functions}}]
+\tikz \datavisualization [scientific axes, all axes={length=3cm},
+                          x axis={ticks={
+                              major also at={6.5 as [no tick text]}}},
+                          visualize as smooth line]
+  data [format=function] {
+    var x : interval [5:10];
+    func y = \value x * \value x;
+  };
+\end{codeexample}
+    \end{key}
+
+    当刻度标签节点要放在低位或高位时，下一步是确定节点的精确位置和正确锚点。按如下方式完成：
+    %
+    \begin{itemize}
+        \item 为计算适当的|anchor|，需考虑刻度标记：它是指向某方向的短线。对于|low|位置的刻度标签节点，|anchor|属性按如下方式设置：刻度标记方向朝上时，节点标签位于|low|位置下方；方向朝左时位于右侧；方向朝下时位于上方；对角方向类推。类似地，对|high|位置，方向朝上时节点放在刻度标记上方，依此类推。
+
+            此计算自动完成。
+        \item 对刻度标签节点设置样式。所应用的样式见第~\ref{section-dv-styling-ticks}节。
+        \item |low|位置的刻度标签节点通常锚定在此|low|位置，但会按第~\ref{section-dv-stacking}节所述附加内边距。
+    \end{itemize}
+\end{key}
+
+
+\subsubsection{可视化轴标签}
+\label{section-dv-visualize-label}
+
+|label|选项可与某条轴配合使用，指定在轴旁显示一段文本，指示该轴对应哪个属性。与|ticks|或|grid|一样，|label|选项并不真正绘制标签；这是|visualize label|键的职责，由轴系统配置。
+
+\begin{key}{/tikz/data visualization/axis options/visualize label=\meta{options}}
+    \meta{options}应用于为轴标签配置“好位置”。通常使用|goto|或|goto pos|键。
+
+    对|our system|例子，我们希望|x axis|的标签放在轴中部下方，于是用|goto pos=.5|确定此位置。至于其他轴，我们希望它放在|left axis|的最小位置并带较大内边距。
+    %
+\begin{codeexample}[width=7cm,preamble={\usetikzlibrary{datavisualization}}]
+\tikzdatavisualizationset{
+  our system/.append style={
+    x axis={visualize label={
+        x axis={goto pos=.5},
+        left axis={padding=1.5em, goto=padded min}}}
+  }
+}
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, ticks=some, label},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={
+      people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+
+    上例中|1.5em|的|padding|相当随意且“次优”。若|x axis|上的标签更大或缺失，这会完全错误。更好的做法是让|x axis|标签的垂直位置始终在所有其他选项“下方”。对此类情形，一个略显奇特的方法有用：用|node style={at=...}|定位节点，其中|at|是用于指定节点位置的常规 \tikzname\ 选项。在|...|内部，指定水平位置应为迄今构建的数据可视化的底部，垂直位置应在“原点”——即各轴|goto|键计算出的位置：
+    %
+\begin{codeexample}[width=7cm,preamble={\usetikzlibrary{datavisualization}}]
+\tikzdatavisualizationset{
+  our system/.append style={
+    x axis={visualize label={
+      x axis={goto pos=.5},
+      node style={
+        at={(0,0 |- data visualization bounding box.south)},
+        below
+} } } } }
+\tikz \datavisualization [
+    our system,
+    x axis={attribute=time, ticks=some, label=Year},
+    left axis ={attribute=money},
+    right axis={attribute=people},
+    visualize as line/.list={
+      people 1, people 2, money 1, money 2}]
+  data group {people and money};
+\end{codeexample}
+
+    另外两个键对定位轴标签有用：
+    %
+    \begin{key}{/tikz/data visualization/axis option/anchor at min}
+        传给某条轴时，此键设置|anchor|，使定位在该轴|min|或|padded min|值处的节点相对轴“美观”放置。例如，若轴从|min|值朝上指向|max|值，|anchor|会设为|north|，因为这使标签位于轴起点下方。类似地，若轴指向右，锚点设为|east|，依此类推。
+    \end{key}
+    %
+    \begin{key}{/tikz/data visualization/axis option/anchor at max}
+        类似|anchor at min|。
+    \end{key}
+\end{key}
+
+
+\subsubsection{完整轴系统}
+
+下面是上面开发的完整轴系统的代码，以及一个使用例子：
+%
+\begin{codeexample}[code only]
+\tikzdatavisualizationset{ our system/.style={
+  % The axes
+  new Cartesian axis=x axis,     new Cartesian axis=left axis,         new Cartesian axis=right axis,
+  % The directions of the axes
+  all axes={padding=.5em},       left axis={unit vector={(0cm,1pt)}},  right axis={unit vector={(0cm,1pt)}},
+  % The default attributes, other attributes must be configured
+  x axis={attribute=x},
+  % The lengths of the axes
+  x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+  left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+  right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+  % The styling of the axes
+  every axis/.style={style=black!50}, % make this the default
+  % Visualizing the axes themselves
+  left axis= {visualize axis={x axis=   {goto=padded min}, style=red!75, padded}},
+  right axis={visualize axis={x axis=   {goto=padded max}, style=blue!75,padded}},
+  x axis=    {visualize axis={left axis={goto=padded min}, padded},
+              visualize axis={left axis={goto=padded max}, padded}},
+  % Visualizing the grid, when requested
+  x axis=    {visualize grid={direction axis=left axis}},
+  left axis= {visualize grid={direction axis=x axis, common={style=red!50}}},
+  right axis={visualize grid={direction axis=x axis, common={style=blue!50}}},
+  % Visualizing the ticks, when requested
+  left axis={visualize ticks={style={red!50!black}, direction axis=x axis,
+                              x axis={goto=padded min}, high=0pt, tick text at low}},
+  right axis={visualize ticks={style={blue!80!black}, direction axis=x axis,
+                              x axis={goto=padded max}, low=0pt, tick text at high}},
+  x axis={visualize ticks={direction axis=left axis, left axis={goto=padded min}, high=0pt,
+                           tick text at low},
+          visualize ticks={direction axis=left axis, left axis={goto=padded max}, low=0pt}},
+  % By default, there are ticks on all axes
+  all axes={ticks},
+  % Visualizing the axis labels, when requested
+  x axis={visualize label={x axis={goto pos=.5}, node style={
+        at={(0,0 |- data visualization bounding box.south)}, below}}},
+  left axis={visualize label={left axis={goto pos=.5}, node style={
+        at={(0,0 -| data visualization bounding box.west)}, rotate=90, anchor=south, red!50!black}}},
+  right axis={visualize label={right axis={goto pos=.5}, node style={
+        at={(0,0 -| data visualization bounding box.east)}, rotate=-90, anchor=south,  blue!80!black}}},
+}}
+\end{codeexample}
+
+\begin{codeexample}[
+    preamble={\usetikzlibrary{datavisualization}},
+    pre={\tikzdatavisualizationset{
+  our system/.style={
+    % The axes
+    new Cartesian axis=x axis,
+    new Cartesian axis=left axis,
+    new Cartesian axis=right axis,
+    % The default attributes, other attributes must be configured
+    x axis={attribute=x},
+    % The directions of the axes
+    all axes={padding=.5em},
+    left axis={unit vector={(0cm,1pt)}},
+    right axis={unit vector={(0cm,1pt)}},
+    % The lengths of the axes
+    x axis    ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/width}},
+    left axis ={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+    right axis={length=\pgfkeysvalueof{/tikz/data visualization/scientific axes/height}},
+    % The styling of the axes
+    every axis/.style={style=black!50}, % make this the default
+    % Visualizing the axes themselves
+    left axis= {visualize axis={x axis=   {goto=padded min}, style=red!75, padded}},
+    right axis={visualize axis={x axis=   {goto=padded max}, style=blue!75,padded}},
+    x axis=    {visualize axis={left axis={goto=padded min}, padded},
+                visualize axis={left axis={goto=padded max}, padded}},
+    % Visualizing the grid, when requested
+    x axis=    {visualize grid={direction axis=left axis, padded}},
+    left axis= {visualize grid={direction axis=x axis, padded, common={style=red!50}}},
+    right axis={visualize grid={direction axis=x axis, padded, common={style=blue!50}}},
+    % Visualizing the ticks, when requested
+    left axis={
+      visualize ticks={style={red!50!black}, direction axis=x axis, x axis={goto=padded min}, high=0pt, tick text at low}},
+    right axis={
+      visualize ticks={style={blue!80!black}, direction axis=x axis, x axis={goto=padded max}, low=0pt, tick text at high}},
+    x axis={
+      visualize ticks={direction axis=left axis, left axis={goto=padded min}, high=0pt, tick text at low},
+      visualize ticks={direction axis=left axis, left axis={goto=padded max}, low=0pt}
+    },
+    % By default, there are ticks on all axes
+    all axes={ticks},
+    % Visualizing the axis labels, when requested
+    x axis={visualize label={
+      x axis={goto pos=.5}, node style={at={(0,0 |- data visualization bounding box.south)}, below}}},
+    left axis={visualize label={
+      left axis={goto pos=.5}, node style={
+        at={(0,0 -| data visualization bounding box.west)}, rotate=90, anchor=south, red!50!black}}},
+    right axis={visualize label={
+      right axis={goto pos=.5}, node style={
+        at={(0,0 -| data visualization bounding box.east)}, rotate=-90, anchor=south,  blue!80!black}}},
+  }
+}}]
+\tikz \datavisualization [
+  our system,
+  x axis={attribute=time, label=Year,
+    ticks={tick text padding=2pt,  style={/pgf/number format/set thousands separator=}}},
+  left axis={attribute=money, label=Spending,
+    padding min=0, include value=0, grid,
+    ticks={tick prefix=\$, style={/pgf/number format/fixed,
+        /pgf/number format/fixed zerofill, /pgf/number format/precision=2}}},
+  right axis={attribute=people,
+    label=Population,
+    padding min=0, include value=0,
+    ticks={style=/pgf/number format/fixed}},
+  visualize as line/.list={
+    people 1, people 2, money 1, money 2},
+  people 1={style={visualizer color=blue}},
+  people 2={style={visualizer color=blue!50}},
+  money 1={style={visualizer color=red}},
+  money 2={style={visualizer color=red!50}} ]
+data group {people and money};
+\end{codeexample}
+
+
+\subsubsection{使用新轴系统键}
+
+上一节开发的轴系统|our system|还不能“配置”。唯一可行的配置是“误用”|scientific axes|的|width|和|height|键。
+
+为使|our system|可配置，从而可以写|our system=|\meta{options}，其中\meta{options}以路径前缀执行
+%
+\begin{codeexample}[code only]
+/tikz/data visualization/our system
+\end{codeexample}
+%
+可使用以下键：
+
+\begin{key}{/tikz/data visualization/new axis system=\marg{axis system
+      name}\marg{axis setup}\marg{default options}\\ \marg{application
+      options}%
+}
+    |new axis system|键接受四个参数。第一个\meta{system name}是待创建轴系统的名称，我们的例子中为|our system|。|new axis system|将创建以下新键：
+    %
+    \begin{key}{/tikz/data visualization/\meta{axis system name}=\opt{\meta{options}}}
+        使用键\meta{axis system name}时，按以下顺序执行以下键：
+        %
+        \begin{enumerate}
+            \item 以路径前缀|/tikz/data visualization/|执行\meta{axis setup}。
+            \item 以相同路径前缀执行\meta{default options}。
+            \item 以下样式：
+                %
+                \begin{stylekey}{/tikz/data visualization/every \meta{axis system name}}
+                    尽管此样式本身带|/tikz/data visualization|路径前缀，其中存储的键将以|/tikz/data visualization/|\meta{axis system name}路径前缀执行。
+                \end{stylekey}
+            \item 以路径前缀|/tikz/data visualization/|\meta{axis system name}执行\meta{options}。
+            \item 以路径前缀|/tikz/data visualization/|执行\meta{application options}。
+        \end{enumerate}
+    \end{key}
+
+    现在看看这一切意味着什么。首先，\meta{axis setup}包含所有以无需配置的方式设置轴系统的选项。例如|scientific axes|的\meta{axis setup}会创建|x axis|和|y axis|（因为它们始终存在），但不设置标签可视化（因为这可以有不同配置方式）。对于完全不可配置的|our system|，我们会把全部配置放在\meta{axis setup}中。
+
+    \meta{default options}可用于挑选通常传给新建轴系统\meta{options}的默认值。例如，对|scientific axis|，\meta{default options}设为|outer ticks,standard labels|，因为这些是默认值。
+
+    最后，\meta{application options}可用于实际应用由\meta{options}选出的配置。其思路是：\meta{default options}、\meta{options}以及|every| \meta{axis system name}都有机会更改、再更改、重新设置各类样式和键。然后以最后一次更改“为准”，执行样式的最终设置，这可能进而安装标签可视化。
+\end{key}

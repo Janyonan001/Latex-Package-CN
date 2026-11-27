@@ -1,0 +1,66 @@
+% Copyright 2018 by Till Tantau
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file doc/generic/pgf/licenses/LICENSE for more details.
+
+
+\section{协议子系统}
+\label{section-protocols}
+
+\makeatletter
+
+本节描述用于对 \pgfname\ 生成的字面文本进行\emph{协议记录}的命令。其思路是：某些字面文本（例如用于绘制箭头头部的命令串）会在一幅图片中被反复使用。此时只计算一次所需的字面文本，然后“一次性”快速插入，效率要高得多。
+
+当协议记录“开启”时，会有一个“当前协议”，字面文本被追加到其中。一旦所有需要记录的命令都已发出，就可以使用 |\pgfsysprotocol@getcurrentprotocol| 获取并保存该协议。在任意时刻，都可以使用相应的设置命令更换当前协议。最后，使用 |\pgfsysprotocol@invokecurrentprotocol| 将已记录的命令插入 |.pdf| 或 |.dvi| 文件。
+
+只有那些内部使用命令 |\pgfsysprotocol@literal| 的 |\pgfsys@| 命令才能被协议记录。例如，|\pgfsys@moveto| 在 |pgfsys-common-pdf.def| 中的定义为
+%
+\begin{codeexample}[code only]
+\def\pgfsys@moveto#1#2{\pgfsysprotocol@literal{#1 #2 m}}
+\end{codeexample}
+%
+所有“普通”的系统层命令都可以协议记录。然而，用于创建或调用渐变、图片或整幅图片的命令需要特殊的 |\special|，无法被协议记录。
+
+\begin{command}{\pgfsysprotocol@literalbuffered\marg{字面文本}}
+    先对 \meta{字面文本} 做“|\edef| 展开”，再将其追加到当前协议。该命令始终会被协议记录。
+\end{command}
+
+\begin{command}{\pgfsysprotocol@literal\marg{字面文本}}
+    先对 \meta{字面文本} 调用 |\pgfsysprotocol@literalbuffered|。随后，如果协议记录当前处于关闭状态，则将该 \meta{字面文本} 转交给 |\pgfsys@invoke|。
+\end{command}
+
+\begin{command}{\pgfsysprotocol@bufferedtrue}
+    开启协议记录。此后对 |\pgfsysprotocol@literal| 的所有调用都会把其参数追加到当前协议。
+\end{command}
+
+\begin{command}{\pgfsysprotocol@bufferedfalse}
+    关闭协议记录。此后对 |\pgfsysprotocol@literal| 的调用会把其参数直接插入当前的 |.pdf| 或 |.ps| 文件。
+
+    请注意：如果关闭协议记录时当前协议非空，下一次对 |\pgfsysprotocol@literal| 的调用会先冲刷（flush）当前协议，即把它插入文件。
+\end{command}
+
+\begin{command}{\pgfsysprotocol@getcurrentprotocol\marg{宏名}}
+    将当前协议存入 \meta{宏名}，供稍后使用。
+\end{command}
+
+\begin{command}{\pgfsysprotocol@setcurrentprotocol\marg{宏名}}
+    将当前协议设置为 \meta{宏名}。
+\end{command}
+
+\begin{command}{\pgfsysprotocol@invokecurrentprotocol}
+    将当前协议中保存的文本插入 |.pdf| 或 |.dvi| 文件。这\emph{不会}改变当前协议。
+\end{command}
+
+\begin{command}{\pgfsysprotocol@flushcurrentprotocol}
+    先插入当前协议，然后将当前协议设置为空字符串。
+\end{command}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: "pgfmanual"
+%%% End:
