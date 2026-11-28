@@ -1,0 +1,1675 @@
+% \iffalse meta-comment
+%
+%% File: l3fp.dtx
+%
+% Copyright (C) 2011-2026 The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% This file is part of the "l3kernel bundle" (The Work in LPPL)
+% and all files in that bundle must be distributed together.
+%
+% -----------------------------------------------------------------------
+%
+% The development version of the bundle can be found at
+%
+%    https://github.com/latex3/latex3
+%
+% for those people who are interested.
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\usepackage{amsmath}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% ^^A need to provide this inside the file:
+%
+% \providecommand\nan{\texttt{NaN}}
+%
+%
+% \title{^^A
+%   The \pkg{l3fp} module\\ Floating points^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} Project\thanks
+%    {^^A
+%      E-mail:
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{Released 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% 十进制浮点数由尾数和单独的指数两部分存储。本模块可展开地实现了一整套
+% 十进制浮点数的算术、三角及其他运算，用于浮点数表达式中。\emph{浮点数表达式}
+% （\enquote{\meta{fp expr}}）支持以下运算，并遵循通常的优先级规则。
+% \begin{itemize}
+%   \item 基本算术：加法 $x+y$，减法 $x-y$，
+%     乘法 $x*y$，除法 $x/y$，平方根~$\sqrt{x}$，
+%     以及括号。
+%   \item 比较运算符：$x\mathop{\mathtt{<}}y$，
+%     $x\mathop{\mathtt{<=}}y$，$x\mathop{\mathtt{>?}}y$，
+%     $x\mathop{\mathtt{!=}}y$ 等。
+%   \item 布尔逻辑：符号 $\operatorname{sign} x$，
+%     否定 $\mathop{!}x$，合取
+%     $x\mathop{\&\&}y$，析取 $x\mathop{\vert\vert}y$，三元
+%     运算符 $x\mathop{?}y\mathop{:}z$。
+%   \item 指数函数：$\exp x$，$\ln x$，$x^y$，$\operatorname{logb} x$。
+%   \item 整数阶乘：$\operatorname{fact} x$。
+%   \item 三角函数：$\sin x$，$\cos x$，$\tan x$，$\cot x$，$\sec
+%     x$，$\csc x$，参数以弧度为单位；以及
+%     $\operatorname{sind} x$，$\operatorname{cosd} x$，
+%     $\operatorname{tand} x$，$\operatorname{cotd} x$，
+%     $\operatorname{secd} x$，$\operatorname{cscd} x$，参数以角度为单位。
+%   \item 反三角函数：$\operatorname{asin} x$，$\operatorname{acos} x$，
+%     $\operatorname{atan} x$，$\operatorname{acot} x$，$\operatorname{asec} x$，
+%     $\operatorname{acsc} x$，结果以弧度为单位；以及
+%     $\operatorname{asind} x$，$\operatorname{acosd} x$，
+%     $\operatorname{atand} x$，$\operatorname{acotd} x$，
+%     $\operatorname{asecd} x$，$\operatorname{acscd} x$，结果
+%     以角度为单位。
+%   \item [\emph{（尚未实现）}] 双曲函数及其反函数：$\sinh x$，$\cosh x$，$\tanh x$，$\coth x$，
+%     $\operatorname{sech} x$，$\operatorname{csch}$，以及
+%     $\operatorname{asinh} x$，$\operatorname{acosh} x$，
+%     $\operatorname{atanh} x$，$\operatorname{acoth} x$，
+%     $\operatorname{asech} x$，$\operatorname{acsch} x$。
+%   \item 极值：$\max(x_{1},x_{2},\ldots)$，$\min(x_{1},x_{2},\ldots)$，
+%     $\operatorname{abs}(x)$。
+%   \item 舍入函数，由两个可选值控制：
+%     $n$（小数位数，默认为 $0$）和
+%     $t$（舍入到中间值时的行为，默认为 $\nan$）：
+%     \begin{itemize}
+%     \item $\operatorname{trunc}(x,n)$ 向零舍入，
+%     \item $\operatorname{floor}(x,n)$ 向~$-\infty$ 方向舍入，
+%     \item $\operatorname{ceil}(x,n)$ 向~$+\infty$ 方向舍入，
+%     \item $\operatorname{round}(x,n,t)$ 舍入到最接近的值，默认情况下
+%     中间值舍入到偶数，$t=0$ 时向零舍入，
+%     $t>0$ 时向 $+\infty$ 方向舍入，$t<0$ 时向 $-\infty$ 方向舍入。
+%     \end{itemize}
+%     以及\emph{（尚未实现）}取模和\enquote{量化}。
+%   \item 随机数：$\operatorname{rand}()$，
+%     $\operatorname{randint}(m,n)$。
+%   \item 常量：\texttt{pi}，\texttt{deg}（一弧度对应的角度值）。
+%   \item 长度，自动以点为单位表示，例如
+%     \texttt{pc} 为~$12$。
+%   \item 自动转换（无需 \cs[no-index]{\meta{type}_use:N}）将
+%     整数、长度和弹性长度变量转换为浮点数，
+%     长度以点为单位表示，弹性长度的伸缩分量被忽略。
+%   \item 元组：$(x_1,\ldots{},x_n)$，可存储在变量中，
+%     可相加、乘以或除以一个浮点数，
+%     也可嵌套。
+% \end{itemize}
+% 浮点数可以显式给出（如 |1.234e-34| 或 |-.0001| 的形式），
+% 也可以是一个已存储的浮点变量，其值会自动替换为当前值。
+% 一个\enquote{浮点数}可以是一个浮点数或其元组。关于浮点数的定义
+% 见 section~\ref{sec:l3fp:fp-floats}，表达式的解析方式
+% 见 section~\ref{sec:l3fp:fp-precedence}，各种运算的含义
+% 见 section~\ref{sec:l3fp:fp-operations}。某些运算可能抛出异常
+% （错误消息），详见 section~\ref{sec:l3fp:fp-exceptions}。
+%
+% 下面是一个使用示例。
+% \begin{verbatim}
+%   \LaTeX{} can now compute: $ \frac{\sin (3.5)}{2} + 2\cdot 10^{-3}
+%   = \ExplSyntaxOn \fp_to_decimal:n {sin(3.5)/2 + 2e-3} $.
+% \end{verbatim}
+% 可以使用 \texttt{round} 运算来限制结果的精度。加上 $+0$ 可以避免
+% 可能不希望出现的输出 |-0|，将其替换为 |+0|。不过，\pkg{l3fp} 模块主要
+% 作为更高级命令的底层工具。例如，可以提供一个函数来
+% 精美地排版浮点数计算的结果。
+% \begin{verbatim}
+%   \documentclass{article}
+%   \usepackage{siunitx}
+%   \ExplSyntaxOn
+%   \NewDocumentCommand { \calcnum } { m }
+%     { \num { \fp_to_scientific:n {#1} } }
+%   \ExplSyntaxOff
+%   \begin{document}
+%   \calcnum { 2 pi * sin ( 2.3 ^ 5 ) }
+%   \end{document}
+% \end{verbatim}
+% See the documentation of \pkg{siunitx} for various options of
+% \cs{num}.
+%
+% \section{Creating and initializing floating point variables}
+%
+% \begin{function}[updated = 2012-05-08, tested = m3fp001]
+%   {\fp_new:N, \fp_new:c}
+%   \begin{syntax}
+%     \cs{fp_new:N} \meta{fp~var}
+%   \end{syntax}
+%   创建一个新的 \meta{fp~var}，如果名称已被占用则抛出错误。声明是全局的。
+%   \meta{fp~var} 的初始值为~$+0$。
+% \end{function}
+%
+% \begin{function}[updated = 2012-05-08, tested = m3fp001]
+%   {\fp_const:Nn, \fp_const:cn}
+%   \begin{syntax}
+%     \cs{fp_const:Nn} \meta{fp~var} \Arg{fp expr}
+%   \end{syntax}
+%   创建一个新的常量 \meta{fp~var}，如果名称已被占用则抛出错误。
+%   \meta{fp~var} 被全局设置为计算
+%   \meta{fp expr} 的结果。
+% \end{function}
+%
+% \begin{function}[updated = 2012-05-08, tested = m3fp001]
+%   {\fp_zero:N, \fp_zero:c, \fp_gzero:N, \fp_gzero:c}
+%   \begin{syntax}
+%     \cs{fp_zero:N} \meta{fp~var}
+%   \end{syntax}
+%   将 \meta{fp~var} 设置为~$+0$。
+% \end{function}
+%
+% \begin{function}[updated = 2012-05-08, tested = m3fp001]
+%   {\fp_zero_new:N, \fp_zero_new:c, \fp_gzero_new:N, \fp_gzero_new:c}
+%   \begin{syntax}
+%     \cs{fp_zero_new:N} \meta{fp~var}
+%   \end{syntax}
+%   确保 \meta{fp~var} 在全局存在，
+%   必要时先调用 \cs{fp_new:N}，然后调用
+%   \cs[index=fp_zero:N]{fp_(g)zero:N}，使 \meta{fp~var} 的值为~$+0$。
+% \end{function}
+%
+% \section{设置浮点数变量}
+%
+% \begin{function}[updated = 2012-05-08, tested = m3fp002]
+%   {
+%     \fp_set:Nn, \fp_set:cn, \fp_set:NV, \fp_set:cV,
+%     \fp_gset:Nn, \fp_gset:cn, \fp_gset:NV, \fp_gset:cV
+%   }
+%   \begin{syntax}
+%     \cs{fp_set:Nn} \meta{fp~var} \Arg{fp expr}
+%   \end{syntax}
+%   将 \meta{fp~var} 设置为计算
+%   \meta{fp expr} 的结果。
+% \end{function}
+%
+% \begin{function}[updated = 2012-05-08, tested = m3fp002]
+%   {
+%     \fp_set_eq:NN , \fp_set_eq:cN , \fp_set_eq:Nc , \fp_set_eq:cc ,
+%     \fp_gset_eq:NN, \fp_gset_eq:cN, \fp_gset_eq:Nc, \fp_gset_eq:cc
+%   }
+%   \begin{syntax}
+%     \cs{fp_set_eq:NN} \meta{fp~var_1} \meta{fp~var_2}
+%   \end{syntax}
+%   将浮点数变量 \meta{fp~var_1} 设置为
+%   \meta{fp~var_2} 的当前值。
+% \end{function}
+%
+% \begin{function}[updated = 2012-05-08, tested = m3fp002]
+%   {\fp_add:Nn, \fp_add:cn, \fp_gadd:Nn, \fp_gadd:cn}
+%   \begin{syntax}
+%     \cs{fp_add:Nn} \meta{fp~var} \Arg{fp expr}
+%   \end{syntax}
+%   将计算 \meta{fp expr} 的结果
+%   加到 \meta{fp~var} 上。
+%   如果 \meta{fp~var} 和 \meta{浮点数
+%     表达式} 求值为大小相同的元组，也适用。
+% \end{function}
+%
+% \begin{function}[updated = 2012-05-08, tested = m3fp002]
+%   {\fp_sub:Nn, \fp_sub:cn, \fp_gsub:Nn, \fp_gsub:cn}
+%   \begin{syntax}
+%     \cs{fp_sub:Nn} \meta{fp~var} \Arg{fp expr}
+%   \end{syntax}
+%   从 \meta{fp~var} 中减去计算
+%   \meta{浮点数表达式} 的结果。
+%   如果 \meta{fp~var} 和 \meta{浮点数
+%     表达式} 求值为大小相同的元组，也适用。
+% \end{function}
+%
+% \section{使用浮点数}
+%
+% \begin{function}[EXP, added = 2012-05-08, updated = 2012-07-08,
+%   tested = m3fp-convert003]{\fp_eval:n}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并将结果
+%   表示为不带指数的十进制数。
+%   可能会插入前导或尾随零以补偿指数。
+%   不影响精度的尾随零会被去除，
+%   整数不带小数点表示。$\pm\infty$ 和 \nan{} 的值会触发\enquote{无效操作}
+%   异常。
+%   对于元组，每个元素使用 \cs{fp_eval:n} 转换，然后组合为
+%   |(|\meta{fp_1}\verb*|, |\meta{fp_2}\verb*|, |\ldots{}\meta{fp_n}|)|
+%   如果 $n>1$；元素较少时为 |(|\meta{fp_1}|,)| 或 |()|。
+%   此函数与 \cs{fp_to_decimal:n} 完全相同。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2018-11-03]{\fp_sign:n}
+%   \begin{syntax}
+%     \cs{fp_sign:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并将其符号留在输入流中，
+%   使用 \cs{fp_eval:n} |{sign(|\meta{result}|)}|: 正数
+%   和 $+\infty$ 为 $+1$，负数和
+%   $-\infty$ 为 $-1$，$\pm 0$ 为 $\pm 0$。如果操作数是元组或为
+%   \nan{}，则发生\enquote{无效操作}，结果
+%   为~$0$。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2012-05-08, updated = 2012-07-08]
+%   {\fp_to_decimal:N, \fp_to_decimal:c, \fp_to_decimal:n}
+%   \begin{syntax}
+%     \cs{fp_to_decimal:N} \meta{fp~var}
+%     \cs{fp_to_decimal:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并将结果表示为
+%   不带指数的十进制数字。
+%   可能会插入前导或尾随零以进行补偿，
+%   的指数。不影响精度的尾随零会被去除，
+%   整数不带小数点表示。$\pm\infty$ 和~\nan{} 的值会触发\enquote{无效操作}
+%   异常。
+%   对于元组，每个元素使用 \cs{fp_to_decimal:n} 转换，然后组合为
+%   |(|\meta{fp_1}\verb*|, |\meta{fp_2}\verb*|, |\ldots{}\meta{fp_n}|)|
+%   如果 $n>1$；元素较少时为 |(|\meta{fp_1}|,)| 或 |()|。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2016-03-22]
+%   {\fp_to_dim:N, \fp_to_dim:c, \fp_to_dim:n}
+%   \begin{syntax}
+%     \cs{fp_to_dim:N} \meta{fp~var}
+%     \cs{fp_to_dim:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并将结果
+%   表示为适合在长度表达式中使用的长度（以~\texttt{pt} 为单位）。
+%   输出与 \cs{fp_to_decimal:n} 相同，只是在末尾
+%   附加了~\texttt{pt}（两个字母标记）。
+%   特别地，结果可能
+%   超出 \TeX{} 有效长度的范围 $[- 2^{14} + 2^{-17}, 2^{14} - 2^{-17}]$，
+%   如果用作长度会导致溢出错误。元组以及 $\pm\infty$ 和~\nan{} 的值
+%   会触发\enquote{无效操作}异常。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2012-07-08]
+%   {\fp_to_int:N, \fp_to_int:c, \fp_to_int:n}
+%   \begin{syntax}
+%     \cs{fp_to_int:N} \meta{fp~var}
+%     \cs{fp_to_int:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr}，并将结果
+%   舍入到最接近的整数，中间值舍入到偶数。
+%   结果可能超出 \TeX{} 有效整数的范围 $[- 2^{31} + 1, 2^{31} - 1]$，
+%   如果用于整数表达式会导致溢出错误。元组以及 $\pm\infty$
+%   和~\nan{} 的值会触发\enquote{无效操作}异常。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2012-05-08, updated = 2016-03-22]
+%   {\fp_to_scientific:N, \fp_to_scientific:c, \fp_to_scientific:n}
+%   \begin{syntax}
+%     \cs{fp_to_scientific:N} \meta{fp~var}
+%     \cs{fp_to_scientific:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并将结果
+%   以科学计数法表示：
+%   \begin{quote}
+%     \meta{可选的 \texttt{-}}\meta{数字}\texttt{.}\meta{15位数字}\texttt{e}\meta{可选符号}\meta{指数}
+%   \end{quote}
+%   首位 \meta{数字} 非零，$\pm 0$ 的情况除外。
+%   $\pm\infty$ 和~\nan{} 的值会触发\enquote{无效
+%   操作}异常。类别码遵循常规规则：因此 |e| 的
+%   类别码为~$11$（字母）。
+%   对于元组，每个元素使用 \cs{fp_to_scientific:n} 转换，然后组合为
+%   |(|\meta{fp_1}\verb*|, |\meta{fp_2}\verb*|, |\ldots{}\meta{fp_n}|)|
+%   如果 $n>1$；元素较少时为 |(|\meta{fp_1}|,)| 或 |()|。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2016-03-22]
+%   {\fp_to_tl:N, \fp_to_tl:c, \fp_to_tl:n}
+%   \begin{syntax}
+%     \cs{fp_to_tl:N} \meta{fp~var}
+%     \cs{fp_to_tl:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并将结果
+%   以（几乎）最短的形式表示。
+%   范围 $(0,10^{-3})$ 和 $[10^{16},\infty)$ 内的数字以
+%   科学计数法表示，去除尾随零，
+%   当只有一位有效数字时不带小数点（这与
+%   \cs{fp_to_scientific:n} 不同）。范围 $[10^{-3},10^{16})$ 内的数字
+%   以不带指数的十进制表示，去除尾随零，
+%   整数值不带小数点（见
+%   \cs{fp_to_decimal:n}。负数以~|-| 开头。
+%   特殊值 $\pm 0$、$\pm\infty$ 和~\nan{} 分别表示为
+%   |0|、|-0|、\texttt{inf}、\texttt{-inf} 和~\texttt{nan}。
+%   类别码遵循常规规则，因此 \texttt{inf} 或
+%   \texttt{nan}（如果产生）由字母组成。
+%   对于元组，每个元素使用 \cs{fp_to_tl:n} 转换，然后组合为
+%   |(|\meta{fp_1}\verb*|, |\meta{fp_2}\verb*|, |\ldots{}\meta{fp_n}|)|
+%   如果 $n>1$；元素较少时为 |(|\meta{fp_1}|,)| 或 |()|。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2012-07-08]
+%   {\fp_use:N, \fp_use:c}
+%   \begin{syntax}
+%     \cs{fp_use:N} \meta{fp~var}
+%   \end{syntax}
+%   将 \meta{fp~var} 的值作为不带指数的
+%   十进制数插入输入流。
+%   可能会插入前导或尾随零以补偿指数。
+%   不影响精度的尾随零会被去除。整数
+%   不带小数点表示。$\pm\infty$
+%   和~\nan{} 的值会触发\enquote{无效操作}异常。
+%   对于元组，每个元素使用 \cs{fp_to_decimal:n} 转换，然后组合为
+%   |(|\meta{fp_1}\verb*|, |\meta{fp_2}\verb*|, |\ldots{}\meta{fp_n}|)|
+%   如果 $n>1$；元素较少时为 |(|\meta{fp_1}|,)| 或 |()|。
+%   此函数与 \cs{fp_to_decimal:N} 完全相同。
+% \end{function}
+%
+% \section{格式化浮点数}
+%
+% \begin{function}[EXP, added = 2025-06-09]{\fp_format:nn}
+%   \begin{syntax}
+%     \cs{fp_format:nn} \Arg{fp expr} \Arg{format specification}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并根据
+%   \meta{format specification} 将结果转换为字符串。
+%   \meta{style} 可以是
+%   \begin{itemize}
+%     \item |e| 科学计数法，小数点前一位数字，
+%       小数点后 \meta{precision} 位数字，后跟
+%       整数指数，以 |e| 开头；
+%     \item |f| 定点表示法，小数点后 \meta{precision} 位数字
+%       after the decimal separator and no exponent;
+%     \item |g| for a general format, which uses style |f| for numbers
+%       in the range $[10^{-4}, 10^{\meta{precision}})$ and style |e|
+%       otherwise.
+%   \end{itemize}
+%   当没有指定 \meta{style} 也没有指定 \meta{precision} 时，
+%   数字不进行舍入，直接显示。否则
+%   \meta{precision} 默认为~$6$。
+%   \meta{format specification} 的说明见
+%   Section~\ref{sec:l3str-format:spec}。
+% \end{function}
+%
+% \section{浮点数条件判断}
+%
+% \begin{function}[EXP, pTF, updated = 2012-05-08, tested = m3fp002]
+%   {\fp_if_exist:N, \fp_if_exist:c}
+%   \begin{syntax}
+%     \cs{fp_if_exist_p:N} \meta{fp~var}
+%     \cs{fp_if_exist:NTF} \meta{fp~var} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{fp~var} 当前是否已定义。这不会
+%   检查 \meta{fp~var} 是否真的是浮点数变量。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, updated = 2012-05-08,
+%   tested = m3fp-logic001]{\fp_compare:nNn}
+%   \begin{syntax}
+%     \cs{fp_compare_p:nNn} \Arg{fp expr_1} \meta{relation} \Arg{fp expr_2}
+%     \cs{fp_compare:nNnTF} \Arg{fp expr_1} \meta{relation} \Arg{fp expr_2} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   比较 \meta{fp expr_1} 和 \meta{fp expr_2}，如果满足 \meta{relation} 则返回
+%   \texttt{true}。两个浮点数
+%   $x$ 和~$y$ 之间可能存在四种互斥的关系：
+%   $x<y$、$x=y$、$x>y$ 或 $x?y$（\enquote{无序}）。最后一种情况
+%   恰好发生在一个或两个操作数为~\nan{} 或为元组时，
+%   除非它们是相等的元组。注意，\nan{} 与任何值都不同，
+%   即使是另一个~\nan{}，因此对于 \nan{} 来说 $x=x$ 不为真。
+%   要测试一个值是否为~\nan{}，将它与任意数字
+%   用\enquote{无序}关系比较即可。
+%   \begin{verbatim}
+%     \fp_compare:nNnTF { <value> } ? { 0 }
+%       { } % <value> is nan
+%       { } % <value> is not nan
+%   \end{verbatim}
+%   元组如果元素个数相同且各元素比较相等则相等
+%   （特别地，不能有~\nan{}）。
+%   目前元组的任何其他比较结果都为 |?|（无序）。
+%   这是实验性功能。
+%
+%   此函数不如 \cs{fp_compare:nTF} 灵活，但略快一些。
+%   提供它是为了与 \cs{int_compare:nNnTF}
+%   和 \cs{dim_compare:nNnTF} 保持一致。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, updated = 2013-12-14,
+%   tested = m3fp-logic001]{\fp_compare:n}
+%   \begin{syntax}
+%     \cs{fp_compare_p:n} \\
+%     ~~\{ \\
+%     ~~~~\meta{fp expr_1} \meta{relation_1} \\
+%     ~~~~\ldots{} \\
+%     ~~~~\meta{fp expr_N} \meta{relation_N} \\
+%     ~~~~\meta{fp expr_{N+1}} \\
+%     ~~\} \\
+%     \cs{fp_compare:nTF}
+%     ~~\{ \\
+%     ~~~~\meta{fp expr_1} \meta{relation_1} \\
+%     ~~~~\ldots{} \\
+%     ~~~~\meta{fp expr_N} \meta{relation_N} \\
+%     ~~~~\meta{fp expr_{N+1}} \\
+%     ~~\} \\
+%     ~~\Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   按照 \cs{fp_eval:n} 所述计算各 \meta{fp expr}，并使用对应的
+%   \meta{relation} 比较连续的结果，即使用 \meta{relation_1} 比较
+%   \meta{fp expr_1} 和 \meta{fp expr_2}，然后使用 \meta{relation_2} 比较
+%   \meta{fp expr_2} 和 \meta{fp expr_3}，
+%   直到最后使用 \meta{relation_N} 比较 \meta{fp expr_N} 和 \meta{fp expr_{N+1}}。
+%   如果所有比较都为 \texttt{true}，则测试结果为 \texttt{true}。
+%   每个 \meta{浮点数表达式} 只计算一次。与
+%   \cs{int_compare:nTF} 不同，即使某个比较为 \texttt{false}，所有 \meta{fp expr} 也都会被计算。
+%   两个浮点数 $x$ 和~$y$ 之间可能存在四种互斥的
+%   关系：$x<y$、$x=y$、$x>y$ 或 $x?y$（\enquote{无序}）。
+%   最后一种情况恰好发生在一个或两个操作数为~\nan{} 或为
+%   元组时，除非它们是相等的元组。每个 \meta{relation}
+%   可以是 |<|、|=|、|>| 和~|?| 的任意（非空）组合，再加上
+%   可选的前导~|!|（表示取反 \meta{relation}），
+%   但限制是 \meta{relation} 不能以~|?| 开头，因为
+%   该符号在浮点数表达式中有不同的含义（与~|:| 组合使用）。
+%   比较 $x$~\meta{relation}~$y$ 当 \meta{relation} 不以~|!| 开头且
+%   $x$ 和~$y$ 之间的实际关系（|<|、|=|、|>| 或~|?|）出现在 \meta{relation} 中时为 \texttt{true}；
+%   或者相反，当 \meta{relation} 以~|!| 开头且
+%   $x$ 和~$y$ 之间的关系不出现在 \meta{relation} 中时为 \texttt{true}。
+%   常用的 \meta{relation} 包括 |>=|~（大于等于）、|!=|~（不等于）、
+%   |!?|~或~|<=>|（可比较）。
+%
+%   此函数比 \cs{fp_compare:nNnTF} 更灵活，只慢一点点。
+% \end{function}
+%
+% \begin{function}[pTF, added = 2019-08-25]{\fp_if_nan:n}
+%   \begin{syntax}
+%     \cs{fp_if_nan_p:n} \Arg{fp expr}
+%     \cs{fp_if_nan:nTF} \Arg{fp expr} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并测试结果是否恰好为
+%   \nan{}。对于任何其他结果，测试都返回 \texttt{false}，
+%   即使是包含 \nan{} 的元组。
+% \end{function}
+%
+% \begin{function}[pTF, tested=m3fp-logic005]{\fp_if_tuple:n}
+%   \begin{syntax}
+%     \cs{fp_if_tuple_p:n} \Arg{fp expr}
+%     \cs{fp_if_tuple:nTF} \Arg{fp expr} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并测试结果是否为元组。
+% \end{function}
+%
+% \section{浮点数表达式循环}
+%
+% \begin{function}[rEXP, added = 2012-08-16, tested = m3fp-logic003]
+%   {\fp_do_until:nNnn}
+%   \begin{syntax}
+%      \cs{fp_do_until:nNnn} \Arg{fp expr_1} \meta{relation} \Arg{fp expr_2} \Arg{code}
+%   \end{syntax}
+%   将 \meta{code} 放入输入流供 \TeX{} 处理，
+%   然后按照 \cs{fp_compare:nNnTF} 所述计算两个 \meta{浮点数
+%     表达式} 之间的关系。如果测试为 \texttt{false}，则
+%   \meta{code} 再次插入输入流，形成循环，直到
+%   \meta{relation} 为 \texttt{true}。
+% \end{function}
+%
+% \begin{function}[rEXP, added = 2012-08-16, tested = m3fp-logic003]
+%   {\fp_do_while:nNnn}
+%   \begin{syntax}
+%      \cs{fp_do_while:nNnn} \Arg{fp expr_1} \meta{relation} \Arg{fp expr_2} \Arg{code}
+%   \end{syntax}
+%   将 \meta{code} 放入输入流供 \TeX{} 处理，
+%   然后按照 \cs{fp_compare:nNnTF} 所述计算两个 \meta{浮点数
+%     表达式} 之间的关系。如果测试为 \texttt{true}，则
+%   \meta{code} 再次插入输入流，形成循环，直到
+%   \meta{relation} 为 \texttt{false}。
+% \end{function}
+%
+% \begin{function}[rEXP, added = 2012-08-16, tested = m3fp-logic003]
+%   {\fp_until_do:nNnn}
+%   \begin{syntax}
+%      \cs{fp_until_do:nNnn} \Arg{fp expr_1} \meta{relation} \Arg{fp expr_2} \Arg{code}
+%   \end{syntax}
+%   按照 \cs{fp_compare:nNnTF} 所述计算两个 \meta{浮点数
+%     表达式} 之间的关系，然后
+%   如果 \meta{relation} 为 \texttt{false}，则将 \meta{code} 放入输入流。
+%   在 \meta{code} 被 \TeX{} 处理后，重复测试，形成循环，直到测试为
+%   \texttt{true}。
+% \end{function}
+%
+% \begin{function}[rEXP, added = 2012-08-16, tested = m3fp-logic003]
+%   {\fp_while_do:nNnn}
+%   \begin{syntax}
+%      \cs{fp_while_do:nNnn} \Arg{fp expr_1} \meta{relation} \Arg{fp expr_2} \Arg{code}
+%   \end{syntax}
+%   按照 \cs{fp_compare:nNnTF} 所述计算两个 \meta{浮点数
+%     表达式} 之间的关系，如果 \meta{relation} 为
+%   \texttt{true}，则将 \meta{code} 放入输入流。在 \meta{code} 被 \TeX{}
+%   处理后，重复测试，形成循环，直到测试为
+%   \texttt{false}。
+% \end{function}
+%
+% \begin{function}[rEXP, added = 2012-08-16, updated = 2013-12-14, tested = m3fp-logic003]
+%   {\fp_do_until:nn}
+%   \begin{syntax}
+%      \cs{fp_do_until:nn} \{ \meta{fp expr_1} \meta{relation} \meta{fp expr_2} \} \Arg{code}
+%   \end{syntax}
+%   将 \meta{code} 放入输入流供 \TeX{} 处理，
+%   然后按照 \cs{fp_compare:nTF} 所述计算两个 \meta{浮点数
+%     表达式} 之间的关系。如果测试为 \texttt{false}，则
+%   \meta{code} 再次插入输入流，形成循环，直到
+%   \meta{relation} 为 \texttt{true}。
+% \end{function}
+%
+% \begin{function}[rEXP, added = 2012-08-16, updated = 2013-12-14, tested = m3fp-logic003]
+%   {\fp_do_while:nn}
+%   \begin{syntax}
+%      \cs{fp_do_while:nn} \{ \meta{fp expr_1} \meta{relation} \meta{fp expr_2} \} \Arg{code}
+%   \end{syntax}
+%   将 \meta{code} 放入输入流供 \TeX{} 处理，
+%   然后按照 \cs{fp_compare:nTF} 所述计算两个 \meta{浮点数
+%     表达式} 之间的关系。如果测试为 \texttt{true}，则
+%   \meta{code} 再次插入输入流，形成循环，直到
+%   \meta{relation} 为 \texttt{false}。
+% \end{function}
+%
+% \begin{function}[rEXP, added = 2012-08-16, updated = 2013-12-14, tested = m3fp-logic003]
+%   {\fp_until_do:nn}
+%   \begin{syntax}
+%      \cs{fp_until_do:nn} \{ \meta{fp expr_1} \meta{relation} \meta{fp expr_2} \} \Arg{code}
+%   \end{syntax}
+%   按照 \cs{fp_compare:nTF} 所述计算两个 \meta{浮点数
+%     表达式} 之间的关系，如果 \meta{relation} 为
+%   \texttt{false}，则将 \meta{code} 放入输入流。在 \meta{code} 被 \TeX{}
+%   处理后，重复测试，形成循环，直到测试为
+%   \texttt{true}。
+% \end{function}
+%
+% \begin{function}[rEXP, added = 2012-08-16, updated = 2013-12-14, tested = m3fp-logic003]
+%   {\fp_while_do:nn}
+%   \begin{syntax}
+%      \cs{fp_while_do:nn} \{ \meta{fp expr_1} \meta{relation} \meta{fp expr_2} \} \Arg{code}
+%   \end{syntax}
+%   按照 \cs{fp_compare:nTF} 所述计算两个 \meta{浮点数
+%     表达式} 之间的关系，如果 \meta{relation} 为
+%   \texttt{true}，则将 \meta{code} 放入输入流。在 \meta{code} 被 \TeX{}
+%   处理后，重复测试，形成循环，直到测试为
+%   \texttt{false}。
+% \end{function}
+%
+% \begin{function}[added = 2016-11-21, updated = 2016-12-06, rEXP]
+%   {\fp_step_function:nnnN, \fp_step_function:nnnc}
+%   \begin{syntax}
+%     \cs{fp_step_function:nnnN} \Arg{initial value} \Arg{step} \Arg{final value} \meta{function}
+%   \end{syntax}
+%   此函数首先计算 \meta{initial value}、\meta{step}
+%   和 \meta{final value}，每个都应为求值为浮点数（而非元组）的浮点数表达式。
+%   然后将 \meta{function} 依次放在每个 \meta{value} 前面，
+%   从 \meta{initial value} 到 \meta{final value}
+%   （相邻 \meta{value} 之间使用 \meta{step}）。\meta{step} 必须
+%   非零。如果 \meta{step} 为正，当
+%   \meta{value} 大于 \meta{final value} 时循环停止。如果
+%   \meta{step} 为负，当 \meta{value}
+%   小于 \meta{final value} 时循环停止。\meta{function}
+%   应吸收一个数值参数。例如
+%   \begin{verbatim}
+%     \cs_set:Npn \my_func:n #1 { [I~saw~#1] \quad }
+%     \fp_step_function:nnnN { 1.0 } { 0.1 } { 1.5 } \my_func:n
+%   \end{verbatim}
+%   将输出
+%   \begin{quote}
+%     [I saw 1.0] \quad
+%     [I saw 1.1] \quad
+%     [I saw 1.2] \quad
+%     [I saw 1.3] \quad
+%     [I saw 1.4] \quad
+%     [I saw 1.5] \quad
+%   \end{quote}
+%   \begin{texnote}
+%     由于舍入的原因，可能出现将 \meta{step} 加到
+%     \meta{value} 上但 \meta{value} 不变的情况；这种情况会报错，
+%     否则会导致无限循环。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2016-11-21, updated = 2016-12-06]
+%   {\fp_step_inline:nnnn}
+%   \begin{syntax}
+%     \cs{fp_step_inline:nnnn} \Arg{initial value} \Arg{step} \Arg{final value} \Arg{code}
+%   \end{syntax}
+%   此函数首先计算 \meta{initial value}、\meta{step}
+%   和 \meta{final value}，全部都应为求值为浮点数（而非元组）的浮点数表达式。
+%   然后对于从 \meta{initial value} 到
+%   \meta{final value} 的每个 \meta{value}（相邻 \meta{value} 之间使用 \meta{step}），
+%   将 \meta{code} 插入输入流，其中 |#1| 替换为当前 \meta{value}。因此
+%   \meta{code} 应定义一个单参数函数~(|#1|)。
+% \end{function}
+%
+% \begin{function}[added = 2017-04-12]{\fp_step_variable:nnnNn}
+%   \begin{syntax}
+%     \cs{fp_step_variable:nnnNn} \\
+%     ~~\Arg{initial value} \Arg{step} \Arg{final value} \meta{tl~var} \Arg{code}
+%   \end{syntax}
+%   此函数首先计算 \meta{initial value}、\meta{step}
+%   和 \meta{final value}，全部都应为求值为浮点数（而非元组）的浮点数表达式。
+%   然后对于从 \meta{initial value} 到
+%   \meta{final value} 的每个 \meta{value}（相邻 \meta{value} 之间使用 \meta{step}），
+%   将 \meta{code} 插入输入流，
+%   其中 \meta{tl~var} 定义为当前 \meta{value}。因此
+%   \meta{code} 应使用 \meta{tl~var}。
+% \end{function}
+%
+% \section{符号表达式}
+%
+% 浮点数表达式支持变量：这些变量只能局部设置，
+% 因此行为类似于标准的 \cs[no-index]{l_\dots} 变量。
+% \begin{quote}\let\obeyedline=\newline\obeylines^^A
+%   \cs{fp_new_variable:n} |{ A }|
+%   \cs{fp_set:Nn} \cs{l_tmpb_fp} |{ 1 * sin(A) + 3**2 }|
+%   \cs{fp_show:n} |{| \cs{l_tmpb_fp} |}|
+%   \cs{fp_show:N} \cs{l_tmpb_fp}
+%   \cs{fp_set_variable:nn} |{ A }| |{ pi/2 }|
+%   \cs{fp_show:n} |{| \cs{l_tmpb_fp} |}|
+%   \cs{fp_show:N} \cs{l_tmpb_fp}
+%   \cs{fp_set_variable:nn} |{ A }| |{ 0 }|
+%   \cs{fp_show:n} |{| \cs{l_tmpb_fp} |}|
+%   \cs{fp_show:N} \cs{l_tmpb_fp}
+% \end{quote}
+% 定义~|A| 为变量，然后定义 \cs{l_tmpb_fp} 表示
+% |1*sin(A)+9|（注意 |3**2| 被计算，但 |1*|~乘积
+% 不会被化简）。在 \cs{l_tmpb_fp} 被修改之前，\cs{fp_show:N}
+% \cs{l_tmpb_fp} 将显示 |((1*sin(A))+9)|，无论 |A| 的值是多少。
+% 下一步定义~|A| 等于~|pi/2|：然后
+% \cs{fp_show:n} |{| \cs{l_tmpb_fp} |}| will evaluate \cs{l_tmpb_fp} and
+% show~|10|.  We then redefine~|A| to be~|0|: since \cs{l_tmpb_fp} still
+% stands for |1*sin(A)+9|, the value shown is then~|9|.  Variables can
+% be set with \cs{fp_set_variable:nn} to arbitrary floating point
+% expressions including other variables.
+%
+% At present, the following operations and functions are \emph{not} supported
+% \begin{itemize}
+%  \item infix binary comparisons like |>|, |=|, |<|
+%  \item 中缀三元运算符，如 |?:|
+%  \item 前缀变元函数，如 |round| 及其同类，
+%    |min|、|max|、|atan|、|acot|、|atand|、|acotd|
+% \end{itemize}
+%
+% \begin{function}[added = 2023-10-19]{\fp_new_variable:n}
+%   \begin{syntax}
+%     \cs{fp_new_variable:n} \Arg{identifier}
+%   \end{syntax}
+%   将 \meta{identifier} 声明为变量，使其可以
+%   在浮点数表达式中使用。例如，
+%   \begin{quote}
+%     \cs{fp_new_variable:n} |{ A }| \\
+%     \cs{fp_show:n} |{ A**2 - A + 1 }|
+%   \end{quote}
+%   显示 |(((A^2)-A)+1)|。如果缺少声明，解析器
+%   会报错\enquote{\texttt{Unknown fp word 'A'}}。
+%   \meta{identifier} 必须完全由 |[a-zA-Z]| 中的拉丁字母组成。
+% \end{function}
+%
+% \begin{function}[added = 2023-10-19]{\fp_set_variable:nn}
+%   \begin{syntax}
+%     \cs{fp_set_variable:nn} \Arg{identifier} \Arg{fp expr}
+%   \end{syntax}
+%   将 \meta{identifier} 设置为在后续任何表达式中代表
+%   计算 \meta{浮点数表达式} 的结果，尽可能计算完全。
+%   \meta{identifier} 必须先由
+%   \cs{fp_new_function:n} 声明。结果可能包含其他
+%   变量，如果它们有值，则会被替换为其值。
+%   例如，
+%   \begin{quote}\let\obeyedline=\newline\obeylines^^A
+%     \cs{fp_new_variable:n} |{ A }|
+%     \cs{fp_new_variable:n} |{ B }|
+%     \cs{fp_new_variable:n} |{ C }|
+%     \cs{fp_set_variable:nn} |{ A } { 3 }|
+%     \cs{fp_set_variable:nn} |{ C } { A ** 2 + B * 1 }|
+%     \cs{fp_show:n} |{ C + 4 }|
+%     \cs{fp_set_variable:nn} |{ A } { 4 }|
+%     \cs{fp_show:n} |{ C + 4 }|
+%   \end{quote}
+%   两次都显示 |((9+(B*1))+4)|：将~|A| 的值改为~|4| 不会
+%   改变~|C|，因为在计算 |A**2+B*1| 时，|A|~已被替换为其值~|3|。
+% \end{function}
+%
+% \begin{function}[added = 2023-10-19]{\fp_clear_variable:n}
+%   \begin{syntax}
+%     \cs{fp_clear_variable:n} \Arg{identifier}
+%   \end{syntax}
+%   移除 \cs{fp_set_variable:nn} 给该 \meta{identifier} 变量设置的任何值。
+%   例如，
+%   \begin{quote}\let\obeyedline=\newline\obeylines^^A
+%     \cs{fp_new_variable:n} |{ A }|
+%     \cs{fp_set_variable:nn} |{ A } { 3 }|
+%     \cs{fp_show:n} |{ A ^ 2 }|
+%     \cs{fp_clear_variable:n} |{ A }|
+%     \cs{fp_show:n} |{ A ^ 2 }|
+%   \end{quote}
+%   先显示~|9|，然后显示~|(A^2)|。
+% \end{function}
+%
+% \section{用户自定义函数}
+%
+% 可以定义新的用户函数，用于
+% \cs{fp_eval:n} 等的参数内部。这些函数可以接受一个或
+% 多个命名参数，并且应仅使用展开方法实现。
+%
+% \begin{function}[added = 2023-10-19]{\fp_new_function:n}
+%   \begin{syntax}
+%     \cs{fp_new_function:n} \Arg{identifier}
+%   \end{syntax}
+%   将 \meta{identifier} 声明为函数，使其可以
+%   在浮点数表达式中使用。例如，
+%   \begin{quote}
+%      \cs{fp_new_function:n} |{ foo }| \\
+%      \cs{fp_show:n} |{ foo ( 1 + 2 , foo(3), A ) ** 2 } }|
+%   \end{quote}
+%   显示 |(foo(3, foo(3), A))^(2)|。如果缺少声明，
+%   解析器会报错\enquote{\texttt{Unknown fp word 'foo'}}。
+%   \meta{identifier} 必须完全由拉丁字母 |[a-zA-Z]| 组成。
+% \end{function}
+%
+% \begin{function}[added = 2023-10-19]{\fp_set_function:nnn}
+%   \begin{syntax}
+%     \cs{fp_set_function:nnn} \Arg{identifier} \Arg{vars} \Arg{fp expr}
+%   \end{syntax}
+%   将 \meta{identifier} 设置为在后续任何表达式中代表
+%   计算 \meta{浮点数表达式} 的结果，其中
+%   \meta{identifier} 接受 \meta{vars}（非空的
+%   逗号分隔列表）。\meta{identifier} 必须先由
+%   \cs{fp_new_function:n} 声明。
+%   结果可能包含其他函数，
+%   如果它们有结果，则会被替换为其结果。例如，
+%   \begin{quote}
+%     \cs{fp_new_function:n} |{ npow }| \\
+%     \cs{fp_set_function:nnn} |{ npow } { a,b } { a**b }| \\
+%     \cs{fp_show:n} |{ npow(16,0.25) }|
+%   \end{quote}
+%   显示 |2|。\meta{vars} 的名称必须
+%   完全由拉丁字母 |[a-zA-Z]| 组成，但除此之外不受
+%   限制：特别地，它们与任何变量无关
+%   由 \cs{fp_new_variable:n} 声明的变量。
+% \end{function}
+%
+% \begin{function}[added = 2023-10-19]{\fp_clear_function:n}
+%   \begin{syntax}
+%     \cs{fp_clear_function:n} \Arg{identifier}
+%   \end{syntax}
+%   移除 \cs{fp_set_function:nnn} 给该 \meta{identifier} 函数设置的任何定义。
+% \end{function}
+%
+% \section{一些有用的常量和临时变量}
+%
+% \begin{variable}[added = 2012-05-08, module = fp]{\c_zero_fp, \c_minus_zero_fp}
+%   零，带正号或负号。
+% \end{variable}
+%
+% \begin{variable}[added = 2012-05-08, module = fp]{\c_one_fp}
+%   作为 \texttt{fp} 的一：在某些地方用于比较。
+% \end{variable}
+%
+% \begin{variable}[added = 2012-05-08, module = fp]{\c_inf_fp, \c_minus_inf_fp}
+%   无穷大，带正号或负号。这些可以直接在
+%   浮点数表达式中作为 \texttt{inf} 和 \texttt{-inf} 输入。
+% \end{variable}
+%
+% \begin{variable}[added = 2012-05-08, module = fp]{\c_nan_fp}
+%   非数（Not a Number）。这可以直接在浮点数表达式中
+%   作为 \texttt{nan} 输入。
+% \end{variable}
+%
+% \begin{variable}[updated = 2012-05-08, module = fp]{\c_e_fp}
+%   自然对数的底的值，$\mathrm{e} = \exp(1)$。
+% \end{variable}
+%
+% \begin{variable}[updated = 2013-11-17, module = fp]{\c_pi_fp}
+%   $\pi$ 的值。这可以直接在浮点数
+%   表达式中作为~\texttt{pi} 输入。
+% \end{variable}
+%
+% \begin{variable}[added = 2012-05-08, updated = 2013-11-17, module = fp]
+%   {\c_one_degree_fp}
+%   $1^{\circ}$ 以弧度表示的值。将以角度给出的角度
+%   乘以此值即可得到弧度结果。注意，
+%   参数以弧度或角度为单位的三角函数都可用。
+%   在浮点数表达式中，这可以作为 \texttt{deg} 访问。
+% \end{variable}
+%
+% \section{Scratch variables}
+%
+% \begin{variable}[module = fp]{\l_tmpa_fp, \l_tmpb_fp}
+%   用于局部赋值的临时浮点数。这些从不被
+%   内核代码使用，因此可以安全地与任何 \LaTeX3 定义的
+%   函数一起使用。不过，它们可能被其他非内核
+%   代码覆盖，因此仅应用于短期存储。
+% \end{variable}
+%
+% \begin{variable}[module = fp]{\g_tmpa_fp, \g_tmpb_fp}
+%   用于全局赋值的临时浮点数。这些从不被
+%   内核代码使用，因此可以安全地与任何 \LaTeX3 定义的
+%   函数一起使用。不过，它们可能被其他非内核
+%   代码覆盖，因此仅应用于短期存储。
+% \end{variable}
+%
+% \section{浮点数异常}
+% \label{sec:l3fp:fp-exceptions}
+%
+% \emph{本节中定义的函数是实验性的，
+%   其功能可能会被修改或完全移除。}
+%
+% 执行某些浮点数运算时可能会发生\enquote{异常}，
+% 例如 \texttt{0 / 0} 或 \texttt{10 ** 1e9999}。相关的
+% \textsc{IEEE} 标准定义了 $5$ 种异常，
+% 我们实现了其中的~$4$ 种。
+% \begin{itemize}
+% \item \emph{溢出} 发生在运算结果
+%   太大而无法表示为普通浮点数时。这
+%   导致结果为 $\pm \infty$。
+% \item \emph{下溢} 发生在运算结果
+%   太接近 $0$ 而无法表示为普通浮点
+%   数时。这导致结果为 $\pm 0$。
+% \item \emph{无效操作} 发生在没有定义
+%   结果的运算时，例如 $0/0$ 或 $\sin(\infty)$，结果为 \nan{}。
+%   当目标类型没有相应的无穷大或 \nan{} 值时（例如
+%   \cs{fp_to_dim:n}），转换函数也会发生此异常。
+% \item \emph{除零} 发生在将非零数
+%   除以 $0$ 时，或在极点处计算函数时，例如
+%   $\ln(0)$ 或 $\cot(0)$。这导致结果为 $\pm\infty$。
+% \item [\emph{（尚未实现）}] \emph{不精确} 发生在
+%   计算结果不精确时，换句话说，几乎总是发生。目前，
+%   此异常在 \LaTeX3 中完全被忽略。
+% \end{itemize}
+% 每种异常都关联一个\enquote{标志}：\cs{l_fp_overflow_flag}、
+% \cs{l_fp_underflow_flag}、\cs{l_fp_invalid_operation_flag} 和
+% \cs{l_fp_division_by_zero_flag}。这些标志的状态可以使用
+% \pkg{l3flag} 中的命令来测试和修改。
+%
+% 默认情况下，\enquote{无效操作} 异常会触发
+% （可展开的）错误，并设置相应的标志。其他
+% 异常设置相应的标志但不触发错误。
+% 发生异常时的行为可以修改（使用
+% \cs{fp_trap:nn}），可以是产生错误并设置标志、
+% 仅设置标志、或完全不做任何事。
+%
+% \begin{function}[added = 2012-07-19, updated = 2017-02-13,
+%   tested = m3fp-traps001]{\fp_trap:nn}
+%   \begin{syntax}
+%     \cs{fp_trap:nn} \Arg{exception} \Arg{trap type}
+%   \end{syntax}
+%   在当前组内，\meta{exception}（\texttt{overflow}、
+%   \texttt{underflow}、\texttt{invalid_operation} 或
+%   \texttt{division_by_zero}）的所有出现都按 \meta{trap type} 处理，可以是
+%   \begin{itemize}
+%     \item \texttt{none}：\meta{exception} 将完全
+%       被忽略，不留任何痕迹；
+%     \item \texttt{flag}：\meta{exception} 发生时
+%       将相应的标志置位；
+%     \item \texttt{error}：此外，\meta{exception} 将停止
+%       \TeX{} 运行并在终端显示有关当前
+%       运算的信息。
+%   \end{itemize}
+% \end{function}
+%
+% \begin{variable}
+%   {
+%     \l_fp_overflow_flag,
+%     \l_fp_underflow_flag,
+%     \l_fp_invalid_operation_flag,
+%     \l_fp_division_by_zero_flag
+%   }
+%   表示各种浮点数异常发生的标志。
+% \end{variable}
+%
+% \section{查看浮点数}
+%
+% \begin{function}[added = 2012-05-08, updated = 2021-04-29,
+%   tested = m3fp002]{\fp_show:N, \fp_show:c, \fp_show:n}
+%   \begin{syntax}
+%     \cs{fp_show:N} \meta{fp~var}
+%     \cs{fp_show:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并在
+%   终端显示结果。
+% \end{function}
+%
+% \begin{function}[added = 2014-08-22, updated = 2021-04-29]
+%   {\fp_log:N, \fp_log:c, \fp_log:n}
+%   \begin{syntax}
+%     \cs{fp_log:N} \meta{fp~var}
+%     \cs{fp_log:n} \Arg{fp expr}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并将
+%   结果写入日志文件。
+% \end{function}
+%
+% \section{浮点数表达式}
+%
+% \subsection{浮点数的输入} \label{sec:l3fp:fp-floats}
+%
+% 我们支持四种类型的浮点数：
+% \begin{itemize}
+%   \item $\pm m \cdot 10^{n}$，浮点数，
+%     其中整数 $1\leq m\leq 10^{16}$，且
+%     $-{\ExplSyntaxOn\int_use:N\c__fp_minus_min_exponent_int}\leq
+%     n\leq {\ExplSyntaxOn\int_use:N\c__fp_max_exponent_int}$；
+%   \item $\pm 0$，零，带给定的符号；
+%   \item $\pm \infty$，无穷大，带给定的符号；
+%   \item \nan{}，即\enquote{非数}，可以是安静的
+%     或信号的（\emph{尚未实现}：目前不支持此区分）；
+% \end{itemize}
+% 普通浮点数以 $10$ 为底存储，最多 $16$ 位
+% 有效数字。
+%
+% 输入时，普通浮点数由以下部分组成：
+% \begin{itemize}
+%   \item \meta{sign}：可能为空的 |+| 和 |-| 字符字符串；
+%   \item \meta{significand}：非空的数字字符串，加上零个
+%     或一个小数点；
+%   \item \meta{exponent}（可选）：字符 |e| 或 |E|，后跟
+%     可能为空的 |+|~和~|-| 标记字符串，以及非空的
+%     数字字符串。
+% \end{itemize}
+% 如果 \meta{sign} 包含偶数个 |-|，则结果数字的符号为 |+|，
+% 否则为 |-|；因此，空的 \meta{sign} 表示非负输入。
+% 存储的尾数通过省略小数点和前导零从
+% \meta{significand} 得到，
+% 并舍入到 $16$ 位有效数字，
+% 必要时用尾随零填充。特别地，如果输入
+% \meta{significand} 最多 $16$ 位数字，则存储的值是精确的。
+% 存储的 \meta{exponent} 通过组合输入 \meta{exponent}（如果没有则为 $0$）
+% 和一个取决于尾数位置和前导零数量的偏移量得到。
+%
+% 一种特殊情况是，当结果 \meta{exponent} 太大
+% 或太小而无法表示浮点数时。这会导致
+% 溢出（数字被替换为 $\pm\infty$）或
+% 下溢（结果为 $\pm 0$）。
+%
+% The result is thus $\pm 0$ if and only if \meta{significand} contains no
+% non-zero digit (i.e., consists only in characters~|0|, and an
+% optional period), or if there is an underflow.  Note that a
+% single dot is currently a valid floating point number, equal to~$+0$,
+% 但不能保证以后仍然如此。
+%
+% \meta{significand} 必须非空，因此 |e1| 和 |e-1| 不是
+% 有效的浮点数。注意后者可能会被误认为
+% \enquote{\texttt{e}} 与 $1$ 的差。为避免
+% 混淆，自然对数的底不能输入为 |e|，而应
+% 输入为 \texttt{exp(1)} 或 \cs[module = fp]{c_e_fp}（更快）。
+%
+% 特殊数字按以下方式输入：
+% \begin{itemize}
+%   \item \texttt{inf} 表示 $+\infty$，前面可以加任意
+%     \meta{sign}，相应地产生 $\pm\infty$。
+%   \item \texttt{nan} 表示一个（安静的）非数。它可以
+%     前面加任意符号，但该符号被忽略。
+%   \item 任何无法识别的字符串都会触发错误，并产生
+%     一个 \nan{}。
+%   \item 注意，像 \tn{infty}、\tn{pi} 或 \tn{sin} 这样的命令
+%     在浮点数表达式中\emph{不能}使用。它们可能
+%     被默默地解释为完全出乎意料的数字，因为
+%     整数常量（表达式中允许的）通常存储为
+%     数学字符。
+% \end{itemize}
+%
+% \subsection{运算符优先级}
+% \label{sec:l3fp:fp-precedence}
+%
+% 我们在此列出浮点数表达式中支持的所有运算，
+% 按优先级从高到低排列：列出较早的运算
+% 比列出较晚的运算结合更紧密。
+% \begin{itemize}
+%   \item 函数调用（\texttt{sin}、\texttt{ln}、\emph{等}）。
+%   \item 二元 |**| 和 |^|（右结合）。
+%   \item 一元 |+|、|-|、|!|。
+%   \item 隐式乘法（并置，\texttt{2pi}）
+%     当两个因子都不在括号中时。
+%   \item 二元 |*| 和 |/|，带括号的隐式乘法（并置），
+%     例如 \texttt{3(4+5)}。
+%   \item 二元 |+| 和 |-|。
+%   \item 比较 |>=|、|!=|、|<?|、\emph{等}。
+%   \item 逻辑 \texttt{and}，用 |&&| 表示。
+%   \item 逻辑 \texttt{or}，用 \verb+||+ 表示。
+%   \item 三元运算符 |?:|（右结合）。
+%   \item 逗号（用于构建元组）。
+% \end{itemize}
+% 运算的优先级可以用括号覆盖。
+% 特别地，并置的优先级意味着
+% \begin{align*}
+%   \mathtt{1/2pi} & = 1/(2\pi), \\
+%   \mathtt{1/2pi(pi+pi)} & = (2\pi)^{-1}(\pi+\pi) \simeq 1, \\
+%   \mathtt{sin 2pi} & = \sin(2)\pi \neq 0, \\
+%   \mathtt{2\char`\^2max(3,5)} & = 2^2 \max(3,5) = 20, \\
+%   \mathtt{1in/1cm} & = (1\mathrm{in})/(1\mathrm{cm}) = 2.54 .
+% \end{align*}
+% 函数作用于其参数的值，与
+% \TeX{} 宏不同。
+%
+% \subsection{运算} \label{sec:l3fp:fp-operations}
+%
+% 我们现在介绍浮点数表达式中允许的各种运算，
+% 从最低优先级到最高优先级。当用作
+% 真值时，浮点数表达式如果是
+% $\pm 0$ 则为 \texttt{false}，否则为 \texttt{true}，包括当它是 \nan{} 或
+% 元组如 $(0,0)$ 时。元组在某种程度上仅被
+% 处理真值的运算（|?:|、\verb"||"、|&&|、|!|）、
+% 比较（|!<=>?|）以及 |+|、|-|、|*|、|/| 支持。除非另有
+% 说明，为任何其他运算提供元组作为参数
+% 会产生\enquote{无效操作}异常和 \nan{} 结果。
+%
+% \begin{function}[tested = m3fp-logic002, module = {}]{?:}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ \meta{operand_1} |?| \meta{operand_2} |:| \meta{operand_3} \}
+%   \end{syntax}
+%   三元运算符 |?:| 如果
+%   \meta{operand_1} 为真（非 $\pm 0$），则结果为 \meta{operand_2}，如果
+%   \meta{operand_1} 为假（$\pm 0$），则结果为 \meta{operand_3}。
+%   三个 \meta{operands} 在所有情况下都会被计算；它们可以是元组。
+%   该运算符是右结合的，因此
+%   \begin{verbatim}
+%     \fp_eval:n
+%       {
+%         1 + 3 > 4 ? 1 :
+%         2 + 4 > 5 ? 2 :
+%         3 + 5 > 6 ? 3 : 4
+%       }
+%   \end{verbatim}
+%   首先测试 $1 + 3 > 4$；由于这不成立，取
+%   |:| 后面的分支，比较 $2 + 4 > 5$；由于这成立，
+%   取 |:| 前面的分支，其他所有内容
+%   （计算后）被忽略。这允许以简洁的方式
+%   测试各种情况，缺点是所有计算都在
+%   所有情况下进行。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-logic002]{||}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ \meta{operand_1} \verb"||" \meta{operand_2} \}
+%   \end{syntax}
+%   如果 \meta{operand_1} 为真（非 $\pm 0$），使用该值，否则使用
+%   \meta{operand_2} 的值。两个 \meta{operands} 在所有情况下都会被计算；
+%   它们可以是元组。在 \meta{operand_1} \verb"||"
+%   \meta{operand_2} \verb"||" \ldots{} \verb"||" \meta{operands_n} 中，
+%   第一个为真（非零）的 \meta{operand} 被使用，如果全部为零则
+%   使用最后一个（$\pm 0$）。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-logic002]{&&}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ \meta{operand_1} |&&| \meta{operand_2} \}
+%   \end{syntax}
+%   如果 \meta{operand_1} 为假（等于~$\pm 0$），使用该值，
+%   否则使用 \meta{operand_2} 的值。两个 \meta{operands} 在所有情况下都会被计算；
+%   它们可以是元组。在 \meta{operand_1}
+%   |&&| \meta{operand_2} |&&| \ldots{} |&&| \meta{operands_n} 中，
+%   第一个为假（$\pm 0$）的 \meta{operand} 被使用，如果没有一个为零则
+%   使用最后一个。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-logic001, updated = 2013-12-14]
+%   {<, =, >, ?}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \\
+%     ~~\{ \\
+%     ~~~~\meta{operand_1} \meta{relation_1} \\
+%     ~~~~\ldots{} \\
+%     ~~~~\meta{operand_N} \meta{relation_N} \\
+%     ~~~~\meta{operand_{N+1}} \\
+%     ~~\}
+%   \end{syntax}
+%   每个 \meta{relation} 由非空的 |<|、|=|、
+%   |>| 和~|?| 字符串组成，前面可选地加~|!|，并且不能以~|?| 开头。
+%   如果所有比较
+%   \meta{operand_i} \meta{relation_i} \meta{operand_{i+1}} 都为真，则结果为 $+1$，
+%   否则为 $+0$。所有 \meta{operands} 在所有情况下都被计算（一次）。
+%   详见 \cs{fp_compare:nTF}。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-basics001]{+, -}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ \meta{operand_1} |+| \meta{operand_2} \}
+%     \cs{fp_eval:n} \{ \meta{operand_1} |-| \meta{operand_2} \}
+%   \end{syntax}
+%   计算两个 \meta{operands} 的和或差。
+%   $\infty-\infty$ 会触发\enquote{无效操作}异常。
+%   适当的时候会发生\enquote{下溢}和\enquote{溢出}。
+%   这些运算支持两个元组的逐项加法或减法，
+%   但如果它们的元素个数不同，会发生
+%   \enquote{无效操作}异常，结果为 \nan{}。
+% \end{function}
+%
+% \begin{function}[tested = {m3fp-basics002, m3fp-basics003}]{*, /}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ \meta{operand_1} |*| \meta{operand_2} \}
+%     \cs{fp_eval:n} \{ \meta{operand_1} |/| \meta{operand_2} \}
+%   \end{syntax}
+%   计算两个 \meta{operands} 的乘积或商。
+%   $\infty/\infty$、$0/0$ 或 $0*\infty$ 会触发\enquote{无效操作}异常。
+%   将有限非零数除以 $\pm 0$ 会发生\enquote{除零}。
+%   适当的时候会发生\enquote{下溢}和\enquote{溢出}。
+%   当 \meta{operand_1} 是元组而 \meta{operand_2} 是浮点数时，
+%   \meta{operand_1} 的每个元素都乘以或除以
+%   \meta{operand_2}。乘法还支持
+%   \meta{operand_1} 是浮点数而 \meta{operand_2} 是
+%   元组的情况。其他组合会产生\enquote{无效操作}
+%   异常和 \nan{} 结果。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-basics004, label = !]{+, -, !}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |+| \meta{operand} \}
+%     \cs{fp_eval:n} \{ |-| \meta{operand} \}
+%     \cs{fp_eval:n} \{ |!| \meta{operand} \}
+%   \end{syntax}
+%   一元 |+| 不做任何事，一元 |-| 改变
+%   \meta{operand} 的符号（对于元组，改变所有分量的符号），
+%   而 |!| \meta{operand} 如果 \meta{operand} 为假
+%   （等于 $\pm 0$）则结果为 $1$，否则为 $0$（这是 \texttt{not}
+%   布尔函数）。这些运算从不引发异常。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-expo001]{**, ^}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ \meta{operand_1} |**| \meta{operand_2} \}
+%     \cs{fp_eval:n} \{ \meta{operand_1} |^| \meta{operand_2} \}
+%   \end{syntax}
+%   将 \meta{operand_1} 提升到 \meta{operand_2} 次幂。此
+%   运算为右结合，因此 \texttt{2 ** 2 ** 3} 等于
+%   $2^{2^{3}} = 256$。如果 \meta{operand_1} 为负或 $-0$ 则：
+%   如果 \meta{operand_2} 为无穷大，结果的符号为 $+$，
+%   如果 \meta{operand_2} 为 $p/5^q$（$p$、$q$ 为整数），则结果为 $(-1)^p$；
+%   如果
+%   |abs(|\meta{operand_1}|)^|\meta{operand_2} 计算结果为零，则结果为 $+0$；在
+%   其他情况下，由于无法确定符号，会发生\enquote{无效操作}异常。
+%   将 $\pm 0$ 提升到有限严格负次幂时会发生\enquote{除零}。
+%   适当的时候会发生\enquote{下溢}和\enquote{溢出}。
+%   如果任一操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-basics004]{abs}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |abs(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr} 的绝对值。如果操作数是
+%   元组，则发生\enquote{无效操作}。此运算在其他情况下
+%   不引发异常。另见 \cs{fp_abs:n}。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-expo001]{exp}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |exp(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr} 的指数。适当的时候
+%   会发生\enquote{下溢}和\enquote{溢出}。
+%   如果操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-expo001]{fact}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |fact(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr} 的阶乘。如果 \meta{fp expr}
+%   是 $-0$ 到 $3248$（含）之间的整数，结果是有限的
+%   且正确舍入。更大的正整数产生 $+\infty$ 并
+%   伴随\enquote{溢出}，而 $|fact(|{+\infty}|)|=+\infty$ 且
+%   $|fact(nan)|=|nan|$，不引发异常。所有其他输入产生 \nan{}
+%   并伴随\enquote{无效操作}异常。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-expo001]{ln}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |ln(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr} 的自然对数。负数
+%   没有（实）对数，因此在这种情况下会引发\enquote{无效
+%   操作}，包括 $\ln(-0)$。计算
+%   $\ln(+0) = -\infty$ 时发生\enquote{除零}。适当的时候
+%   会发生\enquote{下溢}和\enquote{溢出}。如果操作数是元组，
+%   则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2018-11-03]{logb}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |logb(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   确定 \meta{fp expr} 的指数，即其绝对值的
+%   以 $10$ 为底对数的 floor。计算
+%   $\operatorname{logb}(\pm 0) = -\infty$ 时发生\enquote{除零}。
+%   其他特殊值为 $\operatorname{logb}(\pm\infty)=+\infty$
+%   和 $\operatorname{logb}(\nan{})=\nan{}$。如果操作数是元组
+%   或为 \nan{}，则发生\enquote{无效操作}，结果
+%   为 \nan{}。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-logic002]{max, min}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |max(| \meta{fp expr_1} |,| \meta{fp expr_2} |,| \ldots{} |)| \}
+%     \cs{fp_eval:n} \{ |min(| \meta{fp expr_1} |,| \meta{fp expr_2} |,| \ldots{} |)| \}
+%   \end{syntax}
+%   计算每个 \meta{fp expr} 并求出其中最大（最小）的。
+%   如果任何 \meta{fp expr} 是 \nan{} 或元组，结果
+%   为 \nan{}。如果任何操作数是元组，则发生\enquote{无效操作}；
+%   这些运算在其他情况下不引发异常。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-logic005]{count}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |count(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr}（应返回一个元组）并统计其
+%   元素个数。如果给出多个操作数或操作数的结果
+%   不是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-logic005]{item}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |item(| \meta{fp expr_1} |,| \meta{fp expr_2} |)| \}
+%   \end{syntax}
+%   计算 $\meta{fp expr_1}=t$（应返回一个元组）和
+%   $\meta{fp expr_2}=i$（应返回一个整数），并从元组 $t$ 中返回第 $i$ 项。
+%   索引从最左边的项开始计数为 $1$。
+%   如果整数为负，则从最右边的项开始计数为 $-1$。
+%   如果第一个操作数的结果不是元组或第二个操作数的结果
+%   不是整数，函数返回 \nan{} 并
+%   发生\enquote{无效操作}。如果只有单个操作数或
+%   给出多个操作数，函数也返回 \nan{} 并
+%   发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}
+%   [tested = {m3fp-round001, m3fp-round002}, added = 2013-12-14, updated = 2015-08-08]
+%   {round, trunc, ceil, floor}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |round| |(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |round| |(| \meta{fp expr_1} , \meta{fp expr_2} |)| \}
+%     \cs{fp_eval:n} \{ |round| |(| \meta{fp expr_1} , \meta{fp expr_2} , \meta{fp expr_3} |)| \}
+%   \end{syntax}
+%   只有 |round| 接受第三个参数。
+%   计算 $\meta{fp expr_1}=x$ 和 $\meta{fp expr_2}=n$ 和 $\meta{fp
+%   expr_3}=t$，然后将 $x$ 舍入到 $n$ 位。如果 $n$ 是整数，
+%   则将 $x$ 舍入到最接近的 $10^{-n}$ 的倍数；如果 $n=+\infty$，则始终
+%   得到 $x$；如果 $n=-\infty$，则得到 $\pm 0$、$\pm\infty$ 之一，
+%   或~\nan{}；如果 $n=\nan{}$，则结果为 \nan{}；如果
+%   $n$~既不是 $\pm\infty$ 也不是整数，则引发\enquote{无效
+%     操作}异常。当省略 \meta{fp expr_2} 时，
+%   $n=0$，即 \meta{fp expr_1} 舍入到整数。
+%   舍入方向取决于函数。
+%   \begin{itemize}
+%     \item |round| 产生最接近~$x$ 的 $10^{-n}$ 的倍数，
+%       中间值（$x$ 恰好在两个这样的倍数中间）按以下方式舍入。
+%       如果 $t$ 为 \texttt{nan}（或未给出），则选择偶数
+%       倍数（\enquote{中间值舍入到偶数}），如果 $t=\pm 0$ 则
+%       选择最接近 $0$ 的倍数（\enquote{中间值舍入到零}），
+%       如果 $t$ 为正/负，则选择最接近 $\infty$/$-\infty$ 的倍数
+%       （\enquote{中间值向正/负无穷大舍入}）。
+%     \item |floor| 产生小于或等于~$x$ 的最大
+%       $10^{-n}$ 的倍数（\enquote{向负无穷大舍入}）；
+%     \item |ceil| 产生大于或等于~$x$ 的最小
+%       $10^{-n}$ 的倍数（\enquote{向正无穷大舍入}）；
+%     \item |trunc| 产生与~$x$ 同号、绝对值
+%       小于~$x$ 的最大 $10^{-n}$ 的倍数
+%       （\enquote{向零舍入}）。
+%   \end{itemize}
+%   如果 $x$~为有限值而结果为
+%   无穷大，则发生\enquote{溢出}（这仅在 $\meta{fp expr_2}\string<-9984$ 时可能发生）。
+%   如果任何操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[tested = m3fp-logic002]{sign}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |sign(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr} 并确定其符号：正数
+%   和 $+\infty$ 为 $+1$，负数和
+%   $-\infty$ 为 $-1$，$\pm 0$ 为 $\pm 0$，\nan{} 为 \nan{}。
+%   如果操作数是元组，则发生\enquote{无效操作}。
+%   此运算在其他情况下不引发异常。
+% \end{function}
+%
+% \begin{function}[updated = 2013-11-17, tested = m3fp-trig001]
+%   {sin, cos, tan, cot, csc, sec}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |sin(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |cos(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |tan(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |cot(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |csc(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |sec(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算以弧度为单位的 \meta{fp expr} 的正弦、余弦、正切、余切、余割或正割。
+%   对于以角度为单位的参数，见 \texttt{sind}、\texttt{cosd} 等。注意，
+%   由于 $\pi$~是无理数，$\operatorname{sin}(8\mathrm{pi})$ 并不完全
+%   为零，而其类似的 $\operatorname{sind}(8\times 180)$ 完全
+%   为零。三角函数对于
+%   参数为 $\pm\infty$ 的情况未定义，导致\enquote{无效
+%     操作}异常。此外，在切线、
+%   余切、余割或正割的极点处求值会导致
+%   \enquote{除零}异常。适当的时候
+%   会发生\enquote{下溢}和\enquote{溢出}。
+%   如果操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[added = 2013-11-02, tested = m3fp-trig003]
+%   {sind, cosd, tand, cotd, cscd, secd}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |sind(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |cosd(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |tand(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |cotd(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |cscd(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |secd(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算以角度为单位的 \meta{fp expr} 的正弦、余弦、正切、余切、余割或正割。
+%   对于以弧度为单位的参数，见 \texttt{sin}、\texttt{cos} 等。注意，
+%   由于 $\pi$~是无理数，$\operatorname{sin}(8\mathrm{pi})$ 并不完全
+%   为零，而其类似的 $\operatorname{sind}(8\times 180)$ 完全
+%   为零。三角函数对于
+%   参数为 $\pm\infty$ 的情况未定义，导致\enquote{无效
+%     操作}异常。此外，在切线、
+%   余切、余割或正割的极点处求值会导致
+%   \enquote{除零}异常。适当的时候
+%   会发生\enquote{下溢}和\enquote{溢出}。
+%   如果操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[added = 2013-11-02, tested = m3fp-trig002]
+%   {asin, acos, acsc, asec}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |asin(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |acos(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |acsc(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |asec(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr} 的反正弦、反余弦、反余割或反正割，
+%   结果以弧度为单位，\texttt{asin} 和 \texttt{acsc} 的范围为
+%   $[-\pi/2,\pi/2]$，\texttt{acos} 和 \texttt{asec} 的范围为 $[0,\pi]$。
+%   要得到以角度为单位的结果，使用
+%   \texttt{asind} 等。如果 |asin| 或 |acos| 的参数
+%   超出范围 $[-1,1]$，或 |acsc| 或 |asec| 的参数
+%   在范围 $(-1,1)$ 内，则引发\enquote{无效操作}异常。
+%   适当的时候会发生\enquote{下溢}和\enquote{溢出}。
+%   如果操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[added = 2013-11-02, tested = m3fp-trig004]
+%   {asind, acosd, acscd, asecd}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |asind(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |acosd(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |acscd(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |asecd(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr} 的反正弦、反余弦、反余割或反正割，
+%   结果以角度为单位，\texttt{asind} 和 \texttt{acscd} 的范围为
+%   $[-90,90]$，\texttt{acosd} 和 \texttt{asecd} 的范围为 $[0,180]$。
+%   要得到以弧度为单位的结果，使用
+%   \texttt{asin} 等。如果 |asind| 或 |acosd| 的参数
+%   超出范围 $[-1,1]$，或 |acscd| 或 |asecd| 的参数
+%   在范围 $(-1,1)$ 内，则引发\enquote{无效操作}异常。
+%   适当的时候会发生\enquote{下溢}和\enquote{溢出}。
+%   如果操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[added = 2013-11-02, tested = m3fp-trig002]
+%   {atan, acot}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |atan(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |atan(| \meta{fp expr_1} , \meta{fp expr_2} |)| \}
+%     \cs{fp_eval:n} \{ |acot(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |acot(| \meta{fp expr_1} , \meta{fp expr_2} |)| \}
+%   \end{syntax}
+%   这些函数产生以弧度为单位的角度：\texttt{atand} 和
+%   \texttt{acotd} 是以角度为单位的对应函数。单参数
+%   版本计算 \meta{fp expr} 的反正切或反余切：反正切的取值范围为
+%   $[-\pi/2,\pi/2]$，反余切的取值范围为 $[0,\pi]$。
+%   双参数反正切计算直角坐标为 $(\meta{fp expr_2},
+%   \meta{fp expr_1})$ 的点的极坐标角度：即
+%   $\meta{fp expr_1}/\meta{fp expr_2}$ 的反正切，根据
+%   \meta{fp expr_1} 和 \meta{fp expr_2} 的符号可能偏移~$\pi$。
+%   双参数反余切计算点 $(\meta{fp expr_1}, \meta{fp expr_2})$ 的
+%   极坐标角度，等于 $\meta{fp expr_1}/\meta{fp expr_2}$ 的反余切，
+%   可能偏移~$\pi$。两个双参数函数的取值范围更宽，
+%   为 $[-\pi,\pi]$。对于双参数反正切，比值
+%   $\meta{fp expr_1}/\meta{fp expr_2}$ 不需要有定义：
+%   当两个表达式都产生~$\pm 0$，或都产生~$\pm\infty$ 时，
+%   结果角度为 $\{\pm\pi/4,\pm 3\pi/4\}$ 之一，取决于符号。
+%   可能发生\enquote{下溢}异常。
+%   如果任何操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[added = 2013-11-02, tested = m3fp-trig004]
+%   {atand, acotd}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |atand(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |atand(| \meta{fp expr_1} , \meta{fp expr_2} |)| \}
+%     \cs{fp_eval:n} \{ |acotd(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |acotd(| \meta{fp expr_1} , \meta{fp expr_2} |)| \}
+%   \end{syntax}
+%   这些函数产生以角度为单位的角度：\texttt{atan} 和
+%   \texttt{acot} 是以弧度为单位的对应函数。单参数
+%   版本计算 \meta{fp expr} 的反正切或反余切：反正切的取值范围为 $[-90,90]$，
+%   反余切的取值范围为 $[0,180]$。双参数反正切
+%   计算直角坐标为 $(\meta{fp expr_2}, \meta{fp expr_1})$ 的点的
+%   极坐标角度：即
+%   $\meta{fp expr_1}/\meta{fp expr_2}$ 的反正切，根据
+%   \meta{fp expr_1} 和 \meta{fp expr_2} 的符号可能偏移
+%   ~$180$。双参数反余切计算点 $(\meta{fp expr_1},
+%   \meta{fp expr_2})$ 的极坐标角度，等于
+%   $\meta{fp expr_1}/\meta{fp expr_2}$ 的反余切，
+%   可能偏移~$180$。两个双参数函数的取值范围更宽，为 $[-180,180]$。
+%   对于双参数反正切，比值 $\meta{fp expr_1}/\meta{fp expr_2}$ 不需要有定义：
+%   当两个表达式都产生~$\pm 0$，或
+%   都产生~$\pm\infty$ 时，结果角度为 $\{\pm
+%   45,\pm 135\}$ 之一，取决于符号。可能发生\enquote{下溢}
+%   异常。
+%   如果任何操作数是元组，则发生\enquote{无效操作}。
+% \end{function}
+%
+% \begin{function}[added = 2013-12-14, tested = m3fp-basics005]{sqrt}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |sqrt(| \meta{fp expr} |)| \}
+%   \end{syntax}
+%   计算 \meta{fp expr} 的平方根。当 \meta{fp expr} 为负或为元组时，
+%   引发\enquote{无效操作}；不会发生其他异常。
+%   特殊值：$\sqrt{-0} = -0$，
+%   $\sqrt{+0} = +0$，$\sqrt{+\infty} = +\infty$，
+%   $\sqrt{\text{\nan{}}}=\text{\nan{}}$。
+% \end{function}
+%
+% \begin{function}[added = 2016-12-05]{rand}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |rand()| \}
+%   \end{syntax}
+%   产生一个伪随机浮点数（$10^{-16}$ 的倍数），范围为 $0$~（含）到 $1$~（不含）。
+%   旧版本的 \XeTeX{} 不支持此功能。可以使用
+%   \cs{sys_rand_seed:} 查询随机种子，使用 \cs{sys_gset_rand_seed:n} 设置。
+%   \begin{texnote}
+%     这基于引擎原语提供的伪随机数：
+%     \pdfTeX{}、\pTeX{}、\upTeX{} 中的 \tn{pdfuniformdeviate}，
+%     以及 \LuaTeX{} 和 \XeTeX{} 中的 \tn{uniformdeviate}。底层代码
+%     基于 Metapost，采用 \enquote{计算机程序设计艺术，
+%     第~2 卷} 第 3.6 节推荐的加法方案。
+%
+%     虽然我们比 \tn{uniformdeviate} 更小心地保持
+%     底层 $28$ 位伪随机整数流的均匀性，
+%     但这些伪随机数当然不应用于
+%     严肃的数值计算或密码学。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2016-12-05]{randint}
+%   \begin{syntax}
+%     \cs{fp_eval:n} \{ |randint(| \meta{fp expr} |)| \}
+%     \cs{fp_eval:n} \{ |randint(| \meta{fp expr_1} , \meta{fp expr_2} |)| \}
+%   \end{syntax}
+%   产生一个伪随机整数，范围为 $1$~到 \meta{fp expr}，或
+%   从 \meta{fp expr_1} 到 \meta{fp expr_2}（含）。边界
+%   必须是范围 $(-10^{16},10^{16})$ 内的整数，且第一个
+%   必须小于或等于第二个。关于这些伪随机数如何生成的
+%   重要说明见 \texttt{rand}。
+% \end{function}
+%
+% \begin{variable}[tested = m3fp-parse001]{inf, nan}
+%   特殊值 $+\infty$、$-\infty$ 和 \nan{} 表示为
+%   \texttt{inf}、\texttt{-inf} 和 \texttt{nan}（见
+%   \cs[module = fp]{c_inf_fp}、\cs[module = fp]{c_minus_inf_fp} 和
+%   \cs[module = fp]{c_nan_fp}）。
+% \end{variable}
+%
+% \begin{variable}[tested = m3fp-parse001]{pi}
+%   $\pi$ 的值（见 \cs[module = fp]{c_pi_fp}）。
+% \end{variable}
+%
+% \begin{variable}[tested = m3fp-parse001]{deg}
+%   $1^{\circ}$ 以弧度表示的值（见 \cs[module = fp]{c_one_degree_fp}）。
+% \end{variable}
+%
+% \begin{variable}[tested = m3fp-parse001]
+%   {em, ex, in, pt, pc, cm, mm, dd, cc, nd, nc, bp, sp}
+%   \newcommand{\unit}[1]{\ifmmode\,\fi\text{\texttt{#1}}}
+%   这些长度单位等于它们以 \unit{pt} 为单位的值，
+%   即
+%   \begin{align*}
+%     1 \unit{in} & = 72.27 \unit{pt} \\
+%     1 \unit{pt} & = 1 \unit{pt} \\
+%     1 \unit{pc} & = 12 \unit{pt} \\
+%     1 \unit{cm} & = \frac{1}{2.54} \unit{in} = 28.45275590551181 \unit{pt} \\
+%     1 \unit{mm} & = \frac{1}{25.4} \unit{in} = 2.845275590551181 \unit{pt} \\
+%     1 \unit{dd} & = 0.376065 \unit{mm} = 1.07000856496063 \unit{pt} \\
+%     1 \unit{cc} & = 12 \unit{dd} = 12.84010277952756 \unit{pt} \\
+%     1 \unit{nd} & = 0.375 \unit{mm} = 1.066978346456693 \unit{pt} \\
+%     1 \unit{nc} & = 12 \unit{nd} = 12.80374015748031 \unit{pt} \\
+%     1 \unit{bp} & = \frac{1}{72} \unit{in} = 1.00375 \unit{pt} \\
+%     1 \unit{sp} & = 2^{-16} \unit{pt} = 1.52587890625 \times 10^{-5} \unit{pt}.
+%   \end{align*}
+%   （与字体相关的）单位 \unit{em} 和 \unit{ex} 的值在
+%   计算周围浮点数表达式时从 \TeX{} 获取。
+% \end{variable}
+%
+% \begin{variable}[tested = m3fp-parse001]{true, false}
+%   $1$ 和 $+0$ 的其他名称。
+% \end{variable}
+%
+% \begin{function}[EXP, added = 2012-05-14, updated = 2012-07-08,
+%   tested = m3fp-convert003]{\fp_abs:n}
+%   \begin{syntax}
+%     \cs{fp_abs:n} \Arg{fp expr}
+%   \end{syntax}
+%   按照 \cs{fp_eval:n} 所述计算 \meta{fp expr}，
+%   并将结果的绝对值留在
+%   输入流中。如果参数为 $\pm\infty$、\nan{} 或元组，
+%   则发生\enquote{无效操作}。在浮点数
+%   表达式中，可以使用 |abs()|；它接受 $\pm\infty$ 和 \nan{}
+%   作为参数。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2012-09-26, tested = m3fp-convert003]
+%   {\fp_max:nn, \fp_min:nn}
+%   \begin{syntax}
+%     \cs{fp_max:nn} \Arg{fp expr_1} \Arg{fp expr_2}
+%   \end{syntax}
+%   按照 \cs{fp_eval:n} 所述计算各 \meta{fp expr}，
+%   并将较大（\texttt{max}）或
+%   较小（\texttt{min}）的结果留在输入流中。如果参数
+%   是元组，则发生\enquote{无效操作}，但其他情况
+%   不引发异常。在浮点数表达式中，可以使用 |max()| 和
+%   |min()|。
+% \end{function}
+%
+% \section{免责声明与路线图}
+%
+% 如果转义字符位于
+% |0123456789_+| 之中，或收到受 \cs{exp_not:N} 影响的 \TeX{} 原语条件，本模块可能会失效。
+%
+% 以下是需要完成的工作。我尝试按时间顺序排列各项。
+% \begin{itemize}
+%   \item 添加一个函数来计数元组中的元素（并判断某个值是否为元组）。
+%   \item 决定应考虑的指数范围。
+%   \item 支持信号 \texttt{nan}。
+%   \item 取模和取余，以及舍入函数 |quantize|（及其类似 |trunc|、|ceil|、|floor| 的兄弟函数）。
+%   \item \cs{fp_format:nn} \Arg{fp expr} \Arg{format}，但 \meta{format}
+%     应该是什么？更通用的美化打印？
+%   \item 添加 |and|、|or|、|xor|？也许用 \texttt{all}、
+%     \texttt{any} 和 \texttt{xor} 的名称？
+%   \item 添加 $\log(x,b)$，即 $x$ 以 $b$ 为底的对数。
+%   \item \texttt{hypot}（欧几里得长度）。
+%     直角坐标到极坐标的变换。
+%   \item 双曲函数 \texttt{cosh}、\texttt{sinh}、\texttt{tanh}。
+%   \item 反双曲函数。
+%   \item 进制转换，支持 \texttt{0xAB.CDEF} 等输入。
+%   \item 阶乘（不用 |!|），伽马函数。
+%   \item 改进 \texttt{sin} 和 \texttt{tan}
+%     级数的系数。
+%   \item 在标识符中不区分大小写，
+%     并忽略下划线。
+%   \item 添加 |array(1,2,3)| 和 |i=complex(0,1)|。
+%   \item 提供一个实验性的 |map| 函数？也许如果它是单个字符会更容易
+%     实现，比如 |@sin(1,2)|？
+%   \item 提供一个 |isnan| 函数，对应 \cs{fp_if_nan:nTF}？
+%   \item 支持关键字参数？
+% \end{itemize}
+% \pkg{Pgfmath} 还提供盒子测量（深度、高度、宽度），但
+% 盒子无法以可展开的方式实现。
+%
+% 缺陷和需要添加的测试。
+% \begin{itemize}
+%   \item 检查函数在应该单调时是否确实单调。
+%   \item 给 |?:|、|!<=>?|、|&&|、\verb"||" 和 |!| 添加异常。
+%   \item 非常接近 $1$ 的数的对数不准确。
+%   \item 向 $-\infty$ 舍入时，|\dim_to_fp:n {0pt}| 应
+%     返回 $-0$，而不是 $+0$。
+%   \item $(\pm0)+(\pm0)$、$x+(-x)$ 和 $(-x)+x$ 的结果
+%     应取决于舍入模式。
+%   \item \texttt{0e9999999999} 会产生 \TeX{} 的\enquote{数字太
+%     大}错误。
+%   \item 次正规数尚未实现。
+% \end{itemize}
+%
+% 可能的优化/改进。
+% \begin{itemize}
+%   \item 记录 \pkg{l3trial/l3fp-types} 引入的
+%     添加新类型的工具。
+%   \item 在 subsection~\ref{sec:l3fp:fp-floats} 中，写一个文法。
+%   \item 如果每个运算的 \texttt{parse} 辅助函数都在
+%     相应的模块中设置，而不是
+%     集中在 \pkg{l3fp-parse} 中，那就更好了。
+%   \item 某些函数应该加 |_o| 后缀以表示它们
+%     在结果之后展开。
+%   \item 应更仔细地区分可展开/受限
+%     可展开（辅助和内部）函数。
+%   \item \texttt{ternary} 函数集的代码很丑。
+%   \item 文档中缺少很多 |~| 以避免不好的换行。
+%   \item 计算尾数对数的算法
+%     可以使用 $5$ 项泰勒级数而不是 $10$ 项，
+%     取 $c = 2000/(\lfloor 200x\rfloor +1) \in [10,95]$
+%     而不是 $c\in [1,10]$。这样也可以
+%     简化 $t$ 的计算。不过，那样我们就必须
+%     硬编码 $44$ 个小整数的对数，而不是 $9$ 个。
+%   \item 改进除法算法解释中的记号
+%     （\pkg{l3fp-basics}）。
+%   \item 更好地理解和记录 \cs[no-index]{__fp_basics_pack_weird_low:NNNNw}
+%     和 \cs[no-index]{__fp_basics_pack_weird_high:NNNNNNNNw}。将
+%     其他 \texttt{basics_pack} 辅助函数移到 \pkg{l3fp-aux} 中，用
+%     更好的名称。
+%   \item 确认三角函数是否真的可能发生下溢，
+%     并相应地更新文档。
+%   \item 添加参考文献。Kahan 的一些文章，一些以前的
+%     \TeX{} fp 宏包，国际标准，等等。
+%   \item 是否也考虑\enquote{不精确}异常？
+%   \item 支持多字符前缀运算符（例如 |@/| 或
+%     其他什么）？
+% \end{itemize}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3fp} 实现}
+%
+% 这里没什么可看的：一切都在子文件中！
+%
+% \end{implementation}
+%
+% \PrintIndex

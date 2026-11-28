@@ -1,0 +1,226 @@
+###SEG 0008###
+此时在展开 |\@@_case:NnTF| 的过程中，
+某处会生成 \cs{exp_end:}。
+\begin{texnote}
+当前实现使用 \tn{romannumeral}，因此在展开
+\meta{可展开记号} 时会忽略空格记号以及显式的
+符号 |+| 与 |-|，但不应依赖这一点。
+\end{texnote}
+\end{function}
+\footnotetext{由于该实现，你可能会得到当前字体位置
+0 的字符（通常为 \enquote{\texttt{`}}），
+而在输出中没有任何错误消息！}
+
+\begin{function}[added=2015-08-23, EXP, label = \exp_end_continue_f:w]
+{
+\exp:w ,
+\exp_end_continue_f:w
+}
+\begin{syntax}
+\cs{exp:w} \meta{可展开记号} \cs{exp_end_continue_f:w} \meta{更多记号}
+\end{syntax}
+展开 \meta{可展开记号}，直到到达 \cs{exp_end_continue_f:w}；
+此后展开继续作为 \texttt{f}-型展开，
+展开 \meta{更多记号}，直到遇到不可展开记号
+（或该 \texttt{f}-型展开被 \cs{exp_stop_f:} 显式终止）。
+与所有 \texttt{f}-型展开一样，结束该展开的
+空格会被去掉。
+
+\meta{可展开记号} 的完整展开结果必须为空。
+若 \meta{可展开记号} 中的任何记号、或由展开
+其中记号所产生的任何记号不可展开，则展开会
+提前结束，结果 \cs{exp_end_continue_f:w} 之后会
+被误解。\footnotemark
+
+
+在典型用例中，\meta{可展开记号} 根本不包含任何记号，
+例如你会看到如下代码：
+###SEG 0009###
+其中 \cs{exp_after:w} 触发了对 |#2| 中记号的
+\texttt{f}-型展开。出于技术原因，这必须使用两个记号
+（若它们隐藏在另一个命令内部，\cs{exp_after:w}
+只会展开该命令，而不会触发任何额外的
+|f|-型展开）。
+
+你也许会奇怪，为什么会有两种不同的方法
+可用，毕竟
+\begin{quote}
+\cs{exp:w} \meta{可展开记号} \cs{exp_end:}
+\end{quote}
+的效果也可以通过一次 \texttt{f}-型展开来实现，
+方法是使用 \cs{exp_stop_f:}，即
+\begin{quote}
+\cs{exp:w} \cs{exp_end_continue_f:w} \meta{可展开记号} \cs{exp_stop_f:}
+\end{quote}
+原因很简单：第一种方法稍快一些
+（少解析一个记号，内部展开也更少），
+因此在性能真正重要、且我们希望在某个确定点
+显式停止展开的地方，第一种形式
+更为可取。
+\end{function}
+\footnotetext{在这一特定情形下，你可能既会在输出中得到一个字符，
+也会得到一条错误消息。}
+
+\begin{function}[added=2015-08-23, EXP, label = \exp_end_continue_f:nw]
+{
+\exp:w ,
+\exp_end_continue_f:nw
+}
+\begin{syntax}
+\cs{exp:w} \meta{可展开记号} \cs{exp_end_continue_f:nw} \meta{更多记号}
+\end{syntax}
+与 \cs{exp_end_continue_f:w} 的区别在于，我们先吸收
+一个参数，然后把它放回输入流。若 \meta{更多记号}
+以空格记号开头，则在查找该参数时这些空格
+记号会被去掉。若它以花括号组开头，则花括号
+会被去掉。因此此类空格或花括号不会终止
+\texttt{f}-型展开。
+\end{function}
+
+\section{内部函数}
+
+\begin{function}{\::n, \::N, \::p, \::c, \::o, \::e, \::f, \::x, \::v, \::V, \:::}
+\begin{syntax}
+|\cs_new:Npn \exp_args:Ncof { \::c \::o \::f \::: }|
+\end{syntax}
+基础展开类型的内部形式。这些名称\emph{不}
+遵循通用的 \LaTeX3 命名方式，因为这样可使它们
+在日志等输出中更显眼。它们不应在本模块之外使用。
+\end{function}
+
+\begin{function}
+{\::o_unbraced, \::e_unbraced, \::f_unbraced, \::x_unbraced, \::v_unbraced, \::V_unbraced}
+\begin{syntax}
+|\cs_new:Npn \exp_last_unbraced:Nno { \::n \::o_unbraced \::: }|
+\end{syntax}
+把末尾参数保留为不带花括号的那些展开类型的
+内部形式。这些名称\emph{不}遵循通用的
+\LaTeX3 命名方式，因为这样可使它们在日志等输出中
+更显眼。它们不应在本模块之外使用。
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3expan} 实现}
+
+###SEG 0010###
+
+###SEG 0011###
+
+\begin{variable}{\l_@@_tmp_tl}
+|\exp_| 模块有自己的私有变量，用于临时存放
+|x|-型参数展开的结果。这样做是为了避免与其他
+使用临时变量的函数相互干扰。
+\end{variable}
+
+\begin{macro}{\exp_after:w}
+\begin{macro}{\exp_not:N}
+\begin{macro}{\exp_not:n}
+它们定义在 \pkg{l3basics} 中，因为它们需要
+\enquote{尽早}使用。这里只是提醒这一事实！
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{通用展开}
+
+本节定义一套处理参数的通用机制。这些通用
+展开函数是可展开的，除非用到 |x|。（任何含
+|x| 的版本在某个时刻都不得不使用 \LaTeX3 为
+\cs{cs_set:Npx} 取的某个名称，因此永远不会
+可展开。）
+
+用这种技术定义展开函数的工作放在
+第~\ref{sec:l3expan:gendef} 节。在第~\ref{sec:l3expan:handtune} 节中，
+一些常见情形用更直接的方法编码以提高效率，
+通常是调用 \cs{exp_after:w}。
+
+\begin{variable}{\l_@@_tmp_tl}
+这个临时记号列表变量定义在 \pkg{l3basics} 中。
+\end{variable}
+
+这段代码使用以 |\::| 开头的内部函数来执行展开。
+所有宏都是 |long| 的，因为正在展开的记号
+可能是任意用户输入。
+
+参数操纵符 |\::|\meta{Z} 的签名总是 |#1\:::#2#3|，
+其中 |#1| 持有尚待执行的剩余参数操纵，
+\cs{:::} 充当操纵列表的结束标记，
+|#2| 是前几步展开携带的结果，
+而 |#3| 是即将处理的参数。
+这条规则有一个例外，即 \cs{::p}，
+它必须吸收一个由左花括号定界的参数。
+
+\begin{macro}[EXP]{\@@_arg_next:nnn}
+\begin{macro}[EXP]{\@@_arg_next:Nnn}
+|#1| 是某一步展开的结果，|#2| 是剩余的
+参数操纵，|#3| 是展开链的当前结果。
+本辅助宏把 |#1| 移到输入流中 |#3| 之后，
+并通过调用 |#2| 来检查是否还有展开要做。
+在绝大多数情形下，我们需要给参数操纵的结果
+加上一对花括号，因此直接在这里做更有效。
+实际上，到目前为止，
+只有最后一个参数操纵变体中的 |c|
+不需要加一对花括号。
+###SEG 0012###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\:::}
+该结束标记只是恒等函数的另一个名称。
+###SEG 0013###
+\end{macro}
+
+\begin{macro}[EXP]{\::n}
+本函数用于跳过一个不需要
+展开的参数。
+###SEG 0014###
+\end{macro}
+
+\begin{macro}[EXP]{\::N}
+本函数用于跳过一个由
+单个记号组成、且不需要展开的参数。
+###SEG 0015###
+\end{macro}
+
+\begin{macro}[EXP]{\::p}
+本函数用于跳过一个由左花括号定界、
+且不需要展开的参数。它在结果中
+不被花括号包起。
+###SEG 0016###
+\end{macro}
+
+\begin{macro}[EXP]{\::c}
+本函数用于跳过一个参数，该参数
+被转为控制序列而不展开。
+###SEG 0017###
+\end{macro}
+
+\begin{macro}[EXP]{\::o}
+本函数用于把一个参数展开一次。
+###SEG 0018###
+\end{macro}
+
+\begin{macro}[EXP]{\::e}
+有了 \tn{expanded} 原语，直接展开即可。
+###SEG 0019###
+\end{macro}
+
+\begin{macro}[EXP]{\::f}
+\begin{macro}{\exp_stop_f:}
+本函数用于展开一个记号列表，直到发现第一个
+不可展开记号。这是通过 \cs{exp:w}
+\cs{exp_end_continue_f:w} 实现的，它会展开挡路的
+一切记号。一旦展开遇到不可展开的东西
+（若是空格则被去掉），这个扫描过程就终止。
+我们引入 \cs{exp_stop_f:} 来标记这样一个
+展开结束标记。例如，对
+|\cs_set_eq:Nc \aaa { b \l_tmpa_tl b }| 做 |f|-型展开，
+其中 |\l_tmpa_tl| 含有字符 |lur|，会得到
+|\tex_let:D \aaa = \blurb|，它随后发现以不可展开记号 |\tex_let:D| 开头。由于 \cs{exp:w}
+\cs{exp_end_continue_f:w} 的展开结果为空，我们最终
+得到一个充分展开的列表，只是 \TeX{} 尚未
+尝试执行任何不可展开记号。这正是本函数
+与 |e|、|x| 参数类型的区别所在。

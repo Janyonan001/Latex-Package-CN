@@ -1,0 +1,490 @@
+% \iffalse meta-comment
+%
+%% 文件：l3benchmark.dtx
+% 
+% 版权所有 (C) 2011-2026 The LaTeX Project
+%
+% 可在 LaTeX 项目公共许可证 (LPPL) 的条款下分发和/或修改，
+% 版本为本许可证的 1.3c 版或（由你选择）任何更高版本。
+% 该许可证的最新版本
+% 见文件
+%
+%    URL
+%
+% 本文件是 "l3kernel bundle" 的一部分（该 Work 受 LPPL 保护），
+% 该 bundle 中的所有文件必须一同分发。
+%
+% -----------------------------------------------------------------------
+%
+% 本 bundle 的开发版本可在以下地址获取：
+%
+%    URL
+%
+% 供有兴趣者参考。
+%
+%<*driver>
+\documentclass[full]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3benchmark} 模块\\ 基准测试^^A
+% }
+%
+% \author{^^A
+%  \LaTeX{} 项目\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{Released 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \section{基准测试}
+%
+% \begin{variable}[added = 2025-03-17]{\g_benchmark_duration_target_fp}
+%   此变量（默认值：$1$）大致控制
+%   \cs{benchmark:n} 重复代码多长时间
+%   以更准确地基准测试。
+%   一次调用 \cs{benchmark:n} 的实际时长通常在
+%   \cs{g_benchmark_duration_target_fp} 秒的一半到两倍之间，
+%   当然除非代码只运行一次已经比这更久。
+% \end{variable}
+%
+% \begin{variable}[added = 2025-03-17]{\g_benchmark_time_fp, \g_benchmark_ops_fp}
+%   这些变量存储最近一次基准测试的结果。
+%   \cs{g_benchmark_time_fp} 存储 \TeX{} 耗时（秒），
+%   \cs{g_benchmark_ops_fp} 存储估计的
+%   基本
+%   操作数。后者不由
+% \cs{benchmark_tic:}/\cs{benchmark_toc:} 设置。
+%\end{variable}
+% 
+%   \begin{function}[added = 2025-03-17]{\benchmark_once:n, \benchmark_once_silent:n}
+%     \begin{syntax}
+%     \cs{benchmark_once_silent:n} \Arg{代码}
+%   \cs{benchmark_once:n} \Arg{代码}
+%   \end{syntax}
+%   测定 \TeX{} 运行 \meta{代码} 所花时间
+%   \cs{g_benchmark_time_fp}（秒），以及估计的
+%   基本操作数 \cs{g_benchmark_ops_fp}。此外，
+%   \cs{benchmark_once:n} 把这些值打印到终端。
+%   \meta{代码} 只运行一次，因此对快速代码时间可能相当不准确。
+% \end{function}
+%
+% \begin{function}[added = 2025-03-17]{\benchmark:n, \benchmark_silent:n}
+%   \begin{syntax}
+%     \cs{benchmark:n} \Arg{代码}
+%   \end{syntax}
+%   测定 \TeX{} 运行 \meta{代码} 所花时间
+%   \cs{g_benchmark_time_fp}（秒），以及估计的
+%   基本操作数 \cs{g_benchmark_ops_fp}。此外，
+%   \cs{benchmark:n} 把这些值打印到终端。
+%   \meta{代码} 可能运行多次且不在组内，因此
+%   有副作用的代码可能引起问题。
+% \end{function}
+%
+% \begin{function}[added = 2025-03-17]{\benchmark_tic:, \benchmark_toc:}
+%   \begin{syntax}
+%     \cs{benchmark_tic:} \meta{慢代码} \cs{benchmark_toc:}
+%   \end{syntax}
+%   当无法运行 \cs{benchmark:n} 时
+%   （例如代码是
+%   无法循环的宏包执行的一部分），可用
+%   tic/toc 命令为代码中两点之间计时。
+%   执行时，\cs{benchmark_tic:} 向终端打印一行，
+%   \cs{benchmark_toc:} 打印匹配行并给出时间，
+%   以指示二者之间的时长（秒）。
+% 这些命令可嵌套。
+%\end{function}
+% 
+%\end{documentation}
+% 
+%\begin{implementation}
+% 
+%\section{\pkg{l3benchmark} 实现}
+% 
+%我们的工作单位是缩放秒，即 $2^{-16}$ 秒。
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+% \subsection{基准测试代码}
+%
+%    \begin{macrocode}
+%<@@=benchmark>
+%    \end{macrocode}
+%
+% \begin{variable}{\g_benchmark_duration_target_fp}
+%   基准测试大致（从一半到两倍）被限制为
+%   \cs{g_benchmark_duration_target_fp} 秒，除非代码一次
+%   迭代耗时更长。
+%    \begin{macrocode}
+\fp_new:N \g_benchmark_duration_target_fp
+\fp_gset:Nn \g_benchmark_duration_target_fp { 1 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsubsection{原始测量}
+%
+% \begin{variable}{\g_@@_nesting_int}
+% \begin{macro}{\@@_raw:nN, \@@_raw_aux:N, \@@_raw_end:N}
+%   在给定整数变量中存储执行给定
+%   代码片段所花时间（缩放秒）。我们在代码前后
+%   尽可能近地调用 \cs{sys_timer:}。
+%   当 \cs{@@_raw:nN} 嵌套时，
+%   把中间结果存入新整数。
+%    \begin{macrocode}
+\int_new:N \g_@@_nesting_int
+\cs_new_protected:Npn \@@_raw:nN #1
+  {
+    \int_gincr:N \g_@@_nesting_int
+    \exp_args:Nc \@@_raw_aux:N
+      { g_@@_ \int_use:N \g_@@_nesting_int _int }
+    \@@_raw_aux:
+    #1
+    \@@_raw_end:N
+  }
+\cs_new_protected:Npn \@@_raw_aux:N #1
+  {
+    \int_gzero_new:N #1
+    \cs_gset_protected:Npn \@@_raw_aux: { \int_gset:Nn #1 { \sys_timer: } }
+  }
+\cs_new_protected:Npn \@@_raw_end:N #1
+  {
+    \int_gset:Nn #1
+      {
+        \sys_timer: -
+        \int_use:c { g_@@_ \int_use:N \g_@@_nesting_int _int }
+      }
+    \int_gdecr:N \g_@@_nesting_int
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{variable}
+%
+% \begin{macro}{\@@_raw_replicate:nnN, \@@_tmp:w}
+%   此处我们希望测量代码片段 |#2| 运行 |#1| 次
+%   所花时间，并把结果存入
+%   整数 |#3|。
+%
+%   若所需副本数很大，定义 \cs{@@_tmp:w}
+%   会耗尽 \TeX{} 主存。
+%   此时，我们在把给定代码传给对 \cs{@@_tmp:w} 的主调用之前，
+%   先复制 $|#1|/5000$ 次。当然除法取整，因此
+%   该步引入的相对误差至多
+%   $5000/500000$，小于其他许多变异来源。
+%
+%   我们再减去另一次带相同参数调用 \cs{@@_tmp:w} 的时间
+%   （以捕获读取参数所花时间），
+%   但展开为空。
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_tmp:w ?
+\cs_new_protected:Npn \@@_raw_replicate:nnN #1
+  {
+    \int_compare:nNnTF {#1} > { 500000 }
+      { \@@_raw_replicate_large:nnN {#1} }
+      { \@@_raw_replicate_small:nnN {#1} }
+  }
+\cs_new_protected:Npn \@@_raw_replicate_large:nnN #1#2
+  {
+    \cs_set:Npe \@@_tmp:w ##1 { \prg_replicate:nn { 5000 } {##1} }
+    \exp_args:Nno \@@_raw_replicate:nnN { #1 / 5000 }
+      { \@@_tmp:w {#2} }
+  }
+\cs_new_protected:Npn \@@_raw_replicate_small:nnN #1#2
+  {
+    \cs_set:Npe \@@_tmp:w ##1##2 { \prg_replicate:nn {#1} {##1} }
+    \@@_raw:nN { \@@_tmp:w {#2} { } } \g_@@_time_int
+    \exp_args:No \@@_raw_replicate_aux:nnN
+      { \int_use:N \g_@@_time_int } {#2}
+  }
+\cs_new_protected:Npn \@@_raw_replicate_aux:nnN #1#2#3
+  {
+    \@@_raw:nN { \@@_tmp:w { } {#2} } \g_@@_time_int
+    \int_gset:Nn #3 { #1 - \g_@@_time_int }
+    \cs_set_eq:NN \@@_tmp:w \prg_do_nothing:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsubsection{主基准测试}
+%
+% \begin{variable}{\g_benchmark_time_fp, \g_benchmark_ops_fp}
+%   \cs{benchmark:n} 等函数把测得时间存入
+%   \cs{g_benchmark_time_fp}（秒），把估计操作数
+%   存入 \cs{g_benchmark_ops_fp}。
+%    \begin{macrocode}
+\fp_new:N \g_benchmark_time_fp
+\fp_new:N \g_benchmark_ops_fp
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_duration_int}
+%   把 \cs{g_benchmark_duration_target_fp} 秒转换为缩放秒。
+%    \begin{macrocode}
+\int_new:N \g_@@_duration_int
+%    \end{macrocode}
+% \end{variable}
+% 
+% \begin{variable}{\g_@@_time_int, \g_@@_time_a_int, \g_@@_time_b_int, \g_@@_time_c_int, \g_@@_time_d_int}
+%   这些变量保存运行一段代码的时间，
+%   以缩放秒为整数。
+%    \begin{macrocode}
+\int_new:N \g_@@_time_int
+\int_new:N \g_@@_time_a_int
+\int_new:N \g_@@_time_b_int
+\int_new:N \g_@@_time_c_int
+\int_new:N \g_@@_time_d_int
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_repeat_int}
+%   保存计时时代码片段
+%   重复的次数。
+%    \begin{macrocode}
+\int_new:N \g_@@_repeat_int
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_code_tl}
+%   保存要重复的代码片段。
+%    \begin{macrocode}
+\tl_new:N \g_@@_code_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\benchmark_once:n, \benchmark_once_silent:n}
+%   把原始时间从缩放秒转换为秒，
+%   并转换为
+%   操作数。在运行用户代码之前测量基本操作很重要，
+%   因为两次测量使用相同的临时变量。
+%    \begin{macrocode}
+\cs_new_protected:Npn \benchmark_once:n #1
+  {
+    \benchmark_once_silent:n {#1}
+    \@@_display:
+  }
+\cs_new_protected:Npn \benchmark_once_silent:n #1
+  {
+    \@@_measure_op:
+    \@@_raw:nN {#1} \g_@@_time_int
+    \fp_gset:Nn \g_benchmark_time_fp { \g_@@_time_int / 65536 }
+    \fp_gset:Nn \g_benchmark_ops_fp { \g_benchmark_time_fp / \g_@@_one_op_fp }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\benchmark_silent:n, \benchmark:n}
+%   设置一些变量后，工作由 \cs{@@_aux:} 完成。
+%    \begin{macrocode}
+\cs_new_protected:Npn \benchmark:n #1
+  {
+    \benchmark_silent:n {#1}
+    \@@_display:
+  }
+\cs_new_protected:Npn \benchmark_silent:n #1
+  {
+    \@@_measure_op:
+    \tl_gset:Nn \g_@@_code_tl {#1}
+    \@@_aux:
+    \fp_gset:Nn \g_benchmark_ops_fp { \g_benchmark_time_fp / \g_@@_one_op_fp }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_aux:}
+%   主计时函数。
+%   先对用户代码计时一次。
+%   若那花了超过分配时间（\cs{g_@@_duration_int}）的一半，
+%   我们就完成了。若花得少得多，反复把副本数翻四倍，
+%   直到耗时合理。一旦达到
+%   合理时间（或有溢出风险），算出能在分配时间四分之一内容纳的次数，
+%   并测量四次。为节省时间，若
+%   \cs{g_@@_repeat_int} 为一则复用第一轮结果。一旦有四个结果，取
+%   最小者，除以 $65536$ 与重复次数，并
+%   显示。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_aux:
+  {
+    \int_gset:Nn \g_@@_repeat_int { 1 }
+    \@@_raw:nN { \g_@@_code_tl } \g_@@_time_int
+    \int_compare:nNnF \g_@@_time_int < { \g_@@_duration_int / 2 }
+      { \prg_break: }
+    \bool_until_do:nn
+      {
+        \int_compare_p:nNn \g_@@_time_int > { \g_@@_duration_int / 32 }
+        || \int_compare_p:nNn \g_@@_repeat_int > { \c_max_int / 4 }
+      }
+      {
+        \int_gset:Nn \g_@@_repeat_int { 4 * \g_@@_repeat_int }
+        \@@_run:N \g_@@_time_int
+      }
+    \int_gset:Nn \g_@@_repeat_int
+      {
+        \fp_to_int:n
+          {
+            max ( 1 , min ( \c_max_int ,
+            \g_@@_duration_int * \g_@@_repeat_int /
+            \int_eval:n { 4 * \g_@@_time_int } ) )
+          }
+      }
+    \int_compare:nNnTF \g_@@_repeat_int = 1
+      { \int_gset_eq:NN \g_@@_time_a_int \g_@@_time_int }
+      { \@@_run:N \g_@@_time_a_int }
+    \@@_run:N \g_@@_time_b_int
+    \@@_run:N \g_@@_time_c_int
+    \@@_run:N \g_@@_time_d_int
+    \int_gset:Nn \g_@@_time_int
+      {
+        \int_min:nn
+          { \int_min:nn \g_@@_time_a_int \g_@@_time_b_int }
+          { \int_min:nn \g_@@_time_c_int \g_@@_time_d_int }
+      }
+    \prg_break_point:
+    \int_compare:nNnT \g_@@_time_int < 3 { \int_gzero:N \g_@@_time_int }
+    \fp_gset:Nn \g_benchmark_time_fp
+      { \g_@@_time_int / \g_@@_repeat_int / 65536 }
+  }
+\cs_new_protected:Npn \@@_run:N
+  { \exp_args:NNo \@@_raw_replicate:nnN \g_@@_repeat_int { \g_@@_code_tl } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsubsection{显示}
+%
+% \begin{variable}{\g_@@_one_op_fp}
+%   一次操作的时间。
+%    \begin{macrocode}
+\fp_new:N \g_@@_one_op_fp
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_measure_op:}
+%   测量一次任意单操作（我们把它放入 \cs{g_@@_code_tl}）。
+%   它与主基准函数共用辅助宏 \cs{@@_aux:}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_measure_op:
+  {
+    \int_gset:Nn \g_@@_duration_int
+      { \fp_to_int:n { 65536 * \g_benchmark_duration_target_fp } / 4 }
+    \tl_gset:Nn \g_@@_code_tl
+      { \int_gadd:Nn \g_@@_duration_int { 0 } }
+    \@@_aux:
+    \fp_gset:Nn \g_@@_one_op_fp { max(\g_benchmark_time_fp, 1e-8) }
+    \int_gset:Nn \g_@@_duration_int
+      { \fp_to_int:n { 65536 * \g_benchmark_duration_target_fp } }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_fp_to_tl:N, \@@_fp_to_tl_aux:nN}
+%   类似于 \cs{fp_to_tl:N}，但四舍五入到 $3$ 位有效数字，
+%   并从 |1e3| 开始用科学计数法。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fp_to_tl:N #1
+  {
+    \fp_compare:nTF { abs(#1) < 1000 }
+      { \fp_to_tl:n { round(#1, 2 - logb(#1)) } }
+      {
+        \exp_args:Nf \@@_fp_to_tl_aux:nN
+          { \fp_to_int:n { logb(#1) } } #1
+      }
+  }
+\cs_new:Npn \@@_fp_to_tl_aux:nN #1#2
+  { \fp_to_tl:n { round(#2 * 1e-#1, 2) } e#1 }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_display:}
+%   显示测得时间与估计
+%   操作数的函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_display:
+  {
+    \iow_term:e
+      {
+        \@@_fp_to_tl:N \g_benchmark_time_fp \c_space_tl seconds \c_space_tl
+        ( \@@_fp_to_tl:N \g_benchmark_ops_fp \c_space_tl ops)
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{基准 tic toc}
+%
+% \begin{variable}{\g_@@_tictoc_int, \g_@@_tictoc_seq, \l_@@_tictoc_pop_tl}
+%    \begin{macrocode}
+\int_new:N \g_@@_tictoc_int
+\seq_new:N \g_@@_tictoc_seq
+\tl_new:N \l_@@_tictoc_pop_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_tictoc_prefix:}
+%   我们以与错误/警告消息的续行类似的方式
+%   包含宏包名。
+%    \begin{macrocode}
+\cs_new:Npn \@@_tictoc_prefix:
+  {
+    (l3benchmark) \c_space_tl
+    + \prg_replicate:nn { \g_@@_tictoc_int } { -+ } \c_space_tl
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\benchmark_tic:}
+%    \begin{macrocode}
+\cs_new_protected:Npn \benchmark_tic:
+  {
+    \iow_term:e { \@@_tictoc_prefix: TIC }
+    \exp_args:NNf \seq_gput_right:Nn \g_@@_tictoc_seq { \sys_timer: }
+    \int_gincr:N \g_@@_tictoc_int
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\benchmark_toc:, \@@_toc:}
+%    \begin{macrocode}
+\cs_new:Npn \benchmark_toc:
+  {
+    \seq_gpop_right:NNTF \g_@@_tictoc_seq \l_@@_tictoc_pop_tl
+      { \@@_toc: }
+      { \msg_error:nn { benchmark } { toc-first } }
+  }
+\cs_new_protected:Npn \@@_toc:
+  {
+    \int_gdecr:N \g_@@_tictoc_int
+    \fp_gset:Nn \g_benchmark_time_fp
+      { ( \sys_timer: - \l_@@_tictoc_pop_tl ) / 65536 }
+    \iow_term:e
+      {
+        \@@_tictoc_prefix:
+        TOC: \c_space_tl
+        \@@_fp_to_tl:N \g_benchmark_time_fp \c_space_tl s
+      }
+  }
+\msg_new:nnn { benchmark } { toc-first }
+  {
+    \token_to_str:N \benchmark_toc: \c_space_tl without~
+    \token_to_str:N \benchmark_tic: \c_space_tl !
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

@@ -1,0 +1,3614 @@
+% \iffalse meta-comment
+%
+%% 文件：l3str-convert.dtx
+%
+% 版权（C）2013-2026 LaTeX 项目组
+%
+% 本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改；
+% 可以是该许可证的 1.3c 版，
+% 或（由你选择）任何更高版本。
+% 该许可证的最新版本位于文件
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% 本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+% 该宏包集中的所有文件必须一起分发。
+%
+% -----------------------------------------------------------------------
+%
+% 该宏包集的开发版本可以在
+%
+%    https://github.com/latex3/latex3
+%
+% 找到，供感兴趣的人士使用。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \title{^^A
+%   \pkg{l3str-convert} 模块\\ 字符串编码转换^^A
+% }
+%
+% \author{^^A
+%  \LaTeX{} 项目组\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \section{编码与转义方案}
+%
+% 传统上，字符串编码只规定字符串应如何
+% 存储为字节。然而，所得的字节串
+% 常要用于只允许字节受限子集的场合
+% （例如 \textsc{pdf} 字符串对象、
+% \textsc{url}）。因此，字符串的存储分两步
+% 完成。
+% \begin{itemize}
+%   \item 码位（即\enquote{字符码}）按照给定的
+%     \enquote{编码} 表示为字节。这可以是
+%     \textsc{utf-16}、\textsc{iso 8859-1} 等。支持的
+%     编码列表见表~\ref{tab:encodings}。\footnote{编码与转义
+%     将在被请求时添加。}
+%       \item 字节通过给定的
+%   \enquote{转义} 翻译为 \TeX{} 记号。这些大多由
+%     \texttt{pdf} 文件格式定义。支持的转义方法列表见表~\ref{tab:escapings}。
+%     \footnotemark[\csname c@footnote\endcsname]
+%     \end{itemize}
+% 
+%\begin{table}\centering
+% \caption{\label{tab:encodings}支持的编码。
+%   非字母数字字符被忽略，
+%     大写字母先转为小写，
+%     然后再在本表中查找编码。}
+%     \begin{tabular}{cc}
+%   \toprule
+%     \meta{编码}   & 描述 \\
+%     \midrule
+%     \texttt{utf8}     & \textsc{utf-8} \\
+%     \texttt{utf16}    & \textsc{utf-16}，带字节序标记 \\
+%     \texttt{utf16be}  & \textsc{utf-16}，大端 \\
+%     \texttt{utf16le}  & \textsc{utf-16}，小端 \\
+%     \texttt{utf32}    & \textsc{utf-32}，带字节序标记 \\
+%     \texttt{utf32be}  & \textsc{utf-32}，大端 \\
+%     \texttt{utf32le}  & \textsc{utf-32}，小端 \\
+%     \midrule
+%     \texttt{iso88591},  \texttt{latin1}  & \textsc{iso 8859-1} \\
+%     \texttt{iso88592},  \texttt{latin2}  & \textsc{iso 8859-2} \\
+%     \texttt{iso88593},  \texttt{latin3}  & \textsc{iso 8859-3} \\
+%     \texttt{iso88594},  \texttt{latin4}  & \textsc{iso 8859-4} \\
+%     \texttt{iso88595}                    & \textsc{iso 8859-5} \\
+%     \texttt{iso88596}                    & \textsc{iso 8859-6} \\
+%     \texttt{iso88597}                    & \textsc{iso 8859-7} \\
+%     \texttt{iso88598}                    & \textsc{iso 8859-8} \\
+%     \texttt{iso88599},  \texttt{latin5}  & \textsc{iso 8859-9} \\
+%     \texttt{iso885910}, \texttt{latin6}  & \textsc{iso 8859-10} \\
+%     \texttt{iso885911}                   & \textsc{iso 8859-11} \\
+%     \texttt{iso885913}, \texttt{latin7}  & \textsc{iso 8859-13} \\
+%     \texttt{iso885914}, \texttt{latin8}  & \textsc{iso 8859-14} \\
+%     \texttt{iso885915}, \texttt{latin9}  & \textsc{iso 8859-15} \\
+%     \texttt{iso885916}, \texttt{latin10} & \textsc{iso 8859-16} \\
+%     \midrule
+%     \texttt{clist}                       & 整数的逗号列表 \\
+%     \meta{空}                         & 原生（Unicode）字符串 \\
+%     \texttt{default}                        & 对 $8$ 位引擎同 \texttt{utf8}，
+%     对 Unicode 引擎同原生 \\
+%                                            \bottomrule
+%     \end{tabular}
+%   \end{table}
+% 
+%\begin{table}\centering
+% \caption{\label{tab:escapings}支持的转义。
+%   非字母数字字符被忽略，
+%     大写字母先转为小写，
+%     然后再在本表中查找转义。}
+%     \begin{tabular}{cc}
+%   \toprule
+%     \meta{转义} & 描述 \\
+%     \midrule
+%     \texttt{bytes}，或空
+%     & 任意字节 \\
+%       \texttt{hex}，\texttt{hexadecimal}
+%     & 字节 $=$ 两个十六进制数字 \\
+%       \texttt{name}
+%     & 见 \tn{pdfescapename} \\
+%       \texttt{string}
+%     & 见 \tn{pdfescapestring} \\
+%       \texttt{url}
+%     & \textsc{url} 中使用的编码 \\
+%       \bottomrule
+%     \end{tabular}
+%   \end{table}
+% 
+%\section{转换函数}
+% 
+%\begin{function}{\str_set_convert:Nnnn, \str_gset_convert:Nnnn}
+% \begin{syntax}
+%   \cs{str_set_convert:Nnnn} \meta{字符串变量} \Arg{字符串} \Arg{名称_1} \Arg{名称_2}
+%     \end{syntax}
+%   本函数把 \meta{字符串} 从
+%   \meta{名称_1} 给定的编码转换为
+%   \meta{名称_2} 给定的编码，并将
+%   结果存入 \meta{字符串变量}。每个 \meta{名称} 可以是
+%   \meta{编码} 或 \meta{编码}\texttt{/}\meta{转义} 的形式，其中
+%   \meta{编码} 和 \meta{转义} 的可选值分别见表~\ref{tab:encodings}
+%   和~\ref{tab:escapings}。
+%   默认转义是直接输入和输出字节。
+%   空 \meta{名称} 这一特殊情形表示使用
+%   \enquote{原生} 字符串：对 \pdfTeX{} 为 $8$ 位，
+%   对另两个引擎为 Unicode 字符串。
+%
+%   例如，
+%   \begin{verbatim}
+%     \str_set_convert:Nnnn \l_foo_str { Hello! } { } { utf16/hex }
+%   \end{verbatim}
+%   使变量 \cs[no-index]{l_foo_str} 持有字符串
+%   \texttt{FEFF00480065006C006C006F0021}。这是通过
+%   把（原生）字符串 \texttt{Hello!} 中的每个字符转换为
+%   \textsc{utf-16} 编码，并把每个字节表示为一对
+%   十六进制数字得到的。注意存在一个（大端）字节序标记
+%   \hexnum{FEFF}，可通过指定编码
+%   \texttt{utf16be/hex} 来避免。
+%
+%   若 \meta{字符串} 按
+%   \meta{转义_1} 和 \meta{编码_1} 无效，或无法以
+%   \meta{编码_2} 和 \meta{转义_2} 重新编码（例如
+%   某字符在 \meta{编码_2} 中不存在），则报错。
+%   错误输入被替换为 Unicode 替换字符
+%   \hexnum{FFFD}；无法重新编码的字符被替换为
+%   替换字符 \hexnum{FFFD}（若它在
+%   \meta{编码_2} 中存在），或某个编码相关的替换
+%   字符，或问号字符。
+% \end{function}
+%
+% \begin{function}[TF]{\str_set_convert:Nnnn, \str_gset_convert:Nnnn}
+%   \begin{syntax}
+%     \cs{str_set_convert:NnnnTF} 
+%   \meta{字符串变量} 
+%   \Arg{字符串} \Arg{名称_1} \Arg{名称_2} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   与 \cs{str_set_convert:Nnnn} 一样，把 \meta{字符串} 从
+%   \meta{名称_1} 给定的编码转换为
+%   \meta{名称_2} 给定的编码，并把结果赋给 \meta{字符串变量}。与
+%   \cs{str_set_convert:Nnnn} 不同，条件变体在
+%   \meta{字符串} 按
+% \meta{名称_1} 编码无效、或无法以 \meta{名称_2}
+%编码表示时不报错，而是执行 \meta{假代码}。
+% \end{function}
+%
+% \subsection{引擎考量}
+% 
+% pdf\TeX{}、\XeTeX{} 和 Lua\TeX{} 对字节的处理是统一的：
+% 输入要么被记号化为字节，要么被记号化为码位。然而日文
+% 引擎 p\TeX{} 和 up\TeX{} 更为复杂。\pkg{expl3} 对 p\TeX{}
+% 的支持仅限于 \textsc{ascii} 范围。对 up\TeX{}，
+% \texttt{utf8} 转换被修改以更好地支持该引擎
+% 行为。这意味着输入被当作字节处理，\emph{除非}
+%该输入被引擎记号化为日文字符（其
+% \tn{kcatcode} 大于 15）：这些被保留为单个记号。
+%
+% \section{按展开转换（用于 PDF 上下文）}
+% 
+%少量可展开函数供 PDF 字符串/名称
+% 上下文使用。它们 \emph{假定输入为 UTF-8} 且 \emph{无转义}。
+%   
+%     \begin{function}[EXP]{\str_convert_pdfname:n}
+%   \begin{syntax}
+%   \cs{str_convert_pdfname:n} \Arg{字符串}
+%   \end{syntax}
+% 与 \cs{str_set_convert:Nnnn} 一样，逐字节转换 \meta{字符串}，
+%非 ASCII 码位用井号转义。
+% \end{function}
+%
+% \section{可能性与待办}
+% 
+%   与编码/转义相关的任务。
+%     \begin{itemize}
+%     \item 在 \XeTeX{}/\LuaTeX{} 中，是否最好用
+%     |^^^^....| 方法由给定字符码列表
+%     构造字符串？即在一个组内，把 |0-9a-f| 和所有
+%   我们想要的字符设为类别`other'，然后把~|^| 设为
+%     上标类别，并用 \tn{scantokens}。
+%   \item 改 \cs{str_set_convert:Nnnn} 使其展开最后两个
+%     参数。
+%     \item 在代码注释中描述内部格式。拒绝码点
+%   $[\hexnum{D800}, \hexnum{DFFF}]$ 进入内部
+%     表示？
+%   \item 为每种编码和转义方法补充文档，
+%     并添加示例。
+%   \item \texttt{hex} 去转义应在奇数记号个数的字符串上报错。
+%     \item 决定 \texttt{url} 转义中应转义哪些字节。
+%     也许字符 |!'()*-./0123456789_| 是安全的，
+%   所有其他字符都应转义？
+%   \item 自动化 $8$ 位映射文件的生成。
+%     \item 改 $8$ 位编码的框架：从
+%     $8$ 位解码到 Unicode 时用 $256$ 个整数寄存器；编码时用
+%   树盒。
+%   \item 更多编码（见 Heiko 的 \pkg{stringenc}）。CESU？
+%     \item 更多转义：\textsc{ascii85}、shell 转义、lua 转义
+% 等？
+%\end{itemize}
+% 
+%\end{documentation}
+% 
+%\begin{implementation}
+% 
+%\section{\pkg{l3str-convert} 实现}
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=str>
+%    \end{macrocode}
+%
+% \subsection{辅助}
+%
+% \subsubsection{变量与常量}
+%
+% \begin{macro}{\@@_tmp:w}
+% \begin{variable}{\l_@@_tmp_tl}
+%   某些函数的内部临时空间。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_tmp:w { }
+\tl_new:N \l_@@_tmp_tl
+%    \end{macrocode}
+% \end{variable}
+% \end{macro}
+%
+% \begin{variable}{\g_@@_result_tl}
+%   \cs{g_@@_result_tl} 变量用于保存各种
+%   内部字符串操作（主要是转换）的结果，这些操作
+%   通常在一个组内执行。该变量是全局的，以便它
+%   在组外仍有定义，从而可赋给用户提供的
+%   变量。
+%    \begin{macrocode}
+\tl_new:N \g_@@_result_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_@@_replacement_char_int}
+%   转换时，无效字节被替换为 Unicode
+%   替换字符 \hexnum{FFFD}。
+%    \begin{macrocode}
+\int_const:Nn \c_@@_replacement_char_int { "FFFD }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_@@_max_byte_int}
+%   最大的字节编号。
+%    \begin{macrocode}
+\int_const:Nn \c_@@_max_byte_int { 255 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\s_@@}
+%   内部扫描标记。
+%    \begin{macrocode}
+\scan_new:N \s_@@
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\q_@@_nil}
+%   内部夸克常数。
+%    \begin{macrocode}
+\quark_new:N \q_@@_nil
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_alias_prop}
+%   为避免每种编码/转义别名一个文件，我们把这些
+%   记录在一个属性列表中。
+%    \begin{macrocode}
+\prop_new:N \g_@@_alias_prop
+\prop_gput:Nnn \g_@@_alias_prop { latin1 } { iso88591 }
+\prop_gput:Nnn \g_@@_alias_prop { latin2 } { iso88592 }
+\prop_gput:Nnn \g_@@_alias_prop { latin3 } { iso88593 }
+\prop_gput:Nnn \g_@@_alias_prop { latin4 } { iso88594 }
+\prop_gput:Nnn \g_@@_alias_prop { latin5 } { iso88599 }
+\prop_gput:Nnn \g_@@_alias_prop { latin6 } { iso885910 }
+\prop_gput:Nnn \g_@@_alias_prop { latin7 } { iso885913 }
+\prop_gput:Nnn \g_@@_alias_prop { latin8 } { iso885914 }
+\prop_gput:Nnn \g_@@_alias_prop { latin9 } { iso885915 }
+\prop_gput:Nnn \g_@@_alias_prop { latin10 } { iso885916 }
+\prop_gput:Nnn \g_@@_alias_prop { utf16le } { utf16 }
+\prop_gput:Nnn \g_@@_alias_prop { utf16be } { utf16 }
+\prop_gput:Nnn \g_@@_alias_prop { utf32le } { utf32 }
+\prop_gput:Nnn \g_@@_alias_prop { utf32be } { utf32 }
+\prop_gput:Nnn \g_@@_alias_prop { hexadecimal } { hex }
+\bool_lazy_any:nTF
+  {
+    \sys_if_engine_luatex_p:
+    \sys_if_engine_xetex_p:
+  }
+  {
+    \prop_gput:Nnn \g_@@_alias_prop { default } {  }
+  }
+  {
+    \prop_gput:Nnn \g_@@_alias_prop { default } { utf8 }
+  }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_error_bool}
+%   在带内建条件的转换函数中，错误不直接
+%   报告给用户，而是把信息收集在
+%   这个布尔量中，最后用来决定走条件的哪个
+%   分支。
+%    \begin{macrocode}
+\bool_new:N \g_@@_error_bool
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_byte_flag, \l_@@_error_flag}
+%   从一个 \meta{编码}/\meta{转义} 对到另一个的转换
+%   在 \texttt{e} 展开赋值中完成。错误通过
+%   置位相应标志来发出。
+%    \begin{macrocode}
+\flag_new:N \l_@@_byte_flag
+\flag_new:N \l_@@_error_flag
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{字符串条件}
+%
+% \begin{macro}[EXP]{\@@_if_contains_char:NnT, \@@_if_contains_char:NnTF}
+% \begin{macro}[EXP]{\@@_if_contains_char:nnTF}
+% \begin{macro}[EXP]{\@@_if_contains_char_aux:nn,\@@_if_contains_char_auxi:nN}
+% \begin{macro}[EXP]{\@@_if_contains_char_true:}
+%   \begin{syntax}
+%     \cs{@@_if_contains_char:nnTF} \Arg{记号列表} \meta{字符}
+%   \end{syntax}
+%   期望 \meta{记号列表} 是一个 \meta{其他字符串}：
+%   调用者负责确保没有（过于）特殊的字符类别码
+%   残留。
+%   遍历字符串的字符，比较字符码。
+%   字符码匹配时中断循环。否则返回
+%   \enquote{假}。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \@@_if_contains_char:Nn #1#2 { T , TF }
+  {
+    \exp_after:w \@@_if_contains_char_aux:nn \exp_after:w {#1} {#2}
+      { \prg_break:n { ? \fi: } }
+    \prg_break_point:
+    \prg_return_false:
+  }
+\cs_new:Npn \@@_if_contains_char_aux:nn #1#2
+  { \@@_if_contains_char_auxi:nN {#2} #1 }
+\prg_new_conditional:Npnn \@@_if_contains_char:nn #1#2 { TF }
+  {
+    \@@_if_contains_char_auxi:nN {#2} #1 { \prg_break:n { ? \fi: } }
+    \prg_break_point:
+    \prg_return_false:
+  }
+\cs_new:Npn \@@_if_contains_char_auxi:nN #1#2
+  {
+    \if_charcode:w #1 #2
+      \exp_after:w \@@_if_contains_char_true:
+    \fi:
+    \@@_if_contains_char_auxi:nN {#1}
+  }
+\cs_new:Npn \@@_if_contains_char_true:
+  { \prg_break:n { \prg_return_true: \use_none:n } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_octal_use:NTF}
+%   \begin{syntax}
+%     \cs{@@_octal_use:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   若 \meta{记号} 是八进制数字，则把它留在输入
+%   流中，\emph{后接} \meta{真代码}。否则把
+%   \meta{假代码} 留在输入流中。
+%   \begin{texnote}
+%     若转义字符是八进制数字，本函数会失败。
+%     因此我们在使用前小心地把转义字符设为已知
+%     值。
+%   \end{texnote}
+%   \TeX{} 会自动为我们检测八进制数字：若 |#1| 是八进制
+%   数字，则比较的右边是 |'1#1|，大于
+%   $1$。否则右边停在 |'1|，条件走
+%   \texttt{假} 分支。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \@@_octal_use:N #1 { TF }
+  {
+    \if_int_compare:w 1 < '1 \token_to_str:N #1 \exp_stop_f:
+      #1 \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_hexadecimal_use:NTF}
+%   \TeX{} 会为我们检测大写十六进制数字（见
+%   \cs{@@_octal_use:NTF}），但不检测小写字母，
+%   我们需要检测小写字母并把它们替换为大写对应物。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \@@_hexadecimal_use:N #1 { TF }
+  {
+    \if_int_compare:w 1 < "1 \token_to_str:N #1 \exp_stop_f:
+      #1 \prg_return_true:
+    \else:
+      \if_case:w \int_eval:n { \exp_after:w ` \token_to_str:N #1 - `a }
+           A
+      \or: B
+      \or: C
+      \or: D
+      \or: E
+      \or: F
+      \else:
+        \prg_return_false:
+        \exp_after:w \use_none:n
+      \fi:
+      \prg_return_true:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{转换}
+%
+% \subsubsection{产生一个字节或字符}
+%
+% \begin{variable}{\c_@@_byte_0_tl, \c_@@_byte_1_tl, \c_@@_byte_255_tl}
+% \begin{variable}{\c_@@_byte_-1_tl}
+%   对范围 $[0,255]$ 中的每个整数 $N$，我们创建一个常量
+%   记号列表，它持有三个字符类别码为
+%   其他的字符记号：字符码为 $N$ 的字符，后接
+%   $N$ 的两位十六进制数字表示。值 $-1$ 被
+%   赋予一个默认记号列表，以确保后续函数对
+%   输入 $-1$ 给出空结果。
+%    \begin{macrocode}
+\group_begin:
+  \__kernel_tl_set:Nx \l_@@_tmp_tl { \tl_to_str:n { 0123456789ABCDEF } }
+  \tl_map_inline:Nn \l_@@_tmp_tl
+    {
+      \tl_map_inline:Nn \l_@@_tmp_tl
+        {
+          \tl_const:ce { c_@@_byte_ \int_eval:n {"#1##1} _tl }
+            { \char_generate:nn { "#1##1 } { 12 } #1 ##1 }
+        }
+    }
+\group_end:
+\tl_const:cn { c_@@_byte_-1_tl } { { } \use_none:n { } }
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_output_byte:n}
+% \begin{macro}[EXP]{\@@_output_byte:w}
+% \begin{macro}[EXP]{\@@_output_hexadecimal:n}
+% \begin{macro}[EXP]{\@@_output_end:}
+%   这些函数必须小心使用：给它们一个在
+%   $[-1,255]$ 范围之外的值会尝试使用未定义的记号列表
+%   变量 \cs{c_@@_byte_\meta{数字}_tl}。假设
+%   参数在正确范围内，我们展开相应的记号
+%   列表，并取字节（第一个记号）或十六进制
+%   表示（第二个和第三个记号）。值 $-1$ 在两种情形下都
+%   产生空结果。
+%    \begin{macrocode}
+\cs_new:Npn \@@_output_byte:n #1
+  { \@@_output_byte:w #1 \@@_output_end: }
+\cs_new:Npn \@@_output_byte:w
+  {
+    \exp_after:w \exp_after:w
+    \exp_after:w \use_i:nnn
+    \cs:w c_@@_byte_ \int_eval:w
+  }
+\cs_new:Npn \@@_output_hexadecimal:n #1
+  {
+    \exp_after:w \exp_after:w
+    \exp_after:w \use_none:n
+    \cs:w c_@@_byte_ \int_eval:n {#1} _tl \cs_end:
+  }
+\cs_new:Npn \@@_output_end:
+  { \scan_stop: _tl \cs_end: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_output_byte_pair_be:n}
+% \begin{macro}[rEXP]{\@@_output_byte_pair_le:n}
+% \begin{macro}[rEXP]{\@@_output_byte_pair:nnN}
+%   把范围 $[0,65535]$ 中的数字转换为一对字节，
+%   大端或小端。
+%    \begin{macrocode}
+\cs_new:Npn \@@_output_byte_pair_be:n #1
+  {
+    \exp_args:Nf \@@_output_byte_pair:nnN
+      { \int_div_truncate:nn { #1 } { "100 } } {#1} \use:nn
+  }
+\cs_new:Npn \@@_output_byte_pair_le:n #1
+  {
+    \exp_args:Nf \@@_output_byte_pair:nnN
+      { \int_div_truncate:nn { #1 } { "100 } } {#1} \use_ii_i:nn
+  }
+\cs_new:Npn \@@_output_byte_pair:nnN #1#2#3
+  {
+    #3
+      { \@@_output_byte:n { #1 } }
+      { \@@_output_byte:n { #2 - #1 * "100 } }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsubsection{转换用映射函数}
+%
+% \begin{macro}{\@@_convert_gmap:N}
+% \begin{macro}[rEXP]{\@@_convert_gmap_loop:NN}
+%   它把函数 |#1| 映射到
+%   \cs{g_@@_result_tl} 中的所有字符上，
+%   后者在大多数情形下应是字节串，有时是原生字符串。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_gmap:N #1
+  {
+    \__kernel_tl_gset:Nx \g_@@_result_tl
+      {
+        \exp_after:w \@@_convert_gmap_loop:NN
+        \exp_after:w #1
+          \g_@@_result_tl { ? \prg_break: }
+        \prg_break_point:
+      }
+  }
+\cs_new:Npn \@@_convert_gmap_loop:NN #1#2
+  {
+    \use_none:n #2
+    #1#2
+    \@@_convert_gmap_loop:NN #1
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_gmap_internal:N}
+% \begin{macro}[rEXP]{\@@_convert_gmap_internal_loop:Nw}
+%   它把函数 |#1| 映射到 \cs{g_@@_result_tl} 中的所有字符码上，
+%   后者必须是内部表示。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_gmap_internal:N #1
+  {
+    \__kernel_tl_gset:Nx \g_@@_result_tl
+      {
+        \exp_after:w \@@_convert_gmap_internal_loop:Nww
+        \exp_after:w #1
+          \g_@@_result_tl \s_@@ \s_@@_stop \prg_break: \s_@@
+        \prg_break_point:
+      }
+  }
+\cs_new:Npn \@@_convert_gmap_internal_loop:Nww #1 #2 \s_@@ #3 \s_@@
+  {
+    \@@_use_none_delimit_by_s_stop:w #3 \s_@@_stop
+    #1 {#3}
+    \@@_convert_gmap_internal_loop:Nww #1
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsubsection{转换期间的错误报告}
+%
+% \begin{macro}{\@@_if_flag_error:Nne}
+% \begin{macro}{\@@_if_flag_no_error:Nne}
+%   用函数 \cs{str_set_convert:Nnnn} 转换时，错误
+%   应在转换的每一步之后报告给用户。错误通过置位某个标志（通常是
+%   \texttt{@@_error}）来发出，因此这里我们测试该标志：若已置位，
+%   则给用户报错，否则去掉参数。另一方面，在条件函数
+%   \cs{str_set_convert:NnnnTF} 
+%   中，错误应被抑制。这通过局部把
+%   \cs{@@_if_flag_error:Nne} 
+%   改为 \cs{@@_if_flag_no_error:Nne}
+%   来完成。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_if_flag_error:Nne #1
+  {
+    \flag_if_raised:NTF #1
+      { \msg_error:nne { str } }
+      { \use_none:nn }
+  }
+\cs_new_protected:Npn \@@_if_flag_no_error:Nne #1#2#3
+  { \flag_if_raised:NT #1 { \bool_gset_true:N \g_@@_error_bool } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_if_flag_times:NT}
+%   在每个转换步骤的末尾，我们把所有相关错误作为
+%   一条即时构造的错误信息一起抛出。每个标志的
+%   高度表明某给定错误遇到了多少次。本函数打印 |#2|，
+%   后接某错误出现的次数（若该错误发生）
+%   ，否则什么也不打印。
+%    \begin{macrocode}
+\cs_new:Npn \@@_if_flag_times:NT #1#2
+  { \flag_if_raised:NT #1 { #2~(x \flag_height:N #1 ) } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsubsection{转换框架}
+%
+% 本模块中大多数函数期望处理的是
+% \enquote{原生} 字符串。字符串也可以字节形式存储，使用
+% 众多编码之一，例如 \textsc{utf8}。字节本身
+% 可以用各种方式表示为 \TeX{} 记号，例如
+% 两位十六进制数字对。从任意 Unicode 码位到字节、
+% 以及从字节到记号这两个问题
+% 大体上是独立的。
+%
+% 转换分四步完成：
+% \begin{itemize}
+%   \item \enquote{去转义} 产生字节串；
+%   \item \enquote{解码} 接收字节串，并把它
+%     转换为内部表示的 Unicode 字符列表，
+%     条目形式为
+%     \begin{quote}
+%       \meta{字节} 
+%     \cs{s_@@} \meta{Unicode 码位} \cs{s_@@}
+%     \end{quote}
+%     其中我们收集了组合成
+%       这个特定 Unicode 字符的 \meta{字节}，且 \meta{Unicode 码
+%   位} 在范围 $[0,\hexnum{10FFFF}]$ 内。
+%     \item \enquote{编码} 把内部码位列表编码为
+%   新编码下的字节串；
+% \item \enquote{转义} 按要求转义字节。
+% \end{itemize}
+% 若其中一个编码为空（或转换函数因未找到而
+% 被设为等于空编码），则修改该过程：此时去转义或转义步骤被忽略，
+% 解码或编码步骤作用于记号而非字节。否则，
+% 每一步必须确保把正确的字节串或内部
+% 字符串传给下一步。
+%
+% \begin{macro}{\str_set_convert:Nnnn, \str_gset_convert:Nnnn}
+% \begin{macro}[TF]{\str_set_convert:Nnnn, \str_gset_convert:Nnnn}
+% \begin{macro}{\@@_convert:nNNnnn}
+%   输入字符串存入 \cs{g_@@_result_tl}，然后我们：
+%   去转义并解码；编码并转义；退出组并把结果
+%   存入用户变量。各转换函数都
+%   作用于 \cs{g_@@_result_tl}。条件函数通过局部重定义
+%   \cs{@@_if_flag_error:Nne} 来抑制错误。
+%    \begin{macrocode}
+\cs_new_protected:Npn \str_set_convert:Nnnn
+  { \@@_convert:nNNnnn { } \tl_set_eq:NN }
+\cs_new_protected:Npn \str_gset_convert:Nnnn
+  { \@@_convert:nNNnnn { } \tl_gset_eq:NN }
+\prg_new_protected_conditional:Npnn
+    \str_set_convert:Nnnn #1#2#3#4 { T , F , TF }
+  {
+    \bool_gset_false:N \g_@@_error_bool
+    \@@_convert:nNNnnn
+      { \cs_set_eq:NN \@@_if_flag_error:Nne \@@_if_flag_no_error:Nne }
+      \tl_set_eq:NN #1 {#2} {#3} {#4}
+    \bool_if:NTF \g_@@_error_bool \prg_return_false: \prg_return_true:
+  }
+\prg_new_protected_conditional:Npnn
+    \str_gset_convert:Nnnn #1#2#3#4 { T , F , TF }
+  {
+    \bool_gset_false:N \g_@@_error_bool
+    \@@_convert:nNNnnn
+      { \cs_set_eq:NN \@@_if_flag_error:Nne \@@_if_flag_no_error:Nne }
+      \tl_gset_eq:NN #1 {#2} {#3} {#4}
+    \bool_if:NTF \g_@@_error_bool \prg_return_false: \prg_return_true:
+  }
+\cs_new_protected:Npn \@@_convert:nNNnnn #1#2#3#4#5#6
+  {
+    \group_begin:
+      #1
+      \__kernel_tl_gset:Nx \g_@@_result_tl { \__kernel_str_to_other_fast:n {#4} }
+      \exp_after:w \@@_convert:wwwnn
+        \tl_to_str:n {#5} /// \s_@@_stop
+        { decode } { unescape }
+        \prg_do_nothing:
+        \@@_convert_decode_:
+      \exp_after:w \@@_convert:wwwnn
+        \tl_to_str:n {#6} /// \s_@@_stop
+        { encode } { escape }
+        \use_ii_i:nn
+        \@@_convert_encode_:
+        \__kernel_tl_gset:Nx \g_@@_result_tl
+          { \tl_to_str:V \g_@@_result_tl }
+    \group_end:
+    #2 #3 \g_@@_result_tl
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert:wwwnn}
+% \begin{macro}{\@@_convert:NNnNN}
+%   \cs{@@_convert:wwwnn} 的任务是把
+%   \meta{编码}/\meta{转义} 对拆成其组成部分 |#1|
+%   和 |#2|。对 \cs{@@_convert:nnn} 的调用确保
+%   相应的转换函数已定义。第三个辅助函数
+%   做主要工作。
+%   \begin{itemize}
+%     \item |#1| 是编码转换函数；
+%     \item |#2| 是转义函数；
+%     \item |#3| 是错误信息中使用的转义名称；
+%     \item |#4| 对去转义/解码是 \cs{prg_do_nothing:}，
+%       对编码/转义是 \cs{use_ii_i:nn}；
+%     \item |#5| 是默认编码函数（要么是
+%       \enquote{解码} 要么是 \enquote{编码}），对它不应有
+%       转义。
+%   \end{itemize}
+%   我们先暂时忽略原生编码。在
+%   去转义/解码阶段，我们想按此顺序做 |#2#1|，而
+%   在编码/转义阶段，顺序应反过来：
+%   |#4#2#1| 正好做到这一点。若其中一个编码是默认
+%   （原生），则应忽略转义（若给了任何转义则报错），
+%   只执行编码 |#1|。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert:wwwnn
+    #1 / #2 // #3 \s_@@_stop #4#5
+  {
+    \@@_convert:nnn {enc} {#4} {#1}
+    \@@_convert:nnn {esc} {#5} {#2}
+    \exp_args:Ncc \@@_convert:NNnNN
+      { @@_convert_#4_#1: } { @@_convert_#5_#2: } {#2}
+  }
+\cs_new_protected:Npn \@@_convert:NNnNN #1#2#3#4#5
+  {
+    \if_meaning:w #1 #5
+      \tl_if_empty:nF {#3}
+        { \msg_error:nne { str } { native-escaping } {#3} }
+      #1
+    \else:
+      #4 #2 #1
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert:nnn}
+% \begin{macro}{\@@_convert:nnnn}
+%   \cs{@@_convert:nnn} 
+%   的参数是：\texttt{enc} 或
+%   \texttt{esc}（用于构造文件名）、转换类型
+%   （去转义、解码、编码、转义）、以及编码或转义
+%   名称。若函数已定义，则无需做任何事。
+%   否则，滤除名称中所有非字母数字字符，并
+%   转为小写。把它连同同样三个参数传给
+%   \cs{@@_convert:nnnn}。任务是确保
+%   与类型 |#3| 和过滤后名称 |#1| 对应的
+%   转换函数 |#3_#1| 已定义，然后把我们的初始转换
+%函数 |#3_#4| 设为等于它。
+%   
+%   若 |#3_#1| 转换尚未定义，我们如何让它被定义？
+%两种主要情形。
+%   
+%   首先，若 |#1| 是 \cs{g_@@_alias_prop} 中的键，则值
+%   \cs{l_@@_tmp_tl} 告诉我们加载哪个文件。若文件已被读取（即基于
+%   \cs{l_@@_tmp_tl} 的转换命令已存在），则跳过加载。否则，
+%   尝试加载文件；若失败，则报错，改用
+%   默认空名称。
+%
+%   其次，|#1| 可能不在属性列表中。
+%   \cs{cs_if_exist:cF} 测试自动为假，我们搜索定义编码或转义
+%   |#1| 
+%   的文件（这应允许第三方 \texttt{.def} 文件）。若文件未找到，
+%   则报错，改用默认空名称。
+%
+%   在所有情形下，基于 \cs{l_@@_tmp_tl} 的转换都
+%   已定义，因此我们可以把 |#3_#1| 函数设为等于它。在某些
+%   情形下（例如 \texttt{utf16be}），|#3_#1| 函数
+%   实际上在我们刚加载的文件内定义，且它与
+%   基于 \cs{l_@@_tmp_tl} 的函数不同：我们绝不能覆盖
+%   那个不同的定义。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert:nnn #1#2#3
+  {
+    \cs_if_exist:cF { @@_convert_#2_#3: }
+      {
+        \exp_args:Ne \@@_convert:nnnn
+          { \@@_convert_lowercase_alphanum:n {#3} }
+          {#1} {#2} {#3}
+      }
+  }
+\cs_new_protected:Npn \@@_convert:nnnn #1#2#3#4
+  {
+    \cs_if_exist:cF { @@_convert_#3_#1: }
+      {
+        \prop_get:NnNF \g_@@_alias_prop {#1} \l_@@_tmp_tl
+          { \tl_set:Nn \l_@@_tmp_tl {#1} }
+        \cs_if_exist:cF { @@_convert_#3_ \l_@@_tmp_tl : }
+          {
+            \file_if_exist:nTF { l3str-#2- \l_@@_tmp_tl .def }
+              {
+                \group_begin:
+                  \cctab_select:N \c_code_cctab
+                  \file_input:n { l3str-#2- \l_@@_tmp_tl .def }
+                \group_end:
+              }
+              {
+                \tl_clear:N \l_@@_tmp_tl
+                \msg_error:nnee { str } { unknown-#2 } {#4} {#1}
+              }
+          }
+        \cs_if_exist:cF { @@_convert_#3_#1: }
+          {
+            \cs_gset_eq:cc { @@_convert_#3_#1: }
+              { @@_convert_#3_ \l_@@_tmp_tl : }
+          }
+      }
+    \cs_gset_eq:cc { @@_convert_#3_#4: } { @@_convert_#3_#1: }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_convert_lowercase_alphanum:n}
+% \begin{macro}[rEXP]{\@@_convert_lowercase_alphanum_loop:N}
+%   本函数只保留字母和数字，大写字母
+%   转为小写。
+%    \begin{macrocode}
+\cs_new:Npn \@@_convert_lowercase_alphanum:n #1
+  {
+    \exp_after:w \@@_convert_lowercase_alphanum_loop:N
+      \tl_to_str:n {#1} { ? \prg_break: }
+    \prg_break_point:
+  }
+\cs_new:Npn \@@_convert_lowercase_alphanum_loop:N #1
+  {
+    \use_none:n #1
+    \if_int_compare:w `#1 > `Z \exp_stop_f:
+      \if_int_compare:w `#1 > `z \exp_stop_f: \else:
+        \if_int_compare:w `#1 < `a \exp_stop_f: \else:
+          #1
+        \fi:
+      \fi:
+    \else:
+      \if_int_compare:w `#1 < `A \exp_stop_f:
+        \if_int_compare:w 1 < 1#1 \exp_stop_f:
+          #1
+        \fi:
+      \else:
+        \@@_output_byte:n { `#1 + `a - `A }
+      \fi:
+    \fi:
+    \@@_convert_lowercase_alphanum_loop:N
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsubsection{字节去转义与转义}
+%
+% 字节串可能需要以安全的
+% \enquote{转义} 格式存储在辅助文件中。每种这样的转义只在
+% 需要时才加载。默认地，输入时任何非字节被滤除，而
+% 输出只是让字节通过。
+%
+% \begin{macro}[rEXP]{\@@_filter_bytes:n}
+% \begin{macro}[rEXP]{\@@_filter_bytes_aux:N}
+%   对 $8$ 位引擎，每个字符都是一个字节。对
+%   Unicode 感知引擎，测试字符码；非字节导致我们
+%   置位标志 \cs{l_@@_byte_flag}。空格在本函数被调用时
+%   已被赋予正确的字符类别码。
+%    \begin{macrocode}
+\bool_lazy_any:nTF
+  {
+    \sys_if_engine_luatex_p:
+    \sys_if_engine_xetex_p:
+  }
+  {
+    \cs_new:Npn \@@_filter_bytes:n #1
+      {
+        \@@_filter_bytes_aux:N #1
+          { ? \prg_break: }
+        \prg_break_point:
+      }
+    \cs_new:Npn \@@_filter_bytes_aux:N #1
+      {
+        \use_none:n #1
+        \if_int_compare:w `#1 < 256 \exp_stop_f:
+          #1
+        \else:
+          \flag_raise:N \l_@@_byte_flag
+        \fi:
+        \@@_filter_bytes_aux:N
+      }
+  }
+  { \cs_new_eq:NN \@@_filter_bytes:n \use:n }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_unescape_:}
+% \begin{macro}{\@@_convert_unescape_bytes:}
+%   最简单的去转义方法从
+%   \cs{g_@@_result_tl} 中去掉非字节。
+%    \begin{macrocode}
+\bool_lazy_any:nTF
+  {
+    \sys_if_engine_luatex_p:
+    \sys_if_engine_xetex_p:
+  }
+  {
+    \cs_new_protected:Npn \@@_convert_unescape_:
+      {
+        \flag_clear:N \l_@@_byte_flag
+        \__kernel_tl_gset:Nx \g_@@_result_tl
+          { \exp_args:No \@@_filter_bytes:n \g_@@_result_tl }
+        \@@_if_flag_error:Nne \l_@@_byte_flag { non-byte } { bytes }
+      }
+  }
+  { \cs_new_protected:Npn \@@_convert_unescape_: { } }
+\cs_new_eq:NN \@@_convert_unescape_bytes: \@@_convert_unescape_:
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_escape_:}
+% \begin{macro}{\@@_convert_escape_bytes:}
+%   最简单的转义形式让前一步的字节
+%   保持不变。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_escape_: { }
+\cs_new_eq:NN \@@_convert_escape_bytes: \@@_convert_escape_:
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsubsection{原生字符串}
+%
+% \begin{macro}{\@@_convert_decode_:}
+% \begin{macro}[rEXP]{\@@_decode_native_char:N}
+%   把每个字符逐个转换为其字符码。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_decode_:
+  { \@@_convert_gmap:N \@@_decode_native_char:N }
+\cs_new:Npn \@@_decode_native_char:N #1
+  { #1 \s_@@ \int_value:w `#1 \s_@@ }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_encode_:}
+% \begin{macro}[EXP]{\@@_encode_native_char:n}
+%   从内部字符串到原生抽号记号的转换基本上是把 \cs{char_generate:nn} 映射到各码位上，但在
+%   非 Unicode 感知引擎中，当给定的字符码在 $[0,255]$ 之外时，
+%   我们用一个回退字符 |?| 而非
+%   空。我们用一个标志检测坏字符的存在，
+%   并只在 \texttt{e} 展开赋值后产生
+%   一条错误。
+%    \begin{macrocode}
+\bool_lazy_any:nTF
+  {
+    \sys_if_engine_luatex_p:
+    \sys_if_engine_xetex_p:
+  }
+  {
+    \cs_new_protected:Npn \@@_convert_encode_:
+      { \@@_convert_gmap_internal:N \@@_encode_native_char:n }
+    \cs_new:Npn \@@_encode_native_char:n #1
+      { \char_generate:nn {#1} {12} }
+  }
+  {
+    \cs_new_protected:Npn \@@_convert_encode_:
+      {
+        \flag_clear:N \l_@@_error_flag
+        \@@_convert_gmap_internal:N \@@_encode_native_char:n
+        \@@_if_flag_error:Nne \l_@@_error_flag
+          { native-overflow } { }
+      }
+    \cs_new:Npn \@@_encode_native_char:n #1
+      {
+        \if_int_compare:w #1 > \c_@@_max_byte_int
+          \flag_raise:N \l_@@_error_flag
+          ?
+        \else:
+          \char_generate:nn {#1} {12}
+        \fi:
+      }
+    \msg_new:nnnn { str } { native-overflow }
+      { Character~code~too~large~for~this~engine. }
+      {
+        This~engine~only~support~8-bit~characters:~
+        valid~character~codes~are~in~the~range~[0,255].~
+        To~manipulate~arbitrary~Unicode,~use~LuaTeX~or~XeTeX.
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsubsection{\texttt{clist}}
+%
+% \begin{macro}{\@@_convert_decode_clist:}
+% \begin{macro}[rEXP]{\@@_decode_clist_char:n}
+%   把每个整数转换为内部形式。我们先把
+%   \cs{g_@@_result_tl} 变为逗号列表变量，因为这避免了
+%   前导或尾随逗号的问题。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_decode_clist:
+  {
+    \clist_gset:No \g_@@_result_tl \g_@@_result_tl
+    \__kernel_tl_gset:Nx \g_@@_result_tl
+      {
+        \exp_args:No \clist_map_function:nN
+          \g_@@_result_tl \@@_decode_clist_char:n
+      }
+  }
+\cs_new:Npn \@@_decode_clist_char:n #1
+  { #1 \s_@@ \int_eval:n {#1} \s_@@ }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_encode_clist:}
+% \begin{macro}[rEXP]{\@@_encode_clist_char:n}
+%   把内部字符码列表转换为字符码的
+%   逗号列表。第一行产生一个带前导逗号的逗号列表，
+%   下一步去掉它（这在
+%   空情形下也有效，因为 \cs{tl_tail:N} 在此
+%   情形下不报错）。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_encode_clist:
+  {
+    \@@_convert_gmap_internal:N \@@_encode_clist_char:n
+    \__kernel_tl_gset:Nx \g_@@_result_tl { \tl_tail:N \g_@@_result_tl }
+  }
+\cs_new:Npn \@@_encode_clist_char:n #1 { , #1 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsubsection{$8$ 位编码}
+%
+% 尚不清楚 $8$ 位编码在什么情形下使用，因此也
+% 不清楚应优化什么。当前方法
+% 转换长字符串相当高效，且在
+% 使用许多不同编码时扩展性好。
+%
+% 支持给定 $8$ 位编码所需的数据存放在一个文件中，
+% 该文件由一次函数调用组成
+% \begin{quote}\ttfamily
+%   \cs{@@_declare_eight_bit_encoding:nnnn} 
+%   \Arg{名称} \Arg{模}
+% \Arg{映射} \Arg{缺失}
+% \end{quote}
+% 它声明编码 \meta{名称} 按 \meta{映射} 把字节映射到 Unicode
+% 字符，并把 \meta{映射} 中未提及的字节
+% 映射为替换字符（若它们出现在 \meta{缺失} 中），或
+% 映射为自身。\meta{映射} 参数是一对 \Arg{字节}
+% \Arg{Unicode} 的记号列表，用大写十六进制表示。
+% \meta{缺失} 参数是 \Arg{字节} 的记号列表。每个
+% 既不出现在 \meta{映射} 中也不出现在
+% \meta{缺失} 列表中的 \meta{字节} 在 Unicode 中映射为自身，
+% 因此例如 
+% \texttt{latin1} 编码的 \meta{映射} 和 \meta{缺失}
+% 列表为空。\meta{模} 是 $256$ 到
+% $558$（含）之间的（十进制）整数，受支持的所有 Unicode 码位
+%对该模必须两两不同。
+% 
+% 每种编码我们用两个整数数组。解码时我们只用
+% \texttt{decode} 整数数组，其第 $n+1$ 项（需要偏移是因为
+% 整数数组下标从~$1$ 开始）等于所讨论编码中
+% 第 $n$ 个字节对应的 Unicode 码位；若给定字节在该编码中
+% 无效则为 $-1$。编码时我们用两个数组：看到码位~$n$ 时，
+% 我们在 
+% \texttt{encode} 数组中查第（$1$ 加）$n$ 模某数 $M$ 项，
+% 它告诉我们可能编码该 Unicode 码位的字节，
+% 然后我们在 \texttt{decode} 数组中检查该字节确实
+% 编码了我们想要的 Unicode 码位。这里，
+% $M$ 是与编码相关的整数，在 $256$ 到 $558$ 之间（结果表明），
+% 其选择使在该编码中可有效表示的 Unicode 码位中，
+% 没有任何一对码位对~$M$ 同余。
+%
+% \begin{macro}
+%   {
+%     \@@_declare_eight_bit_encoding:nnnn,
+%     \@@_declare_eight_bit_aux:NNnnn,
+%     \@@_declare_eight_bit_loop:Nnn,
+%     \@@_declare_eight_bit_loop:Nn
+%   }
+%   遍历两个字节列表以填充 \texttt{decode}
+%   整数数组，然后相应填充 \texttt{encode} 数组。
+%   对给定编码中无效的字节，在
+%   \texttt{decode} 数组中存 $-1$。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_declare_eight_bit_encoding:nnnn #1
+  {
+    \tl_set:Nn \l_@@_tmp_tl {#1}
+    \cs_new_protected:cpn { @@_convert_decode_#1: }
+      { \@@_convert_decode_eight_bit:n {#1} }
+    \cs_new_protected:cpn { @@_convert_encode_#1: }
+      { \@@_convert_encode_eight_bit:n {#1} }
+    \exp_args:Ncc \@@_declare_eight_bit_aux:NNnnn
+      { g_@@_decode_#1_intarray } { g_@@_encode_#1_intarray }
+  }
+\cs_new_protected:Npn \@@_declare_eight_bit_aux:NNnnn #1#2#3#4#5
+  {
+    \intarray_new:Nn #1 { 256 }
+    \int_step_inline:nnn { 0 } { 255 }
+      { \intarray_gset:Nnn #1 { 1 + ##1 } {##1} }
+    \@@_declare_eight_bit_loop:Nnn #1
+      #4 { \s_@@_stop \prg_break: } { }
+    \prg_break_point:
+    \@@_declare_eight_bit_loop:Nn #1
+      #5 { \s_@@_stop \prg_break: }
+    \prg_break_point:
+    \intarray_new:Nn #2 {#3}
+    \int_step_inline:nnn { 0 } { 255 }
+      {
+        \int_compare:nNnF { \intarray_item:Nn #1 { 1 + ##1 } } = { -1 }
+          {
+            \intarray_gset:Nnn #2
+              {
+                1 +
+                \int_mod:nn { \intarray_item:Nn #1 { 1 + ##1 } }
+                  { \intarray_count:N #2 }
+              }
+              {##1}
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_declare_eight_bit_loop:Nnn #1#2#3
+  {
+    \@@_use_none_delimit_by_s_stop:w #2 \s_@@_stop
+    \intarray_gset:Nnn #1 { 1 + "#2 } { "#3 }
+    \@@_declare_eight_bit_loop:Nnn #1
+  }
+\cs_new_protected:Npn \@@_declare_eight_bit_loop:Nn #1#2
+  {
+    \@@_use_none_delimit_by_s_stop:w #2 \s_@@_stop
+    \intarray_gset:Nnn #1 { 1 + "#2 } { -1 }
+    \@@_declare_eight_bit_loop:Nn #1
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_decode_eight_bit:n}
+% \begin{macro}[rEXP]{\@@_decode_eight_bit_aux:n, \@@_decode_eight_bit_aux:Nn}
+%   从字节到 Unicode 码位的映射在
+%   给定编码对应的 
+%   \texttt{decode} 数组中。定义 \cs{@@_tmp:w} 并
+%   依次把字符串中的所有字节传给它。它产生一个插入了适当
+%   \cs{s_@@} 的内部表示，相应码位通过在整数
+%   数组中查得。若该项为 $-1$，则发出替换字符并
+%   置位标志表示发生了错误。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_decode_eight_bit:n #1
+  {
+    \cs_set:Npe \@@_tmp:w
+      {
+        \exp_not:N \@@_decode_eight_bit_aux:Nn
+        \exp_not:c { g_@@_decode_#1_intarray }
+      }
+    \flag_clear:N \l_@@_error_flag
+    \@@_convert_gmap:N \@@_tmp:w
+    \@@_if_flag_error:Nne \l_@@_error_flag { decode-8-bit } {#1}
+  }
+\cs_new:Npn \@@_decode_eight_bit_aux:Nn #1#2
+  {
+    #2 \s_@@
+    \exp_args:Nf \@@_decode_eight_bit_aux:n
+      { \intarray_item:Nn #1 { 1 + `#2 } }
+    \s_@@
+  }
+\cs_new:Npn \@@_decode_eight_bit_aux:n #1
+  {
+    \if_int_compare:w #1 < \c_zero_int
+      \flag_raise:N \l_@@_error_flag
+      \int_value:w \c_@@_replacement_char_int
+    \else:
+      #1
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_encode_eight_bit:n}
+% \begin{macro}[rEXP]{\@@_encode_eight_bit_aux:nnN, \@@_encode_eight_bit_aux:NNn}
+%   建立一个下标覆盖整个 Unicode 范围的整数数组
+%   不现实，因此我们对某数取模，该数就是给定
+%   编码的 
+%   \texttt{encode} 整数数组的大小。这给我们一个表示给定
+%   Unicode 码位的候选字节。当然取模会导致冲突，
+%   因此我们在 \texttt{decode} 数组中检查所得字节
+%   确实正确。否则我们起始的 Unicode 码位
+%   根本无法在给定编码中表示。
+%    \begin{macrocode}
+\int_new:N \l_@@_modulo_int
+\cs_new_protected:Npn \@@_convert_encode_eight_bit:n #1
+  {
+    \cs_set:Npe \@@_tmp:w
+      {
+        \exp_not:N \@@_encode_eight_bit_aux:NNn
+        \exp_not:c { g_@@_encode_#1_intarray }
+        \exp_not:c { g_@@_decode_#1_intarray }
+      }
+    \flag_clear:N \l_@@_error_flag
+    \@@_convert_gmap_internal:N \@@_tmp:w
+    \@@_if_flag_error:Nne \l_@@_error_flag { encode-8-bit } {#1}
+  }
+\cs_new:Npn \@@_encode_eight_bit_aux:NNn #1#2#3
+  {
+    \exp_args:Nf \@@_encode_eight_bit_aux:nnN
+      {
+        \intarray_item:Nn #1
+          { 1 + \int_mod:nn {#3} { \intarray_count:N #1 } }
+      }
+      {#3}
+      #2
+  }
+\cs_new:Npn \@@_encode_eight_bit_aux:nnN #1#2#3
+  {
+    \int_compare:nNnTF { \intarray_item:Nn #3 { 1 + #1 } } = {#2}
+      { \@@_output_byte:n {#1} }
+      { \flag_raise:N \l_@@_error_flag }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{信息}
+%
+% 一般信息，以及默认加载的编码和转义
+% （\enquote{原生} 和 \enquote{字节}）的信息。
+%    \begin{macrocode}
+\msg_new:nnn { str } { unknown-esc }
+  { Escaping~scheme~'#1'~(filtered:~'#2')~unknown. }
+\msg_new:nnn { str } { unknown-enc }
+  { Encoding~scheme~'#1'~(filtered:~'#2')~unknown. }
+\msg_new:nnnn { str } { native-escaping }
+  { The~'native'~encoding~scheme~does~not~support~any~escaping. }
+  {
+    Since~native~strings~do~not~consist~in~bytes,~
+    none~of~the~escaping~methods~make~sense.~
+    The~specified~escaping,~'#1',~will~be~ignored.
+  }
+\msg_new:nnn { str } { file-not-found }
+  { File~'l3str-#1.def'~not~found. }
+%    \end{macrocode}
+%
+% 当 \enquote{字节} 去转义失败时使用的信息，原因是
+% 传给 \cs{str_set_convert:Nnnn} 的字符串含非字节。
+% 对 $8$ 位引擎这不会发生。
+% 其他转义和
+% 编码的信息在各自定义文件中定义。
+%    \begin{macrocode}
+\bool_lazy_any:nT
+  {
+    \sys_if_engine_luatex_p:
+    \sys_if_engine_xetex_p:
+  }
+  {
+    \msg_new:nnnn { str } { non-byte }
+      { String~invalid~in~escaping~'#1':~it~may~only~contain~bytes. }
+      {
+        Some~characters~in~the~string~you~asked~to~convert~are~not~
+        8-bit~characters.~Perhaps~the~string~is~a~'native'~Unicode~string?~
+        If~it~is,~try~using\\
+        \\
+        \iow_indent:n
+          {
+            \iow_char:N\\str_set_convert:Nnnn \\
+            \ \ <str~var>~\{~<string>~\}~\{~native~\}~\{~<target~encoding>~\}
+          }
+      }
+  }
+%    \end{macrocode}
+%
+% 在与 $8$ 位编码之间转换时使用这些信息。
+%    \begin{macrocode}
+\msg_new:nnnn { str } { decode-8-bit }
+  { Invalid~string~in~encoding~'#1'. }
+  {
+    LaTeX~came~across~a~byte~which~is~not~defined~to~represent~
+    any~character~in~the~encoding~'#1'.
+  }
+\msg_new:nnnn { str } { encode-8-bit }
+  { Unicode~string~cannot~be~converted~to~encoding~'#1'. }
+  {
+    The~encoding~'#1'~only~contains~a~subset~of~all~Unicode~characters.~
+    LaTeX~was~asked~to~convert~a~string~to~that~encoding,~but~that~
+    string~contains~a~character~that~'#1'~does~not~support.
+  }
+%    \end{macrocode}
+%
+% \subsection{转义定义}
+%
+% 其中一些编码由 pdf 文件格式定义。以下字节存储方法已定义：
+% \begin{itemize}
+% \item \texttt{bytes}（默认），非字节被滤除，字节
+%   保持不动（这是默认定义的）；
+%     \item \texttt{hex} 
+%   或 \texttt{hexadecimal}，按 \pdfTeX{}
+%     原语 \tn{pdfescapehex}
+%   \item \texttt{name}，按 \pdfTeX{} 原语
+%     \tn{pdfescapename}
+%   \item \texttt{string}，按 \pdfTeX{} 原语
+%     \tn{pdfescapestring}
+%   \item \texttt{url}，按 url 的百分号编码。
+% \end{itemize}
+%
+% \subsubsection{去转义方法}
+%
+% \begin{macro}{\@@_convert_unescape_hex:}
+% \begin{macro}[rEXP]{\@@_unescape_hex_auxi:N}
+% \begin{macro}[rEXP]{\@@_unescape_hex_auxii:N}
+%   逐两个字符取，把每对解释为一个字节的
+%   十六进制码。非十六进制数字一律忽略，
+%   并置位标志。含奇数个
+%   十六进制数字的字符串被追加 |0|：这等价于
+%   在所有情形下追加一个 |0|，若它单独出现则丢弃。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_unescape_hex:
+  {
+    \group_begin:
+      \flag_clear:N \l_@@_error_flag
+      \int_set:Nn \tex_escapechar:D { 92 }
+      \__kernel_tl_gset:Nx \g_@@_result_tl
+        {
+          \@@_output_byte:w "
+            \exp_last_unbraced:Nf \@@_unescape_hex_auxi:N
+              { \tl_to_str:N \g_@@_result_tl }
+            0 { ? 0 - 1 \prg_break: }
+            \prg_break_point:
+          \@@_output_end:
+        }
+      \@@_if_flag_error:Nne \l_@@_error_flag { unescape-hex } { }
+    \group_end:
+  }
+\cs_new:Npn \@@_unescape_hex_auxi:N #1
+  {
+    \use_none:n #1
+    \@@_hexadecimal_use:NTF #1
+      { \@@_unescape_hex_auxii:N }
+      {
+        \flag_raise:N \l_@@_error_flag
+        \@@_unescape_hex_auxi:N
+      }
+  }
+\cs_new:Npn \@@_unescape_hex_auxii:N #1
+  {
+    \use_none:n #1
+    \@@_hexadecimal_use:NTF #1
+      {
+        \@@_output_end:
+        \@@_output_byte:w " \@@_unescape_hex_auxi:N
+      }
+      {
+        \flag_raise:N \l_@@_error_flag
+        \@@_unescape_hex_auxii:N
+      }
+  }
+\msg_new:nnnn { str } { unescape-hex }
+  { String~invalid~in~escaping~'hex':~only~hexadecimal~digits~allowed. }
+  {
+    Some~characters~in~the~string~you~asked~to~convert~are~not~
+    hexadecimal~digits~(0-9,~A-F,~a-f)~nor~spaces.
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_unescape_name:}
+% \begin{macro}[rEXP]{\@@_unescape_name_loop:wNN}
+% \begin{macro}{\@@_convert_unescape_url:}
+% \begin{macro}[rEXP]{\@@_unescape_url_loop:wNN}
+%   \cs{@@_convert_unescape_name:} 函数把
+%   \cs{g_@@_result_tl} 中每个 |#| 后接两位十六进制数字的出现
+%   替换为相应字节。\texttt{url}
+%   函数相同，只是转义字符为 |%| 而非 |#|。
+%   因此我们一起定义这两个。\cs{@@_tmp:w} 的参数是
+%   |#| 或 |%| 的十六进制字符码、要定义的主函数名、
+%   以及执行循环的辅助函数名。
+%   
+%循环辅助函数 |#3| 找到下一个转义字符，读取
+%   随后两个字符并测试它们。测试
+%   \cs{@@_hexadecimal_use:NTF} 把大写数字留在
+%   输入流中，因此我们用
+%   \cs{@@_output_byte:w}~|"| 
+%   和 \cs{@@_output_end:} 包围该测试。若两个
+%   字符都是十六进制数字，则应在循环前去掉它们：这由
+%   \cs{use_i:nnn} 完成。若其中一个字符
+%   不是十六进制数字，则把 |"#1| 传给
+%   \cs{@@_output_byte:w} 以产生转义字符，置位
+%   标志，并调用循环函数，后接那两个字符
+%   （去掉 \cs{use_i:nnn}）。
+%    \begin{macrocode}
+\cs_set_protected:Npn \@@_tmp:w #1#2#3
+  {
+    \cs_new_protected:cpn { @@_convert_unescape_#2: }
+      {
+        \group_begin:
+          \flag_clear:N \l_@@_byte_flag
+          \flag_clear:N \l_@@_error_flag
+          \int_set:Nn \tex_escapechar:D { 92 }
+          \__kernel_tl_gset:Nx \g_@@_result_tl
+            {
+              \exp_after:w #3 \g_@@_result_tl
+                #1 ? { ? \prg_break: }
+              \prg_break_point:
+            }
+          \@@_if_flag_error:Nne \l_@@_byte_flag { non-byte } { #2 }
+          \@@_if_flag_error:Nne \l_@@_error_flag { unescape-#2 } { }
+        \group_end:
+      }
+    \cs_new:Npn #3 ##1#1##2##3
+      {
+        \@@_filter_bytes:n {##1}
+        \use_none:n ##3
+        \@@_output_byte:w "
+          \@@_hexadecimal_use:NTF ##2
+            {
+              \@@_hexadecimal_use:NTF ##3
+                { }
+                {
+                  \flag_raise:N \l_@@_error_flag
+                  * 0 + `#1 \use_i:nn
+                }
+            }
+            {
+              \flag_raise:N \l_@@_error_flag
+              0 + `#1 \use_i:nn
+            }
+        \@@_output_end:
+        \use_i:nnn #3 ##2##3
+      }
+    \msg_new:nnnn { str } { unescape-#2 }
+      { String~invalid~in~escaping~'#2'. }
+      {
+        LaTeX~came~across~the~escape~character~'#1'~not~followed~by~
+        two~hexadecimal~digits.~This~is~invalid~in~the~escaping~'#2'.
+      }
+  }
+\exp_after:w \@@_tmp:w \c_hash_str { name }
+  \@@_unescape_name_loop:wNN
+\exp_after:w \@@_tmp:w \c_percent_str { url }
+  \@@_unescape_url_loop:wNN
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_unescape_string:}
+% \begin{macro}[rEXP]{\@@_unescape_string_newlines:wN}
+% \begin{macro}[rEXP]{\@@_unescape_string_loop:wNNN}
+% \begin{macro}[rEXP]{\@@_unescape_string_repeat:NNNNNN}
+%   \texttt{string} 转义与
+%   \texttt{name} 和 \texttt{url} 转义有些类似，转义字符为 |\|。
+%   第一步是把三种行尾 |^^J|、|^^M|、
+%   和 |^^M^^J| 都转换为通用的 |^^J|，按 \textsc{pdf}
+%   规范。此步不能置位标志。
+%
+%   然后解码以下转义序列。
+%   \begin{itemize}\def\makelabel#1{\hss\llap{\ttfamily\string#1}}
+%     \item[\n] 换行（$10$）
+%     \item[\r] 回车（$13$）
+%     \item[\t] 水平制表（$9$）
+%     \item[\b] 退格（$8$）
+%     \item[\f] 换页（$12$）
+%     \item[\(] 左括号
+%     \item[\)] 右括号
+%     \item[\\] 反斜杠
+%     \item[\ddd]（反斜杠后接 $1$ 到 $3$ 个八进制数字）字节
+%       \texttt{ddd}（八进制），溢出时减去 $256$。
+%   \end{itemize}
+%   若后接行尾字符，则反斜杠和该
+%   行尾被忽略。若后接任何其他字符，则反斜杠
+%   被忽略，并置位错误标志。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_other:N \^^J
+  \char_set_catcode_other:N \^^M
+  \cs_set_protected:Npn \@@_tmp:w #1
+    {
+      \cs_new_protected:Npn \@@_convert_unescape_string:
+        {
+          \group_begin:
+            \flag_clear:N \l_@@_byte_flag
+            \flag_clear:N \l_@@_error_flag
+            \int_set:Nn \tex_escapechar:D { 92 }
+            \__kernel_tl_gset:Nx \g_@@_result_tl
+              {
+                \exp_after:w \@@_unescape_string_newlines:wN
+                  \g_@@_result_tl \prg_break: ^^M ?
+                \prg_break_point:
+              }
+            \__kernel_tl_gset:Nx \g_@@_result_tl
+              {
+                \exp_after:w \@@_unescape_string_loop:wNNN
+                  \g_@@_result_tl #1 ?? { ? \prg_break: }
+                \prg_break_point:
+              }
+            \@@_if_flag_error:Nne \l_@@_byte_flag { non-byte } { string }
+            \@@_if_flag_error:Nne \l_@@_error_flag { unescape-string } { }
+          \group_end:
+        }
+    }
+  \exp_args:No \@@_tmp:w { \c_backslash_str }
+  \exp_last_unbraced:NNNNo
+    \cs_new:Npn \@@_unescape_string_loop:wNNN #1 \c_backslash_str #2#3#4
+        {
+          \@@_filter_bytes:n {#1}
+          \use_none:n #4
+          \@@_output_byte:w '
+            \@@_octal_use:NTF #2
+              {
+                \@@_octal_use:NTF #3
+                  {
+                    \@@_octal_use:NTF #4
+                      {
+                        \if_int_compare:w #2 > 3 \exp_stop_f:
+                          - 256
+                        \fi:
+                        \@@_unescape_string_repeat:NNNNNN
+                      }
+                      { \@@_unescape_string_repeat:NNNNNN ? }
+                  }
+                  { \@@_unescape_string_repeat:NNNNNN ?? }
+              }
+              {
+                \str_case_e:nnF {#2}
+                  {
+                    { \c_backslash_str } { 134 }
+                    { ( } { 50 }
+                    { ) } { 51 }
+                    { r } { 15 }
+                    { f } { 14 }
+                    { n } { 12 }
+                    { t } { 11 }
+                    { b } { 10 }
+                    { ^^J } { 0 - 1 }
+                  }
+                  {
+                    \flag_raise:N \l_@@_error_flag
+                    0 - 1 \use_i:nn
+                  }
+              }
+          \@@_output_end:
+          \use_i:nn \@@_unescape_string_loop:wNNN #2#3#4
+        }
+  \cs_new:Npn \@@_unescape_string_repeat:NNNNNN #1#2#3#4#5#6
+    { \@@_output_end: \@@_unescape_string_loop:wNNN }
+  \cs_new:Npn \@@_unescape_string_newlines:wN #1 ^^M #2
+    {
+      #1
+      \if_charcode:w ^^J #2 \else: ^^J \fi:
+      \@@_unescape_string_newlines:wN #2
+    }
+  \msg_new:nnnn { str } { unescape-string }
+    { String~invalid~in~escaping~'string'. }
+    {
+      LaTeX~came~across~an~escape~character~'\c_backslash_str'~
+      not~followed~by~any~of:~'n',~'r',~'t',~'b',~'f',~'(',~')',~
+      '\c_backslash_str',~one~to~three~octal~digits,~or~the~end~
+      of~a~line.
+    }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsubsection{转义方法}
+%
+% 目前，假设转义方法的输入由字节构成，
+% 它们都不会导致错误。
+%
+% \begin{macro}{\@@_convert_escape_hex:}
+% \begin{macro}[rEXP]{\@@_escape_hex_char:N}
+%   遍历并把每个字节转换为十六进制。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_escape_hex:
+  { \@@_convert_gmap:N \@@_escape_hex_char:N }
+\cs_new:Npn \@@_escape_hex_char:N #1
+  { \@@_output_hexadecimal:n { `#1 } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_escape_name:}
+% \begin{macro}[rEXP]{\@@_escape_name_char:n}
+% \begin{macro}[rEXP]{\@@_if_escape_name:nTF}
+% \begin{variable}{\c_@@_escape_name_str}
+% \begin{variable}{\c_@@_escape_name_not_str}
+%   对每个字节，测试它应原样输出还是应
+%   \enquote{井号编码}。粗略地，范围
+%   $[\hexnum{2A},\hexnum{7E}]$ 之外的字节作井号编码。我们保留两个
+%   例外列表：\cs{c_@@_escape_name_not_str} 中的字符不作
+%   井号编码，\cs{c_@@_escape_name_str} 中的字符
+%   作编码。
+%    \begin{macrocode}
+\str_const:Nn \c_@@_escape_name_not_str { ! " $ & ' } %$
+\str_const:Nn \c_@@_escape_name_str { {}/<>[] }
+\cs_new_protected:Npn \@@_convert_escape_name:
+  { \@@_convert_gmap:N \@@_escape_name_char:n }
+\cs_new:Npn \@@_escape_name_char:n #1
+  {
+    \@@_if_escape_name:nTF {#1} {#1}
+      { \c_hash_str \@@_output_hexadecimal:n {`#1} }
+  }
+\prg_new_conditional:Npnn \@@_if_escape_name:n #1 { TF }
+  {
+    \if_int_compare:w `#1 < "2A \exp_stop_f:
+      \@@_if_contains_char:NnTF \c_@@_escape_name_not_str {#1}
+        \prg_return_true: \prg_return_false:
+    \else:
+      \if_int_compare:w `#1 > "7E \exp_stop_f:
+        \prg_return_false:
+      \else:
+        \@@_if_contains_char:NnTF \c_@@_escape_name_str {#1}
+          \prg_return_false: \prg_return_true:
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_escape_string:}
+% \begin{macro}[rEXP]{\@@_escape_string_char:N}
+% \begin{macro}[rEXP]{\@@_if_escape_string:NTF}
+% \begin{variable}{\c_@@_escape_string_str}
+%   空格及以下任何字符，以及 \texttt{del}
+%   及以上任何字符，都转换为八进制。每个括号和反斜杠前
+%   加一个反斜杠。
+%    \begin{macrocode}
+\str_const:Ne \c_@@_escape_string_str
+  { \c_backslash_str ( ) }
+\cs_new_protected:Npn \@@_convert_escape_string:
+  { \@@_convert_gmap:N \@@_escape_string_char:N }
+\cs_new:Npn \@@_escape_string_char:N #1
+  {
+    \@@_if_escape_string:NTF #1
+      {
+        \@@_if_contains_char:NnT
+          \c_@@_escape_string_str {#1}
+          { \c_backslash_str }
+        #1
+      }
+      {
+        \c_backslash_str
+        \int_div_truncate:nn {`#1} {64}
+        \int_mod:nn { \int_div_truncate:nn {`#1} { 8 } } { 8 }
+        \int_mod:nn {`#1} { 8 }
+      }
+  }
+\prg_new_conditional:Npnn \@@_if_escape_string:N #1 { TF }
+  {
+    \if_int_compare:w `#1 < "27 \exp_stop_f:
+      \prg_return_false:
+    \else:
+      \if_int_compare:w `#1 > "7A \exp_stop_f:
+        \prg_return_false:
+      \else:
+        \prg_return_true:
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{variable}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_convert_escape_url:}
+% \begin{macro}[rEXP]{\@@_escape_url_char:n}
+% \begin{macro}[rEXP]{\@@_if_escape_url:nTF}
+%   本函数与 \cs{@@_convert_escape_name:} 类似，只是转义
+%   不同字符。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert_escape_url:
+  { \@@_convert_gmap:N \@@_escape_url_char:n }
+\cs_new:Npn \@@_escape_url_char:n #1
+  {
+    \@@_if_escape_url:nTF {#1} {#1}
+      { \c_percent_str \@@_output_hexadecimal:n { `#1 } }
+  }
+\prg_new_conditional:Npnn \@@_if_escape_url:n #1 { TF }
+  {
+    \if_int_compare:w `#1 < "30 \exp_stop_f:
+      \@@_if_contains_char:nnTF { "-. } {#1}
+        \prg_return_true: \prg_return_false:
+    \else:
+      \if_int_compare:w `#1 > "7E \exp_stop_f:
+        \prg_return_false:
+      \else:
+        \@@_if_contains_char:nnTF { : ; = ? @ [ ] } {#1}
+          \prg_return_false: \prg_return_true:
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{编码定义}
+%
+% \texttt{native} 编码自动定义。其他编码
+% 按需加载。支持以下编码：
+% \begin{itemize}
+%   \item \textsc{utf-8}；
+%   \item \textsc{utf-16}，大端、小端或带字节序标记；
+%   \item \textsc{utf-32}，大端、小端或带字节序标记；
+%   \item 
+%     \textsc{iso 8859} 代码页，编号从 $1$ 到 $16$，
+% 跳过不存在的 \textsc{iso 8859-12}。
+%\end{itemize}
+% 
+%\subsubsection{\textsc{utf-8} 支持}
+% 
+% \begin{macro}{\@@_convert_encode_utf8:}
+% \begin{macro}[rEXP]{\@@_encode_utf_viii_char:n}
+%   \begin{macro}[rEXP]{\@@_encode_utf_viii_loop:wwnnw}
+%   遍历内部字符串，把每个字符转换为其
+%   \textsc{utf-8} 表示。表示从
+%   最右（最低有效）字节向最左（最高有效）字节构造。
+%   续接字节在范围 $[128,191]$ 内，
+%   取 $64$ 个不同值，因此我们大致想以 $64$ 为基表示
+%   字符码，按续接
+%   字节的个数把表示的第一个数字平移某个量。
+%   在范围 $[0,127]$ 内，直接输出
+%   相应字节。在范围 $[128,2047]$ 内，输出余数
+%   模 $64$，加 $128$ 作为续接字节，然后输出
+%   商（在范围 $[0,31]$ 内），平移 $192$。在下一个范围
+%   $[2048,65535]$ 内，把字符码拆成余数
+%   和商模 $64$，把余数输出为第一个续接
+%   字节，然后重复；这留给我们一个在范围
+%   $[0,15]$ 内的商，我们把它平移 $224$ 后输出。最后一个范围
+%   $[65536,1114111]$ 遵循同样模式：一旦我们意识到
+%   两次除以 $64$ 后留下的数大于 $15$，我们
+%   重复，产生最后一个续接字节，并把首字节
+%的商偏移 $240$。
+%   
+%   这是如何实现的？\cs{@@_encode
+%   _utf_vii_loop:wwnnw} 取
+%   逐次的商作为其第一个参数、上一步的商作为其第二个参数（步骤~$1$ 除外）、
+%   决定是否再走一步的商的上界、以及最后
+%   若本步应产生首字节则用的偏移。首字节可在范围
+%   $[0,127]$、$[192,223]$、$[224,239]$ 和
+%   $[240,247]$（实际上最后一个上界应为 $244$，因为 Unicode
+%   停在码位 $1114111$）。每一步，若商
+%   |#1| 小于该范围的上界 |#3|，则输出首字节
+%   （|#1| 平移 |#4|）并停止。否则我们需要再走一步：
+%   用 |#1| 除以 $64$ 的商和 |#1| 作为循环辅助函数的参数，
+%   并输出对应于余数 $|#2|-64|#1|+128$ 的续接字节。
+%   奇怪的构造 |- 1 + 0 *| 去掉多余的初始
+%   续接字节（欢迎更好的方法）。
+%    \begin{macrocode}
+\cs_new_protected:cpn { @@_convert_encode_utf8: }
+  { \@@_convert_gmap_internal:N \@@_encode_utf_viii_char:n }
+\cs_new:Npn \@@_encode_utf_viii_char:n #1
+  {
+    \@@_encode_utf_viii_loop:wwnnw #1 \@@_sep: - 1 + 0 * \@@_sep:
+      { 128 } {       0 }
+      {  32 } {     192 }
+      {  16 } {     224 }
+      {   8 } {     240 }
+    \s_@@_stop
+  }
+\cs_new:Npn \@@_encode_utf_viii_loop:wwnnw
+  #1 \@@_sep: #2 \@@_sep: #3#4 #5 \s_@@_stop
+  {
+    \if_int_compare:w #1 < #3 \exp_stop_f:
+      \@@_output_byte:n { #1 + #4 }
+      \exp_after:w \@@_use_none_delimit_by_s_stop:w
+    \fi:
+    \exp_after:w \@@_encode_utf_viii_loop:wwnnw
+      \int_value:w \int_div_truncate:nn {#1} {64} \@@_sep: #1 \@@_sep:
+      #5 \s_@@_stop
+    \@@_output_byte:n { #2 - 64 * ( #1 - 2 ) }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}
+%   {
+%     @@_missing  ,
+%     @@_extra    ,
+%     @@_overlong ,
+%     @@_overflow ,
+%   }
+%   解码据称是 \textsc{utf-8}
+%   编码的字符串时，可能发生四种不同错误，每种由一个特定
+%   标志发出（我们用 \cs{flag_clear_new:N}
+%   而非 \cs{flag_new:N} 定义这些标志，因为它们与其他
+%   编码定义文件共享）。
+%   \begin{itemize}
+%     \item \enquote{缺续接字节}：首字节后
+%       未接正确个数的续接字节。
+%     \item \enquote{多余续接字节}：续接字节
+%       出现在不该出现的地方，即不在适当的
+%       首字节之后。
+%     \item \enquote{过长}：某 Unicode 字符用了
+%       超过必要的字节表示，
+%       例如用 \hexnum{C0}\hexnum{80}
+%     表示码位 $0$，而非单个空字节。
+%       \item \enquote{溢出}：当解码产生的
+%   Unicode 码位大于 $1114111$ 时发生。
+%   \end{itemize}
+%   我们只抛出一条 \LaTeX3 错误信息，合并
+%   所有发生的错误。在短信息中，必须去掉开头的逗号以得到
+%   语法正确的句子。在长文本中，先提醒用户正确的
+%   \textsc{utf-8} 字符串应是什么样子，然后加上错误相关信息。
+%    \begin{macrocode}
+\flag_clear_new:N \l_@@_missing_flag
+\flag_clear_new:N \l_@@_extra_flag
+\flag_clear_new:N \l_@@_overlong_flag
+\flag_clear_new:N \l_@@_overflow_flag
+\msg_new:nnnn { str } { utf8-decode }
+  {
+    Invalid~UTF-8~string:
+    \exp_last_unbraced:Nf \use_none:n
+      {
+        \@@_if_flag_times:NT \l_@@_missing_flag  { ,~missing~continuation~byte }
+        \@@_if_flag_times:NT \l_@@_extra_flag    { ,~extra~continuation~byte }
+        \@@_if_flag_times:NT \l_@@_overlong_flag { ,~overlong~form }
+        \@@_if_flag_times:NT \l_@@_overflow_flag { ,~code~point~too~large }
+      }
+    .
+  }
+  {
+    In~the~UTF-8~encoding,~each~Unicode~character~consists~in~
+    1~to~4~bytes,~with~the~following~bit~pattern: \\
+    \iow_indent:n
+      {
+        Code~point~\ \ \ \ <~128:~0xxxxxxx \\
+        Code~point~\ \ \  <~2048:~110xxxxx~10xxxxxx \\
+        Code~point~\ \   <~65536:~1110xxxx~10xxxxxx~10xxxxxx \\
+        Code~point~    <~1114112:~11110xxx~10xxxxxx~10xxxxxx~10xxxxxx \\
+      }
+    Bytes~of~the~form~10xxxxxx~are~called~continuation~bytes.
+    \flag_if_raised:NT \l_@@_missing_flag
+      {
+        \\\\
+        A~leading~byte~(in~the~range~[192,255])~was~not~followed~by~
+        the~appropriate~number~of~continuation~bytes.
+      }
+    \flag_if_raised:NT \l_@@_extra_flag
+      {
+        \\\\
+        LaTeX~came~across~a~continuation~byte~when~it~was~not~expected.
+      }
+    \flag_if_raised:NT \l_@@_overlong_flag
+      {
+        \\\\
+        Every~Unicode~code~point~must~be~expressed~in~the~shortest~
+        possible~form.~For~instance,~'0xC0'~'0x83'~is~not~a~valid~
+        representation~for~the~code~point~3.
+      }
+    \flag_if_raised:NT \l_@@_overflow_flag
+      {
+        \\\\
+        Unicode~limits~code~points~to~the~range~[0,1114111].
+      }
+  }
+\prop_gput:Nnn \g_msg_module_name_prop { str } { LaTeX }
+\prop_gput:Nnn \g_msg_module_type_prop { str } { }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_convert_decode_utf8:}
+% \begin{macro}[rEXP]
+%   {
+%     \@@_decode_utf_viii_start:N,
+%     \@@_decode_utf_viii_loop:N,
+%     \@@_decode_utf_viii_continuation:wwN,
+%     \@@_decode_utf_viii_aux:wNnnwN
+%   }
+% \begin{macro}[rEXP]
+%   {\@@_decode_utf_viii_overflow:w, 
+%   \@@_decode_utf_viii_end:}
+%   解码比编码难得多。和之前一样，放下
+%   一些标志，它们在最后被测试（批量，以最多触发
+%   一条 \LaTeX3 错误，如上所述）。我们期望连续的
+%   多字节序列，形式为 \meta{起始字节}
+%   \meta{续接字节}。\texttt{_start} 辅助函数测试
+%   第一个字节：
+%     \begin{itemize}
+%       \item $[0,\hexnum{7F}]$：该字节独立存在，被转换
+%     为它自己的字符码；
+%       \item $[\hexnum{80}, \hexnum{BF}]$：意外的续接字节，
+%       置位相应标志，并把该字节转换为
+%     替换字符 \hexnum{FFFD}；
+%       \item $[\hexnum{C0}, \hexnum{FF}]$：该字节后应
+%   接某个续接字节。
+%   \end{itemize}
+%   在前两种情形中，
+%   \cs{use_none_delimit_by_q_stop:w} 去掉
+%   只有第三种情形才需要的数据，即可用 $1$、$2$、$3$ 或
+%$4$ 字节表示的 Unicode 字符范围的上界。
+%   
+%   现在我们可以专注于多字节情形和
+%   \texttt{_continuation} 辅助函数。我们期望 |#3| 在范围
+%   $[\hexnum{80}, \hexnum{BF}]$ 内。对此的测试如下：若
+%   字符码小于 \hexnum{80}，我们把它与
+%   $-\hexnum{C0}$ 
+%   比较，得到 \texttt{假}；否则与 \hexnum{C0} 比较，
+%   在范围 $[\hexnum{80}, 
+%   \hexnum{BF}]$ 内得到 \texttt{真}，
+%   否则得到 \texttt{假}。若我们发现该字节不在
+%   续接范围内，则停止当前这一串字节，输出
+%   替换字符，并从刚测试的字节开始用 \texttt{_start}
+%   辅助函数继续解析。一旦我们知道该字节是续接字节，
+%就把它留在输入流中，计算到目前为止读到的字节会产生什么码位，
+%   并把该数字传给 \texttt{_aux} 函数。
+%   
+%   \texttt{_aux} 函数测试我们是否应寻找更多
+%   续接字节。若它作为 |#1| 收到的数字
+%   小于当前范围的最大值 |#4|，则我们完成：通过把 |#1| 与前一
+%   范围的最大值 |#3| 比较来检查是否过长表示。否则我们再次调用
+%   \texttt{_continuation} 辅助函数，在把
+%   \enquote{当前码位} 平移 |#4| 之后（我们刚检查的范围的最大值）。
+%
+%   还需要两个额外测试：若我们到达范围最大值列表的末尾
+%   而仍未完成，则我们面临
+%   溢出。
+%   清理，并再次为替换字符插入码位 \hexnum{FFFD}。此外，每次读一个字节，
+%   我们需要检查是否到达字符串末尾。在正确的
+%   \textsc{utf-8} 字符串中，这在
+%   \texttt{_start} 辅助函数把其第一个参数留在输入
+%   流中时自动发生：结束标记以 \cs{prg_break:} 开头，它结束
+%   循环。另一方面，若在寻找
+%   续接字节时到达末尾，则 \cs{use_none:n} |#3| 构造去掉
+%   结束标记的第一个记号，并留下 \texttt{_end}
+%   辅助函数，它在结束
+%   映射前置位相应错误标志。
+%    \begin{macrocode}
+\cs_new_protected:cpn { @@_convert_decode_utf8: }
+  {
+    \flag_clear:N \l_@@_error_flag
+    \flag_clear:N \l_@@_missing_flag
+    \flag_clear:N \l_@@_extra_flag
+    \flag_clear:N \l_@@_overlong_flag
+    \flag_clear:N \l_@@_overflow_flag
+    \__kernel_tl_gset:Nx \g_@@_result_tl
+      {
+        \exp_after:w \@@_decode_utf_viii_start:N \g_@@_result_tl
+          { \prg_break: \@@_decode_utf_viii_end: }
+        \prg_break_point:
+      }
+    \@@_if_flag_error:Nne \l_@@_error_flag { utf8-decode } { }
+  }
+\cs_new:Npn \@@_decode_utf_viii_loop:N #1
+  {
+    #1
+    \if_int_compare:w `#1 < "C0 \exp_stop_f:
+      \s_@@
+      \if_int_compare:w `#1 < "80 \exp_stop_f:
+        \int_value:w `#1
+      \else:
+        \flag_raise:N \l_@@_extra_flag
+        \flag_raise:N \l_@@_error_flag
+        \int_use:N \c_@@_replacement_char_int
+      \fi:
+    \else:
+      \exp_after:w \@@_decode_utf_viii_continuation:wwN
+      \int_value:w \int_eval:n { `#1 - "C0 } \exp_after:w
+    \fi:
+    \s_@@
+    \@@_use_none_delimit_by_s_stop:w {"80} {"800} {"10000} {"110000} \s_@@_stop
+    \@@_decode_utf_viii_loop:N
+  }
+\cs_new_eq:NN \@@_decode_utf_viii_start:N
+  \@@_decode_utf_viii_loop:N
+\cs_new:Npn \@@_decode_utf_viii_continuation:wwN
+    #1 \s_@@ #2 \@@_decode_utf_viii_loop:N #3
+  {
+    \use_none:n #3
+    \if_int_compare:w `#3 <
+          \if_int_compare:w `#3 < "80 \exp_stop_f: - \fi:
+          "C0 \exp_stop_f:
+      #3
+      \exp_after:w \@@_decode_utf_viii_aux:wNnnwN
+      \int_value:w \int_eval:n { #1 * "40 + `#3 - "80 } \exp_after:w
+    \else:
+      \s_@@
+      \flag_raise:N \l_@@_missing_flag
+      \flag_raise:N \l_@@_error_flag
+      \int_use:N \c_@@_replacement_char_int
+    \fi:
+    \s_@@
+    #2
+    \@@_decode_utf_viii_loop:N #3
+  }
+\cs_new:Npn \@@_decode_utf_viii_aux:wNnnwN
+    #1 \s_@@ #2#3#4 #5 \@@_decode_utf_viii_loop:N #6
+  {
+    \if_int_compare:w #1 < #4 \exp_stop_f:
+      \s_@@
+      \if_int_compare:w #1 < #3 \exp_stop_f:
+        \flag_raise:N \l_@@_overlong_flag
+        \flag_raise:N \l_@@_error_flag
+        \int_use:N \c_@@_replacement_char_int
+      \else:
+        #1
+      \fi:
+    \else:
+      \if_meaning:w \s_@@_stop #5
+        \@@_decode_utf_viii_overflow:w #1
+      \fi:
+      \exp_after:w \@@_decode_utf_viii_continuation:wwN
+      \int_value:w \int_eval:n { #1 - #4 } \exp_after:w
+    \fi:
+    \s_@@
+    #2 {#4} #5
+    \@@_decode_utf_viii_loop:N
+  }
+\cs_new:Npn \@@_decode_utf_viii_overflow:w #1 \fi: #2 \fi:
+  {
+    \fi: \fi:
+    \flag_raise:N \l_@@_overflow_flag
+    \flag_raise:N \l_@@_error_flag
+    \int_use:N \c_@@_replacement_char_int
+  }
+\cs_new:Npn \@@_decode_utf_viii_end:
+  {
+    \s_@@
+    \flag_raise:N \l_@@_missing_flag
+    \flag_raise:N \l_@@_error_flag
+    \int_use:N \c_@@_replacement_char_int \s_@@
+    \prg_break:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \begin{macro}
+%   {
+%     \@@_decode_utf_viii_start:N ,
+%     \@@_decode_utf_viii_start_auxi:N
+%     \@@_decode_utf_viii_start_auxii:N
+%   }
+%   对 up\TeX{}，输入处理更复杂，因为日文范围内的字符
+%   不是字节，但其他字符是。为覆盖这一点，我们
+%   可以滤除有问题的情形，使内部或多或少
+%   能工作。
+%    \begin{macrocode}
+\sys_if_engine_uptex:T
+  {
+    \cs_new_eq:NN \@@_decode_utf_viii_start_auxi:N
+      \@@_decode_utf_viii_start:N
+    \cs_gset:Npn \@@_decode_utf_viii_start:N #1
+      {
+        \if_int_compare:w \tex_kcatcode:D `#1 > 15 \exp_stop_f:
+          \exp_after:w \@@_decode_utf_viii_start_auxii:N
+        \else:
+          \exp_after:w \@@_decode_utf_viii_start_auxi:N
+        \fi:
+          #1
+      }
+    \cs_new:Npn \@@_decode_utf_viii_start_auxii:N #1
+      {
+        #1
+        \s_@@
+        \int_eval:n {`#1}
+        \s_@@
+        \prg_break: \@@_decode_utf_viii_end: 
+      }
+ }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsubsection{\textsc{utf-16} 支持}
+%
+% 定义在一个字符类别码体制下完成，其中字节序标记
+% 所用的字节 $254$ 和 $255$ 的字符类别码为~$12$。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_other:N \^^fe
+  \char_set_catcode_other:N \^^ff
+%    \end{macrocode}
+%
+% \begin{macro}
+%   {
+%     \@@_convert_encode_utf16:   ,
+%     \@@_convert_encode_utf16be: ,
+%     \@@_convert_encode_utf16le: ,
+%   }
+% \begin{macro}[rEXP]
+%   {
+%     \@@_encode_utf_xvi_aux:N  ,
+%     \@@_encode_utf_xvi_char:n ,
+%   }
+%   未指定字节序时默认为大端，
+%   并加一个字节序标记。在循环中逐个转换字符，
+%   根据字符码有不同行为。
+%   \begin{itemize}
+%     \item $[0, \hexnum{D7FF}]$：转换为两个字节；
+%     \item $[\hexnum{D800}, \hexnum{DFFF}]$ 用作代理对：
+%       它们不能转换，被替换为替换
+%       字符；
+%     \item $[\hexnum{E000}, \hexnum{FFFF}]$：转换为两个字节；
+%     \item $[\hexnum{10000}, \hexnum{10FFFF}]$：转换为一对
+%       代理对，每个两个字节。魔数 \hexnum{D7C0} 为
+%       $\hexnum{D800}-\hexnum{10000}/\hexnum{400}$。
+%   \end{itemize}
+%   在本操作期间，\cs{@@_tmp:w} 被定义为一个函数，
+%   把范围 $[0, \hexnum{FFFF}]$ 中的数字转换为
+%   一对字节（大端或小端），方法是把 |#1| 除以 \hexnum{100} 的商
+%   连同 |#1| 传给 
+%   \cs{@@_encode_utf_xvi_be:nn} 或其 \texttt{le} 对应物：它们
+%   计算余数，并为商和
+%   余数输出两个字节。
+%    \begin{macrocode}
+  \cs_new_protected:cpn { @@_convert_encode_utf16: }
+    {
+      \@@_encode_utf_xvi_aux:N \@@_output_byte_pair_be:n
+      \tl_gput_left:Ne \g_@@_result_tl { ^^fe ^^ff }
+    }
+  \cs_new_protected:cpn { @@_convert_encode_utf16be: }
+    { \@@_encode_utf_xvi_aux:N \@@_output_byte_pair_be:n }
+  \cs_new_protected:cpn { @@_convert_encode_utf16le: }
+    { \@@_encode_utf_xvi_aux:N \@@_output_byte_pair_le:n }
+  \cs_new_protected:Npn \@@_encode_utf_xvi_aux:N #1
+    {
+      \flag_clear:N \l_@@_error_flag
+      \cs_set_eq:NN \@@_tmp:w #1
+      \@@_convert_gmap_internal:N \@@_encode_utf_xvi_char:n
+      \@@_if_flag_error:Nne \l_@@_error_flag { utf16-encode } { }
+    }
+  \cs_new:Npn \@@_encode_utf_xvi_char:n #1
+    {
+      \if_int_compare:w #1 < "D800 \exp_stop_f:
+        \@@_tmp:w {#1}
+      \else:
+        \if_int_compare:w #1 < "10000 \exp_stop_f:
+          \if_int_compare:w #1 < "E000 \exp_stop_f:
+            \flag_raise:N \l_@@_error_flag
+            \@@_tmp:w { \c_@@_replacement_char_int }
+          \else:
+            \@@_tmp:w {#1}
+          \fi:
+        \else:
+          \exp_args:Nf \@@_tmp:w { \int_div_truncate:nn {#1} {"400} + "D7C0 }
+          \exp_args:Nf \@@_tmp:w { \int_mod:nn {#1} {"400} + "DC00 }
+        \fi:
+      \fi:
+    }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}
+%   {
+%     @@_missing ,
+%     @@_extra   ,
+%     @@_end     ,
+%   }
+%   把 Unicode 字符串编码为 \textsc{utf-16} 时，只可能发生一种
+%   错误：范围 $[\hexnum{D800},
+%   \hexnum{DFFF}]$ 内的码位对应代理对，不能编码。我们
+%   用通用标志 \texttt{@@_error} 发出该错误。
+%
+%   解码据称是 \textsc{utf-16}
+%   的 Unicode 字符串时，可能发生三种错误：缺少尾代理、
+%   意外的尾代理、以及字符串含奇数个
+%   字节。
+%    \begin{macrocode}
+  \flag_clear_new:N \l_@@_missing_flag
+  \flag_clear_new:N \l_@@_extra_flag
+  \flag_clear_new:N \l_@@_end_flag
+  \msg_new:nnnn { str } { utf16-encode }
+    { Unicode~string~cannot~be~expressed~in~UTF-16:~surrogate. }
+    {
+      Surrogate~code~points~(in~the~range~[U+D800,~U+DFFF])~
+      can~be~expressed~in~the~UTF-8~and~UTF-32~encodings,~
+      but~not~in~the~UTF-16~encoding.
+    }
+  \msg_new:nnnn { str } { utf16-decode }
+    {
+      Invalid~UTF-16~string:
+      \exp_last_unbraced:Nf \use_none:n
+        {
+          \@@_if_flag_times:NT \l_@@_missing_flag  { ,~missing~trail~surrogate }
+          \@@_if_flag_times:NT \l_@@_extra_flag    { ,~extra~trail~surrogate }
+          \@@_if_flag_times:NT \l_@@_end_flag      { ,~odd~number~of~bytes }
+        }
+      .
+    }
+    {
+      In~the~UTF-16~encoding,~each~Unicode~character~is~encoded~as~
+      2~or~4~bytes: \\
+      \iow_indent:n
+        {
+          Code~point~in~[U+0000,~U+D7FF]:~two~bytes \\
+          Code~point~in~[U+D800,~U+DFFF]:~illegal \\
+          Code~point~in~[U+E000,~U+FFFF]:~two~bytes \\
+          Code~point~in~[U+10000,~U+10FFFF]:~
+            a~lead~surrogate~and~a~trail~surrogate \\
+        }
+      Lead~surrogates~are~pairs~of~bytes~in~the~range~[0xD800,~0xDBFF],~
+      and~trail~surrogates~are~in~the~range~[0xDC00,~0xDFFF].
+      \flag_if_raised:NT \l_@@_missing_flag
+        {
+          \\\\
+          A~lead~surrogate~was~not~followed~by~a~trail~surrogate.
+        }
+      \flag_if_raised:NT \l_@@_extra_flag
+        {
+          \\\\
+          LaTeX~came~across~a~trail~surrogate~when~it~was~not~expected.
+        }
+      \flag_if_raised:NT \l_@@_end_flag
+        {
+          \\\\
+          The~string~contained~an~odd~number~of~bytes.~This~is~invalid:~
+          the~basic~code~unit~for~UTF-16~is~16~bits~(2~bytes).
+        }
+    }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}
+%   {
+%     \@@_convert_decode_utf16:   ,
+%     \@@_convert_decode_utf16be: ,
+%     \@@_convert_decode_utf16le: ,
+%   }
+% \begin{macro}{\@@_decode_utf_xvi_bom:NN, \@@_decode_utf_xvi:Nw}
+%   与 \textsc{utf-8} 一样，解码 \textsc{utf-16} 比
+%   编码难。若字节序未知，检查前两个
+%   字节：若它们按任一顺序为 \hexnum{FE} 和 \hexnum{FF}，
+%   去掉它们并使用相应字节序，否则假定
+%   大端。三种字节序情形基于一个公共
+%   辅助函数，其第一个参数对大端为 $1$、对
+%   小端为 $2$，其第二个参数由扫描标记
+%   \cs{s_@@_stop} 分隔，被展开一次（字符串可能很长；展开前把
+%   \cs{g_@@_result_tl} 作为参数传入更省）。
+%
+%   \cs{@@_decode_utf_xvi:Nw} 
+%   函数定义 \cs{@@_tmp:w} 为
+%   取两个参数，若字符串为大端则返回第一个的字符码，
+%   若字符串为小端则返回第二个的字符码，然后用
+%   下文所述的 \cs{@@_decode_utf_xvi_pair:NN} 遍历字符串。
+%    \begin{macrocode}
+  \cs_new_protected:cpn { @@_convert_decode_utf16be: }
+    { \@@_decode_utf_xvi:Nw 1 \g_@@_result_tl \s_@@_stop }
+  \cs_new_protected:cpn { @@_convert_decode_utf16le: }
+    { \@@_decode_utf_xvi:Nw 2 \g_@@_result_tl \s_@@_stop }
+  \cs_new_protected:cpn { @@_convert_decode_utf16: }
+    {
+      \exp_after:w \@@_decode_utf_xvi_bom:NN
+        \g_@@_result_tl \s_@@_stop \s_@@_stop \s_@@_stop
+    }
+  \cs_new_protected:Npn \@@_decode_utf_xvi_bom:NN #1#2
+    {
+      \str_if_eq:nnTF { #1#2 } { ^^ff ^^fe }
+        { \@@_decode_utf_xvi:Nw 2 }
+        {
+          \str_if_eq:nnTF { #1#2 } { ^^fe ^^ff }
+            { \@@_decode_utf_xvi:Nw 1 }
+            { \@@_decode_utf_xvi:Nw 1 #1#2 }
+        }
+    }
+  \cs_new_protected:Npn \@@_decode_utf_xvi:Nw #1#2 \s_@@_stop
+    {
+      \flag_clear:N \l_@@_error_flag
+      \flag_clear:N \l_@@_missing_flag
+      \flag_clear:N \l_@@_extra_flag
+      \flag_clear:N \l_@@_end_flag
+      \cs_set:Npn \@@_tmp:w ##1 ##2 { ` ## #1 }
+      \__kernel_tl_gset:Nx \g_@@_result_tl
+        {
+          \exp_after:w \@@_decode_utf_xvi_pair:NN
+            #2 \q_@@_nil \q_@@_nil
+          \prg_break_point:
+        }
+      \@@_if_flag_error:Nne \l_@@_error_flag { utf16-decode } { }
+    }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[rEXP]
+%   {
+%     \@@_decode_utf_xvi_pair:NN     ,
+%     \@@_decode_utf_xvi_quad:NNwNN  ,
+%     \@@_decode_utf_xvi_pair_end:Nw ,
+%   }
+% \begin{macro}[rEXP]
+%   {
+%     \@@_decode_utf_xvi_error:nNN ,
+%     \@@_decode_utf_xvi_extra:NNw ,
+%   }
+%   每次读两个字节。在此阶段，|\@@_tmp:w #1#2|
+%   展开为最高有效字节的字符码，我们根据它落在哪个
+%   范围区分情形：
+%   \begin{itemize}
+%     \item $[\hexnum{D8}, \hexnum{DB}]$ 表示前代理，
+%       整数表达式得 $1$（\eTeX{} 对半值远离零舍入）；
+%       \item $[\hexnum{DC}, \hexnum{DF}]$ 表示尾代理，
+%     此处意外，整数表达式得 $2$；
+%       \item 任何其他值表示基本
+%     多文种平面中的码位，它自身代表自己，
+%       \cs{if_case:w} 构造展开为空（$1$ 或 $2$ 之外的情形），
+%       把相关材料留在输入流中，
+%       后接对 \texttt{_pair} 辅助函数的另一次调用。
+%       \end{itemize}
+%   前代理的情形由 \texttt{_quad}
+%   辅助函数处理，其参数 |#1|、|#2|、|#4| 和 |#5| 是四个
+%   字节。我们期望 |#4#5| 的最高有效字节在
+%   范围 $[\hexnum{DC}, \hexnum{DF}]$（尾代理）内。该测试
+%   与 \textsc{utf-8} 解码函数中用于续接字节的测试类似。在 |#4#5|
+%   确实是尾代理的情形下，留下 |#1#2#4#5| \cs{s_@@}
+%   \meta{码位} \cs{s_@@}，并在用
+%   \cs{@@_decode_utf_xvi_pair:NN} 
+%   循环前去掉对 |#4#5|。否则当然
+%   抱怨缺少代理对。
+%   
+%魔数 \hexnum{D7F7} 满足
+%   $\hexnum{D7F7}*\hexnum{400} 
+%   = \hexnum{D800}*\hexnum{400} +
+%   \hexnum{DC00} - \hexnum{10000}$。
+%
+%   每次读一对字节时，我们测试结束标记
+%   \cs{q_@@_nil}。到达末尾时，我们额外检查
+%   字符串长度为偶数。此外，若在
+%   期望尾代理时到达末尾，我们把它当作缺少代理对处理。
+%    \begin{macrocode}
+  \cs_new:Npn \@@_decode_utf_xvi_pair:NN #1#2
+    {
+      \if_meaning:w \q_@@_nil #2
+        \@@_decode_utf_xvi_pair_end:Nw #1
+      \fi:
+      \if_case:w
+        \int_eval:n { ( \@@_tmp:w #1#2 - "D6 ) / 4 } \scan_stop:
+      \or: \exp_after:w \@@_decode_utf_xvi_quad:NNwNN
+      \or: \exp_after:w \@@_decode_utf_xvi_extra:NNw
+      \fi:
+      #1#2 \s_@@
+      \int_eval:n { "100 * \@@_tmp:w #1#2 + \@@_tmp:w #2#1 } \s_@@
+      \@@_decode_utf_xvi_pair:NN
+    }
+  \cs_new:Npn \@@_decode_utf_xvi_quad:NNwNN
+      #1#2 #3 \@@_decode_utf_xvi_pair:NN #4#5
+    {
+      \if_meaning:w \q_@@_nil #5
+        \@@_decode_utf_xvi_error:nNN { missing } #1#2
+        \@@_decode_utf_xvi_pair_end:Nw #4
+      \fi:
+      \if_int_compare:w
+          \if_int_compare:w \@@_tmp:w #4#5 < "DC \exp_stop_f:
+            0 = 1
+          \else:
+            \@@_tmp:w #4#5 < "E0
+          \fi:
+          \exp_stop_f:
+        #1 #2 #4 #5 \s_@@
+        \int_eval:n
+          {
+            ( "100 * \@@_tmp:w #1#2 + \@@_tmp:w #2#1 - "D7F7 ) * "400
+            + "100 * \@@_tmp:w #4#5 + \@@_tmp:w #5#4
+          }
+        \s_@@
+        \exp_after:w \use_i:nnn
+      \else:
+        \@@_decode_utf_xvi_error:nNN { missing } #1#2
+      \fi:
+      \@@_decode_utf_xvi_pair:NN #4#5
+    }
+  \cs_new:Npn \@@_decode_utf_xvi_pair_end:Nw #1 \fi:
+    {
+      \fi:
+      \if_meaning:w \q_@@_nil #1
+      \else:
+        \@@_decode_utf_xvi_error:nNN { end } #1 \prg_do_nothing:
+      \fi:
+      \prg_break:
+    }
+  \cs_new:Npn \@@_decode_utf_xvi_extra:NNw #1#2 \s_@@ #3 \s_@@
+    { \@@_decode_utf_xvi_error:nNN { extra } #1#2 }
+  \cs_new:Npn \@@_decode_utf_xvi_error:nNN #1#2#3
+    {
+      \flag_raise:N \l_@@_error_flag
+      \flag_raise:c { l_@@_#1_flag }
+      #2 #3 \s_@@
+      \int_use:N \c_@@_replacement_char_int \s_@@
+    }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% 恢复字节 $254$ 和 $255$ 的原始字符类别码。
+%    \begin{macrocode}
+\group_end:
+%    \end{macrocode}
+%
+% \subsubsection{\textsc{utf-32} 支持}
+%
+% 定义在一个字符类别码体制下完成，其中字节序标记
+% 所用的字节 $0$、$254$ 和 $255$ 的字符类别码为
+% \enquote{其他}。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_other:N \^^00
+  \char_set_catcode_other:N \^^fe
+  \char_set_catcode_other:N \^^ff
+%    \end{macrocode}
+%
+% \begin{macro}
+%   {
+%     \@@_convert_encode_utf32:   ,
+%     \@@_convert_encode_utf32be: ,
+%     \@@_convert_encode_utf32le: ,
+%   }
+% \begin{macro}[rEXP]
+%   {
+%     \@@_encode_utf_xxxii_be:n      ,
+%     \@@_encode_utf_xxxii_be_aux:nn ,
+%     \@@_encode_utf_xxxii_le:n      ,
+%     \@@_encode_utf_xxxii_le_aux:nn ,
+%   }
+%   把逗号列表 \cs{g_@@_result_tl} 中的每个整数转换为
+%   四个字节的序列。大端和
+%   小端编码的函数非常相似，只是
+%   \cs{@@_output_byte:n} 指令顺序相反。
+%    \begin{macrocode}
+  \cs_new_protected:cpn { @@_convert_encode_utf32: }
+    {
+      \@@_convert_gmap_internal:N \@@_encode_utf_xxxii_be:n
+      \tl_gput_left:Ne \g_@@_result_tl { ^^00 ^^00 ^^fe ^^ff }
+    }
+  \cs_new_protected:cpn { @@_convert_encode_utf32be: }
+    { \@@_convert_gmap_internal:N \@@_encode_utf_xxxii_be:n }
+  \cs_new_protected:cpn { @@_convert_encode_utf32le: }
+    { \@@_convert_gmap_internal:N \@@_encode_utf_xxxii_le:n }
+  \cs_new:Npn \@@_encode_utf_xxxii_be:n #1
+    {
+      \exp_args:Nf \@@_encode_utf_xxxii_be_aux:nn
+        { \int_div_truncate:nn {#1} { "100 } } {#1}
+    }
+  \cs_new:Npn \@@_encode_utf_xxxii_be_aux:nn #1#2
+    {
+      ^^00
+      \@@_output_byte_pair_be:n {#1}
+      \@@_output_byte:n { #2 - #1 * "100 }
+    }
+  \cs_new:Npn \@@_encode_utf_xxxii_le:n #1
+    {
+      \exp_args:Nf \@@_encode_utf_xxxii_le_aux:nn
+        { \int_div_truncate:nn {#1} { "100 } } {#1}
+    }
+  \cs_new:Npn \@@_encode_utf_xxxii_le_aux:nn #1#2
+    {
+      \@@_output_byte:n { #2 - #1 * "100 }
+      \@@_output_byte_pair_le:n {#1}
+      ^^00
+    }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{@@_overflow, @@_end}
+%   编码为 \textsc{utf-32} 时不会有错误。
+%   解码时，字符串长度可能不是 $4n$，或可能含
+%   大于 \hexnum{10FFFF} 的码位。后一种情形常
+%   发生在编码实际上不是 \textsc{utf-32} 时，因为
+%   大多数任意字符串在 \textsc{utf-32} 中无效。
+%    \begin{macrocode}
+  \flag_clear_new:N \l_@@_overflow_flag
+  \flag_clear_new:N \l_@@_end_flag
+  \msg_new:nnnn { str } { utf32-decode }
+    {
+      Invalid~UTF-32~string:
+      \exp_last_unbraced:Nf \use_none:n
+        {
+          \@@_if_flag_times:NT \l_@@_overflow_flag { ,~code~point~too~large }
+          \@@_if_flag_times:NT \l_@@_end_flag      { ,~truncated~string }
+        }
+      .
+    }
+    {
+      In~the~UTF-32~encoding,~every~Unicode~character~
+      (in~the~range~[U+0000,~U+10FFFF])~is~encoded~as~4~bytes.
+      \flag_if_raised:NT \l_@@_overflow_flag
+        {
+          \\\\
+          LaTeX~came~across~a~code~point~larger~than~1114111,~
+          the~maximum~code~point~defined~by~Unicode.~
+          Perhaps~the~string~was~not~encoded~in~the~UTF-32~encoding?
+        }
+      \flag_if_raised:NT \l_@@_end_flag
+        {
+          \\\\
+          The~length~of~the~string~is~not~a~multiple~of~4.~
+          Perhaps~the~string~was~truncated?
+        }
+    }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}
+%   {
+%     \@@_convert_decode_utf32:   ,
+%     \@@_convert_decode_utf32be: ,
+%     \@@_convert_decode_utf32le: ,
+%   }
+% \begin{macro}
+%   {\@@_decode_utf_xxxii_bom:NNNN, \@@_decode_utf_xxxii:Nw}
+% \begin{macro}[rEXP]
+%   {\@@_decode_utf_xxxii_loop:NNNN, \@@_decode_utf_xxxii_end:w}
+%
+%   结构与 \textsc{utf-16} 解码函数类似。若
+%   未给字节序，测试字符串的前 $4$ 个字节
+%   （若字符串太短则可能是 \cs{s_@@_stop}）是否存在
+%   字节序标记。若有字节序标记，使用该
+%   字节序，并去掉这 $4$ 个字节，否则默认
+%   大端，并保留这 $4$ 个字节。
+%   \cs{@@_decode_utf_xxxii:Nw} 辅助函数接收 $1$ 或 $2$ 作为其
+%   第一个参数表示字节序，要转换的字符串作为
+%   其第二个参数（展开或不展开）。它把 \cs{@@_tmp:w} 设为
+%   根据字节序展开为其两个参数之一的字符码，
+%   然后在对 \cs{g_@@_result_tl} 的 \texttt{e} 展开赋值内触发
+%   \texttt{_loop} 辅助函数。
+%
+%   \texttt{_loop} 辅助函数首先检查字符串末尾
+%   标记 \cs{s_@@_stop}，适当时调用 \texttt{_end} 辅助函数。
+%   否则留下 \meta{4~字节} \cs{s_@@}，
+%   然后检查码位未溢出：首字节
+%   必须为 $0$，后一字节至多为 $16$。
+%
+%   在结束代码中，我们检查没有字节残留：在第一个
+%   \cs{s_@@_stop} 之前不应有任何东西。中断映射。
+%    \begin{macrocode}
+  \cs_new_protected:cpn { @@_convert_decode_utf32be: }
+    { \@@_decode_utf_xxxii:Nw 1 \g_@@_result_tl \s_@@_stop }
+  \cs_new_protected:cpn { @@_convert_decode_utf32le: }
+    { \@@_decode_utf_xxxii:Nw 2 \g_@@_result_tl \s_@@_stop }
+  \cs_new_protected:cpn { @@_convert_decode_utf32: }
+    {
+      \exp_after:w \@@_decode_utf_xxxii_bom:NNNN \g_@@_result_tl
+        \s_@@_stop \s_@@_stop \s_@@_stop \s_@@_stop \s_@@_stop
+    }
+  \cs_new_protected:Npn \@@_decode_utf_xxxii_bom:NNNN #1#2#3#4
+    {
+      \str_if_eq:nnTF { #1#2#3#4 } { ^^ff ^^fe ^^00 ^^00 }
+        { \@@_decode_utf_xxxii:Nw 2 }
+        {
+          \str_if_eq:nnTF { #1#2#3#4 } { ^^00 ^^00 ^^fe ^^ff }
+            { \@@_decode_utf_xxxii:Nw 1 }
+            { \@@_decode_utf_xxxii:Nw 1 #1#2#3#4 }
+        }
+    }
+  \cs_new_protected:Npn \@@_decode_utf_xxxii:Nw #1#2 \s_@@_stop
+    {
+      \flag_clear:N \l_@@_overflow_flag
+      \flag_clear:N \l_@@_end_flag
+      \flag_clear:N \l_@@_error_flag
+      \cs_set:Npn \@@_tmp:w ##1 ##2 { ` ## #1 }
+      \__kernel_tl_gset:Nx \g_@@_result_tl
+        {
+          \exp_after:w \@@_decode_utf_xxxii_loop:NNNN
+            #2 \s_@@_stop \s_@@_stop \s_@@_stop \s_@@_stop
+          \prg_break_point:
+        }
+      \@@_if_flag_error:Nne \l_@@_error_flag { utf32-decode } { }
+    }
+  \cs_new:Npn \@@_decode_utf_xxxii_loop:NNNN #1#2#3#4
+    {
+      \if_meaning:w \s_@@_stop #4
+        \exp_after:w \@@_decode_utf_xxxii_end:w
+      \fi:
+      #1#2#3#4 \s_@@
+      \if_int_compare:w \@@_tmp:w #1#4 > \c_zero_int
+        \flag_raise:N \l_@@_overflow_flag
+        \flag_raise:N \l_@@_error_flag
+        \int_use:N \c_@@_replacement_char_int
+      \else:
+        \if_int_compare:w \@@_tmp:w #2#3 > 16 \exp_stop_f:
+          \flag_raise:N \l_@@_overflow_flag
+          \flag_raise:N \l_@@_error_flag
+          \int_use:N \c_@@_replacement_char_int
+        \else:
+          \int_eval:n
+            { \@@_tmp:w #2#3*"10000 + \@@_tmp:w #3#2*"100 + \@@_tmp:w #4#1 }
+        \fi:
+      \fi:
+      \s_@@
+      \@@_decode_utf_xxxii_loop:NNNN
+    }
+  \cs_new:Npn \@@_decode_utf_xxxii_end:w #1 \s_@@_stop
+    {
+      \tl_if_empty:nF {#1}
+        {
+          \flag_raise:N \l_@@_end_flag
+          \flag_raise:N \l_@@_error_flag
+          #1 \s_@@
+          \int_use:N \c_@@_replacement_char_int \s_@@
+        }
+      \prg_break:
+    }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% 恢复字节 $0$、$254$ 和 $255$ 的原始字符类别码。
+%    \begin{macrocode}
+\group_end:
+%    \end{macrocode}
+%
+% \subsection{按展开生成 PDF 名称和字符串}
+%
+% \begin{macro}[EXP]{\str_convert_pdfname:n}
+% \begin{macro}[EXP]{\@@_convert_pdfname:n}
+% \begin{macro}[EXP]
+%   {\@@_convert_pdfname_bytes:n, \@@_convert_pdfname_bytes_aux:n}
+% \begin{macro}[EXP]{\@@_convert_pdfname_bytes_aux:nnn}
+%   要按展开转换为 PDF 名称，我们纯在 UTF-8 输入上工作。
+%   第一步是用 \enquote{其他} 空格构造一个字符串，
+%   之后我们用简单的逐记号方法。在 Unicode
+%   引擎中，我们在一字节码位之前拆分一切，但对
+%   $8$ 位引擎无需担心。实际转义由
+%   与不可展开路径中相同的代码覆盖。
+%    \begin{macrocode}
+\cs_new:Npn \str_convert_pdfname:n #1
+  {
+    \exp_args:Ne \tl_to_str:n
+      { \str_map_function:nN {#1} \@@_convert_pdfname:n }
+  }
+\sys_if_engine_unicode:TF
+  {
+    \cs_new:Npn \@@_convert_pdfname:n #1
+      {
+        \int_compare:nNnTF { `#1 } > { "7F }
+          { \@@_convert_pdfname_bytes:n {#1} }
+          { \@@_escape_name_char:n {#1} }
+      }
+    \cs_new:Npn \@@_convert_pdfname_bytes:n #1
+      {
+        \exp_args:Ne \@@_convert_pdfname_bytes_aux:n
+          { \__kernel_codepoint_to_bytes:n {`#1} }
+      }
+    \cs_new:Npn \@@_convert_pdfname_bytes_aux:n #1
+      { \@@_convert_pdfname_bytes_aux:nnnn #1 }
+    \cs_new:Npe \@@_convert_pdfname_bytes_aux:nnnn #1#2#3#4
+      {
+        \c_hash_str \exp_not:N \@@_output_hexadecimal:n {#1}
+        \c_hash_str \exp_not:N \@@_output_hexadecimal:n {#2}
+        \exp_not:N \tl_if_blank:nF {#3}
+          {
+            \c_hash_str \exp_not:N \@@_output_hexadecimal:n {#3}
+            \exp_not:N \tl_if_blank:nF {#4}
+              {
+                \c_hash_str \exp_not:N \@@_output_hexadecimal:n {#4}
+              }
+          }
+      }
+  }
+  { \cs_new_eq:NN \@@_convert_pdfname:n \@@_escape_name_char:n }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \subsubsection{\textsc{iso 8859} 支持}
+%
+% \textsc{iso-8859-1} 编码与前 $256$ 个 Unicode 字符完全匹配。对 \textsc{iso-8859}
+% 族的其他 $8$ 位编码，我们只记录差异，
+% 以及未赋值字节。
+%    \begin{macrocode}
+%<*iso88591>
+\@@_declare_eight_bit_encoding:nnnn { iso88591 } { 256 }
+  {
+  }
+  {
+  }
+%</iso88591>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso88592>
+\@@_declare_eight_bit_encoding:nnnn { iso88592 } { 399 }
+  {
+    { A1 } { 0104 }
+    { A2 } { 02D8 }
+    { A3 } { 0141 }
+    { A5 } { 013D }
+    { A6 } { 015A }
+    { A9 } { 0160 }
+    { AA } { 015E }
+    { AB } { 0164 }
+    { AC } { 0179 }
+    { AE } { 017D }
+    { AF } { 017B }
+    { B1 } { 0105 }
+    { B2 } { 02DB }
+    { B3 } { 0142 }
+    { B5 } { 013E }
+    { B6 } { 015B }
+    { B7 } { 02C7 }
+    { B9 } { 0161 }
+    { BA } { 015F }
+    { BB } { 0165 }
+    { BC } { 017A }
+    { BD } { 02DD }
+    { BE } { 017E }
+    { BF } { 017C }
+    { C0 } { 0154 }
+    { C3 } { 0102 }
+    { C5 } { 0139 }
+    { C6 } { 0106 }
+    { C8 } { 010C }
+    { CA } { 0118 }
+    { CC } { 011A }
+    { CF } { 010E }
+    { D0 } { 0110 }
+    { D1 } { 0143 }
+    { D2 } { 0147 }
+    { D5 } { 0150 }
+    { D8 } { 0158 }
+    { D9 } { 016E }
+    { DB } { 0170 }
+    { DE } { 0162 }
+    { E0 } { 0155 }
+    { E3 } { 0103 }
+    { E5 } { 013A }
+    { E6 } { 0107 }
+    { E8 } { 010D }
+    { EA } { 0119 }
+    { EC } { 011B }
+    { EF } { 010F }
+    { F0 } { 0111 }
+    { F1 } { 0144 }
+    { F2 } { 0148 }
+    { F5 } { 0151 }
+    { F8 } { 0159 }
+    { F9 } { 016F }
+    { FB } { 0171 }
+    { FE } { 0163 }
+    { FF } { 02D9 }
+  }
+  {
+  }
+%</iso88592>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso88593>
+\@@_declare_eight_bit_encoding:nnnn { iso88593 } { 384 }
+  {
+    { A1 } { 0126 }
+    { A2 } { 02D8 }
+    { A6 } { 0124 }
+    { A9 } { 0130 }
+    { AA } { 015E }
+    { AB } { 011E }
+    { AC } { 0134 }
+    { AF } { 017B }
+    { B1 } { 0127 }
+    { B6 } { 0125 }
+    { B9 } { 0131 }
+    { BA } { 015F }
+    { BB } { 011F }
+    { BC } { 0135 }
+    { BF } { 017C }
+    { C5 } { 010A }
+    { C6 } { 0108 }
+    { D5 } { 0120 }
+    { D8 } { 011C }
+    { DD } { 016C }
+    { DE } { 015C }
+    { E5 } { 010B }
+    { E6 } { 0109 }
+    { F5 } { 0121 }
+    { F8 } { 011D }
+    { FD } { 016D }
+    { FE } { 015D }
+    { FF } { 02D9 }
+  }
+  {
+    { A5 }
+    { AE }
+    { BE }
+    { C3 }
+    { D0 }
+    { E3 }
+    { F0 }
+  }
+%</iso88593>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso88594>
+\@@_declare_eight_bit_encoding:nnnn { iso88594 } { 383 }
+  {
+    { A1 } { 0104 }
+    { A2 } { 0138 }
+    { A3 } { 0156 }
+    { A5 } { 0128 }
+    { A6 } { 013B }
+    { A9 } { 0160 }
+    { AA } { 0112 }
+    { AB } { 0122 }
+    { AC } { 0166 }
+    { AE } { 017D }
+    { B1 } { 0105 }
+    { B2 } { 02DB }
+    { B3 } { 0157 }
+    { B5 } { 0129 }
+    { B6 } { 013C }
+    { B7 } { 02C7 }
+    { B9 } { 0161 }
+    { BA } { 0113 }
+    { BB } { 0123 }
+    { BC } { 0167 }
+    { BD } { 014A }
+    { BE } { 017E }
+    { BF } { 014B }
+    { C0 } { 0100 }
+    { C7 } { 012E }
+    { C8 } { 010C }
+    { CA } { 0118 }
+    { CC } { 0116 }
+    { CF } { 012A }
+    { D0 } { 0110 }
+    { D1 } { 0145 }
+    { D2 } { 014C }
+    { D3 } { 0136 }
+    { D9 } { 0172 }
+    { DD } { 0168 }
+    { DE } { 016A }
+    { E0 } { 0101 }
+    { E7 } { 012F }
+    { E8 } { 010D }
+    { EA } { 0119 }
+    { EC } { 0117 }
+    { EF } { 012B }
+    { F0 } { 0111 }
+    { F1 } { 0146 }
+    { F2 } { 014D }
+    { F3 } { 0137 }
+    { F9 } { 0173 }
+    { FD } { 0169 }
+    { FE } { 016B }
+    { FF } { 02D9 }
+  }
+  {
+  }
+%</iso88594>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso88595>
+\@@_declare_eight_bit_encoding:nnnn { iso88595 } { 374 }
+  {
+    { A1 } { 0401 }
+    { A2 } { 0402 }
+    { A3 } { 0403 }
+    { A4 } { 0404 }
+    { A5 } { 0405 }
+    { A6 } { 0406 }
+    { A7 } { 0407 }
+    { A8 } { 0408 }
+    { A9 } { 0409 }
+    { AA } { 040A }
+    { AB } { 040B }
+    { AC } { 040C }
+    { AE } { 040E }
+    { AF } { 040F }
+    { B0 } { 0410 }
+    { B1 } { 0411 }
+    { B2 } { 0412 }
+    { B3 } { 0413 }
+    { B4 } { 0414 }
+    { B5 } { 0415 }
+    { B6 } { 0416 }
+    { B7 } { 0417 }
+    { B8 } { 0418 }
+    { B9 } { 0419 }
+    { BA } { 041A }
+    { BB } { 041B }
+    { BC } { 041C }
+    { BD } { 041D }
+    { BE } { 041E }
+    { BF } { 041F }
+    { C0 } { 0420 }
+    { C1 } { 0421 }
+    { C2 } { 0422 }
+    { C3 } { 0423 }
+    { C4 } { 0424 }
+    { C5 } { 0425 }
+    { C6 } { 0426 }
+    { C7 } { 0427 }
+    { C8 } { 0428 }
+    { C9 } { 0429 }
+    { CA } { 042A }
+    { CB } { 042B }
+    { CC } { 042C }
+    { CD } { 042D }
+    { CE } { 042E }
+    { CF } { 042F }
+    { D0 } { 0430 }
+    { D1 } { 0431 }
+    { D2 } { 0432 }
+    { D3 } { 0433 }
+    { D4 } { 0434 }
+    { D5 } { 0435 }
+    { D6 } { 0436 }
+    { D7 } { 0437 }
+    { D8 } { 0438 }
+    { D9 } { 0439 }
+    { DA } { 043A }
+    { DB } { 043B }
+    { DC } { 043C }
+    { DD } { 043D }
+    { DE } { 043E }
+    { DF } { 043F }
+    { E0 } { 0440 }
+    { E1 } { 0441 }
+    { E2 } { 0442 }
+    { E3 } { 0443 }
+    { E4 } { 0444 }
+    { E5 } { 0445 }
+    { E6 } { 0446 }
+    { E7 } { 0447 }
+    { E8 } { 0448 }
+    { E9 } { 0449 }
+    { EA } { 044A }
+    { EB } { 044B }
+    { EC } { 044C }
+    { ED } { 044D }
+    { EE } { 044E }
+    { EF } { 044F }
+    { F0 } { 2116 }
+    { F1 } { 0451 }
+    { F2 } { 0452 }
+    { F3 } { 0453 }
+    { F4 } { 0454 }
+    { F5 } { 0455 }
+    { F6 } { 0456 }
+    { F7 } { 0457 }
+    { F8 } { 0458 }
+    { F9 } { 0459 }
+    { FA } { 045A }
+    { FB } { 045B }
+    { FC } { 045C }
+    { FD } { 00A7 }
+    { FE } { 045E }
+    { FF } { 045F }
+  }
+  {
+  }
+%</iso88595>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso88596>
+\@@_declare_eight_bit_encoding:nnnn { iso88596 } { 344 }
+  {
+    { AC } { 060C }
+    { BB } { 061B }
+    { BF } { 061F }
+    { C1 } { 0621 }
+    { C2 } { 0622 }
+    { C3 } { 0623 }
+    { C4 } { 0624 }
+    { C5 } { 0625 }
+    { C6 } { 0626 }
+    { C7 } { 0627 }
+    { C8 } { 0628 }
+    { C9 } { 0629 }
+    { CA } { 062A }
+    { CB } { 062B }
+    { CC } { 062C }
+    { CD } { 062D }
+    { CE } { 062E }
+    { CF } { 062F }
+    { D0 } { 0630 }
+    { D1 } { 0631 }
+    { D2 } { 0632 }
+    { D3 } { 0633 }
+    { D4 } { 0634 }
+    { D5 } { 0635 }
+    { D6 } { 0636 }
+    { D7 } { 0637 }
+    { D8 } { 0638 }
+    { D9 } { 0639 }
+    { DA } { 063A }
+    { E0 } { 0640 }
+    { E1 } { 0641 }
+    { E2 } { 0642 }
+    { E3 } { 0643 }
+    { E4 } { 0644 }
+    { E5 } { 0645 }
+    { E6 } { 0646 }
+    { E7 } { 0647 }
+    { E8 } { 0648 }
+    { E9 } { 0649 }
+    { EA } { 064A }
+    { EB } { 064B }
+    { EC } { 064C }
+    { ED } { 064D }
+    { EE } { 064E }
+    { EF } { 064F }
+    { F0 } { 0650 }
+    { F1 } { 0651 }
+    { F2 } { 0652 }
+  }
+  {
+    { A1 }
+    { A2 }
+    { A3 }
+    { A5 }
+    { A6 }
+    { A7 }
+    { A8 }
+    { A9 }
+    { AA }
+    { AB }
+    { AE }
+    { AF }
+    { B0 }
+    { B1 }
+    { B2 }
+    { B3 }
+    { B4 }
+    { B5 }
+    { B6 }
+    { B7 }
+    { B8 }
+    { B9 }
+    { BA }
+    { BC }
+    { BD }
+    { BE }
+    { C0 }
+    { DB }
+    { DC }
+    { DD }
+    { DE }
+    { DF }
+  }
+%</iso88596>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso88597>
+\@@_declare_eight_bit_encoding:nnnn { iso88597 } { 498 }
+  {
+    { A1 } { 2018 }
+    { A2 } { 2019 }
+    { A4 } { 20AC }
+    { A5 } { 20AF }
+    { AA } { 037A }
+    { AF } { 2015 }
+    { B4 } { 0384 }
+    { B5 } { 0385 }
+    { B6 } { 0386 }
+    { B8 } { 0388 }
+    { B9 } { 0389 }
+    { BA } { 038A }
+    { BC } { 038C }
+    { BE } { 038E }
+    { BF } { 038F }
+    { C0 } { 0390 }
+    { C1 } { 0391 }
+    { C2 } { 0392 }
+    { C3 } { 0393 }
+    { C4 } { 0394 }
+    { C5 } { 0395 }
+    { C6 } { 0396 }
+    { C7 } { 0397 }
+    { C8 } { 0398 }
+    { C9 } { 0399 }
+    { CA } { 039A }
+    { CB } { 039B }
+    { CC } { 039C }
+    { CD } { 039D }
+    { CE } { 039E }
+    { CF } { 039F }
+    { D0 } { 03A0 }
+    { D1 } { 03A1 }
+    { D3 } { 03A3 }
+    { D4 } { 03A4 }
+    { D5 } { 03A5 }
+    { D6 } { 03A6 }
+    { D7 } { 03A7 }
+    { D8 } { 03A8 }
+    { D9 } { 03A9 }
+    { DA } { 03AA }
+    { DB } { 03AB }
+    { DC } { 03AC }
+    { DD } { 03AD }
+    { DE } { 03AE }
+    { DF } { 03AF }
+    { E0 } { 03B0 }
+    { E1 } { 03B1 }
+    { E2 } { 03B2 }
+    { E3 } { 03B3 }
+    { E4 } { 03B4 }
+    { E5 } { 03B5 }
+    { E6 } { 03B6 }
+    { E7 } { 03B7 }
+    { E8 } { 03B8 }
+    { E9 } { 03B9 }
+    { EA } { 03BA }
+    { EB } { 03BB }
+    { EC } { 03BC }
+    { ED } { 03BD }
+    { EE } { 03BE }
+    { EF } { 03BF }
+    { F0 } { 03C0 }
+    { F1 } { 03C1 }
+    { F2 } { 03C2 }
+    { F3 } { 03C3 }
+    { F4 } { 03C4 }
+    { F5 } { 03C5 }
+    { F6 } { 03C6 }
+    { F7 } { 03C7 }
+    { F8 } { 03C8 }
+    { F9 } { 03C9 }
+    { FA } { 03CA }
+    { FB } { 03CB }
+    { FC } { 03CC }
+    { FD } { 03CD }
+    { FE } { 03CE }
+  }
+  {
+    { AE }
+    { D2 }
+  }
+%</iso88597>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso88598>
+\@@_declare_eight_bit_encoding:nnnn { iso88598 } { 308 }
+  {
+    { AA } { 00D7 }
+    { BA } { 00F7 }
+    { DF } { 2017 }
+    { E0 } { 05D0 }
+    { E1 } { 05D1 }
+    { E2 } { 05D2 }
+    { E3 } { 05D3 }
+    { E4 } { 05D4 }
+    { E5 } { 05D5 }
+    { E6 } { 05D6 }
+    { E7 } { 05D7 }
+    { E8 } { 05D8 }
+    { E9 } { 05D9 }
+    { EA } { 05DA }
+    { EB } { 05DB }
+    { EC } { 05DC }
+    { ED } { 05DD }
+    { EE } { 05DE }
+    { EF } { 05DF }
+    { F0 } { 05E0 }
+    { F1 } { 05E1 }
+    { F2 } { 05E2 }
+    { F3 } { 05E3 }
+    { F4 } { 05E4 }
+    { F5 } { 05E5 }
+    { F6 } { 05E6 }
+    { F7 } { 05E7 }
+    { F8 } { 05E8 }
+    { F9 } { 05E9 }
+    { FA } { 05EA }
+    { FD } { 200E }
+    { FE } { 200F }
+  }
+  {
+    { A1 }
+    { BF }
+    { C0 }
+    { C1 }
+    { C2 }
+    { C3 }
+    { C4 }
+    { C5 }
+    { C6 }
+    { C7 }
+    { C8 }
+    { C9 }
+    { CA }
+    { CB }
+    { CC }
+    { CD }
+    { CE }
+    { CF }
+    { D0 }
+    { D1 }
+    { D2 }
+    { D3 }
+    { D4 }
+    { D5 }
+    { D6 }
+    { D7 }
+    { D8 }
+    { D9 }
+    { DA }
+    { DB }
+    { DC }
+    { DD }
+    { DE }
+    { FB }
+    { FC }
+  }
+%</iso88598>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso88599>
+\@@_declare_eight_bit_encoding:nnnn { iso88599 } { 352 }
+  {
+    { D0 } { 011E }
+    { DD } { 0130 }
+    { DE } { 015E }
+    { F0 } { 011F }
+    { FD } { 0131 }
+    { FE } { 015F }
+  }
+  {
+  }
+%</iso88599>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso885910>
+\@@_declare_eight_bit_encoding:nnnn { iso885910 } { 383 }
+  {
+    { A1 } { 0104 }
+    { A2 } { 0112 }
+    { A3 } { 0122 }
+    { A4 } { 012A }
+    { A5 } { 0128 }
+    { A6 } { 0136 }
+    { A8 } { 013B }
+    { A9 } { 0110 }
+    { AA } { 0160 }
+    { AB } { 0166 }
+    { AC } { 017D }
+    { AE } { 016A }
+    { AF } { 014A }
+    { B1 } { 0105 }
+    { B2 } { 0113 }
+    { B3 } { 0123 }
+    { B4 } { 012B }
+    { B5 } { 0129 }
+    { B6 } { 0137 }
+    { B8 } { 013C }
+    { B9 } { 0111 }
+    { BA } { 0161 }
+    { BB } { 0167 }
+    { BC } { 017E }
+    { BD } { 2015 }
+    { BE } { 016B }
+    { BF } { 014B }
+    { C0 } { 0100 }
+    { C7 } { 012E }
+    { C8 } { 010C }
+    { CA } { 0118 }
+    { CC } { 0116 }
+    { D1 } { 0145 }
+    { D2 } { 014C }
+    { D7 } { 0168 }
+    { D9 } { 0172 }
+    { E0 } { 0101 }
+    { E7 } { 012F }
+    { E8 } { 010D }
+    { EA } { 0119 }
+    { EC } { 0117 }
+    { F1 } { 0146 }
+    { F2 } { 014D }
+    { F7 } { 0169 }
+    { F9 } { 0173 }
+    { FF } { 0138 }
+  }
+  {
+  }
+%</iso885910>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso885911>
+\@@_declare_eight_bit_encoding:nnnn { iso885911 } { 369 }
+  {
+    { A1 } { 0E01 }
+    { A2 } { 0E02 }
+    { A3 } { 0E03 }
+    { A4 } { 0E04 }
+    { A5 } { 0E05 }
+    { A6 } { 0E06 }
+    { A7 } { 0E07 }
+    { A8 } { 0E08 }
+    { A9 } { 0E09 }
+    { AA } { 0E0A }
+    { AB } { 0E0B }
+    { AC } { 0E0C }
+    { AD } { 0E0D }
+    { AE } { 0E0E }
+    { AF } { 0E0F }
+    { B0 } { 0E10 }
+    { B1 } { 0E11 }
+    { B2 } { 0E12 }
+    { B3 } { 0E13 }
+    { B4 } { 0E14 }
+    { B5 } { 0E15 }
+    { B6 } { 0E16 }
+    { B7 } { 0E17 }
+    { B8 } { 0E18 }
+    { B9 } { 0E19 }
+    { BA } { 0E1A }
+    { BB } { 0E1B }
+    { BC } { 0E1C }
+    { BD } { 0E1D }
+    { BE } { 0E1E }
+    { BF } { 0E1F }
+    { C0 } { 0E20 }
+    { C1 } { 0E21 }
+    { C2 } { 0E22 }
+    { C3 } { 0E23 }
+    { C4 } { 0E24 }
+    { C5 } { 0E25 }
+    { C6 } { 0E26 }
+    { C7 } { 0E27 }
+    { C8 } { 0E28 }
+    { C9 } { 0E29 }
+    { CA } { 0E2A }
+    { CB } { 0E2B }
+    { CC } { 0E2C }
+    { CD } { 0E2D }
+    { CE } { 0E2E }
+    { CF } { 0E2F }
+    { D0 } { 0E30 }
+    { D1 } { 0E31 }
+    { D2 } { 0E32 }
+    { D3 } { 0E33 }
+    { D4 } { 0E34 }
+    { D5 } { 0E35 }
+    { D6 } { 0E36 }
+    { D7 } { 0E37 }
+    { D8 } { 0E38 }
+    { D9 } { 0E39 }
+    { DA } { 0E3A }
+    { DF } { 0E3F }
+    { E0 } { 0E40 }
+    { E1 } { 0E41 }
+    { E2 } { 0E42 }
+    { E3 } { 0E43 }
+    { E4 } { 0E44 }
+    { E5 } { 0E45 }
+    { E6 } { 0E46 }
+    { E7 } { 0E47 }
+    { E8 } { 0E48 }
+    { E9 } { 0E49 }
+    { EA } { 0E4A }
+    { EB } { 0E4B }
+    { EC } { 0E4C }
+    { ED } { 0E4D }
+    { EE } { 0E4E }
+    { EF } { 0E4F }
+    { F0 } { 0E50 }
+    { F1 } { 0E51 }
+    { F2 } { 0E52 }
+    { F3 } { 0E53 }
+    { F4 } { 0E54 }
+    { F5 } { 0E55 }
+    { F6 } { 0E56 }
+    { F7 } { 0E57 }
+    { F8 } { 0E58 }
+    { F9 } { 0E59 }
+    { FA } { 0E5A }
+    { FB } { 0E5B }
+  }
+  {
+    { DB }
+    { DC }
+    { DD }
+    { DE }
+  }
+%</iso885911>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso885913>
+\@@_declare_eight_bit_encoding:nnnn { iso885913 } { 399 }
+  {
+    { A1 } { 201D }
+    { A5 } { 201E }
+    { A8 } { 00D8 }
+    { AA } { 0156 }
+    { AF } { 00C6 }
+    { B4 } { 201C }
+    { B8 } { 00F8 }
+    { BA } { 0157 }
+    { BF } { 00E6 }
+    { C0 } { 0104 }
+    { C1 } { 012E }
+    { C2 } { 0100 }
+    { C3 } { 0106 }
+    { C6 } { 0118 }
+    { C7 } { 0112 }
+    { C8 } { 010C }
+    { CA } { 0179 }
+    { CB } { 0116 }
+    { CC } { 0122 }
+    { CD } { 0136 }
+    { CE } { 012A }
+    { CF } { 013B }
+    { D0 } { 0160 }
+    { D1 } { 0143 }
+    { D2 } { 0145 }
+    { D4 } { 014C }
+    { D8 } { 0172 }
+    { D9 } { 0141 }
+    { DA } { 015A }
+    { DB } { 016A }
+    { DD } { 017B }
+    { DE } { 017D }
+    { E0 } { 0105 }
+    { E1 } { 012F }
+    { E2 } { 0101 }
+    { E3 } { 0107 }
+    { E6 } { 0119 }
+    { E7 } { 0113 }
+    { E8 } { 010D }
+    { EA } { 017A }
+    { EB } { 0117 }
+    { EC } { 0123 }
+    { ED } { 0137 }
+    { EE } { 012B }
+    { EF } { 013C }
+    { F0 } { 0161 }
+    { F1 } { 0144 }
+    { F2 } { 0146 }
+    { F4 } { 014D }
+    { F8 } { 0173 }
+    { F9 } { 0142 }
+    { FA } { 015B }
+    { FB } { 016B }
+    { FD } { 017C }
+    { FE } { 017E }
+    { FF } { 2019 }
+  }
+  {
+  }
+%</iso885913>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso885914>
+\@@_declare_eight_bit_encoding:nnnn { iso885914 } { 529 }
+  {
+    { A1 } { 1E02 }
+    { A2 } { 1E03 }
+    { A4 } { 010A }
+    { A5 } { 010B }
+    { A6 } { 1E0A }
+    { A8 } { 1E80 }
+    { AA } { 1E82 }
+    { AB } { 1E0B }
+    { AC } { 1EF2 }
+    { AF } { 0178 }
+    { B0 } { 1E1E }
+    { B1 } { 1E1F }
+    { B2 } { 0120 }
+    { B3 } { 0121 }
+    { B4 } { 1E40 }
+    { B5 } { 1E41 }
+    { B7 } { 1E56 }
+    { B8 } { 1E81 }
+    { B9 } { 1E57 }
+    { BA } { 1E83 }
+    { BB } { 1E60 }
+    { BC } { 1EF3 }
+    { BD } { 1E84 }
+    { BE } { 1E85 }
+    { BF } { 1E61 }
+    { D0 } { 0174 }
+    { D7 } { 1E6A }
+    { DE } { 0176 }
+    { F0 } { 0175 }
+    { F7 } { 1E6B }
+    { FE } { 0177 }
+  }
+  {
+  }
+%</iso885914>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso885915>
+\@@_declare_eight_bit_encoding:nnnn { iso885915 } { 383 }
+  {
+    { A4 } { 20AC }
+    { A6 } { 0160 }
+    { A8 } { 0161 }
+    { B4 } { 017D }
+    { B8 } { 017E }
+    { BC } { 0152 }
+    { BD } { 0153 }
+    { BE } { 0178 }
+  }
+  {
+  }
+%</iso885915>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<*iso885916>
+\@@_declare_eight_bit_encoding:nnnn { iso885916 } { 558 }
+  {
+    { A1 } { 0104 }
+    { A2 } { 0105 }
+    { A3 } { 0141 }
+    { A4 } { 20AC }
+    { A5 } { 201E }
+    { A6 } { 0160 }
+    { A8 } { 0161 }
+    { AA } { 0218 }
+    { AC } { 0179 }
+    { AE } { 017A }
+    { AF } { 017B }
+    { B2 } { 010C }
+    { B3 } { 0142 }
+    { B4 } { 017D }
+    { B5 } { 201D }
+    { B8 } { 017E }
+    { B9 } { 010D }
+    { BA } { 0219 }
+    { BC } { 0152 }
+    { BD } { 0153 }
+    { BE } { 0178 }
+    { BF } { 017C }
+    { C3 } { 0102 }
+    { C5 } { 0106 }
+    { D0 } { 0110 }
+    { D1 } { 0143 }
+    { D5 } { 0150 }
+    { D7 } { 015A }
+    { D8 } { 0170 }
+    { DD } { 0118 }
+    { DE } { 021A }
+    { E3 } { 0103 }
+    { E5 } { 0107 }
+    { F0 } { 0111 }
+    { F1 } { 0144 }
+    { F5 } { 0151 }
+    { F7 } { 015B }
+    { F8 } { 0171 }
+    { FD } { 0119 }
+    { FE } { 021B }
+  }
+  {
+  }
+%</iso885916>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

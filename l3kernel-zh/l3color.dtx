@@ -1,0 +1,3441 @@
+% \iffalse meta-comment
+%
+%% 文件：l3color.dtx
+%
+% 版权所有 (C) 2017-2026 The LaTeX Project
+%
+% 可在 LaTeX 项目公共许可证 (LPPL) 的条款下分发和/或修改，
+% 版本为本许可证的 1.3c 版或（由你选择）任何更高版本。
+% 该许可证的最新版本
+% 见文件
+%
+%    URL
+%
+% 本文件是 "l3kernel bundle" 的一部分（该 Work 受 LPPL 保护），
+% 该 bundle 中的所有文件必须一同分发。
+%
+% -----------------------------------------------------------------------
+%
+% 本 bundle 的开发版本可在以下地址获取：
+%
+%    URL
+%
+% 供有兴趣者参考。
+%
+%<*driver>
+\documentclass[full]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3color} 模块\\ 颜色支持^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} Project\thanks
+%    {^^A
+%      E-mail:
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{Released 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \section{盒子中的颜色}
+%
+% 控制盒子中文本的颜色需要少量控制
+% 函数，以便盒装材料在设置它的位置使用该颜色，
+% 而不是在使用它的位置。
+%
+% \begin{function}[added = 2011-09-03]{\color_group_begin:, \color_group_end:}
+%   \begin{syntax}
+%     \cs{color_group_begin:}
+%       \ldots
+%     \cs{color_group_end:}
+%   \end{syntax}
+%   创建一个颜色组：用于\enquote{困住}颜色设置。
+%   例如 \cs{hbox_set:Nn} 内建了这种分组。
+% \end{function}
+%
+% \begin{function}[added = 2011-09-03]{\color_ensure_current:}
+%   \begin{syntax}
+%     \cs{color_ensure_current:}
+%   \end{syntax}
+%   确保盒子内的材料在设置盒子的位置使用前景色，
+%   而不是在使用盒子时生效的颜色。本函数通常应
+%   在 \cs{color_group_begin:} \ldots \cs{color_group_end:} 组内使用。
+%   \end{function}
+% 
+%\section{颜色模型}
+% 
+%颜色\emph{模型}是表示颜色集合的一种方式。不同模型
+% 特别适合不同的输出方式，例如屏幕
+% 或印刷。基于参数的模型可描述非常多的唯一
+% 颜色，并具有数量不等的\emph{轴}来定义颜色
+% 空间。与之相对，还有各种专有模型定义
+% \emph{专色}（更正式地称为分色）。
+% 
+%核心模型用于向输出传递颜色信息；它们是
+% \pkg{l3color} 的\enquote{原生}模型。核心模型用 $[0,1]$ 范围内的
+% 实数表示值。此处支持的核心模型为
+% \begin{itemize}
+% \item \texttt{gray} 灰度颜色，单轴，从
+%   $0$（全黑）到 $1$（全白）
+%     \item \texttt{rgb} 红-绿-蓝颜色，三个轴，分别对应
+%   三个分量
+%     \item \texttt{cmyk} 青-品红-黄-黑颜色，四个轴，分别对应
+%   三个分量
+%     \end{itemize}
+% 
+%还有接口模型：它们对用户方便，但
+% 在存储/传递给后端之前必须转换。接口模型
+% 主要基于整数：详见下文。所支持的
+% 接口模型为
+% \begin{itemize}
+% \item \texttt{Gray} 灰度颜色，单轴，从
+%   $0$（全黑）到 $15$（全白）
+%     \item \texttt{hsb} 色相-饱和度-亮度颜色，三个轴，色相、饱和度与亮度
+%   均为 $[0,1]$ 范围内的实数
+%     \item \texttt{Hsb} 色相-饱和度-亮度颜色，三个轴，色相为
+%   $[0,360]$ 范围内的整数，饱和度与亮度为 $[0,1]$ 范围内的
+%     实数
+%     \item \texttt{HSB} 色相-饱和度-亮度颜色，三个轴，色相、饱和度与亮度
+%   均为 $[0,240]$ 范围内的整数
+%     \item \texttt{HTML} RGB 颜色的 HTML 格式表示，给为一个
+%   六位十六进制数
+%     \item \texttt{RGB} 红-绿-蓝颜色，三个轴，分别对应
+%   三个分量，值为 $0$ 到 $255$ 的整数
+%     \item \texttt{oklch} Oklab 颜色空间中的亮度-色度-色相颜色
+%   (\url{https://bottosson.github.io/posts/oklab})，它对人的
+%     感知建模，三个轴：亮度为 $[0,1]$ 范围内的实数，
+%     色度为 $[0, 0.4]$ 范围内的实数，色相为
+%     $[0, 360]$ 范围内的实数\footnote{请注意，目前
+%     这只是一个输入模型。颜色混合不会受益于 Oklab
+%     颜色空间。建议只输入 sRGB 色域内的颜色，
+%     即映射到核心 \texttt{rgb} 模型的 $[0,1]^{3}$。其他颜色
+%     会被粗略裁剪以适应。因此，对大多数色相与
+%     亮度，色度实际上应保持在 $0.2$ 以下。}
+%     \item \texttt{oklab} Oklab 颜色，三个轴：亮度为 $[0,1]$ 范围内的实数，
+%   绿/红轴与黄/蓝轴上的位置为 $[-0.4, 0.4]$ 范围内的实数^^A
+%     \addtocounter{footnote}{-1}\addtocounter{Hfootnote}{-1}\footnotemark
+%     \item \texttt{wave} 光波长，$380$ 到 $780$（纳米）范围内的实数
+%     \end{itemize}
+%   所有接口模型在内部都存储为 |rgb|。
+%     
+% 最后，还有少量模型被解析以允许
+% 从 \pkg{xcolor} 传入数据，但最终用户不应使用。
+%它们是
+% \begin{itemize}
+% \item \texttt{cmy} 青-品红-黄颜色，三个轴，分别对应
+% 三个分量；转换为 |cmyk|
+% \item \texttt{tHsb} \enquote{调谐}色相-饱和度-亮度颜色，三个
+%   轴：色相为 $[0,360]$ 范围内的整数，饱和度与亮度为 $[0,1]$ 范围内的
+%     实数；用 \pkg{xcolor} 定义的
+%   标准调谐映射转换为 |rgb|
+%     \item \texttt{\&spot} 带一个值的专色淡色；当作灰色
+%     淡色处理，因为专色数据无法提取
+%     \end{itemize}
+%   
+%     为允许解析来自 \pkg{xcolor} 的数据，首个
+% \texttt{:} 之前的前导模型会被丢弃；
+%为数据选择内部形式
+% 的做法\emph{不}用于 \pkg{l3color}。
+% 
+% 可以创建额外模型以允许分色颜色
+%彼此混合，或与其他模型的颜色
+% 混合。另见
+% Section~\ref{l3color:sec:new-models} 中关于额外模型
+% 颜色支持的更多细节。
+% 
+%当按模型选择颜色时，所给 \meta{值} 以
+% 逗号分隔列表指定。因此列表长度由所涉及
+% 模型的细节决定。
+% 
+%颜色模型（及其相互转换）很复杂，
+% 更多细节见
+% \LaTeXe{} \pkg{xcolor} 宏包手册以及
+% Addison--Wesley 出版的《\emph{PostScript 语言参考手册}》。
+%
+% \section{颜色表达式}
+%
+% 除允许按模型与值指定颜色外，
+% \pkg{l3color} 还支持颜色表达式。它们通过
+% 组合一个或多个颜色名称创建，每个颜色的用量指定为
+% $0$--$100$ 范围内的值。该值应写在表达式的
+% |!| 符号之间。因此例如
+% \begin{verbatim}
+%   red!50!green
+% \end{verbatim}
+% 是 $50\,\%$ 红与 $50\,\%$ 绿的混合。末尾的值
+% 被解释为其后隐含 |!white|，因此
+% \begin{verbatim}
+%   red!25
+% \end{verbatim}
+% 指定 $25\,\%$ 红与 $75\,\%$ 白混合。
+%
+% 当混合颜色的模型不同时，使用第一个
+% 颜色的模型。因此
+% \begin{verbatim}
+%   red!50!cyan
+% \end{verbatim}
+% 将得到使用 |rgb| 模型的颜色说明，由
+% $50\,\%$ 红与 $50\,\%$ \emph{以 \texttt{rgb} 表示}的青组成。
+% 这一点可能很重要，因为颜色模型相互转换并不精确。
+%
+% 上述情形的唯一例外是表达式中第一个模型为
+% |gray|。此时，混合顺序在内部被\enquote{交换}，因此
+% 例如
+% \begin{verbatim}
+%   black!50!red
+% \end{verbatim}
+% 与
+% \begin{verbatim}
+%   red!50!black
+% \end{verbatim}
+% （预定义颜色 |black| 与 |white| 使用 |gray| 模型）。
+%
+% 当表达式中混合两个以上颜色时，求值
+% 按分步方式进行。因此在
+% \begin{verbatim}
+%   cyan!50!magenta!10!yellow
+% \end{verbatim}
+% 子表达式
+% \begin{verbatim}
+%   cyan!50!magenta
+% \end{verbatim}
+% 先被求值以得到一个中间颜色说明，然后
+% 进行第二步
+% \begin{verbatim}
+%   <intermediate>!10!yellow
+% \end{verbatim}
+% 其中 |<intermediate>| 表示这个临时计算值。
+%
+% 在颜色表达式中，|.| 可用于表示排版时
+% 生效的颜色（当前颜色）。这允许例如
+% \begin{verbatim}
+%   .!50
+% \end{verbatim}
+% 表示当前颜色的 $50\,\%$ 与白色混合。
+%
+% （此处支持的颜色表达式是 \LaTeXe{} \pkg{xcolor} 宏包所提供
+% 表达式的子集。目前只添加了
+% 明显有用的功能。）
+%
+% \section{命名颜色}
+%
+% 颜色名存储在单一命名空间中，这使它们可作为
+% 颜色表达式的一部分被访问。虽然从技术意义上说它们并非保留字，
+% 但 |black|、|white|、|red|、|green|、|blue|、|cyan|、|magenta|
+% 与 |yellow| 这些名称有特殊含义，不应被重定义。颜色名
+% 应只由字母、数字与空格组成：其他字符
+% 保留给颜色表达式使用。特别是，|.| 在颜色表达式开头表示
+% 当前颜色。
+%
+% \begin{function}{\color_set:nn}
+%   \begin{syntax}
+%     \cs{color_set:nn} \Arg{名称} \Arg{颜色表达式}
+%   \end{syntax}
+%   对 \meta{颜色表达式} 求值，并把所得
+%   颜色说明存为 \meta{名称}。
+% \end{function}
+%
+% \begin{function}[updated = 2024-12-24]{\color_set:nnn}
+%   \begin{syntax}
+%     \cs{color_set:nnn} \Arg{名称} \Arg{模型} \Arg{值}
+%   \end{syntax}
+%   把与 \meta{模型} 及 \meta{值} 等价的颜色说明
+%   存为 \meta{名称}。\meta{值} 在解析前
+%   展开。
+% \end{function}
+%
+% \begin{function}{\color_set_eq:nn}
+%   \begin{syntax}
+%     \cs{color_set_eq:nn} \Arg{name_1} \Arg{name_2}
+%   \end{syntax}
+%   把 \meta{name_2} 中的颜色说明复制到 \meta{name_1}。
+%   特殊名称 |.| 可用于表示当前颜色，从而
+%   把它存为某个名称。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, added = 2022-08-12]{\color_if_exist:n}
+%   \begin{syntax}
+%     \cs{color_if_exist_p:n} \Arg{名称}
+%     \cs{color_if_exist:nTF} \Arg{名称} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试 \meta{名称} 当前是否已定义为提供一个颜色
+%   说明。
+% \end{function}
+%
+% \begin{function}[added = 2021-05-11]{\color_show:n, \color_log:n}
+%   \begin{syntax}
+%     \cs{color_show:n} \Arg{名称}
+%     \cs{color_log:n} \Arg{名称}
+%   \end{syntax}
+%   在终端或日志文件中显示存于 \meta{名称} 的
+%   颜色说明。
+% \end{function}
+%
+% \section{选择颜色}
+%
+% 一般的颜色选择在跨页时是安全的：
+% 使用一个栈
+%来确保在新页上重新选择正确的颜色。
+% 
+% 这些命令设置当前颜色（|.|）：
+%其他更专门的函数
+% 如填充与描边选择器\emph{不}调整此值。
+%   
+%     \begin{function}[updated = 2024-12-24]{\color_select:n, \color_select:V}
+%   \begin{syntax}
+%   \cs{color_select:n} \Arg{颜色表达式}
+%   \end{syntax}
+% 解析 \meta{颜色表达式}，然后激活所得
+%颜色说明用于排版材料。
+% \end{function}
+%   
+%   \begin{function}
+%     {\color_select:nn, \color_select:nV, \color_select:Vn, \color_select:VV}
+%   \begin{syntax}
+%   \cs{color_select:nn} \Arg{模型} \Arg{值}
+%   \end{syntax}
+%   激活与 \meta{模型} 及 \meta{值} 等价的颜色说明，
+% 用于排版材料。\meta{值} 在解析前完全
+%展开。
+% \end{function}
+%   
+%   \begin{variable}{\l_color_fixed_model_tl}
+%   当此项设为非空值时，颜色在被选择时将被转换到
+% 所指定的模型。注意，包含的图像
+%及类似物不受此设置影响。
+% \end{variable}
+%
+% \section{填充与描边用颜色}
+% 
+% 绘图操作等所用的颜色分为描边与填充
+% （后者也可称为非描边颜色）。填充颜色在正常情况下
+% 用于文本。取决于后端，描边颜色
+% 可能使用一个\emph{栈}，此时它表现出与一般颜色相同的跨页
+% 行为。不过，\texttt{dvips}/\texttt{dvisvgm} 不
+%支持这一点，因此颜色需要包含在一个作用域内，例如
+% \cs{draw_begin:}/\cs{draw_end:}。
+%   
+%     \begin{function}{\color_fill:n, \color_stroke:n}
+%   \begin{syntax}
+%   \cs{color_fill:n} \Arg{颜色表达式}
+%   \end{syntax}
+% 解析 \meta{颜色表达式}，然后激活所得
+%颜色说明用于填充或描边。
+% \end{function}
+%   
+%     \begin{function}[updated = 2024-12-24]{\color_fill:nn, \color_stroke:nn}
+%   \begin{syntax}
+%   \cs{color_fill:nn} \Arg{模型} \Arg{值}
+%   \end{syntax}
+%   激活与 \meta{模型} 及 \meta{值} 等价的颜色说明，
+% 用于填充或描边。\meta{值} 在解析前完全
+%展开。
+% \end{function}
+%   
+% \begin{variable}[module = color]{color.sc}
+%使用 \texttt{dvips} 时，此 PostScript 变量保存描边颜色。
+% \end{variable}
+%
+% \subsection{为数学模式材料着色}
+% 
+% 用 \cs[no-index]{color_select:nn(n)} 为数学模式材料着色有一些限制，
+% 常导致间距问题和/或较差的输入语法。在不为着色所需的输入部分生成
+% \tn{mathord} 原子的同时为其着色，需要小心处理。此处的功能
+%覆盖了这一重要用例。
+% 
+%   \begin{function}[added = 2022-01-26, updated = 2024-12-24]
+%   {\color_math:nn, \color_math:nnn}
+%     \begin{syntax}
+%     \cs{color_math:nn} \Arg{颜色表达式} \Arg{内容}
+%   \cs{color_math:nnn} \Arg{模型} \Arg{值} \Arg{内容}
+%   \end{syntax}
+%   与 \cs[no-index]{color_select:n(n)} 相同，但只把颜色应用于数学模式
+%   \meta{内容}。\meta{值} 在解析前完全展开。
+%   本函数不生成分组，因此 \meta{内容}
+%   保留其数学原子状态。上下标也被正确
+% 处理。
+%\end{function}
+% 
+%   \begin{variable}[added = 2022-01-26]{\l_color_math_active_tl}
+%   此列表控制哪些记号被视为数学活动字符，
+%   因而在搜索上下标时
+% 应被其定义替换。
+%\end{variable}
+% 
+%\section{多颜色模型}
+% 
+% 用显式模型选择或设置颜色时，可以
+% 一次给出多个模型的值。这在模型间自动转换
+% 不能得到所需结果时特别有用。做法是模型列表与值列表都用
+% |/| 字符细分（与 \pkg{xcolor} 中类似函数相同）。例如，要保存一个带显式
+% |cmyk| 与 |rgb| 值的颜色，可以
+% 使用
+% \begin{verbatim}
+%   \color_set:nnn { foo } { cmyk / rgb }
+%     { 0.1 , 0.2 , 0.3 , 0.4 / 0.1, 0.2 , 0.3 }
+% \end{verbatim}
+% 每当使用所列出的模型时，手工指定的转换将优先于自动
+% 计算：无论在表达式中还是
+% 在固定模型生效时。
+%
+% 类似地，相同语法可用于直接选择颜色。
+% \begin{verbatim}
+%   \color_select:nn { cmyk / rgb }
+%     { 0.1 , 0.2 , 0.3 , 0.4 / 0.1, 0.2 , 0.3 }
+% \end{verbatim}
+% 同样，此列表在固定模型生效时使用：第一个条目被使用，
+% 除非有一个固定模型与其他某个条目匹配。
+%
+% \section{导出颜色说明}
+%
+% 颜色表达式的主要用途是设置排版输出，
+% 但还有
+% 其他地方需要某种形式的颜色信息。这些
+% 地方可能需要不同格式或不同模型的数据，
+% 与内部表示不同。因此提供了一组函数来以
+%不同格式导出颜色。
+% 
+% 有效的导出目标为
+%    \begin{itemize}
+%      \item \texttt{backend} 两个花括号组：第一个包含
+%      模型，第二个包含适合该模型的、以空格分隔的
+%      值；这是 \pkg{expl3} 后端函数所需的格式
+%    \item \texttt{comma-sep-cmyk} 逗号分隔的青-品红-黄-黑
+%      值
+%    \item \texttt{comma-sep-rgb} 逗号分隔的红-绿-蓝值，
+%      适合用作 PDF 注释颜色
+%    \item \texttt{HTML} 大写两位十六进制值，表示
+%      红-绿-蓝颜色；各位之间\emph{不}分隔
+%    \item \texttt{raw} 适合直接用于输出流，
+%      为 PDF、PostScript 或 SVG 格式；具体细节取决于
+%      所用后端，且与其他格式不同，此导出形式
+%      不适合重新解析
+%    \item \texttt{space-sep-cmyk} 空格分隔的青-品红-黄-黑
+%      值
+%    \item \texttt{space-sep-rgb} 空格分隔的红-绿-蓝值，
+%      适合用作 PDF 注释颜色
+% \end{itemize}
+%
+% \begin{function}{\color_export:nnN}
+%   \begin{syntax}
+%     \cs{color_export:nnN} \Arg{颜色表达式} \Arg{格式} \meta{tl 变量}
+%   \end{syntax}
+%   如前所述解析 \meta{颜色表达式}，
+%   然后转换到所指定的 \meta{格式}，并把数据赋给
+%   \meta{tl 变量}。
+% \end{function}
+%
+% \begin{function}[updated = 2024-12-24]{\color_export:nnnN}
+%   \begin{syntax}
+%     \cs{color_export:nnnN} \Arg{模型} \Arg{值} \Arg{格式} \meta{tl 变量}
+%   \end{syntax}
+%   把 \meta{模型} 与 \meta{值} 的组合表示为
+%   内部表示，然后转换到所指定的 \meta{格式}，并把数据赋给
+%   \meta{tl 变量}。\meta{值} 在解析前完全
+%   展开。
+% \end{function}
+%
+% \section{创建新颜色模型}
+% \label{l3color:sec:new-models}
+%
+% 需要额外颜色模型以支持专门工作流，例如
+% 涉及分色的工作流（见
+% \url{https://helpx.adobe.com/indesign/using/spot-process-colors.html}
+% 了解印刷中分色使用的细节）。颜色模型可分为
+% 族；对于标准的基于设备的颜色模型（\texttt{DeviceCMYK}、
+% \texttt{DeviceRGB}、\texttt{DeviceGray}），它们是同义的。一般
+% 情况并非如此：详见 PDF 参考。（注意
+% \pkg{l3color} 使用较短的名称 \texttt{cmyk} 等。）
+%
+% \begin{function}{\color_model_new:nnn}
+%   \begin{syntax}
+%     \cs{color_model_new:nnn} \Arg{模型} \Arg{族} \Arg{参数}
+%   \end{syntax}
+%   创建一个派生自颜色模型 \meta{族} 的新 \meta{模型}。
+%   后者应为以下之一
+%   \begin{itemize}
+%     \item \texttt{DeviceN}
+%     \item \texttt{ICCBased}
+%     \item \texttt{Separation}
+%   \end{itemize}
+%   （\meta{族} 可按 PDF 参考中的混合大小写给出：
+%   在内部，这些字符串的大小写被折叠。）
+%   取决于 \meta{族}，一个或多个 \meta{参数} 为强制或
+%   可选。
+% \end{function}
+%
+% 对于 \texttt{Separation} 空间，有三个\emph{强制}键。
+% \begin{itemize}
+%   \item \texttt{name} 分色的名称，例如专色油墨的正式
+%     名称。这样的 \meta{名称} 可包含空格等，
+%     而这些在 \meta{模型} 中是不允许的。
+%   \item \texttt{alternative-model} 一个备选设备颜色空间，为
+%     \texttt{cmyk}、\texttt{rgb}、\texttt{gray} 或 \texttt{CIELAB} 之一。这三个
+%     基于参数的模型如上所述工作；CIELAB 颜色的
+%     细节见下文。
+%   \item \texttt{alternative-values} 一个逗号分隔的值列表，
+%     适合 \texttt{alternative-model}。若 \texttt{Separation} 不可用，
+%     PDF 应用会使用此信息。
+% \end{itemize}
+%
+% CIELAB 颜色分色用
+% \texttt{alternative-model = CIELAB} 设置创建。这些颜色还必须有一个
+% \texttt{illuminant} 键，为 \texttt{a}、\texttt{c}、\texttt{e}、
+% \texttt{d50}、\texttt{d55}、\texttt{d65} 或 \texttt{d75} 之一。此时
+% \texttt{alternative-values} 为 CIELAB 模型的三个参数 $L*$、$a*$
+% 与 $b*$。这种与设备无关的颜色
+% 方法的完整细节见 \pkg{colorspace} 宏包文档。
+%
+% CIELAB 颜色\emph{不能}转换为其他与设备相关的颜色
+% 空间，
+% 因此只有当用 CIELAB 模型建立的颜色
+% 同时给出备选的基于参数的模型时才能混合。若
+% 不是这种情况，\pkg{l3color} 将在任何混合中回退为使用黑色作为
+%着色剂。
+% 
+% 对于 \texttt{DeviceN} 空间，有一个\emph{强制}键。
+%   \begin{itemize}
+%   \item \texttt{names} \texttt{DeviceN} 空间各分量的名称。
+%   每个应为 \texttt{Separation} 模型的 \meta{名称}、
+% 一个过程色名称（\texttt{cyan} 等）或特殊名称 \texttt{none}。
+%\end{itemize}
+% 
+% 对于 \texttt{ICCBased} 空间，有一个\emph{强制}键。
+%   \begin{itemize}
+% \item \texttt{file} 包含该配置文件的文件名。
+%\end{itemize}
+% 
+%\subsection{颜色配置文件}
+% 
+% 颜色配置文件用于通过链接到协作来确保颜色准确性。
+% 应用配置文件可用于标准化原本
+%与设备相关的颜色。
+% 
+%   \begin{function}[added = 2021-02-23]{\color_profile_apply:nn}
+%     \begin{syntax}
+%   \cs{color_profile_apply:nn} \Arg{配置文件} \Arg{模型}
+%   \end{syntax}
+%   本函数把一个 \meta{配置文件} 应用到一个设备 \meta{模型}。
+%   然后该配置文件将应用于所选 \meta{模型} 的所有颜色。
+%   \meta{配置文件} 应指定一个 ICC 配置文件文件。\meta{模型} 必须
+%   是标准设备模型之一：\texttt{cmyk}、\texttt{gray} 或
+% \texttt{rgb}。
+%\end{function}
+% 
+%\end{documentation}
+% 
+%\begin{implementation}
+% 
+%\section{\pkg{l3color} 的实现}
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=color>
+%    \end{macrocode}
+%
+% \subsection{基础}
+%
+% \begin{variable}
+%   {\l_@@_current_tl}
+%   当前对前景（文本等）材料生效的颜色。
+%   它以一个颜色模型后跟一个或多个
+%   值的形式存储。有四个预定义模型，其中三个取
+%   $[0,1]$ 范围内的数值：
+%   \begin{itemize}
+%     \item \texttt{gray \meta{gray}} 灰度颜色，\meta{gray}
+%       值从 $0$（全黑）到 $1$（全白）
+%     \item \texttt{cmyk \meta{cyan} \meta{magenta} \meta{yellow} \meta{black}}
+%     \item \texttt{rgb \meta{red} \meta{green} \meta{blue}}
+%   \end{itemize}
+%   注意值之间以空格分隔。还有第四个预定义
+%   模型，使用一个字符串值与一个数值：
+%   \begin{itemize}
+%     \item \texttt{spot \meta{name} \meta{tint}} 一个预定义专色，
+%       其中 \meta{name} 应为预定义的字符串颜色名，\meta{tint}
+%       应在 $[0,1]$ 范围内。
+%   \end{itemize}
+%
+%   可以创建额外模型以允许混合专色。这些模型所需的数据项数
+%   取决于要混合的
+%   颜色数。
+%   \begin{texnote}
+%     \cs{l_@@_current_tl} 的内容由两个花括号组组成，
+%     第一个包含颜色模型，第二个包含该模型适用的
+%     值。
+%   \end{texnote}
+% \end{variable}
+%
+% \begin{macro}{\color_group_begin:, \color_group_end:}
+%   颜色分组与使用基本 \cs{group_begin:}
+%   和 \cs{group_end:} 函数相同。但出于语义原因，
+%   它们在此处被重命名。
+%    \begin{macrocode}
+\cs_new_eq:NN \color_group_begin: \group_begin:
+\cs_new_eq:NN \color_group_end:   \group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\color_ensure_current:}
+%   一个与驱动无关的包装器，用于把前景色设为
+%   \enquote{当前}颜色。
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_ensure_current:
+  { \@@_select:N \l_@@_current_tl }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\current@color}
+%    \begin{macrocode}
+\tl_new:N \current@color
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\s_@@_stop}
+%   内部扫描标记。
+%    \begin{macrocode}
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_select:N, \@@_select_math:N}
+% \begin{macro}{\@@_select_auxi:nn, \@@_select_auxii:nn}
+%    取一个内部颜色说明并把它传给驱动。此代码
+%    用于确保当前颜色，但也会被
+%    更高层材料使用。对于整体颜色选择，我们把经典
+%    \tn{current@color} 设为一个特殊情形或通用的\enquote{原始}
+%    值：这在后端代码中建立。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_select:N #1
+  {
+    \exp_after:w \@@_select_auxi:nn #1
+    \group_insert_after:N \@@_backend_reset:
+  }
+\cs_new_protected:Npn \@@_select_math:N #1
+  { \exp_after:w \@@_select_auxii:nn #1 }
+\cs_new_protected:Npn \@@_select_auxi:nn #1#2
+  {
+    \tl_set:Ne \current@color
+      {
+        \cs_if_exist_use:cF
+          { @@_backend_current_ #1 :n }
+          { \use:c { @@_backend_raw_ #1 :n } }
+            {#2}
+      }
+    \@@_select_auxii:nn {#1} {#2}
+  }
+\cs_new_protected:Npn \@@_select_auxii:nn #1#2
+  { \use:c { @@_backend_select_ #1 :n } {#2} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\l_@@_current_tl}
+%   当前颜色，含模型与
+%    \begin{macrocode}
+\tl_new:N \l_@@_current_tl
+\tl_set:Nn \l_@@_current_tl { { gray } { 0 } }
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{预定义颜色名}
+%
+% 用名称预定义颜色的能力是本模块的关键部分，
+% 意味着必须有一个存储结果的方法。乍看之下，
+% 遵循通常的 \pkg{expl3} 模型并为此过程创建一个
+% \texttt{color} 变量类型似乎很自然。那样就能同时支持
+% 局部与全局颜色、常量颜色等。然而，这些名称
+% 需要在用户层以某种形式可访问，以便
+% 仅按名称或作为更复杂表达式的一部分选择颜色。这并不
+% 要求暴露全名，但确实要求能以可预测的方式
+% 查找。因此，只把颜色名作为接口的一部分暴露更有用，
+% 其结果是只能创建局部颜色名。
+% （这在 \pkg{l3keys} 的键创建中也可见到。）
+% 因此，颜色名是声明式的（没有 \texttt{new}
+% 函数）。
+%
+% 由于不需要\emph{批量}操作颜色，每个颜色
+% 以两部分结构存储：一个 \texttt{prop} 存颜色本身，
+% 一个 \texttt{tl} 存每个颜色的默认模型。
+%
+% \subsection{设置}
+%
+% \begin{variable}{\l_@@_tmp_int, \l_@@_tmp_tl}
+%    \begin{macrocode}
+\int_new:N \l_@@_tmp_int
+\tl_new:N \l_@@_tmp_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\s_@@_mark}
+%   内部扫描标记。\cs{s_@@_stop} 已在 \pkg{l3color-base} 中定义。
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_ignore_error_bool}
+%   用于在输入容器出现错误且模型变更时避免发出
+%   多个错误。
+%    \begin{macrocode}
+\bool_new:N \l_@@_ignore_error_bool
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{工具函数}
+%
+% \begin{macro}[pTF, EXP]{\color_if_exist:n}
+%   一个简单包装器，以避免在太多地方重复查找。
+%   为防止在分组中创建的颜色，我们需要检查
+%   |prop| 中的条目。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \color_if_exist:n #1 { p , T, F, TF }
+  {
+    \prop_if_exist:cTF { l_@@_named_ #1 _prop }
+      {
+        \prop_if_empty:cTF { l_@@_named_ #1 _prop }
+          \prg_return_false:
+          \prg_return_true:
+      }
+      \prg_return_false:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_model:N, \@@_values:N}
+%   简单的抽象。
+%    \begin{macrocode}
+\cs_new:Npn \@@_model:N #1 { \exp_after:w \use_i:nn #1 }
+\cs_new:Npn \@@_values:N #1 { \exp_after:w \use_ii:nn #1 }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_extract:nNN, \@@_extract:VNN}
+%   取回一个颜色的标准模型所对应的值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_extract:nNN #1#2#3
+  {
+    \tl_set_eq:Nc #2 { l_@@_named_ #1 _tl }
+    \prop_get:cVN { l_@@_named_ #1 _prop } #2 #3
+  }
+\cs_generate_variant:Nn \@@_extract:nNN { V }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{模型转换}
+%
+% \begin{macro}{\@@_convert:nnN, \@@_convert:VVN}
+% \begin{macro}{\@@_convert:nnnN, \@@_convert:nVnN, \@@_convert:nnVN}
+% \begin{macro}[EXP]
+%   {
+%     \@@_convert_gray_gray:w,
+%     \@@_convert_gray_rgb:w,
+%     \@@_convert_gray_cmyk:w,
+%     \@@_convert_cmyk_gray:w,
+%     \@@_convert_cmyk_rgb:w,
+%     \@@_convert_cmyk_cmyk:w,
+%     \@@_convert_rgb_gray:w,
+%     \@@_convert_rgb_rgb:w,
+%     \@@_convert_rgb_cmyk:w
+%   }
+%  \begin{macro}[EXP]{\@@_convert_rgb_cmyk:nnn}
+%  \begin{macro}[EXP]{\@@_convert_rgb_cmyk:nnnn}
+%    模型转换使用基础模型的标准公式进行，
+%    如 \pkg{xcolor} 手册所述（另见《\emph{PostScript
+%    语言参考手册}》）。对于其他模型，直接转换可能未定义，
+%    因此必要时我们经由回退模型。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_convert:nnN #1#2#3
+  { \@@_convert:nnVN {#1} {#2} #3 #3 }
+\cs_generate_variant:Nn \@@_convert:nnN { VV }
+\cs_generate_variant:Nn \exp_last_unbraced:Nf { c }
+\cs_new_protected:Npn \@@_convert:nnnN #1#2#3#4
+  {
+    \tl_set:Ne #4
+      {
+        \cs_if_exist_use:cTF { @@_convert_ #1 _ #2 :w }
+          { #3 \s_@@_stop }
+          {
+            \cs_if_exist:cTF { @@_convert_ \use:c { c_@@_fallback_ #1 _tl } _ #2 :w }
+              {
+                \exp_last_unbraced:cf
+                  { @@_convert_ \use:c { c_@@_fallback_ #1 _tl } _ #2 :w }
+                  { \use:c { @@_convert_ #1 _ \use:c { c_@@_fallback_ #1 _tl } :w } #3 \s_@@_stop }
+                  \s_@@_stop
+              }
+              {
+                \exp_last_unbraced:cf
+                  { @@_convert_ \use:c { c_@@_fallback_ #2 _tl } _ #2 :w }
+                  {
+                    \cs_if_exist_use:cTF { @@_convert_ #1 _ \use:c { c_@@_fallback_ #2 _tl } :w }
+                      { #3 \s_@@_stop }
+                      {
+                        \exp_last_unbraced:cf
+                          { @@_convert_ \use:c { c_@@_fallback_ #1 _tl } _ \use:c { c_@@_fallback_ #2 _tl } :w }
+                          { \use:c { @@_convert_ #1 _ \use:c { c_@@_fallback_ #1 _tl } :w } #3 \s_@@_stop }
+                          \s_@@_stop
+                      }
+                  }
+                  \s_@@_stop
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \@@_convert:nnnN { nV , nnV }
+\cs_new:Npn \@@_convert_gray_gray:w #1 \s_@@_stop
+  { #1 }
+\cs_new:Npn \@@_convert_gray_rgb:w #1 \s_@@_stop
+  { #1 ~ #1 ~ #1 }
+\cs_new:Npn \@@_convert_gray_cmyk:w #1 \s_@@_stop
+  { 0 ~ 0 ~ 0 ~ \fp_eval:n { 1 - #1 } }
+%    \end{macrocode}
+%   这些颇为奇怪的值基于 \textsc{ntsc} 电视：这组值
+%   用于 |cmyk| 转换。
+%    \begin{macrocode}
+\cs_new:Npn \@@_convert_rgb_gray:w #1 ~ #2 ~ #3 \s_@@_stop
+  { \fp_eval:n { 0.3 * #1 + 0.59 * #2 + 0.11 * #3 } }
+\cs_new:Npn \@@_convert_rgb_rgb:w #1 \s_@@_stop
+  { #1 }
+%    \end{macrocode}
+%   从 |rgb| 到 |cmyk| 的转换最复杂：这是一个两步
+%   过程，需要\emph{生成黑版}与\emph{去除底色}
+%   函数。PostScript 参考把它们描述为
+%   与设备相关，但遵循 \pkg{xcolor}，我们假设它们是线性的。
+%   此外，由于在此使用非单位矩阵的可能性
+%   极小，我们简化并把这两个概念视为空操作。为了与
+%   |cmy| 值的解析共享代码，我们在此有一个中间函数
+%   （\cs{@@_convert_rgb_cmyk:nnn}），它实际接受 |cmy| 值
+%   作为输入。
+%    \begin{macrocode}
+\cs_new:Npn \@@_convert_rgb_cmyk:w #1 ~ #2 ~ #3 \s_@@_stop
+  {
+    \exp_args:Neee \@@_convert_rgb_cmyk:nnn
+      { \fp_eval:n { 1 - #1 } }
+      { \fp_eval:n { 1 - #2 } }
+      { \fp_eval:n { 1 - #3 } }
+  }
+\cs_new:Npn \@@_convert_rgb_cmyk:nnn #1#2#3
+  {
+    \exp_args:Ne \@@_convert_rgb_cmyk:nnnn
+      { \fp_eval:n { min( #1, #2 , #3 ) } } {#1} {#2} {#3}
+  }
+\cs_new:Npn \@@_convert_rgb_cmyk:nnnn #1#2#3#4
+  {
+    \fp_eval:n { min ( 1 , max ( 0 , #2 - #1 ) ) } \c_space_tl
+    \fp_eval:n { min ( 1 , max ( 0 , #3 - #1 ) ) } \c_space_tl
+    \fp_eval:n { min ( 1 , max ( 0 , #4 - #1 ) ) } \c_space_tl
+    #1
+  }
+\cs_new:Npn \@@_convert_cmyk_gray:w #1 ~ #2 ~ #3 ~ #4 \s_@@_stop
+  { \fp_eval:n { 1 - min ( 1 , 0.3 * #1 + 0.59 * #2 + 0.11 * #3 + #4 ) } }
+\cs_new:Npn \@@_convert_cmyk_rgb:w #1 ~ #2 ~ #3 ~ #4 \s_@@_stop
+  {
+    \fp_eval:n { 1 - min ( 1 , #1 + #4 ) } \c_space_tl
+    \fp_eval:n { 1 - min ( 1 , #2 + #4 ) } \c_space_tl
+    \fp_eval:n { 1 - min ( 1 , #3 + #4 ) }
+  }
+\cs_new:Npn \@@_convert_cmyk_cmyk:w #1 \s_@@_stop
+  { #1 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{颜色表达式}
+%
+% \begin{variable}
+%   {\l_@@_model_tl, \l_@@_value_tl, \l_@@_next_model_tl, \l_@@_next_value_tl}
+%   计算时存储颜色数据的工作区：把它放在栈上很诱人，
+%   但会变得棘手（返回并不平凡）。
+%    \begin{macrocode}
+\tl_new:N \l_@@_model_tl
+\tl_new:N \l_@@_value_tl
+\tl_new:N \l_@@_next_model_tl
+\tl_new:N \l_@@_next_value_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_parse:nN}
+% \begin{macro}{\@@_parse_aux:nN}
+% \begin{macro}{\@@_parse_eq:Nn}
+% \begin{macro}{\@@_parse_eq:nNn}
+% \begin{macro}{\@@_parse:Nw}
+% \begin{macro}{\@@_parse_loop_init:Nnn}
+% \begin{macro}{\@@_parse_loop:w}
+% \begin{macro}{\@@_parse_loop_check:nn}
+% \begin{macro}{\@@_parse_loop:nn}
+% \begin{macro}{\@@_parse_gray:n, \@@_parse_std:n}
+% \begin{macro}{\@@_parse_break:w}
+% \begin{macro}{\@@_parse_end:}
+% \begin{macro}[EXP]{\@@_parse_mix:Nnnn, \@@_parse_mix:NVVn}
+% \begin{macro}[EXP]{\@@_parse_mix:nNnn}
+% \begin{macro}[EXP]
+%   {
+%     \@@_parse_mix_gray:nw ,
+%     \@@_parse_mix_rgb:nw  ,
+%     \@@_parse_mix_cmyk:nw
+%   }
+%   解析颜色表达式的主函数移除活动字符但
+%   其余部分展开，然后开始处理表达式本身。
+%   最后应用有效载荷。
+%    \begin{macrocode}
+\cs_new_protected:Npe \@@_parse:nN #1#2
+  {
+    \tl_set:Ne \exp_not:c { l_@@_named_ . _tl }
+      { \exp_not:N \@@_model:N \exp_not:N \l_@@_current_tl }
+    \prop_put:NVe \exp_not:c { l_@@_named_ . _prop }
+      \exp_not:c { l_@@_named_ . _tl }
+      { \exp_not:N \@@_values:N \exp_not:N \l_@@_current_tl }
+    \exp_not:N \exp_args:Ne \exp_not:N \@@_parse_aux:nN
+      { \exp_not:N \tl_to_str:n {#1} } #2
+  }
+%    \end{macrocode}
+%   在付出解析表达式的全部努力之前，这两个
+%   前驱函数查找预定义名称，无论是单独出现还是
+%   带末尾 |!|（两者是一回事）。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_parse_aux:nN #1#2
+  {
+    \color_if_exist:nTF {#1}
+      { \@@_parse_set_eq:Nn #2 {#1} }
+      { \@@_parse:Nw #2#1 ! \s_@@_stop }
+    \@@_check_model:N #2
+  }
+\cs_new_protected:Npn \@@_parse_set_eq:Nn #1#2
+  {
+    \tl_if_empty:NTF \l_color_fixed_model_tl
+      { \exp_args:Nv \@@_parse_set_eq:nNn { l_@@_named_ #2 _tl } }
+      { \exp_args:NV \@@_parse_set_eq:nNn \l_color_fixed_model_tl }
+        #1 {#2}
+  }
+%    \end{macrocode}
+%    此处我们必须考虑存在固定模型的情形：
+%    由于处理的是命名颜色，这无法由通用转换
+%    扫掉。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_parse_set_eq:nNn #1#2#3
+  {
+    \prop_get:cnNTF
+      { l_@@_named_ #3 _prop } {#1}
+      \l_@@_value_tl
+      { \tl_set:Ne #2 { {#1} { \l_@@_value_tl } } }
+      {
+        \tl_set_eq:Nc \l_@@_model_tl { l_@@_named_ #3 _tl }
+        \prop_get:cVN { l_@@_named_ #3 _prop } \l_@@_model_tl
+          \l_@@_value_tl
+        \@@_convert:nnN
+          \l_@@_model_tl {#1} \l_@@_value_tl
+        \tl_set:Ne #2
+          {
+            {#1}
+            { \l_@@_value_tl }
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_parse:Nw #1#2 ! #3 \s_@@_stop
+  {
+    \color_if_exist:nTF {#2}
+      {
+        \tl_if_blank:nTF {#3}
+          { \@@_parse_set_eq:Nn #1 {#2} }
+          { \@@_parse_loop_init:Nnn #1 {#2} {#3} }
+      }
+      {
+        \msg_error:nnn { color } { unknown-color } {#2}
+        \tl_set:Nn \l_@@_current_tl { { gray } { 0 } }
+      }
+  }
+%    \end{macrocode}
+%   一旦确定需要完整解析，下一个任务是获取第一个
+%   颜色的细节。那将决定计算所用的
+%   模型：在此处拆分使检查更容易一些。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_parse_loop_init:Nnn #1#2#3
+  {
+    \group_begin:
+      \@@_extract:nNN {#2} \l_@@_model_tl \l_@@_value_tl
+      \@@_parse_loop:w #3 ! ! ! ! \s_@@_stop
+      \tl_set:Ne \l_@@_tmp_tl
+        { { \l_@@_model_tl } { \l_@@_value_tl } }
+    \exp_args:NNNV \group_end:
+    \tl_set:Nn #1 \l_@@_tmp_tl
+  }
+%    \end{macrocode}
+%   这是循环本体：要解析的颜色数可以是任意多，
+%   以 |!| 记号分隔。有几种情形需要注意。在表达式末尾，
+%   若发现混合比例为 $100$，我们就完全跳过
+%   下一个颜色（不能停止循环，因为可能还有
+%   一个有效的颜色要混合）。另一方面，若混合比例为 $0$，则
+%   丢弃目前为止的一切并重新开始。还有一个末尾
+%   |white| 需要\enquote{读入}，若最后的显式数据是一个混合。
+%   这些条件与实际循环分离，因此
+%   通过检查是否还有数据要处理来解决：与
+%   \pkg{xcolor} 不同，我们不允许 |!!|，因此测试可简化。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_parse_loop:w #1 ! #2 ! #3 ! #4 ! #5 \s_@@_stop
+  {
+    \tl_if_blank:nF {#1}
+      {
+        \bool_lazy_and:nnTF
+          { \fp_compare_p:nNn {#1} > { 0 } }
+          { \fp_compare_p:nNn {#1} < { 100 } }
+          {
+            \use:e
+              {
+                \@@_parse_loop:nn {#1}
+                  { \tl_if_blank:nTF {#2} { white } {#2} }
+              }
+          }
+          { \@@_parse_loop_check:nn {#1} {#2} }
+      }
+    \tl_if_blank:nF {#3}
+      { \@@_parse_loop:w #3 ! #4 ! #5 \s_@@_stop }
+    \@@_parse_end:
+  }
+%    \end{macrocode}
+%   由于这些是不常见情形，我们在此接受较慢的性能以换取更清晰的
+%   代码：先检查错误条件，然后
+%   处理边界情形。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_parse_loop_check:nn #1#2
+  {
+    \bool_if:NF \l_@@_ignore_error_bool
+      {
+        \bool_lazy_or:nnT
+          { \fp_compare_p:nNn {#1} < { 0 } }
+          { \fp_compare_p:nNn {#1} > { 100 } }
+          { \msg_error:nnnnn { color } { out-of-range } {#1} { 0 } { 100 } }
+      }
+    \fp_compare:nNnF {#1} > \c_zero_fp
+      {
+        \tl_if_blank:nTF {#2}
+          { \@@_extract:nNN { white } }
+          { \@@_extract:nNN {#2} }
+            \l_@@_model_tl \l_@@_value_tl
+      }
+  }
+%    \end{macrocode}
+%   先处理循环中的计算\enquote{有效载荷}。若
+%   下一个颜色的模型与已有（部分）颜色的模型不同，
+%   则转换模型。对于 |gray|，两者被翻转，使结果
+%   带有\enquote{真实}颜色。然后我们就可以进行
+%   实际计算了。此处的两个辅助宏提供了在发现
+%   无效名称时跳出循环的方法。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_parse_loop:nn #1#2
+  {
+    \color_if_exist:nTF {#2}
+      {
+        \@@_extract:nNN {#2} \l_@@_next_model_tl \l_@@_next_value_tl
+        \tl_if_eq:NNF \l_@@_model_tl \l_@@_next_model_tl
+          {
+            \str_if_eq:VnTF \l_@@_model_tl { gray }
+              { \@@_parse_gray:n {#2} }
+              { \@@_parse_std:n {#2} }
+          }
+        \tl_set:Ne \l_@@_value_tl
+          {
+            \@@_parse_mix:NVVn
+              \l_@@_model_tl \l_@@_value_tl \l_@@_next_value_tl {#1}
+          }
+      }
+      {
+        \msg_error:nnn { color } { unknown-color } {#2}
+        \@@_extract:nNN { black } \l_@@_model_tl \l_@@_value_tl
+        \@@_parse_break:w
+      }
+  }
+%    \end{macrocode}
+%   \texttt{gray} 模型需要特殊处理：模型需要
+%   交换：我们用一个专用函数完成。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_parse_gray:n #1
+  {
+    \tl_set_eq:NN \l_@@_model_tl \l_@@_next_model_tl
+    \tl_set:Nn \l_@@_next_model_tl { gray }
+    \exp_args:NnV \@@_convert:nnN { gray } \l_@@_model_tl
+      \l_@@_value_tl
+    \prop_get:cVN { l_@@_named_ #1 _prop } \l_@@_model_tl
+      \l_@@_next_value_tl
+  }
+\cs_new_protected:Npn \@@_parse_std:n #1
+  {
+    \prop_get:cVNF { l_@@_named_ #1 _prop }
+      \l_@@_model_tl
+      \l_@@_next_value_tl
+        {
+          \@@_convert:VVN
+            \l_@@_next_model_tl
+            \l_@@_model_tl
+            \l_@@_next_value_tl
+        }
+  }
+\cs_new_protected:Npn \@@_parse_break:w #1 \@@_parse_end: { }
+\cs_new_protected:Npn \@@_parse_end: { }
+%    \end{macrocode}
+%   做向量算术：主要是重新排列输入的问题，外加
+%   一次预计算以减少除法的使用。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_mix:Nnnn #1#2#3#4
+  {
+    \exp_args:Nf \@@_parse_mix:nNnn
+      { \fp_eval:n { #4 / 100 } }
+      #1 {#2} {#3}
+  }
+\cs_generate_variant:Nn \@@_parse_mix:Nnnn { NVV }
+\cs_new:Npn \@@_parse_mix:nNnn #1#2#3#4
+  {
+    \use:c { @@_parse_mix_ #2 :nw } {#1}
+      #3 \s_@@_mark #4 \s_@@_stop
+  }
+\cs_new:Npn \@@_parse_mix_gray:nw #1#2 \s_@@_mark #3 \s_@@_stop
+  { \fp_eval:n { #2 * #1 + #3 * ( 1 - #1 ) } }
+\cs_new:Npn \@@_parse_mix_rgb:nw
+  #1#2 ~ #3 ~ #4 \s_@@_mark #5 ~ #6 ~ #7 \s_@@_stop
+  {
+    \fp_eval:n { #2 * #1 + #5 * ( 1 - #1 ) } \c_space_tl
+    \fp_eval:n { #3 * #1 + #6 * ( 1 - #1 ) } \c_space_tl
+    \fp_eval:n { #4 * #1 + #7 * ( 1 - #1 ) }
+  }
+\cs_new:Npn \@@_parse_mix_cmyk:nw
+  #1#2 ~ #3 ~ #4 ~ #5 \s_@@_mark #6 ~ #7 ~ #8 ~ #9 \s_@@_stop
+  {
+    \fp_eval:n { #2 * #1 + #6 * ( 1 - #1 ) } \c_space_tl
+    \fp_eval:n { #3 * #1 + #7 * ( 1 - #1 ) } \c_space_tl
+    \fp_eval:n { #4 * #1 + #8 * ( 1 - #1 ) } \c_space_tl
+    \fp_eval:n { #5 * #1 + #9 * ( 1 - #1 ) }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \@@_parse_model_gray:w, \@@_parse_model_rgb:w,
+%     \@@_parse_model_cmyk:w
+%   }
+% \begin{macro}[EXP]{\@@_parse_number:n}
+% \begin{macro}[EXP]{\@@_parse_number:w}
+%   把输入转成内部形式，同时快速整理数字。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_gray:w #1 , #2 \s_@@_stop
+  { { gray } { \@@_parse_number:n {#1} } }
+\cs_new:Npn \@@_parse_model_rgb:w #1 , #2 , #3 , #4 \s_@@_stop
+  {
+    { rgb }
+    {
+      \@@_parse_number:n {#1} ~
+      \@@_parse_number:n {#2} ~
+      \@@_parse_number:n {#3}
+    }
+  }
+\cs_new:Npn \@@_parse_model_cmyk:w #1 , #2 , #3 , #4 , #5 \s_@@_stop
+  {
+    { cmyk }
+    {
+      \@@_parse_number:n {#1} ~
+      \@@_parse_number:n {#2} ~
+      \@@_parse_number:n {#3} ~
+      \@@_parse_number:n {#4}
+    }
+  }
+\cs_new:Npn \@@_parse_number:n #1
+  {  \@@_parse_number:w #1 . 0 . \s_@@_stop }
+\cs_new:Npn \@@_parse_number:w #1 . #2 . #3 \s_@@_stop
+  { \tl_if_blank:nTF {#1} { 0 } {#1} . #2 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \@@_parse_model_Gray:w, \@@_parse_model_hsb:w,
+%     \@@_parse_model_Hsb:w, \@@_parse_model_HSB:w,
+%     \@@_parse_model_HTML:w, \@@_parse_model_RGB:w
+%   }
+% \begin{macro}[EXP]{\@@_parse_model_hsb:nnn, \@@_parse_model_hsb_aux:nnn}
+% \begin{macro}[EXP]{\@@_parse_model_hsb:nnnn}
+% \begin{macro}[EXP]{\@@_parse_model_hsb:nnnnn}
+% \begin{macro}[EXP]
+%   {
+%     \@@_parse_model_hsb_0:nnnn ,
+%     \@@_parse_model_hsb_1:nnnn ,
+%     \@@_parse_model_hsb_2:nnnn ,
+%     \@@_parse_model_hsb_3:nnnn ,
+%     \@@_parse_model_hsb_4:nnnn ,
+%     \@@_parse_model_hsb_5:nnnn
+%   }
+% \begin{macro}[EXP]{\@@_parse_model_wave:w}
+% \begin{macro}[EXP]
+%   {\@@_parse_model_wave_auxi:nn, \@@_parse_model_wave_auxii:nn}
+% \begin{macro}[EXP]{\@@_parse_model_wave_rho:n}
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_Gray:w #1 , #2 \s_@@_stop
+  { { gray } { \fp_eval:n { #1 / 15 } } }
+\cs_new:Npn \@@_parse_model_hsb:w #1 , #2 , #3 , #4 \s_@@_stop
+  { \@@_parse_model_hsb:nnn {#1} {#2} {#3} }
+\cs_new:Npn \@@_parse_model_Hsb:w #1 , #2 , #3 , #4 \s_@@_stop
+  {
+    \exp_args:Ne \@@_parse_model_hsb:nnn { \fp_eval:n { #1 / 360 } }
+      {#2} {#3}
+  }
+%    \end{macrocode}
+%   此处的转换并不简单，但在 \pkg{xcolor} 手册中有详细
+%   描述。为方便起见，我们先计算色相的整数
+%   与小数部分，然后用它们求出 $r$、$g$ 与 $b$ 的可能值，
+%   再放到正确的
+%   位置。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_hsb:nnn #1#2#3
+  {
+    { rgb }
+    {
+      \exp_args:Ne \@@_parse_model_hsb_aux:nnn
+        { \fp_eval:n { 6 * (#1) } } {#2} {#3}
+    }
+  }
+\cs_new:Npn \@@_parse_model_hsb_aux:nnn #1#2#3
+  {
+    \exp_args:Nee \@@_parse_model_hsb_aux:nnnn
+      { \fp_eval:n { floor(#1) } } { \fp_eval:n { #1 - floor(#1) } }
+      {#2} {#3}
+  }
+\cs_new:Npn \@@_parse_model_hsb_aux:nnnn #1#2#3#4
+  {
+    \use:e
+      {
+        \exp_not:N \@@_parse_model_hsb_aux:nnnnn
+          { \@@_parse_number:n {#4} }
+          { \fp_eval:n { round(#4 * (1 - #3) ,5) } }
+          { \fp_eval:n { round(#4 * ( 1 - #3 * #2 ) ,5) } }
+          { \fp_eval:n { round(#4 * ( 1 - #3 * (1 - #2) ) ,5) } }
+          {#1}
+      }
+  }
+\cs_new:Npn \@@_parse_model_hsb_aux:nnnnn #1#2#3#4#5
+  { \use:c { @@_parse_model_hsb_ #5 :nnnn } {#1} {#2} {#3} {#4} }
+\cs_new:cpn { @@_parse_model_hsb_0:nnnn } #1#2#3#4 { #1 ~ #4 ~ #2 }
+\cs_new:cpn { @@_parse_model_hsb_1:nnnn } #1#2#3#4 { #3 ~ #1 ~ #2 }
+\cs_new:cpn { @@_parse_model_hsb_2:nnnn } #1#2#3#4 { #2 ~ #1 ~ #4 }
+\cs_new:cpn { @@_parse_model_hsb_3:nnnn } #1#2#3#4 { #2 ~ #3 ~ #1 }
+\cs_new:cpn { @@_parse_model_hsb_4:nnnn } #1#2#3#4 { #4 ~ #2 ~ #1 }
+\cs_new:cpn { @@_parse_model_hsb_5:nnnn } #1#2#3#4 { #1 ~ #2 ~ #3 }
+\cs_new:cpn { @@_parse_model_hsb_6:nnnn } #1#2#3#4 { #1 ~ #2 ~ #2 }
+\cs_new:Npn \@@_parse_model_HSB:w #1 , #2 , #3 , #4 \s_@@_stop
+  {
+    \exp_args:Neee \@@_parse_model_hsb:nnn
+      { \fp_eval:n { round((#1) / 240,5) } }
+      { \fp_eval:n { round((#2) / 240,5) } }
+      { \fp_eval:n { round((#3) / 240,5) } }
+  }
+\cs_new:Npn \@@_parse_model_HTML:w #1 , #2 \s_@@_stop
+  { \@@_parse_model_HTML_aux:w #1 0 0 0 0 0 0 \s_@@_stop }
+\cs_new:Npn \@@_parse_model_HTML_aux:w #1#2#3#4#5#6#7 \s_@@_stop
+  {
+    { rgb }
+    {
+      \fp_eval:n { round(\int_from_hex:n {#1#2} / 255,5) } ~
+      \fp_eval:n { round(\int_from_hex:n {#3#4} / 255,5) } ~
+      \fp_eval:n { round(\int_from_hex:n {#5#6} / 255,5) }
+    }
+  }
+\cs_new:Npn \@@_parse_model_RGB:w #1 , #2 , #3 , #4 \s_@@_stop
+  {
+    { rgb }
+    {
+      \fp_eval:n { round((#1) / 255,5) } ~
+      \fp_eval:n { round((#2) / 255,5) } ~
+      \fp_eval:n { round((#3) / 255,5) }
+    }
+  }
+%    \end{macrocode}
+%  遵循 \pkg{xcolor} 手册中的描述。由于我们始终使用 |rgb|，
+%  无需找第六个值，直接把信息
+%  传给前面定义的 |hsb| 辅助宏。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_wave:w #1 , #2 \s_@@_stop
+  {
+    { rgb }
+    {
+      \fp_compare:nNnTF {#1} < { 420 }
+        { \@@_parse_model_wave_auxi:nn {#1} { 0.3 + 0.7 * (#1 - 380) / 40 }
+        }
+        {
+          \fp_compare:nNnTF {#1} > { 700 }
+            { \@@_parse_model_wave_auxi:nn {#1} { 0.3 + 0.7 * (#1 - 780) / -80 } }
+            { \@@_parse_model_wave_auxi:nn {#1} { 1 } }
+        }
+    }
+  }
+\cs_new:Npn \@@_parse_model_wave_auxi:nn #1#2
+  {
+    \fp_compare:nNnTF {#1} < { 440 }
+      {
+        \@@_parse_model_wave_auxii:nn
+          { 4 + \@@_parse_model_wave_rho:n { (#1 - 440) / -60 } }
+          {#2}
+      }
+      {
+        \fp_compare:nNnTF {#1} < { 490 }
+          {
+            \@@_parse_model_wave_auxii:nn
+              { 4 - \@@_parse_model_wave_rho:n { (#1 - 440) / 50 } }
+              {#2}
+          }
+          {
+            \fp_compare:nNnTF {#1} < { 510 }
+              {
+                \@@_parse_model_wave_auxii:nn
+                  { 2 + \@@_parse_model_wave_rho:n { (#1 - 510) / -20 } }
+                  {#2}
+              }
+              {
+                \fp_compare:nNnTF {#1} < { 580 }
+                  {
+                    \@@_parse_model_wave_auxii:nn
+                      { 2 - \@@_parse_model_wave_rho:n { (#1 - 510) / 70 } }
+                      {#2}
+                  }
+                  {
+                    \fp_compare:nNnTF {#1} < { 645 }
+                      {
+                        \@@_parse_model_wave_auxii:nn
+                          { \@@_parse_model_wave_rho:n { (#1 - 645) / -65 } }
+                          {#2}
+                      }
+                      { \@@_parse_model_wave_auxii:nn { 0 } {#2} }
+                  }
+              }
+          }
+      }
+  }
+\cs_new:Npn \@@_parse_model_wave_auxii:nn #1#2
+  {
+    \exp_args:Neee \@@_parse_model_hsb_aux:nnn
+      { \fp_eval:n {#1} }
+      { 1 }
+      { \@@_parse_model_wave_rho:n {#2} }
+  }
+\cs_new:Npn \@@_parse_model_wave_rho:n #1
+  { \fp_eval:n { min(1, max(0,#1) ) } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_parse_model_cmy:w}
+%   直接把数据传给转换函数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_cmy:w #1 , #2 , #3 , #4 \s_@@_stop
+  {
+    { cmyk }
+    { \@@_convert_rgb_cmyk:nnn {#1} {#2} {#3} }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_parse_model_tHsb:w}
+% \begin{macro}{\@@_parse_model_tHsb:n}
+% \begin{macro}{\@@_parse_model_tHsb:nw}
+%   此过程有三个阶段：把 |tH| 参数带入
+%   正常范围，除以得到 |hsb|，最后把它
+%   转换为 |rgb|。最后阶段可委托给
+%   |hsb| 的解析函数，而从 |Hsb| 到 |hsb| 的转换很简单，因此此处的重点
+%   是第一阶段。我们用一个简单的可展开循环完成工作，
+%   并把 \pkg{xcolor} 手册中给出的方程
+%   （该处方程~85）实现为一个简单表达式。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_tHsb:w #1 , #2 , #3 , #4 \s_@@_stop
+  {
+    \exp_args:Ne \@@_parse_model_hsb:nnn
+      { \@@_parse_model_tHsb:n {#1} } {#2} {#3}
+  }
+\cs_new:Npn \@@_parse_model_tHsb:n #1
+  {
+    \@@_parse_model_tHsb:nw {#1}
+        0 ,   0 ; 
+       60 ,  30 ;
+      120 ,  60 ;
+      180 , 120 ;
+      210 , 180 ;
+      240 , 240 ;
+      360 , 360 ;
+      \q_recursion_tail , ;
+      \q_recursion_stop
+  }
+\cs_new:Npn \@@_parse_model_tHsb:nw #1 #2 , #3 ; #4 , #5 ;
+  {
+    \quark_if_recursion_tail_stop_do:nn {#4} { 0 }
+    \fp_compare:nNnTF {#1} > {#4}
+      { \@@_parse_model_tHsb:nw {#1} #4 , #5 ; }
+      {
+        \use_i_delimit_by_q_recursion_stop:nw
+          { \fp_eval:n { ((#1 - #2) / (#4 - #2) * (#5 - #3) + #3) / 360 } }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_parse_model_&spot:w}
+%   我们无法从 \pkg{xcolor} 传入的数据中提取数据，因此
+%   回退为黑色淡色。
+%    \begin{macrocode}
+\cs_new:cpn { @@_parse_model_&spot:w } #1 , #2 \s_@@_stop
+  { { gray } { #1 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_parse_model_linearrgb:nnn}
+% \begin{macro}[EXP]{\@@_parse_model_linearrgb_aux:n}
+%   按 sRGB 编码 sRGB 三原色的三刺激值。
+%   即取默认 RGB 颜色空间 sRGB 所定义三原色的
+%   实际物理光强
+%   (\href{https://webstore.iec.ch/en/publication/6168}{IEC 61966-2-1})，
+%   并用同一
+%   标准中定义的伽马函数变换它们\footnote{背景信息见
+%   \url{https://www.w3.org/Graphics/Color/sRGB}.}：
+%   \[ x_{\mathrm{standard}} = \left\{\begin{array}{ll}
+%   12.92 \cdot x & x<0.0031308 \\
+%   1.055 \cdot x^{1/2.4} - 0.055 & x\ge0.0031308
+%   \end{array}\right. \]
+%   此外把值裁剪到 $[0,1]$ 范围。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_linearrgb:nnn #1#2#3
+  {
+    { rgb }
+    {
+      \@@_parse_model_linearrgb_aux:n { #1 } ~
+      \@@_parse_model_linearrgb_aux:n { #2 } ~
+      \@@_parse_model_linearrgb_aux:n { #3 }
+    }
+  }
+\cs_new:Npn \@@_parse_model_linearrgb_aux:n #1
+  {
+    \fp_compare:nNnTF { #1 } < { 0.0031308 }
+      { \fp_eval:n { 12.92 * max(0, #1) } }
+      { \fp_eval:n { 1.055 * min(1, #1) ^ 0.4166666666666667 - 0.055 } }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \begin{macro}[EXP]
+%   {
+%     \@@_parse_model_lms:nnn     ,
+%     \@@_parse_model_cbrtlms:nnn ,
+%     \@@_parse_model_oklab:nnn
+%   }
+% \begin{macro}[EXP]{\@@_parse_model_oklab:w}
+%   \href{https://bottosson.github.io/posts/oklab}{Oklab 颜色空间}通过如下方式定义：
+%   先把物理光强变换到
+%   典型人眼中 L、M 与 S 锥细胞的生物物理响应，
+%   然后把这些响应取 $\frac{1}{3}$ 次幂（近似
+%   拟合人眼亮度感知），最后再做一次矩阵
+%   变换 $M_{2}$ 以得到便于使用的 $L$、$a$ 与 $b$ 值。此处我们
+%   反其道而行：
+%
+%   首先，用 Oklab 定义矩阵的逆 $M_{2}$ 把 $L$、$a$ 与 $b$
+%   变换为 $l$、$m$ 与 $s$
+%   锥细胞响应强度的立方根：
+%   \[ \left(\begin{array}{c} l' \\ m' \\ s' \end{array}\right)
+%   = \left(\begin{array}{ccc}
+%     1 &   0.3963377774 &   0.2158037573 \\
+%     1 & - 0.1055613458 & - 0.0638541728 \\
+%     1 & - 0.0894841775 & - 1.2914855480
+%   \end{array}\right) \left(\begin{array}{c} L \\ a \\ b \end{array}\right) \]
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_oklab:nnn #1#2#3
+  {
+    \exp_args:Neee \@@_parse_model_cbrtlms:nnn
+      { \fp_eval:n { #1 + 0.3963377774 * #2 + 0.2158037573 * #3 } }
+      { \fp_eval:n { #1 - 0.1055613458 * #2 - 0.0638541728 * #3 } }
+      { \fp_eval:n { #1 - 0.0894841775 * #2 - 1.2914855480 * #3 } }
+  }
+%    \end{macrocode}
+%   然后把这些立方根取 $3$ 次幂以得到实际锥细胞
+%   响应：
+%   \[ l = l'^{3}, \quad m = m'^{3}, \quad s = s'^{3} \]
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_cbrtlms:nnn #1#2#3
+  {
+    \exp_args:Neee \@@_parse_model_lms:nnn
+      { \fp_eval:n { #1 ^ 3 } }
+      { \fp_eval:n { #2 ^ 3 } }
+      { \fp_eval:n { #3 ^ 3 } }
+  }
+%    \end{macrocode}
+%   最后把 $l$、$m$ 与 $s$ 锥细胞响应变换为线性 sRGB
+%   强度。
+%   \[ \left(\begin{array}{c} r \\ g \\ b \end{array}\right)
+%   = \left(\begin{array}{ccc}
+%     4.0767416621 & - 3.3077115913 &   0.2309699292 \\
+%    -1.2684380046 &   2.6097574011 & - 0.3413193965 \\
+%    -0.0041960863 & - 0.7034186147 &   1.7076147010
+%   \end{array}\right) \left(\begin{array}{c} l \\ m \\ s \end{array}\right) \]
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_lms:nnn  #1#2#3
+  {
+    \exp_args:Neee \@@_parse_model_linearrgb:nnn
+      { \fp_eval:n {  4.0767416621 * #1 - 3.3077115913 * #2 + 0.2309699292 * #3 } }
+      { \fp_eval:n { -1.2684380046 * #1 + 2.6097574011 * #2 - 0.3413193965 * #3 } }
+      { \fp_eval:n { -0.0041960863 * #1 - 0.7034186147 * #2 + 1.7076147010 * #3 } }
+  }
+%    \end{macrocode}
+%   实际的解析宏，签名\emph{古怪}。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_oklab:w #1 , #2 , #3 , #4 \s_@@_stop
+  { \@@_parse_model_oklab:nnn { #1 } { #2 } { #3 } }
+%    \end{macrocode}
+% \end{macro}
+% \begin{macro}[EXP]{\@@_parse_model_oklch:w}
+%   Oklch 是圆柱坐标下的 Oklab，亮度
+%   $L\in\left[0,1\right]$，色度 $c$ 给出颜色强度，值最高
+%   约 $0.35$，色相 $h$ 以度为单位（通常给为
+%   $0$ 到 $360$ 的值）：
+%   \[ L = L, \quad a = h \cdot \cos(c), \quad b = h \cdot \sin(c) \]
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_model_oklch:w #1 , #2 , #3 , #4 \s_@@_stop
+  {
+    \exp_args:Nnee \@@_parse_model_oklab:nnn
+      {#1}
+      { \fp_eval:n { #2 * cosd(#3) } }
+      { \fp_eval:n { #2 * sind(#3) } }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{选择颜色（及颜色模型）}
+%
+% \begin{variable}{\l_color_fixed_model_tl}
+%   用于选择单一固定模型。
+%    \begin{macrocode}
+\tl_new:N \l_color_fixed_model_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_check_model:N}
+% \begin{macro}{\@@_check_model:nn}
+%   检查所用模型是否为所需模型。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_model:N #1
+  {
+    \tl_if_empty:NF \l_color_fixed_model_tl
+      {
+        \exp_after:w \@@_check_model:nn #1
+        \tl_if_eq:NNF \l_@@_model_tl \l_color_fixed_model_tl
+          {
+            \@@_convert:VVN \l_@@_model_tl \l_color_fixed_model_tl
+              \l_@@_value_tl
+          }
+        \tl_set:Ne #1
+          { { \l_color_fixed_model_tl } { \l_@@_value_tl } }
+      }
+  }
+\cs_new_protected:Npn \@@_check_model:nn #1#2
+  {
+    \tl_set:Nn \l_@@_model_tl {#1}
+    \tl_set:Nn \l_@@_value_tl {#2}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_finalize_current:}
+%   交给后端代码之前进行\enquote{最后一刻}操作的
+%   与后端无关位置。我们在此设置特殊的 |.| 语法：因此它
+%   始终可用。此收尾与主函数分离，以便
+%   也可应用于例如页面颜色。
+%    \begin{macrocode}
+\cs_new_protected:Npe \@@_finalize_current:
+  {
+    \tl_set:Ne \exp_not:c { l_@@_named_ . _tl }
+      { \exp_not:N \@@_model:N \exp_not:N \l_@@_current_tl }
+    \prop_clear:N \exp_not:c { l_@@_named_ . _prop }
+    \prop_put:NVe \exp_not:c { l_@@_named_ . _prop }
+      \exp_not:c { l_@@_named_ . _tl }
+      { \exp_not:N \@@_values:N \exp_not:N \l_@@_current_tl }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\color_select:n, \color_select:V}
+% \begin{macro}
+%   {\color_select:nn, \color_select:nV, \color_select:Vn, \color_select:VV}
+% \begin{macro}{\@@_select_main:Nnn}
+% \begin{macro}{\@@_select_main:Nw, \@@_select_loop:Nw}
+% \begin{macro}{\@@_select:nnN}
+% \begin{macro}{\@@_select_swap:Nnn}
+%   解析输入表达式，然后让后端实际激活
+%   它们。此处的主要复杂性在于需要检查多个模型。
+%   那在此处\enquote{本地}完成，因为该方法与存储
+%   不同模型时略有不同。
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_select:n #1
+  {
+    \@@_parse:nN {#1} \l_@@_current_tl
+    \@@_finalize_current:
+    \@@_select:N \l_@@_current_tl
+  }
+\cs_generate_variant:Nn \color_select:n { V }
+\cs_new_protected:Npn \color_select:nn #1#2
+  {
+    \@@_select_main:Nnn \l_@@_current_tl {#1} {#2}
+    \@@_finalize_current:
+    \@@_select:N \l_@@_current_tl
+  }
+\cs_generate_variant:Nn \color_select:nn { nV , V , VV }
+%    \end{macrocode}
+%   若第一个颜色模型是固定模型，或没有固定
+%   模型，我们不需要大部分数据：只需建立并应用后端
+%   函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_select_main:Nnn #1#2#3
+  {
+    \use:e
+      {
+        \exp_not:N \@@_select_main:Nw \exp_not:N #1
+          \exp_not:n {#2} / / \exp_not:N \s_@@_mark 
+          #3 / / \exp_not:N \s_@@_stop
+      }
+  }
+\cs_new_protected:Npn \@@_select_main:Nw
+  #1 #2 / #3 / #4 \s_@@_mark #5 / #6 / #7 \s_@@_stop
+  {
+    \@@_select:nnN {#2} {#5} #1
+    \bool_lazy_or:nnF
+      { \tl_if_empty_p:N \l_color_fixed_model_tl }
+      { \str_if_eq_p:nV {#2} \l_color_fixed_model_tl }
+      { \@@_select_loop:Nw #1 #3 / #4 \s_@@_mark #6 / #7 \s_@@_stop }
+  }
+%    \end{macrocode}
+%   若固定模型适用，我们需要依次检查每个可能的值。
+%   若完全没有命中，则回退到通用的基于公式的
+%   互换。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_select_loop:Nw
+  #1 #2 / #3 \s_@@_mark #4 / #5 \s_@@_stop
+  {
+    \str_if_eq:nVTF {#2} \l_color_fixed_model_tl
+      { \@@_select:nnN {#2} {#4} #1 }
+      {
+        \tl_if_blank:nTF {#2}
+          { \exp_after:w \@@_select_swap:Nnn \exp_after:w #1 #1 }
+          { \@@_select_loop:Nw #1 #3 \s_@@_mark #5 \s_@@_stop }
+      }
+  }
+\cs_new_protected:Npn \@@_select:nnN #1#2#3
+  {
+    \cs_if_exist:cTF { @@_parse_model_ #1 :w }
+      {
+        \tl_set:Ne #3
+          { \use:c { @@_parse_model_ #1 :w } #2 , 0 , 0 , 0 , 0 \s_@@_stop }
+      }
+      { \msg_error:nnn { color } { unknown-model } {#1} }
+  }
+\cs_new_protected:Npn \@@_select_swap:Nnn #1#2#3
+  {
+    \@@_convert:nVnN {#2} \l_color_fixed_model_tl {#3} \l_@@_value_tl
+    \tl_set:Ne #1
+      { { \l_color_fixed_model_tl } { \l_@@_value_tl } }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{数学颜色}
+%
+% 此处的方法与 \LaTeXe{} \cs{mathcolor} 命令相同，
+% 但由于我们在 \pkg{expl3} 层面工作，可以做一些小
+% 改动。
+%
+% \begin{macro}{\l_color_math_active_tl}
+%   表示活动上下标的记号。
+%    \begin{macrocode}
+\tl_new:N \l_color_math_active_tl
+\tl_set:Nn \l_color_math_active_tl { ' }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\g_@@_math_seq}
+%   并非所有引擎都有多个颜色栈，同时我们
+%   不期望在一个着色数学片段内换行。因此我们自己
+%   跟踪颜色栈。
+%    \begin{macrocode}
+\seq_new:N \g_@@_math_seq
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\color_math:nn}
+% \begin{macro}{\color_math:nnn}
+% \begin{macro}{\@@_math:nn}
+%   此处的基本设置相对简单：保存当前颜色，
+%   照常解析新颜色，然后在插入要求更改的
+%   记号之前切换颜色。棘手的部分在最后，
+%   处理重置。
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_math:nn #1#2
+  {
+    \@@_math:nn {#2}
+      { \@@_parse:nN {#1} \l_@@_current_tl }
+  }
+\cs_new_protected:Npn \color_math:nnn #1#2#3
+  {
+    \@@_math:nn {#3}
+      { \@@_select_main:Nnn \l_@@_current_tl {#1} {#2} }
+  }
+\cs_new_protected:Npn \@@_math:nn #1#2
+  {
+    \seq_gpush:NV \g_@@_math_seq \l_@@_current_tl
+    #2
+    \@@_select_math:N \l_@@_current_tl
+    #1
+    \@@_math_scan:w
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \@@_math_scan:w      ,
+%     \@@_math_scan_auxi:  ,
+%     \@@_math_scan_auxii: ,
+%     \@@_math_scan_end:
+%   }
+%   把颜色改回时的复杂性在于
+%   \cs{color_math:nn(n)} 后面可能跟 \verb=^= 或 \verb=_=
+%   或隐藏上标（例如 \texttt{'}），且其参数可能
+%   以 \tn{mathop} 结尾，此时上下标可能作为 \cs{limits} 附着，
+%   而不是在材料之后。所有情形
+%   都需要分别处理。为避免重复收集同一
+%   记号，我们先检查对齐制表符：假设没有
+%   那种制表符，就可以安全地\enquote{回收} \cs{l_peek_token}。
+%   由于我们有一个显式 \cs{c_alignment_token}，需要存在一个
+%   对齐安全的组。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_math_scan:w
+  {
+    \peek_remove_filler:n
+      {
+        \group_align_safe_begin:
+        \peek_catcode:NTF \c_alignment_token
+          {
+            \group_align_safe_end:
+            \@@_math_scan_end:
+          }
+          {
+            \group_align_safe_end:
+            \@@_math_scan_auxi:
+          }
+      }
+  }
+%    \end{macrocode}
+%   处理字面 |_| 与 |^| 很容易，且由于恰好有两种情形，
+%   我们可以硬编码。我们用一个硬编码列表处理 limits：这些都是
+%   原语。此处的 \cs{use_none:n} 还移除测试记号，使其
+%   正好留在正确位置。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_math_scan_auxi:
+  {
+    \token_case_catcode:NnTF \l_peek_token
+      {
+        \c_math_subscript_token   { }
+        \c_math_superscript_token { }
+      }
+      { \@@_math_scripts:Nw }
+      {
+        \token_case_meaning:NnTF \l_peek_token
+          {
+            \tex_limits:D        { \tex_limits:D }
+            \tex_nolimits:D      { \tex_nolimits:D }
+            \tex_displaylimits:D { \tex_displaylimits:D }
+          }
+          { \@@_math_scan:w \use_none:n }
+          { \@@_math_scan_auxii: }
+      }
+  }
+%    \end{macrocode}
+%   最后一种要处理的情形是数学活动记号，最明显的是
+%   \texttt{'}，因为前面未覆盖它们。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_math_scan_auxii:
+  {
+    \tl_map_inline:Nn \l_color_math_active_tl
+      {
+        \token_if_eq_meaning:NNT \l_peek_token ##1
+          {
+            \tl_map_break:n
+              {
+                \use_i:nn
+                  { \@@_math_scan_auxiii:N ##1 }
+              }
+          }
+        \@@_math_scan_end:
+      }
+  }
+\cs_new_protected:Npn \@@_math_scan_auxiii:N #1
+  {
+    \exp_after:w \exp_after:w \exp_after:w \@@_math_scan:w
+      \char_generate:nn { `#1 } { 13 }
+  }
+\cs_new_protected:Npn \@@_math_scan_end:
+  {
+    \@@_backend_reset:
+    \seq_gpop:NN \g_@@_math_seq \l_@@_current_tl
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_math_scripts:Nw}
+% \begin{macro}{\@@_math_script_aux:N}
+%   处理上下标的棘手之处在于，我们必须
+%   把颜色重置为栈上的颜色，但又要把它
+%   重置回原来的颜色，以允许如下情形
+% \begin{verbatim}
+%   \[  \color_math:n { red } { a + \sum } _ { i = 1 } ^ { n }  \]
+% \end{verbatim}
+%   此处 \TeX{} 构造一个 \cs{vbox}，堆叠下标、求和
+%   符号与上标。因此技术上上标先来，
+%   而应着红色的 \cs{sum} 在中间。
+%
+%  此处的做法是在脚本记号之后立即建立一个花括号组，
+%  然后在该参数中相应地设置颜色。
+%  我们需要一个额外的组来容纳颜色，且由于
+%  需要允许源中有显式闭花括号，
+%  内层组也是花括号组，而非基于 \cs{group_begin:} 的。
+%  在外层组末尾，我们需要插入 \cs{@@_math_scan:w}
+%  以继续搜索第二个脚本记号。
+%
+%  注意此处我们\emph{不需要}使用数学专用
+%  颜色选择器，因为可以让
+%  |\group_insert_after:N \@@_backend_reset:| 正常工作。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_math_scripts:Nw #1
+  {
+    #1
+    \c_group_begin_token
+      \c_group_begin_token
+        \seq_get:NN \g_@@_math_seq \l_@@_current_tl
+        \@@_select:N \l_@@_current_tl
+        \group_insert_after:N \c_group_end_token
+        \group_insert_after:N \@@_math_scan:w
+    \peek_remove_filler:n
+      {
+        \peek_catcode_remove:NF \c_group_begin_token
+          { \@@_math_script_aux:N }
+      }
+  }
+%    \end{macrocode}
+%   处理源中没有显式花括号对的
+%   情形。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_math_script_aux:N #1 { #1 \c_group_end_token }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{填充与描边颜色}
+%
+% \begin{macro}{\color_fill:n, \color_stroke:n}
+% \begin{macro}{\color_fill:nn, \color_stroke:nn}
+% \begin{macro}{\@@_draw:nnn}
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_fill:n #1
+  {
+    \@@_parse:nN {#1} \l_@@_current_tl
+    \exp_after:w \@@_draw:nnn \l_@@_current_tl { fill }
+  }
+\cs_new_protected:Npn \color_stroke:n #1
+  {
+    \@@_parse:nN {#1} \l_@@_current_tl
+    \exp_after:w \@@_draw:nnn \l_@@_current_tl { stroke }
+  }
+\cs_new_protected:Npn \color_fill:nn #1#2
+  {
+    \@@_select_main:Nnn \l_@@_current_tl {#1} {#2}
+    \exp_after:w \@@_draw:nnn \l_@@_current_tl { fill }
+  }
+\cs_new_protected:Npn \color_stroke:nn #1#2
+  {
+    \@@_select_main:Nnn \l_@@_current_tl {#1} {#2}
+    \exp_after:w \@@_draw:nnn \l_@@_current_tl { stroke }
+  }
+\cs_new_protected:Npn \@@_draw:nnn #1#2#3
+  {
+    \use:c { @@_backend_ #3 _ #1 :n } {#2}
+    \exp_args:Nc \group_insert_after:N { @@_backend_ #3 _ reset: }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{定义命名颜色}
+%
+% \begin{variable}{\l_@@_named_tl}
+%   存储命名颜色细节的空间。
+%    \begin{macrocode}
+\tl_new:N \l_@@_named_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\color_set:nn}
+% \begin{macro}{\@@_set:nnn}
+% \begin{macro}{\@@_set:nn}
+% \begin{macro}{\@@_set:nnw}
+% \begin{macro}{\color_set:nnn, \@@_set_aux:nnn}
+% \begin{macro}{\@@_set_colon:nnw}
+% \begin{macro}{\@@_set_loop:nw}
+% \begin{macro}{\color_set_eq:nn}
+%   定义命名颜色意味着遍历模型列表并保存
+%   \enquote{主}颜色以及其他模型中的等价颜色。即使
+%   只有一个模型，我们也同时存储 |prop| 与 |tl|，因为可能存在
+%   分组怪异等。用表达式设置时，
+%   我们需要避免任何固定模型问题，这在没有分组的情况下完成，
+%   如 \pkg{l3keys} 中那样。
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_set:nn #1#2
+  {
+    \exp_args:NV \@@_set:nnn
+      \l_color_fixed_model_tl {#1} {#2}
+  }
+\cs_new_protected:Npn \@@_set:nnn #1#2#3
+  {
+    \tl_clear:N \l_color_fixed_model_tl
+    \@@_set:nn {#2} {#3}
+    \tl_set:Nn \l_color_fixed_model_tl {#1}
+  }
+\cs_new_protected:Npn \@@_set:nn #1#2
+  {
+    \str_if_eq:nnF {#1} { . }
+      {
+        \@@_parse:nN {#2} \l_@@_named_tl
+        \tl_clear_new:c { l_@@_named_ #1 _tl }
+        \tl_set:ce { l_@@_named_ #1 _tl }
+          { \@@_model:N \l_@@_named_tl }
+        \prop_clear_new:c { l_@@_named_ #1 _prop }
+        \prop_put:cve { l_@@_named_ #1 _prop } { l_@@_named_ #1 _tl }
+          { \@@_values:N \l_@@_named_tl }
+        \@@_set:nnw {#1} {#2} #2 ! \s_@@_stop
+      }
+  }
+%    \end{macrocode}
+%   设置基于表达式的颜色时，
+%   一个或多个输入颜色可能有多个模型
+%   数据可用。当表达式中\emph{第一个}命名颜色属于这种情形时，
+%   若它们也是基于参数的，我们重新解析表达式：
+%   此处只有 |cmyk|、|gray| 与 |rgb| 有意义。这会有一点性能损失，
+%   但应该很少见，且发生在设置阶段。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_set:nnw #1#2#3 ! #4 \s_@@_stop
+  {
+    \clist_map_inline:nn { cmyk , gray , rgb }
+      {
+        \prop_get:cnNT { l_@@_named_ #3 _prop } {##1} \l_@@_tmp_tl
+          {
+            \prop_if_in:cnF { l_@@_named_ #1 _prop } {##1}
+              {
+                \group_begin:
+                  \bool_set_true:N \l_@@_ignore_error_bool
+                  \tl_set:cn { l_@@_named_ #3 _tl } {##1}
+                  \@@_parse:nN {#2} \l_@@_tmp_tl
+                \exp_args:NNNV \group_end:
+                \tl_set:Nn \l_@@_tmp_tl \l_@@_tmp_tl
+                \prop_put:cee { l_@@_named_ #1 _prop }
+                  { \@@_model:N \l_@@_tmp_tl }
+                  { \@@_values:N \l_@@_tmp_tl }
+              }
+          }
+      }
+  }
+\cs_new_protected:Npn \color_set:nnn #1#2#3
+  {
+    \str_if_eq:nnF {#1} { . }
+      {
+        \tl_clear_new:c { l_@@_named_ #1 _tl }
+        \prop_clear_new:c { l_@@_named_ #1 _prop }
+        \exp_args:Ne \@@_set_aux:nnn { \tl_to_str:n {#2} }
+          {#1} {#3}
+      }
+  }
+\cs_new_protected:Npe \@@_set_aux:nnn #1#2#3
+  {
+    \exp_not:N \@@_set_colon:nnw {#2} {#3}
+      #1 \c_colon_str \c_colon_str \exp_not:N \s_@@_stop
+  }
+\use:e
+  {
+    \cs_new_protected:Npn \exp_not:N \@@_set_colon:nnw
+      #1#2 #3 \c_colon_str #4 \c_colon_str
+      #5 \exp_not:N \s_@@_stop
+  }
+  {
+    \tl_if_blank:nTF {#4}
+      { \@@_set_loop:nw {#1} #3 }
+      { \@@_set_loop:nw {#1} #4 }
+        / / \s_@@_mark #2 / / \s_@@_stop
+  }
+\cs_new_protected:Npn \@@_set_loop:nw
+  #1#2 / #3 \s_@@_mark #4 / #5 \s_@@_stop
+  {
+    \tl_if_blank:nF {#2}
+      {
+        \@@_select:nnN {#2} {#4} \l_@@_named_tl
+        \tl_set:Ne \l_@@_tmp_tl { \@@_model:N \l_@@_named_tl }
+        \tl_if_empty:cT { l_@@_named_ #1 _tl }
+          { \tl_set_eq:cN { l_@@_named_ #1 _tl } \l_@@_tmp_tl }
+        \prop_put:cVe { l_@@_named_ #1 _prop } \l_@@_tmp_tl
+          { \@@_values:N \l_@@_named_tl }
+        \@@_set_loop:nw {#1} #3 \s_@@_mark #5 \s_@@_stop
+      }
+  }
+\cs_new_protected:Npn \color_set_eq:nn #1#2
+  {
+    \color_if_exist:nTF {#2}
+      {
+        \tl_clear_new:c { l_@@_named_ #1 _tl }
+        \prop_clear_new:c { l_@@_named_ #1 _prop }
+        \str_if_eq:nnTF {#2} { . }
+          {
+            \tl_set:ce { l_@@_named_ #1 _tl }
+              { \@@_model:N \l_@@_current_tl }
+            \prop_put:cve { l_@@_named_ #1 _prop } { l_@@_named_ #1 _tl }
+              { \@@_values:N \l_@@_current_tl }
+          }
+          {
+            \tl_set_eq:cc { l_@@_named_ #1 _tl } { l_@@_named_ #2 _tl }
+            \prop_set_eq:cc { l_@@_named_ #1 _prop } { l_@@_named_ #2 _prop }
+          }
+      }
+      {
+        \msg_error:nnn { color } { unknown-color } {#2}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% 一小部分颜色始终被定义。
+%    \begin{macrocode}
+\color_set:nnn { black } { gray } { 0 }
+\color_set:nnn { white } { gray } { 1 }
+\color_set:nnn { cyan }    { cmyk } { 1 , 0 , 0 , 0 }
+\color_set:nnn { magenta } { cmyk } { 0 , 1 , 0 , 0 }
+\color_set:nnn { yellow }  { cmyk } { 0 , 0 , 1 , 0 }
+\color_set:nnn { red }   { rgb } { 1 , 0 , 0 }
+\color_set:nnn { green } { rgb } { 0 , 1 , 0 }
+\color_set:nnn { blue }  { rgb } { 0 , 0 , 1 }
+%    \end{macrocode}
+%
+% \begin{variable}{\l_@@_named_._prop, \l_@@_named_._tl}
+%   一个特殊的命名颜色：它始终被定义，但定义
+%   不固定。
+%    \begin{macrocode}
+\prop_new:c { l_@@_named_._prop }
+\tl_new:c { l_@@_named_._tl }
+\tl_set:ce { l_@@_named_._tl } { \@@_model:N \l_@@_current_tl }
+\prop_put:cve { l_@@_named_._prop } { l_@@_named_._tl }
+  { \@@_values:N \l_@@_current_tl }
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{导出颜色}
+%
+% \begin{macro}{\color_export:nnN}
+% \begin{macro}{\color_export:nnnN}
+% \begin{macro}{\@@_export:nN}
+% \begin{macro}{\@@_export:nnnN}
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_export:nnN #1#2#3
+  {
+    \group_begin:
+      \tl_if_exist:cT { c_@@_export_ #2 _tl }
+        { \tl_set_eq:Nc \l_color_fixed_model_tl { c_@@_export_ #2 _tl } }
+      \@@_parse:nN {#1} #3
+      \@@_export:nN {#2} #3
+    \exp_args:NNNV \group_end:
+    \tl_set:Nn #3 #3
+  }
+\cs_new_protected:Npn \color_export:nnnN #1#2#3#4
+  {
+    \@@_select_main:Nnn #4 {#1} {#2}
+    \@@_export:nN {#3} #4
+  }
+\cs_new_protected:Npn \@@_export:nN #1#2
+  { \exp_after:w \@@_export:nnnN #2 {#1} #2 }
+\cs_new:Npn \@@_export:nnnN #1#2#3#4
+  {
+    \cs_if_exist_use:cF { @@_export_format_ #3 :nnN }
+      {
+        \msg_error:nnn { color } { unknown-export-format } {#3}
+        \use_none:nnn
+      }
+        {#1} {#2} #4
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_export_format_backend:nnN}
+%   简单。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_export_format_backend:nnN #1#2#3
+  { \tl_set:Nn #3 { {#1} {#2} } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_export_format_raw:nnN}
+%   传过去取原始值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_export_format_raw:nnN #1#2#3
+  {
+    \tl_set:Ne #3
+      { \use:c { @@_backend_raw_ #1 :n } {#2} }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_export:nnnNN}
+%   一个通用辅助宏，用于只有一个模型合适的情形。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_export:nnnNN #1#2#3#4#5
+  {
+    \str_if_eq:nnTF {#2} {#1}
+      { #5 #4 #3 \s_@@_stop }
+      {
+        \@@_convert:nnnN {#2} {#1} {#3} #4
+        \exp_after:w #5 \exp_after:w #4
+          #4 \s_@@_stop
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}
+%   {
+%     \c_@@_export_comma-sep-cmyk_tl ,
+%     \c_@@_export_comma-sep-rgb_tl  ,
+%     \c_@@_export_HTML_tl           ,
+%     \c_@@_export_space-sep-cmyk_tl ,
+%     \c_@@_export_space-sep-rgb_tl
+%   }
+%    \begin{macrocode}
+\tl_const:cn { c_@@_export_comma-sep-cmyk_tl } { cmyk }
+\tl_const:cn { c_@@_export_comma-sep-rgb_tl } { rgb }
+\tl_const:Nn \c_@@_export_HTML_tl { rgb }
+\tl_const:cn { c_@@_export_space-sep-cmyk_tl } { cmyk }
+\tl_const:cn { c_@@_export_space-sep-rgb_tl } { rgb }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}
+%   {
+%     \@@_export_format_comma-sep-cmyk:nnN ,
+%     \@@_export_format_comma-sep-rgb:nnN  ,
+%     \@@_export_format_space-sep-cmyk:nnN ,
+%     \@@_export_format_space-sep-rgb:nnN
+%   }
+%    \begin{macrocode}
+\group_begin:
+  \cs_set_protected:Npn \@@_tmp:w #1#2
+    {
+      \cs_new_protected:cpe { @@_export_format_ #1 :nnN } ##1##2##3
+        {
+          \exp_not:N \@@_export:nnnNN {#2} {##1} {##2} ##3
+            \exp_not:c { @@_export_ #1 :Nw }
+        }
+    }
+  \@@_tmp:w { comma-sep-cmyk } { cmyk }
+  \@@_tmp:w { comma-sep-rgb }  { rgb }
+  \@@_tmp:w { HTML }           { rgb }
+  \@@_tmp:w { space-sep-cmyk } { cmyk }
+  \@@_tmp:w { space-sep-rgb }  { rgb }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_export_space-sep-cmyk:Nw, \@@_export_comma-sep-cmyk:Nw}
+%    \begin{macrocode}
+\cs_new_protected:cpn { @@_export_comma-sep-cmyk:Nw }
+  #1#2 ~ #3 ~ #4 ~ #5 \s_@@_stop
+  { \tl_set:Nn #1 { #2 , #3 , #4 , #5 } }
+\cs_new_protected:cpn { @@_export_space-sep-cmyk:Nw } #1#2 \s_@@_stop
+  { \tl_set:Nn #1 {#2} }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \@@_export_comma-sep-rgb:Nw ,
+%     \@@_export_HTML:Nw          ,
+%     \@@_export_space-sep-rgb:Nw
+%   }
+% \begin{macro}[EXP]{\@@_export_HTML:n}
+%   \textsc{html} 值必须以 |rgb| 给出：必要时我们强制转换，
+%   然后做一些简单计算。
+%    \begin{macrocode}
+\cs_new_protected:cpn { @@_export_comma-sep-rgb:Nw } #1#2 ~ #3 ~ #4 \s_@@_stop
+  { \tl_set:Ne #1 { #2 , #3 , #4 } }
+\cs_new_protected:Npn \@@_export_HTML:Nw #1#2 ~ #3 ~ #4 \s_@@_stop
+  {
+    \tl_set:Ne #1
+      {
+        \@@_export_HTML:n {#2}
+        \@@_export_HTML:n {#3}
+        \@@_export_HTML:n {#4}
+      }
+  }
+\cs_new:Npn \@@_export_HTML:n #1
+  {
+    \fp_compare:nNnTF {#1} = { 0 }
+      { 00 }
+      {
+        \fp_compare:nNnT { #1 * 255 } < { 16 } { 0 }
+        \int_to_Hex:n { \fp_to_int:n { #1 * 255 } }
+      }
+  }
+\cs_new_protected:cpn { @@_export_space-sep-rgb:Nw } #1#2 \s_@@_stop
+  { \tl_set:Nn #1 {#2} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{额外颜色模型}
+%
+% \begin{variable}{\l_@@_tmp_prop}
+%    \begin{macrocode}
+\prop_new:N \l_@@_tmp_prop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_model_int}
+%   新模型总数的计数器。
+%    \begin{macrocode}
+\int_new:N \g_@@_model_int
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}
+%   {\c_@@_fallback_cmyk_tl, \c_@@_fallback_gray_tl, \c_@@_fallback_rgb_tl}
+%   对每个颜色空间，我们把一个基础颜色空间定义为回退。
+%   基础颜色空间本身是它们自己的回退。
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_fallback_cmyk_tl { cmyk }
+\tl_const:Nn \c_@@_fallback_gray_tl { gray }
+\tl_const:Nn \c_@@_fallback_rgb_tl { rgb }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_colorants_prop}
+%   从名称到着色剂的映射。
+%    \begin{macrocode}
+\prop_new:N \g_@@_colorants_prop
+\prop_gput:Nnn \g_@@_colorants_prop { black }   { Black }
+\prop_gput:Nnn \g_@@_colorants_prop { blue }    { Blue }
+\prop_gput:Nnn \g_@@_colorants_prop { cyan }    { Cyan }
+\prop_gput:Nnn \g_@@_colorants_prop { green }   { Green }
+\prop_gput:Nnn \g_@@_colorants_prop { magenta } { Magenta }
+\prop_gput:Nnn \g_@@_colorants_prop { none }    { None }
+\prop_gput:Nnn \g_@@_colorants_prop { red }     { Red }
+\prop_gput:Nnn \g_@@_colorants_prop { yellow }  { Yellow }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}
+%   {
+%     \c_@@_model_whitepoint_CIELAB_a_tl   ,
+%     \c_@@_model_whitepoint_CIELAB_b_tl   ,
+%     \c_@@_model_whitepoint_CIELAB_e_tl   ,
+%     \c_@@_model_whitepoint_CIELAB_d50_tl ,
+%     \c_@@_model_whitepoint_CIELAB_d55_tl ,
+%     \c_@@_model_whitepoint_CIELAB_d65_tl ,
+%     \c_@@_model_whitepoint_CIELAB_d75_tl
+%   }
+%   CIELAB 配置文件的白点数据。
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_model_whitepoint_CIELAB_a_tl      { 1.0985 ~ 1 ~ 0.3558 }
+\tl_const:Nn \c_@@_model_whitepoint_CIELAB_b_tl      { 0.9807 ~ 1 ~ 1.1822 }
+\tl_const:Nn \c_@@_model_whitepoint_CIELAB_e_tl      { 1 ~ 1 ~ 1 }
+\tl_const:cn { c_@@_model_whitepoint_CIELAB_d50_tl } { 0.9642 ~ 1 ~ 0.8251 }
+\tl_const:cn { c_@@_model_whitepoint_CIELAB_d55_tl } { 0.9568 ~ 1 ~ 0.9214 }
+\tl_const:cn { c_@@_model_whitepoint_CIELAB_d65_tl } { 0.9504 ~ 1 ~ 1.0888 }
+\tl_const:cn { c_@@_model_whitepoint_CIELAB_d75_tl } { 0.9497 ~ 1 ~ 1.2261 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_@@_model_range_CIELAB_tl}
+%   CIELAB 颜色空间的范围。
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_model_range_CIELAB_tl { 0 ~ 100 ~ -128 ~ 127 ~ -128 ~ 127 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_alternative_model_prop}
+%   用于跟踪为分色等设置的备选模型。
+%    \begin{macrocode}
+\prop_new:N \g_@@_alternative_model_prop
+\clist_map_inline:nn { cyan , magenta , yellow , black }
+  { \prop_gput:Nnn \g_@@_alternative_model_prop {#1} { cmyk } }
+\clist_map_inline:nn { red , green , blue }
+  { \prop_gput:Nnn \g_@@_alternative_model_prop {#1} { rgb } }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_alternative_values_prop}
+%   值同理：稍复杂一些。
+%    \begin{macrocode}
+\prop_new:N \g_@@_alternative_values_prop
+\prop_gput:Nnn \g_@@_alternative_values_prop { cyan }    {  1 , 0 , 0 , 0 }
+\prop_gput:Nnn \g_@@_alternative_values_prop { magenta } {  0 , 1 , 0 , 0 }
+\prop_gput:Nnn \g_@@_alternative_values_prop { yellow }  {  0 , 0 , 1 , 0 }
+\prop_gput:Nnn \g_@@_alternative_values_prop { black }   {  0 , 0 , 0 , 1 }
+\prop_gput:Nnn \g_@@_alternative_values_prop { red }   {  1 , 0 , 0 }
+\prop_gput:Nnn \g_@@_alternative_values_prop { green } {  0 , 1 , 0 }
+\prop_gput:Nnn \g_@@_alternative_values_prop { blue }  {  0 , 0 , 1 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\color_model_new:nnn, \@@_model_new:nnn}
+%   建立一个新模型：一般这必须由依赖族的
+%   函数处理。为避免大小写带来的一些\enquote{有趣}问题，我们
+%   折叠族名的大小写。键值列表应始终存在，
+%   因此我们先把它转成 |prop|，然后按族
+%   处理细节。
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_model_new:nnn #1#2#3
+  {
+    \exp_args:Nee \@@_model_new:nnn
+      { \tl_to_str:n {#1} }
+      { \str_casefold:n {#2} } {#3}
+  }
+\cs_new_protected:Npn \@@_model_new:nnn #1#2#3
+  {
+    \cs_if_exist:cTF { @@_parse_model_ #1 :w }
+      {
+        \msg_error:nnn { color } { model-already-defined } {#1}
+      }
+      {
+        \cs_if_exist:cTF { @@_model_ #2 :n }
+          {
+            \prop_set_from_keyval:Nn \l_@@_tmp_prop {#3}
+            \use:c { @@_model_ #2 :n } {#1}
+          }
+          {
+            \msg_error:nnn { color } { unknown-model-type } {#2}
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_model_init:nnn, \@@_model_init:nne}
+%   一个共享辅助宏，完成建立新模型的基本工作：保留一个
+%   编号，创建白色等价物，建立到后端的链接。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_init:nnn #1#2#3
+  {
+    \int_gincr:N \g_@@_model_int
+    \clist_map_inline:nn { fill , stroke , select }
+      {
+        \cs_new_protected:cpe { @@_backend_ ##1 _ #1 :n } ####1
+          {
+            \exp_not:c { @@_backend_ ##1 _ #2 :nn }
+              { color \int_use:N \g_@@_model_int } {####1}
+          }
+      }
+    \cs_new:cpe { @@_backend_raw_ #1 :n } ##1
+      {
+        \exp_not:c { @@_backend_raw_ #2 :nn }
+          { color \int_use:N \g_@@_model_int } {##1}
+      }
+    \cs_if_exist:cT { @@_backend_current_ #2 :nn }
+      {
+        \cs_new:cpe { @@_backend_current_ #1 :n } ##1
+          {
+            \exp_not:c { @@_backend_current_ #2 :nn }
+              { color \int_use:N \g_@@_model_int } {##1}
+          }
+      }
+    \cs_new_protected:cpe { @@_model_ #1 _white: }
+      {
+        \prop_put:Nnn \exp_not:N \l_@@_named_white_prop {#1}
+          { \exp_not:n {#3} }
+        \exp_not:N \int_compare:nNnF { \tex_currentgrouplevel:D } = 0
+          { \group_insert_after:N \exp_not:c { @@_model_ #1 _ white: } }
+      }
+    \use:c { @@_model_ #1 _white: }
+  }
+\cs_generate_variant:Nn \@@_model_init:nnn { nne }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_model_separation:n}
+% \begin{macro}{\@@_model_separation:nn}
+% \begin{macro}{\@@_model_separation:nnn}
+% \begin{macro}{\@@_model_separation:w}
+% \begin{macro}
+%   {
+%     \@@_model_separation_cmyk:nnnnnn ,
+%     \@@_model_separation_gray:nnnnnn ,
+%     \@@_model_separation_rgb:nnnnnn
+%   }
+% \begin{macro}{\@@_model_convert:nnn}
+% \begin{macro}{\@@_model_separation_CIELAB:nnnnnn}
+% \begin{macro}{\@@_model_separation_CIELAB:nnnnnnn}
+%   分色必须有一个\enquote{真实}名称，这很容易找到。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_separation:n #1
+  {
+    \prop_get:NnNTF \l_@@_tmp_prop { name }
+      \l_@@_tmp_tl
+      {
+        \exp_args:NV \@@_model_separation:nn
+          \l_@@_tmp_tl {#1}
+      }
+      {
+        \msg_error:nnn { color }
+          { separation-requires-name } {#1}
+      }
+  }
+%    \end{macrocode}
+%   在此阶段我们要找两个键：备选空间模型
+%   与链接的值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_separation:nn #1#2
+  {
+    \prop_get:NnNTF \l_@@_tmp_prop { alternative-model }
+      \l_@@_tmp_tl
+      {
+        \exp_args:NV \@@_model_separation:nnn
+          \l_@@_tmp_tl {#2} {#1}
+      }
+      {
+        \msg_error:nnn { color }
+          { separation-alternative-model } {#2}
+      }
+  }
+\cs_new_protected:Npn \@@_model_separation:nnn #1#2#3
+  {
+    \cs_if_exist:cTF { @@_model_separation_ #1 :nnnnnn }
+      {
+        \prop_get:NnNTF \l_@@_tmp_prop { alternative-values }
+          \l_@@_tmp_tl
+          {
+            \exp_after:w \@@_model_separation:w \l_@@_tmp_tl
+              , 0 , 0 , 0 , 0 \s_@@_stop {#2} {#3} {#1}
+          }
+          {
+            \msg_error:nnn { color }
+              { separation-alternative-values } {#2}
+          }
+      }
+      {
+        \msg_error:nnn { color }
+          { unknown-alternative-model } {#1}
+      }
+  }
+%    \end{macrocode}
+%   由于每个备选空间对转换的要求不同，
+%   且选择只有少数几种，我们手动拆分数据
+%   然后建立。注意混合淡色实际上与
+%   混合 \texttt{gray} 相同。\texttt{white} 颜色是特殊的，因为它允许
+%   在没有额外颜色空间的情况下调整淡色。为确保
+%   数据在所有层级都被设置，我们需要按层级
+%   处理。在输出中，只有设置需要颜色空间的\enquote{真实}名称：
+%   一般用途我们用一个简单的跟踪编号，
+%   因为这是一个清晰的命名空间，没有转义字符的问题。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_separation:w
+  #1 , #2 , #3 , #4 , #5 \s_@@_stop #6#7#8
+  {
+    \@@_model_init:nnn {#6} { separation } { 0 }
+    \cs_new_eq:cN { @@_parse_mix_ #6 :nw } \@@_parse_mix_gray:nw
+    \cs_new:cpn { @@_parse_model_ #6 :w } ##1 , ##2 \s_@@_stop
+      { {#6} { \@@_parse_number:n {##1} } }
+    \use:c { @@_model_separation_ #8 :nnnnnn }
+      {#6} {#7} {#1} {#2} {#3} {#4}
+    \prop_gput:Nnn \g_@@_alternative_model_prop {#6} {#8}
+    \prop_gput:Nne \g_@@_colorants_prop {#6}
+      { \str_convert_pdfname:n {#7} }
+  }
+\cs_new_protected:Npn \@@_model_separation_cmyk:nnnnnn #1#2#3#4#5#6
+  {
+    \tl_const:cn { c_@@_fallback_ #1 _tl } { cmyk }
+    \cs_new:cpn { @@_convert_ #1 _cmyk:w } ##1 \s_@@_stop
+      {
+        \fp_eval:n {##1 * #3} ~
+        \fp_eval:n {##1 * #4} ~
+        \fp_eval:n {##1 * #5} ~
+        \fp_eval:n {##1 * #6}
+      }
+    \cs_new:cpn { @@_convert_cmyk_ #1 :w } ##1 \s_@@_stop { 1 }
+    \prop_gput:Nnn \g_@@_alternative_values_prop {#1} { #3 , #4 , #5 , #6 }
+    \@@_backend_separation_init:nnnnn {#2} { /DeviceCMYK } { }
+      { 0 ~ 0 ~ 0 ~ 0 } { #3 ~ #4 ~ #5 ~ #6 }
+  }
+\cs_new_protected:Npn \@@_model_separation_rgb:nnnnnn #1#2#3#4#5#6
+  {
+    \tl_const:cn { c_@@_fallback_ #1 _tl } { rgb }
+    \cs_new:cpn { @@_convert_ #1 _rgb:w } ##1 \s_@@_stop
+      {
+        \fp_eval:n {##1 * #3} ~
+        \fp_eval:n {##1 * #4} ~
+        \fp_eval:n {##1 * #5}
+      }
+    \cs_new:cpn { @@_convert_rgb_ #1 :w } ##1 \s_@@_stop { 1 }
+    \prop_gput:Nnn \g_@@_alternative_values_prop {#1} { #3 , #4 , #5 }
+    \@@_backend_separation_init:nnnnn {#2} { /DeviceRGB } { }
+      { 0 ~ 0 ~ 0 } { #3 ~ #4 ~ #5 }
+  }
+\cs_new_protected:Npn \@@_model_separation_gray:nnnnnn #1#2#3#4#5#6
+  {
+    \tl_const:cn { c_@@_fallback_ #1 _tl } { gray }
+    \cs_new:cpn { @@_convert_ #1 _gray:w } ##1 \s_@@_stop
+      { \fp_eval:n {##1 * #3} }
+    \cs_new:cpn { @@_convert_gray_ #1 :w } ##1 \s_@@_stop { 1 }
+    \prop_gput:Nnn \g_@@_alternative_values_prop {#1} {#3}
+    \@@_backend_separation_init:nnnnn {#2} { /DeviceGray } { } { 0 } {#3}
+  }
+%    \end{macrocode}
+%   通过备选中间层\emph{via}的通用模型转换。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_convert:nnn #1#2#3
+  {
+    \cs_new:cpe { @@_convert_ #1 _ #3 :w } ##1 \s_@@_stop
+      {
+        \exp_not:N \exp_args:NNe \exp_not:N \use:nn
+        \exp_not:c { @@_convert_  #2 _ #3 :w }
+          { \exp_not:c { @@_convert_ #1 _ #2 :w } ##1 \s_@@_stop }
+          \c_space_tl \exp_not:N \s_@@_stop
+      }
+  }
+%    \end{macrocode}
+%   为 CIELAB 建立需要多做一些工作：需要光源
+%   以及一个合适的对象。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_separation_CIELAB:nnnnnn #1#2#3#4#5#6
+  {
+    \prop_get:NnNF \l_@@_tmp_prop { illuminant }
+      \l_@@_tmp_tl
+      {
+        \msg_error:nnn { color }
+          { CIELAB-requires-illuminant } {#1}
+        \tl_set:Nn \l_@@_tmp_tl { d50 }
+      }
+    \exp_args:NV \@@_model_separation_CIELAB:nnnnnnn
+      \l_@@_tmp_tl {#1} {#2} {#3} {#4} {#5} {#6}
+  }
+%    \end{macrocode}
+%   若正在建立 CIELAB 空间，我们需要光源，然后创建
+%   相应设置。目前这不包含 \texttt{BlackPoint}
+%   或 \texttt{Range} 数据，但以后可能添加。由于 CIELAB 颜色
+%   无法转换为其他任何东西，我们回退为在
+%   灰色颜色空间中生成黑色：用户应为以这种方式建立的颜色设置第二个模型。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_separation_CIELAB:nnnnnnn #1#2#3#4#5#6#7
+  {
+    \tl_if_exist:cTF { c_@@_model_whitepoint_CIELAB_ #1 _tl }
+      {
+        \@@_backend_separation_init_CIELAB:nnn {#1} {#3} { #4 ~ #5 ~ #6 }
+        \tl_const:cn { c_@@_fallback_ #2 _tl } { gray }
+        \cs_new:cpn { @@_convert_ #2 _gray:w } ##1 \s_@@_stop
+          { 0 }
+        \cs_new:cpn { @@_convert_gray_ #2 :w } ##1 \s_@@_stop
+          { 1 }
+      }
+      {
+        \msg_error:nnn { color }
+          { unknown-CIELAB-illuminant } {#1}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_model_devicen:n}
+% \begin{macro}{\@@_model_devicen:nn}
+% \begin{macro}{\@@_model_devicen:nnn}
+% \begin{macro}{\@@_model_devicen:nnnn}
+% \begin{macro}
+%   {
+%     \@@_model_devicen_parse_1:nn ,
+%     \@@_model_devicen_parse_2:nn ,
+%     \@@_model_devicen_parse_3:nn ,
+%     \@@_model_devicen_parse_4:nn ,
+%     \@@_model_devicen_parse_generic:nn
+%  }
+%  \begin{macro}[EXP]{\@@_model_devicen_parse:nw}
+%  \begin{macro}[EXP]{\@@_model_devicen_mix:nw}
+% \begin{macro}{\@@_model_devicen_init:nnn}
+% \begin{macro}{\@@_model_devicen_init:nnnn}
+% \begin{macro}{\@@_model_devicen_transform:w}
+% \begin{macro}
+%   {
+%     \@@_model_devicen_transform_1:nnnnn ,
+%     \@@_model_devicen_transform_3:nnnnn ,
+%     \@@_model_devicen_transform_4:nnnnn ,
+%   }
+% \begin{macro}{\@@_model_devicen_transform:nnn}
+% \begin{macro}[EXP]{\@@_model_devicen_colorant:n}
+% \begin{macro}{\@@_model_devicen_convert:nnn}
+% \begin{macro}
+%   {
+%     \@@_model_devicen_convert_cmyk:n ,
+%     \@@_model_devicen_convert_gray:n ,
+%     \@@_model_devicen_convert_rgb:n
+%   }
+% \begin{macro}{\@@_model_devicen_convert:nnnn}
+% \begin{macro}[EXP]{\@@_model_devicen_convert:n, \@@_model_devicen_convert_aux:n}
+% \begin{macro}[EXP]{\@@_model_devicen_convert:w}
+% \begin{macro}[EXP]{\@@_convert_devicen_cmyk:nnnnw}
+% \begin{macro}[EXP]{\@@_convert_devicen_cmyk:nnnnnnnnn}
+% \begin{macro}[EXP]{\@@_convert_devicen_cmyk_aux:nnnnw}
+% \begin{macro}[EXP]{\@@_convert_devicen_gray:nw}
+% \begin{macro}[EXP]{\@@_convert_devicen_gray:nnn}
+% \begin{macro}[EXP]{\@@_convert_devicen_gray_aux:nw}
+% \begin{macro}[EXP]{\@@_convert_devicen_rgb:nnnw}
+% \begin{macro}[EXP]{\@@_convert_devicen_rgb:nnnnnnn}
+% \begin{macro}[EXP]{\@@_convert_devicen_rgb_aux:nnnw}
+%   此处我们需要一个分量名称列表：可以称之为着色剂，
+%   但方便起见改用 \TeX{} 名称，因此我们稍作调整
+%   术语。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_devicen:n #1
+  {
+    \prop_get:NnNTF \l_@@_tmp_prop { names }
+      \l_@@_tmp_tl
+      {
+        \exp_args:NV \@@_model_devicen:nn
+          \l_@@_tmp_tl {#1}
+      }
+      {
+        \msg_error:nnn { color }
+          { DeviceN-requires-names } {#1}
+      }
+  }
+%    \end{macrocode}
+%   所有有效模型都会列出一个备选，要么为
+%   核心设备模型硬编码，要么为分色等动态添加。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_devicen:nn #1#2
+  {
+    \tl_clear:N \l_@@_model_tl
+    \clist_map_inline:nn {#1}
+      {
+        \prop_get:NnNTF \g_@@_alternative_model_prop {##1}
+          \l_@@_tmp_tl
+          {
+            \tl_if_empty:NTF \l_@@_model_tl
+              { \tl_set_eq:NN \l_@@_model_tl \l_@@_tmp_tl }
+              {
+                \str_if_eq:VVF \l_@@_model_tl \l_@@_tmp_tl
+                  {
+                    \msg_error:nnn { color }
+                      { DeviceN-inconsistent-alternative }
+                      {#2}
+                    \clist_map_break:n { \use_none:nnnn }
+                  }
+              }
+          }
+          {
+            \str_if_eq:nnF {##1} { none }
+              {
+                \msg_error:nnn { color }
+                  { DeviceN-no-alternative }
+                  {#2}
+              }
+          }
+      }
+    \tl_if_empty:NTF \l_@@_model_tl
+      {
+        \msg_error:nnn { color }
+          { DeviceN-no-alternative } {#2}
+      }
+      { \exp_args:NV \@@_model_devicen:nnn \l_@@_model_tl {#1} {#2} }
+  }
+%    \end{macrocode}
+%   我们现在通过先查出有多少
+%   着色剂来补全所需数据，然后开始构造映射到
+%   备选颜色空间所需的函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_devicen:nnn #1#2#3
+  {
+    \exp_args:Ne \@@_model_devicen:nnnn
+      { \clist_count:n {#2} } {#1} {#2} {#3}
+  }
+%    \end{macrocode}
+%   在此阶段，我们已检查一切就绪，因此可以建立
+%   \TeX{} 与后端数据结构。对于分色，一般而言
+%   不可能有回退，因此我们简单地为
+%   每个元素提供\enquote{黑色}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_devicen:nnnn #1#2#3#4
+  {
+    \@@_model_init:nne {#4} { devicen }
+      {
+        0 \prg_replicate:nn { #1 - 1 } { ~ 0 }
+      }
+    \cs_if_exist_use:cF { @@_model_devicen_parse_ #1 :nn }
+      { \@@_model_devicen_parse_generic:nn }
+        {#4} {#1}
+    \@@_model_devicen_init:nnn {#1} {#2} {#3}
+    \@@_model_devicen_convert:nnne {#4} {#2} {#3}
+      {
+        1 \prg_replicate:nn { #1 - 1 } { ~ 1 }
+      }
+  }
+%    \end{macrocode}
+%   对于短的 DeviceN 颜色列表，我们可以使用手工调优的解析。这
+%   与其他模型一致，即允许最多四个分量。对于
+%   更大的空间，我们不人为限制，而是使用一种稍慢的
+%   基于开放式逗号列表的方法。
+%    \begin{macrocode}
+\cs_new_protected:cpn { @@_model_devicen_parse_1:nn } #1#2
+  {
+    \cs_new:cpn { @@_parse_model_ #1 :w  } ##1 , ##2 \s_@@_stop
+      { {#1} { \@@_parse_number:n {##1} } }
+    \cs_new_eq:cN { @@_parse_mix_ #1 :nw  } \@@_parse_mix_gray:nw
+  }
+\cs_new_protected:cpn { @@_model_devicen_parse_2:nn } #1#2
+  {
+    \cs_new:cpn { @@_parse_model_ #1 :w  } ##1 , ##2 , ##3 \s_@@_stop
+      { {#1} { \@@_parse_number:n {##1} ~ \@@_parse_number:n {##2} } }
+    \cs_new:cpn { @@_parse_mix_ #1 :nw }
+      ##1##2 ~ ##3 \s_@@_mark ##4 ~ ##5 \s_@@_stop
+      {
+        \fp_eval:n { ##2 * ##1 + ##4 * ( 1 - ##1 ) } \c_space_tl
+        \fp_eval:n { ##3 * ##1 + ##5 * ( 1 - ##1 ) }
+      }
+  }
+\cs_new_protected:cpn { @@_model_devicen_parse_3:nn } #1#2
+  {
+    \cs_new:cpn { @@_parse_model_ #1 :w  } ##1 , ##2 , ##3 , ##4 \s_@@_stop
+      {
+        {#1}
+        {
+          \@@_parse_number:n {##1} ~
+          \@@_parse_number:n {##2} ~
+          \@@_parse_number:n {##3}
+        }
+      }
+    \cs_new_eq:cN { @@_parse_mix_ #1 :nw  } \@@_parse_mix_rgb:nw
+  }
+\cs_new_protected:cpn { @@_model_devicen_parse_4:nn } #1#2
+  {
+    \cs_new:cpn { @@_parse_model_ #1 :w  }
+      ##1 , ##2 , ##3 , ##4 , ##5 \s_@@_stop
+      {
+        {#1}
+        {
+          \@@_parse_number:n {##1} ~
+          \@@_parse_number:n {##2} ~
+          \@@_parse_number:n {##3} ~
+          \@@_parse_number:n {##4}
+        }
+      }
+  \cs_new_eq:cN { @@_parse_mix_ #1 :nw } \@@_parse_mix_cmyk:nw
+  }
+\cs_new_protected:Npn \@@_model_devicen_parse_generic:nn #1#2
+  {
+    \cs_new:cpn { @@_parse_model_ #1 :w  } ##1 , ##2 \s_@@_stop
+      {
+        {#1}
+        { \@@_model_devicen_parse:nw {#2} ##1 , ##2 , \q_nil , \s_@@_stop }
+      }
+    \cs_new:cpe { @@_parse_mix_ #1 :nw }
+      ##1 ##2 \s_@@_mark ##3 \s_@@_stop
+      {
+        \exp_not:N \@@_model_devicen_mix:nw {##1}
+          ##2 \c_space_tl \exp_not:N \q_nil \c_space_tl \exp_not:N \s_@@_mark
+          ##3 \c_space_tl \exp_not:N \q_nil \c_space_tl \exp_not:N \s_@@_stop
+      }
+  }
+\cs_new:Npn \@@_model_devicen_parse:nw #1#2 , #3 \s_@@_stop
+  {
+    \int_compare:nNnT {#1} > 0
+      {
+        \quark_if_nil:nTF {#2}
+          { \prg_replicate:nn {#1} { 0 ~ } }
+          {
+            \@@_parse_number:n {#2}
+            \int_compare:nNnT {#1} > 1 { ~ }
+            \exp_args:Nf \@@_model_devicen_parse:nw
+              { \int_eval:n { #1 - 1 } } #3 \s_@@_stop
+          }
+      }
+  }
+\cs_new:Npn \@@_model_devicen_mix:nw #1#2 ~ #3 \s_@@_mark #4 ~ #5 \s_@@_stop
+  {
+    \fp_eval:n { #2 * #1 + #4 * ( 1 - #1 ) }
+    \quark_if_nil:oF { \tl_head:w #3 \q_stop }
+      {
+        \c_space_tl
+        \@@_model_devicen_mix:nw {#1} #3 \s_@@_mark #5 \s_@@_stop
+      }
+  }
+%    \end{macrocode}
+%   构造淡色变换时，我们必须使用 PostScript。
+%   目标是让每个设备着色剂的最终淡色为
+%   \[
+%     1 - \prod_{n} (1 - X_{n} D_{X_{n}})
+%   \]
+%   其中 $X$ 是一个 DeviceN 着色剂，$D$ 是该 DeviceN 着色剂
+%   映射到的设备着色剂量。过程开始时，
+%   PostScript 栈将包含 $X_{n}$ 值，而我们有
+%   按每个 DeviceN 着色剂给出的 $D$ 值。因此对我们来说更方便的做法是
+%   依次取每个 DeviceN 着色剂，求出值
+%   $1 - X_{n} D_{X_{n}}$，边乘边算，最后做减法。
+%   这与 \pkg{colorspace} 不同：它按过程色拆分过程，
+%   在着色剂列表固定时效果更好。
+%   （\pkg{colorspace} 最多只支持 $4$ 个 DeviceN 颜色，
+%   且备选空间只支持 \texttt{cmyk}。）为此，
+%   我们首先需要知道目标颜色空间中的值数：
+%   这很容易处理，因为可能的范围很小。
+%   一旦有了该信息，用一些通用代码构建所需
+%   PostScript 就相对容易了。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_devicen_init:nnn #1#2#3
+  {
+    \exp_args:Ne \@@_model_devicen_init:nnnn
+      {
+        \str_case:nn {#2}
+          {
+            { cmyk } { 4 }
+            { gray } { 1 }
+            { rgb }  { 3 }
+          }
+      }
+      {#1} {#2} {#3}
+  }
+%    \end{macrocode}
+%   由于我们总是需要把备选值拆成若干部分，
+%   我们使用一个
+%   共享辅助宏，代码路径之间只有最小差别。淡色变换的构造尽可能
+%   用循环完成，这意味着 \texttt{DeviceN} 空间中设备颜色有一些
+%   低效：即使有潜在捷径，我们也一次滚动栈
+%   一个元素。不过那样就不需要特判。
+%   一旦搞定，我们就可以写出淡色变换对象，它将
+%   作为最后一个对象保留，直到搞定最后一步：着色剂
+%   列表。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_devicen_init:nnnn #1#2#3#4
+  {
+    \tl_set:Ne \l_@@_tmp_tl
+      { \prg_replicate:nn {#1} { 1.0 ~ }   }
+    \int_zero:N \l_@@_tmp_int
+    \clist_map_inline:nn {#4}
+      {
+        \int_incr:N \l_@@_tmp_int
+        \prop_get:NnN \g_@@_alternative_values_prop {##1}
+          \l_@@_value_tl
+        \exp_after:w \@@_model_devicen_transform:w
+          \l_@@_value_tl , 0 , 0 , 0 , \s_@@_stop {#1} {#2}
+      }
+    \tl_put_right:Ne \l_@@_tmp_tl
+      {
+        \prg_replicate:nn {#1}
+          { neg ~ 1.0 ~ add ~ #1 ~ -1 ~ roll ~ }
+        \int_eval:n { #2 + #1 } ~ #1 ~ roll
+        \prg_replicate:nn {#2} { ~ pop } ~
+        #1 ~ 1 ~ roll
+      }
+    \use:e
+      {
+        \@@_backend_devicen_init:nnn
+          {
+            \clist_map_function:nN {#4}
+              \@@_model_devicen_colorant:n
+          }
+          {
+            \str_case:nn {#3}
+              {
+                { cmyk } { /DeviceCMYK }
+                { gray } { /DeviceGray }
+                { rgb }  { /DeviceRGB }
+              }
+          }
+          { \exp_not:V \l_@@_tmp_tl }
+      }
+  }
+\cs_new_protected:Npn \@@_model_devicen_transform:w
+  #1 , #2 , #3 , #4 , #5 \s_@@_stop #6#7
+  {
+    \use:c { @@_model_devicen_transform_ #6 :nnnnn }
+      {#1} {#2} {#3} {#4} {#7}
+  }
+\cs_new_protected:cpn { @@_model_devicen_transform_1:nnnnn } #1#2#3#4#5
+  { \@@_model_devicen_transform:nnn {#5} { 1 } {#1} }
+\cs_new_protected:cpn { @@_model_devicen_transform_3:nnnnn } #1#2#3#4#5
+  {
+    \clist_map_inline:nn { #1 , #2 , #3 }
+      { \@@_model_devicen_transform:nnn {#5} { 3 } {##1} }
+  }
+\cs_new_protected:cpn { @@_model_devicen_transform_4:nnnnn } #1#2#3#4#5
+  {
+    \clist_map_inline:nn { #1 , #2 , #3 , #4 }
+      { \@@_model_devicen_transform:nnn {#5} { 4 } {##1} }
+  }
+\cs_new_protected:Npn \@@_model_devicen_transform:nnn #1#2#3
+  {
+    \tl_put_right:Ne \l_@@_tmp_tl
+      {
+        \fp_compare:nNnF {#3} = \c_zero_fp
+          {
+            \int_eval:n { #1 - \l_@@_tmp_int + #2 } ~ index ~
+              -#3 ~ mul ~ 1.0 ~ add ~ mul ~
+          }
+        #2 ~ -1 ~ roll ~
+      }
+  }
+\cs_new:Npn \@@_model_devicen_colorant:n #1
+  {
+    / \prop_item:Nn \g_@@_colorants_prop {#1} ~
+  }
+%    \end{macrocode}
+%   此处我们需要在 \TeX{} 层建立从 DeviceN 空间到备选空间的
+%   转换。这也意味着提供相互转换到其他基于参数的空间的
+%   方法。本质上做法与 PostScript 完全相同，
+%   只是用 \TeX{} 术语表达。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_devicen_convert:nnnn #1#2#3
+  {
+    \use:c { @@_model_devicen_convert_ #2 :nnn } {#1} {#3}
+  }
+\cs_generate_variant:Nn \@@_model_devicen_convert:nnnn { nnne }
+\cs_new_protected:Npn \@@_model_devicen_convert_cmyk:nnn #1#2
+  {
+    \tl_const:cn { c_@@_fallback_ #1 _tl } { cmyk }
+    \@@_model_devicen_convert:nnnnn {#1} { cmyk } { 4 } {#2}
+  }
+\cs_new_protected:Npn \@@_model_devicen_convert_gray:nnn #1#2
+  {
+    \tl_const:cn { c_@@_fallback_ #1 _tl } { gray }
+    \@@_model_devicen_convert:nnnnn {#1} { gray } { 1 } {#2}
+  }
+\cs_new_protected:Npn \@@_model_devicen_convert_rgb:nnn #1#2
+  {
+    \tl_const:cn { c_@@_fallback_ #1 _tl } { rgb }
+    \@@_model_devicen_convert:nnnnn {#1} { rgb } { 3 } {#2}
+  }
+\cs_new_protected:Npn \@@_model_devicen_convert:nnnnn #1#2#3#4#5
+  {
+    \cs_new:cpn { @@_convert_ #2 _ #1 :w } ##1 \s_@@_stop {#5}
+    \cs_new:cpe { @@_convert_ #1 _ #2 :w } ##1 \s_@@_stop
+      {
+        \exp_not:c { @@_convert_devicen_ #2 : \prg_replicate:nn {#3} { n } w }
+          \prg_replicate:nn {#3} { { 1 } }
+          ##1 ~ \exp_not:N \s_@@_mark
+          \clist_map_function:nN {#4} \@@_model_devicen_convert:n
+          {}
+          \exp_not:N \s_@@_stop
+      }
+  }
+\cs_new:Npn \@@_model_devicen_convert:n #1
+  {
+    {
+      \exp_args:Ne \@@_model_devicen_convert_aux:n
+        { \prop_item:Nn \g_@@_alternative_values_prop {#1} }
+    }
+  }
+\cs_new:Npn \@@_model_devicen_convert_aux:n #1
+  { \@@_model_devicen_convert_aux:w #1 , , , , \s_@@_stop }
+\cs_new:Npn \@@_model_devicen_convert_aux:w #1 , #2 , #3 , #4 , #5 \s_@@_stop
+  {
+    {#1}
+    \tl_if_blank:nF {#2}
+      {
+        {#2}
+        \tl_if_blank:nF {#3}
+          {
+            {#3}
+            \tl_if_blank:nF {#4} { {#4} }
+          }
+      }
+  }
+\cs_new:Npn \@@_convert_devicen_cmyk:nnnnw
+  #1#2#3#4#5 ~ #6 \s_@@_mark #7#8 \s_@@_stop
+  {
+    \@@_convert_devicen_cmyk:nnnnnnnnn {#5} {#1} {#2} {#3} {#4} #7
+      #6 \s_@@_mark #8 \s_@@_stop
+  }
+\cs_new:Npn \@@_convert_devicen_cmyk:nnnnnnnnn #1#2#3#4#5#6#7#8#9
+  {
+    \use:e
+      {
+        \exp_not:N \@@_convert_devicen_cmyk_aux:nnnnw
+          { \fp_eval:n { #2 * (1 - (#1 * #6)) } }
+          { \fp_eval:n { #3 * (1 - (#1 * #7)) } }
+          { \fp_eval:n { #4 * (1 - (#1 * #8)) } }
+          { \fp_eval:n { #5 * (1 - (#1 * #9)) } }
+      }
+  }
+\cs_new:Npn \@@_convert_devicen_cmyk_aux:nnnnw
+  #1#2#3#4 #5 \s_@@_mark #6 \s_@@_stop
+  {
+    \tl_if_blank:nTF {#5}
+      {
+        \fp_eval:n { 1 - #1 } ~
+        \fp_eval:n { 1 - #2 } ~
+        \fp_eval:n { 1 - #3 } ~
+        \fp_eval:n { 1 - #4 }
+      }
+      {
+        \@@_convert_devicen_cmyk:nnnnw {#1} {#2} {#3} {#4}
+          #5 \s_@@_mark #6 \s_@@_stop
+      }
+  }
+\cs_new:Npn \@@_convert_devicen_gray:nw
+  #1#2 ~ #3 \s_@@_mark #4#5 \s_@@_stop
+  {
+    \@@_convert_devicen_gray:nnn {#2} {#1} #4
+      #3 \s_@@_mark #5 \s_@@_stop
+  }
+\cs_new:Npn \@@_convert_devicen_gray:nnn #1#2#3
+  {
+    \exp_arsgs:Ne \@@_convert_devicen_gray_aux:nw
+      { \fp_eval:n { #2 * (1 - (#1 * #3)) } }
+  }
+\cs_new:Npn \@@_convert_devicen_gray_aux:nw
+  #1 #2 \s_@@_mark #3 \s_@@_stop
+  {
+    \tl_if_blank:nTF {#2}
+      { \fp_eval:n { 1 - #1 } }
+      {
+        \@@_convert_devicen_gray:nw {#1}
+          #2 \s_@@_mark #3 \s_@@_stop
+      }
+  }
+\cs_new:Npn \@@_convert_devicen_rgb:nnnw
+  #1#2#3#4 ~ #5 \s_@@_mark #6#7 \s_@@_stop
+  {
+    \@@_convert_devicen_rgb:nnnnnnn {#4} {#1} {#2} {#3} #6
+      #5 \s_@@_mark #7 \s_@@_stop
+  }
+\cs_new:Npn \@@_convert_devicen_rgb:nnnnnnn #1#2#3#4#5#6#7
+  {
+    \use:e
+      {
+        \exp_not:N \@@_convert_devicen_rgb_aux:nnnw
+          { \fp_eval:n { #2 * (1 - (#1 * #5)) } }
+          { \fp_eval:n { #3 * (1 - (#1 * #6)) } }
+          { \fp_eval:n { #4 * (1 - (#1 * #7)) } }
+      }
+  }
+\cs_new:Npn \@@_convert_devicen_rgb_aux:nnnw
+  #1#2#3 #4 \s_@@_mark #5 \s_@@_stop
+  {
+    \tl_if_blank:nTF {#4}
+      {
+        \fp_eval:n { 1 - #1 } ~
+        \fp_eval:n { 1 - #2 } ~
+        \fp_eval:n { 1 - #3 }
+      }
+      {
+        \@@_convert_devicen_rgb:nnnw {#1} {#2} {#3}
+          #4 \s_@@_mark #5 \s_@@_stop
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\c_@@_icc_colorspace_signatures_prop}
+%   ICC 文件头中指示底层
+%   颜色空间的签名。
+%   我们把它映射到三个值：分量数、对应白色的值以及范围。
+%    \begin{macrocode}
+\prop_const_from_keyval:Nn \c_@@_icc_colorspace_signatures_prop
+  {
+% Gray
+    47524159 = {1} {1} {0} {},
+% RGB
+    52474220 = {3} {0~0~0} {1~1~1} {},
+% CMYK
+    434D594B = {4} {0~0~0~1} {0~0~0~0} {},
+% Lab
+    4C616220 = {3} {0~0~0} {100~0~0} {0~100~-128~127~-128~127}
+  }
+%    \end{macrocode}
+% \end{variable}
+% \begin{macro}{\@@_model_iccbased:n}
+% \begin{macro}{\@@_model_iccbased:nn}
+% \begin{macro}{\@@_model_iccbased:nnn, \@@_model_iccbased_aux:nnn}
+%   对于 ICC 配置文件，我们需要一个文件名与分量数。
+%   文件名在此处理，以便后端把它当作字符串。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_iccbased:n #1
+  {
+    \prop_get:NnNTF \l_@@_tmp_prop { file }
+      \l_@@_tmp_tl
+      {
+        \exp_args:NV \@@_model_iccbased:nn
+          \l_@@_tmp_tl {#1}
+      }
+      {
+        \msg_error:nnn { color }
+          { ICCBased-requires-file } {#1}
+      }
+  }
+\cs_new_protected:Npn \@@_model_iccbased:nn #1#2
+  {
+    \prop_get:NeNTF \c_@@_icc_colorspace_signatures_prop
+      { \file_hex_dump:nnn { #1 } { 17 } { 20 } } \l_@@_tmp_tl
+      {
+        \exp_last_unbraced:NV \@@_model_iccbased_aux:nnnnnn
+          \l_@@_tmp_tl { #2 } { #1 }
+      }
+      {
+        \msg_error:nnn { color }
+        { ICCBased-unsupported-colorspace } {#2}
+      }
+  }
+%    \end{macrocode}
+%   此处我们可以使用与 DeviceN 方法相同的内部结构，因为我们知道
+%   分量数。无法进行转换，因此完全不需要
+%   担心这一点。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_model_iccbased_aux:nnnnnn #1#2#3#4#5#6
+  {
+    \@@_model_init:nnn {#5} { iccbased } {#3}
+    \tl_const:cn { c_@@_fallback_ #5 _tl } { gray }
+    \cs_new:cpn { @@_convert_ #5 _gray:w } ##1 \s_@@_stop { 0 }
+    \cs_new:cpn { @@_convert_gray_ #5 :w } ##1 \s_@@_stop { #2 }
+    \use:c { @@_model_devicen_parse_ #1 :nn } {#5} {#1}
+    \exp_args:Ne \@@_backend_iccbased_init:nnn
+      { \file_full_name:n {#6} } {#1} {#4}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{应用配置文件}
+%
+% \begin{macro}{\color_profile_apply:nn, \@@_profile_apply:nn}
+% \begin{macro}
+%   {
+%     \@@_profile_apply_gray:n ,
+%     \@@_profile_apply_rgb:n  ,
+%     \@@_profile_apply_cmyk:n
+%   }
+%   由于结果范围有限，此处主要是把数据交给
+%   后端。
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_profile_apply:nn #1#2
+  {
+    \exp_args:Ne \@@_profile_apply:nn
+      { \file_full_name:n {#1} } {#2}
+  }
+\cs_new_protected:Npn \@@_profile_apply:nn #1#2
+  {
+    \cs_if_exist_use:cF { @@_profile_apply_ \tl_to_str:n {#2} :n }
+      {
+        \msg_error:nnn { color } { ICC-Device-unknown } {#2}
+        \use_none:n
+      }
+        {#1}
+  }
+\cs_new_protected:Npn \@@_profile_apply_gray:n #1
+  {
+    \int_gincr:N \g_@@_model_int
+    \@@_backend_iccbased_device:nnn {#1} { Gray } { 1 }
+  }
+\cs_new_protected:Npn \@@_profile_apply_rgb:n #1
+  {
+    \int_gincr:N \g_@@_model_int
+    \@@_backend_iccbased_device:nnn {#1} { RGB } { 3 }
+  }
+\cs_new_protected:Npn \@@_profile_apply_cmyk:n #1
+  {
+    \int_gincr:N \g_@@_model_int
+    \@@_backend_iccbased_device:nnn {#1} { CMYK } { 4 }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{诊断}
+%
+% \begin{macro}{\color_show:n, \color_log:n, \@@_show:Nn}
+% \begin{macro}[EXP]{\@@_show:n}
+%   提取关于一个颜色的信息并为用户格式化：此处做法
+%   与键模块类似。
+%    \begin{macrocode}
+\cs_new_protected:Npn \color_show:n
+  { \@@_show:Nn \msg_show:nneeee }
+\cs_new_protected:Npn \color_log:n
+  { \@@_show:Nn \msg_log:nneeee }
+\cs_new_protected:Npn \@@_show:Nn #1#2
+  {
+    #1 { color } { show }
+      {#2}
+      {
+        \color_if_exist:nT {#2}
+          {
+            \exp_args:Nv \@@_show:n { l_@@_named_ #2 _tl }
+            \prop_map_function:cN
+              { l_@@_named_ #2 _prop }
+              \msg_show_item_unbraced:nn
+          }
+      }
+      { }
+      { }
+  }
+\cs_new:Npn \@@_show:n #1
+  {
+    \msg_show_item_unbraced:nn { model } {#1}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{消息}
+%
+%    \begin{macrocode}
+\msg_new:nnnn { color } { CIELAB-requires-illuminant }
+  { CIELAB~color~space~'#1'~require~an~illuminant. }
+  {
+    LaTeX~has~been~asked~to~create~a~separation~color~space~using~
+    CIELAB~specifications,~but~no~\\ \\
+    \iow_indent:n { illuminant~=~<basis> }
+    \\ \\
+    key~was~given~with~the~correct~information.~LaTeX~will~use~illuminant~
+    'd50'~for~recovery.
+  }
+\msg_new:nnnn { color } { conversion-not-available }
+  { No~model~conversion~available~from~'#1'~to~'#2'. }
+  {
+    LaTeX~has~been~asked~to~convert~a~color~from~model~'#1'~
+    to~model'#2',~but~there~is~no~method~available~to~do~that.
+  }
+\msg_new:nnnn { color } { DeviceN-inconsistent-alternative }
+  { DeviceN~color~spaces~require~a~single~alternative~space. }
+  {
+    LaTeX~has~been~asked~to~create~a~DeviceN~color~space~'#1',~
+    but~the~constituent~colors~do~not~have~a~common~alternative~
+    color.
+  }
+\msg_new:nnnn { color } { DeviceN-no-alternative }
+  { DeviceN~color~spaces~require~an~alternative~space. }
+  {
+    LaTeX~has~been~asked~to~create~a~DeviceN~color~space~'#1',~
+    but~the~constituent~colors~do~not~all~have~a~device-based~alternative.
+  }
+\msg_new:nnnn { color } { DeviceN-requires-names }
+  { DeviceN~color~space~'#1'~require~a~list~of~names. }
+  {
+    LaTeX~has~been~asked~to~create~a~DeviceN~color~space,~
+    but~no~\\ \\
+    \iow_indent:n { names~=~<names> }
+    \\ \\
+    key~was~given~with~the~correct~information.
+  }
+\msg_new:nnnn { color } { ICC-Device-unknown }
+  { Unknown~device~color~space~'#1'. }
+  {
+    LaTeX~has~been~asked~to~apply~an~ICC~profile~but~the~device~color~space~
+    '#1'~is~unknown.
+  }
+\msg_new:nnnn { color } { ICCBased-unsupported-colorspace }
+  { ICCBased~color~space~'#1'~uses~an~unsupported~data~color~space. }
+  {
+    LaTeX~has~been~asked~to~create~a~ICCBased~colorspace,~but~the~
+    used~data~colorspace~is~not~supported.~ICC~profiles~used~for~
+    defining~a~ICCBased~colorspace~should~use~a~Lab,~RGB,~or~
+    CMYK~data~colorspace.~LaTeX~will~ignore~this~request.
+  }
+\msg_new:nnnn { color } { ICCBased-requires-file }
+  { ICCBased~color~space~'#1'~require~an~file. }
+  {
+    LaTeX~has~been~asked~to~create~an~ICCBased~color~space,~but~no~\\ \\
+    \iow_indent:n { file~=~<name> }
+    \\ \\
+    key~was~given~with~the~correct~information.~LaTeX~will~ignore~this~
+    request.
+  }
+\msg_new:nnnn { color } { model-already-defined }
+  { Color~model~'#1'~already~defined. }
+  {
+    LaTeX~was~asked~to~define~a~new~color~model~called~'#1',~but~
+    this~color~model~already~exists.
+  }
+\msg_new:nnnn { color } { out-of-range }
+  { Input~value~#1~out~of~range~[#2,~#3]. }
+  {
+    LaTeX~was~expecting~a~value~in~the~range~[#2,~#3]~as~part~of~a~color,~
+    but~you~gave~#1.~LaTeX~will~assume~you~meant~the~limit~of~the~range~
+    and~continue.
+  }
+\msg_new:nnnn { color } { separation-alternative-model }
+  { Separation~color~space~'#1'~require~an~alternative~model. }
+  {
+    LaTeX~has~been~asked~to~create~a~separation~color~space,~
+    but~no~\\ \\
+    \iow_indent:n { alternative-model~=~<model> }
+    \\ \\
+    key~was~given~with~the~correct~information.
+  }
+\msg_new:nnnn { color } { separation-alternative-values }
+  { Separation~color~space~'#1'~require~values~for~the~alternative~space. }
+  {
+    LaTeX~has~been~asked~to~create~a~separation~color~space,~
+    but~no~\\ \\
+    \iow_indent:n { alternative-values~=~<model> }
+    \\ \\
+    key~was~given~with~the~correct~information.
+  }
+\msg_new:nnnn { color } { separation-requires-name }
+  { Separation~color~space~'#1'~require~a~formal~name. }
+  {
+    LaTeX~has~been~asked~to~create~a~separation~color~space,~
+    but~no~\\ \\
+    \iow_indent:n { name~=~<formal~name> }
+    \\ \\
+    key~was~given~with~the~correct~information.
+  }
+\msg_new:nnn { color } { unhandled-model }
+  {
+    Unhandled~color~model~in~LaTeX2e~value~"#1":
+    \\ \\
+    falling~back~on~grayscale.
+  }
+\msg_new:nnnn { color } { unknown-color }
+  { Unknown~color~'#1'. }
+  {
+    LaTeX~has~been~asked~to~use~a~color~named~'#1',~
+    but~this~has~never~been~defined.
+  }
+\msg_new:nnnn { color } { unknown-alternative-model }
+  { Separation~color~space~'#1'~require~an~valid~alternative~space. }
+  {
+    LaTeX~has~been~asked~to~create~a~separation~color~space,~
+    but~the~model~given~as\\ \\
+    \iow_indent:n { alternative-model~=~<model> }
+    \\ \\
+    is~unknown.
+  }
+\msg_new:nnnn { color } { unknown-export-format }
+  { Unknown~export~format~'#1'. }
+  {
+    LaTeX~has~been~asked~to~export~a~color~in~format~'#1',~
+    but~this~has~never~been~defined.
+  }
+\msg_new:nnnn { color } { unknown-CIELAB-illuminant }
+  { Unknown~illuminant~model~'#1'. }
+  {
+    LaTeX~has~been~asked~to~use~create~a~color~space~using~CIELAB~
+    illuminant~'#1',~but~this~does~not~exist.
+  }
+\msg_new:nnnn { color } { unknown-model }
+  { Unknown~color~model~'#1'. }
+  {
+    LaTeX~has~been~asked~to~use~a~color~model~called~'#1',~
+    but~this~model~is~not~set~up.
+  }
+\msg_new:nnnn { color } { unknown-model-type }
+  { Unknown~color~model~type~'#1'. }
+  {
+    LaTeX~has~been~asked~to~create~a~new~color~model~called~'#1',~
+    but~this~type~of~model~was~never~set~up.
+  }
+\prop_gput:Nnn \g_msg_module_name_prop { color } { LaTeX }
+\prop_gput:Nnn \g_msg_module_type_prop { color } { }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+\msg_new:nnn { color } { show }
+  {
+    The~color~#1~
+    \tl_if_empty:nTF {#2}
+      { is~undefined. }
+      { has~the~properties: #2 }
+  }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

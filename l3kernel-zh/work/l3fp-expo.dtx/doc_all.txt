@@ -1,0 +1,593 @@
+===== L3ZH DOC SEGMENT 0000  (24 lines) =====
+\iffalse meta-comment
+
+File: l3fp-expo.dtx
+
+Copyright (C) 2011-2026 The LaTeX Project
+
+It may be distributed and/or modified under the conditions of the
+LaTeX Project Public License (LPPL), either version 1.3c of this
+license or (at your option) any later version.  The latest version
+of this license is in the file
+
+https://www.latex-project.org/lppl.txt
+
+This file is part of the "l3kernel bundle" (The Work in LPPL)
+and all files in that bundle must be distributed together.
+
+-----------------------------------------------------------------------
+
+The development version of the bundle can be found at
+
+https://github.com/latex3/latex3
+
+for those people who are interested.
+
+===== L3ZH DOC SEGMENT 0001  (26 lines) =====
+\fi
+
+\title{^^A
+The \pkg{l3fp-expo} module\\
+Floating point exponential-related functions^^A
+}
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3fp-expo} implementation}
+
+===== L3ZH DOC SEGMENT 0002  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0003  (8 lines) =====
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_exp:N   ,
+\@@_parse_word_ln:N    ,
+\@@_parse_word_fact:N,
+}
+Unary functions.
+===== L3ZH DOC SEGMENT 0004  (57 lines) =====
+\end{macro}
+
+\subsection{Logarithm}
+
+\subsubsection{Work plan}
+
+As for many other functions, we filter out special cases in
+\cs{@@_ln_o:w}.  Then \cs{@@_ln_npos_o:w} receives a positive normal
+number, which we write in the form $a\cdot 10^{b}$ with $a\in[0.1,1)$.
+
+\emph{The rest of this section is actually not in sync with the code.
+Or is the code not in sync with the section?  In the current code,
+$c\in [1,10]$ is such that $0.7\leq ac < 1.4$.}
+
+We are given a positive normal number, of the form $a\cdot 10^{b}$
+with $a\in[0.1,1)$.  To compute its logarithm, we find a small integer
+$5\leq c < 50$ such that $0.91 \leq a c / 5 < 1.1$, and use the
+relation
+\begin{equation*}
+\ln (a \cdot 10^b) = b \cdot \ln (10) - \ln (c/5) + \ln (ac/5).
+\end{equation*}
+The logarithms $\ln(10)$ and $\ln(c/5)$ are looked up in a table.  The
+last term is computed using the following Taylor series of $\ln$ near
+$1$:
+\begin{equation*}
+\ln\left(\frac{ac}{5}\right)
+= \ln\left(\frac{1+t}{1-t}\right)
+= 2t\left(1 + t^2 \left(\frac{1}{3} + t^2 \left(\frac{1}{5}
++ t^2 \left(\frac{1}{7} + t^2 \left( \frac{1}{9} + \cdots
+\right)\right)\right)\right)\right)
+\end{equation*}
+where $t=1-10/(ac+5)$.  We can now see one reason for the choice of
+$ac\sim 5$: then $ac+5=10(1-\epsilon)$ with $-0.05<\epsilon\leq
+0.045$, hence
+\begin{equation*}
+t = \frac{\epsilon}{1-\epsilon}
+= \epsilon (1+\epsilon)(1+\epsilon^2)(1+\epsilon^4)\ldots,
+\end{equation*}
+is not too difficult to compute.
+
+\subsubsection{Some constants}
+
+\begin{variable}
+{
+\c_@@_ln_i_fixed_tl ,
+\c_@@_ln_ii_fixed_tl ,
+\c_@@_ln_iii_fixed_tl ,
+\c_@@_ln_iv_fixed_tl ,
+\c_@@_ln_vi_fixed_tl ,
+\c_@@_ln_vii_fixed_tl ,
+\c_@@_ln_viii_fixed_tl ,
+\c_@@_ln_ix_fixed_tl ,
+\c_@@_ln_x_fixed_tl,
+}
+A few values of the logarithm as extended fixed point numbers.
+Those are needed in the implementation.  It turns out that we don't
+need the value of $\ln(5)$.
+===== L3ZH DOC SEGMENT 0005  (10 lines) =====
+\end{variable}
+
+\subsubsection{Sign, exponent, and special numbers}
+
+\begin{macro}[EXP]{\@@_ln_o:w}
+The logarithm of negative numbers (including $-\infty$ and $-0$)
+raises the \enquote{invalid} exception.  The logarithm of $+0$ is
+$-\infty$, raising a division by zero exception.  The logarithm of
+$+\infty$ or a \texttt{nan} is itself.  Positive normal numbers call
+\cs{@@_ln_npos_o:w}.
+===== L3ZH DOC SEGMENT 0006  (8 lines) =====
+\end{macro}
+
+\subsubsection{Absolute ln}
+
+\begin{macro}[EXP]{\@@_ln_npos_o:w}
+We catch the case of a significand very close to $0.1$ or to $1$.
+In all other cases, the final result is at least $10^{-4}$, and
+then an error of $0.5\cdot 10^{-20}$ is acceptable.
+===== L3ZH DOC SEGMENT 0007  (11 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_ln_significand:NNNNnnnN}
+\begin{syntax}
+\cs{@@_ln_significand:NNNNnnnN} \meta{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4} \meta{continuation}
+\end{syntax}
+This function expands to
+\begin{syntax}
+\meta{continuation} \Arg{Y_1} \Arg{Y_2} \Arg{Y_3} \Arg{Y_4} \Arg{Y_5} \Arg{Y_6} \cs{@@_sep:}
+\end{syntax}
+where $Y = - \ln(X)$ as an extended fixed point.
+===== L3ZH DOC SEGMENT 0008  (5 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_ln_x_ii:wnnnn}
+We have thus found $c \in [1,10]$ such that $0.7\leq ac < 1.4$
+in all cases. Compute $ 1 + x = 1 + ac \in [1.7,2.4)$.
+===== L3ZH DOC SEGMENT 0009  (70 lines) =====
+The Taylor series to be used is expressed in terms of
+$t = (x-1)/(x+1) = 1 - 2/(x+1)$. We now compute the
+quotient with extended precision, reusing some code
+from \cs{@@_/_o:ww}. Note that $1+x$ is known exactly.
+
+To reuse notations from \pkg{l3fp-basics}, we want to
+compute $ A / Z $ with $ A = 2 $ and $ Z = x + 1 $.
+In \pkg{l3fp-basics}, we considered the case where
+both $A$ and $Z$ are arbitrary, in the range $[0.1,1)$,
+and we had to monitor the growth of the sequence of
+remainders $A$, $B$, $C$, etc. to ensure that no overflow
+occurred during the computation of the next quotient.
+The main source of risk was our choice to define the
+quotient as roughly $10^9 \cdot A / 10^5 \cdot Z$: then
+$A$ was bound to be below $2.147\cdots$, and this limit
+was never far.
+
+In our case, we can simply work with $10^8 \cdot A$ and
+$10^4 \cdot Z$, because our reason to work with higher
+powers has gone: we needed the integer $y \simeq 10^5 \cdot Z$
+to be at least $10^4$, and now, the definition
+$y \simeq 10^4 \cdot Z$ suffices.
+
+Let us thus define $y = \left\lfloor 10^4 \cdot Z \right\rfloor + 1
+\in ( 1.7 \cdot 10^4, 2.4 \cdot 10^4 ] $, and
+\[
+Q_{1}
+=
+\left\lfloor
+\frac {\left\lfloor 10^8 \cdot A\right\rfloor} {y} - \frac{1}{2}
+\right\rfloor.
+\]
+(The $1/2$ comes from how \eTeX{} rounds.) As for division, it is
+easy to see that $Q_{1} \leq 10^4 A / Z$, i.e., $Q_{1}$
+is an underestimate.
+
+Exactly as we did for division, we set $B = 10^4 A - Q_{1}Z$. Then
+\begin{align*}
+10^4 B
+& \leq
+A_{1}A_{2}.A_{3}A_{4}
+- \left( \frac{A_{1}A_{2}}{y} - \frac{3}{2} \right) 10^4 Z
+\\
+& \leq
+A_{1}A_{2} \left( 1 - \frac{10^4 Z}{y} \right) + 1 + \frac{3}{2} y
+\\
+& \leq
+10^8 \frac{A}{y} + 1 + \frac{3}{2} y
+\end{align*}
+In the same way, and using $1.7\cdot 10^4\leq y\leq 2.4\cdot 10^4$,
+and convexity, we get
+\begin{align*}
+10^4 A &= 2\cdot 10^4 \\
+10^4 B &\leq 10^8 \frac{A}{y} + 1.6 y \leq 4.7\cdot 10^4\\
+10^4 C &\leq 10^8 \frac{B}{y} + 1.6 y \leq 5.8\cdot 10^4\\
+10^4 D &\leq 10^8 \frac{C}{y} + 1.6 y \leq 6.3\cdot 10^4\\
+10^4 E &\leq 10^8 \frac{D}{y} + 1.6 y \leq 6.5\cdot 10^4\\
+10^4 F &\leq 10^8 \frac{E}{y} + 1.6 y \leq 6.6\cdot 10^4\\
+\end{align*}
+Note that we compute more steps than for division: since $t$ is
+not the end result, we need to know it with more accuracy
+(on the other hand, the ending is much simpler, as we don't
+need an exact rounding for transcendental functions, but just
+a faithful rounding).
+^^A todo: doc
+
+\begin{syntax}
+\cs{@@_ln_x_iv:wnnnnnnnn} \meta{1 or 2} \meta{8d} \cs{@@_sep:} \Arg{4d} \Arg{4d} \meta{fixed-tl}
+\end{syntax}
+The number is $x$. Compute $y$ by adding 1 to the five first digits.
+===== L3ZH DOC SEGMENT 0010  (30 lines) =====
+We now have essentially
+^^A todo: determine error on $Q_{6}$ (probably $6.7$),
+^^A todo: conclude the final result is off by $<10^{-23}$
+\begin{syntax}
+\cs{@@_ln_div_after:Nw} \meta{fixed tl}
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{1}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{2}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{3}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{4}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{5}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{6}$ \cs{@@_sep:}
+\meta{exponent} \cs{@@_sep:} \meta{continuation}
+\end{syntax}
+where \meta{fixed tl} holds the logarithm of a number
+in $[1,10]$, and \meta{exponent} is
+the exponent. Also, the expansion is done backwards. Then
+\cs{@@_div_significand_pack:NNN} puts things in the
+correct order to add the $Q_{i}$ together and put \cs{@@_sep:}s
+between each piece. Once those have been expanded, we get
+\begin{syntax}
+\cs{@@_ln_div_after:Nw} \meta{fixed-tl} \meta{1d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:}
+~~\meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:}
+~~\meta{4d} \cs{@@_sep:} \meta{exponent} \cs{@@_sep:}
+\end{syntax}
+^^A todo: redoc.
+Just as with division, we know that the first two digits
+are |1| and |0| because of bounds on the final result of
+the division $2/(x+1)$, which is between roughly $0.8$ and $1.2$.
+We then compute $1-2/(x+1)$, after testing whether $2/(x+1)$ is
+greater than or smaller than $1$.
+===== L3ZH DOC SEGMENT 0011  (11 lines) =====
+
+\begin{syntax}
+\cs{@@_ln_t_large:NNw} \meta{sign} \meta{fixed tl}
+~~\meta{t_1}\cs{@@_sep:} \meta{t_2} \cs{@@_sep:} \meta{t_3}\cs{@@_sep:} \meta{t_4}
+~~\cs{@@_sep:} \meta{t_5} \cs{@@_sep:} \meta{t_6}\cs{@@_sep:}
+~~\meta{exponent} \cs{@@_sep:} \meta{continuation}
+\end{syntax}
+Compute the square $|t|^2$, and keep $|t|$ at the end with its
+sign. We know that $|t|<0.1765$, so every piece has at most $4$
+digits. However, since we were not careful in \cs{@@_ln_t_small:w},
+they can have less than $4$ digits.
+===== L3ZH DOC SEGMENT 0012  (19 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_ln_Taylor:wwNw}
+Denoting $T=t^2$, we get
+\begin{syntax}
+\cs{@@_ln_Taylor:wwNw}
+~~\Arg{T_1} \Arg{T_2} \Arg{T_3} \Arg{T_4} \Arg{T_5} \Arg{T_6} \cs{@@_sep:} \cs{@@_sep:}
+~~\Arg{(2t)_1} \Arg{(2t)_2} \Arg{(2t)_3} \Arg{(2t)_4} \Arg{(2t)_5} \Arg{(2t)_6} \cs{@@_sep:}
+~~|{| \cs{@@_ln_c:NwNw} \meta{sign} |}|
+~~\meta{fixed tl} \meta{exponent} \cs{@@_sep:} \meta{continuation}
+\end{syntax}
+And we want to compute
+\[
+\ln\left(\frac{1+t}{1-t}\right)
+= 2t\left(1 + T \left(\frac{1}{3} + T \left(\frac{1}{5}
++ T \left(\frac{1}{7} + T \left( \frac{1}{9} + \cdots
+\right)\right)\right)\right)\right)
+\]
+The process looks as follows (\cs{@@_sep:} represented by |;|)
+===== L3ZH DOC SEGMENT 0013  (4 lines) =====
+^^A todo: doc
+
+This uses the routine for dividing a number by a small integer
+(${}<10^4$).
+===== L3ZH DOC SEGMENT 0014  (16 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_ln_c:NwNw}
+\begin{syntax}
+\cs{@@_ln_c:NwNw} \meta{sign}
+~~\Arg{r_1} \Arg{r_2} \Arg{r_3} \Arg{r_4} \Arg{r_5} \Arg{r_6} \cs{@@_sep:}
+~~\meta{fixed tl} \meta{exponent} \cs{@@_sep:} \meta{continuation}
+\end{syntax}
+We are now reduced to finding $\ln(c)$ and $\meta{exponent}\ln(10)$
+in a table, and adding it to the mixture. The first step is to
+get $\ln(c) - \ln(x) = - \ln(a)$, then we get $|b|\ln(10)$ and add
+or subtract.
+
+For now, $\ln(x)$ is given as $\cdot 10^0$. Unless both the exponent
+is $1$ and $c=1$, we shift to working in units of $\cdot 10^4$,
+since the final result is at least $\ln(10/7) \simeq 0.35$.
+===== L3ZH DOC SEGMENT 0015  (18 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_ln_exponent:wn}
+\begin{syntax}
+\cs{@@_ln_exponent:wn}
+~~\Arg{s_1} \Arg{s_2} \Arg{s_3} \Arg{s_4} \Arg{s_5} \Arg{s_6} \cs{@@_sep:}
+~~\Arg{exponent}
+\end{syntax}
+Compute \meta{exponent} times $\ln(10)$. Apart from the cases where
+\meta{exponent} is $0$ or $1$, the result is necessarily at
+least $\ln(10) \simeq 2.3$ in magnitude. We can thus drop the least
+significant $4$ digits. In the case of a very large (positive or
+negative) exponent, we can (and we need to) drop $4$ additional
+digits, since the result is of order $10^4$. Naively, one would
+think that in both cases we can drop $4$ more digits than we do,
+but that would be slightly too tight for rounding to happen correctly.
+Besides, we already have addition and subtraction for $24$ digits
+fixed point numbers.
+===== L3ZH DOC SEGMENT 0016  (2 lines) =====
+Now we painfully write all the cases.\footnote{Bruno: do rounding.}
+No overflow nor underflow can happen, except when computing \texttt{ln(1)}.
+===== L3ZH DOC SEGMENT 0017  (4 lines) =====
+For small exponents, we just drop one block of digits, and set the
+exponent of the log to $4$ (minus any shift coming from leading zeros
+in the conversion from fixed point to floating point). Note that here
+the exponent has been made positive.
+===== L3ZH DOC SEGMENT 0018  (7 lines) =====
+\end{macro}
+
+\subsection{Exponential}
+
+\subsubsection{Sign, exponent, and special numbers}
+
+\begin{macro}[EXP]{\@@_exp_o:w}
+===== L3ZH DOC SEGMENT 0019  (3 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_exp_normal_o:w, \@@_exp_pos_o:Nnwnw, \@@_exp_overflow:NN}
+===== L3ZH DOC SEGMENT 0020  (10 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_exp_Taylor:Nnnwn}
+\begin{macro}[EXP]{\@@_exp_Taylor_loop:www, \@@_exp_Taylor_break:Nww}
+This function is called for numbers in the range $[10^{-9},
+10^{-1})$.  We compute $10$ terms of the Taylor series.  The
+first argument is irrelevant (rounding digit used by some other
+functions).  The next three arguments, at least $16$ digits,
+delimited by a \cs{@@_sep:}, form a fixed point number, so we pack it
+in blocks of $4$ digits.
+===== L3ZH DOC SEGMENT 0021  (17 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{variable}{\c_@@_exp_intarray}
+The integer array has $6\times 9\times 4=216$ items encoding the
+values of $\exp(j\times 10^i)$ for $j=1,\dots,9$ and $i=-1,\dots,4$.
+Each value is expressed as $\simeq 10^p \times 0.m_1m_2m_3$ with
+three $8$-digit blocks $m_1$, $m_2$, $m_3$ and an integer
+exponent~$p$ (one more than the scientific exponent), and these are
+stored in the integer array as four items: $p$, $10^8+m_1$,
+$10^8+m_2$, $10^8+m_3$.  The various exponentials are stored in
+increasing order of $j\times 10^i$.
+
+Storing this data in an integer array makes it slightly harder to
+access (slower, too), but uses $16$ bytes of memory per exponential
+stored, while storing as tokens used around $40$ tokens; tokens have
+an especially large footprint in Unicode-aware engines.
+===== L3ZH DOC SEGMENT 0022  (23 lines) =====
+\end{variable}
+
+\begin{macro}[rEXP]
+{
+\@@_exp_pos_large:NnnNwn ,
+\@@_exp_large_after:wwn ,
+\@@_exp_large:NwN ,
+\@@_exp_intarray:w ,
+\@@_exp_intarray_aux:w ,
+}
+The first two arguments are irrelevant (a rounding digit, and a
+brace group with $8$ zeros).  The third argument is the integer part
+of our number, then we have the decimal part delimited by a
+\cs{@@_sep:}, and finally the exponent, in the range $[0,5]$.  Remove
+leading zeros from the integer part: putting |#4| in there too
+ensures that an integer part of $0$ is also removed.  Then read
+digits one by one, looking up $\exp(\meta{digit}\cdot
+10^{\meta{exponent}})$ in a table, and multiplying that to the
+current total.  The loop is done by \cs{@@_exp_large:NwN}, whose
+|#1| is the \meta{exponent}, |#2| is the current mantissa, and |#3|
+is the \meta{digit}.  At the end, \cs{@@_exp_large_after:wwn} moves
+on to the Taylor series, eventually multiplied with the mantissa
+that we have just computed.
+===== L3ZH DOC SEGMENT 0023  (45 lines) =====
+\end{macro}
+
+\subsection{Power}
+
+Raising a number $a$ to a power $b$ leads to many distinct situations.
+\begin{center}\def\abs#1{\lvert #1\rvert}
+\begin{tabular}{>{$}c<{$}|*8{>{$}l<{$}}}
+a^b          &-\infty &(-\infty,-0)  &-\text{integer}     &\pm 0 &+\text{integer}   &(0,\infty)      &+\infty &\nan \\ \hline
++\infty      &+0      &\multicolumn{2}{c}{$+0$}           &+1    &\multicolumn{2}{c}{$+\infty$}      &+\infty &\nan \\
+(1,\infty)   &+0      &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+1    &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+\infty &\nan \\
++1           &+1      &\multicolumn{2}{c}{$+1$}           &+1    &\multicolumn{2}{c}{$+1$}           &+1      &+1   \\
+(0,1)        &+\infty &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+1    &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+0      &\nan \\
++0           &+\infty &\multicolumn{2}{c}{$+\infty$}      &+1    &\multicolumn{2}{c}{$+0$}           &+0      &\nan \\
+-0           &+\infty &\nan          &(-1)^b\infty        &+1    &(-1)^b 0          &+0              &+0      &\nan \\
+(-1,0)       &+\infty &\nan          &(-1)^b\abs{a}^{b}   &+1    &(-1)^b\abs{a}^{b} &\nan            &+0      &\nan \\
+-1           &+1      &\nan          &(-1)^b              &+1    &(-1)^b            &\nan            &+1      &\nan \\
+(-\infty,-1) &+0      &\nan          &(-1)^b\abs{a}^{b}   &+1    &(-1)^b\abs{a}^{b} &\nan            &+\infty &\nan \\
+-\infty      &+0      &+0            &(-1)^b 0            &+1    &(-1)^b\infty      &\nan            &+\infty &\nan \\
+\nan         &\nan    &\nan          &\nan                &+1    &\nan              &\nan            &\nan    &\nan \\
+\end{tabular}
+\end{center}
+We distinguished in this table the cases of finite (positive or
+negative) integer exponents, as $(-1)^b$ is defined in that case.
+One peculiarity of this operation is that $\nan^0 = 1^\nan = 1$,
+because this relation is obeyed for any number, even $\pm\infty$.
+
+\begin{macro}[EXP]+\@@_^_o:ww+
+We cram most of the tests into a single function to save csnames.
+First treat the case $b=0$: $a^0=1$ for any $a$, even \texttt{nan}.
+Then test the sign of $a$.
+\begin{itemize}
+\item If it is positive, and $a$ is a normal number, call
+\cs{@@_pow_normal_o:ww} followed by the two \texttt{fp} $a$ and $b$.
+For $a=+0$ or $+\inf$, call \cs{@@_pow_zero_or_inf:ww} instead, to
+return either $+0$ or $+\infty$ as appropriate.
+\item If $a$ is a \texttt{nan}, then skip to the next \cs{@@_sep:}
+(which happens to be conveniently the end of $b$) and return
+\texttt{nan}.
+\item Finally, if $a$ is negative, compute $|a|^b$
+(\cs{@@_pow_normal_o:ww} which ignores the sign of its first
+operand), and keep an extra copy of $a$ and $b$ (the second brace
+group, containing \{~$b$~$a$~\}, is inserted between $a$ and $b$).
+Then do some tests to find the final sign of the result if it
+exists.
+\end{itemize}
+===== L3ZH DOC SEGMENT 0024  (11 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_pow_zero_or_inf:ww}
+Raising $-0$ or $-\infty$ to \texttt{nan} yields \texttt{nan}.  For
+other powers, the result is $+0$ if $0$ is raised to a positive
+power or $\infty$ to a negative power, and $+\infty$ otherwise.
+Thus, if the type of $a$ and the sign of $b$ coincide, the result
+is~$0$, since those conveniently take the same possible values, $0$
+and~$2$.  Otherwise, either $a=\pm\infty$ and $b>0$ and the result
+is $+\infty$, or $a=\pm 0$ with $b<0$ and we have a division by zero
+unless $b=-\infty$.
+===== L3ZH DOC SEGMENT 0025  (16 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_pow_normal_o:ww}
+We have in front of us $a$, and $b\neq 0$, we know that $a$ is a
+normal number, and we wish to compute $\lvert a\rvert^{b}$.  If
+$\lvert a\rvert=1$, we return $1$, unless $a=-1$ and $b$ is
+\texttt{nan}.  Indeed, returning $1$ at this point would wrongly
+raise \enquote{invalid} when the sign is considered.  If $\lvert
+a\rvert\neq 1$, test the type of $b$:
+\begin{itemize}
+\item[0] Impossible, we already filtered $b=\pm 0$.
+\item[1] Call \cs{@@_pow_npos_o:Nww}.
+\item[2] Return $+\infty$ or $+0$ depending on the sign of $b$ and
+whether the exponent of $a$ is positive or not.
+\item[3] Return $b$.
+\end{itemize}
+===== L3ZH DOC SEGMENT 0026  (15 lines) =====
+\end{macro}
+
+^^A todo: check that we compute ln to 21 digits!
+\begin{macro}[EXP]{\@@_pow_npos_o:Nww}
+We now know that $a\neq\pm 1$ is a normal number, and $b$ is a
+normal number too.  We want to compute $\lvert a\rvert^{b} = (\lvert
+x\rvert\cdot 10^{n})^{y\cdot 10^{p}} = \exp((\ln\lvert x\rvert + n
+\ln(10))\cdot y \cdot 10^{p}) = \exp(z)$.  To compute the
+exponential accurately, we need to know the digits of $z$ up to the
+$16$-th position.  Since the exponential of $10^{5}$ is infinite, we
+only need at most $21$ digits, hence the fixed point result of
+\cs{@@_ln_o:w} is precise enough for our needs.  Start an integer
+expression for the decimal exponent of $e^{\lvert z\rvert}$.  If $z$
+is negative, negate that decimal exponent, and prepare to take the
+inverse when converting from the fixed point to the floating point result.
+===== L3ZH DOC SEGMENT 0027  (7 lines) =====
+\end{macro}
+
+^^A begin[todo]
+\begin{macro}[EXP]{\@@_pow_npos_aux:NNnww}
+The first argument is the conversion function from fixed point to
+float.  Then comes an exponent and the $4$ brace groups of $x$,
+followed by $b$.  Compute $-\ln(x)$.
+===== L3ZH DOC SEGMENT 0028  (13 lines) =====
+\end{macro}
+^^A end[todo]
+
+\begin{macro}[EXP]{\@@_pow_neg:www, \@@_pow_neg_aux:wNN}
+This function is followed by three floating point numbers: $|a|^b$,
+$a\in[-\infty,-0]$, and $b$.  If $b$ is an even integer (case $-1$),
+$a^b=|a|^b$.  If $b$ is an odd integer (case $0$), $a^b=-|a|^b$,
+obtained by a call to \cs{@@_pow_neg_aux:wNN}.  Otherwise, the sign is
+undefined.  This is invalid, unless $|a|^b$ turns out to be $+0$ or
+\texttt{nan}, in which case we return that as $a^b$.  In particular,
+since the underflow detection occurs before \cs{@@_pow_neg:www} is
+called, |(-0.1)**(12345.67)| gives $+0$ rather than complaining
+that the sign is not defined.
+===== L3ZH DOC SEGMENT 0029  (18 lines) =====
+^^A todo: is this \@@_exp_after_o:w necessary?  Appropriate?
+\end{macro}
+
+\begin{macro}[rEXP]
+{
+\@@_pow_neg_case:w, \@@_pow_neg_case_aux:nnnnn,
+\@@_pow_neg_case_aux:Nnnw
+}
+This function expects a floating point number, and determines its
+\enquote{parity}.  It should be used after \cs{if_case:w} or in an
+integer expression.  It gives $-1$ if the number is an even integer,
+$0$~if the number is an odd integer, and $1$~otherwise.  Zeros and
+$\pm\infty$ are even (because very large finite floating points are
+even), while \texttt{nan} is a non-integer.  The sign of normal
+numbers is irrelevant to parity.  After \cs{@@_decimate:nNnnnn} the
+argument |#1| of \cs{@@_pow_neg_case_aux:Nnnw} is a rounding digit,
+|0|~if and only if the number was an integer, and |#3| is the $8$
+least significant digits of that integer.
+===== L3ZH DOC SEGMENT 0030  (7 lines) =====
+\end{macro}
+
+\subsection{Factorial}
+
+\begin{variable}{\c_@@_fact_max_arg_int}
+The maximum integer whose factorial fits in the exponent range is
+$3248$, as $3249!\sim 10^{10000.8}$
+===== L3ZH DOC SEGMENT 0031  (10 lines) =====
+\end{variable}
+
+\begin{macro}[EXP]{\@@_fact_o:w}
+First detect $\pm 0$ and $+\infty$ and \texttt{nan}.  Then note that
+factorial of anything with a negative sign (except $-0$) is
+undefined.  Then call \cs{@@_small_int:wTF} to get an integer as the
+argument, and start a loop.  This is not the most efficient way of
+computing the factorial, but it works all right.  Of course we work
+with $24$ digits instead of~$16$.  It is easy to check that
+computing factorials with this precision is enough.
+===== L3ZH DOC SEGMENT 0032  (8 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_fact_pos_o:w, \@@_fact_int_o:w}
+Then check the input is an integer, and call
+\cs{@@_facorial_int_o:n} with that \texttt{int} as an argument.  If
+it's too big the factorial overflows.  Otherwise call
+\cs{@@_sanitize:Nw} with a positive sign marker~|0| and an integer
+expression that will mop up any exponent in the calculation.
+===== L3ZH DOC SEGMENT 0033  (15 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_fact_loop_o:w}
+The loop receives an integer |#1| whose factorial we want to
+compute, which we progressively decrement, and the result so far as
+an extended-precision number |#2| in the form
+\meta{exponent}|,|\meta{mantissa}\cs{@@_sep:}.  The loop goes in steps of two
+because we compute |#1*#1-1| as an integer expression (it must fit
+since |#1| is at most $3248$), then multiply with the result so far.
+We don't need to fill in most of the mantissa with zeros because
+\cs{@@_ep_mul:wwwwn} first normalizes the extended precision number
+to avoid loss of precision.  When reaching a small enough number
+simply use a table of factorials less than $10^8$.  This limit is
+chosen because the normalization step cannot deal with larger
+integers.
+===== L3ZH DOC SEGMENT 0034  (2 lines) =====
+\end{macro}
+
+===== L3ZH DOC SEGMENT 0035  (6 lines) =====
+
+\end{implementation}
+
+\PrintChanges
+
+\PrintIndex

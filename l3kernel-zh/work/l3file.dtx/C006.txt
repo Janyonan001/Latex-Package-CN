@@ -1,0 +1,217 @@
+###SEG 0010###
+
+\subsection{输入操作}
+
+###SEG 0011###
+
+\subsubsection{变量与常量}
+
+\begin{variable}{\l_@@_tmp_tl}
+用作短期临时变量。
+###SEG 0012###
+\end{variable}
+
+\begin{variable}{\c_@@_term_ior}
+从终端（带提示符）读取是使用一个正数但不存在的
+流编号完成的。与写入不同，不存在从日志
+读取的概念。
+###SEG 0013###
+\end{variable}
+
+\begin{variable}{\g_@@_streams_seq}
+当前可用输入流的列表，用作
+栈。
+###SEG 0014###
+\end{variable}
+
+\begin{variable}{\l_@@_stream_tl}
+用于从栈中取回原始流编号。
+###SEG 0015###
+\end{variable}
+
+\begin{variable}{\g_@@_streams_prop}
+每个流所附文件名保存在一个属性列表中跟踪。
+要在宏包模式下得到正确的已保留流数量，需要
+查询底层机制。对于 \LaTeXe{} 与 plain \TeX{}，
+该数据保存在 |\count16| 中：在加载 \pkg{etex} 宏包时，
+我们需要减去 $1$，因为该寄存器保存的是下一个
+待使用流的编号。在 \ConTeXt{} 中，需要查看 |\count38|，
+但无需做减法：与原来的 plain \TeX{}/\LaTeXe{} 机制
+一样，它保存的是\emph{最后一个}已分配流的值。
+###SEG 0016###
+\end{variable}
+
+\subsubsection{流管理}
+
+\begin{macro}{\ior_new:N, \ior_new:c}
+保留新流的方式是把该名称定义为等同于使用
+终端。
+###SEG 0017###
+\end{macro}
+
+\begin{variable}{\g_tmpa_ior, \g_tmpb_ior}
+通常的临时空间。
+###SEG 0018###
+\end{variable}
+
+\begin{macro}{\ior_open:Nn, \ior_open:cn}
+使用带条件的版本，未找到文件时报错。
+###SEG 0019###
+\end{macro}
+
+\begin{variable}{\l_@@_file_name_tl}
+数据暂存。
+###SEG 0020###
+\end{variable}
+
+\begin{macro}[TF]{\ior_open:Nn, \ior_open:cn}
+一个辅助函数在 \TeX{}、\LaTeXe{} 与
+\LaTeX3 路径中搜索该文件。然后把找到的文件
+传给处理流的底层函数。未找到文件时，
+|full_name| 为空。
+###SEG 0021###
+\end{macro}
+
+\begin{macro}{\@@_new:N}
+流在由 \pkg{ior} 管理之前，先用 \tn{newread}
+保留下来。为防止 \pkg{ior} 受到 \tn{newread}
+被重定义的影响（例如第三方宏包
+\pkg{morewrites} 所做的），本宏以私有名称
+保存在此。这段复杂代码确保 \cs{@@_new:N}
+不是 \tn{outer} 的，尽管 plain \TeX{} 的 \tn{newread}
+是 \tn{outer} 的。对于 \ConTeXt{}，我们必须处理
+这样一个事实：\tn{newread} 的工作方式与我们
+自己的类似——它在改动定义之前先做检查。
+###SEG 0022###
+\end{macro}
+
+\begin{macro}{\__kernel_ior_open:Nn, \__kernel_ior_open:No}
+\begin{macro}{\@@_open_stream:Nn}
+流分配本身利用了“存在一个所有可用流
+的列表”这一事实。由于保持同步很重要，
+事情变得更复杂。这通过两部分方法完成：
+任何已被 \pkg{ior} 占用、但现在已空闲的流
+都会被跟踪，因此我们先尝试这些。若失败，则向 plain \TeX{} 或 \LaTeXe{}
+申请一个新流，并使用该编号（经过少许转换后）。
+###SEG 0023###
+此处我们做防御性处理，以防在 \LuaTeX{} 下使用
+无扩展名的文件名。
+###SEG 0024###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\ior_shell_open:Nn}
+\begin{macro}{\@@_shell_open:nN, \@@_shell_open:oN}
+实际上比标准的打开或读取版本都简单得多！
+调用 \cs{__kernel_ior_open:Nn} 时，在文件处加上管道符以
+表示 shell 命令，但引号尚未添加——它们稍后
+由 \cs{__kernel_file_name_quote:n} 添加。
+###SEG 0025###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\ior_close:N, \ior_close:c}
+关闭一个流意味着在 \TeX{} 级别释放它，并
+从各种数据结构中移除。除非传入的名称
+是无效的流编号（超出范围 $[0,15]$），否则它可以
+被关闭。另一方面，只有当它尚未在栈中时，
+才把它加入栈，以避免重复累积。
+###SEG 0026###
+\end{macro}
+
+\begin{macro}{\ior_show:N, \ior_log:N, \@@_show:NN}
+在 \cs{g_@@_streams_prop} 列表中查找该流，然后相应地
+显示该流为打开或关闭状态。
+###SEG 0027###
+\end{macro}
+
+\begin{macro}{\ior_show_list:, \ior_log_list:}
+\begin{macro}{\@@_list:N}
+显示属性列表，但带一些 \enquote{美化打印}。
+见 \pkg{l3msg} 模块。消息的第一个参数是
+|ior|（相对于 |iow|）；若没有打开的读取流，
+第二个参数为空，否则非空（即用
+\cs{msg_show_item_unbraced:nn} 格式化的流列表）。
+消息 \texttt{show-streams} 的代码负责把 |ior|/|iow|
+翻译为英文。
+###SEG 0028###
+\end{macro}
+\end{macro}
+
+\subsubsection{读取输入}
+
+\begin{macro}{\if_eof:w}
+原语条件函数
+###SEG 0029###
+\end{macro}
+
+\begin{macro}[pTF]{\ior_if_eof:N}
+为测试某个特定输入流是否已耗尽，提供了以下
+条件函数。原语测试只能处理范围 $[0,15]$
+内的编号，因此我们捕获越界值（它们被视为
+已耗尽）。
+###SEG 0030###
+\end{macro}
+
+\begin{macro}{\ior_get:NN, \@@_get:NN}
+\begin{macro}[TF]{\ior_get:NN}
+这里我们从文件中读取。
+###SEG 0031###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\ior_str_get:NN, \@@_str_get:NN}
+\begin{macro}[TF]{\ior_str_get:NN}
+以字符串方式读取是一个更复杂的包装，因为我们希望
+先去除行尾字符、之后再恢复它。
+###SEG 0032###
+\end{macro}
+\end{macro}
+
+\begin{variable}{\c_@@_term_noprompt_ior}
+用于不带提示符的读取。
+###SEG 0033###
+\end{variable}
+
+\begin{macro}{\ior_get_term:nN, \ior_str_get_term:nN}
+\begin{macro}{\@@_get_term:NnN}
+从终端取值时带美化打印效果更好。
+###SEG 0034###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\ior_map_break:, \ior_map_break:n}
+通常的映射中断函数。
+###SEG 0035###
+\end{macro}
+
+\begin{macro}{\ior_map_inline:Nn, \ior_str_map_inline:Nn}
+\begin{macro}{\@@_map_inline:NNn}
+\begin{macro}{\@@_map_inline:NNNn}
+\begin{macro}{\@@_map_inline_loop:NNN}
+对输入流的映射可以基于记号或基于字符串
+进行，因此有了这套设置。在其内部，有一个检查以避免
+读过头到达文件末尾，因此先后两次调用 \cs{ior_if_eof:N}
+及其底层对应函数 \cs{if_eof:w}。
+这种映射不能对同一流嵌套两次，因为
+一个流只有一个 \enquote{当前行}。
+###SEG 0036###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\ior_map_variable:NNn, \ior_str_map_variable:NNn}
+\begin{macro}{\@@_map_variable:NNNn}
+\begin{macro}{\@@_map_variable_loop:NNNn}
+由于 \TeX{} 原语（\tn{read} 或 \tn{readline}）
+按与记号列表赋值相同的方式对读到的
+记号进行赋值，我们直接调用相应的原语。
+为求速度，循环结束的检查使用原语条件函数。
+###SEG 0037###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{输出操作}
+

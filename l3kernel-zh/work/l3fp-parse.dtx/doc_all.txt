@@ -1,0 +1,1453 @@
+===== L3ZH DOC SEGMENT 0000  (24 lines) =====
+\iffalse meta-comment
+
+File: l3fp-parse.dtx
+
+Copyright (C) 2011-2026 The LaTeX Project
+
+It may be distributed and/or modified under the conditions of the
+LaTeX Project Public License (LPPL), either version 1.3c of this
+license or (at your option) any later version.  The latest version
+of this license is in the file
+
+https://www.latex-project.org/lppl.txt
+
+This file is part of the "l3kernel bundle" (The Work in LPPL)
+and all files in that bundle must be distributed together.
+
+-----------------------------------------------------------------------
+
+The development version of the bundle can be found at
+
+https://github.com/latex3/latex3
+
+for those people who are interested.
+
+===== L3ZH DOC SEGMENT 0001  (26 lines) =====
+\fi
+
+\title{^^A
+The \pkg{l3fp-parse} module\\
+Floating point expression parsing^^A
+}
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3fp-parse} implementation}
+
+===== L3ZH DOC SEGMENT 0002  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0003  (72 lines) =====
+
+\subsection{Work plan}
+
+The task at hand is non-trivial, and some previous failed attempts
+show that the code leads to unreadable logs, so we had better get it
+(almost) right the first time.  Let us first describe our goal, then
+discuss the design precisely before writing any code.
+
+In this file at least, a \meta{floating point object} is a floating
+point number or tuple.  This can be extended to anything that starts
+with \cs{s_@@} or \cs{s_@@_\meta{type}} and ends with \cs{@@_sep:} with some
+internal structure that depends on the \meta{type}.
+
+\begin{macro}[EXP]{\@@_parse:n}
+\begin{syntax}
+\cs{@@_parse:n} \Arg{fp expr}
+\end{syntax}
+Evaluates the \meta{fp expr} and leaves the result
+in the input stream as a floating point object.  This
+function forms the basis of almost all public \pkg{l3fp} functions.
+During evaluation, each token is fully \texttt{f}-expanded.
+
+\cs{@@_parse_o:n} does the same but expands once after its result.
+\begin{texnote}
+Registers (integers, toks, etc.) are automatically unpacked,
+without requiring a function such as \cs{int_use:N}.  Invalid
+tokens remaining after \texttt{f}-expansion lead to
+unrecoverable low-level \TeX{} errors.
+\end{texnote}
+\end{macro}
+
+\begin{variable}
+{
+\c_@@_prec_func_int,
+\c_@@_prec_hatii_int,
+\c_@@_prec_hat_int,
+\c_@@_prec_not_int,
+\c_@@_prec_juxt_int,
+\c_@@_prec_times_int,
+\c_@@_prec_plus_int,
+\c_@@_prec_comp_int,
+\c_@@_prec_and_int,
+\c_@@_prec_or_int,
+\c_@@_prec_quest_int,
+\c_@@_prec_colon_int,
+\c_@@_prec_comma_int,
+\c_@@_prec_tuple_int,
+\c_@@_prec_end_int,
+}
+Floating point expressions are composed of numbers, given in various
+forms, infix operators, such as |+|, |**|, or~|,| (which joins two
+numbers into a list), and prefix operators, such as the unary~|-|,
+functions, or opening parentheses.  Here is a list of precedences
+which control the order of evaluation (some distinctions are
+irrelevant for the order of evaluation, but serve as signals), from
+the tightest binding to the loosest binding.
+\begin{itemize}
+\item[16] Function calls.
+\item[13/14] Binary |**| and~|^| (right to left).
+\item[12] Unary |+|, |-|, |!| (right to left).
+\item[11] Juxtaposition (implicit~|*|) with no parenthesis.
+\item[10] Binary |*| and~|/|.
+\item[9] Binary |+| and~|-|.
+\item[7] Comparisons.
+\item[6] Logical \texttt{and}, denoted by~|&&|.
+\item[5] Logical \texttt{or}, denoted by~\verb*+||+.
+\item[4] Ternary operator |?:|, piece~|?|.
+\item[3] Ternary operator |?:|, piece~|:|.
+\item[2] Commas.
+\item[1] Place where a comma is allowed and generates a tuple.
+\item[0] Start and end of the expression.
+\end{itemize}
+===== L3ZH DOC SEGMENT 0004  (365 lines) =====
+\end{variable}
+
+\subsubsection{Storing results}
+
+The main question in parsing expressions expandably is to decide where
+to put the intermediate results computed for various subexpressions.
+
+One option is to store the values at the start of the expression, and
+carry them together as the first argument of each macro.  However, we
+want to \texttt{f}-expand tokens one by one in the expression (as
+\cs{int_eval:n} does), and with this approach, expanding the next
+unread token forces us to jump with \cs{exp_after:w} over every value
+computed earlier in the expression.  With this approach, the run-time
+grows at least quadratically in the length of the expression, if
+not as its cube (inserting the \cs{exp_after:w} is tricky and slow).
+
+A second option is to place those values at the end of the expression.
+Then expanding the next unread token is straightforward, but this
+still hits a performance issue: for long expressions we would be
+reaching all the way to the end of the expression at every step of the
+calculation.  The run-time is again quadratic.
+
+A variation of the above attempts to place the intermediate results
+which appear when computing a parenthesized expression near the
+closing parenthesis.  This still lets us expand tokens as we go, and
+avoids performance problems as long as there are enough parentheses.
+However, it would be better to avoid requiring the closing
+parenthesis to be present as soon as the corresponding opening
+parenthesis is read: the closing parenthesis may still be hidden in a
+macro yet to be expanded.
+
+Hence, we need to go for some fine expansion control: the result is
+stored \emph{before} the start!
+
+Let us illustrate this idea in a simple model: adding positive
+integers which may be resulting from the expansion of macros, or may
+be values of registers.  Assume that one number, say, $12345$, has
+already been found, and that we want to parse the next number. The
+current status of the code may look as follows.
+\begin{syntax}
+\cs{exp_after:w} |\add:ww| \cs{int_value:w} 12345 \cs{exp_after:w} ;
+\cs{exp:w} |\operand:w| \meta{stuff}
+\end{syntax}
+One step of expansion expands \cs{exp_after:w}, which triggers the
+primitive \cs{int_value:w}, which reads the five digits we have
+already found, |12345|.  This integer is unfinished, causing the
+second \cs{exp_after:w} to expand, and to trigger the construction
+\cs{exp:w}, which expands |\operand:w|, defined to read
+what follows and make a number out of it, then leave \cs{exp_end:}, the
+number, and a \cs{@@_sep:} in the input stream.  Once |\operand:w| is
+done expanding, we obtain essentially
+\begin{syntax}
+\cs{exp_after:w} |\add:ww| \cs{int_value:w} 12345 \cs{@@_sep:}
+\cs{exp:w} \cs{exp_end:} 333444 \cs{@@_sep:}
+\end{syntax}
+where in fact \cs{exp_after:w} has already been expanded,
+\cs{int_value:w} has already seen |12345|, and
+\cs{exp:w} is still looking for a number.  It finds
+\cs{exp_end:}, hence expands to nothing.  Now, \cs{int_value:w} sees
+the \cs{@@_sep:}, which cannot be part of a number.  The expansion
+stops, and we are left with
+\begin{syntax}
+|\add:ww| 12345 \cs{@@_sep:} 333444 \cs{@@_sep:}
+\end{syntax}
+which can safely perform the addition by grabbing two arguments
+delimited by~\cs{@@_sep:}.
+
+If we were to continue parsing the expression, then the following
+number should also be cleaned up before the next use of a binary
+operation such as |\add:ww|.  Just like \cs{int_value:w} |12345|
+\cs{exp_after:w}~\cs{@@_sep:} expanded what follows once, we need |\add:ww|
+to do the calculation, and in the process to expand the following
+once.  This is also true in our real application: all the functions of
+the form \cs[no-index]{@@_\ldots_o:ww} expand what follows once.  This comes at the
+cost of leaving tokens in the input stack, and we need to be
+careful not to waste this memory.  All of our discussion above is nice
+but simplistic, as operations should not simply be performed in the
+order they appear.
+
+\subsubsection{Precedence and infix operators}
+
+The various operators we will encounter have different precedences,
+which influence the order of calculations: $1+2\times 3 = 1+(2\times
+3)$ because $\times$~has a higher precedence than~$+$.  The true
+analog of our macro |\operand:w| must thus take care of that.  When
+looking for an operand, it needs to perform calculations until
+reaching an operator which has lower precedence than the one which
+called |\operand:w|.  This means that |\operand:w| must know what the
+previous binary operator is, or rather, its precedence: we thus rename
+it |\operand:Nw|.  Let us describe as an example how we plan to do
+the calculation |41-2^3*4+5|.  More precisely we describe how to
+perform the first operation in this expression.  Here, we abuse
+notations: the first argument of |\operand:Nw| should be an integer
+constant (\cs{c_@@_prec_plus_int}, \ldots{}) equal to the precedence
+of the given operator, not directly the operator itself.
+\begin{itemize}
+\item Clean up~|41| and find~|-|.  We call |\operand:Nw|~|-| to find
+the second operand.
+\item Clean up~|2| and find~|^|.
+\item Compare the precedences of |-| and~|^|.  Since the latter is
+higher, we need to compute the exponentiation.  For this, find the
+second operand with a nested call to |\operand:Nw|~|^|.
+\item Clean up~|3| and find~|*|.
+\item Compare the precedences of |^| and~|*|.  Since the former is
+higher, |\operand:Nw|~|^| has found the second operand of the
+exponentiation, which is computed: $2^{3} = 8$.
+\item We now have |41-8*4+5|, and |\operand:Nw|~|-| is still
+looking for a second operand for the subtraction.  Is it~$8$?
+\item Compare the precedences of |-| and~|*|.  Since the latter is
+higher, we are not done with~$8$.  Call |\operand:Nw|~|*| to find
+the second operand of the multiplication.
+\item Clean up~|4|, and find~|+|.
+\item Compare the precedences of |*| and~|+|.  Since the former is
+higher, |\operand:Nw|~|*| has found the second operand of the
+multiplication, which is computed: $8*4 = 32$.
+\item We now have |41-32+5|, and |\operand:Nw|~|-| is still looking
+for a second operand for the subtraction.  Is it~$32$?
+\item Compare the precedences of |-| and~|+|.  Since they are equal,
+|\operand:Nw|~|-| has found the second operand for the
+subtraction, which is computed: $41-32=9$.
+\item We now have |9+5|.
+\end{itemize}
+The procedure above stops short of performing all computations, but
+adding a surrounding call to |\operand:Nw| with a very low precedence
+ensures that all computations are performed before |\operand:Nw|
+is done.  Adding a trailing marker with the same very low precedence
+prevents the surrounding |\operand:Nw| from going beyond the marker.
+
+The pattern above to find an operand for a given operator, is to find
+one number and the next operator, then compare precedences to know if
+the next computation should be done.  If it should, then perform it
+after finding its second operand, and look at the next operator, then
+compare precedences to know if the next computation should be done.
+This continues until we find that the next computation should not be
+done.  Then, we stop.
+
+We are now ready to get a bit more technical and describe which of the
+\pkg{l3fp-parse} functions correspond to each step above.
+
+First, \cs{@@_parse_operand:Nw} is the |\operand:Nw| function above,
+with small modifications due to expansion issues discussed later.  We
+denote by \meta{precedence} the argument of \cs{@@_parse_operand:Nw},
+that is, the precedence of the binary operator whose operand we are
+trying to find.  The basic action is to read numbers from the input
+stream.  This is done by \cs{@@_parse_one:Nw}.  A first approximation
+of this function is that it reads one \meta{number}, performing no
+computation, and finds the following binary \meta{operator}.  Then it
+expands to
+\begin{quote}
+\meta{number}\\
+|  \__fp_parse_infix_|\meta{operator}|:N| \meta{precedence}
+\end{quote}
+expanding the \texttt{infix} auxiliary before leaving the above in the
+input stream.
+
+We now explain the \texttt{infix} auxiliaries.  We need some
+flexibility in how we treat the case of equal precedences: most often,
+the first operation encountered should be performed, such as |1-2-3|
+being computed as |(1-2)-3|, but |2^3^4| should be evaluated as
+|2^(3^4)| instead.  For this reason, and to support the equivalence
+between |**| and~|^| more easily, each binary operator is converted to
+a control sequence |\__fp_parse_infix_|\meta{operator}|:N| when it is
+encountered for the first time.  Instead of passing both precedences
+to a test function to do the comparison steps above, we pass the
+\meta{precedence} (of the earlier operator) to the \texttt{infix}
+auxiliary for the following \meta{operator}, to know whether to
+perform the computation of the \meta{operator}.  If it should not be
+performed, the \texttt{infix} auxiliary expands to
+\begin{syntax}
+|@| \cs{use_none:n} |\__fp_parse_infix_|\meta{operator}|:N|
+\end{syntax}
+and otherwise it calls \cs{@@_parse_operand:Nw} with the precedence of
+the \meta{operator} to find its second operand \meta{number_2} and the
+next \meta{operator_2}, and expands to
+\begin{syntax}
+|@| \cs{@@_parse_apply_binary:NwNwN}
+~~~~\meta{operator} \meta{number_2}
+|@| |\__fp_parse_infix_|\meta{operator_2}|:N|
+\end{syntax}
+The \texttt{infix} function is responsible for comparing precedences,
+but cannot directly call the computation functions, because the first
+operand \meta{number} is before the \texttt{infix} function in the
+input stream.  This is why we stop the expansion here and give control
+to another function to close the loop.
+
+A definition of \cs{@@_parse_operand:Nw} \meta{precedence} with some
+of the expansion control removed is
+\begin{syntax}
+\cs{exp_after:w} \cs{@@_parse_continue:NwN}
+\cs{exp_after:w} \meta{precedence}
+\cs{exp:w} \cs{exp_end_continue_f:w}
+~~\cs{@@_parse_one:Nw} \meta{precedence}
+\end{syntax}
+This expands \cs{@@_parse_one:Nw} \meta{precedence} completely, which
+finds a number, wraps the next \meta{operator} into an \texttt{infix}
+function, feeds this function the \meta{precedence}, and expands it,
+yielding either
+\begin{syntax}
+\cs{@@_parse_continue:NwN} \meta{precedence}
+\meta{number} |@|
+\cs{use_none:n} |\__fp_parse_infix_|\meta{operator}|:N|
+\end{syntax}
+or
+\begin{syntax}
+\cs{@@_parse_continue:NwN} \meta{precedence}
+\meta{number} |@|
+\cs{@@_parse_apply_binary:NwNwN}
+~~\meta{operator} \meta{number_2}
+|@| |\__fp_parse_infix_|\meta{operator_2}|:N|
+\end{syntax}
+The definition of \cs{@@_parse_continue:NwN} is then very simple:
+\begin{syntax}
+|\cs_new:Npn \__fp_parse_continue:NwN #1#2@#3 { #3 #1 #2 @ }|
+\end{syntax}
+In the first case, |#3|~is \cs{use_none:n}, yielding
+\begin{syntax}
+\cs{use_none:n} \meta{precedence} \meta{number} |@|
+|\__fp_parse_infix_|\meta{operator}|:N|
+\end{syntax}
+then \meta{number} |@| |\__fp_parse_infix_|\meta{operator}|:N|.  In
+the second case, |#3|~is \cs{@@_parse_apply_binary:NwNwN}, whose role
+is to compute \meta{number} \meta{operator} \meta{number_2} and to
+prepare for the next comparison of precedences: first we get
+\begin{syntax}
+\cs{@@_parse_apply_binary:NwNwN}
+~~\meta{precedence} \meta{number} |@|
+~~\meta{operator} \meta{number_2}
+|@| |\__fp_parse_infix_|\meta{operator_2}|:N|
+\end{syntax}
+then
+\begin{syntax}
+\cs{exp_after:w} \cs{@@_parse_continue:NwN}
+\cs{exp_after:w} \meta{precedence}
+\cs{exp:w} \cs{exp_end_continue_f:w}
+|\__fp_|\meta{operator}|_o:ww| \meta{number} \meta{number_2}
+\cs{exp:w} \cs{exp_end_continue_f:w}
+|\__fp_parse_infix_|\meta{operator_2}|:N| \meta{precedence}
+\end{syntax}
+where |\__fp_|\meta{operator}|_o:ww| computes \meta{number}
+\meta{operator} \meta{number_2} and expands after the result, thus
+triggers the comparison of the precedence of the \meta{operator_2} and
+the \meta{precedence}, continuing the loop.
+
+We have introduced the most important functions here, and the next few
+paragraphs we describe various subtleties.
+
+\subsubsection{Prefix operators, parentheses, and functions}
+
+Prefix operators (unary |-|, |+|,~|!|) and parentheses are taken care
+of by the same mechanism, and functions (\texttt{sin}, \texttt{exp},
+etc.) as well.  Finding the argument of the unary~|-|, for instance,
+is very similar to grabbing the second operand of a binary infix
+operator, with a subtle precedence explained below.  Once that operand
+is found, the operator can be applied to it (for the unary~|-|, this
+simply flips the sign).  A left parenthesis is just a prefix operator
+with a very low precedence equal to that of the closing parenthesis
+(which is treated as an infix operator, since it normally appears just
+after numbers), so that all computations are performed until the
+closing parenthesis.  The prefix operator associated to the left
+parenthesis does not alter its argument, but it removes the closing
+parenthesis (with some checks).
+
+Prefix operators are the reason why we only summarily described the
+function \cs{@@_parse_one:Nw} earlier.  This function is responsible
+for reading in the input stream the first possible \meta{number} and
+the next infix \meta{operator}.  If what follows \cs{@@_parse_one:Nw}
+\meta{precedence} is a prefix operator, then we must find the operand
+of this prefix operator through a nested call to
+\cs{@@_parse_operand:Nw} with the appropriate precedence, then apply
+the operator to the operand found to yield the result of
+\cs{@@_parse_one:Nw}.  So far, all is simple.
+
+The unary operators |+|, |-|,~|!| complicate things a little bit:
+|-3**2| should be $-(3^2)=-9$, and not $(-3)^2=9$.  This would easily
+be done by giving~|-| a lower precedence, equal to that of the infix
+|+| and~|-|.  Unfortunately, this fails in cases such as |3**-2*4|,
+yielding $3^{-2\times 4}$ instead of the correct $3^{-2}\times 4$.  A
+second attempt would be to call \cs{@@_parse_operand:Nw} with the
+\meta{precedence} of the previous operator, but |0>-2+3| is then
+parsed as |0>-(2+3)|: the addition is performed because it binds more
+tightly than the comparison which precedes~|-|.  The correct approach
+is for a unary~|-| to perform operations whose precedence is greater
+than both that of the previous operation, and that of the unary~|-|
+itself.  The unary~|-| is given a precedence higher than
+multiplication and division.  This does not lead to any surprising
+result, since $-(x/y) = (-x)/y$ and similarly for multiplication, and
+it reduces the number of nested calls to \cs{@@_parse_operand:Nw}.
+
+Functions are implemented as prefix operators with very high
+precedence, so that their argument is the first number that can
+possibly be built.
+
+Note that contrarily to the \texttt{infix} functions discussed
+earlier, the \texttt{prefix} functions do perform tests on the
+previous \meta{precedence} to decide whether to find an argument or
+not, since we know that we need a number, and must never stop there.
+
+\subsubsection{Numbers and reading tokens one by one}
+
+So far, we have glossed over one important point: what is a
+\enquote{number}?  A number is typically given in the form
+\meta{significand}|e|\meta{exponent}, where the \meta{significand} is
+any non-empty string composed of decimal digits and at most one
+decimal separator (a period), the exponent
+\enquote{\texttt{e}\meta{exponent}} is optional and is composed of an
+exponent mark~|e| followed by a possibly empty string of signs
+|+| or~|-| and a non-empty string of decimal digits.  The
+\meta{significand} can also be an integer, dimension, skip, or muskip
+variable, in which case dimensions are converted from points (or mu
+units) to floating points, and the \meta{exponent} can also be an
+integer variable.  Numbers can also be given as floating point
+variables, or as named constants such as |nan|, |inf| or~|pi|.  We may
+add more types in the future.
+
+When \cs{@@_parse_one:Nw} is looking for a \enquote{number}, here is
+what happens.
+\begin{itemize}
+\item If the next token is a control sequence with the meaning of
+\cs{scan_stop:}, it can be: \cs{s_@@}, in which case our job is
+done, as what follows is an internal floating point number, or
+\cs{s_@@_expr_mark}, in which case the expression has come to an early
+end, as we are still looking for a number here, or something else,
+in which case we consider the control sequence to be a bad
+variable resulting from \texttt{c}-expansion.
+\item If the next token is a control sequence with a different
+meaning, we assume that it is a register, unpack it with
+\cs{tex_the:D}, and use its value (in \texttt{pt} for dimensions
+and skips, \texttt{mu} for muskips) as the \meta{significand} of a
+number: we look for an exponent.
+\item If the next token is a digit, we remove any leading zeros,
+then read a significand larger than~$1$ if the next character is a
+digit, read a significand smaller than~$1$ if the next character
+is a period, or we have found a significand equal to~$0$
+otherwise, and look for an exponent.
+\item If the next token is a letter, we collect more letters until
+the first non-letter: the resulting word may denote a function
+such as |asin|, a constant such as |pi| or be unknown.  In the
+first case, we call \cs{@@_parse_operand:Nw} to find the argument
+of the function, then apply the function, before declaring that we
+are done.  Otherwise, we are done, either with the value of the
+constant, or with the value |nan| for unknown words.
+\item If the next token is anything else, we check whether it is a
+known prefix operator, in which case \cs{@@_parse_operand:Nw}
+finds its operand.  If it is not known, then either a number is
+missing (if the token is a known infix operator) or the token is
+simply invalid in floating point expressions.
+\end{itemize}
+Once a number is found, \cs{@@_parse_one:Nw} also finds an infix
+operator.  This goes as follows.
+\begin{itemize}
+\item If the next token is a control sequence, it could be the
+special marker \cs{s_@@_expr_mark}, and
+otherwise it is a case of juxtaposing numbers, such as
+|2\c_zero_int|, with an implied multiplication.
+\item If the next token is a letter, it is also a case of
+juxtaposition, as letters cannot be proper infix operators.
+\item Otherwise (including in the case of digits), if the token is a
+known infix operator, the appropriate
+|\__fp_infix_|\meta{operator}|:N| function is built, and if it
+does not exist, we complain.  In particular, the juxtaposition
+|\c_zero_int 2| is disallowed.
+\end{itemize}
+
+In the above, we need to test whether a character token~|#1| is a
+digit:
+===== L3ZH DOC SEGMENT 0005  (5 lines) =====
+To exclude |0|, replace |9| by |10|. The use of
+\cs{token_to_str:N} ensures that a digit with any catcode is detected.
+To test if a character token is a letter, we need to work with its
+character code, testing if |`#1| lies in $[65,90]$ (uppercase letters)
+or $[97,112]$ (lowercase letters)
+===== L3ZH DOC SEGMENT 0006  (16 lines) =====
+At all steps, we try to accept all category codes: when |#1|~is kept
+to be used later, it is almost always converted to category code other
+through \cs{token_to_str:N}.  More precisely, catcodes $\{3, 6, 7, 8,
+11, 12\}$ should work without trouble, but not $\{1, 2, 4, 10, 13\}$,
+and of course $\{0, 5, 9\}$ cannot become tokens.
+
+Floating point expressions should behave as much as possible like
+\eTeX{}-based integer expressions and dimension expressions.  In
+particular, \texttt{f}-expansion should be performed as the expression
+is read, token by token, forcing the expansion of protected macros,
+and ignoring spaces.  One advantage of expanding at every step is that
+restricted expandable functions can then be used in floating point
+expressions just as they can be in other kinds of expressions.
+Problematically, spaces stop \texttt{f}-expansion: for instance, the
+macro~|\X| below would not be expanded if we simply performed
+\texttt{f}-expansion.
+===== L3ZH DOC SEGMENT 0007  (76 lines) =====
+Of course, spaces typically do not appear in a code setting, but may very
+easily come in document-level input, from which some expressions may
+come.  To avoid this problem, at every step, we do essentially what
+\cs{use:f} would do: take an argument, put it back in the input
+stream, then \texttt{f}-expand it.  This is not a complete solution,
+since a macro's expansion could contain leading spaces which would stop
+the \texttt{f}-expansion before further macro calls are performed.
+However, in practice it should be enough: in particular, floating
+point numbers are correctly expanded to the underlying \cs{s_@@}
+\ldots{} structure.  The \texttt{f}-expansion is performed by
+\cs{@@_parse_expand:w}.
+
+^^A begin[todo]
+
+\subsection{Main auxiliary functions}
+
+\begin{macro}[rEXP]{\@@_parse_operand:Nw}
+\begin{syntax}
+\cs{exp:w} \cs{@@_parse_operand:Nw} \meta{precedence} \cs{@@_parse_expand:w}
+\end{syntax}
+Reads the \enquote{\ttfamily\ldots{}}, performing every computation
+with a precedence higher than \meta{precedence}, then expands to
+\begin{syntax}
+\meta{result} |@| |\__fp_parse_infix_|\meta{operation}|:N| \ldots{}
+\end{syntax}
+where the \meta{operation} is the first operation with a lower
+precedence, possibly \texttt{end}, and the
+\enquote{\ttfamily\ldots{}} start just after the \meta{operation}.
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_infix_+:N}
+\begin{syntax}
+\cs{@@_parse_infix_+:N} \meta{precedence} \ldots{}
+\end{syntax}
+If |+|~has a precedence higher than the \meta{precedence}, cleans up
+a second \meta{operand} and finds the \meta{operation_2} which
+follows, and expands to
+\begin{syntax}
+|@| \cs{@@_parse_apply_binary:NwNwN} |+| \meta{operand} |@| \cs{@@_parse_infix_\meta{operation_2}:N} \ldots{}
+\end{syntax}
+Otherwise expands to
+\begin{syntax}
+|@| \cs{use_none:n} \cs{@@_parse_infix_+:N} \ldots{}
+\end{syntax}
+A similar function exists for each infix operator.
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_one:Nw}
+\begin{syntax}
+\cs{@@_parse_one:Nw} \meta{precedence} \ldots{}
+\end{syntax}
+Cleans up one or two operands depending on how the precedence of the
+next operation compares to the \meta{precedence}.  If the following
+\meta{operation} has a precedence higher than \meta{precedence},
+expands to
+\begin{syntax}
+\meta{operand_1} |@| \cs{@@_parse_apply_binary:NwNwN} \meta{operation} \meta{operand_2} |@| |\__fp_parse_infix_|\meta{operation_2}|:N| \ldots{}
+\end{syntax}
+and otherwise expands to
+\begin{syntax}
+\meta{operand} |@| \cs{use_none:n} |\__fp_parse_infix_|\meta{operation}|:N| \ldots{}
+\end{syntax}
+\end{macro}
+
+^^A end[todo]
+
+\subsection{Helpers}
+
+\begin{macro}[rEXP]{\@@_parse_expand:w}
+\begin{syntax}
+\cs{exp:w} \cs{@@_parse_expand:w} \meta{tokens}
+\end{syntax}
+This function must always come within a \cs{exp:w} expansion.
+The \meta{tokens} should be the part of the expression that we have
+not yet read.  This requires in particular closing all conditionals
+properly before expanding.
+===== L3ZH DOC SEGMENT 0008  (6 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_return_sep:w}
+This very odd function swaps its position with the following
+\cs{fi:} and removes \cs{@@_parse_expand:w} normally responsible for
+expansion.  That turns out to be useful.
+===== L3ZH DOC SEGMENT 0009  (29 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]
+{
+\@@_parse_digits_vii:N  ,
+\@@_parse_digits_vi:N   ,
+\@@_parse_digits_v:N    ,
+\@@_parse_digits_iv:N   ,
+\@@_parse_digits_iii:N  ,
+\@@_parse_digits_ii:N   ,
+\@@_parse_digits_i:N    ,
+\@@_parse_digits_:N
+}
+These functions must be called within an \cs{int_value:w} or
+\cs{@@_int_eval:w} construction.  The first token which follows must
+be \texttt{f}-expanded prior to calling those functions.  The
+functions read tokens one by one, and output digits into the input
+stream, until meeting a non-digit, or up to a number of digits equal
+to their index.  The full expansion is
+\begin{syntax}
+\meta{digits} \cs{@@_sep:} \meta{filling 0} \cs{@@_sep:} \meta{length}
+\end{syntax}
+where \meta{filling 0} is a string of zeros such that \meta{digits}
+\meta{filling 0} has the length given by the index of the function,
+and \meta{length} is the number of zeros in the \meta{filling 0}
+string.  Each function puts a digit into the input stream and calls
+the next function, until we find a non-digit.  We are careful to
+pass the tested tokens through \cs{token_to_str:N} to normalize
+their category code.
+===== L3ZH DOC SEGMENT 0010  (16 lines) =====
+\end{macro}
+
+\subsection{Parsing one number}
+
+\begin{macro}[EXP]{\@@_parse_one:Nw}
+This function finds one number, and packs the symbol which follows
+in an \cs[no-index]{@@_parse_infix_\ldots{}} csname.
+|#1|~is the previous \meta{precedence},
+and |#2|~the first token of the operand.  We distinguish four cases:
+|#2|~is equal to \cs{scan_stop:} in meaning, |#2|~is a different
+control sequence, |#2|~is a digit, and |#2|~is something else (this
+last case is split further later).  Despite the earlier
+\texttt{f}-expansion, |#2|~may still be expandable if it was
+protected by \cs{exp_not:N}, as may happen with the \LaTeXe{} command
+\tn{protect}.  Using a well placed \cs{reverse_if:N}, this case is
+sent to \cs{@@_parse_one_fp:NN} which deals with it robustly.
+===== L3ZH DOC SEGMENT 0011  (31 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_one_fp:NN,
+\@@_exp_after_expr_mark_f:nw,
+\@@_exp_after_?_f:nw
+}
+This function receives a \meta{precedence} and a control sequence
+equal to \cs{scan_stop:} in meaning.  There are three cases.
+\begin{itemize}
+\item \cs{s_@@} starts a floating point number, and we call
+\cs{@@_exp_after_f:nw}, which |f|-expands after the floating
+point.
+\item \cs{s_@@_expr_mark} is a premature end, we call
+\cs{@@_exp_after_expr_mark_f:nw}, which triggers an |fp-early-end|
+error.
+\item For a control sequence not containing \cs[no-index]{s_@@}, we call
+\cs{@@_exp_after_?_f:nw}, causing a |bad-variable| error.
+\end{itemize}
+This scheme is extensible: additional types can be added by starting
+the variables with a scan mark of the form \cs[no-index]{s_@@_\meta{type}} and
+defining |\__fp_exp_after_|\meta{type}|_f:nw|.  In all cases, we
+make sure that the second argument of \cs{@@_parse_infix:NN} is
+correctly expanded.
+A special case only enabled in \LaTeXe{} is that if \tn{protect} is
+encountered then the error message mentions the control sequence
+which follows it rather than \tn{protect} itself.  The test for
+\LaTeXe{} uses \tn{@unexpandable@protect} rather than \tn{protect}
+because \tn{protect} is often \cs{scan_stop:} hence \enquote{does
+not exist}.
+===== L3ZH DOC SEGMENT 0012  (27 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_one_register:NN,
+\@@_parse_one_register_aux:Nw,
+\@@_parse_one_register_auxii:wwwNw,
+\@@_parse_one_register_int:www,
+\@@_parse_one_register_mu:www,
+\@@_parse_one_register_dim:ww,
+}
+This is called whenever~|#2| is a control sequence other than
+\cs{scan_stop:} in meaning.  We special-case \tn{wd}, \tn{ht}, \tn{dp}
+(see later) and otherwise assume that it is a register, but
+carefully unpack it with \cs{tex_the:D} within braces.  First, we
+find the exponent following~|#2|.  Then we unpack~|#2| with
+\cs{tex_the:D}, and the \texttt{auxii} auxiliary distinguishes
+integer registers from dimensions/skips from muskips, according to
+the presence of a period and/or of |pt|.  For integers, simply
+convert \meta{value}|e|\meta{exponent} to a floating point number
+with \cs{@@_parse:n} (this is somewhat wasteful).  For other
+registers, the decimal rounding provided by \TeX{} does not
+accurately represent the binary value that it manipulates, so we
+extract this binary value as a number of scaled points with
+\cs{int_value:w} \cs{dim_to_decimal_in_sp:n} |{| \meta{decimal value} |pt| |}|, and
+use an auxiliary of \cs{dim_to_fp:n}, which performs the
+multiplication by $2^{-16}$, correctly rounded.
+===== L3ZH DOC SEGMENT 0013  (14 lines) =====
+\end{macro}
+
+\begin{macro}
+{
+\@@_parse_one_register_special:N,
+\@@_parse_one_register_math:NNw,
+\@@_parse_one_register_wd:w,
+\@@_parse_one_register_wd:Nw
+}
+The \tn{wd}, \tn{dp}, \tn{ht} primitives expect an integer argument.
+We abuse the exponent parser to find the integer argument: simply
+include the exponent marker~|e|.  Once that \enquote{exponent} is
+found, use \cs{tex_the:D} to find the box dimension and then copy
+what we did for dimensions.
+===== L3ZH DOC SEGMENT 0014  (10 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_one_digit:NN}
+A digit marks the beginning of an explicit floating point number.
+Once the number is found, we catch the case of overflow and
+underflow with \cs{@@_sanitize:wN}, then
+\cs{@@_parse_infix_after_operand:NwN} expands \cs{@@_parse_infix:NN}
+after the number we find, to wrap the following infix operator as
+required.  Finding the number itself begins by removing leading
+zeros: further steps are described later.
+===== L3ZH DOC SEGMENT 0015  (8 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_one_other:NN}
+For this function, |#2|~is a character token which is not a digit.
+If it is an \textsc{ascii} letter, \cs{@@_parse_letters:N} beyond this one and give
+the result to \cs{@@_parse_word:Nw}.  Otherwise, the character is
+assumed to be a prefix operator, and we build
+|\__fp_parse_prefix_|\meta{operator}|:Nw|.
+===== L3ZH DOC SEGMENT 0016  (17 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_word:Nw}
+\begin{macro}[rEXP]{\@@_parse_letters:N}
+Finding letters is a simple recursion.  Once \cs{@@_parse_letters:N}
+has done its job, we try to build a control sequence from the
+word~|#2|.  If it is a known word, then the corresponding action is
+taken, and otherwise, we complain about an unknown word, yield
+\cs{c_nan_fp}, and look for the following infix operator.  Note that
+the unknown word could be a mistyped function as well as a mistyped
+constant, so there is no way to tell whether to look for arguments;
+we do not.
+The standard requires \enquote{inf} and \enquote{infinity} and
+\enquote{nan} to be recognized regardless of case, but we probably
+don't want to allow every \pkg{l3fp} word to have an arbitrary
+mixture of lower and upper case, so we test and use a
+differently-named control sequence.
+===== L3ZH DOC SEGMENT 0017  (14 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_parse_prefix:NNN, \@@_parse_prefix_unknown:NNN}
+For this function, |#1|~is the previous \meta{precedence}, |#2|~is
+the operator just seen, and |#3|~is a control sequence which
+implements the operator if it is a known operator.  If this control
+sequence is \cs{scan_stop:}, then the operator is in fact unknown.
+Either the expression is missing a number there (if the operator is
+valid as an infix operator), and we put \texttt{nan}, wrapping the
+infix operator in a csname as appropriate, or the character is
+simply invalid in floating point expressions, and we continue
+looking for a number, starting again from \cs{@@_parse_one:Nw}.
+===== L3ZH DOC SEGMENT 0018  (20 lines) =====
+\end{macro}
+
+\subsubsection{Numbers: trimming leading zeros}
+
+Numbers are parsed as follows: first we trim leading zeros, then
+if the next character is a digit, start reading a significand $\geq 1$
+with the set of functions |\__fp_parse_large|\ldots{}; if it is a
+period, the significand is~$<1$; and otherwise it is zero.  In the
+second case, trim additional zeros after the period, counting them for
+an exponent shift $\meta{exp_1}<0$, then read the significand with the
+set of functions |\__fp_parse_small|\ldots{} Once the significand is
+read, read the exponent if |e|~is present.
+
+\begin{macro}[rEXP]{\@@_parse_trim_zeros:N, \@@_parse_trim_end:w}
+This function expects an already expanded token.  It removes any
+leading zero, then distinguishes three cases: if the first non-zero
+token is a digit, then call \cs{@@_parse_large:N} (the significand
+is $\geq 1$); if it is |.|, then continue trimming zeros with
+\cs{@@_parse_strim_zeros:N}; otherwise, our number is exactly zero,
+and we call \cs{@@_parse_zero:} to take care of that case.
+===== L3ZH DOC SEGMENT 0019  (11 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]
+{\@@_parse_strim_zeros:N, \@@_parse_strim_end:w}
+If we have removed all digits until a period (or if the body started
+with a period), then enter the \enquote{\texttt{small_trim}} loop
+which outputs $-1$ for each removed~$0$.  Those $-1$ are added to an
+integer expression waiting for the exponent.  If the first non-zero
+token is a digit, call \cs{@@_parse_small:N} (our significand is
+smaller than~$1$), and otherwise, the number is an exact zero.  The
+name \texttt{strim} stands for \enquote{small trim}.
+===== L3ZH DOC SEGMENT 0020  (6 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_zero:}
+After reading a significand of~$0$, find any exponent, then put a
+sign of~|1| for \cs{@@_sanitize:wN}, which removes everything
+and leaves an exact zero.
+===== L3ZH DOC SEGMENT 0021  (17 lines) =====
+\end{macro}
+
+\subsubsection{Number: small significand}
+
+\begin{macro}[rEXP]{\@@_parse_small:N}
+This function is called after we have passed the decimal separator
+and removed all leading zeros from the significand.  It is followed
+by a non-zero digit (with any catcode).  The goal is to read up to
+$16$ digits.  But we can't do that all at once, because
+\cs{int_value:w} (which allows us to collect digits and continue
+expanding) can only go up to $9$ digits.  Hence we grab digits in
+two steps of $8$ digits.  Since |#1| is a digit, read seven more
+digits using \cs{@@_parse_digits_vii:N}.  The \texttt{small_leading}
+auxiliary leaves those digits in the \cs{int_value:w}, and
+grabs some more, or stops if there are no more digits.  Then the
+\texttt{pack_leading} auxiliary puts the various parts in the
+appropriate order for the processing further up.
+===== L3ZH DOC SEGMENT 0022  (15 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_small_leading:wwNN}
+\begin{syntax}
+\cs{@@_parse_small_leading:wwNN} |1| \meta{digits} \cs{@@_sep:} \meta{zeros} \cs{@@_sep:} \meta{number~of~zeros}
+\end{syntax}
+We leave \meta{digits} \meta{zeros} in the input stream: the
+functions used to grab digits are such that this constitutes digits
+$1$ through~$8$ of the significand.  Then prepare to pack $8$~more
+digits, with an exponent shift of zero (this shift is used in
+the case of a large significand).  If |#4|~is a digit, leave it
+behind for the packing function, and read $6$~more digits to reach a
+total of $15$~digits: further digits are involved in the rounding.
+Otherwise put $8$~zeros in to complete the significand, then look
+for an exponent.
+===== L3ZH DOC SEGMENT 0023  (13 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_small_trailing:wwNN}
+\begin{syntax}
+\cs{@@_parse_small_trailing:wwNN} |1| \meta{digits} \cs{@@_sep:} \meta{zeros} \cs{@@_sep:} \meta{number~of~zeros} \meta{next~token}
+\end{syntax}
+Leave digits $10$ to~$15$ (arguments |#1| and |#2|) in the input
+stream.  If the \meta{next~token} is a digit, it is the $16$th
+digit, we keep it, then the \texttt{small_round} auxiliary considers
+this digit and all further digits to perform the rounding: the
+function expands to nothing, to |+0| or to |+1|.
+Otherwise, there is no $16$-th digit, so we put a~$0$, and look for
+an exponent.
+===== L3ZH DOC SEGMENT 0024  (22 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]
+{
+\@@_parse_pack_trailing:NNNNNNww ,
+\@@_parse_pack_leading:NNNNNww   ,
+\@@_parse_pack_carry:w
+}
+Those functions are expanded after all the digits are found, we took
+care of the rounding, as well as the exponent.  The last argument is
+the exponent.  The previous five arguments are $8$~digits which we
+pack in groups of~$4$, and the argument before that is~$1$, except
+in the rare case where rounding lead to a carry, in which case the
+argument is~$2$.  The \texttt{trailing} function has an exponent
+shift as its first argument, which we add to the exponent found in
+the |e...| syntax.  If the trailing digits cause a carry, the
+integer expression for the leading digits is incremented (|+1|
+in the code below).  If the leading digits propagate this carry all
+the way up, the function \cs{@@_parse_pack_carry:w} increments the
+exponent, and changes the significand from |0000...| to |1000...|:
+this is simple because such a carry can only occur to give rise to a
+power of~$10$.
+===== L3ZH DOC SEGMENT 0025  (16 lines) =====
+\end{macro}
+
+\subsubsection{Number: large significand}
+
+Parsing a significand larger than~$1$ is a little bit more difficult
+than parsing small significands.  We need to count the number of
+digits before the decimal separator, and add that to the final
+exponent.  We also need to test for the presence of a dot each time we
+run out of digits, and branch to the appropriate \texttt{parse_small}
+function in those cases.
+
+\begin{macro}[EXP]{\@@_parse_large:N}
+This function is followed by the first non-zero digit of a
+\enquote{large} significand ($\geq 1$).  It is called within an
+integer expression for the exponent.  Grab up to $7$~more digits,
+for a total of $8$~digits.
+===== L3ZH DOC SEGMENT 0026  (16 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_large_leading:wwNN}
+\begin{syntax}
+\cs{@@_parse_large_leading:wwNN} |1| \meta{digits} \cs{@@_sep:} \meta{zeros} \cs{@@_sep:} \meta{number~of~zeros} \meta{next~token}
+\end{syntax}
+We shift the exponent by the number of digits in~|#1|, namely the
+target number, $8$, minus the \meta{number of zeros} (number of
+digits missing).  Then prepare to pack the $8$~first digits.  If the
+\meta{next token} is a digit, read up to $6$~more digits (digits
+$10$ to~$15$).  If it is a period, try to grab the end of our
+$8$~first digits, branching to the \texttt{small} functions since
+the number of digit does not affect the exponent anymore.  Finally,
+if this is the end of the significand, insert the \meta{zeros} to
+complete the $8$~first digits, insert $8$~more, and look for an
+exponent.
+===== L3ZH DOC SEGMENT 0027  (19 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_large_trailing:wwNN}
+\begin{syntax}
+\cs{@@_parse_large_trailing:wwNN} |1| \meta{digits} \cs{@@_sep:} \meta{zeros} \cs{@@_sep:} \meta{number~of~zeros} \meta{next~token}
+\end{syntax}
+We have just read $15$~digits.  If the \meta{next token} is a digit,
+then the exponent shift caused by this block of $8$~digits is~$8$,
+first argument to the \texttt{pack_trailing} function.  We keep the
+\meta{digits} and this $16$-th digit, and find how this should be
+rounded using \cs{@@_parse_large_round:NN}.  Otherwise, the exponent
+shift is the number of \meta{digits}, $7$~minus the \meta{number of
+zeros}, and we test for a decimal point.  This case happens in
+|123451234512345.67| with exactly $15$ digits before the decimal
+separator.  Then branch to the appropriate \texttt{small} auxiliary,
+grabbing a few more digits to complement the digits we already
+grabbed.  Finally, if this is truly the end of the significand, look
+for an exponent after using the \meta{zeros} and providing a $16$-th
+digit of~$0$.
+===== L3ZH DOC SEGMENT 0028  (13 lines) =====
+\end{macro}
+
+\subsubsection{Number: beyond 16 digits, rounding}
+
+\begin{macro}[rEXP]{\@@_parse_round_loop:N, \@@_parse_round_up:N}
+This loop is called when rounding a number (whether the mantissa is
+small or large).  It should appear in an integer expression.  This
+function reads digits one by one, until reaching a non-digit, and
+adds~$1$ to the integer expression for each digit.  If all digits
+found are~$0$, the function ends the expression by \cs{@@_sep:}|0|,
+otherwise by \cs{@@_sep:}|1|.  This is done by switching the loop to
+|round_up| at the first non-zero digit, thus we avoid to test
+whether digits are~$0$ or not once we see a first non-zero digit.
+===== L3ZH DOC SEGMENT 0029  (8 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_round_after:wN}
+After the loop \cs{@@_parse_round_loop:N}, this function fetches an
+exponent with \cs{@@_parse_exponent:N}, and combines it with the
+number of digits counted by \cs{@@_parse_round_loop:N}.  At the same
+time, the result |0| or |1| is added to the
+surrounding integer expression.
+===== L3ZH DOC SEGMENT 0030  (16 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]
+{\@@_parse_small_round:NN, \@@_parse_round_after:wN}
+Here, |#1|~is the digit that we are currently rounding (we only care
+whether it is even or odd).  If |#2|~is not a digit, then fetch an
+exponent and expand to \cs{@@_sep:}\meta{exponent} only.  Otherwise, we
+expand to |+0| or |+1|, then \cs{@@_sep:}\meta{exponent}.  To
+decide which, call \cs{@@_round_s:NNNw} to know whether to round up,
+giving it as arguments a sign~$0$ (all explicit numbers are
+positive), the digit |#1|~to round, the first following digit~|#2|,
+and either |+0| or |+1| depending on whether the
+following digits are all zero or not.  This last argument is
+obtained by \cs{@@_parse_round_loop:N}, whose number of digits we
+discard by multiplying it by~$0$.  The exponent which follows the
+number is also fetched by \cs{@@_parse_round_after:wN}.
+===== L3ZH DOC SEGMENT 0031  (21 lines) =====
+\end{macro}
+
+
+\begin{macro}[rEXP]
+{
+\@@_parse_large_round:NN,
+\@@_parse_large_round_test:NN,
+\@@_parse_large_round_aux:wNN,
+}
+Large numbers are harder to round, as there may be a period in the
+way.  Again, |#1|~is the digit that we are currently rounding (we
+only care whether it is even or odd).  If there are no more digits
+(|#2|~is not a digit), then we must test for a period: if there is
+one, then switch to the rounding function for small significands,
+otherwise fetch an exponent.  If there are more digits (|#2|~is a
+digit), then round, checking with \cs{@@_parse_round_loop:N} if all
+further digits vanish, or some are non-zero.  This loop is not
+enough, as it is stopped by a period.  After the loop, the
+\texttt{aux} function tests for a period: if it is present, then we
+must continue looking for digits, this time discarding the number of
+digits we find.
+===== L3ZH DOC SEGMENT 0032  (36 lines) =====
+\end{macro}
+
+\subsubsection{Number: finding the exponent}
+
+Expansion is a little bit tricky here, in part because we accept input
+where multiplication is implicit.
+\begin{syntax}
+\cs{@@_parse:n} |{ 3.2 erf(0.1) }|
+\cs{@@_parse:n} |{ 3.2 e\l_my_int }|
+\cs{@@_parse:n} |{ 3.2 \c_pi_fp }|
+\end{syntax}
+The first case indicates that just looking one character ahead for an
+\enquote{\texttt{e}} is not enough, since we would mistake the
+function \texttt{erf} for an exponent of \enquote{\texttt{rf}}.  An
+alternative would be to look two tokens ahead and check if what
+follows is a sign or a digit, considering in that case that we must be
+finding an exponent.  But taking care of the second case requires that
+we unpack registers after \texttt{e}.  However, blindly expanding the
+two tokens ahead completely would break the third example (unpacking
+is even worse).  Indeed, in the course of reading $3.2$, \cs{c_pi_fp}
+is expanded to \cs{s_@@} \cs{@@_chk:w} |1| |0| |{-1}| |{3141}|
+$\cdots$ \cs{@@_sep:} and \cs{s_@@} stops the expansion.  Expanding two tokens
+ahead would then force the expansion of \cs{@@_chk:w} (despite it
+being protected), and that function tries to produce an error.
+
+What can we do?  Really, the reason why this last case breaks is that
+just as \TeX{} does, we should read ahead as little as possible.
+Here, the only case where there may be an exponent is if the first
+token ahead is |e|.  Then we expand (and possibly unpack) the second
+token.
+
+\begin{macro}[rEXP]{\@@_parse_exponent:Nw}
+This auxiliary is convenient to smuggle some material through
+\cs{fi:} ending conditional processing.  We place those \cs{fi:}
+(argument~|#2|) at a very odd place because this allows us to insert
+\cs{@@_int_eval:w} \ldots{} there if needed.
+===== L3ZH DOC SEGMENT 0033  (13 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]
+{\@@_parse_exponent:N, \@@_parse_exponent_aux:NN}
+This function should be called within an \cs{int_value:w}
+expansion (or within an integer expression).  It leaves digits of the
+exponent behind it in the input stream, and terminates the expansion
+with a \cs{@@_sep:}.  If there is no~|e| (or~|E|), leave an exponent of~$0$.  If
+there is an~|e| or~|E|, expand the next token to run some tests on it.  The
+first rough test is that if the character code of~|#1| is greater
+than that of~|9| (largest code valid for an exponent, less than any
+code valid for an identifier), there was in fact no exponent;
+otherwise, we search for the sign of the exponent.
+===== L3ZH DOC SEGMENT 0034  (4 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_exponent_sign:N}
+Read signs one by one (if there is any).
+===== L3ZH DOC SEGMENT 0035  (5 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_exponent_body:N}
+An exponent can be an explicit integer (most common case), or
+various other things (most of which are invalid).
+===== L3ZH DOC SEGMENT 0036  (9 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_exponent_digits:N}
+Read digits one by one, and leave them behind in the input stream.
+When finding a non-digit, stop, and insert a \cs{@@_sep:}.  Note that
+we do not check for overflow of the exponent, hence there can be a
+\TeX{} error.  It is mostly harmless, except when parsing
+|0e9876543210|, which should be a valid representation of $0$, but
+is not.
+===== L3ZH DOC SEGMENT 0037  (15 lines) =====
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_exponent_keep:NTF}
+This is the last building block for parsing exponents.  The
+argument~|#1| is already fully expanded, and neither |+| nor~|-| nor
+a digit.  It can be:
+\begin{itemize}
+\item \cs{s_@@}, marking the start of an internal floating point,
+invalid here;
+\item another control sequence equal to \tn{relax}, probably a bad
+variable;
+\item a register: in this case we make sure that it is an integer
+register, not a dimension;
+\item a character other than |+|, |-| or digits, again, an error.
+\end{itemize}
+===== L3ZH DOC SEGMENT 0038  (8 lines) =====
+\end{macro}
+
+\subsection{Constants, functions and prefix operators}
+
+\subsubsection{Prefix operators}
+
+\begin{macro}[EXP]{\@@_parse_prefix_+:Nw}
+A unary~|+| does nothing: we should continue looking for a number.
+===== L3ZH DOC SEGMENT 0039  (9 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_apply_function:NNNwN}
+Here, |#1| is a precedence, |#2| is some extra data used by some
+functions, |#3| is e.g., \cs{@@_sin_o:w}, and expands once
+after the calculation, |#4| is the operand, and |#5| is a
+\cs[no-index]{@@_parse_infix_\ldots{}:N} function.  We feed the data~|#2|, and the
+argument~|#4|, to the function~|#3|, which expands
+\cs{exp:w} thus the \texttt{infix} function~|#5|.
+===== L3ZH DOC SEGMENT 0040  (18 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_apply_unary:NNNwN}
+\begin{macro}[EXP]{\@@_parse_apply_unary_chk:NwNw, \@@_parse_apply_unary_chk:nNNNw}
+\begin{macro}[EXP]{\@@_parse_apply_unary_type:NNN, \@@_parse_apply_unary_error:NNw}
+In contrast to \cs{@@_parse_apply_function:NNNwN}, this checks that
+the operand |#4| is a single argument (namely there is a single
+\cs{@@_sep:}).  We use the fact that any floating point starts with a
+\enquote{safe} token like \cs{s_@@}.  If there is no argument
+produce the |fp-no-arg| error; if there are at least two produce
+|fp-multi-arg|.  For the error message extract the mathematical
+function name (such as |sin|) from the \pkg{expl3} function that
+computes it, such as \cs{@@_sin_o:w}.
+
+In addition, since there is a single argument we can dispatch on
+type and check that the resulting function exists.  This catches
+things like |sin((1,2))| where it does not make sense to take the
+sine of a tuple.
+===== L3ZH DOC SEGMENT 0041  (10 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_prefix_-:Nw, \@@_parse_prefix_!:Nw}
+The unary~|-| and boolean not are harder: we parse the operand using
+a precedence equal to the maximum of the previous precedence~|##1|
+and the precedence \cs{c_@@_prec_not_int} of the unary operator, then call
+the appropriate |\__fp_|\meta{operation}|_o:w| function,
+where the \meta{operation} is |set_sign| or |not|.
+===== L3ZH DOC SEGMENT 0042  (9 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_prefix_.:Nw}
+Numbers which start with a decimal separator (a~period) end up here.
+Of course, we do not look for an operand, but for the rest of the
+number.  This function is very similar to \cs{@@_parse_one_digit:NN}
+but calls \cs{@@_parse_strim_zeros:N} to trim zeros after the
+decimal point, rather than the \texttt{trim_zeros} function for
+zeros before the decimal point.
+===== L3ZH DOC SEGMENT 0043  (15 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_parse_prefix_(:Nw, \@@_parse_lparen_after:NwN}
+The left parenthesis is treated as a unary prefix operator because
+it appears in exactly the same settings.  If the previous precedence
+is \cs{c_@@_prec_func_int} we are parsing arguments of a function
+and commas should not build tuples; otherwise commas should build
+tuples.  We distinguish these cases by precedence:
+\cs{c_@@_prec_comma_int} for the case of arguments,
+\cs{c_@@_prec_tuple_int} for the case of tuples.
+Once the operand is found, the \texttt{lparen_after} auxiliary makes
+sure that there was a closing parenthesis (otherwise it complains),
+and leaves in the input stream an operand,
+fetching the following infix operator.
+===== L3ZH DOC SEGMENT 0044  (7 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_prefix_):Nw}
+The right parenthesis can appear as a prefix in two similar cases:
+in an empty tuple or tuple ending with a comma, or in an empty
+argument list or argument list ending with a comma, such as in
+|max(1,2,)| or in |rand()|.
+===== L3ZH DOC SEGMENT 0045  (13 lines) =====
+\end{macro}
+
+\subsubsection{Constants}
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_inf:N  , \@@_parse_word_nan:N   ,
+\@@_parse_word_pi:N   , \@@_parse_word_deg:N   ,
+\@@_parse_word_true:N , \@@_parse_word_false:N ,
+}
+Some words correspond to constant floating points.  The floating
+point constant is left as a result of \cs{@@_parse_one:Nw} after
+expanding \cs{@@_parse_infix:NN}.
+===== L3ZH DOC SEGMENT 0046  (10 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_caseless_inf:N,
+\@@_parse_caseless_infinity:N,
+\@@_parse_caseless_nan:N
+}
+Copies of \cs[no-index]{@@_parse_word_\ldots{}:N} commands, to allow
+arbitrary case as mandated by the standard.
+===== L3ZH DOC SEGMENT 0047  (12 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_pt:N , \@@_parse_word_in:N ,
+\@@_parse_word_pc:N , \@@_parse_word_cm:N , \@@_parse_word_mm:N ,
+\@@_parse_word_dd:N , \@@_parse_word_cc:N , \@@_parse_word_nd:N ,
+\@@_parse_word_nc:N , \@@_parse_word_bp:N , \@@_parse_word_sp:N ,
+}
+Dimension units are also floating point constants but their value is
+not stored as a floating point constant.  We give the values
+explicitly here.
+===== L3ZH DOC SEGMENT 0048  (5 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_word_em:N, \@@_parse_word_ex:N}
+The font-dependent units |em| and |ex| must be evaluated on the fly.
+We reuse an auxiliary of \cs{dim_to_fp:n}.
+===== L3ZH DOC SEGMENT 0049  (8 lines) =====
+\end{macro}
+
+\subsubsection{Functions}
+
+^^A begin[todo]
+
+\begin{macro}[EXP]
+{\@@_parse_unary_function:NNN, \@@_parse_function:NNN}
+===== L3ZH DOC SEGMENT 0050  (15 lines) =====
+\end{macro}
+
+\subsection{Main functions}
+
+\begin{macro}[EXP]{\@@_parse:n, \@@_parse_o:n}
+\begin{macro}[EXP]{\@@_parse_after:ww}
+Start an \cs{exp:w} expansion so that \cs{@@_parse:n} expands
+in two steps.  The \cs{@@_parse_operand:Nw} function performs
+computations until reaching an operation with precedence
+\cs{c_@@_prec_end_int} or less, namely, the end of the expression.  The
+marker \cs{s_@@_expr_mark} indicates that the next token is an already
+parsed version of an infix operator, and \cs{@@_parse_infix_end:N}
+has infinitely negative precedence.  Finally, clean up a
+(well-defined) set of extra tokens and stop the initial expansion
+with \cs{exp_end:}.
+===== L3ZH DOC SEGMENT 0051  (8 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_operand:Nw}
+\begin{macro}[EXP]{\@@_parse_continue:NwN}
+This is just a shorthand which sets up both \cs{@@_parse_continue:NwN}
+and \cs{@@_parse_one:Nw} with the same precedence. Note the
+trailing \cs{exp:w}.
+===== L3ZH DOC SEGMENT 0052  (13 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_apply_binary:NwNwN}
+\begin{macro}[EXP]
+{\@@_parse_apply_binary_chk:NN, \@@_parse_apply_binary_error:NNN}
+Receives \meta{precedence} \meta{operand_1} |@| \meta{operation}
+\meta{operand_2} |@| \meta{infix command}.  Builds the appropriate
+call to the \meta{operation}~|#3|, dispatching on both types.
+If the resulting control sequence does not exist, the operation is
+not allowed.
+
+This is redefined in \pkg{l3fp-extras}.
+===== L3ZH DOC SEGMENT 0053  (7 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_binary_type_o:Nww, \@@_binary_rev_type_o:Nww}
+Applies the operator |#1| to its two arguments, dispatching
+according to their types, and expands once after the result.
+The |rev| version swaps its arguments before doing this.
+===== L3ZH DOC SEGMENT 0054  (5 lines) =====
+\end{macro}
+
+\subsection{Infix operators}
+
+\begin{macro}[EXP]{\@@_parse_infix_after_operand:NwN}
+===== L3ZH DOC SEGMENT 0055  (6 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_parse_infix_after_paren:NN}
+Variant of \cs{@@_parse_infix:NN} for use after a closing
+parenthesis.  The only difference is that \cs{@@_parse_infix_juxt:N}
+is replaced by \cs{@@_parse_infix_mul:N}.
+===== L3ZH DOC SEGMENT 0056  (9 lines) =====
+\end{macro}
+
+\subsubsection{Closing parentheses and commas}
+
+\begin{macro}[EXP]{\@@_parse_infix_mark:NNN}
+As an infix operator, \cs{s_@@_expr_mark} means that the next
+token~(|#3|) has already gone through \cs{@@_parse_infix:NN} and
+should be provided the precedence~|#1|.  The scan mark~|#2| is
+discarded.
+===== L3ZH DOC SEGMENT 0057  (5 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_infix_end:N}
+This one is a little bit odd: force every previous operator to end,
+regardless of the precedence.
+===== L3ZH DOC SEGMENT 0058  (6 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]+\@@_parse_infix_):N+
+This is very similar to \cs{@@_parse_infix_end:N}, complaining about
+an extra closing parenthesis if the previous operator was the
+beginning of the expression, with precedence \cs{c_@@_prec_end_int}.
+===== L3ZH DOC SEGMENT 0059  (14 lines) =====
+\end{macro}
+
+\begin{macro}[verb, EXP]{\__fp_parse_infix_,:N}
+\begin{macro}[EXP]{\@@_parse_infix_comma:w, \@@_parse_apply_comma:NwNwN}
+As for other infix operations, if the previous operations has higher
+precedence the comma waits.  Otherwise we call
+\cs{@@_parse_operand:Nw} to read more comma-delimited arguments that
+\cs{@@_parse_infix_comma:w} simply concatenates into a |@|-delimited
+array.  The first comma in a tuple that is not a function argument
+is distinguished: in that case call \cs{@@_parse_apply_comma:NwNwN}
+whose job is to convert the first item of the tuple and an array of
+the remaining items into a tuple.  In contrast to
+\cs{@@_parse_apply_binary:NwNwN} this function's operands are not
+single-object arrays.
+===== L3ZH DOC SEGMENT 0060  (19 lines) =====
+\end{macro}
+\end{macro}
+
+\subsubsection{Usual infix operators}
+
+\begin{macro}[EXP]
+{
+\@@_parse_infix_+:N, \@@_parse_infix_-:N,
+\@@_parse_infix_juxt:N,
+\@@_parse_infix_/:N, \@@_parse_infix_mul:N,
+\@@_parse_infix_and:N, \@@_parse_infix_or:N,
+}
+\begin{macro}[EXP]+\@@_parse_infix_^:N+
+As described in the \enquote{work plan}, each infix operator has an
+associated |\..._infix_...| function, a computing function, and
+precedence, given as arguments to \cs{@@_tmp:w}.  Using the general
+mechanism for arithmetic operations.  The power operation must be
+associative in the opposite order from all others.  For this, we use
+two distinct precedences.
+===== L3ZH DOC SEGMENT 0061  (9 lines) =====
+\end{macro}
+\end{macro}
+
+\subsubsection{Juxtaposition}
+
+\begin{macro}[EXP]+\@@_parse_infix_(:N+
+When an opening parenthesis appears where we expect an infix
+operator, we compute the product of the previous operand and the
+contents of the parentheses using \cs{@@_parse_infix_mul:N}.
+===== L3ZH DOC SEGMENT 0062  (5 lines) =====
+\end{macro}
+
+\subsubsection{Multi-character cases}
+
+\begin{macro}[EXP]{\@@_parse_infix_*:N}
+===== L3ZH DOC SEGMENT 0063  (4 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]+\@@_parse_infix_|:Nw+
+\begin{macro}[EXP]+\@@_parse_infix_&:Nw+
+===== L3ZH DOC SEGMENT 0064  (6 lines) =====
+\end{macro}
+\end{macro}
+
+\subsubsection{Ternary operator}
+
+\begin{macro}[EXP]{\@@_parse_infix_?:N, \@@_parse_infix_::N}
+===== L3ZH DOC SEGMENT 0065  (18 lines) =====
+\end{macro}
+
+\subsubsection{Comparisons}
+
+\begin{macro}[EXP]
+{
+\@@_parse_infix_<:N, \@@_parse_infix_=:N,
+\@@_parse_infix_>:N, \@@_parse_infix_!:N
+}
+\begin{macro}[EXP]
+{
+\@@_parse_excl_error:,
+\@@_parse_compare:NNNNNNN,
+\@@_parse_compare_auxi:NNNNNNN,
+\@@_parse_compare_auxii:NNNNN,
+\@@_parse_compare_end:NNNNw,
+\@@_compare:wNNNNw,
+}
+===== L3ZH DOC SEGMENT 0066  (8 lines) =====
+\end{macro}
+\end{macro}
+
+\subsection{Tools for functions}
+
+\begin{macro}[EXP]{\@@_parse_function_all_fp_o:fnw}
+Followed by \Arg{function name} \Arg{code} \meta{float array} |@|
+this checks all floats are floating point numbers (no tuples).
+===== L3ZH DOC SEGMENT 0067  (22 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_function_one_two:nnw}
+\begin{macro}[EXP]
+{
+\@@_parse_function_one_two_error_o:w,
+\@@_parse_function_one_two_aux:nnw,
+\@@_parse_function_one_two_auxii:nnw
+}
+This is followed by \Arg{function name} \Arg{code} \meta{float
+array} |@|.  It checks that the \meta{float array} consists of one
+or two floating point numbers (not tuples), then leaves the
+\meta{code} (if there is one float) or its tail (if there are two
+floats) followed by the \meta{float array}.  The \meta{code} should
+start with a single token such as \cs{@@_atan_default:w} that deals
+with the single-float case.
+
+The first \cs{@@_if_type_fp:NTwFw} test catches the case of no
+argument and the case of a tuple argument.  The next one
+distinguishes the case of a single argument (no error, just add
+\cs{c_one_fp}) from a tuple second argument.  Finally check there is
+no further argument.
+===== L3ZH DOC SEGMENT 0068  (7 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_tuple_map_o:nw, \@@_tuple_map_loop_o:nw}
+Apply |#1| to all items in the following tuple and expand once
+afterwards.  The code |#1| should itself expand once after its
+result.
+===== L3ZH DOC SEGMENT 0069  (5 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_tuple_mapthread_o:nww, \@@_tuple_mapthread_loop_o:nw}
+Apply |#1| to pairs of items in the two following tuples and expand once
+afterwards.
+===== L3ZH DOC SEGMENT 0070  (6 lines) =====
+\end{macro}
+
+^^A end[todo]
+
+\subsection{Messages}
+
+===== L3ZH DOC SEGMENT 0071  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0072  (6 lines) =====
+
+\end{implementation}
+
+\PrintChanges
+
+\PrintIndex

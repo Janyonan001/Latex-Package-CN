@@ -1,0 +1,168 @@
+###SEG 0073###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_if_in_cs:TF}
+右花括号只有直接位于控制序列内部（在嵌套的最内层、
+不计分组）时才是特殊的。
+###SEG 0074###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_if_in_class_or_catcode:TF}
+断言只允许出现在模式 $0$、$-2$ 与 $-6$ 中，
+即偶数、非正模式。
+###SEG 0075###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_if_within_catcode:TF}
+若我们处于字符类别码检验之中（无论
+紧跟其后的模式 $2$ 与 $6$，还是它所作用于
+的字符类模式 $23$ 与 $63$），该检验走 true 分支。
+它用于调整左方括号在模式 $2$ 与 $6$ 中的行为。
+###SEG 0076###
+\end{macro}
+
+\begin{macro}{\@@_chk_c_allowed:T}
+|\c| 转义序列只允许出现在模式 $0$ 与 $3$ 中，
+即不能嵌套在任何其他 |\c| 转义序列内。
+###SEG 0077###
+\end{macro}
+
+\begin{macro}{\@@_mode_quit_c:}
+此函数在字符类别码检验结束后，
+按需要改变模式。
+###SEG 0078###
+\end{macro}
+
+\subsubsection{框架}
+
+\begin{macro}{\@@_compile:w, \@@_compile_end:}
+用于编译用户正则表达式，或编译另一个正则表达式中 |\c{...}|
+转义序列所用的正则表达式。在一个组内开始构建一个记号列表
+（一开始就做 \texttt{e}-展开），并设置几个
+变量（组层级、字符类别码），然后开始第一个分支。最后，
+确保没有悬空的字符类与分组，并关闭
+最后一个分支：至此 \cs{l_@@_tmp_regex} 构建完毕。
+###SEG 0079###
+\end{macro}
+
+\begin{macro}{\@@_compile:n}
+编译在 \cs{@@_compile:w} 与
+\cs{@@_compile_end:} 之间进行，从模式~$0$ 开始。
+随后 \cs{@@_escape_use:nnnn} 区分特殊字符、转义的
+字母数字字符与原始字符，并解释 |\a|、|\x| 及其他
+序列。末尾的 $4$ 个 \cs{prg_do_nothing:} 是必需的，因为
+后面定义的一些函数会向前看至多 $4$ 个记号。结束前，
+确保任何 |\c{...}| 都被正确关闭。无需检查
+方括号是否正确闭合，因为 \cs{@@_compile_end:}
+会做这件事。但要捕获末尾出现 |\cL|
+构造的情形。
+###SEG 0080###
+\end{macro}
+
+\begin{macro}{\@@_compile_use:n}
+使用一个正则表达式，无论它是以字符串给出
+（此时需要编译）还是作为正则表达式变量给出。
+它用于 \cs{regex_match_case:nn} 及相关函数，以允许混合使用
+显式正则表达式与正则表达式变量。
+###SEG 0081###
+\end{macro}
+
+\begin{macro}{\@@_compile_escaped:N, \@@_compile_special:N}
+若该特殊字符或转义的字母数字字符在正则表达式中有特定
+含义，则使用相应的函数。否则，
+它被解释为原始字符。我们之所以区分特殊
+字符与转义的字母数字字符，是因为它们作为范围端点出现时行为
+不同。
+###SEG 0082###
+\end{macro}
+
+\begin{macro}{\@@_compile_one:n}
+在找到一个\enquote{检验}（如 |\d|）或一个
+原始字符之后使用。若它紧跟在字符类别码检验之后（例如 |\cL|），
+则恢复模式。若我们不在字符类中，则该检验是
+\enquote{独立的}，需要添加 \cs{@@_class:NnnnN} 并
+查找量词。无论如何，插入该检验，酌情
+可能还附带一个字符类别码检验。
+###SEG 0083###
+\end{macro}
+
+\begin{macro}
+{\@@_compile_abort_tokens:n, \@@_compile_abort_tokens:e}
+此函数把已收集的记号放回输入流，
+每个都作为原始字符。空格不被保留。
+###SEG 0084###
+\end{macro}
+
+\subsubsection{量词}
+
+\begin{macro}{\@@_compile_if_quantifier:TFw}
+它向前查看，检查是否有任何量词
+（特殊字符等于 \texttt{?+*\{} 之一）。这对 |\u| 与
+|\ur| 转义序列有用。
+###SEG 0085###
+\end{macro}
+
+\begin{macro}{\@@_compile_quantifier:w}
+它向前查看，找出任何量词（特殊字符等于
+\texttt{?+*\{} 之一）。
+###SEG 0086###
+\end{macro}
+
+\begin{macro}{\@@_compile_quantifier_none:}
+\begin{macro}{\@@_compile_quantifier_abort:eNN}
+每当没有量词，或花括号构造非法时，
+就调用这些函数（等价于没有量词，且
+已抓取的字符都作为原始字符留下）。
+###SEG 0087###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_compile_quantifier_laziness:nnNN}
+一旦找到\enquote{主}量词（\texttt{?}、\texttt{*}、
+\texttt{+} 或花括号构造），就检查它是否
+为懒惰型（后跟一个问号）。随后向已编译
+正则表达式中添加：一个右花括号（结束 \cs{@@_class:NnnnN} 及其同类）、
+范围的起点、范围的终点，以及一个布尔值——
+懒惰算子为 \texttt{true}，贪婪算子为 \texttt{false}。
+###SEG 0088###
+\end{macro}
+
+\begin{macro}
+{
+\@@_compile_quantifier_?:w,
+\@@_compile_quantifier_*:w,
+\@@_compile_quantifier_+:w
+}
+对每个\enquote{基本}量词 |?|、|*|、|+|，把正确的
+参数传给 \cs{@@_compile_quantifier_laziness:nnNN}；$-1$ 表示
+重复次数没有上界。
+###SEG 0089###
+\end{macro}
+
+\begin{macro}+\@@_compile_quantifier_{:w+ ^^A}
+\begin{macro}
+{
+\@@_compile_quantifier_braced_auxi:w,
+\@@_compile_quantifier_braced_auxii:w,
+\@@_compile_quantifier_braced_auxiii:w,
+}
+三种可能的语法：\texttt{\{\meta{整数}\}}、
+\texttt{\{\meta{整数},\}} 或 \texttt{\{\meta{整数},\meta{整数}\}}。任何
+其他语法都会让我们中止，并把已收集的一切放回
+输入流，作为 \texttt{原始} 字符，包括那个
+左花括号。把一个数字抓取到 \cs{l_@@_tmpa_int} 中。若
+该数字后跟右花括号，则范围为 $[a,a]$。若
+后跟逗号，则再抓取一个数字，并调用 \texttt{_ii}
+或 \texttt{_iii} 辅助函数。这些辅助函数检查是否有右
+花括号，从而得到范围 $[a,\infty]$ 或 $[a,b]$，编码为
+$\{a\}\{-1\}$ 与 $\{a\}\{b-a\}$。
+###SEG 0090###
+\end{macro}
+\end{macro}
+
+\subsubsection{原始字符}
+
+\begin{macro}{\@@_compile_raw_error:N}
+在字符类内部，以及字符类别码检验之后，某些转义的
+字母数字序列（如 |\b|）没有任何含义。在抛出一个错误之后，
+它们被替换为一个原始字符。

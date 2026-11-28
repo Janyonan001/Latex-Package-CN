@@ -1,0 +1,1688 @@
+% \iffalse meta-comment
+%
+%% 文件：l3tl-analysis.dtx
+%
+% 版权所有（C）2011-2026 LaTeX 项目组
+%
+% 本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+% 可以是该许可证的 1.3c 版本，
+% 或（由您选择）任何更新的版本。该许可证的最新版本
+% 位于文件
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% 本文件是"l3kernel 宏包集"（LPPL 中所称的"作品"）的一部分，
+% 该宏包集中的所有文件必须一起分发。
+%
+% -----------------------------------------------------------------------
+%
+% 该宏包集的开发版本可以在
+%
+%    https://github.com/latex3/latex3
+%
+% 找到，供感兴趣的人士使用。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+%
+% \title{^^A
+%   \pkg{l3tl-analysis} 模块\\ 分析记号列表^^A
+% }
+%
+% \author{^^A
+%  \LaTeX{} 项目组\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% 本模块提供的函数在 \pkg{l3regex} 模块中特别有用，
+% 用于在记号列表中一次一个 \meta{记号} 地映射
+% （包括开始组/结束组记号）。对于
+% \cs{tl_analysis_map_inline:Nn} 或 \cs{tl_analysis_map_inline:nn}，
+% 记号列表作为参数给出；在 \pkg{l3token} 中文档化的
+% 类似函数 \cs{peek_analysis_map_inline:n} 则改为在
+% 输入流中查找记号。两种情况下，用户提供
+% \meta{内联代码}，它对每个
+% \meta{记号} 接收三个参数：
+% \begin{itemize}
+%   \item \meta{记号}，它既可以 \texttt{o}-展开，也可以
+%     \texttt{e}/\texttt{x}-展开为该 \meta{记号}。
+%     \meta{记号} 的详细形式在后续版本中可能改变。
+%   \item \meta{字符码}，\meta{记号} 字符码的十进制
+%     表示；若为控制序列则为 $-1$。
+%   \item \meta{字符类别码}，一个大写十六进制数字，表示
+%     \meta{记号} 的字符类别码（0：控制序列，
+%     1：开始组，2：结束组，3：数学切换，4：对齐制表位，
+%     6：参数，7：上标，8：下标，A：空格，B：字母，
+%     C：其他，D：活动）。可以通过
+%     写成 |"|\meta{字符类别码} 将其转换为整数。
+% \end{itemize}
+% 此外，还有一个调试函数 \cs{tl_analysis_show:n}，
+% 与 \pkg{ted} 宏包的 \cs[no-index]{ShowTokens} 宏非常相似。
+%
+% \begin{function}[added = 2021-05-11]
+%   {
+%     \tl_analysis_show:N, \tl_analysis_show:n,
+%     \tl_analysis_log:N, \tl_analysis_log:n
+%   }
+%   \begin{syntax}
+%     \cs{tl_analysis_show:n} \Arg{记号列表}
+%     \cs{tl_analysis_log:n} \Arg{记号列表}
+%   \end{syntax}
+%   在终端（或日志）显示 \meta{记号列表} 分解为
+%   记号的详细过程，显示每个字符记号的
+%   字符类别码、控制序列与活动
+%   字符的含义，以及寄存器的值。
+% \end{function}
+%
+% \begin{function}[added = 2018-04-09, updated = 2022-03-26]
+%   {\tl_analysis_map_inline:nn, \tl_analysis_map_inline:Nn}
+%   \begin{syntax}
+%     \cs{tl_analysis_map_inline:nn} \Arg{记号列表} \Arg{内联函数}
+%   \end{syntax}
+%   将 \meta{内联函数} 应用于 \meta{记号列表} 中
+%   每个单独的 \meta{记号}。\meta{内联函数} 接收三个
+%   参数，如前所述。与所有其他映射一样，映射在
+%   当前分组层级进行，即 \meta{内联函数} 所做的任何局部赋值
+%   在循环后仍然有效。
+% \end{function}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3tl-analysis} 的实现}
+%
+%    \begin{macrocode}
+%<@@=tl>
+%    \end{macrocode}
+%
+% \subsection{内部函数}
+%
+% \begin{variable}{\s_@@}
+%   内部存储记号列表所用的格式使用扫描标记
+%   \cs{s_@@} 作为定界符。
+% \end{variable}
+%
+% \subsection{内部格式}
+%
+% \pkg{l3tl-analysis} 模块的任务是把记号列表
+% 转换为一种内部格式，使我们能够提取单个记号的
+% 所有相关信息（字符类别码、字符码），
+% 并快速重建记号列表。这种内部格式用于
+% \pkg{l3regex}，那里我们需要支持任意记号；
+% 也用于 \pkg{l3str-convert} 的转换函数，那里我们希望
+% 支持字符簇而非单个记号。
+%
+% 因此我们需要一种方法，把任何 \meta{记号}（甚至开始组和
+% 结束组字符记号）编码为便于单独操作记号的形式。
+% 我们所能做的最好的事，是找到这样的 \meta{记号}：
+% 它既 \texttt{o}-展开，又 \texttt{e}/\texttt{x}-展开为给定的
+% \meta{记号}。收集关于字符类别码和
+% 字符码的更多信息对正则表达式也有用，因为大多数
+% 正则表达式与字符类别码无关。因此内部格式采取
+% 如下形式的连续条目：
+% \begin{quote}
+%   \meta{记号} \cs{s_@@} \meta{字符类别码} \meta{字符码} \cs{s_@@}
+% \end{quote}
+% \meta{记号} \texttt{o}-\emph{且} \texttt{e}/\texttt{x}-展开为
+% 记号列表中的原始记号，或对应于给定编码中
+% 一个 Unicode 字符的记号簇（用于
+% \pkg{l3str-convert}）。\meta{字符类别码} 以单个十六进制
+% 数字给出，控制序列为 $0$。\meta{字符码} 以
+% 十进制数给出，控制序列为 $-1$。
+%
+% 使用定界参数使我们能够构建 \meta{记号}，
+% 逐步地——在 \pkg{l3str-convert} 中做编码转换时。
+% 另一方面，定界符 \cs{s_@@} 不得在
+% \meta{记号} 中以无花括号形式出现。这不成问题，因为我们在
+% 从一般记号列表转换为内部格式时，很小心地用花括号
+% 包裹控制序列（作为 \cs{exp_not:n} 的参数）。
+%
+% 当前把 \meta{记号} 转换为一组平衡的
+% \meta{记号} 的规则是：
+% 它们既 \texttt{o}-展开又 \texttt{e}/\texttt{x}-展开为该记号。
+% \begin{itemize}
+%   \item 控制序列 |\cs| 变为 |\exp_not:n { \cs }|
+%     \cs{s_@@} $0$ $-1$ \cs{s_@@}。
+%   \item 开始组字符 |{| 变为 \cs{exp_after:w} |{|
+%     \cs{if_false:} |}| \cs{fi:} \cs{s_@@} $1$ \meta{字符码}
+%     \cs{s_@@}。
+%   \item 结束组字符 |}| 变为 \cs{if_false:} |{| \cs{fi:}
+%     |}| \cs{s_@@} $2$ \meta{字符码} \cs{s_@@}。
+%   \item 任何其他字符类别码的字符变为
+%     \cs{exp_not:n} \Arg{字符} \cs{s_@@} \meta{十六进制字符类别码}
+%     \meta{字符码} \cs{s_@@}。
+% \end{itemize}
+% 相反，对于 \cs{peek_analysis_map_inline:n}，我们必须允许
+% 输入流包含 \tn{outer} 宏，因此把所有控制序列包裹在
+% \cs{exp_not:n} 中是不安全的。改为我们写更精巧的
+% \cs{__kernel_exp_not:w} \cs{exp_after:w} |{|
+% \cs{exp_not:N} |\cs| |}|。（另一方面，我们做得更好，
+% 对活动字符和宏参数以外的字符避免使用
+% \cs{exp_not:n}。）
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+% \subsection{变量与辅助函数}
+%
+% \begin{variable}{\s_@@}
+%   扫描标记 \cs{s_@@} 在内部格式中用作定界符。
+%   这比使用夸克常数更实用，因为那时我们需要
+%   更加小心地控制展开：比较
+%   \cs{int_value:w} |`#1| \cs{s_@@} 与 \cs{int_value:w} |`#1|
+%   \cs{exp_stop_f:} \cs{exp_not:N} \cs{q_mark}，后者在
+%   \texttt{e}-展开中提取后面跟着定界符的字符码。
+%    \begin{macrocode}
+\scan_new:N \s_@@
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}
+%   {\l_@@_analysis_token, \l_@@_analysis_char_token}
+%   记号列表中的记号用 \TeX{} 原语
+%   \tn{futurelet} 探测。我们在该构造中使用
+%   \cs{l_@@_analysis_token}。在某些情况下，我们先把
+%   后续记号转换为字符串再探测它：那时所用的记号变量是
+%   \cs{l_@@_analysis_char_token}。
+%    \begin{macrocode}
+\cs_new_eq:NN \l_@@_analysis_token ?
+\cs_new_eq:NN \l_@@_analysis_char_token ?
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_peek_code_tl}
+%   保存一些代码，待 \cs{peek_analysis_map_inline:n} 中
+%   完全分析下一个记号后运行。
+%    \begin{macrocode}
+\tl_new:N \l_@@_peek_code_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_@@_peek_catcodes_tl}
+%   一个记号列表，包含字符号~$32$（空格）在除 $1$ 和 $2$
+%   （开始组和结束组）之外所有可能字符类别码下的
+%   记号。为什么是 $32$？因为某些 \LuaTeX{} 版本只允许
+%   用这个字符码创建字符类别码~$10$（空格）的记号，
+%   因此我们决定让 \cs{char_generate:nn} 也拒绝创建这种
+%   怪异空格。我们不包含宏参数情形
+%   （字符类别码~$6$），因为它不能用作宏定界符。
+%    \begin{macrocode}
+\group_begin:
+\char_set_active_eq:NN \  \scan_stop:
+\tl_const:Ne \c_@@_peek_catcodes_tl
+  {
+    \char_generate:nn { 32 } { 3 }   3
+    \char_generate:nn { 32 } { 4 }   4
+    \char_generate:nn { 32 } { 7 }   7
+    \char_generate:nn { 32 } { 8 }   8
+    \c_space_tl                     \token_to_str:N A
+    \char_generate:nn { 32 } { 11 } \token_to_str:N B
+    \char_generate:nn { 32 } { 12 } \token_to_str:N C
+    \char_generate:nn { 32 } { 13 } \token_to_str:N D
+  }
+\group_end:
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_analysis_normal_int}
+%   自上一个特殊记号以来的普通（\texttt{N}-型参数）
+%   记号数量。
+%    \begin{macrocode}
+\int_new:N \l_@@_analysis_normal_int
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_analysis_index_int}
+%   第一遍扫描时，这是正在构建的数组中的索引。
+%   第二遍扫描时，它等于第一遍所建数组中的
+%   最大索引。
+%    \begin{macrocode}
+\int_new:N \l_@@_analysis_index_int
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_analysis_nesting_int}
+%   第一遍扫描中显式开始组和结束组字符的
+%   嵌套深度。这使我们无需保留结束标记即可检测
+%   记号列表的末尾。
+%    \begin{macrocode}
+\int_new:N \l_@@_analysis_nesting_int
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_analysis_type_int}
+%   遇到特殊字符时，我们在这个整数中记录它们的
+%   \enquote{类型}。
+%    \begin{macrocode}
+\int_new:N \l_@@_analysis_type_int
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\g_@@_analysis_result_tl}
+%   转换结果存储在这个记号列表中，为
+%   如下形式的连续条目：
+%   \begin{quote}
+%     \meta{记号} \cs{s_@@} \meta{字符类别码} \meta{字符码} \cs{s_@@}
+%   \end{quote}
+%    \begin{macrocode}
+\tl_new:N \g_@@_analysis_result_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_analysis_extract_charcode:}
+% \begin{macro}[EXP]{\@@_analysis_extract_charcode_aux:w}
+%   从 \cs{l_@@_analysis_token} 的含义中
+%   提取字符码。这没有错误检查，
+%   只应假定它对开始组和结束组字符
+%   记号有效。它产生形如 |`|\meta{字符} 的数。LuaMeta\TeX{}
+%   对 \tn{meaning} 使用不同格式，因此需要做一点
+%   工作：我们提取它所含的 Unicode 值。
+%    \begin{macrocode}
+\cs_new:Npn \@@_analysis_extract_charcode:
+  {
+    \exp_after:w \@@_analysis_extract_charcode_aux:w
+      \token_to_meaning:N \l_@@_analysis_token
+  }
+\cs_new:Npn \@@_analysis_extract_charcode_aux:w #1 ~ #2 ~ { ` }
+\bool_lazy_and:nnT
+  { \cs_if_exist_p:N \tex_luatexversion:D }
+  { \int_compare_p:nNn { \int_div_truncate:nn { \tex_luatexversion:D } { 100 } } > 1 }
+  {
+    \cs_gset:Npn \@@_analysis_extract_charcode_aux:w #1 + #2 ~ ' #3 ' {"#2}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_analysis_cs_space_count:NN}
+% \begin{macro}[EXP]{\@@_analysis_cs_space_count:w}
+% \begin{macro}[EXP]{\@@_analysis_cs_space_count_end:w}
+%   统计其第二个参数的字符串表示中的
+%   空格数量，以及该表示中最后一个空格
+%   之后的字符数量，并把这两个数作为
+%   \cs{@@_sep:} 定界的参数传给第一个参数。使用此
+%   函数时，转义字符是可打印的且非空格。
+%    \begin{macrocode}
+\cs_new:Npe \@@_analysis_cs_space_count:NN #1 #2
+  {
+    \exp_not:N \exp_after:w #1
+    \exp_not:N \int_value:w \exp_not:N \int_eval:w 0
+      \exp_not:N \exp_after:w \exp_not:N \@@_analysis_cs_space_count:w
+        \exp_not:N \token_to_str:N #2
+        \exp_not:N \fi: \exp_not:N \@@_analysis_cs_space_count_end:w
+          \exp_not:N \@@_sep: \c_space_tl !
+  }
+\cs_new:Npn \@@_analysis_cs_space_count:w #1 ~
+  {
+    \if_false: #1 #1 \fi:
+    + 1
+    \@@_analysis_cs_space_count:w
+  }
+\cs_new:Npn \@@_analysis_cs_space_count_end:w \@@_sep: #1 \fi: #2 !
+  {
+    \exp_after:w \@@_sep: \int_value:w
+      \str_count_ignore_spaces:n {#1} \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{行动计划}
+%
+% 我们的目标是产生大致如下形式的记号列表
+% \begin{quote}
+%   \meta{记号 1} \cs{s_@@} \meta{字符类别码 1} \meta{字符码 1} \cs{s_@@} \\
+%   \meta{记号 2} \cs{s_@@} \meta{字符类别码 2} \meta{字符码 2} \cs{s_@@} \\
+%   \ldots{}
+%   \meta{记号 N} \cs{s_@@} \meta{字符类别码 N} \meta{字符码 N} \cs{s_@@}
+% \end{quote}
+% 大多数但非全部记号可以由 \TeX{} 作为不定界
+% （\texttt{N}-型）参数抓取。计划是两遍
+% 系统。第一遍扫描中，定位特殊记号，并把它们存入
+% 各个 \tn{toks} 寄存器。第二遍扫描在
+% 一个 \texttt{e}-展开赋值内完成，普通记号作为
+% \texttt{N}-型参数被取入，特殊记号从
+% \tn{toks} 寄存器中取回，并以某种方式从输入流中移除。
+% 整个过程耗时为线性，因为我们避免
+% 逐条目地构建结果。
+%
+% 我们把转义字符设为可打印（反斜杠，但这之后
+% 在斜杠与反斜杠之间振荡）：这使我们能够
+% 区分字符与控制序列。
+%
+% 一个记号有两个特征：它的 \tn{含义}，以及当它在扫描模式下
+% 对 \TeX{} 呈现的样子（例如
+% 为宏捕获参数时）。就我们的目的而言，我们区分
+% 以下含义：
+% \begin{itemize}
+%   \item 开始组记号（字符类别码 $1$），可以是空格（字符
+%     码 $32$），或非空格；
+%   \item 结束组记号（字符类别码 $2$），可以是空格（字符
+%     码 $32$），或非空格；
+%   \item 空格记号（字符类别码 $10$，字符码 $32$）；
+%   \item 任何其他（此时该记号总是 \texttt{N}-型
+%     参数）。
+% \end{itemize}
+% 记号本身可以\enquote{看起来像}以下之一
+% \begin{itemize}
+%   \item 非活动字符，此时其含义自动是
+%     与其字符码和字符类别码相关联的含义，
+%     我们称之为\enquote{真}字符；
+%   \item 活动字符；
+%   \item 控制序列。
+% \end{itemize}
+% 唯一不是有效 \texttt{N}-型参数的记号是真
+% 开始组字符、真结束组字符和真空格。
+% 我们用 \tn{futurelet} 向前扫描来检测这些字符，
+% 然后用 \tn{string} 表示区分真字符与设为
+% 等于它们的控制序列。
+%
+% 第二遍扫描是可展开循环的简单练习。
+%
+% \begin{macro}{\@@_analysis:n}
+%   一切都在一个分组内完成，所有定义都是
+%   局部的。我们使用 \cs[no-index]{group_align_safe_begin/end:}，以避免
+%   在 \cs{@@_analysis:n} 用于对齐内部且
+%   其参数含对齐制表位记号时出现问题。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_analysis:n #1
+  {
+    \group_begin:
+      \group_align_safe_begin:
+        \@@_analysis_a:n {#1}
+        \@@_analysis_b:n {#1}
+      \group_align_safe_end:
+    \group_end:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{禁用活动字符}
+%
+% \begin{macro}{\@@_analysis_disable:n}
+%   活动字符在后续处理中可能引起问题，因此
+%   我们提供一种禁用它们的方法，把它们设为
+%   \texttt{undefined}。由于 Unicode 包含的字符太多，
+%   无法遍历所有字符，我们改为在每次遇到
+%   字符时这样做。对于 \pTeX{} 和 \upTeX{}，我们跳过
+%   $[0,255]$ 以外的字符，因为 \tn{lccode} 只允许这些值。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N \^^@
+  \cs_new_protected:Npn \@@_analysis_disable:n #1
+    {
+      \tex_lccode:D 0 = #1 \exp_stop_f:
+      \tex_lowercase:D { \tex_let:D ^^@ } \tex_undefined:D
+    }
+  \bool_lazy_or:nnT
+    { \sys_if_engine_ptex_p: }
+    { \sys_if_engine_uptex_p: }
+    {
+      \cs_gset_protected:Npn \@@_analysis_disable:n #1
+        {
+          \if_int_compare:w 256 > #1 \exp_stop_f:
+            \tex_lccode:D 0 = #1 \exp_stop_f:
+            \tex_lowercase:D { \tex_let:D ^^@ } \tex_undefined:D
+          \fi:
+        }
+    }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_analysis_disable_char:N}
+%   与 \cs{@@_analysis_disable:n} 类似，但它接收一个普通
+%   字符记号，测试该记号是否活动（通过把它变成
+%   一个空格：此时活动空格已被取消定义），
+%   若是则禁用它。即使该字符是活动的且被设为
+%   等于某个原语条件，也不会出问题。
+%   同样，在 \pTeX{} 和 \upTeX{} 中我们跳过 $[0,255]$ 以外的字符，
+%   它们反正不可能是活动的。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N \^^@
+  \cs_new_protected:Npn \@@_analysis_disable_char:N #1
+    {
+      \tex_lccode:D `#1 = 32 \exp_stop_f:
+      \tex_lowercase:D { \if_meaning:w #1 } \tex_undefined:D
+        \tex_let:D #1 \tex_undefined:D
+      \fi:
+    }
+  \bool_lazy_or:nnT
+    { \sys_if_engine_ptex_p: }
+    { \sys_if_engine_uptex_p: }
+    {
+      \cs_gset_protected:Npn \@@_analysis_disable_char:N #1
+        {
+          \if_int_compare:w 256 > `#1 \exp_stop_f:
+            \tex_lccode:D `#1 = 32 \exp_stop_f:
+            \tex_lowercase:D { \if_meaning:w #1 } \tex_undefined:D
+              \tex_let:D #1 \tex_undefined:D
+            \fi:
+          \fi:
+        }
+    }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{第一遍扫描}
+%
+% 这一遍扫描的目标是检测特殊（非 \texttt{N}-型）记号，
+% 并统计特殊记号之间有多少个 \texttt{N}-型记号。
+% 此外，我们希望把每个特殊记号的某种表示
+% 存入一个 \tn{toks} 寄存器。
+%
+% 我们有 $11$ 种记号类型：
+% \begin{itemize}
+% \item[1.] 真的非空格开始组字符；
+% \item[2.] 真的空格开始组字符；
+% \item[3.] 真的非空格结束组字符；
+% \item[4.] 真的空格结束组字符；
+% \item[5.] 真的空格空白字符；
+% \item[6.] 活动字符；
+% \item[7.] 任何其他真字符；
+% \item[8.] 等于开始组记号的控制序列（字符类别码 $1$）；
+% \item[9.] 等于结束组记号的控制序列（字符类别码 $2$）；
+% \item[10.] 等于空格记号的控制序列
+%   （字符码 $32$，字符类别码 $10$）；
+% \item[11.] 任何其他控制序列。
+% \end{itemize}
+% 我们的第一个工具是 \tn{futurelet}。它无法区分
+% 情形 $8$ 与 $1$ 或 $2$，也无法区分情形 $9$ 与 $3$ 或 $4$，
+% 也无法区分情形 $10$ 与情形 $5$。这些情形之后通过
+% 对后续记号应用 \tn{string} 原语来区分，
+% 在此之前可能更改转义字符，以确保
+% 控制序列的字符串表示不会被误认为
+% 真字符。
+%
+% 在情形 $6$、$7$ 和 $11$ 中，后续记号是有效的
+% \texttt{N}-型参数，因此我们抓取它，并区分
+% 字符情形与控制序列情形：在后一情形中，
+% \cs{str_tail:n} \Arg{记号} 非空，因为
+% 转义字符是可打印的。
+%
+% \begin{macro}{\@@_analysis_a:n}
+%   我们用 \tn{futurelet} 逐个读取记号。
+%   执行循环时，我们在 \cs{l_@@_analysis_nesting_int} 中
+%   跟踪真开始组字符数减去
+%   真结束组字符数。
+%   当我们读到右花括号时，它达到 $-1$。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_analysis_a:n #1
+  {
+    \@@_analysis_disable:n { 32 }
+    \int_set:Nn \tex_escapechar:D { 92 }
+    \int_zero:N \l_@@_analysis_normal_int
+    \int_zero:N \l_@@_analysis_index_int
+    \int_zero:N \l_@@_analysis_nesting_int
+    \if_false: { \fi: \@@_analysis_a_loop:w #1 }
+    \int_decr:N \l_@@_analysis_index_int
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_analysis_a_loop:w}
+%   读取一个字符并检查其类型。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_analysis_a_loop:w
+  { \tex_futurelet:D \l_@@_analysis_token \@@_analysis_a_type:w }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_analysis_a_type:w}
+%   此时，\cs{l_@@_analysis_token} 保存着
+%   后续记号的含义。我们在 \cs{l_@@_analysis_type_int} 中
+%   存储前方记号含义的信息：
+%   \begin{itemize}
+%   \item 0 空格记号；
+%   \item 1 开始组记号；
+%   \item -1 结束组记号；
+%   \item 2 其他。
+%   \end{itemize}
+%   值 $0$、$1$、$-1$ 对应于这种真字符
+%   改变嵌套层级的量（$2$ 仅在此处使用，
+%   之后无关紧要）。然后对每种情形调用辅助函数。
+%   注意此处嵌套条件是安全的，因为只有当
+%   \cs{l_@@_analysis_token} 与某个字符记号匹配时
+%   （因此不是原语条件），我们才跳过它。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_analysis_a_type:w
+  {
+    \l_@@_analysis_type_int =
+      \if_meaning:w \l_@@_analysis_token \c_space_token
+        0
+      \else:
+        \if_catcode:w \exp_not:N \l_@@_analysis_token \c_group_begin_token
+          1
+        \else:
+          \if_catcode:w \exp_not:N \l_@@_analysis_token \c_group_end_token
+            - 1
+          \else:
+            2
+          \fi:
+        \fi:
+      \fi:
+      \exp_stop_f:
+    \if_case:w \l_@@_analysis_type_int
+         \exp_after:w \@@_analysis_a_space:w
+    \or: \exp_after:w \@@_analysis_a_bgroup:w
+    \or: \exp_after:w \@@_analysis_a_safe:N
+    \else: \exp_after:w \@@_analysis_a_egroup:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_analysis_a_space:w}
+% \begin{macro}{\@@_analysis_a_space_test:w}
+%   在这个分支中，后续记号的含义是空白。
+%   对该记号应用 \tn{string}：真空白给出一个空格，
+%   控制序列给出以转义字符开头的结果，
+%   活动字符给出空格以外的东西，因为我们已
+%   禁用空格。我们把字符串表示的第一个字符抓取为
+%   \cs{l_@@_analysis_char_token}，然后在
+%   \cs{@@_analysis_a_space_test:w} 中测试它。
+%   此外，由于 \cs{@@_analysis_a_store:} 期望特殊记号
+%   存入相应的 \tn{toks} 寄存器，我们这样做。额外的
+%   \cs{exp_not:n} 当然不必要，但它使所有记号的
+%   处理更加一致。
+%   如果我们发现下一个记号实际上是控制序列
+%   或活动字符，
+%   而不是真空格，那么我们递增普通记号计数器。
+%   现在我们面前是控制序列的整个字符串表示，
+%   包括潜在的空格；那些在这一遍扫描稍后会
+%   表现为真空格。因此，第一遍代码的所有其他分支
+%   都需要考虑字符串表示，
+%   这样第二遍扫描就无需测试记号的含义，
+%   只需测试字符串。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_analysis_a_space:w
+  {
+    \tex_afterassignment:D \@@_analysis_a_space_test:w
+    \exp_after:w \cs_set_eq:NN
+    \exp_after:w \l_@@_analysis_char_token
+    \token_to_str:N
+  }
+\cs_new_protected:Npn \@@_analysis_a_space_test:w
+  {
+    \if_meaning:w \l_@@_analysis_char_token \c_space_token
+      \tex_toks:D \l_@@_analysis_index_int { \exp_not:n { ~ } }
+      \@@_analysis_a_store:
+    \else:
+      \int_incr:N \l_@@_analysis_normal_int
+    \fi:
+    \@@_analysis_a_loop:w
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_analysis_a_bgroup:w, \@@_analysis_a_egroup:w}
+% \begin{macro}
+%   {\@@_analysis_a_group:nw, \@@_analysis_a_group_aux:w, \@@_analysis_a_group_auxii:w, \@@_analysis_a_group_test:w}
+%   该记号很可能是字符类别码 $1$ 或
+%   $2$ 的真字符记号，但也可能是控制序列或活动字符。
+%   为第一种情形优化，我们在 toks 寄存器中存储一些
+%   展开为该记号的代码。由于我们将把后续内容
+%   转为字符串，我们确保转义字符不同于
+%   当前字符码（在斜杠与反斜杠之间切换）。
+%   为了检测这样一种特殊情形：活动字符被设为
+%   等于同一字符码、字符类别码 $1$ 或~$2$ 的字符，
+%   我们禁用该字符码的活动字符并重新测试：如果
+%   后续记号已变为未定义，我们实际上可以安全地抓取它。
+%   我们终于可以把后续内容转为字符串并测试它了。
+%   这是需要 \cs{l_@@_analysis_char_token} 与
+%   \cs{l_@@_analysis_token} 为不同控制序列以便比较它们的地方之一。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_group_begin:N \^^@ % {
+  \cs_new_protected:Npn \@@_analysis_a_bgroup:w
+    { \@@_analysis_a_group:nw { \exp_after:w ^^@ \if_false: } \fi: } }
+  \char_set_catcode_group_end:N \^^@
+  \cs_new_protected:Npn \@@_analysis_a_egroup:w
+    { \@@_analysis_a_group:nw { \if_false: { \fi: ^^@ } } % }
+\group_end:
+\cs_new_protected:Npn \@@_analysis_a_group:nw #1
+  {
+    \tex_lccode:D 0 = \@@_analysis_extract_charcode: \scan_stop:
+    \tex_lowercase:D { \tex_toks:D \l_@@_analysis_index_int {#1} }
+    \if_int_compare:w \tex_lccode:D 0 = \tex_escapechar:D
+      \int_set:Nn \tex_escapechar:D { 139 - \tex_escapechar:D }
+    \fi:
+    \@@_analysis_disable:n { \tex_lccode:D 0 }
+    \tex_futurelet:D \l_@@_analysis_token \@@_analysis_a_group_aux:w
+  }
+\cs_new_protected:Npn \@@_analysis_a_group_aux:w
+  {
+    \if_meaning:w \l_@@_analysis_token \tex_undefined:D
+      \exp_after:w \@@_analysis_a_safe:N
+    \else:
+      \exp_after:w \@@_analysis_a_group_auxii:w
+    \fi:
+  }
+\cs_new_protected:Npn \@@_analysis_a_group_auxii:w
+  {
+    \tex_afterassignment:D \@@_analysis_a_group_test:w
+    \exp_after:w \cs_set_eq:NN
+    \exp_after:w \l_@@_analysis_char_token
+    \token_to_str:N
+  }
+\cs_new_protected:Npn \@@_analysis_a_group_test:w
+  {
+    \if_charcode:w \l_@@_analysis_token \l_@@_analysis_char_token
+      \@@_analysis_a_store:
+    \else:
+      \int_incr:N \l_@@_analysis_normal_int
+    \fi:
+    \@@_analysis_a_loop:w
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_analysis_a_store:}
+%   每次遇到特殊记号时调用此函数；
+%   此时，\tn{toks} 寄存器 \cs{l_@@_analysis_index_int}
+%   保存着一个展开为该特殊记号的记号列表。
+%   此外，\cs{l_@@_analysis_type_int} 的值指示
+%   我们处于哪种情形：
+%   \begin{itemize}
+%   \item -1 结束组字符；
+%   \item 0 空格字符；
+%   \item 1 开始组字符。
+%   \end{itemize}
+%   我们需要进一步区分空格字符
+%   （码 $32$）与其他字符码的情形，因为它们
+%   在第二遍扫描中表现不同。即，在测试
+%   $0$ 的 \tn{lccode}（它保存当前字符码）后，
+%   我们把上述情形改为
+%   \begin{itemize}
+%   \item -2 空格结束组字符；
+%   \item -1 非空格结束组字符；
+%   \item 0 空格空白字符；
+%   \item 1 非空格开始组字符；
+%   \item 2 空格开始组字符。
+%   \end{itemize}
+%   这具有这样的性质：非空格字符对应于
+%   \cs{l_@@_analysis_type_int} 的奇数值。到此为止的普通记号数
+%   和特殊记号类型被打包进一个 \tn{skip}
+%   寄存器。最后，我们检查是否到达最后一个右
+%   花括号，若是则通过（局部）禁用循环函数
+%   来停止。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_analysis_a_store:
+  {
+    \tex_advance:D \l_@@_analysis_nesting_int \l_@@_analysis_type_int
+    \if_int_compare:w \tex_lccode:D 0 = `\ \exp_stop_f:
+      \tex_advance:D \l_@@_analysis_type_int \l_@@_analysis_type_int
+    \fi:
+    \tex_skip:D \l_@@_analysis_index_int
+      = \l_@@_analysis_normal_int sp
+         plus \l_@@_analysis_type_int sp \scan_stop:
+    \int_incr:N \l_@@_analysis_index_int
+    \int_zero:N \l_@@_analysis_normal_int
+    \if_int_compare:w \l_@@_analysis_nesting_int = - \c_one_int
+      \cs_set_eq:NN \@@_analysis_a_loop:w \scan_stop:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_analysis_a_safe:N}
+% \begin{macro}{\@@_analysis_a_cs:ww}
+%   这应该是最简单的情形：由于即将到来的记号是安全的，
+%   我们可以在第二遍扫描中直接抓取它。如果该记号是单个
+%   字符（包括空格），\cs{if_charcode:w} 测试为
+%   真；我们禁用一个潜在的活动字符（否则它可能
+%   在下一遍扫描中伪装成真字符），并
+%   计数一个\enquote{普通}记号。另
+%   一方面，如果该记号是控制序列，我们应当把它替换为
+%   其字符串表示，以与其他代码分支兼容。
+%   我们不靠主代码缓慢地遍历字符循环，
+%   而是利用第二遍扫描工作方式的知识：
+%   如果控制序列名不含空格，把该记号计数为
+%   数量等于其字符串长度的普通记号。如果
+%   控制序列含空格，应通过递增
+%   \cs{l_@@_analysis_index_int} 把它们注册为
+%   特殊字符（无需仔细统计每个空格之间的字符），
+%   而最后一个空格之后的所有字符应计入
+%   后续的\enquote{普通}记号序列。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_analysis_a_safe:N #1
+  {
+    \if_charcode:w
+        \scan_stop:
+        \exp_after:w \use_none:n \token_to_str:N #1 \prg_do_nothing:
+        \scan_stop:
+      \exp_after:w \use_i:nn
+    \else:
+      \exp_after:w \use_ii:nn
+    \fi:
+      {
+        \@@_analysis_disable_char:N #1
+        \int_incr:N \l_@@_analysis_normal_int
+      }
+      { \@@_analysis_cs_space_count:NN \@@_analysis_a_cs:ww #1 }
+    \@@_analysis_a_loop:w
+  }
+\cs_new_protected:Npn \@@_analysis_a_cs:ww #1 \@@_sep: #2 \@@_sep:
+  {
+    \if_int_compare:w #1 > \c_zero_int
+      \tex_skip:D \l_@@_analysis_index_int
+        = \int_eval:n { \l_@@_analysis_normal_int + 1 } sp \exp_stop_f:
+      \tex_advance:D \l_@@_analysis_index_int #1 \exp_stop_f:
+    \else:
+      \tex_advance:D
+    \fi:
+    \l_@@_analysis_normal_int #2 \exp_stop_f:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{第二遍扫描}
+%
+% 第二遍扫描是可展开循环的练习。
+% 所有必要信息存储在 \tn{skip}
+% 和 \tn{toks} 寄存器中。
+%
+% \begin{macro}{\@@_analysis_b:n}
+% \begin{macro}[EXP]{\@@_analysis_b_loop:w}
+%   从索引 $0$ 开始循环。不需要结束标记：
+%   读到最后一个索引时循环自行停止。
+%   我们反复在读取大段普通记号
+%   与读取特殊记号之间振荡。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_analysis_b:n #1
+  {
+    \__kernel_tl_gset:Nx \g_@@_analysis_result_tl
+      {
+        \@@_analysis_b_loop:w 0 \@@_sep: #1
+        \prg_break_point:
+      }
+  }
+\cs_new:Npn \@@_analysis_b_loop:w #1 \@@_sep:
+  {
+    \exp_after:w \@@_analysis_b_normals:ww
+      \int_value:w \tex_skip:D #1 \@@_sep: #1 \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_analysis_b_normals:ww}
+% \begin{macro}[EXP]{\@@_analysis_b_normal:wwN}
+%   第一个参数是剩余待读的普通记号数，
+%   第二个参数是第一步所产数组中的
+%   索引。
+%   字符的字符串表示总是一个字符长，
+%   而控制序列总是更长（我们已把转义
+%   字符设为可打印值）。两种情况下，我们都在
+%   输入流中留下 \cs{exp_not:n} \Arg{记号} \cs{s_@@}
+%   （在 \texttt{e}-展开之后）。此处使用 \cs{exp_not:n}
+%   而非 \cs{exp_not:N}，因为 |#3| 可能是
+%   宏参数字符，也可能是 \cs{s_@@}
+%   （后者必须在结果中隐藏于花括号后）。
+%    \begin{macrocode}
+\cs_new:Npn \@@_analysis_b_normals:ww #1 \@@_sep:
+  {
+    \if_int_compare:w #1 = \c_zero_int
+      \@@_analysis_b_special:w
+    \fi:
+    \@@_analysis_b_normal:wwN #1 \@@_sep:
+  }
+\cs_new:Npn \@@_analysis_b_normal:wwN #1 \@@_sep: #2 \@@_sep: #3
+  {
+    \exp_not:n { \exp_not:n { #3 } } \s_@@
+    \if_charcode:w
+        \scan_stop:
+        \exp_after:w \use_none:n \token_to_str:N #3 \prg_do_nothing:
+        \scan_stop:
+      \exp_after:w \@@_analysis_b_char:Nn
+      \exp_after:w \@@_analysis_b_char_aux:nww
+    \else:
+      \exp_after:w \@@_analysis_b_cs:Nww
+    \fi:
+    #3 #1 \@@_sep: #2 \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_analysis_b_char:Nn, \@@_analysis_b_char_aux:nww}
+%   此函数在此处以参数
+%   \cs{@@_analysis_b_char_aux:nww} 和一个普通字符调用，而在
+%   窥探分析代码中它以 \cs{use_none:n} 和可能的
+%   空格字符调用，这就是该函数签名为 |Nn| 的原因。
+%   如果我们抓取的普通记号是字符，就在
+%   输入流中留下 \meta{字符类别码} \meta{字符码} 后跟 \cs{s_@@}，
+%   并以第一个参数递减后的方式调用
+%   \cs{@@_analysis_b_normals:ww}。
+%    \begin{macrocode}
+\cs_new:Npe \@@_analysis_b_char:Nn #1#2
+  {
+    \exp_not:N \if_meaning:w #2 \exp_not:N \tex_undefined:D
+      \token_to_str:N D \exp_not:N \else:
+    \exp_not:N \if_catcode:w #2 \c_catcode_other_token
+      \token_to_str:N C \exp_not:N \else:
+    \exp_not:N \if_catcode:w #2 \c_catcode_letter_token
+      \token_to_str:N B \exp_not:N \else:
+    \exp_not:N \if_catcode:w #2 \c_math_toggle_token      3
+      \exp_not:N \else:
+    \exp_not:N \if_catcode:w #2 \c_alignment_token        4
+      \exp_not:N \else:
+    \exp_not:N \if_catcode:w #2 \c_math_superscript_token 7
+      \exp_not:N \else:
+    \exp_not:N \if_catcode:w #2 \c_math_subscript_token   8
+      \exp_not:N \else:
+    \exp_not:N \if_catcode:w #2 \c_space_token
+      \token_to_str:N A \exp_not:N \else:
+      6
+    \exp_not:n { \fi: \fi: \fi: \fi: \fi: \fi: \fi: \fi: }
+    #1 {#2}
+  }
+\cs_new:Npn \@@_analysis_b_char_aux:nww #1
+  {
+    \int_value:w `#1 \s_@@
+    \exp_after:w \@@_analysis_b_normals:ww
+      \int_value:w \int_eval:w - 1 +
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_analysis_b_cs:Nww}
+% \begin{macro}[EXP]{\@@_analysis_b_cs_test:ww}
+%   如果我们抓取的记号是控制序列，就在
+%   输入流中留下 |0 -1|（作为字符类别码和字符码），
+%   后跟 \cs{s_@@}，
+%   并以更新后的参数调用 \cs{@@_analysis_b_normals:ww}。
+%    \begin{macrocode}
+\cs_new:Npn \@@_analysis_b_cs:Nww #1
+  {
+    0 -1 \s_@@
+    \@@_analysis_cs_space_count:NN \@@_analysis_b_cs_test:ww #1
+  }
+\cs_new:Npn \@@_analysis_b_cs_test:ww
+  #1 \@@_sep: #2 \@@_sep: #3 \@@_sep: #4 \@@_sep:
+  {
+    \exp_after:w \@@_analysis_b_normals:ww
+    \int_value:w \int_eval:w
+    \if_int_compare:w #1 = \c_zero_int
+      #3
+    \else:
+      \tex_skip:D \int_eval:n { #4 + #1 } \exp_stop_f:
+    \fi:
+    - #2
+    \exp_after:w \@@_sep:
+    \int_value:w \int_eval:n { #4 + #1 } \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_analysis_b_special:w}
+% \begin{macro}[EXP]{\@@_analysis_b_special_char:wN}
+% \begin{macro}[EXP]{\@@_analysis_b_special_space:w}
+%   此处，|#1| 是第一遍扫描所建数组中的当前索引。
+%   现在检查是否已到达末尾（我们不应保留
+%   第一遍扫描中标记记号列表末尾的那个
+%   结束组字符）。
+%   解包 \tn{toks} 寄存器：再次 \texttt{e}/\texttt{x}-展开时，
+%   我们将得到该特殊记号。
+%   然后在输入流中留下字符类别码，后跟
+%   字符码，并以下一个索引调用 \cs{@@_analysis_b_loop:w}。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_other:N A
+  \cs_new:Npn \@@_analysis_b_special:w
+      \fi: \@@_analysis_b_normal:wwN 0 \@@_sep: #1 \@@_sep:
+    {
+      \fi:
+      \if_int_compare:w #1 = \l_@@_analysis_index_int
+        \exp_after:w \prg_break:
+      \fi:
+      \tex_the:D \tex_toks:D #1 \s_@@
+      \if_case:w \tex_gluestretch:D \tex_skip:D #1 \exp_stop_f:
+             \token_to_str:N A
+      \or:   1
+      \or:   1
+      \else: 2
+      \fi:
+      \if_int_odd:w \tex_gluestretch:D \tex_skip:D #1 \exp_stop_f:
+        \exp_after:w \@@_analysis_b_special_char:wN \int_value:w
+      \else:
+        \exp_after:w \@@_analysis_b_special_space:w \int_value:w
+      \fi:
+      \int_eval:n { 1 + #1 } \exp_after:w \@@_sep:
+      \token_to_str:N
+    }
+\group_end:
+\cs_new:Npn \@@_analysis_b_special_char:wN #1 \@@_sep: #2
+  {
+    \int_value:w `#2 \s_@@
+    \@@_analysis_b_loop:w #1 \@@_sep:
+  }
+\use:e
+  {
+    \cs_new:Npn \exp_not:N \@@_analysis_b_special_space:w
+      #1 \exp_not:N \@@_sep: \c_space_tl
+  }
+  {
+    32 \s_@@
+    \@@_analysis_b_loop:w #1 \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{对分析结果做映射}
+%
+% \begin{macro}{\tl_analysis_map_inline:Nn, \tl_analysis_map_inline:nn}
+% \begin{macro}{\@@_analysis_map:Nn}
+% \begin{macro}{\@@_analysis_map:NwNw}
+%   首先把记号列表的分析结果
+%   存入 \cs{g_@@_analysis_result_tl}。为允许嵌套映射，递增
+%   嵌套深度 \cs{g__kernel_prg_map_int}（在所有模块间
+%   共享），然后定义负载宏，它运行用户代码
+%   并具有特定于该嵌套深度的名字。循环宏
+%   抓取 \meta{记号}、\meta{字符类别码} 和 \meta{字符码}；它
+%   用 \cs{use_none:n} |##2| 检查循环末尾，|##2| 通常
+%   为空，但在末尾变为 \cs{tl_map_break:}；然后
+%   它以正确顺序调用负载宏
+%   （这就是我们不能把同一个宏直接用于
+%   循环和负载的原因），并通过自我调用循环。循环
+%   结束时，记得递减嵌套深度。
+%    \begin{macrocode}
+\cs_new_protected:Npn \tl_analysis_map_inline:Nn #1
+  { \exp_args:No \tl_analysis_map_inline:nn #1 }
+\cs_new_protected:Npn \tl_analysis_map_inline:nn #1
+  {
+    \@@_analysis:n {#1}
+    \int_gincr:N \g__kernel_prg_map_int
+    \exp_args:Nc \@@_analysis_map:Nn
+      { @@_analysis_map_inline_ \int_use:N \g__kernel_prg_map_int :wNw }
+  }
+\cs_new_protected:Npn \@@_analysis_map:Nn #1#2
+  {
+    \cs_gset_protected:Npn #1 ##1##2##3 {#2}
+    \exp_after:w \@@_analysis_map:NwNw \exp_after:w #1
+      \g_@@_analysis_result_tl
+      \s_@@ { ? \tl_map_break: } \s_@@
+    \prg_break_point:Nn \tl_map_break:
+      { \int_gdecr:N \g__kernel_prg_map_int }
+  }
+\cs_new_protected:Npn \@@_analysis_map:NwNw #1 #2 \s_@@ #3 #4 \s_@@
+  {
+    \use_none:n #3
+    #1 {#2} {#4} {#3}
+    \@@_analysis_map:NwNw #1
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{显示结果}
+%
+% \begin{macro}{\tl_analysis_show:N, \tl_analysis_log:N, \@@_analysis_show:NNnnN}
+%   给 \cs{@@_analysis:n} 增加第三遍扫描，把记号显示到终端。
+%   如果该记号列表变量未定义，抛出与
+%   \cs{tl_show:N} 相同的错误，即直接调用该函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \tl_analysis_show:N
+  { \@@_analysis_show:NNnnN \msg_show:nneeee \tl_show:N {} {} }
+\cs_new_protected:Npn \tl_analysis_log:N
+  {
+    \@@_analysis_show:NNnnN \msg_log:nneeee \tl_log:N
+      { \iow_newline: >~ . } { . }
+  }
+\cs_new_protected:Npn \@@_analysis_show:NNnnN #1#2#3#4#5
+  {
+    \tl_if_exist:NTF #5
+      {
+        \exp_args:No \@@_analysis:n {#5}
+        #1 { tl } { show-analysis }
+          { \token_to_str:N #5 } { \@@_analysis_show: } {#3} {#4}
+      }
+      { #2 #3 }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\tl_analysis_show:n, \tl_analysis_log:n, \@@_analysis_show:Nnnn}
+%   此处无需存在性测试。
+%    \begin{macrocode}
+\cs_new_protected:Npn \tl_analysis_show:n
+  { \@@_analysis_show:Nnnn \msg_show:nneeee {} {} }
+\cs_new_protected:Npn \tl_analysis_log:n
+  { \@@_analysis_show:Nnnn \msg_log:nneeee { \iow_newline: >~ . } { . } }
+\cs_new_protected:Npn \@@_analysis_show:Nnnn #1#2#3#4
+  {
+    \@@_analysis:n {#4}
+    #1 { tl } { show-analysis } { } { \@@_analysis_show: } {#2} {#3}
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_analysis_show:, \@@_analysis_show_loop:wNw}
+%   此处，|#1| \texttt{o}- 和 \texttt{e}/\texttt{x}-展开为该记号；
+%   |#2| 是字符类别码（一个大写十六进制数字），
+%   控制序列为 $0$；
+%   |#3| 是字符码，我们忽略它。
+%   在控制序列和活动字符的情形中，
+%   含义可能超出一行，我们希望
+%   截断它。因此这些情形被分离出来。
+%    \begin{macrocode}
+\cs_new:Npn \@@_analysis_show:
+  {
+    \exp_after:w \@@_analysis_show_loop:wNw \g_@@_analysis_result_tl
+    \s_@@ { ? \prg_break: } \s_@@
+    \prg_break_point:
+  }
+\cs_new:Npn \@@_analysis_show_loop:wNw #1 \s_@@ #2 #3 \s_@@
+  {
+    \use_none:n #2
+    \iow_newline: > \use:nn { ~ } { ~ }
+    \if_int_compare:w "#2 = \c_zero_int
+      \exp_after:w \@@_analysis_show_cs:n
+    \else:
+      \if_int_compare:w "#2 = 13 \exp_stop_f:
+        \exp_after:w \exp_after:w
+        \exp_after:w \@@_analysis_show_active:n
+      \else:
+        \exp_after:w \exp_after:w
+        \exp_after:w \@@_analysis_show_normal:n
+      \fi:
+    \fi:
+    {#1}
+    \@@_analysis_show_loop:wNw
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_analysis_show_normal:n}
+%   非活动字符只需简单地打印
+%   该字符及其含义。我们的测试套件检查
+%   开始组和结束组字符不会搞乱
+%   \TeX{} 的对齐状态。
+%    \begin{macrocode}
+\cs_new:Npn \@@_analysis_show_normal:n #1
+  {
+    \exp_after:w \token_to_str:N #1 ~
+    ( \exp_after:w \token_to_meaning:N #1 )
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_analysis_show_value:N}
+%   如果 |#1| 有值，这展开为 |#1| 的值。
+%    \begin{macrocode}
+\cs_new:Npn \@@_analysis_show_value:N #1
+  {
+    \token_if_expandable:NF #1
+      {
+        \token_if_chardef:NTF       #1 \prg_break: { }
+        \token_if_mathchardef:NTF   #1 \prg_break: { }
+        \token_if_dim_register:NTF  #1 \prg_break: { }
+        \token_if_int_register:NTF  #1 \prg_break: { }
+        \token_if_skip_register:NTF #1 \prg_break: { }
+        \token_if_toks_register:NTF #1 \prg_break: { }
+        \use_none:nnn
+        \prg_break_point:
+        \use:n { \exp_after:w = \tex_the:D #1 }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_analysis_show_cs:n}
+% \begin{macro}[rEXP]{\@@_analysis_show_active:n}
+% \begin{macro}[rEXP]{\@@_analysis_show_long:nn}
+% \begin{macro}[rEXP]{\@@_analysis_show_long_aux:nnnn}
+%   控制序列和活动字符以相同方式打印，
+%   确保不超过 \cs{l_iow_line_count_int}。
+%   若溢出，我们把末尾字符替换为
+%   \cs{c_@@_analysis_show_etc_str}。
+%    \begin{macrocode}
+\cs_new:Npn \@@_analysis_show_cs:n #1
+  { \exp_args:No \@@_analysis_show_long:nn {#1} { control~sequence= } }
+\cs_new:Npn \@@_analysis_show_active:n #1
+  { \exp_args:No \@@_analysis_show_long:nn {#1} { active~character= } }
+\cs_new:Npn \@@_analysis_show_long:nn #1
+  {
+    \@@_analysis_show_long_aux:oofn
+      { \token_to_str:N #1 }
+      { \token_to_meaning:N #1 }
+      { \@@_analysis_show_value:N #1 }
+  }
+\cs_new:Npn \@@_analysis_show_long_aux:nnnn #1#2#3#4
+  {
+    \int_compare:nNnTF
+      { \str_count:n { #1 ~ ( #4 #2 #3 ) } }
+      > { \l_iow_line_count_int - 3 }
+      {
+        \str_range:nnn { #1 ~ ( #4 #2 #3 ) } { 1 }
+          {
+            \l_iow_line_count_int - 3
+            - \str_count:N \c_@@_analysis_show_etc_str
+          }
+        \c_@@_analysis_show_etc_str
+      }
+      { #1 ~ ( #4 #2 #3 ) }
+  }
+\cs_generate_variant:Nn \@@_analysis_show_long_aux:nnnn { oof }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{向前窥探}
+%
+% \begin{macro}[EXP]{\peek_analysis_map_break:, \peek_analysis_map_break:n}
+%   break 语句使用通用的 \cs{prg_map_break:Nn}。
+%    \begin{macrocode}
+\cs_new:Npn \peek_analysis_map_break:
+  { \prg_map_break:Nn \peek_analysis_map_break: { } }
+\cs_new:Npn \peek_analysis_map_break:n
+  { \prg_map_break:Nn \peek_analysis_map_break: }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\l_@@_peek_charcode_int}
+%    \begin{macrocode}
+\int_new:N \l_@@_peek_charcode_int
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_analysis_char_arg:Nw, \@@_analysis_char_arg_aux:Nw}
+%   在调用 \tn{futurelet} \cs{l_@@_analysis_token} 之后，
+%   跟一个字符串化的字符记号（显式空格或字符类别码
+%   other 字符），抓取该参数并传给 |#1|。我们只在
+%   空格情形下需要做任何事。
+%    \begin{macrocode}
+\cs_new:Npn \@@_analysis_char_arg:Nw
+  {
+    \if_meaning:w \l_@@_analysis_token \c_space_token
+      \exp_after:w \@@_analysis_char_arg_aux:Nw
+    \fi:
+  }
+\cs_new:Npn \@@_analysis_char_arg_aux:Nw #1 ~ { #1 { ~ } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \peek_analysis_map_inline:n,
+%     \@@_peek_analysis_loop:NNn, \@@_peek_analysis_test:,
+%     \@@_peek_analysis_exp:N, \@@_peek_analysis_exp_aux:N,
+%     \@@_peek_analysis_nonexp:N, \@@_peek_analysis_cs:N,
+%     \@@_peek_analysis_char:N, \@@_peek_analysis_char:w,
+%     \@@_peek_analysis_special:, \@@_peek_analysis_retest:,
+%     \@@_peek_analysis_str:,
+%     \@@_peek_analysis_str:w, \@@_peek_analysis_str:n,
+%     \@@_peek_analysis_active_str:n, \@@_peek_analysis_explicit:n,
+%     \@@_peek_analysis_escape:, \@@_peek_analysis_collect:w,
+%     \@@_peek_analysis_collect:n, \@@_peek_analysis_collect_loop:,
+%     \@@_peek_analysis_collect_test:, \@@_peek_analysis_collect_end:NNNN
+%   }
+%   把用户代码保存在一个适合嵌套映射的
+%   控制序列中。我们可能希望传给此函数一个 \tn{outer}
+%   控制序列或活动字符；为此我们将在一个分组内
+%   取消定义任何可展开记号（测试是否 \tn{outer} 慢得多），
+%   该分组在函数读取其参数后立即关闭，以避免
+%   影响用户代码甚至我们的窥探代码
+%   （不存在取消定义 \cs{group_end:} 本身的风险，因为它
+%   不可展开）。这个用户代码函数也
+%   调用循环辅助函数，并包含末尾的
+%   \cs{prg_break_point:Nn}，供用户希望停止循环时使用。
+%   循环辅助函数必须移除该断点，因为它必须查看
+%   输入流。
+%    \begin{macrocode}
+\cs_new_protected:Npn \peek_analysis_map_inline:n #1
+  {
+    \group_align_safe_begin:
+    \int_gincr:N \g__kernel_prg_map_int
+    \cs_set_protected:cpn
+      { @@_analysis_map_ \int_use:N \g__kernel_prg_map_int :nnN }
+      ##1##2##3
+      {
+        \group_end:
+        #1
+        \@@_peek_analysis_loop:NNn
+          \prg_break_point:Nn \peek_analysis_map_break:
+            {
+              \int_gdecr:N \g__kernel_prg_map_int
+              \group_align_safe_end:
+            }
+      }
+    \@@_peek_analysis_loop:NNn ? ? ?
+  }
+%    \end{macrocode}
+%   循环以一个归一化的转义字符开始一个分组（由上面
+%   定义的用户代码函数关闭），并检查下一个
+%   记号是特殊的还是 \texttt{N}-型的（区分可展开与
+%   不可展开记号）。对 \cs{@@_peek_analysis_test:} 中
+%   不可展开记号的测试必须在开始组、结束组
+%   和空格记号的测试之后进行，以防 \cs{l_peek_token}
+%   是 \tn{outer} 或原语 \TeX{} 条件，因为此类
+%   记号不能被条件代码正确跳过。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_loop:NNn #1#2#3
+  {
+    \group_begin:
+    \tl_set:Ne \l_@@_peek_code_tl
+      {
+        \exp_not:c
+          { @@_analysis_map_ \int_use:N \g__kernel_prg_map_int :nnN }
+      }
+    \int_set:Nn \tex_escapechar:D { `\\ }
+    \peek_after:Nw \@@_peek_analysis_test:
+  }
+\cs_new_protected:Npn \@@_peek_analysis_test:
+  {
+    \if_case:w
+      \if_catcode:w \exp_not:N \l_peek_token {   \c_max_int \fi:
+      \if_catcode:w \exp_not:N \l_peek_token }   \c_max_int \fi:
+      \if_meaning:w \l_peek_token \c_space_token \c_max_int \fi:
+      \exp_after:w \if_meaning:w \exp_not:N \l_peek_token \l_peek_token
+        \c_one_int
+      \fi:
+      \c_zero_int
+      \exp_after:w \exp_after:w
+      \exp_after:w \@@_peek_analysis_exp:N
+      \exp_after:w \exp_not:N
+    \or:
+      \exp_after:w \@@_peek_analysis_nonexp:N
+    \else:
+      \exp_after:w \@@_peek_analysis_special:
+    \fi:
+  }
+%    \end{macrocode}
+%   可展开记号（自动为 |N|-型）可能是
+%   \tn{outer} 宏，因此上面代码中需要 \cs{exp_after:w} 和
+%   \cs{exp_not:N}，这使下一个函数能够
+%   安全地把该记号抓取为参数。为允许
+%   可能为 \tn{outer} 的记号~|#1| 作为 \meta{用户
+%   函数}（受保护且存储于 \cs{l_@@_peek_code_tl}）的参数，
+%   我们把它设为等于一个无害宏。这必须在
+%   最后一刻做，因为 |#1| 可能是某个相当重要的函数，
+%   如 \cs{exp_after:w}。使用原语 \cs{cs_set_nopar:Npe}
+%   展开（以避免 \tn{outer} 问题），我们安排运行代码
+%   \tn{let} |#1| \meta{用户函数} \meta{用户函数}，后跟
+%   涉及~|#1| 的参数。无论~|#1| 是什么（包括
+%   用户函数本身），用户函数都会运行。它总是
+%   以 \cs{group_end:} 开始，由于 |#1| 起初是可展开的，
+%   它未被重定义，并恢复 |#1| 的定义。
+%
+%   然后我们放入精巧的第一个参数
+%   \cs{__kernel_exp_not:w} \cs{exp_after:w} |{| \cs{exp_not:N} |#1| |}|：
+%   确实我们不能使用 \cs{exp_not:n} |{#1}|，因为这对
+%   \tn{outer} 宏会出问题；也不能使用 \cs{exp_not:N} |#1|，因为
+%   对它做 \texttt{o}-展开会产生一个\enquote{未展开}记号，
+%   等于（一个怪异的）\tn{relax}，而这对
+%   \cs{if_meaning:w} 之类的原语 \TeX{} 条件会有错误的值。
+%
+%   然后，如果该记号是控制序列，我们必须添加 |{-1}0|，
+%   否则添加 \Arg{字符码}|D|。区分
+%   这两种情形很容易：由于我们已把转义字符
+%   设为可打印，\cs{token_to_str:N} 对控制序列给出至少两个字符，
+%   而对活动字符只给出一个字符
+%   （后者可能是空格，此时末尾的花括号组被
+%   作为 \cs{@@_peek_analysis_exp_aux:Nw} 的第一个参数）。
+%   重要的是，|#1| 可能是 \tn{outer} 记号（因为它只是在
+%   最后一刻才被设为 \cs{scan_stop:}），但一旦我们应用
+%   \cs{token_to_str:N}，就不再需要为它担心。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_exp:N #1
+  {
+    \cs_set_nopar:Npe \l_@@_peek_code_tl
+      {
+        \tex_let:D \exp_not:N #1 \l_@@_peek_code_tl
+        \l_@@_peek_code_tl
+        {
+          \exp_not:n { \__kernel_exp_not:w \exp_after:w }
+            { \exp_not:N \exp_not:N \exp_not:N #1 }
+        }
+        \exp_after:w \@@_peek_analysis_exp_aux:Nw
+        \token_to_str:N #1 { } \s_@@
+      }
+    \l_@@_peek_code_tl
+  }
+\cs_new:Npe \@@_peek_analysis_exp_aux:Nw #1#2 \s_@@
+  {
+    \exp_not:N \if_meaning:w \scan_stop: #2 \scan_stop:
+      { \exp_not:N \int_value:w `#1 ~ } \token_to_str:N D
+    \exp_not:N \else:
+      { -1 } 0
+    \exp_not:N \fi:
+  }
+%    \end{macrocode}
+%   对于普通的不可展开记号，我们必须区分字符
+%   （包括活动字符和宏参数字符）与控制
+%   序列（其字符串表示多于一个字符，
+%   因为我们把转义字符设为可打印）。对于控制
+%   序列，用合适的参数调用用户代码，
+%   把 |#1| 包裹在 \cs{exp_not:n} 中，以防它恰好
+%   等于宏参数字符。我们不在不必要时跳过
+%   \cs{exp_not:n}，因为这个辅助函数也在
+%   \cs{@@_peek_analysis_retest:} 中被调用，那里我们已把某些控制
+%   序列或活动字符临时改为 \cs{scan_stop:}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_nonexp:N #1
+  {
+    \if_charcode:w
+        \scan_stop:
+        \exp_after:w \use_none:n \token_to_str:N #1 \prg_do_nothing:
+        \scan_stop:
+      \exp_after:w \@@_peek_analysis_char:N
+    \else:
+      \exp_after:w \@@_peek_analysis_cs:N
+    \fi:
+    #1
+  }
+\cs_new_protected:Npn \@@_peek_analysis_cs:N #1
+  { \l_@@_peek_code_tl { \exp_not:n {#1} } { -1 } 0 }
+%    \end{macrocode}
+%   对于普通字符，我们必须确定其字符类别码。主要
+%   困难在于该字符可能是一个活动字符，
+%   伪装成（即设为等于）具有不同
+%   字符类别码的自身。两种基于 \tn{lowercase} 的方法可以检测这一点。
+%   我们可以制造一个与~|#1| 字符类别码相同的活动字符，
+%   并在测试~|#1| 的字符类别码之前改变它的定义，但
+%   在某些 Unicode 引擎中这会无用地填满散列表。
+%   改为我们把~|#1| 本身小写化，把其字符码
+%   改为~$32$，即空格（因为 \LuaTeX{} 不能把字符类别码~$10$
+%   的字符变成字符码~$32$ 以外的任何值），然后应用
+%   \cs{@@_analysis_b_char:Nn}，它通过将活动字符与
+%   \cs{tex_undefined:D} 比较来检测它们，为此我们必须
+%   （局部）取消定义活动空格，测试才能工作。
+%   为了定义 \cs{@@_peek_analysis_char:N} 本身，我们使用
+%   一个 |e|-展开赋值，把活动空格（仅为此定义）变为不可展开后
+%   放到正确位置。
+%   最后 \cs{@@_peek_analysis_char:w} 接收 \meta{字符码}、
+%   \meta{用户函数}、\meta{字符类别码} 和 \meta{记号}，并把
+%   参数按正确顺序放置。它对宏参数字符和活动字符
+%   保留 \cs{exp_not:n}（后者可能是
+%   宏参数字符，而且总是加 \cs{exp_not:n} 看起来更
+%   一致），否则通过 \cs{exp_args:NNNo} 展开一次
+%   来消除它。
+%    \begin{macrocode}
+\group_begin:
+\char_set_active_eq:NN \ \scan_stop:
+\cs_new_protected:Npe \@@_peek_analysis_char:N #1
+  {
+    \cs_set_eq:NN
+      \char_generate:nn { 32 } { 13 }
+      \exp_not:N \tex_undefined:D
+    \tex_lccode:D `#1 = 32 \exp_stop_f:
+    \tex_lowercase:D
+      {
+        \tl_put_right:Ne \exp_not:N \l_@@_peek_code_tl
+          { \exp_not:n { \@@_analysis_b_char:Nn \use_none:n } {#1} }
+      }
+    \exp_not:n
+      {
+        \exp_after:w \@@_peek_analysis_char:w
+        \int_value:w
+      }
+      `#1
+    \exp_not:n { \exp_after:w \s_@@ \l_@@_peek_code_tl }
+    #1
+  }
+\group_end:
+\cs_new_protected:Npn \@@_peek_analysis_char:w #1 \s_@@ #2#3#4
+  {
+    \if_charcode:w 6 #3
+    \else:
+      \if_charcode:w D #3
+      \else:
+        \exp_args:NNNo
+      \fi:
+    \fi:
+    #2 { \exp_not:n {#4} } {#1} #3
+  }
+%    \end{macrocode}
+%   对于特殊字符，思路是最终用
+%   \cs{token_to_str:N} 处理，然后逐个拾取该
+%   字符串表示的字符，直到碰到后续记号。首先
+%   确定 \meta{记号}（我们知道它是特殊记号）（的含义）的字符码，
+%   确保转义字符与之不同，归一化两个活动
+%   字符和空控制序列的含义，并在
+%   \cs{@@_peek_analysis_retest:} 中滤除这些
+%   情形。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_special:
+  {
+    \tex_let:D \l_@@_analysis_token = ~ \l_peek_token
+    \int_set:Nn \l_@@_peek_charcode_int
+      { \@@_analysis_extract_charcode: }
+    \if_int_compare:w \l_@@_peek_charcode_int = \tex_escapechar:D
+      \int_set:Nn \tex_escapechar:D { `\/ }
+    \fi:
+    \char_set_active_eq:nN { \l_@@_peek_charcode_int } \scan_stop:
+    \char_set_active_eq:nN { \tex_escapechar:D } \scan_stop:
+    \cs_set_eq:cN { } \scan_stop:
+    \tex_futurelet:D \l_@@_analysis_token
+    \@@_peek_analysis_retest:
+  }
+\cs_new_protected:Npn \@@_peek_analysis_retest:
+  {
+    \if_meaning:w \l_@@_analysis_token \scan_stop:
+      \exp_after:w \@@_peek_analysis_nonexp:N
+    \else:
+      \exp_after:w \@@_peek_analysis_str:
+    \fi:
+  }
+%    \end{macrocode}
+%   此时我们知道输入流中 \meta{记号} 的含义
+%   是 \cs{l_peek_token}，或是一个空格（32，10），或是
+%   一个开始组或结束组记号（字符类别码 $1$ 或~$2$），并且我们排除了
+%   几个稍后会造成困难的情形（空控制序列、
+%   与其含义或与转义字符具有相同字符码的
+%   活动字符）。思路是对 \meta{记号} 应用 \cs{token_to_str:N}，
+%   然后抓取字符（字符类别码~$12$，但
+%   空格为字符类别码~$10$）来重建它。在
+%   代码的早期版本中，我们会窥探 \meta{记号} 之后的
+%   \meta{下一个记号}，这有助于
+%   在边缘情形（下文提及）中更准确地重建 \meta{记号} 情形，
+%   但这会产生副作用：把输入流（把字符变成记号）
+%   记号化到超出
+%   所需的位置。
+%
+%   我们用 \cs{token_to_str:N} 处理 \meta{记号} 并开始抓取
+%   字符。更
+%   确切地说，通过查看 \meta{记号} 的字符串
+%   表示中的第一个字符，我们区分三种情形：
+%   字符串化的控制序列以转义字符开头；对于
+%   显式字符，我们找到该同一字符；对于活动
+%   字符，我们找到其他任何东西（我们已确保排除
+%   其字符串表示与其他两种情形重合的
+%   活动字符）。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_str:
+  {
+    \exp_after:w \tex_futurelet:D
+    \exp_after:w \l_@@_analysis_token
+    \exp_after:w \@@_peek_analysis_str:w
+    \token_to_str:N
+  }
+\cs_new_protected:Npn \@@_peek_analysis_str:w
+  { \@@_analysis_char_arg:Nw \@@_peek_analysis_str:n }
+\cs_new_protected:Npn \@@_peek_analysis_str:n #1
+  {
+    \int_case:nnF { `#1 }
+      {
+        { \l_@@_peek_charcode_int }
+          { \@@_peek_analysis_explicit:n {#1} }
+        { \tex_escapechar:D } { \@@_peek_analysis_escape: }
+      }
+      { \@@_peek_analysis_active_str:n {#1} }
+  }
+%    \end{macrocode}
+%   当 |#1| 是字符串化的活动字符时，我们向用户代码
+%   传递合适的参数；幸好 \cs{char_generate:nn}
+%   可以制造活动字符。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_active_str:n #1
+  {
+    \tl_put_right:Ne \l_@@_peek_code_tl
+      {
+        { \char_generate:nn { `#1 } { 13 } }
+        { \int_value:w `#1 }
+        \token_to_str:N D
+      }
+    \l_@@_peek_code_tl
+  }
+%    \end{macrocode}
+%   当 |#1| 匹配我们从 \cs{l_peek_token} 含义中
+%   提取的字符时，该记号是显式字符，它可以是
+%   标准空格，或具有某个
+%   字符码的开始组或结束组字符。在后两种情形中，
+%   我们用合适的参数调用 \cs{char_generate:nn}，并放置合适的
+%   \cs{if_false:} \cs{fi:} 构造，使结果平衡，
+%   且 \texttt{o}-展开或 \texttt{e}/\texttt{x}-展开时
+%   给出单个（不平衡的）开始组或结束组字符。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_explicit:n #1
+  {
+    \tl_put_right:Ne \l_@@_peek_code_tl
+      {
+        \if_meaning:w \l_peek_token \c_space_token
+          { ~ } { 32 } \token_to_str:N A
+        \else:
+          \if_catcode:w \l_peek_token \c_group_begin_token
+            {
+              \exp_not:N \exp_after:w
+              \char_generate:nn { `#1 } { 1 }
+              \exp_not:N \if_false:
+              \if_false: { \fi: }
+              \exp_not:N \fi:
+            }
+            { \int_value:w `#1 }
+            1
+          \else:
+            {
+              \exp_not:N \if_false:
+              { \if_false: } \fi:
+              \exp_not:N \fi:
+              \char_generate:nn { `#1 } { 2 }
+            }
+            { \int_value:w `#1 }
+            2
+          \fi:
+        \fi:
+      }
+    \l_@@_peek_code_tl
+  }
+%    \end{macrocode}
+%   最后还有一种情形：特殊记号的字符串
+%   表示以转义字符开头，即该记号是
+%   控制序列。在那种情形下我们本可以直接把该记号
+%   作为 \texttt{N}-型参数抓取，但当然我们无法
+%   在运行完包括字符串化记号在内的各种测试之前
+%   知道这一点。因此我们只能做
+%   艰苦的工作：逐个拾取 csname 中的字符（注意
+%   空格），直到所构造的 csname 具有预期的
+%   含义。如果有人定义了像
+%   \cs[no-index]{bgroup@my} 这样的记号，其字符串表示与另一个
+%   具有相同含义、字符类别码为 $1$、$2$ 或 $10$ 的
+%   隐式字符记号以相同方式开头，这就会失败。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_escape:
+  {
+    \tl_clear:N \l_@@_tmpa_tl
+    \tex_futurelet:D \l_@@_analysis_token
+      \@@_peek_analysis_collect:w
+  }
+\cs_new_protected:Npn \@@_peek_analysis_collect:w
+  { \@@_analysis_char_arg:Nw \@@_peek_analysis_collect:n }
+\cs_new_protected:Npn \@@_peek_analysis_collect:n #1
+  {
+    \tl_put_right:Nn \l_@@_tmpa_tl {#1}
+    \@@_peek_analysis_collect_loop:
+  }
+\cs_new_protected:Npn \@@_peek_analysis_collect_loop:
+  {
+    \exp_after:w \if_meaning:w
+      \cs:w
+      \if_cs_exist:w \l_@@_tmpa_tl \cs_end:
+        \l_@@_tmpa_tl
+      \else:
+        c_one % anything short
+      \fi:
+      \cs_end:
+      \l_peek_token
+      \@@_peek_analysis_collect_end:NNNN
+    \fi:
+    \tex_futurelet:D \l_@@_analysis_token
+      \@@_peek_analysis_collect:w
+  }
+%    \end{macrocode}
+%   与所有其他情形一样，以合适的参数
+%   调用用户代码作为结束（此处 |#1| 是 \cs{fi:}）。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_peek_analysis_collect_end:NNNN #1#2#3#4
+  {
+    #1
+    \tl_put_right:Ne \l_@@_peek_code_tl
+      {
+        { \exp_not:N \exp_not:n { \exp_not:c { \l_@@_tmpa_tl } } }
+        { -1 }
+        0
+      }
+    \l_@@_peek_code_tl
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{消息}
+%
+% \begin{variable}{\c_@@_analysis_show_etc_str}
+%   当控制序列（或活动字符）
+%   及其含义太长，无法在终端
+%   的一行中容纳时，末尾被替换为这个记号列表。
+%    \begin{macrocode}
+\tl_const:Ne \c_@@_analysis_show_etc_str % (
+  { \token_to_str:N \ETC.) }
+%    \end{macrocode}
+% \end{variable}
+%
+%    \begin{macrocode}
+\msg_new:nnn { tl } { show-analysis }
+  {
+    The~token~list~ \tl_if_empty:nF {#1} { #1 ~ }
+    \tl_if_empty:nTF {#2}
+      { is~empty #3 }
+      { contains~the~tokens: #2 #4 }
+  }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

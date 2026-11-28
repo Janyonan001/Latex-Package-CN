@@ -1,0 +1,1008 @@
+% \iffalse meta-comment
+%
+%% 文件：l3quark.dtx
+%
+% 版权（C）1990-2026 LaTeX 项目组
+%
+% 本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+% 无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+% 该许可证的最新版本
+% 位于以下文件中：
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% 本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+% 该宏包集中的所有文件必须一起分发。
+%
+% -----------------------------------------------------------------------
+%
+% 该宏包集的开发版本可以在
+%
+%    https://github.com/latex3/latex3
+%
+% 找到，供感兴趣的人士使用。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3quark} 模块\\ 夸克常数与扫描标记^^A
+% }\ifdefined\thechapter\label{sec:l3quarks}\fi
+%
+% \author{^^A
+%  \LaTeX{} 项目组\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \LaTeX3 中有两类特殊常量，即\enquote{夸克常数}和
+% \enquote{扫描标记}。按约定，所有夸克常数类型的常量都以
+% |\q_| 开头，扫描标记则以 |\s_| 开头。
+%
+% \section{夸克常数}
+%
+% 夸克常数是控制序列（实际上是记号列表），
+% 它展开后仍是自身，
+% 因此\emph{绝不能}在代码中直接执行。
+% 否则会导致死循环！
+%
+% 它们用于在特殊函数中充当分隔符，
+% 最常见的用途是`停止记号'（即 \cs{q_stop}）。
+% 例如，编写一个解析用户自定义日期的宏时，
+% \begin{verbatim}
+%   \date_parse:n {19/June/1981}
+% \end{verbatim}
+% 可能会写出这样的命令：
+% \begin{verbatim}
+%   \cs_new:Npn \date_parse:n #1 { \date_parse_aux:w #1 \q_stop }
+%   \cs_new:Npn \date_parse_aux:w #1 / #2 / #3 \q_stop
+%     { <do something with the date> }
+% \end{verbatim}
+%
+% 夸克常数有时也用作函数的错误返回值，
+% 当函数收到错误输入时返回。
+% 例如，在 \cs{prop_get:NnN} 函数中（用于取出属性列表
+% 某个键中存储的值），若该键不存在，返回值
+% 就是夸克常数 \cs{q_no_value}。
+% 如上所述，这类夸克常数极其脆弱；
+% 使用这类函数时，必须小心编写代码，检查各种
+% 极端情形，以避免夸克常数泄漏到不受控的
+% 环境中。
+%
+% 夸克常数还使记号解析时的一个巧妙技巧成为可能：
+% 当你把一个记号取到临时变量中，
+% 并想知道取出的是不是某个特定的夸克常数时，
+% 只需用 \cs{tl_if_eq:NNTF} 把临时变量
+% 与该夸克常数比较即可。
+% 下面提供一组专门的夸克常数测试函数。
+% 所有夸克常数测试函数都是可展开的，
+% 不过只测试单个记号的那些要快得多。
+%
+% \section{定义夸克常数}
+%
+% \begin{function}{\quark_new:N}
+%   \begin{syntax}
+%     \cs{quark_new:N} \meta{夸克常数}
+%   \end{syntax}
+%   创建一个新的 \meta{夸克常数}，它只展开为 \meta{夸克常数} 自身。
+%   该 \meta{夸克常数} 为全局定义；
+%   若名称已被占用，则报错。
+% \end{function}
+%
+% \begin{variable}{\q_stop}
+%   用作带分隔参数的标记，例如
+%   \begin{verbatim}
+%     \cs_set:Npn \tmp:w #1#2 \q_stop {#1}
+%   \end{verbatim}
+% \end{variable}
+%
+% \begin{variable}{\q_mark}
+%   当 \cs{q_stop} 已被占用时，
+%   用作带分隔参数的标记。
+% \end{variable}
+%
+% \begin{variable}{\q_nil}
+%   在结构化变量或函数中标记空值的夸克常数。
+%   当它本身可能需要被测试时，用作结束分隔符
+%   （与 \cs{q_stop} 不同，后者只用作分隔符）。
+% \end{variable}
+%
+% \begin{variable}{\q_no_value}
+%   当从数据结构中请求一个值而该值缺失时，
+%   它用作规范化的缺失值。
+%   因此，当没有数据可返回时，
+%   \cs{prop_get:NnN} 等函数用它作为\enquote{返回}值。
+% \end{variable}
+%
+% \section{夸克常数测试}
+%
+% 定义夸克常数的方式决定了单记号（\texttt{N}）
+% 测试比多记号（\texttt{n}）测试更快。
+% 因此，后者只应在参数肯定能取
+% 多于单个记号时使用。
+%
+% \begin{function}[EXP,pTF]{\quark_if_nil:N}
+%   \begin{syntax}
+%     \cs{quark_if_nil_p:N} \meta{记号}
+%     \cs{quark_if_nil:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试 \meta{记号} 是否等于 \cs{q_nil}。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\quark_if_nil:n, \quark_if_nil:o, \quark_if_nil:V}
+%   \begin{syntax}
+%     \cs{quark_if_nil_p:n} \Arg{记号列表} \\
+%     \cs{quark_if_nil:nTF} \Arg{记号列表} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试 \meta{记号列表} 是否只含 \cs{q_nil}（区别于
+%   \meta{记号列表} 为空，或含 \cs{q_nil} 加上一个
+%   或多个其他记号的情形）。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\quark_if_no_value:N, \quark_if_no_value:c}
+%   \begin{syntax}
+%     \cs{quark_if_no_value_p:N} \meta{记号} \\
+%     \cs{quark_if_no_value:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试 \meta{记号} 是否等于 \cs{q_no_value}。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\quark_if_no_value:n}
+%   \begin{syntax}
+%      \cs{quark_if_no_value_p:n} \Arg{记号列表} \\
+%     \cs{quark_if_no_value:nTF} \Arg{记号列表} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试 \meta{记号列表} 是否只含 \cs{q_no_value}
+%   （区别于 \meta{记号列表} 为空，或含
+%   \cs{q_no_value} 加上一个或多个其他记号的情形）。
+% \end{function}
+%
+% \section{递归}
+%
+% 本模块提供一个统一接口，用于拦截和终止循环，
+% 例如尾递归时。
+% 基础构件如下，示例见
+% Section~\ref{sec:l3quark:quark-example}。
+%
+% \begin{variable}{\q_recursion_tail}
+%   该夸克常数被追加到相关数据结构上，
+%   在那里作为一个真正的元素出现。这意味着它周围
+%   会带上列表分隔符。
+% \end{variable}
+%
+% \begin{variable}{\q_recursion_stop}
+%   该夸克常数被添加在数据结构\emph{之后}。
+%   其作用是使递归可以在任意时刻
+%   轻松终止。
+% \end{variable}
+%
+% \begin{function}[EXP]{\quark_if_recursion_tail_stop:N}
+%   \begin{syntax}
+%     \cs{quark_if_recursion_tail_stop:N} \meta{记号}
+%   \end{syntax}
+%   测试 \meta{记号} 是否只含标记
+%   \cs{q_recursion_tail}；若是，则使用
+%   \cs{use_none_delimit_by_q_recursion_stop:w} 来终止
+%   它所属的递归。递归输入必须把标记记号
+%   \cs{q_recursion_tail} 和 \cs{q_recursion_stop}
+%   作为最后两项。
+% \end{function}
+%
+% \begin{function}[EXP,updated = 2011-09-06]
+%   {\quark_if_recursion_tail_stop:n, \quark_if_recursion_tail_stop:o}
+%   \begin{syntax}
+%     \cs{quark_if_recursion_tail_stop:n} \Arg{记号列表}
+%   \end{syntax}
+%   测试 \meta{记号列表} 是否只含
+%   \cs{q_recursion_tail}；若是，则使用
+%   \cs{use_none_delimit_by_q_recursion_stop:w} 来终止
+%   它所属的递归。递归输入必须把标记记号
+%   \cs{q_recursion_tail} 和 \cs{q_recursion_stop}
+%   作为最后两项。
+% \end{function}
+%
+% \begin{function}[EXP]{\quark_if_recursion_tail_stop_do:Nn}
+%   \begin{syntax}
+%     \cs{quark_if_recursion_tail_stop_do:Nn} \meta{记号} \Arg{插入内容}
+%   \end{syntax}
+%   测试 \meta{记号} 是否只含标记
+%   \cs{q_recursion_tail}；若是，则使用
+%   \cs{use_i_delimit_by_q_recursion_stop:w} 来终止
+%   它所属的递归。递归输入必须把标记记号
+%   \cs{q_recursion_tail} 和 \cs{q_recursion_stop} 作为最后两项。
+%   递归结束后，\meta{插入内容} 代码
+%   会被加入输入流。
+%   \end{function}
+% 
+%\begin{function}[EXP,updated = 2011-09-06]
+% {\quark_if_recursion_tail_stop_do:nn, \quark_if_recursion_tail_stop_do:on}
+%   \begin{syntax}
+%   \cs{quark_if_recursion_tail_stop_do:nn} \Arg{记号列表} \Arg{插入内容}
+%     \end{syntax}
+%   测试 \meta{记号列表} 是否只含
+%   \cs{q_recursion_tail}；若是，则使用
+%   \cs{use_i_delimit_by_q_recursion_stop:w} 来终止
+%   它所属的递归。递归输入必须把标记记号
+%   \cs{q_recursion_tail} 和 \cs{q_recursion_stop} 作为最后两项。
+%   递归结束后，\meta{插入内容} 代码
+%   会被加入输入流。
+%   \end{function}
+%   
+% 
+%\begin{function}[EXP,added = 2018-04-10]
+%{
+% \quark_if_recursion_tail_break:NN,
+%   \quark_if_recursion_tail_break:nN
+%     }
+%     \begin{syntax}
+%   \cs{quark_if_recursion_tail_break:nN} \Arg{记号列表} \cs[no-index]{\meta{类型}_map_break:}
+%   \end{syntax}
+%     测试 \meta{记号列表} 是否只含 \cs{q_recursion_tail}；
+%   若是，则用 \cs[no-index]{\meta{类型}_map_break:} 终止递归。
+%   递归结束处应用 \cs{prg_break_point:Nn}
+%   \cs[no-index]{\meta{类型}_map_break:} 标记。
+%   \end{function}
+%   
+% \subsection{夸克常数递归示例}
+%\label{sec:l3quark:quark-example}
+% 
+% 夸克常数主要在 \pkg{expl3} 代码内部使用，用于定义
+%\cs{tl_map_inline:nn} 等递归函数。
+% 下面用一个小示例
+% 展示如何以这种方式使用夸克常数。
+% 我们将定义一个名为 |\my_map_dbl:nn| 的命令，
+% 它接收一个记号列表，
+% 并对每\emph{对}记号应用一个操作。
+% 例如，|\my_map_dbl:nn {abcd} {[--#1--#2--]~}| 将产生
+% \enquote{\ttfamily [--a--b--]~[--c--d--]~}。
+% 使用夸克常数来定义这类函数，可以简化其逻辑，
+% 并在许多情况下确保健壮性。
+%
+%
+% 下面是 |\my_map_dbl:nn| 的定义。
+% 首先，定义基于内联函数参数 |#2|
+% 执行处理的函数。
+% 然后用一个内部函数启动递归。
+% 记号列表 |#1| 用 \cs{q_recursion_tail} 终止，
+% 分隔符按递归类型选取（此处为一对
+% \cs{q_recursion_tail}），最后以 \cs{q_recursion_stop} 结束。
+% 这些夸克常数用于标记所操作记号列表的末尾。
+%\begin{verbatim}
+% \cs_new:Npn \my_map_dbl:nn #1#2
+%  {
+%    \cs_set:Npn \__my_map_dbl_fn:nn ##1 ##2 {#2}
+%    \__my_map_dbl:nn #1 \q_recursion_tail \q_recursion_tail
+%    \q_recursion_stop
+%  }
+%\end{verbatim}
+%
+% 下面是内部递归函数的定义。
+% 首先检查两个输入记号是否为结束夸克常数。
+% 若不是，则对这两个参数应用内联函数。
+%\begin{verbatim}
+% \cs_new:Nn \__my_map_dbl:nn
+%  {
+%    \quark_if_recursion_tail_stop:n {#1}
+%    \quark_if_recursion_tail_stop:n {#2}
+%    \__my_map_dbl_fn:nn {#1} {#2}
+%\end{verbatim}
+% 最后递归：
+%\begin{verbatim}
+%    \__my_map_dbl:nn
+%  }
+%\end{verbatim}
+% 注意，与 \LaTeX3 内建的映射函数不同，本映射函数
+% 不能嵌套，因为第二次映射会覆盖
+% |\__my_map_dbl_fn:nn| 的定义。
+%
+% \section{扫描标记}
+%
+% 扫描标记是被置为与 \cs{scan_stop:} 相等的控制序列，
+% 因此在展开上下文中从不展开，
+% 而在排版上下文中遇到时（几乎）不可见。
+%
+% 与夸克常数一样，它们可在特殊函数中用作分隔符，
+% 而且用于此目的往往更安全。
+% 由于在不可展开上下文中被 \TeX{} 执行时它们无害，
+% 因此可用于标记一组指令的末尾。
+% 当指令末尾不应被执行时，
+% 可以借此跳到该位置
+%（见 \pkg{l3regex}）。
+% 
+%   \begin{function}[added = 2018-04-01]{\scan_new:N}
+%     \begin{syntax}
+%   \cs{scan_new:N} \meta{扫描标记}
+%   \end{syntax}
+%   创建一个新的 \meta{扫描标记}，它被置为与 \cs{scan_stop:} 相等。
+%   该 \meta{扫描标记} 为全局定义；若名称已被另一个
+% 扫描标记占用，则报错。
+%\end{function}
+% 
+%   \begin{variable}[added = 2018-04-01]{\s_stop}
+%   用作一组指令末尾的标记，
+% 可用 \cs{use_none_delimit_by_s_stop:w} 跳到此处。
+%\end{variable}
+% 
+%   \begin{function}[EXP,added = 2018-04-01]{\use_none_delimit_by_s_stop:w}
+%     \begin{syntax}
+%   \cs{use_none_delimit_by_s_stop:w} \meta{记号} \cs{s_stop}
+%   \end{syntax}
+%   从输入流中删除 \meta{记号} 和 \cs{s_stop}。
+% 若缺少 \cs{s_stop}，会引发低级 \TeX{} 错误。
+%\end{function}
+% 
+%\end{documentation}
+% 
+%\begin{implementation}
+% 
+%\section{\pkg{l3quark} 实现}
+% 
+%\TestFiles{m3quark001.lvt}
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+% \subsection{夸克常数}
+%
+%    \begin{macrocode}
+%<@@=quark>
+%    \end{macrocode}
+%
+% \begin{macro}{\quark_new:N}
+% \UnitTested
+%    分配一个新的夸克常数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \quark_new:N #1
+  {
+    \__kernel_chk_if_free_cs:N #1
+    \cs_gset_nopar:Npn #1 {#1}
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\q_nil, \q_mark, \q_no_value, \q_stop}
+%   若干\enquote{公开}夸克常数。
+%   \cs{q_stop} 是\enquote{参数结束}标记，
+%   \cs{q_nil} 是空值，\cs{q_no_value} 标记空参数。
+%    \begin{macrocode}
+\quark_new:N \q_nil
+\quark_new:N \q_mark
+\quark_new:N \q_no_value
+\quark_new:N \q_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\q_recursion_tail, \q_recursion_stop}
+%   用于结束递归的夸克常数。只在那里使用！
+%   \cs{q_recursion_tail} 被追加到正在递归处理的
+%   列表结构上，即作为一个正式的列表项加入，
+%   并带上当时所用的列表分隔符。
+%   \cs{q_recursion_stop} 则放在列表紧后面。
+%    \begin{macrocode}
+\quark_new:N \q_recursion_tail
+\quark_new:N \q_recursion_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\s_@@}
+%   \pkg{l3quark} 内部使用的私有扫描标记。
+%   我们还没有 \pkg{l3scan}，因此在此声明该扫描标记，
+%   稍后再把它加入扫描标记池。
+%    \begin{macrocode}
+\cs_new_eq:NN \s_@@ \scan_stop:
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\q_@@_nil}
+%   供某些测试使用的私有夸克常数。
+%    \begin{macrocode}
+\quark_new:N \q_@@_nil
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\quark_if_recursion_tail_stop:N}
+% \UnitTested
+% \begin{macro}[EXP]{\quark_if_recursion_tail_stop_do:Nn}
+% \UnitTested
+%   做递归时，很容易把大量时间花在
+%   测试是否已找到结束标记上。
+%   为避免这一点，每次建立递归时都使用一个专门的结束标记。
+%   这样一旦找到该标记，一切就可以收尾完成。
+%   简单情形是测试能保证只测试单个记号。
+%   此时只需标准夸克常数测试的一个专门副本。
+%   吞掉版和插入结束代码版都有提供。
+%    \begin{macrocode}
+\cs_new:Npn \quark_if_recursion_tail_stop:N #1
+  {
+    \if_meaning:w \q_recursion_tail #1
+      \exp_after:w \use_none_delimit_by_q_recursion_stop:w
+    \fi:
+  }
+\cs_new:Npn \quark_if_recursion_tail_stop_do:Nn #1
+  {
+    \if_meaning:w \q_recursion_tail #1
+      \exp_after:w \use_i_delimit_by_q_recursion_stop:nw
+    \else:
+      \exp_after:w \use_none:n
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {\quark_if_recursion_tail_stop:n, \quark_if_recursion_tail_stop:o}
+% \UnitTested
+% \begin{macro}[EXP]
+%   {\quark_if_recursion_tail_stop_do:nn, \quark_if_recursion_tail_stop_do:on}
+% \UnitTested
+% \begin{macro}[EXP]{\@@_if_recursion_tail:w}
+%   详见 \cs{quark_if_nil:nTF}。在此处选定的记号前
+%   展开一次 \cs{@@_if_recursion_tail:w}，
+%   当且仅当 |#1| 恰好为 \cs{q_recursion_tail} 时
+%   给出空结果。
+%    \begin{macrocode}
+\cs_new:Npn \quark_if_recursion_tail_stop:n #1
+  {
+    \tl_if_empty:oTF
+      { \@@_if_recursion_tail:w {} #1 {} ?! \q_recursion_tail ??! }
+      { \use_none_delimit_by_q_recursion_stop:w }
+      { }
+  }
+\cs_new:Npn \quark_if_recursion_tail_stop_do:nn #1
+  {
+    \tl_if_empty:oTF
+      { \@@_if_recursion_tail:w {} #1 {} ?! \q_recursion_tail ??! }
+      { \use_i_delimit_by_q_recursion_stop:nw }
+      { \use_none:n }
+  }
+\cs_new:Npn \@@_if_recursion_tail:w
+    #1 \q_recursion_tail #2 ? #3 ?! { #1 #2 }
+\cs_generate_variant:Nn \quark_if_recursion_tail_stop:n { o }
+\cs_generate_variant:Nn \quark_if_recursion_tail_stop_do:nn { o }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\quark_if_recursion_tail_break:NN}
+% \begin{macro}[EXP]{\quark_if_recursion_tail_break:nN}
+%   是 \cs[index=quark_if_recursion_tail_stop:n]
+%   {quark_if_recursion_tail_stop\ldots{}} 系列函数的对应版本。
+%   用 |#2| 中断映射。
+%    \begin{macrocode}
+\cs_new:Npn \quark_if_recursion_tail_break:NN #1#2
+  {
+    \if_meaning:w \q_recursion_tail #1
+      \exp_after:w #2
+    \fi:
+  }
+\cs_new:Npn \quark_if_recursion_tail_break:nN #1#2
+  {
+    \tl_if_empty:oT
+      { \@@_if_recursion_tail:w {} #1 {} ?! \q_recursion_tail ??! }
+      {#2}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\quark_if_nil:N}
+% \UnitTested
+% \begin{macro}[pTF]{\quark_if_no_value:N, \quark_if_no_value:c}
+% \UnitTested
+%   这里测试第一个参数是否为某个特定夸克常数。
+%   我们最好以 \cs{q_no_value} 作为第一个参数开始，
+%   否则若 |#1| 被错误地给定为 |aabc| 这样的字符串
+%   而非单个记号，整个过程可能会死循环。
+%   \footnote{不过在特殊情形下仍可能死循环！}
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \quark_if_nil:N #1 { p, T , F , TF }
+  {
+    \if_meaning:w \q_nil #1
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\prg_new_conditional:Npnn \quark_if_no_value:N #1 { p, T , F , TF }
+  {
+    \if_meaning:w \q_no_value #1
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\prg_generate_conditional_variant:Nnn \quark_if_no_value:N
+  { c } { p , T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\quark_if_nil:n, \quark_if_nil:V, \quark_if_nil:o}
+% \UnitTested
+% \begin{macro}[pTF]{\quark_if_no_value:n}
+% \UnitTested
+% \begin{macro}{\@@_if_nil:w, \@@_if_no_value:w}
+% \begin{macro}[EXP]{\@@_if_empty_if:o}
+%   我们来解释 \cs{quark_if_nil:nTF}。由于末尾的 \cs{q_nil} |??!|，
+%   展开一次 \cs{@@_if_nil:w} 是安全的。展开一次后结果为空，
+%   当且仅当两个带分隔参数 |#1| 和 |#2| 都为空，
+%   且 |#3| 由最后的记号 |?!| 界定。
+%   由于开头的 |{}|，参数 |#1| 为空当且仅当
+%   \cs{quark_if_nil:n} 的参数以 \cs{q_nil} 开头。
+%   参数 |#2| 为空当且仅当该 \cs{q_nil} 后面紧接
+%   |?| 或 |{}?|，它可能来自 \cs{quark_if_nil:n} 定义中
+%   末尾的记号，也可能来自其参数。
+%   第一种情形中，\cs{@@_if_nil:w} 之后是
+%   |{}\q_nil| |{}?| |!\q_nil|~|??!|，因此 |#3| 由
+%   最后的 |?!| 界定，测试如预期返回 \texttt{true}。
+%   第二种情形中，结果不为空，因为 \cs{quark_if_nil:n}
+%   定义中的第一个 |?!| 会停住 |#3|。
+%   此处的辅助函数与 \cs{__tl_if_empty_if:o} 相同，
+%   相关说明同样适用。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \quark_if_nil:n #1 { p, T , F , TF }
+  {
+    \@@_if_empty_if:o
+      { \@@_if_nil:w {} #1 {} ? ! \q_nil ? ? ! }
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\cs_new:Npn \@@_if_nil:w #1 \q_nil #2 ? #3 ? ! { #1 #2 }
+\prg_new_conditional:Npnn \quark_if_no_value:n #1 { p, T , F , TF }
+  {
+    \@@_if_empty_if:o
+      { \@@_if_no_value:w {} #1 {} ? ! \q_no_value ? ? ! }
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\cs_new:Npn \@@_if_no_value:w #1 \q_no_value #2 ? #3 ? ! { #1 #2 }
+\prg_generate_conditional_variant:Nnn \quark_if_nil:n
+  { V , o } { p , TF , T , F }
+\cs_new:Npn \@@_if_empty_if:o #1
+  {
+    \exp_after:w \if_meaning:w \exp_after:w \q_nil
+      \__kernel_tl_to_str:w \exp_after:w {#1} \q_nil
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\__kernel_quark_new_test:N}
+%   函数 \cs{__kernel_quark_new_test:N} 以与
+%   \cs[no-index]{quark_if_recursion_tail_...} 系列函数
+%   类似的方式（见下文）定义 |#1|，使用
+%   \cs[no-index]{q__\meta{命名空间}_recursion_tail} 作为测试夸克常数，
+%   用 \cs[no-index]{q__\meta{命名空间}_recursion_stop} 作为
+%   分隔夸克常数；其中 \meta{命名空间} 取为 |#1| 中
+%   第一个以 |_| 分隔的部分。
+%
+%   本函数可定义六种函数类型，
+%   具体定义哪一种取决于所定义函数的签名：
+%   \begin{description}
+%   \def\makelabel#1{\texttt{:#1}~}
+%     \item[n] 给出 \cs{quark_if_recursion_tail_stop:n} 的对应版本
+%     \item[nn] 给出 \cs{quark_if_recursion_tail_stop_do:nn} 的对应版本
+%     \item[nN] 给出 \cs{quark_if_recursion_tail_break:nN} 的对应版本
+%     \item[N] 给出 \cs{quark_if_recursion_tail_stop:N} 的对应版本
+%     \item[Nn] 给出 \cs{quark_if_recursion_tail_stop_do:Nn} 的对应版本
+%     \item[NN] 给出 \cs{quark_if_recursion_tail_break:NN} 的对应版本
+%     \end{description}
+%   其他任何签名都会报错，无签名的函数同样报错。
+%   
+%\begin{macro}{\__kernel_quark_new_conditional:Nn}
+% 与 \cs{__kernel_quark_new_test:N} 类似，但定义的是
+%   像 \cs{quark_if_nil:nTF} 这样的夸克常数分支条件函数，
+%   测试夸克常数 \cs[no-index]{q__\meta{命名空间}_\meta{名称}}。
+%   \meta{命名空间} 与 \meta{名称} 由条件函数 |#1| 确定，
+%   它必须取如下相当严格的形式：
+%   \cs[no-index]{__\meta{命名空间}_quark_if_\meta{名称}:\meta{参数说明符}}。
+%   此处 \meta{参数说明符} 只有两种情形：
+%   \begin{description}
+%   \def\makelabel#1{\texttt{:#1}~}
+%     \item[n] 给出 \cs{quark_if_nil:nTF} 的对应版本
+%     \item[N] 给出 \cs{quark_if_nil:NTF} 的对应版本
+%     \end{description}
+%   其他任何签名都会报错，无签名的函数同样报错。
+%   由于使用这些函数时 \pkg{l3tl} 尚不可用，
+%   我们使用低级空测试；
+%   幸好我们只关心字符串是否为空，
+%   一个简单的 \cs{if_meaning:w} \cs{q_nil} \meta{字符串}
+%   \cs{q_nil} 就够了。
+%
+% \begin{macro}{\@@_new_test:NNNn, \@@_new_test:Nccn,
+%   \@@_new_test_aux:nnNNnnnn}
+% \begin{macro}{\@@_new_conditional:Nnnn, \@@_new_conditional:Neen}
+%    \begin{macrocode}
+\cs_new_protected:Npn \__kernel_quark_new_test:N #1
+  { \@@_new_test_aux:Ne #1 { \@@_module_name:N #1 } }
+\cs_new_protected:Npn \@@_new_test_aux:Nn #1 #2
+  {
+    \if_meaning:w \q_nil #2 \q_nil
+      \msg_error:nne { quark } { invalid-function }
+        { \token_to_str:N #1 }
+    \else:
+      \@@_new_test:Nccn #1
+        { q__#2_recursion_tail } { q__#2_recursion_stop } { __#2 }
+    \fi:
+  }
+\cs_generate_variant:Nn \@@_new_test_aux:Nn { Ne }
+\cs_new_protected:Npn \@@_new_test:NNNn #1
+  {
+    \exp_last_unbraced:Nf \@@_new_test_aux:nnNNnnnn
+      { \cs_split_function:N #1 }
+      #1 { test }
+  }
+\cs_generate_variant:Nn \@@_new_test:NNNn { Ncc }
+\cs_new_protected:Npn \__kernel_quark_new_conditional:Nn #1
+  {
+    \@@_new_conditional:Neen #1
+      { \@@_quark_conditional_name:N #1 }
+      { \@@_module_name:N #1 }
+  }
+\cs_new_protected:Npn \@@_new_conditional:Nnnn #1#2#3#4
+  {
+    \if_meaning:w \q_nil #2 \q_nil
+      \msg_error:nne { quark } { invalid-function }
+        { \token_to_str:N #1 }
+    \else:
+      \if_meaning:w \q_nil #3 \q_nil
+        \msg_error:nne { quark } { invalid-function }
+          { \token_to_str:N #1 }
+      \else:
+        \exp_last_unbraced:Nf \@@_new_test_aux:nnNNnnnn
+          { \cs_split_function:N #1 }
+          #1 { conditional }
+          {#2} {#3} {#4}
+      \fi:
+    \fi:
+  }
+\cs_generate_variant:Nn \@@_new_conditional:Nnnn { Nee }
+\cs_new_protected:Npn \@@_new_test_aux:nnNNnnnn #1 #2 #3 #4 #5
+  {
+    \cs_if_exist_use:cTF { @@_new_#5_#2:Nnnn } { #4 }
+      {
+        \msg_error:nnee { quark } { invalid-function }
+          { \token_to_str:N #4 } {#2}
+        \use_none:nnn
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{
+%     \@@_new_test_n:Nnnn, \@@_new_test_nn:Nnnn,
+%     \@@_new_test_N:Nnnn, \@@_new_test_Nn:Nnnn,
+%     \@@_new_test_NN:Nnnn, \@@_new_test_NN:Nnnn,
+%   }
+%   这些宏实现上面提到的六种情形，
+%   把正确的参数传给 \cs{@@_new_test_aux_do:nNNnnnnNNn}，
+%   它定义一些辅助函数，然后传给
+%   \cs{@@_new_test_define_tl:nNnNNn}（|:n(n)| 变体）
+%   或 \cs{@@_new_test_define_ifx:nNnNNn}（|:N(n)|），
+%   由它们定义主条件函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_new_test_n:Nnnn #1 #2 #3 #4
+  {
+    \@@_new_test_aux_do:nNNnnnnNNn {#4} #2 #3 { none } { } { } { }
+      \@@_new_test_define_tl:nNnNNn #1 { }
+  }
+\cs_new_protected:Npn \@@_new_test_nn:Nnnn #1 #2 #3 #4
+  {
+    \@@_new_test_aux_do:nNNnnnnNNn {#4} #2 #3 { i } { n } {##1} {##2}
+      \@@_new_test_define_tl:nNnNNn #1 { \use_none:n }
+  }
+\cs_new_protected:Npn \@@_new_test_nN:Nnnn #1 #2 #3 #4
+  {
+    \@@_new_test_aux_do:nNNnnnnNNn {#4} #2 #3 { i } { n } {##1} {##2}
+      \@@_new_test_define_break_tl:nNNNNn #1 { }
+  }
+\cs_new_protected:Npn \@@_new_test_N:Nnnn #1 #2 #3 #4
+  {
+    \@@_new_test_aux_do:nNNnnnnNNn {#4} #2 #3 { none } { } { } { }
+      \@@_new_test_define_ifx:nNnNNn #1 { }
+  }
+\cs_new_protected:Npn \@@_new_test_Nn:Nnnn #1 #2 #3 #4
+  {
+    \@@_new_test_aux_do:nNNnnnnNNn {#4} #2 #3 { i } { n } {##1} {##2}
+      \@@_new_test_define_ifx:nNnNNn #1
+      { \else: \exp_after:w \use_none:n }
+  }
+\cs_new_protected:Npn \@@_new_test_NN:Nnnn #1 #2 #3 #4
+  {
+    \@@_new_test_aux_do:nNNnnnnNNn {#4} #2 #3 { i } { n } {##1} {##2}
+      \@@_new_test_define_break_ifx:nNNNNn #1 { }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{
+%     \@@_new_test_aux_do:nNNnnnnNNn,
+%     \@@_test_define_aux:NNNNnnNNn
+%   }
+%   \cs{@@_new_test_aux_do:nNNnnnnNNn} 生成控制序列名称，
+%   供 \cs{@@_test_define_aux:NNNNnnNNn} 以及稍后的
+%   \cs{@@_new_test_define_tl:nNnNNn} 或
+%   \cs{@@_new_test_define_ifx:nNnNNn} 使用。
+%   此处定义的控制序列类似于 \cs{@@_if_recursion_tail:w}
+%   和 \cs[no-index]{use_(none|i)_delimit_by_q_recursion_stop:(|n)w}。
+%
+%   该名称由命名空间和夸克常数的名称组合而成。
+%   假设 \cs{__kernel_quark_new_test:N} 被用于：
+%   \begin{verbatim}
+%     \__kernel_quark_new_test:N \__test_quark_tail:n
+%   \end{verbatim}
+%   那么第一个辅助函数将是 \cs[no-index]{__test_quark_recursion_tail:w}，
+%   第二个辅助函数将是
+%   \cs[no-index]{__test_use_none_delimit_by_q_recursion_stop:w}。
+%
+%   注意，真正的夸克常数\emph{不}在此处定义。
+%   它们应另行用 \cs{quark_new:N} 定义。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_new_test_aux_do:nNNnnnnNNn #1 #2 #3 #4 #5
+  {
+    \exp_args:Ncc \@@_test_define_aux:NNNNnnNNn
+      { #1 _quark_recursion_tail:w }
+      { #1 _use_ #4 _delimit_by_q_recursion_stop: #5 w }
+      #2 #3
+  }
+\cs_new_protected:Npn \@@_test_define_aux:NNNNnnNNn #1 #2 #3 #4 #5 #6 #7
+  {
+    \cs_gset:Npn #1  ##1 #3 ##2 ? ##3 ?! { ##1 ##2 }
+    \cs_gset:Npn #2  ##1 #6 #4 {#5}
+    #7 {##1} #1 #2 #3
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{
+%     \@@_new_test_define_tl:nNnNNn,
+%     \@@_new_test_define_ifx:nNnNNn
+%   }
+% \begin{macro}{
+%     \@@_new_test_define_break_tl:nNNNNn,
+%     \@@_new_test_define_break_ifx:nNNNNn
+%   }
+%   最后，这两个宏利用前面建立的内容
+%   定义主条件函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_new_test_define_tl:nNnNNn #1 #2 #3 #4 #5 #6
+  {
+    \cs_new:Npn #5 #1
+      {
+        \tl_if_empty:oTF
+          { #2 {} ##1 {} ?! #4 ??! }
+          {#3} {#6}
+      }
+  }
+\cs_new_protected:Npn \@@_new_test_define_ifx:nNnNNn #1 #2 #3 #4 #5 #6
+  {
+    \cs_new:Npn #5 #1
+      {
+        \if_meaning:w #4 ##1
+          \exp_after:w #3
+          #6
+        \fi:
+      }
+  }
+\cs_new_protected:Npn \@@_new_test_define_break_tl:nNNNNn #1 #2 #3
+  { \@@_new_test_define_tl:nNnNNn {##1##2} #2 {##2} }
+\cs_new_protected:Npn \@@_new_test_define_break_ifx:nNNNNn #1 #2 #3
+  { \@@_new_test_define_ifx:nNnNNn {##1##2} #2 {##2} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{
+%     \@@_new_conditional_n:Nnnn,
+%     \@@_new_conditional_N:Nnnn,
+%     \@@_new_conditional_n_aux:NNNn,
+%     \@@_new_conditional_N_aux:NNNn
+%   }
+%   这些宏实现分支夸克常数条件函数的两种情形。
+%   为避免在不定义辅助函数
+%   \cs[no-index]{__\meta{类型}_if_quark_\meta{名称}:w} 的情况下构造，
+%   \texttt{N} 型函数接受一个 \cs{prg_do_nothing:}
+%   作为占位符。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_new_conditional_n:Nnnn #1 #2 #3
+  {
+    \exp_args:Ncc \@@_new_conditional_n_aux:NNNn
+      { __ #3 _if_quark_ #2 :w } { q__ #3 _ #2 } #1
+  }
+\cs_new_protected:Npn \@@_new_conditional_N:Nnnn #1 #2 #3
+  {
+    \exp_args:NNc \@@_new_conditional_N_aux:NNNn
+      \prg_do_nothing: { q__ #3 _ #2 } #1
+  }
+\cs_new_protected:Npn \@@_new_conditional_n_aux:NNNn #1 #2 #3 #4
+  {
+    \cs_gset:Npn #1 ##1 #2 ##2 ? ##3 ?! { ##1##2 }
+    \prg_new_conditional:Npnn #3 ##1 {#4}
+      {
+        \@@_if_empty_if:o { #1 {} ##1 {} ?! #2 ??! }
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+  }
+\cs_new_protected:Npn \@@_new_conditional_N_aux:NNNn #1 #2 #3 #4
+  {
+    \prg_new_conditional:Npnn #3 ##1 {#4}
+      {
+        \if_meaning:w #2 ##1
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_module_name:N}
+% \begin{macro}[EXP]{
+%     \@@_module_name:w,
+%     \@@_module_name_loop:w,
+%     \@@_module_name_end:w
+%   }
+%   \cs{@@_module_name:N} 接收一个控制序列，返回其
+%   \meta{模块} 名称，即第一个非空、
+%   非单字符的单词（以 |_| 或 |:| 分隔）。
+%   这些规则对公开函数
+%   \cs[no-index]{\meta{模块}_\ldots{}}、私有函数
+%   \cs[no-index]{__\meta{模块}_\ldots{}} 以及
+%   \cs[no-index]{l_\meta{模块}_\ldots{}} 之类的变量
+%   都能给出正确结果。若未找到有效模块，
+%   结果为空字符串。做法是：先（若有）切掉
+%   第一个 |:| 之后的一切，然后反复抓取以 |_| 分隔的单词，
+%   直到找到长度至少为 $2$ 的那个
+%   （首次使用 \cs{__kernel_quark_new_test:N} 时 \pkg{l3tl} 尚不完全可用，
+%   故使用低级测试）。若未找到 \meta{模块}（例如 \cs{::n}），
+%   则得到末尾标记 \cs{use_none:n} |{}|，
+%   它展开为空。
+%    \begin{macrocode}
+\cs_set:Npn \@@_tmp:w #1#2
+  {
+    \cs_new:Npn \@@_module_name:N ##1
+      {
+        \exp_last_unbraced:Nf \@@_module_name:w
+          { \cs_to_str:N ##1 } #1 \s_@@
+      }
+    \cs_new:Npn \@@_module_name:w ##1 #1 ##2 \s_@@
+      { \@@_module_name_loop:w ##1 #2 \use_none:n { } #2 \s_@@ }
+    \cs_new:Npn \@@_module_name_loop:w ##1 #2
+      {
+        \use_i_ii:nnn \if_meaning:w \prg_do_nothing:
+            ##1 \prg_do_nothing: \prg_do_nothing:
+          \exp_after:w \@@_module_name_loop:w
+        \else:
+          \@@_module_name_end:w ##1
+        \fi:
+      }
+    \cs_new:Npn \@@_module_name_end:w
+      ##1 \fi: ##2 \s_@@ { \fi: ##1 }
+  }
+\exp_after:w \@@_tmp:w \tl_to_str:n { : _ }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_quark_conditional_name:N, \@@_quark_conditional_name:w}
+%   \cs{@@_quark_conditional_name:N} 确定夸克常数条件函数 |##1|
+%   所查询的夸克常数名称，即函数名中
+%   |_quark_if_| 与末尾 |:| 之间的部分。
+%   同样通过 \cs{@@_tmp:w} 定义，它以 |:| 为 |#1|、
+%   |_quark_if_| 为 |#2|。辅助函数 \cs{@@_quark_conditional_name:w}
+%   返回第一个 |_quark_if_| 与下一个 |:| 之间的部分；
+%   我们把该辅助函数作用于函数名后接 |:|
+%   （以防函数名缺少签名）以及 |_quark_if_:|，
+%   这样当 |_quark_if_| 不存在时，
+%   \cs{@@_quark_conditional_name:N} 返回空字符串。
+%    \begin{macrocode}
+\cs_set:Npn \@@_tmp:w #1 #2 \s_@@
+  {
+    \cs_new:Npn \@@_quark_conditional_name:N ##1
+      {
+        \exp_last_unbraced:Nf \@@_quark_conditional_name:w
+          { \cs_to_str:N ##1 } #1 #2 #1 \s_@@
+      }
+    \cs_new:Npn \@@_quark_conditional_name:w
+      ##1 #2 ##2 #1 ##3 \s_@@ {##2}
+  }
+\exp_after:w \@@_tmp:w \tl_to_str:n { : _quark_if_ } \s_@@
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{扫描标记}
+%
+%    \begin{macrocode}
+%<@@=scan>
+%    \end{macrocode}
+%
+% \begin{macro}{\scan_new:N}
+% \UnitTested
+%   检查该变量是否已是扫描标记，
+%   然后全局声明它与 \cs{scan_stop:} 相等。
+%    \begin{macrocode}
+\cs_new_protected:Npn \scan_new:N #1
+  {
+    \tl_if_in:NnTF \g_@@_marks_tl { #1 }
+      {
+        \msg_error:nne { scanmark } { already-defined }
+          { \token_to_str:N #1 }
+      }
+      {
+        \tl_gput_right:Nn \g_@@_marks_tl {#1}
+        \cs_new_eq:NN #1 \scan_stop:
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\s_stop}
+% \begin{variable}{\g_@@_marks_tl}
+% \UnitTested
+%   我们在此只声明一个扫描标记，更多可由
+%   具体模块定义。
+%   此时还不能用 \cs{scan_new:N}，因为 \pkg{l3tl} 尚未加载，
+%   所以手动定义 \cs{s_stop} 并把它加入 \cs{g_@@_marks_tl}。
+%   我们还在此把先前声明的扫描标记加入池中。
+%   由于它们位于不同的命名空间，需要一点 \pkg{DocStrip}
+%   小技巧。
+%    \begin{macrocode}
+\cs_new_eq:NN \s_stop \scan_stop:
+\cs_gset_nopar:Npn \g_@@_marks_tl
+  {
+    \s_stop
+%<@@=quark>
+    \s_@@
+%<@@=cs>
+    \s_@@_mark
+    \s_@@_stop
+%<@@=scan>
+  }
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\use_none_delimit_by_s_stop:w}
+% \UnitTested
+%   与 \cs{use_none_delimit_by_q_stop:w} 类似。
+%    \begin{macrocode}
+\cs_new:Npn \use_none_delimit_by_s_stop:w #1 \s_stop { }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

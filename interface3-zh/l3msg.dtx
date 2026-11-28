@@ -1,0 +1,2409 @@
+% \iffalse meta-comment
+%
+%% File: l3msg.dtx
+%
+% Copyright (C) 2009-2026 The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% This file is part of the "l3kernel bundle" (The Work in LPPL)
+% and all files in that bundle must be distributed together.
+%
+% -----------------------------------------------------------------------
+%
+% The development version of the bundle can be found at
+%
+%    https://github.com/latex3/latex3
+%
+% for those people who are interested.
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3msg} 模块\\ 消息^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} Project\thanks
+%    {^^A
+%      电子邮件：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% 各模块需要在发生错误或指示代码进展时向用户传递消息。
+% \pkg{l3msg} 模块为此提供了一致的方法（而不是直接写终端或日志）。
+%
+% \pkg{l3msg} 创建消息所用的系统将过程分为两个不同的部分。
+% 第一部分创建具名消息；此阶段不对消息将产生何种输出做任何决定。
+% 第二部分才真正产生消息。此时必须选择消息\emph{类别}，
+% 例如 \texttt{error}、\texttt{warning} 或 \texttt{info}。
+%
+% 将消息的创建与使用分离，带来若干好处。首先，日后可修改消息，
+% 而无需了解其在代码中何处使用。这使得可以更改所用语言、
+% 详细程度等。其次，可以改变给定消息所产生的输出。
+% 这可按消息类别、模块或消息名进行。这样，消息行为可以被改变，
+% 消息也可以被完全抑制。
+%
+% \section{创建新消息}
+%
+% 所有消息必须先创建才能使用。消息文本会自动按控制台可用宽度
+% 折行。因此只在有助于表达含义时才需要格式化。特别是，
+% 可用 |\\| 强制换行，\verb*|\ | 强制显式空格。
+% 此外，可用 |\{|、|\#|、|\}|、|\%| 与 |\~| 产生相应字符。
+%
+% 消息可用~|/| 字符\emph{细分一层}。这在消息过滤系统中使用，
+% 例如允许 \LaTeX{} 内核消息属于模块 \texttt{LaTeX}，
+% 同时仍可在更细粒度上过滤。因此例如
+% \begin{verbatim}
+%   \msg_new:nnnn { mymodule } { submodule / message } ...
+% \end{verbatim}
+% 即可专门过滤出来自 \texttt{submodule} 的消息。
+%
+% 有些作者可能觉得把空格都写成 |~| 字符很繁琐。可通过局部重置
+% \verb*| | 的类别码来避免。
+% \begin{verbatim}
+%   \char_set_catcode_space:n { `\ }
+%   \msg_new:nnn {foo} {bar}
+%      {Some message text using '#1' and usual message shorthands \{ \ \ \}.}
+%   \char_set_catcode_ignore:n { `\ }
+% \end{verbatim}
+% 但一般这可能令人困惑；团队推荐的方法是直接用 |~| 字符书写消息。
+%
+% \begin{function}[updated = 2011-08-16]
+%   {
+%     \msg_new:nnnn, \msg_new:nnee,
+%     \msg_new:nnn,  \msg_new:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_new:nnnn} \Arg{module} \Arg{message} \Arg{text} \Arg{more text}
+%   \end{syntax}
+%   为给定 \meta{module} 创建一条 \meta{message}。
+%   该消息被定义为首先给出 \meta{text}，若用户请求再给出
+%   \meta{more text}。若无 \meta{more text}，则给出一段标准文本。
+%   在 \meta{text} 与 \meta{more text} 中可使用四个参数（|#1| 到 |#4|）：
+%   它们在使用消息时提供。若 \meta{message} 已存在则报错。
+% \end{function}
+%
+% \begin{function}{\msg_set:nnnn, \msg_set:nnn}
+%   \begin{syntax}
+%     \cs{msg_set:nnnn} \Arg{module} \Arg{message} \Arg{text} \Arg{more text}
+%   \end{syntax}
+%   为给定 \meta{module} 设置 \meta{message} 的文本。
+%   该消息被定义为首先给出 \meta{text}，若用户请求再给出
+%   \meta{more text}。若无 \meta{more text}，则给出一段标准文本。
+%   在 \meta{text} 与 \meta{more text} 中可使用四个参数（|#1| 到 |#4|）：
+%   它们在使用消息时提供。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, added = 2012-03-03]{\msg_if_exist:nn}
+%   \begin{syntax}
+%     \cs{msg_if_exist_p:nn} \Arg{module} \Arg{message}
+%     \cs{msg_if_exist:nnTF} \Arg{module} \Arg{message} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{module} 的 \meta{message} 当前是否已定义。
+% \end{function}
+%
+% \section{消息模块的可定制信息}
+%
+% \begin{function}[EXP, added = 2018-10-10]{\msg_module_name:n}
+%   \begin{syntax}
+%     \cs{msg_module_name:n} \Arg{module}
+%   \end{syntax}
+%   展开为 \meta{module} 的公开名，该名由
+%   \cs{g_msg_module_name_prop} 定义（否则保持 \meta{module} 不变）。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2018-10-10]{\msg_module_type:n}
+%   \begin{syntax}
+%     \cs{msg_module_type:n} \Arg{module}
+%   \end{syntax}
+%   展开为适用于该 \meta{module} 的描述，例如 |Package| 或 |Class|。
+%   此信息定义于 \cs{g_msg_module_type_prop}，若条目缺失则默认为 |Package|。
+% \end{function}
+%
+% \begin{variable}[added = 2018-10-10]{\g_msg_module_name_prop}
+%   提供消息所用模块名与文档所用模块名之间的映射。
+% \end{variable}
+%
+% \begin{variable}[added = 2018-10-10]{\g_msg_module_type_prop}
+%   提供消息所用模块名与该模块类型之间的映射。例如，对于 \LaTeX{}3
+%   核心消息，此处设置为空条目，表示它们不用标准的
+%   |Package| 文本来描述。
+% \end{variable}
+%
+% \section{消息的上下文信息}
+%
+% \begin{function}[rEXP]{\msg_line_context:}
+%   \begin{syntax}
+%     \cs{msg_line_context:}
+%   \end{syntax}
+%   发出消息时打印当前行号，因而适合为消息提供上下文。
+%   行号之前有文本 |on line|。
+% \end{function}
+%
+% \begin{function}[EXP]{\msg_line_number:}
+%   \begin{syntax}
+%     \cs{msg_line_number:}
+%   \end{syntax}
+%   发出消息时打印当前行号。
+% \end{function}
+%
+% \begin{function}[EXP]{\msg_fatal_text:n}
+%   \begin{syntax}
+%     \cs{msg_fatal_text:n} \Arg{module}
+%   \end{syntax}
+%   产生标准文本
+%   \begin{quote}
+%     \ttfamily
+%     Fatal Package \meta{module} Error
+%   \end{quote}
+%   本函数可被重定义，以更改消息所用语言，
+%   用 |#1| 作为要包含的 \meta{module} 名。任何重定义\emph{必须}
+%   产生包含 \meta{module} 名的输出，并将影响所有使用
+%   \pkg{expl3} 机制的消息。
+% \end{function}
+%
+% \begin{function}[EXP]{\msg_critical_text:n}
+%   \begin{syntax}
+%     \cs{msg_critical_text:n} \Arg{module}
+%   \end{syntax}
+%   产生标准文本
+%   \begin{quote}
+%     \ttfamily
+%     Critical Package \meta{module} Error
+%   \end{quote}
+%   本函数可被重定义，以更改消息所用语言，
+%   用 |#1| 作为要包含的 \meta{module} 名。任何重定义\emph{必须}
+%   产生包含 \meta{module} 名的输出，并将影响所有使用
+%   \pkg{expl3} 机制的消息。
+% \end{function}
+%
+% \begin{function}[EXP]{\msg_error_text:n}
+%   \begin{syntax}
+%     \cs{msg_error_text:n} \Arg{module}
+%   \end{syntax}
+%   产生标准文本
+%   \begin{quote}
+%     \ttfamily
+%     Package \meta{module} Error
+%   \end{quote}
+%   本函数可被重定义，以更改消息所用语言，
+%   用 |#1| 作为要包含的 \meta{module} 名。任何重定义\emph{必须}
+%   产生包含 \meta{module} 名的输出，并将影响所有使用
+%   \pkg{expl3} 机制的消息。
+% \end{function}
+%
+% \begin{function}[EXP]{\msg_warning_text:n}
+%   \begin{syntax}
+%     \cs{msg_warning_text:n} \Arg{module}
+%   \end{syntax}
+%   产生标准文本
+%   \begin{quote}
+%     \ttfamily
+%     Package \meta{module} Warning
+%   \end{quote}
+%   本函数可被重定义，以更改消息所用语言，
+%   用 |#1| 作为要包含的 \meta{module} 名。
+%   \meta{module} 的 \meta{type} 可调整：
+%   |Package| 是标准结果：见 \cs{msg_module_type:n}。
+%   任何重定义\emph{必须}产生包含 \meta{module} 名的输出，
+%   并将影响所有使用 \pkg{expl3} 机制的消息。
+% \end{function}
+%
+% \begin{function}[EXP]{\msg_info_text:n}
+%   \begin{syntax}
+%     \cs{msg_info_text:n} \Arg{module}
+%   \end{syntax}
+%   产生标准文本：
+%   \begin{quote}
+%     \ttfamily
+%     Package \meta{module} Info
+%   \end{quote}
+%   本函数可被重定义，以更改消息所用语言，
+%   用 |#1| 作为要包含的 \meta{module} 名。
+%   \meta{module} 的 \meta{type} 可调整：
+%   |Package| 是标准结果：见 \cs{msg_module_type:n}。
+%   任何重定义\emph{必须}产生包含 \meta{module} 名的输出，
+%   并将影响所有使用 \pkg{expl3} 机制的消息。
+% \end{function}
+%
+% \begin{function}[EXP,updated = 2018-09-30]{\msg_see_documentation_text:n}
+%   \begin{syntax}
+%     \cs{msg_see_documentation_text:n} \Arg{module}
+%   \end{syntax}
+%   产生标准文本
+%   \begin{quote}
+%     \ttfamily
+%
+%     See the \meta{module} documentation for further information.
+%   \end{quote}
+%   本函数可被重定义，以更改消息所用语言，
+%   用 |#1| 作为要包含的 \meta{module} 名。
+%   \meta{module} 的名字由 \cs{msg_module_name:n} 产生。
+% \end{function}
+%
+% \section{发出消息}
+%
+% 消息行为随消息类别而不同。在所有情况下，发出消息时可提供
+% $0$ 到 $4$ 个参数。若此处提供的参数个数与消息定义中的个数不匹配，
+% 多余参数被忽略，或补空参数（当然消息含义可能受损）。
+% 四个参数在加入消息文本之前先转换为字符串：
+% 应使用 \texttt{e}-类型变体来展开材料。注意此展开发生时
+% 标准定义生效，这意味着 |\~| 或 |\\| 等简写\emph{不}可用；
+% 而应分别使用 \cs{iow_char:N} |\~| 与 \cs{iow_newline:}。
+% 存在以下消息类别：
+% \begin{itemize}
+% \item \texttt{fatal}，结束 \TeX{} 运行；
+% \item \texttt{critical}，结束当前正在读入的文件；
+% \item \texttt{error}，中断 \TeX{} 运行但不结束它；
+% \item \texttt{warning}，写入终端与日志文件，用于
+%   可能需要用户更正的重要消息；
+% \item \texttt{note}（比 \texttt{info} 少见），用于写入终端与日志文件的
+%   重要信息消息；
+% \item \texttt{info}，用于仅写入日志文件的普通信息消息；
+% \item \texttt{term} 与 \texttt{log}，用于写入终端与日志文件、或仅写入日志文件
+%   的无修饰消息；
+% \item \texttt{none}，用于被抑制的消息。
+% \end{itemize}
+%
+% \begin{function}[updated = 2012-08-11]
+%   {
+%     \msg_fatal:nnnnnn ,
+%     \msg_fatal:nnnnn  ,
+%     \msg_fatal:nnnn   ,
+%     \msg_fatal:nnn    ,
+%     \msg_fatal:nn     ,
+%     \msg_fatal:nnVV   ,
+%     \msg_fatal:nnVn   ,
+%     \msg_fatal:nnnV   ,
+%     \msg_fatal:nnV    ,
+%     \msg_fatal:nneeee ,
+%     \msg_fatal:nneee  ,
+%     \msg_fatal:nnnee  ,
+%     \msg_fatal:nnee   ,
+%     \msg_fatal:nnne   ,
+%     \msg_fatal:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_fatal:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   发出 \meta{module} 错误 \meta{message}，将 \meta{arg one} 到
+%   \meta{arg four} 传给文本生成函数。发出致命错误后 \TeX{} 运行停止。
+%   此情况下不会产生 PDF 文件（DVI 或 HNT 模式运行可能产生截断的文件）。
+% \end{function}
+%
+% \begin{function}[updated = 2012-08-11]
+%   {
+%     \msg_critical:nnnnnn ,
+%     \msg_critical:nnnnn  ,
+%     \msg_critical:nnnn   ,
+%     \msg_critical:nnn    ,
+%     \msg_critical:nn     ,
+%     \msg_critical:nnVV   ,
+%     \msg_critical:nnVn   ,
+%     \msg_critical:nnnV   ,
+%     \msg_critical:nnV    ,
+%     \msg_critical:nneeee ,
+%     \msg_critical:nneee  ,
+%     \msg_critical:nnnee  ,
+%     \msg_critical:nnee   ,
+%     \msg_critical:nnne   ,
+%     \msg_critical:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_critical:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   发出 \meta{module} 错误 \meta{message}，将 \meta{arg one} 到
+%   \meta{arg four} 传给文本生成函数。发出严重错误后，
+%   \TeX{} 停止读取当前输入文件。这可能停止 \TeX{} 运行
+%   （若当前文件是主文件），也可能中止读入子文件。
+%   \begin{texnote}
+%     使用 \TeX{} 的 \tn{endinput} 原语退出文件。特别地，
+%     当前行剩余部分仍留在输入流中。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[updated = 2012-08-11]
+%   {
+%     \msg_error:nnnnnn ,
+%     \msg_error:nnnnn  ,
+%     \msg_error:nnnn   ,
+%     \msg_error:nnn    ,
+%     \msg_error:nn     ,
+%     \msg_error:nnVV   ,
+%     \msg_error:nnVn   ,
+%     \msg_error:nnnV   ,
+%     \msg_error:nnV    ,
+%     \msg_error:nneeee ,
+%     \msg_error:nneee  ,
+%     \msg_error:nnnee  ,
+%     \msg_error:nnee   ,
+%     \msg_error:nnne   ,
+%     \msg_error:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_error:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   发出 \meta{module} 错误 \meta{message}，将 \meta{arg one} 到
+%   \meta{arg four} 传给文本生成函数。该错误中断处理并在终端输出文本。
+%   用户输入后，运行继续。
+% \end{function}
+%
+% \begin{function}[updated = 2012-08-11]
+%   {
+%     \msg_warning:nnnnnn ,
+%     \msg_warning:nnnnn  ,
+%     \msg_warning:nnnn   ,
+%     \msg_warning:nnn    ,
+%     \msg_warning:nn     ,
+%     \msg_warning:nnVV   ,
+%     \msg_warning:nnVn   ,
+%     \msg_warning:nnnV   ,
+%     \msg_warning:nnV    ,
+%     \msg_warning:nneeee ,
+%     \msg_warning:nneee  ,
+%     \msg_warning:nnnee  ,
+%     \msg_warning:nnee   ,
+%     \msg_warning:nnne   ,
+%     \msg_warning:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_warning:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   发出 \meta{module} 警告 \meta{message}，将 \meta{arg one}
+%   到 \meta{arg four} 传给文本生成函数。警告文本
+%   加入日志文件与终端，但不中断 \TeX{} 运行。
+% \end{function}
+%
+% \begin{function}[added = 2021-05-18]
+%   {
+%     \msg_note:nnnnnn ,
+%     \msg_note:nnnnn  ,
+%     \msg_note:nnnn   ,
+%     \msg_note:nnn    ,
+%     \msg_note:nn     ,
+%     \msg_note:nnVV   ,
+%     \msg_note:nnVn   ,
+%     \msg_note:nnnV   ,
+%     \msg_note:nnV    ,
+%     \msg_note:nneeee ,
+%     \msg_note:nneee  ,
+%     \msg_note:nnnee  ,
+%     \msg_note:nnee   ,
+%     \msg_note:nnne   ,
+%     \msg_note:nne    ,
+%     \msg_info:nnnnnn ,
+%     \msg_info:nnnnn  ,
+%     \msg_info:nnnn   ,
+%     \msg_info:nnn    ,
+%     \msg_info:nn     ,
+%     \msg_info:nnVV   ,
+%     \msg_info:nnVn   ,
+%     \msg_info:nnnV   ,
+%     \msg_info:nnV    ,
+%     \msg_info:nneeee ,
+%     \msg_info:nneee  ,
+%     \msg_info:nnnee  ,
+%     \msg_info:nnee   ,
+%     \msg_info:nnne   ,
+%     \msg_info:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_note:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%     \cs{msg_info:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   发出 \meta{module} 信息 \meta{message}，将
+%   \meta{arg one} 到 \meta{arg four} 传给文本生成函数。
+%   更常用的 \cs{msg_info:nnnnnn} 仅将信息文本加入日志文件，
+%   而 \cs{msg_note:nnnnnn} 将信息文本同时加入日志文件与终端。
+%   不中断 \TeX{} 运行。
+% \end{function}
+%
+% \begin{function}[updated = 2012-08-11]
+%   {
+%     \msg_term:nnnnnn ,
+%     \msg_term:nnnnn  ,
+%     \msg_term:nnnn   ,
+%     \msg_term:nnn    ,
+%     \msg_term:nn     ,
+%     \msg_term:nnVV   ,
+%     \msg_term:nnVn   ,
+%     \msg_term:nnnV   ,
+%     \msg_term:nnV    ,
+%     \msg_term:nneeee ,
+%     \msg_term:nneee  ,
+%     \msg_term:nnnee  ,
+%     \msg_term:nnee   ,
+%     \msg_term:nnne   ,
+%     \msg_term:nne    ,
+%     \msg_log:nnnnnn ,
+%     \msg_log:nnnnn  ,
+%     \msg_log:nnnn   ,
+%     \msg_log:nnn    ,
+%     \msg_log:nn     ,
+%     \msg_log:nnVV   ,
+%     \msg_log:nnVn   ,
+%     \msg_log:nnnV   ,
+%     \msg_log:nnV    ,
+%     \msg_log:nneeee ,
+%     \msg_log:nneee  ,
+%     \msg_log:nnnee  ,
+%     \msg_log:nnee   ,
+%     \msg_log:nnne   ,
+%     \msg_log:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_term:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%     \cs{msg_log:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   发出 \meta{module} 信息 \meta{message}，将
+%   \meta{arg one} 到 \meta{arg four} 传给文本生成函数。
+%   输出比 \cs{msg_info:nnnnnn} 更简洁，例如省略模块名。
+%   \cs{msg_log:nnnnnn} 将其加入日志文件，
+%   而 \cs{msg_term:nnnnnn} 还会在终端上打印。
+% \end{function}
+%
+% \begin{function}[updated = 2012-08-11]
+%   {
+%     \msg_none:nnnnnn ,
+%     \msg_none:nnnnn  ,
+%     \msg_none:nnnn   ,
+%     \msg_none:nnn    ,
+%     \msg_none:nn     ,
+%     \msg_none:nnVV   ,
+%     \msg_none:nnVn   ,
+%     \msg_none:nnnV   ,
+%     \msg_none:nnV    ,
+%     \msg_none:nneeee ,
+%     \msg_none:nneee  ,
+%     \msg_none:nnnee  ,
+%     \msg_none:nnee   ,
+%     \msg_none:nnne   ,
+%     \msg_none:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_none:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   什么也不做：用作消息类别以完全阻止任何输出
+%   （参见消息重定向的讨论）。
+% \end{function}
+%
+% \subsection{用于展示材料的消息}
+%
+% \begin{function}[added = 2017-12-04]
+%   {
+%     \msg_show:nnnnnn ,
+%     \msg_show:nnnnn  ,
+%     \msg_show:nnnn   ,
+%     \msg_show:nnn    ,
+%     \msg_show:nn     ,
+%     \msg_show:nnVV   ,
+%     \msg_show:nnVn   ,
+%     \msg_show:nnnV   ,
+%     \msg_show:nnV    ,
+%     \msg_show:nneeee ,
+%     \msg_show:nneee  ,
+%     \msg_show:nnnee  ,
+%     \msg_show:nnee   ,
+%     \msg_show:nnne   ,
+%     \msg_show:nne
+%   }
+%   \begin{syntax}
+%     \cs{msg_show:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   发出 \meta{module} 信息 \meta{message}，将 \meta{arg
+%   one} 到 \meta{arg four} 传给文本生成函数。信息文本显示在终端上，
+%   并以类似 \cs{tl_show:n} 的方式中断 \TeX{} 运行。本函数与
+%   \cs{msg_show_item:n} 及类似函数配合使用，以完整打印
+%   复杂变量内容。若格式化文本在行首不包含 |>~|，
+%   则末尾会追加一行 |>~.|。此外，若句末无句号则补一个句号。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2017-12-04]
+%   {\msg_show_item:n, \msg_show_item_unbraced:n, \msg_show_item:nn, \msg_show_item_unbraced:nn}
+%   \begin{syntax}
+%     \cs{seq_map_function:NN} \meta{seq var} \cs{msg_show_item:n}
+%     \cs{prop_map_function:NN} \meta{property list} \cs{msg_show_item:nn}
+%   \end{syntax}
+%   在 \cs{msg_show:nnnnnn} 的消息文本中使用，以显示或记录
+%   一列条目或键--值对。\cs{msg_show_item:n} 的输出产生一个换行、
+%   前缀 |>|、两个空格，然后是其参数的带花括号字符串表示。
+%   双参数版本用 \verb*|  =>  | 分隔键与值，
+%   \texttt{unbraced} 版本不打印外层花括号。
+%
+%   这些函数适合与 \cs{seq_map_function:NN}、\cs{prop_map_function:NN}
+%   等迭代函数配合使用。例如，对于包含 |a|、|{b}| 与 |\c| 的序列
+%   \cs[no-index]{l_tmpa_seq}，
+%   \begin{verbatim}
+%     \seq_map_function:NN \l_tmpa_seq \msg_show_item:n
+%   \end{verbatim}
+%   将展开为三行：
+%   \begin{quotation}
+%     \noindent\verb*|>  {a}|\\
+%     \verb*|>  {{b}}|\\
+%     \verb*|>  {\c }|
+%   \end{quotation}
+% \end{function}
+%
+% \subsection{可展开的错误消息}
+%
+% 在极罕见情况下，可能需要在纯展开上下文中产生错误。
+% 本节中的函数仅在没有其他方法（即上一节的
+% \cs{msg_error:nnnnnn} 或其他不可展开命令）可用时才应使用。
+% 尽管与不可展开消息具有类似接口，可展开错误在内部必须以
+% 与普通错误消息非常不同的方式处理，因为所有打印到终端或日志文件
+% 的工具都不可展开。因此，|\{| 或 |\\| 等简写不起作用，
+% 消息必须非常短（在默认设置下，约 50 个字符后被截断）。
+% 建议把最重要的信息放在前面，以确保即使被截断消息仍可理解。
+% 可展开消息的另一个特点是它们不能被用户重定向或关闭。
+%
+% \begin{function}[EXP, added = 2015-08-06, updated = 2019-02-28]
+%   {
+%     \msg_expandable_error:nnnnnn ,
+%     \msg_expandable_error:nnnnn  ,
+%     \msg_expandable_error:nnnn   ,
+%     \msg_expandable_error:nnn    ,
+%     \msg_expandable_error:nn     ,
+%     \msg_expandable_error:nneeee ,
+%     \msg_expandable_error:nneee  ,
+%     \msg_expandable_error:nnee   ,
+%     \msg_expandable_error:nne    ,
+%     \msg_expandable_error:nnffff ,
+%     \msg_expandable_error:nnfff  ,
+%     \msg_expandable_error:nnff   ,
+%     \msg_expandable_error:nnf    ,
+%   }
+%   \begin{syntax}
+%     \cs{msg_expandable_error:nnnnnn} \Arg{module} \Arg{message} \Arg{arg one} \Arg{arg two} \Arg{arg three} \Arg{arg four}
+%   \end{syntax}
+%   通过未定义控制序列 \cs{???} 从 \TeX{} 本身发出一条
+%   \enquote{Undefined error} 消息，然后打印
+%   \enquote{! \meta{module}: \meta{error message}}，该文本应简短。
+%   在默认设置下，超过约 $60$ 个字符（在某些引擎中为字节）的部分被裁掉。
+%   前导空格也可能被去掉。
+% \end{function}
+%
+% \section{重定向消息}
+%
+% 每条消息都有一个\enquote{名字}，可用于在发出消息时改变其行为。
+% 例如我们可能有
+% \begin{verbatim}
+%   \msg_new:nnnn { module } { my-message } { Some~text } { Some~more~text }
+% \end{verbatim}
+% 来定义一条消息，使用时写
+% \begin{verbatim}
+%   \msg_error:nn { module } { my-message }
+% \end{verbatim}
+% 若不过滤，这会引发错误。但我们可以用
+% \begin{verbatim}
+%   \msg_redirect_class:nn { error } { warning }
+% \end{verbatim}
+% 把所有错误变成警告，或用
+% \begin{verbatim}
+%   \msg_redirect_module:nnn { module } { error } { warning }
+% \end{verbatim}
+% 只改变来自该模块的消息，甚至用
+% \begin{verbatim}
+%   \msg_redirect_name:nnn { module } { my-message } { warning }
+% \end{verbatim}
+% 只针对某一条消息。重定向先作用于单条消息，再作用于某模块的消息，
+% 最后作用于某一类消息。因此即使整个类别已被重定向，
+% 仍可单独挑出某条消息做特殊处理。
+%
+% 允许多重重定向。给目标类别传空参数即可取消重定向。
+% 重定向到不存在的类别会立即报错。通过从引起循环的重定向目标开始
+% 消除重定向，可防止无限循环。即若按 $A \to B$、$B \to C$、$C \to A$
+% 的顺序请求重定向，则取消 $A \to B$ 这条重定向。
+%
+% \begin{function}[updated = 2012-04-27]{\msg_redirect_class:nn}
+%   \begin{syntax}
+%     \cs{msg_redirect_class:nn} \Arg{class one} \Arg{class two}
+%   \end{syntax}
+%   改变 \meta{class one} 类消息的行为，使其按 \meta{class two} 类
+%   的代码处理。每个 \meta{class} 可取 \texttt{fatal}、\texttt{critical}、
+%   \texttt{error}、\texttt{warning}、\texttt{note}、\texttt{info}、
+%   \texttt{term}、\texttt{log}、\texttt{none} 之一。
+% \end{function}
+%
+% \begin{function}[updated = 2012-04-27]{\msg_redirect_module:nnn}
+%   \begin{syntax}
+%     \cs{msg_redirect_module:nnn} \Arg{module} \Arg{class one} \Arg{class two}
+%   \end{syntax}
+%   将 \meta{module} 的 \meta{class one} 类消息重定向，
+%   使其表现得像来自 \meta{class two}。来自 \meta{module} 之外的
+%   \meta{class one} 消息不受此重定向影响。本函数可用于使某些消息
+%   默认\enquote{静默}。例如，可关闭 \meta{module} 的所有
+%   \texttt{warning} 消息：
+%   \begin{verbatim}
+%     \msg_redirect_module:nnn { module } { warning } { none }
+%   \end{verbatim}
+% \end{function}
+%
+% \begin{function}[updated = 2012-04-27]{\msg_redirect_name:nnn}
+%   \begin{syntax}
+%     \cs{msg_redirect_name:nnn} \Arg{module} \Arg{message} \Arg{class}
+%   \end{syntax}
+%   将来自指定 \meta{module} 的指定 \meta{message} 重定向，
+%   使其作为 \meta{class} 的一员处理。不再进一步重定向。
+%   本函数可用于在不改变全局参数的情况下使选中的消息
+%   \enquote{静默}：
+%   \begin{verbatim}
+%     \msg_redirect_name:nnn { module } { annoying-message } { none }
+%   \end{verbatim}
+% \end{function}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3msg} implementation}
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=msg>
+%    \end{macrocode}
+%
+% \begin{variable}{\l_@@_tmp_tl}
+%   A general scratch for the module.
+%    \begin{macrocode}
+\tl_new:N \l_@@_tmp_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_name_str, \l_@@_text_str}
+%   Used to save module info when creating messages.
+%    \begin{macrocode}
+\str_new:N \l_@@_name_str
+\str_new:N \l_@@_text_str
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{Internal auxiliaries}
+%
+% \begin{variable}{\s_@@_mark,\s_@@_stop}
+%   Internal scan marks.
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_use_none_delimit_by_s_stop:w}
+%   Functions to gobble up to a scan mark.
+%    \begin{macrocode}
+\cs_new:Npn \@@_use_none_delimit_by_s_stop:w #1 \s_@@_stop { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Creating messages}
+%
+% Messages are created and used separately, so there two parts to
+% the code here. First, a mechanism for creating message text.
+% This is pretty simple, as there is not actually a lot to do.
+%
+% \begin{variable}{\c_@@_text_prefix_tl, \c_@@_more_text_prefix_tl}
+%   Locations for the text of messages.
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_text_prefix_tl      { msg~text~>~ }
+\tl_const:Nn \c_@@_more_text_prefix_tl { msg~extra~text~>~ }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP,pTF]{\msg_if_exist:nn}
+%   Test whether the control sequence containing the message text exists
+%   or not.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \msg_if_exist:nn #1#2 { p , T , F , TF }
+  {
+    \cs_if_exist:cTF { \c_@@_text_prefix_tl #1 / #2 }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_chk_if_free:nn}
+%   This auxiliary is similar to \cs{__kernel_chk_if_free_cs:N}, and is used when
+%   defining messages with \cs{msg_new:nnnn}.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_chk_free:nn #1#2
+  {
+    \msg_if_exist:nnT {#1} {#2}
+      {
+        \msg_error:nnnn { msg } { already-defined }
+          {#1} {#2}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \msg_new:nnnn, \msg_new:nnee, \msg_new:nnxx,
+%     \msg_new:nnn,  \msg_new:nne,  \msg_new:nnx
+%   }
+% \begin{macro}{\msg_set:nnnn, \msg_set:nnn}
+%   Setting a message simply means saving the appropriate text
+%   into two functions. A sanity check first.
+%    \begin{macrocode}
+\cs_new_protected:Npn \msg_new:nnnn #1#2#3#4
+  {
+    \@@_chk_free:nn {#1} {#2}
+    \cs_gset:cpn { \c_@@_text_prefix_tl #1 / #2 }
+      ##1##2##3##4 {#3}
+    \cs_gset:cpn { \c_@@_more_text_prefix_tl #1 / #2 }
+      ##1##2##3##4 {#4}
+  }
+\cs_generate_variant:Nn \msg_new:nnnn { nnee , nnxx }
+\cs_new_protected:Npn \msg_new:nnn #1#2#3
+  { \msg_new:nnnn {#1} {#2} {#3} { } }
+\cs_generate_variant:Nn \msg_new:nnn { nne , nnx }
+\cs_new_protected:Npn \msg_set:nnnn #1#2#3#4
+  {
+    \cs_set:cpn { \c_@@_text_prefix_tl #1 / #2 }
+      ##1##2##3##4 {#3}
+    \cs_set:cpn { \c_@@_more_text_prefix_tl #1 / #2 }
+      ##1##2##3##4 {#4}
+  }
+\cs_new_protected:Npn \msg_set:nnn #1#2#3
+  { \msg_set:nnnn {#1} {#2} {#3} { } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Messages: support functions and text}
+%
+% \begin{variable}
+%   {
+%     \c_@@_coding_error_text_tl ,
+%     \c_@@_continue_text_tl     ,
+%     \c_@@_critical_text_tl     ,
+%     \c_@@_fatal_text_tl        ,
+%     \c_@@_help_text_tl         ,
+%     \c_@@_no_info_text_tl      ,
+%     \c_@@_on_line_text_tl      ,
+%     \c_@@_return_text_tl       ,
+%     \c_@@_trouble_text_tl
+%   }
+% Simple pieces of text for messages.
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_coding_error_text_tl
+  {
+    This~is~a~coding~error.
+    \\ \\
+  }
+\tl_const:Nn \c_@@_continue_text_tl
+  { Type~<return>~to~continue }
+\tl_const:Nn \c_@@_critical_text_tl
+  { Reading~the~current~file~'\g_file_curr_name_str'~will~stop. }
+\tl_const:Nn \c_@@_fatal_text_tl
+  { This~is~a~fatal~error:~LaTeX~will~abort. }
+\tl_const:Nn \c_@@_help_text_tl
+  { For~immediate~help~type~H~<return> }
+\tl_const:Nn \c_@@_no_info_text_tl
+  {
+    LaTeX~does~not~know~anything~more~about~this~error,~sorry.
+    \c_@@_return_text_tl
+  }
+\tl_const:Nn \c_@@_on_line_text_tl { on~line }
+\tl_const:Nn \c_@@_return_text_tl
+  {
+    \\ \\
+    Try~typing~<return>~to~proceed.
+    \\
+    If~that~doesn't~work,~type~X~<return>~to~quit.
+  }
+\tl_const:Nn \c_@@_trouble_text_tl
+  {
+    \\ \\
+    More~errors~will~almost~certainly~follow: \\
+    the~LaTeX~run~should~be~aborted.
+  }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\msg_line_number:, \msg_line_context:}
+%   For writing the line number nicely. \cs{msg_line_context:} was set up
+%   earlier, so this is not \texttt{new}.
+%    \begin{macrocode}
+\cs_new:Npn \msg_line_number: { \int_use:N \tex_inputlineno:D }
+\cs_gset:Npn \msg_line_context:
+  {
+    \c_@@_on_line_text_tl
+    \c_space_tl
+    \msg_line_number:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Showing messages: low level mechanism}
+%
+% \begin{macro}{\@@_interrupt:Nnnn}
+% \begin{macro}{\@@_no_more_text:nnnn}
+%   The low-level interruption macro is rather opaque, unfortunately.
+%   Depending on the availability of more information there is a choice
+%   of how to set up the further help.  We feed the extra help text and
+%   the message itself to a wrapping auxiliary, in this order because we
+%   must first setup \TeX{}'s \tn{errhelp} register before issuing an
+%   \tn{errmessage}. To deal with the various cases of critical or fatal
+%   errors with and without help text, there is a bit of argument-passing
+%   to do.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_interrupt:NnnnN #1#2#3#4#5
+  {
+    \str_set:Ne \l_@@_text_str { #1 {#2} }
+    \str_set:Ne \l_@@_name_str { \msg_module_name:n {#2} }
+    \cs_if_eq:cNTF
+      { \c_@@_more_text_prefix_tl #2 / #3 }
+      \@@_no_more_text:nnnn
+      {
+        \@@_interrupt_wrap:nnn
+          { \use:c { \c_@@_text_prefix_tl #2 / #3 } #4 }
+          { \c_@@_continue_text_tl }
+          {
+            \c_@@_no_info_text_tl
+            \tl_if_empty:NF #5
+              { \\ \\ #5 }
+          }
+      }
+      {
+        \@@_interrupt_wrap:nnn
+          { \use:c { \c_@@_text_prefix_tl #2 / #3 } #4 }
+          { \c_@@_help_text_tl }
+          {
+            \use:c { \c_@@_more_text_prefix_tl #2 / #3 } #4
+            \tl_if_empty:NF #5
+              { \\ \\ #5 }
+          }
+      }
+  }
+\cs_new:Npn \@@_no_more_text:nnnn #1#2#3#4 { }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_interrupt_wrap:nnn}
+% \begin{macro}{\@@_interrupt_text:n, \@@_interrupt_more_text:n}
+%   First setup \TeX{}'s \tn{errhelp} register with the extra help |#1|,
+%   then build a nice-looking error message with |#2|.  Everything is
+%   done using \texttt{e}-type expansion as the new line markers are
+%   different for the two type of text and need to be correctly set up.
+%   The auxiliary \cs{@@_interrupt_more_text:n} receives its argument
+%   as a line-wrapped string, which is thus unaffected by expansion.
+%   We ave to split the main text into two parts as only the \enquote{message}
+%   itself is wrapped with a leader: the generic help is wrapped at full
+%   width. We also have to allow for the two characters used by \tn{errmessage}
+%   itself.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_interrupt_wrap:nnn #1#2#3
+  {
+    \iow_wrap:nnnN { \\ #3 } { } { } \@@_interrupt_more_text:n
+    \group_begin:
+      \int_sub:Nn \l_iow_line_count_int { 2 }
+      \iow_wrap:nenN { \l_@@_text_str : ~ #1 }
+        {
+          ( \l_@@_name_str )
+          \prg_replicate:nn
+            {
+                \str_count:N \l_@@_text_str
+              - \str_count:N \l_@@_name_str
+              + 2
+            }
+            { ~ }
+        }
+        { } \@@_interrupt_text:n
+    \iow_wrap:nnnN { \l_@@_tmp_tl \\ \\ #2 } { } { }
+      \@@_interrupt:n
+  }
+\cs_new_protected:Npn \@@_interrupt_text:n #1
+  {
+    \group_end:
+    \tl_set:Nn \l_@@_tmp_tl {#1}
+  }
+\cs_new_protected:Npn \@@_interrupt_more_text:n #1
+  { \exp_args:Ne \tex_errhelp:D { #1 \iow_newline: } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_interrupt:n}
+%   The business end of the process starts by producing some visual
+%   separation of the message from the main part of the log.  The error
+%   message needs to be printed with everything made
+%   \enquote{invisible}: \TeX{}'s own information involves the macro in
+%   which \tn{errmessage} is called, and the end of the argument of the
+%   \tn{errmessage}, including the closing brace.  We use an active |!|
+%   to call the \tn{errmessage} primitive, and end its argument with
+%   \cs{use_none:n} \Arg{spaces} which fills the output with spaces.  Two
+%   trailing closing braces are turned into spaces to hide them as well.
+%   The group in which we alter the definition of the active |!| is
+%   closed before producing the message: this ensures that tokens
+%   inserted by typing |I| in the command-line are inserted after
+%   the message is entirely cleaned up.
+%
+%   The \cs{__kernel_iow_with:Nnn} auxiliary, defined in \pkg{l3file}, expects
+%   an \meta{integer variable}, an integer \meta{value}, and some
+%   \meta{code}.  It runs the \meta{code} after ensuring that the
+%   \meta{integer variable} takes the given \meta{value}, then restores
+%   the former value of the \meta{integer variable} if needed.  We use
+%   it to ensure that the \tn{newlinechar} is $10$, as needed for
+%   \cs{iow_newline:} to work, and that \tn{errorcontextlines} is $-1$,
+%   to avoid showing irrelevant context.  Note that restoring the former
+%   value of these integers requires inserting tokens after the
+%   \tn{errmessage}, which go in the way of tokens which could be
+%   inserted by the user.  This is unavoidable.
+%    \begin{macrocode}
+\group_begin:
+  \char_set_lccode:nn { 38 } { 32 } % &
+  \char_set_lccode:nn { 46 } { 32 } % .
+  \char_set_lccode:nn { 123 } { 32 } % {
+  \char_set_lccode:nn { 125 } { 32 } % }
+  \char_set_catcode_active:N \&
+\tex_lowercase:D
+  {
+    \group_end:
+    \cs_new_protected:Npn \@@_interrupt:n #1
+      {
+        \iow_term:n { }
+        \__kernel_iow_with:Nnn \tex_newlinechar:D { `\^^J }
+          {
+            \__kernel_iow_with:Nnn \tex_errorcontextlines:D { -1 }
+              {
+                \group_begin:
+                  \cs_set_protected:Npn &
+                    {
+                      \tex_errmessage:D
+                        {
+                          #1
+                          \use_none:n
+                            { ............................................ }
+                        }
+                    }
+                  \exp_after:w
+                \group_end:
+                &
+              }
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Displaying messages}
+%
+% \LaTeX{} is handling error messages and so the \TeX{} ones are disabled.
+%    \begin{macrocode}
+\int_gset:Nn \tex_errorcontextlines:D { -1 }
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]
+%   {
+%     \msg_fatal_text:n    ,
+%     \msg_critical_text:n ,
+%     \msg_error_text:n    ,
+%     \msg_warning_text:n  ,
+%     \msg_info_text:n
+%   }
+% \begin{macro}[EXP]{\@@_text:nn}
+% \begin{macro}[EXP]{\@@_text:n}
+%   A function for issuing messages: both the text and order could
+%   in principle vary. The module name may be empty for kernel messages,
+%   hence the slightly contorted code path for a space.
+%    \begin{macrocode}
+\cs_new:Npn \msg_fatal_text:n #1
+  {
+    Fatal ~
+    \msg_error_text:n {#1}
+  }
+\cs_new:Npn \msg_critical_text:n #1
+  {
+    Critical ~
+    \msg_error_text:n {#1}
+  }
+\cs_new:Npn \msg_error_text:n #1
+  { \@@_text:nn {#1} { Error } }
+\cs_new:Npn \msg_warning_text:n #1
+  { \@@_text:nn {#1} { Warning } }
+\cs_new:Npn \msg_info_text:n #1
+  { \@@_text:nn {#1} { Info } }
+\cs_new:Npn \@@_text:nn #1#2
+  {
+    \exp_args:Nf \@@_text:n { \msg_module_type:n {#1} }
+    \exp_args:Nf \@@_text:n { \msg_module_name:n {#1} }
+    #2
+  }
+\cs_new:Npn \@@_text:n #1
+  {
+    \tl_if_blank:nF {#1}
+      { #1 ~ }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\g_msg_module_name_prop, \g_msg_module_type_prop}
+%   For storing public module information: the kernel data is set up
+%   in advance.
+%    \begin{macrocode}
+\prop_new:N \g_msg_module_name_prop
+\prop_new:N \g_msg_module_type_prop
+\prop_gput:Nnn \g_msg_module_type_prop { LaTeX } { }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\msg_module_type:n}
+%   Contextual footer information, with the potential to give modules an
+%   alternative name.
+%    \begin{macrocode}
+\cs_new:Npn \msg_module_type:n #1
+  {
+    \prop_if_in:NnTF \g_msg_module_type_prop {#1}
+      { \prop_item:Nn \g_msg_module_type_prop {#1} }
+      { Package }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\msg_module_name:n, \msg_see_documentation_text:n}
+%   Contextual footer information, with the potential to give modules an
+%   alternative name.
+%    \begin{macrocode}
+\cs_new:Npn \msg_module_name:n #1
+  {
+    \prop_if_in:NnTF \g_msg_module_name_prop {#1}
+      { \prop_item:Nn \g_msg_module_name_prop {#1} }
+      {#1}
+  }
+\cs_new:Npn \msg_see_documentation_text:n #1
+  {
+    See~the~ \msg_module_name:n {#1} ~
+    documentation~for~further~information.
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_class_new:nn}
+%    \begin{macrocode}
+\group_begin:
+  \cs_set_protected:Npn \@@_class_new:nn #1#2
+    {
+      \prop_new:c { l_@@_redirect_ #1 _prop }
+      \cs_new_protected:cpn { @@_ #1 _code:nnnnnn }
+          ##1##2##3##4##5##6 {#2}
+      \cs_new_protected:cpn { msg_ #1 :nnnnnn } ##1##2##3##4##5##6
+        {
+          \use:e
+            {
+              \exp_not:n { \@@_use:nnnnnnn {#1} {##1} {##2} }
+                { \tl_to_str:n {##3} } { \tl_to_str:n {##4} }
+                { \tl_to_str:n {##5} } { \tl_to_str:n {##6} }
+            }
+        }
+      \cs_new_protected:cpe { msg_ #1 :nnnnn } ##1##2##3##4##5
+        { \exp_not:c { msg_ #1 :nnnnnn } {##1} {##2} {##3} {##4} {##5} { } }
+      \cs_new_protected:cpe { msg_ #1 :nnnn } ##1##2##3##4
+        { \exp_not:c { msg_ #1 :nnnnnn } {##1} {##2} {##3} {##4} { } { } }
+      \cs_new_protected:cpe { msg_ #1 :nnn } ##1##2##3
+        { \exp_not:c { msg_ #1 :nnnnnn } {##1} {##2} {##3} { } { } { } }
+      \cs_new_protected:cpe { msg_ #1 :nn } ##1##2
+        { \exp_not:c { msg_ #1 :nnnnnn } {##1} {##2} { } { } { } { } }
+      \cs_generate_variant:cn { msg_ #1 :nnn }
+        { nnV , nne , nnx }
+      \cs_generate_variant:cn { msg_ #1 :nnnn }
+        { nnVV , nnVn , nnnV , nnne , nnnx , nnee , nnxx }
+      \cs_generate_variant:cn { msg_ #1 :nnnnn }
+        { nnnee , nnnxx , nneee , nnxxx }
+      \cs_generate_variant:cn { msg_ #1 :nnnnnn } { nneeee , nnxxxx }
+    }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \msg_fatal:nnnnnn ,
+%     \msg_fatal:nnnnn  ,
+%     \msg_fatal:nnnn   ,
+%     \msg_fatal:nnn    ,
+%     \msg_fatal:nn     ,
+%     \msg_fatal:nnVV   ,
+%     \msg_fatal:nnVn   ,
+%     \msg_fatal:nnnV   ,
+%     \msg_fatal:nnV    ,
+%     \msg_fatal:nneeee ,
+%     \msg_fatal:nneee  ,
+%     \msg_fatal:nnxxxx ,
+%     \msg_fatal:nnxxx  ,
+%     \msg_fatal:nnnee  ,
+%     \msg_fatal:nnee   ,
+%     \msg_fatal:nnnxx  ,
+%     \msg_fatal:nnxx   ,
+%     \msg_fatal:nnnx   ,
+%     \msg_fatal:nnne   ,
+%     \msg_fatal:nne    ,
+%     \msg_fatal:nnx
+%   }
+%  \begin{macro}{\@@_fatal_exit:}
+%   For fatal errors, after the error message \TeX{} bails out. We force
+%   a bail out rather than using \tn{end} as this means it does not
+%   matter if we are in a context where normally the run cannot end.
+%    \begin{macrocode}
+  \@@_class_new:nn { fatal }
+    {
+      \@@_interrupt:NnnnN
+        \msg_fatal_text:n {#1} {#2}
+        { {#3} {#4} {#5} {#6} }
+        \c_@@_fatal_text_tl
+      \@@_fatal_exit:
+    }
+  \cs_new_protected:Npn \@@_fatal_exit:
+    {
+      \tex_batchmode:D
+      \tex_read:D -1 to \l_@@_tmp_tl
+    }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \msg_critical:nnnnnn ,
+%     \msg_critical:nnnnn  ,
+%     \msg_critical:nnnn   ,
+%     \msg_critical:nnn    ,
+%     \msg_critical:nn     ,
+%     \msg_critical:nnVV   ,
+%     \msg_critical:nnVn   ,
+%     \msg_critical:nnnV   ,
+%     \msg_critical:nnV    ,
+%     \msg_critical:nneeee ,
+%     \msg_critical:nneee  ,
+%     \msg_critical:nnxxxx ,
+%     \msg_critical:nnxxx  ,
+%     \msg_critical:nnnee  ,
+%     \msg_critical:nnee   ,
+%     \msg_critical:nnnxx  ,
+%     \msg_critical:nnxx   ,
+%     \msg_critical:nnnx   ,
+%     \msg_critical:nnne   ,
+%     \msg_critical:nne    ,
+%     \msg_critical:nnx
+%   }
+%   Not quite so bad: just end the current file.
+%    \begin{macrocode}
+  \@@_class_new:nn { critical }
+    {
+      \@@_interrupt:NnnnN
+        \msg_critical_text:n {#1} {#2}
+        { {#3} {#4} {#5} {#6} }
+        \c_@@_critical_text_tl
+      \tex_endinput:D
+    }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \msg_error:nnnnnn ,
+%     \msg_error:nnnnn  ,
+%     \msg_error:nnnn   ,
+%     \msg_error:nnn    ,
+%     \msg_error:nn     ,
+%     \msg_error:nnVV   ,
+%     \msg_error:nnVn   ,
+%     \msg_error:nnnV   ,
+%     \msg_error:nnV    ,
+%     \msg_error:nneeee ,
+%     \msg_error:nneee  ,
+%     \msg_error:nnxxxx ,
+%     \msg_error:nnxxx  ,
+%     \msg_error:nnnee  ,
+%     \msg_error:nnee   ,
+%     \msg_error:nnnxx  ,
+%     \msg_error:nnxx   ,
+%     \msg_error:nnnx   ,
+%     \msg_error:nnne   ,
+%     \msg_error:nne    ,
+%     \msg_error:nnx
+%   }
+%   For an error, the interrupt routine is called.  We check if there is
+%   a \enquote{more text} by comparing that control sequence with a
+%   permanently empty text. We have to undefine the bootstrap versions
+%   here.
+%    \begin{macrocode}
+  \cs_undefine:N \msg_error:nnee
+  \cs_undefine:N \msg_error:nne
+  \cs_undefine:N \msg_error:nn
+  \@@_class_new:nn { error }
+    {
+      \@@_interrupt:NnnnN
+        \msg_error_text:n {#1} {#2}
+        { {#3} {#4} {#5} {#6} }
+        \c_empty_tl
+    }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \@@_info_aux:NNnnnnnn ,
+%     \msg_warning:nnnnnn ,
+%     \msg_warning:nnnnn  ,
+%     \msg_warning:nnnn   ,
+%     \msg_warning:nnn    ,
+%     \msg_warning:nn     ,
+%     \msg_warning:nnVV   ,
+%     \msg_warning:nnVn   ,
+%     \msg_warning:nnnV   ,
+%     \msg_warning:nnV    ,
+%     \msg_warning:nneeee ,
+%     \msg_warning:nneee  ,
+%     \msg_warning:nnxxxx ,
+%     \msg_warning:nnxxx  ,
+%     \msg_warning:nnnee  ,
+%     \msg_warning:nnee   ,
+%     \msg_warning:nnnxx  ,
+%     \msg_warning:nnxx   ,
+%     \msg_warning:nnnx   ,
+%     \msg_warning:nnne   ,
+%     \msg_warning:nne    ,
+%     \msg_warning:nnx    ,
+%     \msg_note:nnnnnn ,
+%     \msg_note:nnnnn  ,
+%     \msg_note:nnnn   ,
+%     \msg_note:nnn    ,
+%     \msg_note:nn     ,
+%     \msg_note:nnVV   ,
+%     \msg_note:nnVn   ,
+%     \msg_note:nnnV   ,
+%     \msg_note:nnV    ,
+%     \msg_note:nneeee ,
+%     \msg_note:nneee  ,
+%     \msg_note:nnxxxx ,
+%     \msg_note:nnxxx  ,
+%     \msg_note:nnnee  ,
+%     \msg_note:nnee   ,
+%     \msg_note:nnnxx  ,
+%     \msg_note:nnxx   ,
+%     \msg_note:nnnx   ,
+%     \msg_note:nnne   ,
+%     \msg_note:nne    ,
+%     \msg_note:nnx    ,
+%     \msg_info:nnnnnn ,
+%     \msg_info:nnnnn  ,
+%     \msg_info:nnnn   ,
+%     \msg_info:nnn    ,
+%     \msg_info:nn     ,
+%     \msg_info:nnVV   ,
+%     \msg_info:nnVn   ,
+%     \msg_info:nnnV   ,
+%     \msg_info:nnV    ,
+%     \msg_info:nneeee ,
+%     \msg_info:nneee  ,
+%     \msg_info:nnxxxx ,
+%     \msg_info:nnxxx  ,
+%     \msg_info:nnnee  ,
+%     \msg_info:nnee   ,
+%     \msg_info:nnnxx  ,
+%     \msg_info:nnxx   ,
+%     \msg_info:nnnx   ,
+%     \msg_info:nnne   ,
+%     \msg_info:nne    ,
+%     \msg_info:nnx
+%   }
+%   Warnings and information messages have no decoration.  Warnings are
+%   printed to the terminal while information can either go to the log
+%   or both log and terminal.
+%    \begin{macrocode}
+  \cs_new_protected:Npn \@@_info_aux:NNnnnnnn #1#2#3#4#5#6#7#8
+    {
+      \str_set:Ne \l_@@_text_str { #2 {#3} }
+      \str_set:Ne \l_@@_name_str { \msg_module_name:n {#3} }
+      #1 { }
+      \iow_wrap:nenN
+        {
+          \l_@@_text_str : ~
+          \use:c { \c_@@_text_prefix_tl #3 / #4 } {#5} {#6} {#7} {#8}
+        }
+        {
+          ( \l_@@_name_str )
+          \prg_replicate:nn
+            {
+                \str_count:N \l_@@_text_str
+              - \str_count:N \l_@@_name_str
+            }
+            { ~ }
+        }
+        { } #1
+      #1 { }
+    }
+  \@@_class_new:nn { warning }
+    {
+      \@@_info_aux:NNnnnnnn \iow_term:n \msg_warning_text:n
+        {#1} {#2} {#3} {#4} {#5} {#6}
+    }
+  \@@_class_new:nn { note }
+    {
+      \@@_info_aux:NNnnnnnn \iow_term:n \msg_info_text:n
+        {#1} {#2} {#3} {#4} {#5} {#6}
+    }
+  \@@_class_new:nn { info }
+    {
+      \@@_info_aux:NNnnnnnn \iow_log:n \msg_info_text:n
+        {#1} {#2} {#3} {#4} {#5} {#6}
+    }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \msg_term:nnnnnn ,
+%     \msg_term:nnnnn  ,
+%     \msg_term:nnnn   ,
+%     \msg_term:nnn    ,
+%     \msg_term:nn     ,
+%     \msg_term:nnVV   ,
+%     \msg_term:nnVn   ,
+%     \msg_term:nnnV   ,
+%     \msg_term:nnV    ,
+%     \msg_term:nneeee ,
+%     \msg_term:nneee  ,
+%     \msg_term:nnxxxx ,
+%     \msg_term:nnxxx  ,
+%     \msg_term:nnnee  ,
+%     \msg_term:nnee   ,
+%     \msg_term:nnnxx  ,
+%     \msg_term:nnxx   ,
+%     \msg_term:nnnx   ,
+%     \msg_term:nnne   ,
+%     \msg_term:nne    ,
+%     \msg_term:nnx    ,
+%     \msg_log:nnnnnn ,
+%     \msg_log:nnnnn  ,
+%     \msg_log:nnnn   ,
+%     \msg_log:nnn    ,
+%     \msg_log:nn     ,
+%     \msg_log:nnVV   ,
+%     \msg_log:nnVn   ,
+%     \msg_log:nnnV   ,
+%     \msg_log:nnV    ,
+%     \msg_log:nneeee ,
+%     \msg_log:nneee  ,
+%     \msg_log:nnxxxx ,
+%     \msg_log:nnxxx  ,
+%     \msg_log:nnnee  ,
+%     \msg_log:nnee   ,
+%     \msg_log:nnnxx  ,
+%     \msg_log:nnxx   ,
+%     \msg_log:nnnx   ,
+%     \msg_log:nnne   ,
+%     \msg_log:nne    ,
+%     \msg_log:nnx
+%   }
+%   \enquote{Log} data is very similar to information, but with no extras
+%   added.
+%   \enquote{Term} is used for communicating with the user through the
+%   terminal, like diagnostic messages, and debugging.  This is similar
+%   to \enquote{log} messages, but uses the terminal output.
+%    \begin{macrocode}
+  \@@_class_new:nn { log }
+    {
+      \iow_wrap:nnnN
+        { \use:c { \c_@@_text_prefix_tl #1 / #2 } {#3} {#4} {#5} {#6} }
+        { } { } \iow_log:n
+    }
+  \@@_class_new:nn { term }
+    {
+      \iow_wrap:nnnN
+        { \use:c { \c_@@_text_prefix_tl #1 / #2 } {#3} {#4} {#5} {#6} }
+        { } { } \iow_term:n
+    }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \msg_none:nnnnnn ,
+%     \msg_none:nnnnn  ,
+%     \msg_none:nnnn   ,
+%     \msg_none:nnn    ,
+%     \msg_none:nn     ,
+%     \msg_none:nnVV   ,
+%     \msg_none:nnVn   ,
+%     \msg_none:nnnV   ,
+%     \msg_none:nnV    ,
+%     \msg_none:nneeee ,
+%     \msg_none:nneee  ,
+%     \msg_none:nnxxxx ,
+%     \msg_none:nnxxx  ,
+%     \msg_none:nnnee  ,
+%     \msg_none:nnee   ,
+%     \msg_none:nnnxx  ,
+%     \msg_none:nnxx   ,
+%     \msg_none:nnnx   ,
+%     \msg_none:nnne   ,
+%     \msg_none:nne    ,
+%     \msg_none:nnx
+%   }
+%   The \texttt{none} message type is needed so that input can be gobbled.
+%    \begin{macrocode}
+  \@@_class_new:nn { none } { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \msg_show:nnnnnn ,
+%     \msg_show:nnnnn  ,
+%     \msg_show:nnnn   ,
+%     \msg_show:nnn    ,
+%     \msg_show:nn     ,
+%     \msg_show:nnVV   ,
+%     \msg_show:nnVn   ,
+%     \msg_show:nnnV   ,
+%     \msg_show:nnV    ,
+%     \msg_show:nneeee ,
+%     \msg_show:nneee  ,
+%     \msg_show:nnxxxx ,
+%     \msg_show:nnxxx  ,
+%     \msg_show:nnnee  ,
+%     \msg_show:nnee   ,
+%     \msg_show:nnnxx  ,
+%     \msg_show:nnxx   ,
+%     \msg_show:nnnx   ,
+%     \msg_show:nnne   ,
+%     \msg_show:nne    ,
+%     \msg_show:nnx
+%   }
+% \begin{macro}{\@@_show:n, \@@_show:w, \@@_show_dot:w, \@@_show:nn}
+%   The \texttt{show} message type is used for \cs{seq_show:N} and
+%   similar complicated data structures.  Wrap the given text with a
+%   trailing dot (important later) then pass it to \cs{@@_show:n}.  If
+%   there is |\\>~| (or if the whole thing starts with |>~|) we split
+%   there, print the first part and show the second part using
+%   \tn{showtokens} (the \cs{exp_after:w} ensure a nice display).  Note
+%   that this primitive adds a leading |>~| and trailing dot.  That is
+%   why we included a trailing dot before wrapping and removed it
+%   afterwards.  If there is no |\\>~| do the same but with an empty
+%   second part which adds a spurious but inevitable |>~.|
+%    \begin{macrocode}
+  \@@_class_new:nn { show }
+    {
+      \iow_wrap:nnnN
+        { \use:c { \c_@@_text_prefix_tl #1 / #2 } {#3} {#4} {#5} {#6} }
+        { } { } \@@_show:n
+    }
+  \cs_new_protected:Npn \@@_show:n #1
+    {
+      \tl_if_in:nnTF { ^^J #1 } { ^^J > ~ }
+        {
+          \tl_if_in:nnTF { #1 \s_@@_mark } { . \s_@@_mark }
+            { \@@_show_dot:w } { \@@_show:w }
+          ^^J #1 \s_@@_stop
+        }
+        { \@@_show:nn { ? #1 } { } }
+    }
+  \cs_new:Npn \@@_show_dot:w #1 ^^J > ~ #2 . \s_@@_stop
+    { \@@_show:nn {#1} {#2} }
+  \cs_new:Npn \@@_show:w #1 ^^J > ~ #2 \s_@@_stop
+    { \@@_show:nn {#1} {#2} }
+  \cs_new_protected:Npn \@@_show:nn #1#2
+    {
+      \tl_if_empty:nF {#1}
+        { \exp_args:No \iow_term:n { \use_none:n #1 } }
+      \tl_set:Nn \l_@@_tmp_tl {#2}
+      \__kernel_iow_with:Nnn \tex_newlinechar:D { 10 }
+        {
+          \__kernel_iow_with:Nnn \tex_errorcontextlines:D { -1 }
+            {
+              \tex_showtokens:D \exp_after:w \exp_after:w \exp_after:w
+                { \exp_after:w \l_@@_tmp_tl }
+            }
+        }
+    }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% End the group to eliminate \cs{@@_class_new:nn}.
+%    \begin{macrocode}
+\group_end:
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]{\msg_show_item:n}
+% \begin{macro}[EXP]{\msg_show_item_unbraced:n}
+% \begin{macro}[EXP]{\msg_show_item:nn}
+% \begin{macro}[EXP]{\msg_show_item_unbraced:nn}
+%   Each item in the variable is formatted using one of the following
+%   functions.  We cannot use |\\| and so on because these short-hands
+%   cannot be used inside the arguments of messages, only when defining
+%   the messages. We need to use |^^J| here directly as \pkg{l3file} is
+%   not yet loaded.
+%    \begin{macrocode}
+\cs_new:Npe \msg_show_item:n #1
+  { ^^J > ~ \c_space_tl \exp_not:N \tl_to_str:n { {#1} } }
+\cs_new:Npe \msg_show_item_unbraced:n #1
+  { ^^J > ~ \c_space_tl \exp_not:N \tl_to_str:n {#1} }
+\cs_new:Npe \msg_show_item:nn #1#2
+  {
+    ^^J > \use:nn { ~ } { ~ }
+    \exp_not:N \tl_to_str:n { {#1} }
+    \use:nn { ~ } { ~ } => \use:nn { ~ } { ~ }
+    \exp_not:N \tl_to_str:n { {#2} }
+  }
+\cs_new:Npe \msg_show_item_unbraced:nn #1#2
+  {
+    ^^J > \use:nn { ~ } { ~ }
+    \exp_not:N \tl_to_str:n {#1}
+    \use:nn { ~ } { ~ } => \use:nn { ~ } { ~ }
+    \exp_not:N \tl_to_str:n {#2}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_class_chk_exist:nT}
+%   Checking that a message class exists.  We build this from
+%   \cs{cs_if_free:cTF} rather than \cs{cs_if_exist:cTF} because that
+%   avoids reading the second argument earlier than necessary.
+%    \begin{macrocode}
+\cs_new:Npn \@@_class_chk_exist:nT #1
+  {
+    \cs_if_free:cTF { @@_ #1 _code:nnnnnn }
+      { \msg_error:nnn { msg } { class-unknown } {#1} }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\l_@@_class_tl, \l_@@_current_class_tl}
+%   Support variables needed for the redirection system.
+%    \begin{macrocode}
+\tl_new:N \l_@@_class_tl
+\tl_new:N \l_@@_current_class_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_redirect_prop}
+%   For redirection of individually-named messages
+%    \begin{macrocode}
+\prop_new:N \l_@@_redirect_prop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_hierarchy_seq}
+%   During redirection, split the message name into a sequence:
+%   |{/module/submodule}|, |{/module}|, and |{}|.
+%    \begin{macrocode}
+\seq_new:N \l_@@_hierarchy_seq
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_class_loop_seq}
+%   Classes encountered when following redirections to check for loops.
+%    \begin{macrocode}
+\seq_new:N \l_@@_class_loop_seq
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_use:nnnnnnn}
+% \begin{macro}
+%   {
+%     \@@_use_redirect_name:n  , \@@_use_hierarchy:nwwN ,
+%     \@@_use_redirect_module:n, \@@_use_code:
+%   }
+%   Actually using a message is a multi-step process.  First, some
+%   safety checks on the message and class requested.  The code and
+%   arguments are then stored to avoid passing them around.  The
+%   assignment to \cs{@@_use_code:} is similar to \cs{tl_set:Nn}.
+%   The message is eventually produced with whatever \cs{l_@@_class_tl}
+%   is when \cs{@@_use_code:} is called.
+%   Here is also a good place to suppress tracing output if the
+%   \pkg{trace} package is loaded since all (non-expandable) messages go
+%   through this auxiliary.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_use:nnnnnnn #1#2#3#4#5#6#7
+  {
+    \cs_if_exist_use:N \conditionally@traceoff
+    \msg_if_exist:nnTF {#2} {#3}
+      {
+        \@@_class_chk_exist:nT {#1}
+          {
+            \tl_set:Nn \l_@@_current_class_tl {#1}
+            \cs_set_protected:Npe \@@_use_code:
+              {
+                \exp_not:n
+                  {
+                    \use:c { @@_ \l_@@_class_tl _code:nnnnnn }
+                      {#2} {#3} {#4} {#5} {#6} {#7}
+                  }
+              }
+            \@@_use_redirect_name:n { #2 / #3 }
+          }
+      }
+      { \msg_error:nnnn { msg } { unknown } {#2} {#3} }
+    \cs_if_exist_use:N \conditionally@traceon
+  }
+\cs_new_protected:Npn \@@_use_code: { }
+%    \end{macrocode}
+%   The first check is for a individual message redirection. If this
+%   applies then no further redirection is attempted.  Otherwise, split
+%   the message name into \meta{module}, \meta{submodule} and \meta{message}
+%   (with an
+%   arbitrary number of slashes), and store |{/module/submodule}|,
+%   |{/module}| and |{}| into \cs{l_@@_hierarchy_seq}.  We then
+%   map through this sequence, applying the most specific redirection.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_use_redirect_name:n #1
+  {
+    \prop_get:NnNTF \l_@@_redirect_prop { / #1 } \l_@@_class_tl
+      { \@@_use_code: }
+      {
+        \seq_clear:N \l_@@_hierarchy_seq
+        \@@_use_hierarchy:nwwN { }
+          #1 \s_@@_mark \@@_use_hierarchy:nwwN
+          /  \s_@@_mark \@@_use_none_delimit_by_s_stop:w
+          \s_@@_stop
+        \@@_use_redirect_module:n { }
+      }
+  }
+\cs_new_protected:Npn \@@_use_hierarchy:nwwN #1#2 / #3 \s_@@_mark #4
+  {
+    \seq_put_left:Nn \l_@@_hierarchy_seq {#1}
+    #4 { #1 / #2 } #3 \s_@@_mark #4
+  }
+%    \end{macrocode}
+%   At this point, the items of \cs{l_@@_hierarchy_seq} are the
+%   various levels at which we should look for a redirection.
+%   Redirections which are less specific than the argument of
+%   \cs{@@_use_redirect_module:n} are not attempted.  This argument is
+%   empty for a class redirection, \texttt{/module} for a module
+%   redirection, etc.  Loop through the sequence to find the most
+%   specific redirection, with module |##1|.  The loop is interrupted
+%   after testing for a redirection for |##1| equal to the argument |#1|
+%   (least specific redirection allowed).  When a redirection is found,
+%   break the mapping, then if the redirection targets the same class,
+%   output the code with that class, and otherwise set the target as the
+%   new current class, and search for further redirections.  Those
+%   redirections should be at least as specific as |##1|.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_use_redirect_module:n #1
+  {
+    \seq_map_inline:Nn \l_@@_hierarchy_seq
+      {
+        \prop_get:cnNTF { l_@@_redirect_ \l_@@_current_class_tl _prop }
+          {##1} \l_@@_class_tl
+          {
+            \seq_map_break:n
+              {
+                \tl_if_eq:NNTF \l_@@_current_class_tl \l_@@_class_tl
+                  { \@@_use_code: }
+                  {
+                    \tl_set_eq:NN \l_@@_current_class_tl \l_@@_class_tl
+                    \@@_use_redirect_module:n {##1}
+                  }
+              }
+          }
+          {
+            \str_if_eq:nnT {##1} {#1}
+              {
+                \tl_set_eq:NN \l_@@_class_tl \l_@@_current_class_tl
+                \seq_map_break:n { \@@_use_code: }
+              }
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\msg_redirect_name:nnn}
+%   Named message always use the given class even if that class is
+%   redirected further.  An empty target class cancels any existing
+%   redirection for that message.
+%    \begin{macrocode}
+\cs_new_protected:Npn \msg_redirect_name:nnn #1#2#3
+  {
+    \tl_if_empty:nTF {#3}
+      { \prop_remove:Nn \l_@@_redirect_prop { / #1 / #2 } }
+      {
+        \@@_class_chk_exist:nT {#3}
+          { \prop_put:Nnn \l_@@_redirect_prop { / #1 / #2 } {#3} }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\msg_redirect_class:nn, \msg_redirect_module:nnn}
+% \begin{macro}{\@@_redirect:nnn, \@@_redirect_loop_chk:nnn}
+% \begin{macro}{\@@_redirect_loop_list:n}
+%   If the target class is empty, eliminate the corresponding
+%   redirection.  Otherwise, add the redirection.  We must then check
+%   for a loop: as an initialization, we start by storing the initial
+%   class in \cs{l_@@_current_class_tl}.
+%    \begin{macrocode}
+\cs_new_protected:Npn \msg_redirect_class:nn
+  { \@@_redirect:nnn { } }
+\cs_new_protected:Npn \msg_redirect_module:nnn #1
+  { \@@_redirect:nnn { / #1 } }
+\cs_new_protected:Npn \@@_redirect:nnn #1#2#3
+  {
+    \@@_class_chk_exist:nT {#2}
+      {
+        \tl_if_empty:nTF {#3}
+          { \prop_remove:cn { l_@@_redirect_ #2 _prop } {#1} }
+          {
+            \@@_class_chk_exist:nT {#3}
+              {
+                \prop_put:cnn { l_@@_redirect_ #2 _prop } {#1} {#3}
+                \tl_set:Nn \l_@@_current_class_tl {#2}
+                \seq_clear:N \l_@@_class_loop_seq
+                \@@_redirect_loop_chk:nnn {#2} {#3} {#1}
+              }
+          }
+      }
+  }
+%    \end{macrocode}
+%   Since multiple redirections can only happen with increasing
+%   specificity, a loop requires that all steps are of the same
+%   specificity.  The new redirection can thus only create a loop with
+%   other redirections for the exact same module, |#1|, and not
+%   submodules.  After some initialization above, follow redirections
+%   with \cs{l_@@_class_tl}, and keep track in
+%   \cs{l_@@_class_loop_seq} of the various classes encountered.  A
+%   redirection from a class to itself, or the absence of redirection
+%   both mean that there is no loop.  A redirection to the initial class
+%   marks a loop.  To break it, we must decide which redirection to
+%   cancel.  The user most likely wants the newly added redirection to
+%   hold with no further redirection.  We thus remove the redirection
+%   starting from |#2|, target of the new redirection.  Note that no
+%   message is emitted by any of the underlying functions: otherwise we
+%   may get an infinite loop because of a message from the message
+%   system itself.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_redirect_loop_chk:nnn #1#2#3
+  {
+    \seq_put_right:Nn \l_@@_class_loop_seq {#1}
+    \prop_get:cnNT { l_@@_redirect_ #1 _prop } {#3} \l_@@_class_tl
+      {
+        \str_if_eq:VnF \l_@@_class_tl {#1}
+          {
+            \tl_if_eq:NNTF \l_@@_class_tl \l_@@_current_class_tl
+              {
+                \prop_put:cnn { l_@@_redirect_ #2 _prop } {#3} {#2}
+                \msg_warning:nneeee
+                  { msg } { redirect-loop }
+                  { \seq_item:Nn \l_@@_class_loop_seq { 1 } }
+                  { \seq_item:Nn \l_@@_class_loop_seq { 2 } }
+                  {#3}
+                  {
+                    \seq_map_function:NN \l_@@_class_loop_seq
+                      \@@_redirect_loop_list:n
+                    { \seq_item:Nn \l_@@_class_loop_seq { 1 } }
+                  }
+              }
+              { \@@_redirect_loop_chk:onn \l_@@_class_tl {#2} {#3} }
+          }
+      }
+  }
+\cs_generate_variant:Nn \@@_redirect_loop_chk:nnn { o }
+\cs_new:Npn \@@_redirect_loop_list:n #1 { {#1} ~ => ~ }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Kernel-specific functions}
+%
+% \begin{macro}{\__kernel_msg_show_eval:Nn, \__kernel_msg_log_eval:Nn, \@@_show_eval:nnN}
+%   A short-hand used for \cs{int_show:n} and similar functions that
+%   passes to \cs{tl_show:n} the result of applying |#1| (a
+%   function such as \cs{int_eval:n}) to the expression |#2|.  The use of
+%   \texttt{f}-expansion ensures that |#1| is expanded in the scope in which the
+%   show command is called, rather than in the group created by
+%   \cs{iow_wrap:nnnN}.  This is only important for expressions
+%   involving the \tn{currentgrouplevel} or \tn{currentgrouptype}.
+%   On the other hand we want the expression to be converted to a string
+%   with the usual escape character, hence within the wrapping code.
+%    \begin{macrocode}
+\cs_new_protected:Npn \__kernel_msg_show_eval:Nn #1#2
+  { \exp_args:Nf \@@_show_eval:nnN { #1 {#2} } {#2} \tl_show:n }
+\cs_new_protected:Npn \__kernel_msg_log_eval:Nn #1#2
+  { \exp_args:Nf \@@_show_eval:nnN { #1 {#2} } {#2} \tl_log:n }
+\cs_new_protected:Npn \@@_show_eval:nnN #1#2#3 { #3 { #2 = #1 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% These are all retained purely for older \pkg{xparse} support.
+%
+% \begin{macro}{\__kernel_msg_new:nnnn, \__kernel_msg_new:nnn}
+%    \begin{macrocode}
+\cs_new_protected:Npn \__kernel_msg_new:nnnn #1
+  { \msg_new:nnnn { LaTeX / #1 } }
+\cs_new_protected:Npn \__kernel_msg_new:nnn #1
+  { \msg_new:nnn { LaTeX / #1 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \__kernel_msg_info:nnxx    ,
+%     \__kernel_msg_warning:nnx  ,
+%     \__kernel_msg_warning:nnxx ,
+%     \__kernel_msg_error:nnx    ,
+%     \__kernel_msg_error:nnxx   ,
+%     \__kernel_msg_error:nnxxx
+%   }
+%    \begin{macrocode}
+\cs_new_protected:Npn \__kernel_msg_info:nnxx #1
+  { \msg_info:nnee { LaTeX / #1 } }
+\cs_new_protected:Npn \__kernel_msg_warning:nnx #1
+  { \msg_warning:nne { LaTeX / #1 } }
+\cs_new_protected:Npn \__kernel_msg_warning:nnxx #1
+  { \msg_warning:nnee { LaTeX / #1 } }
+\cs_new_protected:Npn \__kernel_msg_error:nnx #1
+  { \msg_error:nne { LaTeX / #1 } }
+\cs_new_protected:Npn \__kernel_msg_error:nnxx #1
+  { \msg_error:nnee { LaTeX / #1 } }
+\cs_new_protected:Npn \__kernel_msg_error:nnxxx #1
+  { \msg_error:nneee { LaTeX / #1 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \__kernel_msg_expandable_error:nnn ,
+%     \__kernel_msg_expandable_error:nnf ,
+%     \__kernel_msg_expandable_error:nnff
+%   }
+%    \begin{macrocode}
+\cs_new:Npn \__kernel_msg_expandable_error:nnn #1
+  { \msg_expandable_error:nnn { LaTeX / #1 } }
+\cs_new:Npn \__kernel_msg_expandable_error:nnf #1
+  { \msg_expandable_error:nnf { LaTeX / #1 } }
+\cs_new:Npn \__kernel_msg_expandable_error:nnff #1
+  { \msg_expandable_error:nnff { LaTeX / #1 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Internal messages}
+%
+% Error messages needed to actually implement the message system
+% itself.
+%    \begin{macrocode}
+\msg_new:nnnn { msg } { already-defined }
+  { Message~'#2'~for~module~'#1'~already~defined. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~was~asked~to~define~a~new~message~called~'#2'\\
+    by~the~module~'#1':~this~message~already~exists.
+    \c_@@_return_text_tl
+  }
+\msg_new:nnnn { msg } { unknown }
+  { Unknown~message~'#2'~for~module~'#1'. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~was~asked~to~display~a~message~called~'#2'\\
+    by~the~module~'#1':~this~message~does~not~exist.
+    \c_@@_return_text_tl
+  }
+\msg_new:nnnn { msg } { class-unknown }
+  { Unknown~message~class~'#1'. }
+  {
+    LaTeX~has~been~asked~to~redirect~messages~to~a~class~'#1':\\
+    this~was~never~defined.
+    \c_@@_return_text_tl
+  }
+\msg_new:nnnn { msg } { redirect-loop }
+  {
+    Message~redirection~loop~caused~by~ {#1} ~=>~ {#2}
+    \tl_if_empty:nF {#3} { ~for~module~' \use_none:n #3 ' } .
+  }
+  {
+    Adding~the~message~redirection~ {#1} ~=>~ {#2}
+    \tl_if_empty:nF {#3} { ~for~the~module~' \use_none:n #3 ' } ~
+    created~an~infinite~loop\\\\
+    \iow_indent:n { #4 \\\\ }
+  }
+%    \end{macrocode}
+%
+% Messages for earlier kernel modules plus a few for \pkg{l3keys} which
+% cover coding errors.
+%    \begin{macrocode}
+\msg_new:nnnn { kernel } { bad-number-of-arguments }
+  { Function~'#1'~cannot~be~defined~with~#2~arguments. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~define~a~function~'#1'~with~
+    #2~arguments.~
+    TeX~allows~between~0~and~9~arguments~for~a~single~function.
+  }
+\msg_new:nnnn { kernel } { command-already-defined }
+  { Control~sequence~#1~already~defined. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~create~a~new~control~sequence~'#1'~
+    but~this~name~has~already~been~used~elsewhere. \\ \\
+    The~current~meaning~is:\\
+    \ \ #2
+  }
+\msg_new:nnnn { kernel } { command-not-defined }
+  { Control~sequence~#1~undefined. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~use~a~control~sequence~'#1':\\
+    this~has~not~been~defined~yet.
+  }
+\msg_new:nnnn { kernel } { empty-search-pattern }
+  { Empty~search~pattern. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~replace~an~empty~pattern~by~'#1':~that~
+    would~lead~to~an~infinite~loop!
+  }
+\msg_new:nnnn { kernel } { non-base-function }
+  { Function~'#1'~is~not~a~base~function }
+  {
+    \c_@@_coding_error_text_tl
+    Functions~defined~through~\iow_char:N\\cs_new:Nn~must~have~
+    a~signature~consisting~of~only~normal~arguments~'N'~and~'n'.~
+    The~signature~'#2'~of~'#1'~contains~other~arguments~'#3'.~
+    To~define~variants~use~\iow_char:N\\cs_generate_variant:Nn~
+    and~to~define~other~functions~use~\iow_char:N\\cs_new:Npn.
+  }
+\msg_new:nnnn { kernel } { missing-colon }
+  { Function~'#1'~contains~no~':'. }
+  {
+    \c_@@_coding_error_text_tl
+    Code-level~functions~must~contain~':'~to~separate~the~
+    argument~specification~from~the~function~name.~This~is~
+    needed~when~defining~conditionals~or~variants,~or~when~building~a~
+    parameter~text~from~the~number~of~arguments~of~the~function.
+  }
+\msg_new:nnnn { kernel } { overflow }
+  { Integers~larger~than~2^{30}-1~cannot~be~stored~in~arrays. }
+  {
+    An~attempt~was~made~to~store~#3~
+    \tl_if_empty:nF {#2} { at~position~#2~ } in~the~array~'#1'.~
+    The~largest~allowed~value~#4~will~be~used~instead.
+  }
+\msg_new:nnnn { kernel } { out-of-bounds }
+  { Access~to~an~entry~beyond~an~array's~bounds. }
+  {
+    An~attempt~was~made~to~access~or~store~data~at~position~#2~of~the~
+    array~'#1',~but~this~array~has~entries~at~positions~from~1~to~#3.
+  }
+\msg_new:nnnn { kernel } { protected-predicate }
+  { Predicate~'#1'~must~be~expandable. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~define~'#1'~as~a~protected~predicate.~
+    Only~expandable~tests~can~have~a~predicate~version.
+  }
+\msg_new:nnn { kernel } { randint-backward-range }
+  { Wrong~order~of~bounds~in~\iow_char:N\\int_rand:nn{#1}{#2}. }
+\msg_new:nnnn { kernel } { conditional-base-undefined }
+  { Undefined~conditional~base~function~'#1'. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~define~a~variant~of~the~conditional~'#1',~
+    but~the~latter~is~not~defined.
+  }
+\msg_new:nnnn { kernel } { conditional-form-unknown }
+  { Conditional~form~'#1'~for~function~'#2'~unknown. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~define~the~conditional~form~'#1'~of~
+    the~function~'#2',~but~only~'TF',~'T',~'F',~and~'p'~forms~exist.
+  }
+\msg_new:nnnn { kernel } { variant-same-as-base }
+  { Variant~form~same~as~base~form~'#1'. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~create~a~variant~of~the~function~'#1'~
+    with~the~same~signature.
+  }
+\msg_new:nnnn { kernel } { variant-too-long }
+  { Variant~form~'#1'~longer~than~base~signature~of~'#2'. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~create~a~variant~of~the~function~'#2'~
+    with~a~signature~starting~with~'#1',~but~that~is~longer~than~
+    the~signature~(part~after~the~colon)~of~'#2'.
+  }
+\msg_new:nnnn { kernel } { invalid-variant }
+  { Variant~form~'#1'~invalid~for~base~form~'#2'. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~create~a~variant~of~the~function~'#2'~
+    with~a~signature~starting~with~'#1',~but~cannot~change~an~argument~
+    from~type~'#3'~to~type~'#4'.
+  }
+\msg_new:nnnn { kernel } { invalid-exp-args }
+  { Invalid~variant~specifier~'#1'~in~'#2'. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~create~an~\iow_char:N\\exp_args:N...~
+    function~with~signature~'N#2'~but~'#1'~is~not~a~valid~argument~
+    specifier.
+  }
+\msg_new:nnn { kernel } { deprecated-variant }
+  {
+    Variant~form~'#1'~deprecated~for~base~form~'#2'.~
+    One~should~not~change~an~argument~from~type~'#3'~to~type~'#4'
+    \str_case:nnF {#3}
+      {
+        { n } { :~use~a~'\token_if_eq_charcode:NNTF #4 c v V'~variant? }
+        { N } { :~base~form~only~accepts~a~single~token~argument. }
+        {#4} { :~base~form~is~already~a~variant. }
+      } { . }
+  }
+\msg_new:nnn { char } { active }
+  { Cannot~generate~active~chars. }
+\msg_new:nnn { char } { invalid-catcode }
+  { Invalid~catcode~for~char~generation. }
+\msg_new:nnn { char } { null-space }
+  { Cannot~generate~null~char~as~a~space. }
+\msg_new:nnn { char } { out-of-range }
+  { Charcode~requested~out~of~engine~range. }
+\msg_new:nnn { dim } { zero-unit }
+  { Zero~unit~in~conversion. }
+\msg_new:nnnn { kernel } { quote-in-shell }
+  { Quotes~in~shell~command~'#1'. }
+  { Shell~commands~cannot~contain~quotes~("). }
+\msg_new:nnnn { keys } { no-property }
+  { No~property~given~in~definition~of~key~'#1'. }
+  {
+    \c_@@_coding_error_text_tl
+    Inside~\keys_define:nn  each~key~name~
+    needs~a~property:  \\ \\
+    \iow_indent:n { #1 .<property> } \\ \\
+    LaTeX~did~not~find~a~'.'~to~indicate~the~start~of~a~property.
+  }
+\msg_new:nnnn { keys } { property-boolean-values-only }
+  { The~property~'#1'~accepts~boolean~values~only. }
+  {
+    \c_@@_coding_error_text_tl
+    The~property~'#1'~only~accepts~the~values~'true'~and~'false'.
+  }
+\msg_new:nnnn { keys } { property-requires-value }
+  { The~property~'#1'~requires~a~value. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~was~asked~to~set~property~'#1'~for~key~'#2'.\\
+    No~value~was~given~for~the~property,~and~one~is~required.
+  }
+\msg_new:nnnn { keys } { property-unknown }
+  { The~key~property~'#1'~is~unknown. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~set~the~property~'#1'~for~key~'#2':~
+    this~property~is~not~defined.
+  }
+\msg_new:nnnn { quark } { invalid-function }
+  { Quark~test~function~'#1'~is~invalid. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~create~quark~test~function~'#1'~
+    \tl_if_empty:nTF {#2}
+      { but~that~name~ }
+      { with~signature~'#2',~but~that~signature~ }
+    is~not~valid.
+  }
+\__kernel_msg_new:nnn { quark } { invalid }
+  { Invalid~quark~variable~'#1'. }
+\msg_new:nnnn { scanmark } { already-defined }
+  { Scan~mark~#1~already~defined. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~create~a~new~scan~mark~'#1'~
+    but~this~name~has~already~been~used~for~a~scan~mark.
+  }
+\msg_new:nnnn { seq } { item-too-large }
+  { Sequence~'#1'~does~not~have~an~item~#3 }
+  {
+    An~attempt~was~made~to~push~or~pop~the~item~at~position~#3~
+    of~'#1',~but~this~
+    \int_compare:nTF { #3 = 0 }
+      { position~does~not~exist. }
+      { sequence~only~has~#2~item \int_compare:nF { #2 = 1 } {s}. }
+  }
+\msg_new:nnnn { seq } { shuffle-too-large }
+  { The~sequence~#1~is~too~long~to~be~shuffled~by~TeX. }
+  {
+    TeX~has~ \int_eval:n { \c_max_register_int + 1 } ~
+    toks~registers:~this~only~allows~to~shuffle~up~to~
+    \int_use:N \c_max_register_int \ items.~
+    The~list~will~not~be~shuffled.
+  }
+\msg_new:nnnn { kernel } { variable-not-defined }
+  { Variable~#1~undefined. }
+  {
+    \c_@@_coding_error_text_tl
+    LaTeX~has~been~asked~to~show~a~variable~#1,~but~this~has~not~
+    been~defined~yet.
+  }
+\msg_new:nnnn { kernel } { bad-type }
+  { Variable~'#1'~is~not~a~valid~#3. }
+  {
+    \c_@@_coding_error_text_tl
+    The~variable~'#1'~with~\tl_if_empty:nTF {#4} {meaning} {value}\\\\
+    \iow_indent:n {#2}\\\\
+    should~be~a~#3~variable,~but~
+    \tl_if_empty:nTF {#4}
+      { it~is~not \str_if_eq:nnF {#3} { bool } { ~a~short~macro } . }
+      {
+        it~does~not~have~the~correct~
+        \str_if_eq:nnTF {#2} {#4}
+          { category~codes. }
+          { internal~structure:\\\\\iow_indent:n {#4} }
+      }
+  }
+\msg_new:nnnn { prop } { bad-link }
+  { Variable~'#1'~is~not~a~valid~(linked)~prop. }
+  {
+    \c_@@_coding_error_text_tl
+    The~variable~'#1'~has~an~incorrect~internal~structure.~
+    Its~internal~entry~'#2'~points~to~'#3',~whose~name~is~not~of~the~
+    form~'#4~<key>'.
+  }
+\msg_new:nnnn { clist } { non-clist }
+  { Variable~'#1'~is~not~a~valid~clist. }
+  {
+    \c_@@_coding_error_text_tl
+    The~variable~'#1'~with~value\\\\
+    \iow_indent:n {#2}\\\\
+    should~be~a~clist~variable,~but~it~includes~empty~or~blank~items~
+    without~braces.
+  }
+\msg_new:nnnn { prop } { misused }
+  { A~property~list~was~misused. }
+  {
+    \c_@@_coding_error_text_tl
+    A~property~list~variable~was~used~without~an~accessor~function.~
+    It~
+    \tl_if_empty:nTF {#1}
+      { is~empty. }
+      { contains~the~key-value~pairs \use_none:n #1 . }
+  }
+\msg_new:nnnn { prop } { inner-make }
+  { '#1'~ cannot~ be~ used~ in~ a~ group. }
+  {
+    \c_@@_coding_error_text_tl
+    The~ command~ '#1'~ was~ applied~ to~ the~ property~ list~
+    variable~ '#2', but~ the~ storage~ type~ can~ only~ be~ changed~
+    at~ the~ outermost~ group~ level.
+  }
+%    \end{macrocode}
+%
+% Some errors only appear in expandable settings,
+% hence don't need a \enquote{more-text} argument.
+%    \begin{macrocode}
+\msg_new:nnn { kernel } { bad-exp-end-f }
+  { Misused~\exp_end_continue_f:w or~:nw }
+\msg_new:nnn { kernel } { bad-variable }
+  { Erroneous~variable~#1 used! }
+\msg_new:nnn { seq } { misused }
+  { A~sequence~was~misused. }
+\msg_new:nnn { prg } { negative-replication }
+  { Negative~argument~for~\iow_char:N\\prg_replicate:nn. }
+\msg_new:nnn { prop } { prop-keyval }
+  { Missing~'='~in~'#1'~(in~'..._keyval:Nn') }
+\msg_new:nnn { kernel } { unknown-comparison }
+  { Relation~'#1'~not~among~=,<,>,==,!=,<=,>=. }
+\msg_new:nnn { kernel } { zero-step }
+  { Zero~step~size~for~function~#1. }
+%    \end{macrocode}
+%
+% Messages used by the \enquote{\texttt{show}} functions.
+%    \begin{macrocode}
+\msg_new:nnn { clist } { show }
+  {
+    The~comma~list~ \tl_if_empty:nF {#1} { #1 ~ }
+    \tl_if_empty:nTF {#2}
+      { is~empty \\>~ . }
+      { contains~the~items~(without~outer~braces): #2 . }
+  }
+\msg_new:nnn { intarray } { show }
+  { The~integer~array~#1~contains~#2~items: \\ #3 . }
+\msg_new:nnn { prop } { show }
+  {
+    The~ \str_if_eq:nnF {#3} { flat } { #3~ }
+    property~list~#1~
+    \tl_if_empty:nTF {#2}
+      { is~empty \\>~ . }
+      { contains~the~pairs~(without~outer~braces): #2 . }
+  }
+\msg_new:nnn { seq } { show }
+  {
+    The~sequence~#1~
+    \tl_if_empty:nTF {#2}
+      { is~empty \\>~ . }
+      { contains~the~items~(without~outer~braces): #2 . }
+  }
+\msg_new:nnn { kernel } { show-streams }
+  {
+    \tl_if_empty:nTF {#2} { No~ } { The~following~ }
+    \str_case:nn {#1}
+      {
+        { ior } { input ~ }
+        { iow } { output ~ }
+      }
+    streams~are~
+    \tl_if_empty:nTF {#2} { open } { in~use: #2 . }
+  }
+%    \end{macrocode}
+%
+% System layer messages
+%    \begin{macrocode}
+\msg_new:nnnn { sys } { backend-set }
+  { Backend~configuration~already~set. }
+  {
+    Run-time~backend~selection~may~only~be~carried~out~once~during~a~run.~
+    This~second~attempt~to~set~them~will~be~ignored.
+  }
+\msg_new:nnnn { sys } { load-debug-in-preamble }
+  { Load~debug~support~in~the~preamble. }
+  {
+    Debugging~requires~support~loaded~in~the~preamble: \\
+    Use~\sys_load_debug:~before~\begin{document}.
+  }
+\msg_new:nnnn { sys } { wrong-backend }
+  { Backend~request~inconsistent~with~engine:~using~'#2'~backend. }
+  {
+    You~have~requested~backend~'#1',~but~this~is~not~suitable~for~use~with~the~
+    active~engine.~LaTeX~will~use~the~'#2'~backend~instead.
+  }
+%    \end{macrocode}
+%
+% \subsection{Expandable errors}
+%
+% \begin{macro}[EXP]{\__kernel_msg_expandable_error:nn}
+%   In expansion only context, we cannot use the normal means of
+%   reporting errors. Instead, we rely on a low-level \TeX{} error
+%   caused by expanding a macro \cs{???} with parameter text ``|?|''
+%   (this could be any token) which we used followed by something else
+%   (here, a space).  This shows
+%   the context, which thanks to the odd-looking \cs{use:n} is
+%   \begin{verbatim}
+%     <argument> \???
+%                     ! mypkg Error: The error message.
+%   \end{verbatim}
+%   In other words, \TeX{} is processing the argument of \cs{use:n},
+%   which is \cs{???} \meta{space} |!| \meta{error type} |:| \meta{error message}.
+%    \begin{macrocode}
+\cs_set_protected:Npn \@@_tmp:w #1
+  {
+    \cs_new:Npn #1 ? { }
+    \cs_new:Npn \__kernel_msg_expandable_error:nn ##1##2
+      {
+        \exp_after:w \exp_after:w
+        \exp_after:w \@@_use_none_delimit_by_s_stop:w
+        \use:n { #1 ~ ! ~ ##2 : ~ ##1 } \s_@@_stop
+      }
+  }
+\exp_args:Nc \@@_tmp:w { ??? }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \msg_expandable_error:nnnnnn ,
+%     \msg_expandable_error:nnnnn  ,
+%     \msg_expandable_error:nnnn   ,
+%     \msg_expandable_error:nnn    ,
+%     \msg_expandable_error:nn     ,
+%     \msg_expandable_error:nneeee ,
+%     \msg_expandable_error:nneee  ,
+%     \msg_expandable_error:nnee   ,
+%     \msg_expandable_error:nne    ,
+%     \msg_expandable_error:nnffff ,
+%     \msg_expandable_error:nnfff  ,
+%     \msg_expandable_error:nnff   ,
+%     \msg_expandable_error:nnf
+%   }
+%   The command built from the csname
+%   \cs{c_@@_text_prefix_tl} |#1 / #2|
+%   takes four arguments and builds the error text, which is fed to
+%   \cs{__kernel_msg_expandable_error:nn} with appropriate expansion: just as for
+%   usual messages the arguments are first turned to strings, then the
+%   message is fully expanded.  The module name also has to be determined.
+%    \begin{macrocode}
+\exp_args_generate:n { oooo }
+\cs_new:Npn \msg_expandable_error:nnnnnn #1#2#3#4#5#6
+  {
+    \exp_args:Nee \__kernel_msg_expandable_error:nn
+      {
+        \exp_args:Nc \exp_args:Noooo
+          { \c_@@_text_prefix_tl #1 / #2 }
+          { \tl_to_str:n {#3} }
+          { \tl_to_str:n {#4} }
+          { \tl_to_str:n {#5} }
+          { \tl_to_str:n {#6} }
+      }
+      { \msg_error_text:n {#1} }
+  }
+\cs_new:Npn \msg_expandable_error:nnnnn #1#2#3#4#5
+  { \msg_expandable_error:nnnnnn {#1} {#2} {#3} {#4} {#5} { } }
+\cs_new:Npn \msg_expandable_error:nnnn #1#2#3#4
+  { \msg_expandable_error:nnnnnn {#1} {#2} {#3} {#4} { } { } }
+\cs_new:Npn \msg_expandable_error:nnn #1#2#3
+  { \msg_expandable_error:nnnnnn {#1} {#2} {#3} { } { } { } }
+\cs_new:Npn \msg_expandable_error:nn #1#2
+  { \msg_expandable_error:nnnnnn {#1} {#2} { } { } { } { } }
+\cs_generate_variant:Nn \msg_expandable_error:nnnnnn { nneeee , nnffff }
+\cs_generate_variant:Nn \msg_expandable_error:nnnnn  { nneee , nnfff }
+\cs_generate_variant:Nn \msg_expandable_error:nnnn   { nnee , nnff }
+\cs_generate_variant:Nn \msg_expandable_error:nnn    { nne , nnf }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Message formatting}
+%
+%    \begin{macrocode}
+\prop_gput:Nnn \g_msg_module_name_prop { kernel } { LaTeX }
+\prop_gput:Nnn \g_msg_module_type_prop { kernel } { }
+\clist_map_inline:nn
+  {
+    char , clist , coffin , debug , deprecation , dim, msg ,
+    quark , prg , prop , scanmark , seq , sys
+  }
+  {
+    \prop_gput:Nnn \g_msg_module_name_prop {#1} { LaTeX }
+    \prop_gput:Nnn \g_msg_module_type_prop {#1} { }
+  }
+\prop_gput:Nnn \g_msg_module_name_prop { LaTeX / cmd } { LaTeX }
+\prop_gput:Nnn \g_msg_module_type_prop { LaTeX / cmd } { }
+\prop_gput:Nnn \g_msg_module_name_prop { LaTeX / ltcmd } { LaTeX }
+\prop_gput:Nnn \g_msg_module_type_prop { LaTeX / ltcmd } { }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

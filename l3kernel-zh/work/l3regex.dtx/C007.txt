@@ -1,0 +1,147 @@
+###SEG 0017###
+结果是 \cs{l_tmpa_tl} 的内容为
+\verb*|``Hello''---[,][ ]``world''---[!]|。尤其要注意，
+单词边界断言 |\b| 并未在单词开头匹配，
+因为情形 |[A-Za-z]+| 在这些位置匹配了。要改变
+这一点，只需把 \cs{regex_replace_case_all:nN}
+参数中两个情形的顺序对调即可。
+\end{function}
+
+\section{临时正则表达式}
+
+\begin{variable}[added = 2017-12-11]{\l_tmpa_regex, \l_tmpb_regex}
+供局部赋值用的临时正则表达式。内核代码
+从不使用它们，因此可安全地用于任何
+\LaTeX3 定义的函数。但它们可能被其他非内核
+代码覆盖，因此只应用于短期存储。
+\end{variable}
+
+\begin{variable}[added = 2017-12-11]{\g_tmpa_regex, \g_tmpb_regex}
+供全局赋值用的临时正则表达式。内核代码
+从不使用它们，因此可安全地用于任何
+\LaTeX3 定义的函数。但它们可能被其他非内核
+代码覆盖，因此只应用于短期存储。
+\end{variable}
+
+\section{缺陷、瑕疵、未来工作与其他可能性}
+
+以下事项现在就应完成。
+\begin{itemize}
+\item 以更有条理的方式重写文档，或许再加一个
+\textsc{bnf}？
+\end{itemize}
+
+还需补充更多错误检查。
+\begin{itemize}
+\item 清理消息的使用。
+\item 在替换阶段给出更干净的报错。
+\item 添加跟踪信息。
+\item 检测使用反向引用及其他
+未实现语法的尝试。
+\item 对最大寄存器 \cs[no-index]{c_max_register_int} 做检验。
+\item 查明 |\W| 等匹配
+结束标记这一事实是否会导致 bug。可能需要更新 \cs[no-index]{__regex_item_reverse:n}。
+\item 空 cs 应由 |\c{}| 匹配，而不是由
+|\c{csname.?endcsname\s?}| 匹配。
+\end{itemize}
+
+还需改进代码。
+\begin{itemize}
+\item 平移数组，使有用信息从
+位置~$1$ 开始。
+\item 只构建一次 |\c{...}|。
+\item 编译正则表达式时，用数组实现
+左、右状态栈。
+\item \cs[no-index]{__regex_action_free_group:n} 是否只应用于贪婪的
+|{n,}| 量词？（我认为不是。）
+\item 为 |\u| 与断言添加量词。
+\item 匹配时，用一个显式栈记录
+\texttt{curr_state} 与 \texttt{curr_submatches}。
+\item 如果可能，当一个状态被同一线程复用时，杀掉
+其他子线程。
+\item 用数组代替 \cs[no-index]{g__regex_balance_tl}
+来构建函数 \cs[no-index]{__regex_replacement_balance_one_match:n}。
+\item 减少分支中的 epsilon 转移数量。
+\item 优化简单字符串：使用更少的状态（|abcade| 应给出
+两个状态，分别对应 |abc| 与 |ade|）。[这真的有意义吗？]
+\item 优化没有分支的组。
+\item 优化只有单个 \cs[no-index]{__regex_action_free:n} 的状态。
+\item 优化 \cs[no-index]{__regex_action_success:} 的使用，把它
+直接插入状态 $2$，而不是多加一条转移。
+\item 优化 \cs[no-index]{int_step_...} 函数的使用。
+\item 在 csname 正则表达式中组不捕获；对此优化并
+补充文档。
+\item 为锚点、属性与字符类别码检验提供更好的\enquote{显示}。
+\item |\K| 真的需要为它单设一个状态吗？
+\item 编译时，使用布尔量 \texttt{in_cs}，并减少魔数
+的使用。
+\end{itemize}
+
+以下功能很可能在将来某个时刻
+实现。
+\begin{itemize}
+\item 通用的向前/向后查看断言。
+\item 对外部文件做正则匹配。
+\item 带向前/向后查看的条件子模式：\enquote{若
+其后是 [\ldots{}]，则 [\ldots{}]}。
+\item |(*..)| 与 |(?..)| 序列，用于设置某些选项。
+\item \pdfTeX{} 的 UTF-8 模式。
+\item 换行约定尚未实现。
+尤其，我们应提供一个选项，让 |.| 不匹配换行。
+此外，|\A| 应与 |^| 不同，|\Z|、|\z| 与 |$| 也应
+彼此不同。
+\item Unicode 属性：|\p{..}| 与 |\P{..}|；
+|\X| 应匹配任意\enquote{扩展}Unicode 序列。
+这需要处理大量数据，可能要使用树形盒子。
+\end{itemize}
+
+以下 \textsc{pcre} 或 Perl 的功能
+可能实现，也可能不实现。
+\begin{itemize}
+\item 用 |(?C...)| 或其他语法做回调：某些内部代码
+的改动使这成为可能，例如在替换代码中，
+当发现某个标记时停止正则替换会很有用；
+这引出了潜在的
+|\regex_break:| 以及如何与 \cs{tl_map_break:} 配合的问题，
+后者是从正则表达式中的代码里调用的。这也引出了
+正则机制嵌套调用的问题，这是一个
+麻烦事，因为 \tn{fontdimen} 是全局的。
+\item 条件子模式（除带向前或
+向后查看条件的以外）：这是非正则的，不是吗？
+\item 命名子模式：\TeX{} 程序员至今
+都不需要命名的宏参数。
+\end{itemize}
+
+以下 \textsc{pcre} 或 Perl 的功能
+一定不会实现。
+\begin{itemize}
+\item 反向引用：非正则功能，它需要
+回溯，而回溯慢得难以接受。
+\item 递归：这是非正则功能。
+\item 原子分组、贪婪占有量词：这些工具主要
+用于修复灾难性回溯，在
+非回溯算法中没有必要，且难以实现。
+\item 子程序调用：这种语法糖难以纳入
+非回溯算法，尤其因为
+相应的组应被视为原子的。
+\item 回溯控制动词：本质上与
+回溯绑定。
+\item |\ddd|，匹配八进制码为 \texttt{ddd} 的字符：
+我们已有 |\x{...}|，而该语法与
+可用于反向引用的语法（|\1|、|\2|、\ldots{}）过于接近，
+难以给出有用的错误消息。
+\item |\cx|，类似 \TeX{} 自身的 |\^^x|。
+\item 注释：\TeX{} 已有自己的注释系统。
+\item |\Q...\E| 转义：这要求逐字读取参数，
+不在本模块的范围之内。
+\item UTF-8 模式下的单字节 |\C|：\XeTeX{} 与 \LuaTeX{} 直接
+给我们字符，把这些拆成字节很棘手、
+依赖编码，而且大概也没什么用处。
+\end{itemize}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3regex} 实现}
+

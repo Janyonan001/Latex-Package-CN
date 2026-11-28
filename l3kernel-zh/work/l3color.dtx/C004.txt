@@ -1,0 +1,145 @@
+###SEG 0012###
+同样，此列表在固定模型生效时使用：第一个条目被使用，
+除非有一个固定模型与其他某个条目匹配。
+
+\section{导出颜色说明}
+
+颜色表达式的主要用途是设置排版输出，
+但还有
+其他地方需要某种形式的颜色信息。这些
+地方可能需要不同格式或不同模型的数据，
+与内部表示不同。因此提供了一组函数来以
+不同格式导出颜色。
+
+有效的导出目标为
+\begin{itemize}
+\item \texttt{backend} 两个花括号组：第一个包含
+模型，第二个包含适合该模型的、以空格分隔的
+值；这是 \pkg{expl3} 后端函数所需的格式
+\item \texttt{comma-sep-cmyk} 逗号分隔的青-品红-黄-黑
+值
+\item \texttt{comma-sep-rgb} 逗号分隔的红-绿-蓝值，
+适合用作 PDF 注释颜色
+\item \texttt{HTML} 大写两位十六进制值，表示
+红-绿-蓝颜色；各位之间\emph{不}分隔
+\item \texttt{raw} 适合直接用于输出流，
+为 PDF、PostScript 或 SVG 格式；具体细节取决于
+所用后端，且与其他格式不同，此导出形式
+不适合重新解析
+\item \texttt{space-sep-cmyk} 空格分隔的青-品红-黄-黑
+值
+\item \texttt{space-sep-rgb} 空格分隔的红-绿-蓝值，
+适合用作 PDF 注释颜色
+\end{itemize}
+
+\begin{function}{\color_export:nnN}
+\begin{syntax}
+\cs{color_export:nnN} \Arg{颜色表达式} \Arg{格式} \meta{tl 变量}
+\end{syntax}
+如前所述解析 \meta{颜色表达式}，
+然后转换到所指定的 \meta{格式}，并把数据赋给
+\meta{tl 变量}。
+\end{function}
+
+\begin{function}[updated = 2024-12-24]{\color_export:nnnN}
+\begin{syntax}
+\cs{color_export:nnnN} \Arg{模型} \Arg{值} \Arg{格式} \meta{tl 变量}
+\end{syntax}
+把 \meta{模型} 与 \meta{值} 的组合表示为
+内部表示，然后转换到所指定的 \meta{格式}，并把数据赋给
+\meta{tl 变量}。\meta{值} 在解析前完全
+展开。
+\end{function}
+
+\section{创建新颜色模型}
+\label{l3color:sec:new-models}
+
+需要额外颜色模型以支持专门工作流，例如
+涉及分色的工作流（见
+\url{https://helpx.adobe.com/indesign/using/spot-process-colors.html}
+了解印刷中分色使用的细节）。颜色模型可分为
+族；对于标准的基于设备的颜色模型（\texttt{DeviceCMYK}、
+\texttt{DeviceRGB}、\texttt{DeviceGray}），它们是同义的。一般
+情况并非如此：详见 PDF 参考。（注意
+\pkg{l3color} 使用较短的名称 \texttt{cmyk} 等。）
+
+\begin{function}{\color_model_new:nnn}
+\begin{syntax}
+\cs{color_model_new:nnn} \Arg{模型} \Arg{族} \Arg{参数}
+\end{syntax}
+创建一个派生自颜色模型 \meta{族} 的新 \meta{模型}。
+后者应为以下之一
+\begin{itemize}
+\item \texttt{DeviceN}
+\item \texttt{ICCBased}
+\item \texttt{Separation}
+\end{itemize}
+（\meta{族} 可按 PDF 参考中的混合大小写给出：
+在内部，这些字符串的大小写被折叠。）
+取决于 \meta{族}，一个或多个 \meta{参数} 为强制或
+可选。
+\end{function}
+
+对于 \texttt{Separation} 空间，有三个\emph{强制}键。
+\begin{itemize}
+\item \texttt{name} 分色的名称，例如专色油墨的正式
+名称。这样的 \meta{名称} 可包含空格等，
+而这些在 \meta{模型} 中是不允许的。
+\item \texttt{alternative-model} 一个备选设备颜色空间，为
+\texttt{cmyk}、\texttt{rgb}、\texttt{gray} 或 \texttt{CIELAB} 之一。这三个
+基于参数的模型如上所述工作；CIELAB 颜色的
+细节见下文。
+\item \texttt{alternative-values} 一个逗号分隔的值列表，
+适合 \texttt{alternative-model}。若 \texttt{Separation} 不可用，
+PDF 应用会使用此信息。
+\end{itemize}
+
+CIELAB 颜色分色用
+\texttt{alternative-model = CIELAB} 设置创建。这些颜色还必须有一个
+\texttt{illuminant} 键，为 \texttt{a}、\texttt{c}、\texttt{e}、
+\texttt{d50}、\texttt{d55}、\texttt{d65} 或 \texttt{d75} 之一。此时
+\texttt{alternative-values} 为 CIELAB 模型的三个参数 $L*$、$a*$
+与 $b*$。这种与设备无关的颜色
+方法的完整细节见 \pkg{colorspace} 宏包文档。
+
+CIELAB 颜色\emph{不能}转换为其他与设备相关的颜色
+空间，
+因此只有当用 CIELAB 模型建立的颜色
+同时给出备选的基于参数的模型时才能混合。若
+不是这种情况，\pkg{l3color} 将在任何混合中回退为使用黑色作为
+着色剂。
+
+对于 \texttt{DeviceN} 空间，有一个\emph{强制}键。
+\begin{itemize}
+\item \texttt{names} \texttt{DeviceN} 空间各分量的名称。
+每个应为 \texttt{Separation} 模型的 \meta{名称}、
+一个过程色名称（\texttt{cyan} 等）或特殊名称 \texttt{none}。
+\end{itemize}
+
+对于 \texttt{ICCBased} 空间，有一个\emph{强制}键。
+\begin{itemize}
+\item \texttt{file} 包含该配置文件的文件名。
+\end{itemize}
+
+\subsection{颜色配置文件}
+
+颜色配置文件用于通过链接到协作来确保颜色准确性。
+应用配置文件可用于标准化原本
+与设备相关的颜色。
+
+\begin{function}[added = 2021-02-23]{\color_profile_apply:nn}
+\begin{syntax}
+\cs{color_profile_apply:nn} \Arg{配置文件} \Arg{模型}
+\end{syntax}
+本函数把一个 \meta{配置文件} 应用到一个设备 \meta{模型}。
+然后该配置文件将应用于所选 \meta{模型} 的所有颜色。
+\meta{配置文件} 应指定一个 ICC 配置文件文件。\meta{模型} 必须
+是标准设备模型之一：\texttt{cmyk}、\texttt{gray} 或
+\texttt{rgb}。
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3color} 的实现}

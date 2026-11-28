@@ -1,0 +1,349 @@
+###SEG 0042###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{定义函数变体}
+
+###SEG 0043###
+
+\begin{variable}{\s_@@_mark,\s_@@_stop}
+内部扫描标记。还没有 \pkg{l3quark}，因此手工实现。
+###SEG 0044###
+\end{variable}
+
+\begin{variable}{\q_@@_recursion_stop}
+内部递归夸克常数。还没有 \pkg{l3quark}，因此手工实现。
+###SEG 0045###
+\end{variable}
+
+\begin{macro}[EXP]{
+\@@_use_none_delimit_by_s_stop:w,
+\@@_use_i_delimit_by_s_stop:nw,
+\@@_use_none_delimit_by_q_recursion_stop:w
+}
+内部扫描标记。
+###SEG 0046###
+\end{macro}
+
+\begin{macro}{\cs_generate_variant:Nn, \cs_generate_variant:cn}
+\begin{arguments}
+\item 函数的基础形式；例如~\cs{tl_set:Nn}
+\item 一个或多个变体参数说明符；例如 |{Nx,c,cx}|
+\end{arguments}
+在确认基础形式存在之后，检测它是否受保护，
+并把 \cs{@@_tmp:w} 定义为 \cs{cs_new:Npe} 或
+\cs{cs_new_protected:Npe} 之一，随后用它来定义
+所有变体（涉及 \texttt{x}-型展开的变体除外，
+那些总是受保护）。基础函数只拆分一次，
+以取得其名称与签名。然后我们希望遍历变体
+参数说明符组成的逗号列表，我们先把它转为
+字符串：原因稍后解释。
+###SEG 0047###
+\end{macro}
+
+\begin{macro}{\@@_generate_variant:N}
+\begin{macro}{\@@_generate_variant:ww, \@@_generate_variant:wwNw}
+这里的目标是识别受保护的父函数。共有四种
+情形：父函数可以是原语或宏，并且可以可展开
+或不可展开。对于不可展开的原语，所有变体
+都应受保护；跳过 \cs{else:} 分支是安全的，
+因为不可展开的原语不可能是 \TeX{} 条件函数。
+
+另一种变体应受保护的情形是父函数为受保护宏：
+此时 |protected| 出现在含义串中、第一次出现
+|macro| 之前。|ww| 辅助宏去掉含义串中第一个
+|ma| 之后的所有内容。我们使用 |ma| 而不是完整的
+|macro|，因为 \tn{firstmark} 原语（以及另外四个
+原语）的含义在开头的 |firstmark:| 之后可能
+含有任意字符串。然后，在我们提取出的部分中
+查找 |pr|：不需要查找更长的东西：我们可能遇到的
+字符串只有空串、\verb*|\long |、\verb*|\protected |、
+\verb*|\protected\long |、|\first|、|\top|、|\bot|、
+|\splittop| 或 |\splitbot|，其中 |\| 被替换为
+适当的转义字符。若 |pr| 出现在 |ma| 之前的部分中，
+则第一个 \cs{s_@@_mark} 被作为 |wwNw| 辅助宏的
+一个参数吸收，且 |#3| 为 \cs{cs_new_protected:Npe}；
+否则为 \cs{cs_new:Npe}。
+###SEG 0048###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_generate_variant:nnNN}
+\begin{arguments}
+\item 基础名称。
+\item 基础签名。
+\item 布尔值。
+\item 基础函数。
+\end{arguments}
+若该布尔值为 \cs{c_false_bool}，则基础函数
+没有冒号，我们报错中止；否则启动一个遍历
+所需变体形式的循环。原函数作为 |#4| 保留
+以提高效率。
+###SEG 0049###
+\end{macro}
+
+\begin{macro}{\@@_generate_variant:Nnnw}
+\begin{arguments}
+\item 基础函数。
+\item 基础名称。
+\item 基础签名。
+\item 变体签名的开头部分。
+\end{arguments}
+首先检查是否应终止对变体形式的循环。然后，
+对于每一种变体形式，使用原基础名称、由
+$l$ 个字母组成的变体签名、以及基础签名
+（长度为 $k$）的最后 $k-l$ 个字母，构造一个
+新函数名。例如，对于需要 |cV| 变体形式的
+基础函数 \cs{prop_put:Nnn}，我们希望新签名为 |cVn|。
+
+还有一些更微妙之处：
+\begin{itemize}
+\item 在 \cs{cs_generate_variant:Nn} |\foo:nnTF| |{xxTF}| 中，
+我们必须用 |\exp_args:Nxx| 定义 |\foo:xxTF|，
+而不是假想的 |\exp_args:NxxTF|。因此，我们希望
+从基础签名与变体签名上裁去一段共同的
+尾部。
+\item 在 \cs{cs_generate_variant:Nn} |\foo:on| |{ox}| 中，
+函数 |\foo:ox| 必须用 |\exp_args:Nnx| 定义，
+而不是 |\exp_args:Nox|，以避免两次 |o|-型展开。
+\item 最后，\cs{cs_generate_variant:Nn} |\foo:on| |{xn}|
+必须触发错误，因为我们没有办法用 |x|-型展开
+替换 |o|-型展开。更一般地说，我们只能把
+|N| 转换为 |c|，或把 |n| 转换为
+|V|、|v|、|o|、|e|、|f| 或 |x|。
+\end{itemize}
+所有这些归结为几条规则。只有 |n| 与
+|N|-型参数才能被 \cs{cs_generate_variant:Nn}
+替换。其他参数类型允许从基础形式原样传给
+变体：在此过程中它们会被改为 |n|，但
+|N| 与 |p|-型参数除外。一段共同的尾部
+会被忽略。
+
+我们在 |e|-型展开中逐个字符地比较基础签名与
+变体签名。结果以
+\meta{处理后的变体签名} \cs{s_@@_mark} \meta{错误}
+\cs{s_@@_stop} \meta{基础函数} \meta{新函数}
+的形式交给 \cs{@@_generate_variant:wwNN}（稍后定义）。
+若一切顺利，\meta{错误} 为空；否则它是一条
+内核错误消息加一些清理代码。
+
+注意 |#3| 之后以及后面那个花括号组之后的
+空格。\TeX{} 在为 \cs{@@_generate_variant_loop:nNwN}
+取最后一个参数时会忽略这些空格，但它们可以用作
+\cs{@@_generate_variant_loop_end:nwwwNNnn} 的定界符。
+###SEG 0050###
+\end{macro}
+\begin{macro}{\@@_generate_variant_chk:nnTF}
+一个简单的辅助函数，总是返回假——至少目前如此。
+###SEG 0051###
+\end{macro}
+
+\begin{macro}[rEXP]
+{
+\@@_generate_variant_loop:nNwN,
+\@@_generate_variant_loop_base:N,
+\@@_generate_variant_loop_same:w,
+\@@_generate_variant_loop_end:nwwwNNnn,
+\@@_generate_variant_loop_long:wNNnn,
+\@@_generate_variant_loop_invalid:NNwNNnn,
+\@@_generate_variant_loop_special:NNwNNnn
+}
+\begin{arguments}
+\item 基础形式与变体形式之间末尾连续相同的
+若干个字母（更准确地说，是每个字母各一个
+\cs{@@_generate_variant_same:N} \meta{字母}）。
+\item 下一个变体字母。
+\item 变体形式的剩余部分。
+\item 下一个基础字母。
+\end{arguments}
+当一个变体字母与一个基础字母相匹配时，
+第一个参数由 \cs{@@_generate_variant_loop_same:w}
+填充。每当两个字母不同时，它就被冲入输入流：
+若在此之前循环结束，该参数被丢弃，
+这意味着末尾的共同字母被忽略。
+
+两个字母不同的情形只有在以下条件下才允许：
+基础为 |N| 而变体为 |c|，或基础为 |n| 而变体为
+|V|、|v|、|o|、|e|、|f| 或 |x|。否则调用
+\cs{@@_generate_variant_loop_invalid:NNwNNnn} 去掉循环的
+结尾、在循环结尾处取得参数，并把适当的错误消息
+作为 \cs{@@_generate_variant:wwNN} 的第二个参数放入。
+若两个字母不同且基础字母确为 |n| 或 |N|，
+则把已收集到的参数 |#1| 以及下一个变体字母
+|#2| 留在输入流中，然后通过调用
+\cs{@@_generate_variant_loop:nNwN} 继续循环。
+
+本循环可以以三种方式停止。
+\begin{itemize}
+\item 若先遇到变体形式的结尾，则 |#2| 为
+\cs{@@_generate_variant_loop_end:nwwwNNnn}（由条件函数
+\cs{if:w} 展开），它插入一些记号以结束该条件；
+它把 \meta{基础名称} 作为 |#7|、\meta{变体签名}
+作为 |#8|、\meta{下一个基础字母} 作为 |#1|、
+以及基础签名中尚未读取的部分 |#3| 取出，
+并把它们组合成待定义的 \meta{新函数}。
+\item 若先遇到基础形式的结尾，则 |#4| 为
+|~{}\fi:|，它结束该条件（展开结果为空），其后是
+\cs{@@_generate_variant_loop_long:wNNnn}，它把一条错误
+作为 \cs{@@_generate_variant:wwNN} 的第二个参数
+放入。
+\item 若所需的展开不可用，本循环也可以提前
+中断，即当变体字母与基础字母不同、而基础字母
+不恰当（不是支持该变体的 |n| 或 |N|）时。
+在这种情形下同样会把一条错误作为
+\cs{@@_generate_variant:wwNN} 的第二个参数放入。
+\end{itemize}
+注意：若变体形式与基础形式长度相同，
+则 |#2| 如第一点所述、|#4| 如上第二点所述。
+破环函数 \cs{@@_generate_variant_loop_end:nwwwNNnn} 把
+|#4| 中的空花括号组作为其第一个参数：
+这个空花括号组为完整变体生成正确的
+签名。
+###SEG 0052###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_generate_variant_same:N}
+当基础字母与变体字母相同时，不做任何
+展开。对于大多数参数类型，我们可以使用
+|n|-型的不展开形式，但 |N| 与 |p| 类型在
+花括号方面需要稍有不同的行为。对于 |V|-型，
+本函数本可以输出 |N| 以避免添加无用的花括号，但这不成问题。
+###SEG 0053###
+\end{macro}
+
+\begin{macro}{\@@_generate_variant:wwNN}
+若该变体形式已被定义过，则记录其存在
+（前提是 \texttt{log-functions} 处于激活状态）。
+否则，确保 |\exp_args:N #3| 形式已被定义；
+若它含 |x|，则在局部把 \cs{@@_tmp:w} 改为
+\cs{cs_new_protected:Npe}。然后通过组合
+|\exp_args:N #3| 变体与基础函数来定义该变体。
+###SEG 0054###
+\end{macro}
+
+\begin{macro}{\@@_generate_internal_variant:n}
+\begin{macro}[rEXP]{\@@_generate_internal_variant_loop:n}
+首先检测 |x| 是否存在（正是在这里，处理
+字符串让我们轻松不少），因为其结果应受保护，
+而且下一个要用该内部变体来定义的变体
+也应受保护（通过设置 \cs{@@_tmp:w} 实现）。
+然后以 \cs{cs_new_protected:cpn} \cs{use:x}（用于
+受保护）或 \cs{cs_new:cpn} \cs{tex_expanded:D}（可展开）
+以及该签名为参数调用
+\cs{@@_generate_internal_variant:NNn}。若签名中
+出现 |p|，或待定义函数可展开而 \tn{expanded} 原语
+不可用，或参数多于 $8$ 个，则调用一段回退代码，
+它只是放入适当的 |\::| 命令。否则调用
+\cs{@@_generate_internal_one_go:NNn}，把
+\cs[no-index]{exp_args:N\dots} 函数构造为一个最多接受
+$9$ 个参数的宏，并用 \cs{use:x} 或 \cs{tex_expanded:D} 展开这些参数。
+###SEG 0055###
+本命令逐个字符地吸收，输出 |\::#1|（不再
+进一步展开）。我们通过在末尾放置 |: \use_i:nn|
+来避免检测，它留下 \cs{cs_end:} 并去掉循环宏。
+实际上这个冒号也被转成 \cs{:::}，以便
+|\exp_args:N...| 命令所需的结构被正确终止。
+###SEG 0056###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\prg_generate_conditional_variant:Nnn,
+\@@_generate_variant:nnNnn,
+\@@_generate_variant:w,
+\@@_generate_variant:n,
+\@@_generate_variant_p_form:nnn,
+\@@_generate_variant_T_form:nnn,
+\@@_generate_variant_F_form:nnn,
+\@@_generate_variant_TF_form:nnn,
+\@@_generate_variant_check:nn
+}
+###SEG 0057###
+\end{macro}
+
+\begin{macro}{\exp_args_generate:n}
+本函数在内核中不被使用，因此我们可以使用
+在后续模块中定义的函数。它也不需要很快，
+因此使用内联映射即可。对于每一个被请求的变体，
+我们检查除 |NnpcofVvx| 之外没有任何字符，
+特别是没有空格。然后我们直接调用内部函数。
+###SEG 0058###
+\end{macro}
+
+\subsection{使用自动化技术的定义}
+\label{sec:l3expan:gendef}
+
+其中一些本可以做得更高效，但那样编码的
+复杂度就成了问题。请注意：自动生成的函数
+本身实际上不接受任何参数。
+
+\begin{macro}[EXP]
+{
+\exp_args:Nnc, \exp_args:Nno, \exp_args:NnV, \exp_args:Nnv, \exp_args:Nne, \exp_args:Nnf,
+\exp_args:Noc, \exp_args:Noo, \exp_args:Nof,
+\exp_args:NVo, \exp_args:Nfo, \exp_args:Nff, \exp_args:Nee,
+\exp_args:Nce
+}
+\begin{macro}
+{
+\exp_args:NNx, \exp_args:Ncx, \exp_args:Nnx,
+\exp_args:Nox, \exp_args:Nxo, \exp_args:Nxx,
+}
+下面是实际的函数定义，使用了上面的
+辅助函数。使用花括号组是因为
+\cs{@@_generate_internal_variant:n} 会在局部重新定义 \cs{@@_tmp:w}。
+###SEG 0059###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\exp_args:NNcf,
+\exp_args:NNno, \exp_args:NNnV, \exp_args:NNoo, \exp_args:NNVV,
+\exp_args:Ncno, \exp_args:NcnV, \exp_args:Ncoo, \exp_args:NcVV,
+\exp_args:Nnnc, \exp_args:Nnno, \exp_args:Nnnf, \exp_args:Nnff,
+\exp_args:Nooo, \exp_args:Noof, \exp_args:Nffo, \exp_args:Neee
+}
+\begin{macro}[EXP]
+{
+\exp_args:NNnv, \exp_args:NNne, \exp_args:NNcc, \exp_args:NNVv,
+\exp_args:NNVe, \exp_args:NNvV, \exp_args:NNvv, \exp_args:NNve,
+\exp_args:NNeV, \exp_args:NNev, \exp_args:NNee, \exp_args:NnNV,
+\exp_args:NnnV, \exp_args:Nnnv, \exp_args:Nnne, \exp_args:Nnee,
+\exp_args:Ncnc, \exp_args:Ncnv, \exp_args:Ncne, \exp_args:NcVv,
+\exp_args:NcVe, \exp_args:NcvV, \exp_args:Ncvv, \exp_args:Ncve,
+\exp_args:NceV, \exp_args:Ncev, \exp_args:Ncee, \exp_args:NVNV
+}
+\begin{macro}
+{
+\exp_args:NNNx, \exp_args:NNnx, \exp_args:NNox,
+\exp_args:Nccx, \exp_args:Ncnx,
+\exp_args:Nnnx, \exp_args:Nnox, \exp_args:Noox,
+}
+###SEG 0060###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{保留至今的变体生成}
+
+\begin{macro}[documented-as = \cs_generate_from_arg_count:NNnn]
+{\cs_generate_from_arg_count:NNno}
+\begin{macro}[documented-as = \cs_replacement_spec:N]{\cs_replacement_spec:c}
+\begin{macro}[EXP, documented-as = \debug_assert:nNn]{\debug_assert:nNe}
+\begin{macro}[EXP, documented-as = \debug_assert:nnn]{\debug_assert:nne}
+几个来自早期函数的变体。
+###SEG 0061###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+###SEG 0062###
+
+\end{implementation}
+
+\PrintIndex

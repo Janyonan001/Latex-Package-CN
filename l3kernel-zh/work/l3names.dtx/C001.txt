@@ -1,0 +1,269 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3names.dtx
+
+版权所有（C）1990-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+可以是该许可证的 1.3c 版本，
+或（由您选择）任何更新的版本。该许可证的最新版本
+位于文件
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 中所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3names} 模块\\ 原语的命名空间^^A
+}
+
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\section{搭建 \LaTeX3 编程语言}
+
+本模块位于 \LaTeX3 编程语言的核心。它
+执行以下任务：
+\begin{itemize}
+\item 为所有 \TeX{} 原语定义新名称；
+\item 模拟 \LuaTeX{} 默认不提供的必需原语；
+\item 切换到编程用的字符类别码体系；
+\end{itemize}
+
+本模块完全致力于原语（及其模拟），这些原语不应在
+\LaTeX3 代码中直接使用（\enquote{内核级}代码除外）。
+因此，这些原语不在本文档中说明：请参阅
+\emph{The \TeX{}book}、\emph{\TeX{} by Topic} 以及
+\pdfTeX{}、\XeTeX{}、\LuaTeX{}、\pTeX{} 和 \upTeX{} 的手册，
+了解这些原语的细节。
+这些原语被命名为 \cs[no-index]{tex_\meta{名称}:D}，通常基于
+\pdfTeX{} 中原语的 \meta{名称}，且当原语与 pdf 输出无关时
+省略开头的 |pdf|。
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3names} 的实现}
+
+此处的前缀是 \texttt{kernel}。有少数地方需要将 |@@| 保留
+原样；这通过 |@@@@| 实现。
+###SEG 0002###
+
+###SEG 0003###
+
+此处代码简单地将所有原语重命名为新的内部
+名称。
+
+\tn{let} 原语首先被手动重命名，因为它对后续
+整个流程至关重要。这里还使用了 \tn{global}，因为这样
+可以避免在散列表中留下不需要的 csname。
+###SEG 0004###
+
+一切都在一个（相当长的）分组内部，这将
+\cs{@@_primitive:NN} 困住。
+###SEG 0005###
+
+\begin{macro}{\@@_primitive:NN}
+一个临时函数，用于实际执行重命名。
+###SEG 0006###
+\end{macro}
+
+为了能够提取\enquote{仅名称}，这里做了一些 DocStrip 小处理。
+###SEG 0007###
+
+在本模块的当前版本中，所有 \TeX{} 原语
+都被赋予形如 |\tex_|\emph{oldname}|:D| 的新名称。
+但首先是三个原名为符号的特殊情况。
+它们被赋予修改后的新名称，以便无需
+字符类别码技巧即可输入。
+###SEG 0008###
+
+现在处理所有其他原语。
+###SEG 0009###
+\eTeX{} 引入的原语。
+###SEG 0010###
+\eTeX{} 之后引入的原语在所有引擎中并不总是同名，
+即便它们确实跨引擎可用。因此我们
+采取优先选择最合理的最短名称的做法。首先，
+我们处理 \pdfTeX{} 引入的、与 PDF 输出直接
+相关的原语：这些原语原样复制，名称不变。
+###SEG 0011###
+这些原语与 PDF 输出无关，要么已在其他引擎中
+以不带 |\pdf| 前缀的形式出现，要么在未来
+某个阶段合理地如此。因此我们在此去掉开头的 |pdf|。
+###SEG 0012###
+版本原语与 PDF 模式无关，但是
+\pdfTeX{} 特有的，因此同样原样保留。
+###SEG 0013###
+这些原语出现在 \pdfTeX{} 中，但名称中根本没有 |pdf|：
+无需做任何决定。
+###SEG 0014###
+\pdfTeX{} 之后的原语可用性变得更复杂。\XeTeX{} 和
+\LuaTeX{} 对 \pdfTeX{} 的某些原语使用不同名称。尤其是
+对 \LuaTeX{} 而言，追踪所有这些会很困难。因此我们现在
+只在原语确实存在时才保存它。
+###SEG 0015###
+某些 \pdfTeX{} 原语在此处理，因为它们在 \LuaTeX{} 中
+被移除，但对应的内部名称稍后会被模拟。此时
+Lua 代码已加载，因此我们不应覆盖它们。
+###SEG 0016###
+\XeTeX{} 特有原语。注意 \XeTeX{} 的 \tn{strcmp}
+在前面已处理，并被\enquote{合并}到 \tn{pdfstrcmp} 中。
+少数缺少原始 |pdf| 的
+跨兼容名称将在稍后处理。
+###SEG 0017###
+\pdfTeX{} 中被 \XeTeX{} 重命名的原语：这也有助于
+\LuaTeX{}。
+###SEG 0018###
+\LuaTeX{} 的原语，其中一些已被移植回
+\XeTeX{}。
+###SEG 0019###
+\pdfTeX{} 中被 \LuaTeX{} 重命名的原语。
+###SEG 0020###
+Unicode 数学原语集由 \XeTeX{} 和 \LuaTeX{}
+以相当复杂的方式引入：最初少数以 |\XeTeX...| 形式出现，随后
+被重命名，且 \LuaTeX{} 多得多。这些名称现在全部以
+|\U...| 开头，主要是 |\Umath...|。
+###SEG 0021###
+\pTeX{} 的原语。
+###SEG 0022###
+\upTeX{} 的原语。
+###SEG 0023###
+\pTeX{} 提供的 Omega 原语（单独列出主要是为了
+便于了解其来源）。
+###SEG 0024###
+Prote 原语（用于 Hi\TeX{}）。
+###SEG 0025###
+Hi\TeX{} 原语。
+###SEG 0026###
+较新的跨引擎原语。
+###SEG 0027###
+源码\enquote{仅名称}部分结束。
+###SEG 0028###
+
+工作完成：关闭分组（使用重命名后的原语！）。
+###SEG 0029###
+
+\LaTeXe{} 移动了少数原语，因此这些在此整理。
+在较新版本的 \LaTeXe{} 中，\pkg{expl3} 加载得相当早，
+只有少数原语已被重命名，因此这里需要两个测试。
+在 \LaTeXe{} 格式的开头，原语 \tn{end} 和
+\tn{input} 被重命名，其他原语则在稍后。
+###SEG 0030###
+
+如果 \tn{@@@@hyph} 已定义，则说明我们在
+2020/10/01 之前版本的 \LaTeXe{} 中加载 \pkg{expl3}，因此
+还必须测试少数其他原语。
+###SEG 0031###
+\tn{shipout} 原语特别棘手，因为许多宏包
+想在此挂钩。首先，我们检查足够新的内核是否已保存
+一份副本：如果有，直接使用。否则，我们需要检查每个
+可能移动它的宏包/类：这里我们寻找那些
+\emph{不}将操作延迟到 \tn{AtBeginDocument} 钩子的宏包/类。（我们
+不能使用 \tn{primitive}，因为它
+不允许我们直接复制原语\emph{本身}。）由于我们知道
+使用的是 \LaTeXe{}，这里使用它的 \tn{@tfor} 循环。
+###SEG 0032###
+对 \tn[index=tracingfonts]{(pdf)tracingfonts} 需要做一些整理。
+较新的 \LuaTeX{} 将
+其简单地作为 \tn{tracingfonts}，但该名称被
+\LaTeXe{} 内核覆盖。因此必须移除任何虚假定义，然后
+从 \pdfTeX{} 名称或 \LuaTeX{} 中保存真正的版本。
+在后一种情况下，我们保留 \tn{@@tracingfonts} 可用：这可能
+有用，而且几乎所有 \LaTeXe{} 用户都会通过 \pkg{fontspec}
+加载 \pkg{expl3}。（我们遵循内核惯例，即 |@@| 用于
+保存的原语。）
+###SEG 0033###
+只有 \pdfTeX{} 和 \LuaTeX{} 定义了 \tn{pdfmapfile} 和 \tn{pdfmapline}：
+整理一下：某些格式构建流程对此
+留下了几个可疑的决定！
+###SEG 0034###
+少数宏包对日期相关原语做了不幸的操作。
+###SEG 0035###
+\pkg{cslatex} 移动了少数原语，我们在此恢复；由于
+没有其他标记，我们只能通过查找名称来处理。
+###SEG 0036###
+
+对于 \ConTeXt{}，需要两个测试。Mark~II 和 Mark~IV 都移动了
+若干原语：这些都由第一个测试覆盖，同样使用 \cs{end}
+作为标记。对于 Mark~IV，还有少数原语被移动：它们在当前
+\ConTeXt{} 中使用一些 Lua 代码实现。
+###SEG 0037###
+
+###SEG 0038###
+
+在 \LuaTeX{} 中，我们还使用 Lua 代码模拟一些原语。
+###SEG 0039###
+
+\begin{macro}[no-user-doc]{\tex_strcmp:D}
+比较两个字符串，相等时展开为 |0|，
+第一个较小时为 |-1|，第二个较小时为 |1|。
+此处\enquote{较小}指码点顺序，对于大多数非 ASCII 字符串，
+这并不符合用户预期的顺序。
+###SEG 0040###
+\end{macro}
+
+\begin{macro}[no-user-doc]{\tex_Ucharcat:D}
+使用 |tex.cprint| 创建任意字符。
+使用 |token.new(...)| 的替代方法慢约 10\%，
+但需要它来创建任意空格记号。
+###SEG 0041###
+\end{macro}
+
+\begin{macro}[no-user-doc]{\tex_filesize:D}
+封装 |ltxutils| 中的函数。
+###SEG 0042###
+\end{macro}
+
+\begin{macro}[no-user-doc]{\tex_mdfivesum:D}
+有两种情况：对文件或字符串求哈希。
+两者都已在 l3luatex 中实现或内建。
+###SEG 0043###
+\end{macro}
+
+\begin{macro}[no-user-doc]{\tex_filemoddate:D}
+用于获取文件修改日期的原语。
+###SEG 0044###
+\end{macro}
+
+\begin{macro}[no-user-doc]{\tex_filedump:D}
+一个模拟原语，用于从（部分）文件获取十六进制转储。
+长度默认为 |0|。这与
+\pdfTeX 一致，但这实际上使该原语在没有显式
+|length| 时毫无用处。因此我们允许使用关键字 |whole|
+代替长度，表示应读取文件的
+整个剩余部分。
+###SEG 0045###
+\end{macro}
+
+###SEG 0046###
+
+\end{implementation}
+
+\PrintIndex

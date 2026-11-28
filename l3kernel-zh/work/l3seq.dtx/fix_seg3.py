@@ -1,0 +1,83 @@
+import re
+
+lines = [
+r"展开为 \meta{序列变量} 中每个条目的两次重复：对于",
+r"|\l_my_seq| 中的每个条目，函数 \cs{prg_replicate:nn} 接收 |2| 和",
+r"\meta{条目} 作为其两个参数。该函数",
+r"\cs{seq_map_inline:Nn} 通常更快，但不可展开。",
+r"\end{function}",
+"",
+r"\begin{function}[updated = 2012-06-29]",
+r"{",
+r"\seq_map_variable:NNn, \seq_map_variable:Ncn,",
+r"\seq_map_variable:cNn, \seq_map_variable:ccn",
+r"}",
+r"\begin{syntax}",
+r"\cs{seq_map_variable:NNn} \meta{序列变量} \meta{变量} \Arg{代码}",
+r"\end{syntax}",
+r"依次将 \meta{序列变量} 的每个 \meta{条目} 存入（记号",
+r"列表）\meta{变量}，并应用 \meta{代码}。\meta{代码}",
+r"通常会使用 \meta{变量}，但这不是",
+r"强制的。对 \meta{变量} 的赋值是局部的。其",
+r"值在循环结束后为 \meta{序列变量} 中的最后一个 \meta{条目}，",
+r"若 \meta{序列变量} 为空则为其原值。",
+r"\meta{条目} 从左到右返回。",
+r"\end{function}",
+"",
+r"\begin{function}[rEXP,added = 2018-05-03]{\seq_map_indexed_function:NN}",
+r"\begin{syntax}",
+r"\cs{seq_map_indexed_function:NN} \meta{序列变量} \meta{函数}",
+r"\end{syntax}",
+r"将 \meta{函数} 应用于 \meta{序列变量} 中的每个条目。",
+r"\meta{函数} 应有签名 |:nn|。每次迭代",
+r"接收两个参数：\meta{索引}（即第一个条目为",
+r"|1|，然后是 |2|，依此类推）和 \meta{条目}。",
+r"\end{function}",
+"",
+r"\begin{function}[added = 2018-05-03]{\seq_map_indexed_inline:Nn}",
+r"\begin{syntax}",
+r"\cs{seq_map_indexed_inline:Nn} \meta{序列变量} \Arg{内联函数}",
+r"\end{syntax}",
+r"将 \meta{内联函数} 应用于 \meta{序列变量} 中的每个条目。",
+r"\meta{内联函数} 应由接收 \meta{索引}（即第一个条目为 |1|，",
+r"然后是 |2|，依此类推）",
+r"作为~|#1|、\meta{条目} 作为~|#2| 的代码组成。",
+r"\end{function}",
+"",
+r"\begin{function}[rEXP, added = 2023-05-10]",
+r"{",
+r"\seq_map_pairwise_function:NNN, \seq_map_pairwise_function:NcN,",
+r"\seq_map_pairwise_function:cNN, \seq_map_pairwise_function:ccN",
+r"}",
+r"\begin{syntax}",
+r"\cs{seq_map_pairwise_function:NNN} \meta{序列变量_1} \meta{序列变量_2} \meta{函数}",
+r"\end{syntax}",
+r"将 \meta{函数} 应用于两个序列中每一对条目",
+r"\meta{序列变量_1-条目}--\meta{序列变量_2-条目}，",
+r"从左到右返回两个序列中的条目。\meta{函数}",
+r"每次迭代接收两个 \texttt{n}-型参数。映射",
+r"在",
+r"到达任一序列的末尾时终止（即条目较少的",
+r"序列决定迭代次数",
+r"）。",
+r"\end{function}",
+"",
+r"\begin{function}[rEXP, updated = 2012-06-29]{\seq_map_break:}",
+r"\begin{syntax}",
+r"\cs{seq_map_break:}",
+r"\end{syntax}",
+r"用于在 \meta{序列变量} 中所有条目处理完之前终止",
+r"\cs[no-index]{seq_map_\ldots} 函数。这",
+r"通常在条件语句中发生，例如",
+]
+
+assert len(lines) == 68, "expected 68, got %d" % len(lines)
+
+p = "C001.txt"
+with open(p, "r", encoding="utf-8") as f:
+    txt = f.read()
+newblock = "###SEG 0003###\n" + "\n".join(lines) + "\n"
+txt2 = re.sub(r"###SEG 0003###.*?(?=###SEG 0004###)", lambda m: newblock, txt, flags=re.S)
+with open(p, "w", encoding="utf-8", newline="\n") as f:
+    f.write(txt2)
+print("done, lines:", len(lines))

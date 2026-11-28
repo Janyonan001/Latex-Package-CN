@@ -1,0 +1,709 @@
+###SEG 0012###
+
+###SEG 0013###
+
+\begin{variable}{\l_@@_tmp_tl}
+本模块的通用临时变量。
+###SEG 0014###
+\end{variable}
+
+\begin{variable}{\l_@@_name_str, \l_@@_text_str}
+用于在创建消息时保存宏包模块信息。
+###SEG 0015###
+\end{variable}
+
+\subsection{内部辅助}
+
+\begin{variable}{\s_@@_mark,\s_@@_stop}
+内部扫描标记。
+###SEG 0016###
+\end{variable}
+
+\begin{macro}[EXP]{\@@_use_none_delimit_by_s_stop:w}
+吞掉内容直到某个扫描标记为止的函数。
+###SEG 0017###
+\end{macro}
+
+\subsection{创建消息}
+
+消息的创建与使用是分开的，因此这里的
+代码有两部分。首先是一套创建消息文本的
+机制。这相当简单，因为实际上没有太多事可做。
+
+\begin{variable}{\c_@@_text_prefix_tl, \c_@@_more_text_prefix_tl}
+消息文本存放的位置。
+###SEG 0018###
+\end{variable}
+
+\begin{macro}[EXP,pTF]{\msg_if_exist:nn}
+测试包含消息文本的控制序列是否
+存在。
+###SEG 0019###
+\end{macro}
+
+\begin{macro}{\@@_chk_if_free:nn}
+此辅助宏类似于 \cs{__kernel_chk_if_free_cs:N}，用于
+用 \cs{msg_new:nnnn} 定义消息时。
+###SEG 0020###
+\end{macro}
+
+\begin{macro}
+{
+\msg_new:nnnn, \msg_new:nnee, \msg_new:nnxx,
+\msg_new:nnn,  \msg_new:nne,  \msg_new:nnx
+}
+\begin{macro}{\msg_set:nnnn, \msg_set:nnn}
+设置一条消息只是把相应的文本
+保存到两个函数中。先做一次健全性检查。
+###SEG 0021###
+\end{macro}
+\end{macro}
+
+\subsection{消息：支持函数与文本}
+
+\begin{variable}
+{
+\c_@@_coding_error_text_tl ,
+\c_@@_continue_text_tl     ,
+\c_@@_critical_text_tl     ,
+\c_@@_fatal_text_tl        ,
+\c_@@_help_text_tl         ,
+\c_@@_no_info_text_tl      ,
+\c_@@_on_line_text_tl      ,
+\c_@@_return_text_tl       ,
+\c_@@_trouble_text_tl
+}
+供消息使用的简单文本片段。
+###SEG 0022###
+\end{variable}
+
+\begin{macro}{\msg_line_number:, \msg_line_context:}
+用于漂亮地写出行号。\cs{msg_line_context:} 在此之前
+已建立，因此此处不使用 \texttt{new}。
+###SEG 0023###
+\end{macro}
+
+\subsection{显示消息：底层机制}
+
+\begin{macro}{\@@_interrupt:Nnnn}
+\begin{macro}{\@@_no_more_text:nnnn}
+遗憾的是，这个底层中断宏相当晦涩。
+视是否有附加信息可用，对如何组织进一步帮助
+有不同的选择。我们把附加帮助文本和消息本身
+按此顺序交给一个包装辅助宏，因为我们
+必须先设置 \TeX{} 的 \tn{errhelp} 寄存器，然后才
+发出 \tn{errmessage}。为了处理严重或致命错误、
+有无帮助文本的各种情形，需要做一些参数
+传递。
+###SEG 0024###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_interrupt_wrap:nnn}
+\begin{macro}{\@@_interrupt_text:n, \@@_interrupt_more_text:n}
+先用附加帮助 |#1| 设置 \TeX{} 的 \tn{errhelp} 寄存器，
+然后用 |#2| 构造一条美观的错误消息。所有事情都
+用 \texttt{e}-型展开来完成，因为两类文本的换行
+标记不同，需要正确地设置。
+辅助宏 \cs{@@_interrupt_more_text:n} 收到的参数
+是一个已按行换行的字符串，因而不受展开影响。
+我们必须把主文本分成两部分，因为只有\enquote{消息}
+本身用引线换行：通用帮助则按满宽换行。
+我们还必须为 \tn{errmessage} 本身所用的两个字符
+留出余地。
+###SEG 0025###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_interrupt:n}
+这个过程的关键部分从让消息与日志
+主体之间产生一些视觉分隔开始。错误消息需要
+在把所有东西都做成\enquote{不可见}的情况下打印出来：
+\TeX{} 自身的信息涉及调用 \tn{errmessage} 的那个宏，
+以及 \tn{errmessage} 参数的末尾，
+包括闭合花括号。我们用一个活动字符 |!|
+来调用 \tn{errmessage} 原语，
+并用 \cs{use_none:n} \Arg{空格} 结束它的参数，
+它用空格填满输出。两个末尾闭合花括号
+也被变成空格以隐藏起来。我们修改活动 |!| 定义
+所在的组在发出消息之前就结束：这保证了在命令行
+输入 |I| 插入的记号是在消息完全清理完毕之后
+才插入的。
+
+定义在 \pkg{l3file} 中的辅助宏 \cs{__kernel_iow_with:Nnn}
+期望接收一个 \meta{整数变量}、一个整数 \meta{值}，
+以及一些 \meta{代码}。它在确保该 \meta{整数变量}
+取给定 \meta{值} 之后运行 \meta{代码}，然后在需要时
+恢复该 \meta{整数变量} 的原值。我们用它来确保
+\tn{newlinechar} 为 $10$（这是 \cs{iow_newline:}
+正常工作所需），并确保 \tn{errorcontextlines} 为 $-1$，
+以避免显示无关上下文。注意，恢复这些整数的原值
+需要在 \tn{errmessage} 之后插入记号，这些记号会
+挡住用户可能插入的记号。
+这是不可避免的。
+###SEG 0026###
+\end{macro}
+
+\subsection{显示消息}
+
+错误消息由 \LaTeX{} 负责处理，因此 \TeX{} 的错误消息被禁用。
+###SEG 0027###
+
+\begin{macro}[EXP]
+{
+\msg_fatal_text:n    ,
+\msg_critical_text:n ,
+\msg_error_text:n    ,
+\msg_warning_text:n  ,
+\msg_info_text:n
+}
+\begin{macro}[EXP]{\@@_text:nn}
+\begin{macro}[EXP]{\@@_text:n}
+一个发出消息的函数：文本和顺序原则上都
+可以改变。内核消息的宏包模块名可能为空，
+因此为一个空格走了一条略显曲折的代码路径。
+###SEG 0028###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{variable}{\g_msg_module_name_prop, \g_msg_module_type_prop}
+用于存储公开的宏包模块信息：内核数据
+会预先设置好。
+###SEG 0029###
+\end{variable}
+
+\begin{macro}[EXP]{\msg_module_type:n}
+上下文页脚信息，并有可能给宏包模块一个
+替代名称。
+###SEG 0030###
+\end{macro}
+
+\begin{macro}[EXP]{\msg_module_name:n, \msg_see_documentation_text:n}
+上下文页脚信息，并有可能给宏包模块一个
+替代名称。
+###SEG 0031###
+\end{macro}
+
+\begin{macro}{\@@_class_new:nn}
+###SEG 0032###
+\end{macro}
+
+\begin{macro}
+{
+\msg_fatal:nnnnnn ,
+\msg_fatal:nnnnn  ,
+\msg_fatal:nnnn   ,
+\msg_fatal:nnn    ,
+\msg_fatal:nn     ,
+\msg_fatal:nnVV   ,
+\msg_fatal:nnVn   ,
+\msg_fatal:nnnV   ,
+\msg_fatal:nnV    ,
+\msg_fatal:nneeee ,
+\msg_fatal:nneee  ,
+\msg_fatal:nnxxxx ,
+\msg_fatal:nnxxx  ,
+\msg_fatal:nnnee  ,
+\msg_fatal:nnee   ,
+\msg_fatal:nnnxx  ,
+\msg_fatal:nnxx   ,
+\msg_fatal:nnnx   ,
+\msg_fatal:nnne   ,
+\msg_fatal:nne    ,
+\msg_fatal:nnx
+}
+\begin{macro}{\@@_fatal_exit:}
+对于致命错误，在错误消息发出之后 \TeX{} 直接退出。我们强制
+退出而不使用 \tn{end}，因为这样无论我们是否处于
+正常情况下运行本不能结束的上下文中都没有关系。
+###SEG 0033###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\msg_critical:nnnnnn ,
+\msg_critical:nnnnn  ,
+\msg_critical:nnnn   ,
+\msg_critical:nnn    ,
+\msg_critical:nn     ,
+\msg_critical:nnVV   ,
+\msg_critical:nnVn   ,
+\msg_critical:nnnV   ,
+\msg_critical:nnV    ,
+\msg_critical:nneeee ,
+\msg_critical:nneee  ,
+\msg_critical:nnxxxx ,
+\msg_critical:nnxxx  ,
+\msg_critical:nnnee  ,
+\msg_critical:nnee   ,
+\msg_critical:nnnxx  ,
+\msg_critical:nnxx   ,
+\msg_critical:nnnx   ,
+\msg_critical:nnne   ,
+\msg_critical:nne    ,
+\msg_critical:nnx
+}
+没那么严重：只需结束当前文件。
+###SEG 0034###
+\end{macro}
+
+\begin{macro}
+{
+\msg_error:nnnnnn ,
+\msg_error:nnnnn  ,
+\msg_error:nnnn   ,
+\msg_error:nnn    ,
+\msg_error:nn     ,
+\msg_error:nnVV   ,
+\msg_error:nnVn   ,
+\msg_error:nnnV   ,
+\msg_error:nnV    ,
+\msg_error:nneeee ,
+\msg_error:nneee  ,
+\msg_error:nnxxxx ,
+\msg_error:nnxxx  ,
+\msg_error:nnnee  ,
+\msg_error:nnee   ,
+\msg_error:nnnxx  ,
+\msg_error:nnxx   ,
+\msg_error:nnnx   ,
+\msg_error:nnne   ,
+\msg_error:nne    ,
+\msg_error:nnx
+}
+对于错误，会调用中断例程。我们检查是否存在
+一条\enquote{附加文本}，方法是把那个控制序列与一个
+永久为空的文本做比较。这里还必须取消引导版本的
+定义。
+###SEG 0035###
+\end{macro}
+
+\begin{macro}
+{
+\@@_info_aux:NNnnnnnn ,
+\msg_warning:nnnnnn ,
+\msg_warning:nnnnn  ,
+\msg_warning:nnnn   ,
+\msg_warning:nnn    ,
+\msg_warning:nn     ,
+\msg_warning:nnVV   ,
+\msg_warning:nnVn   ,
+\msg_warning:nnnV   ,
+\msg_warning:nnV    ,
+\msg_warning:nneeee ,
+\msg_warning:nneee  ,
+\msg_warning:nnxxxx ,
+\msg_warning:nnxxx  ,
+\msg_warning:nnnee  ,
+\msg_warning:nnee   ,
+\msg_warning:nnnxx  ,
+\msg_warning:nnxx   ,
+\msg_warning:nnnx   ,
+\msg_warning:nnne   ,
+\msg_warning:nne    ,
+\msg_warning:nnx    ,
+\msg_note:nnnnnn ,
+\msg_note:nnnnn  ,
+\msg_note:nnnn   ,
+\msg_note:nnn    ,
+\msg_note:nn     ,
+\msg_note:nnVV   ,
+\msg_note:nnVn   ,
+\msg_note:nnnV   ,
+\msg_note:nnV    ,
+\msg_note:nneeee ,
+\msg_note:nneee  ,
+\msg_note:nnxxxx ,
+\msg_note:nnxxx  ,
+\msg_note:nnnee  ,
+\msg_note:nnee   ,
+\msg_note:nnnxx  ,
+\msg_note:nnxx   ,
+\msg_note:nnnx   ,
+\msg_note:nnne   ,
+\msg_note:nne    ,
+\msg_note:nnx    ,
+\msg_info:nnnnnn ,
+\msg_info:nnnnn  ,
+\msg_info:nnnn   ,
+\msg_info:nnn    ,
+\msg_info:nn     ,
+\msg_info:nnVV   ,
+\msg_info:nnVn   ,
+\msg_info:nnnV   ,
+\msg_info:nnV    ,
+\msg_info:nneeee ,
+\msg_info:nneee  ,
+\msg_info:nnxxxx ,
+\msg_info:nnxxx  ,
+\msg_info:nnnee  ,
+\msg_info:nnee   ,
+\msg_info:nnnxx  ,
+\msg_info:nnxx   ,
+\msg_info:nnnx   ,
+\msg_info:nnne   ,
+\msg_info:nne    ,
+\msg_info:nnx
+}
+警告与信息消息不带任何装饰。警告被打印到终端，
+而信息消息可以只进入日志，或同时进入日志
+与终端。
+###SEG 0036###
+\end{macro}
+
+\begin{macro}
+{
+\msg_term:nnnnnn ,
+\msg_term:nnnnn  ,
+\msg_term:nnnn   ,
+\msg_term:nnn    ,
+\msg_term:nn     ,
+\msg_term:nnVV   ,
+\msg_term:nnVn   ,
+\msg_term:nnnV   ,
+\msg_term:nnV    ,
+\msg_term:nneeee ,
+\msg_term:nneee  ,
+\msg_term:nnxxxx ,
+\msg_term:nnxxx  ,
+\msg_term:nnnee  ,
+\msg_term:nnee   ,
+\msg_term:nnnxx  ,
+\msg_term:nnxx   ,
+\msg_term:nnnx   ,
+\msg_term:nnne   ,
+\msg_term:nne    ,
+\msg_term:nnx    ,
+\msg_log:nnnnnn ,
+\msg_log:nnnnn  ,
+\msg_log:nnnn   ,
+\msg_log:nnn    ,
+\msg_log:nn     ,
+\msg_log:nnVV   ,
+\msg_log:nnVn   ,
+\msg_log:nnnV   ,
+\msg_log:nnV    ,
+\msg_log:nneeee ,
+\msg_log:nneee  ,
+\msg_log:nnxxxx ,
+\msg_log:nnxxx  ,
+\msg_log:nnnee  ,
+\msg_log:nnee   ,
+\msg_log:nnnxx  ,
+\msg_log:nnxx   ,
+\msg_log:nnnx   ,
+\msg_log:nnne   ,
+\msg_log:nne    ,
+\msg_log:nnx
+}
+\enquote{Log} 数据与信息消息非常相似，但不添加任何
+额外内容。
+\enquote{Term} 用于通过终端与用户通信，例如诊断
+消息与调试。它与\enquote{log} 消息相似，但使用
+终端输出。
+###SEG 0037###
+\end{macro}
+
+\begin{macro}
+{
+\msg_none:nnnnnn ,
+\msg_none:nnnnn  ,
+\msg_none:nnnn   ,
+\msg_none:nnn    ,
+\msg_none:nn     ,
+\msg_none:nnVV   ,
+\msg_none:nnVn   ,
+\msg_none:nnnV   ,
+\msg_none:nnV    ,
+\msg_none:nneeee ,
+\msg_none:nneee  ,
+\msg_none:nnxxxx ,
+\msg_none:nnxxx  ,
+\msg_none:nnnee  ,
+\msg_none:nnee   ,
+\msg_none:nnnxx  ,
+\msg_none:nnxx   ,
+\msg_none:nnnx   ,
+\msg_none:nnne   ,
+\msg_none:nne    ,
+\msg_none:nnx
+}
+需要 \texttt{none} 这种消息类型，以便吞掉输入。
+###SEG 0038###
+\end{macro}
+
+\begin{macro}
+{
+\msg_show:nnnnnn ,
+\msg_show:nnnnn  ,
+\msg_show:nnnn   ,
+\msg_show:nnn    ,
+\msg_show:nn     ,
+\msg_show:nnVV   ,
+\msg_show:nnVn   ,
+\msg_show:nnnV   ,
+\msg_show:nnV    ,
+\msg_show:nneeee ,
+\msg_show:nneee  ,
+\msg_show:nnxxxx ,
+\msg_show:nnxxx  ,
+\msg_show:nnnee  ,
+\msg_show:nnee   ,
+\msg_show:nnnxx  ,
+\msg_show:nnxx   ,
+\msg_show:nnnx   ,
+\msg_show:nnne   ,
+\msg_show:nne    ,
+\msg_show:nnx
+}
+\begin{macro}{\@@_show:n, \@@_show:w, \@@_show_dot:w, \@@_show:nn}
+\texttt{show} 消息类型用于 \cs{seq_show:N} 及
+类似的复杂数据结构。给给定文本包上一个
+末尾句号（后面会用到），然后交给 \cs{@@_show:n}。若
+存在 |\\>~|（或整个文本以 |>~| 开头），我们就在那里
+断开，打印第一部分，并用 \tn{showtokens} 显示
+第二部分（\cs{exp_after:w} 保证显示美观）。注意
+该原语会在前面加一个 |>~|、在末尾加一个句号。正因
+如此，我们在包装前先加了末尾句号，之后再把它
+去掉。若不存在 |\\>~|，做法相同，但第二部分为空，
+这会多出一个多余但不可避免的 |>~.|。
+###SEG 0039###
+\end{macro}
+\end{macro}
+
+结束该组，以消除 \cs{@@_class_new:nn}。
+###SEG 0040###
+
+\begin{macro}[EXP]{\msg_show_item:n}
+\begin{macro}[EXP]{\msg_show_item_unbraced:n}
+\begin{macro}[EXP]{\msg_show_item:nn}
+\begin{macro}[EXP]{\msg_show_item_unbraced:nn}
+变量中的每一项都用以下函数之一来
+格式化。我们不能使用 |\\| 之类，因为这些简写
+只能在定义消息时使用，不能出现在消息的
+参数内部。这里我们需要直接使用 |^^J|，因为 \pkg{l3file}
+尚未加载。
+###SEG 0041###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_class_chk_exist:nT}
+检查某个消息类别是否存在。我们用
+\cs{cs_if_free:cTF} 而非 \cs{cs_if_exist:cTF} 来构造，因为
+那样可以避免在不必要时过早读取第二个参数。
+###SEG 0042###
+\end{macro}
+
+\begin{variable}{\l_@@_class_tl, \l_@@_current_class_tl}
+重定向系统所需的支持变量。
+###SEG 0043###
+\end{variable}
+
+\begin{variable}{\l_@@_redirect_prop}
+用于按名单独命名的消息的重定向
+###SEG 0044###
+\end{variable}
+
+\begin{variable}{\l_@@_hierarchy_seq}
+在重定向时，把消息名拆成一个序列：
+|{/module/submodule}|、|{/module}| 与 |{}|。
+###SEG 0045###
+\end{variable}
+
+\begin{variable}{\l_@@_class_loop_seq}
+顺着重定向检查循环时遇到的各类别。
+###SEG 0046###
+\end{variable}
+
+\begin{macro}{\@@_use:nnnnnnn}
+\begin{macro}
+{
+\@@_use_redirect_name:n  , \@@_use_hierarchy:nwwN ,
+\@@_use_redirect_module:n, \@@_use_code:
+}
+实际使用一条消息是一个多步过程。首先，对所
+请求的消息与类别做一些安全检查。然后把代码与
+参数暂存起来，避免到处传递。对 \cs{@@_use_code:}
+的赋值类似于 \cs{tl_set:Nn}。
+最终发出消息时，所用的 \cs{l_@@_class_tl}
+是调用 \cs{@@_use_code:} 时的当前值。
+这里也是一个合适的位置：若加载了 \pkg{trace} 宏包，
+可以抑制跟踪输出，因为所有（不可展开的）消息都
+经过此辅助宏。
+###SEG 0047###
+第一项检查针对单条消息的重定向。若它
+适用，则不再尝试进一步的重定向。否则，把
+消息名拆成 \meta{宏包名}、\meta{子模块} 与
+\meta{消息}（可以带任意个数的斜杠），并把
+|{/module/submodule}|、|{/module}| 与 |{}| 存入
+\cs{l_@@_hierarchy_seq}。然后我们遍历这个序列，应用
+最具体的那条重定向。
+###SEG 0048###
+此时，\cs{l_@@_hierarchy_seq} 的各项就是
+我们应在其上查找重定向的各个层级。
+比 \cs{@@_use_redirect_module:n} 的参数更不具体的
+重定向不予尝试。该参数在类别重定向时为空，
+在宏包模块重定向时为 \texttt{/module}，依此类推。
+遍历该序列以找到最具体的重定向，其宏包模块为
+|##1|。在检测完 |##1| 等于参数 |#1|
+（允许的最不具体重定向）的重定向之后，
+循环即被中断。找到重定向后，中断映射；
+若该重定向的目标是同一类别，
+就用该类别输出代码，否则把目标设为新的当前类别，
+并继续查找进一步的重定向。那些重定向
+至少应与 |##1| 同样具体。
+###SEG 0049###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\msg_redirect_name:nnn}
+按名指定的消息总是使用给定的类别，即使该
+类别还会被进一步重定向。目标类别为空时，取消该
+消息已有的任何重定向。
+###SEG 0050###
+\end{macro}
+
+\begin{macro}{\msg_redirect_class:nn, \msg_redirect_module:nnn}
+\begin{macro}{\@@_redirect:nnn, \@@_redirect_loop_chk:nnn}
+\begin{macro}{\@@_redirect_loop_list:n}
+若目标类别为空，则消除对应的
+重定向。否则添加该重定向。然后我们必须检查
+是否存在循环：作为初始化，先把初始类别存入
+\cs{l_@@_current_class_tl}。
+###SEG 0051###
+由于多重重定向只能按越来越具体的方向发生，
+循环要求所有步骤都具有相同的
+具体程度。因此，新重定向只能与针对完全相同
+宏包模块 |#1|（而非子模块）的其他
+重定向形成循环。
+完成上面的一些初始化后，顺着 \cs{l_@@_class_tl}
+沿重定向前进，并在 \cs{l_@@_class_loop_seq} 中记录
+遇到的各个类别。从某类别指向其自身的重定向，
+或不存在重定向，都意味着没有循环。
+指向初始类别的重定向标志着一个循环。
+为打破循环，我们必须决定取消哪条重定向。
+用户多半希望新添加的重定向保持有效、不再
+继续重定向。因此我们删除从 |#2| 出发的重定向，
+它是新重定向的目标。注意，底层的任何函数都不
+发出消息：否则消息系统自身的一条消息
+可能导致无限循环。
+###SEG 0052###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{内核专用函数}
+
+\begin{macro}{\__kernel_msg_show_eval:Nn, \__kernel_msg_log_eval:Nn, \@@_show_eval:nnN}
+一个用于 \cs{int_show:n} 及类似函数的简写，它把
+|#1|（一个如 \cs{int_eval:n} 的函数）作用于表达式 |#2|
+的结果传给 \cs{tl_show:n}。使用 \texttt{f}-型展开
+确保 |#1| 是在调用显示命令的作用域内展开，
+而不是在 \cs{iow_wrap:nnnN} 创建的组内展开。这一点
+只在涉及 \tn{currentgrouplevel} 或 \tn{currentgrouptype} 的
+表达式中才重要。另一方面，我们又希望表达式
+用通常的转义字符转换为字符串，因此要在包装代码
+之内完成。
+###SEG 0053###
+\end{macro}
+
+这些完全是为了对旧版 \pkg{xparse} 的支持而保留的。
+
+\begin{macro}{\__kernel_msg_new:nnnn, \__kernel_msg_new:nnn}
+###SEG 0054###
+\end{macro}
+
+\begin{macro}
+{
+\__kernel_msg_info:nnxx    ,
+\__kernel_msg_warning:nnx  ,
+\__kernel_msg_warning:nnxx ,
+\__kernel_msg_error:nnx    ,
+\__kernel_msg_error:nnxx   ,
+\__kernel_msg_error:nnxxx
+}
+###SEG 0055###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\__kernel_msg_expandable_error:nnn ,
+\__kernel_msg_expandable_error:nnf ,
+\__kernel_msg_expandable_error:nnff
+}
+###SEG 0056###
+\end{macro}
+
+\subsection{内部消息}
+
+实现消息系统本身所需要的
+错误消息。
+###SEG 0057###
+
+供早期内核模块使用的消息，外加少量
+供 \pkg{l3keys} 使用、覆盖编码错误的消息。
+###SEG 0058###
+
+有些错误只出现在可展开的设置中，
+因此不需要\enquote{附加文本}参数。
+###SEG 0059###
+
+\enquote{\texttt{show}} 系列函数所用的消息。
+###SEG 0060###
+
+系统层消息
+###SEG 0061###
+
+\subsection{可展开错误}
+
+\begin{macro}[EXP]{\__kernel_msg_expandable_error:nn}
+在仅能展开的上下文中，我们不能使用常规的
+报错手段。取而代之，我们依赖一个底层 \TeX{} 错误，
+它由展开一个参数文本为``|?|''的宏 \cs{???} 引起
+（|?| 可以是任何记号），我们随后在其后接上别的东西
+（这里是一个空格）。这会显示
+出上下文，而多亏了那个看起来奇怪的 \cs{use:n}，上下文为
+###SEG 0062###
+换言之，\TeX{} 正在处理 \cs{use:n} 的参数，
+该参数为 \cs{???} \meta{空格} |!| \meta{错误类别} |:| \meta{错误消息}。
+###SEG 0063###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\msg_expandable_error:nnnnnn ,
+\msg_expandable_error:nnnnn  ,
+\msg_expandable_error:nnnn   ,
+\msg_expandable_error:nnn    ,
+\msg_expandable_error:nn     ,
+\msg_expandable_error:nneeee ,
+\msg_expandable_error:nneee  ,
+\msg_expandable_error:nnee   ,
+\msg_expandable_error:nne    ,
+\msg_expandable_error:nnffff ,
+\msg_expandable_error:nnfff  ,
+\msg_expandable_error:nnff   ,
+\msg_expandable_error:nnf
+}
+由 csname 构造出的命令
+\cs{c_@@_text_prefix_tl} |#1 / #2|
+带四个参数并构造错误文本，然后以适当的展开方式交给
+\cs{__kernel_msg_expandable_error:nn}：与普通消息一样，
+参数先被转换为字符串，然后消息被完全展开。
+宏包模块名也必须一并确定。
+###SEG 0064###
+\end{macro}
+
+\subsection{消息格式化}
+
+###SEG 0065###
+
+###SEG 0066###
+
+\end{implementation}
+
+\PrintIndex

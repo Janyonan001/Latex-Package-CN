@@ -1,0 +1,1296 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3fp-basics.dtx
+
+版权（C）2011-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+该许可证的最新版本位于文件
+之中，具体地址如下：
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3fp-basics} 模块\\
+浮点算术^^A
+}
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3fp-basics} 实现}
+
+###SEG 0002###
+
+###SEG 0003###
+
+\pkg{l3fp-basics} 模块实现两个浮点数的加法、减法、
+乘法和除法，以及对一个浮点数的绝对值和变号操作。
+本模块实现的所有操作产生将操作的无限精确结果
+舍入到最接近浮点数的结果。
+
+下面使用的一些算法与 David Goldberg 在
+
+
+\enquote{What Every Computer Scientist Should Know About
+Floating Point Arithmetic} 中描述的一些算法非常相似，
+可在 \texttt{http://cr.yp.to/2005-590/goldberg.pdf} 找到。
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_abs:N   ,
+\@@_parse_word_logb:N  ,
+\@@_parse_word_sign:N  ,
+\@@_parse_word_sqrt:N  ,
+}
+一元函数。
+###SEG 0004###
+\end{macro}
+
+\subsection{加法与减法}
+
+我们在此定义两个函数 \cs{@@_-_o:ww} 和 \cs{@@_+_o:ww}，
+它们对两个浮点操作数执行减法和加法，
+并在结果后展开记号一次。
+
+一个更隐晦的函数 \cs{@@_add_big_i_o:wNww} 在 
+\pkg{l3fp-expo} 中使用。
+
+逻辑如下：
+\begin{itemize}
+\item \cs{@@_-_o:ww} 调用 
+\cs{@@_+_o:ww} 完成工作，
+翻转第二个操作数的符号；
+\item \cs{@@_+_o:ww} 根据浮点数的类型分派，
+调用专门的辅助函数；
+\item 除了两个正规浮点数相加之外的所有情况，
+我们根据符号返回其中一个操作数，
+或在 $\infty - \infty$ 的情况下检测无效操作；
+\item 对于正规浮点数，比较符号；
+\item 要添加相同符号或相反符号的两个浮点数，
+将较小数的尾位移位以匹配较大数，
+执行尾数的加法或减法，检查进位，舍入，
+并使用 \cs[no-index]{@@_basics_pack_
+\ldots{}} 函数打包。
+\end{itemize}
+最棘手的部分是在加减正规浮点数时正确舍入。
+
+\subsubsection{符号、指数与特殊数字}
+
+\begin{macro}[EXP]{\@@_-_o:ww}
+\cs{@@_+_o:ww} 辅助函数有一个钩子：
+它在第一个 \cs{s_@@} 和 \cs{@@_chk:w} 之间接受一个参数，
+该参数应用于第二个操作数的符号。
+将钩子定位在那里意味着 \cs{@@_+_o:ww} 仍然可以执行
+其后跟 \cs{s_@@} 的健全性检查。
+###SEG 0005###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_+_o:ww}
+此函数要么直接用空 |#1| 调用以计算加法，
+要么由 \cs{@@_-_o:ww} 用 
+\cs{@@_neg_sign:N} 作为 |#1| 调用
+以计算减法，在这种情况下应更改第二个操作数的符号。
+如果 \meta{types} |#2| 和 |#4| 相同，
+则分派到情况 |#2|（$0$、$1$、$2$ 或 $3$），
+在其中我们调用专门函数：
+借助 \cs{int_value:w}，它们接收调整后的 \meta{sign_2}
+（|#1#5| 的展开）作为参数。
+如果 \meta{types} 不同，结果简单地是具有最高 \meta{type} 的浮点数。
+由于情况 $3$（用于两个 \texttt{nan}）也选择第一个操作数，
+我们也可以在 \meta{type_1} 大于 \meta{type_2} 时使用它。
+还要注意，在那种情况下我们不需要担心 \meta{sign_2}，
+因为第二个操作数被丢弃。
+###SEG 0006###
+\end{macro}
+\begin{macro}[EXP]{\@@_add_return_ii_o:Nww}
+忽略第一个操作数，返回第二个，
+但使用符号 |#1| 而不是 |#4|。
+像往常一样，在浮点数之后展开。
+###SEG 0007###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_add_zeros_o:Nww}
+添加两个零产生 \cs{c_zero_fp}，
+除非两个零都是 $-0$。
+###SEG 0008###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_add_inf_o:Nww}
+如果两个无穷符号相同，就返回那个无穷，
+否则是无效操作。
+我们通过测试调整后的 \meta{sign_2}（|#1|）和
+\meta{sign_2}（|#4|）是否相同
+来找出无效操作是加法还是减法。
+###SEG 0009###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_add_normal_o:Nww}
+\begin{quote}
+\cs{@@_add_normal_o:Nww} \meta{sign_2}
+\cs{s_@@} \cs{@@_chk:w} |1| \meta{sign_1}
+\meta{exp_1} \meta{body_1} \cs{@@_sep:}
+\cs{s_@@} \cs{@@_chk:w} |1| \meta{initial sign_2}
+\meta{exp_2} \meta{body_2} \cs{@@_sep:}
+\end{quote}
+我们现在有两个正规数要相加，
+在执行加法之前必须更仔细地检查符号和指数。
+###SEG 0010###
+\end{macro}
+
+\subsubsection{绝对加法}
+
+在本小节中，我们执行两个正正规数的加法。
+
+\begin{macro}[EXP]{\@@_add_npos_o:NnwNnw}
+\begin{quote}
+\cs{@@_add_npos_o:NnwNnw} \meta{sign_1} 
+\meta{exp_1} \meta{body_1}
+\cs{@@_sep:} \cs{s_@@} \cs{@@_chk:w} |1| \meta{initial sign_2}
+\meta{exp_2} \meta{body_2} \cs{@@_sep:}
+\end{quote}
+由于我们做的是加法，最终符号是 \meta{sign_1}。
+启动 \cs{@@_int_eval:w}，负责计算指数：
+结果和 \meta{final sign} 然后交给
+检查溢出的 \cs{@@_sanitize:Nw}。
+指数计算为最大指数 |#2| 或 |#5|，
+如果有进位则递增。
+要添加尾数，我们将较小的数字按指数之间的差缩减。
+这通过 \cs{@@_add_big_i:wNww} 或 \cs{@@_add_big_ii:wNww} 完成。
+我们需要在计算过程中带上最终符号，
+以便在最后正确舍入。
+###SEG 0011###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_add_big_i_o:wNww}
+\begin{macro}[rEXP]{\@@_add_big_ii_o:wNww}
+\begin{quote}
+\cs{@@_add_big_i_o:wNww} \meta{shift} \cs{@@_sep:} \meta{final sign}
+\meta{body_1} \cs{@@_sep:} \meta{body_2} \cs{@@_sep:}
+\end{quote}
+在 \pkg{l3fp-expo} 中使用。
+移动小数的尾数，然后用
+\cs{@@_add_significand_o:NnnwnnnnN} 相加。
+###SEG 0012###
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_add_significand_o:NnnwnnnnN}
+\begin{macro}[rEXP]
+{\@@_add_significand_pack:NNNNNNN, \@@_add_significand_test_o:N}
+\begin{quote}\raggedright
+\cs{@@_add_significand_o:NnnwnnnnN}
+\meta{rounding digit}
+\Arg{Y'_1} \Arg{Y'_2} \meta{extra-digits} \cs{@@_sep:}
+\Arg{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4}
+\meta{final sign}
+\end{quote}
+为了正确舍入，我们必须知道
+舍入应在哪个数字处发生。
+这需要知道加法是否产生整体进位。
+因此，我们现在进行计算并检查进位，然后返回并进行舍入。
+舍入在极少数情况下可能导致进位，例如
+$0.99\cdots 95 \to 1.00\cdots 0$，
+但这种情况总是产生 $10$ 的精确幂，
+很容易在最后修正结果。
+###SEG 0013###
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_add_significand_no_carry_o:wwwNN}
+\begin{quote}
+\cs{@@_add_significand_no_carry_o:wwwNN}
+\meta{8d} \cs{@@_sep:} \meta{6d} \cs{@@_sep:} \meta{2d} \cs{@@_sep:}
+\meta{rounding digit} \meta{sign}
+\end{quote}
+如果没有进位，再次抓取所有数字并舍入。
+打包函数 \cs{@@_basics_pack_high:NNNNNw} 处理
+舍入带来进位的情况。
+###SEG 0014###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_add_significand_carry_o:wwwNN}
+\begin{quote}
+\cs{@@_add_significand_carry_o:wwwNN}
+\meta{8d} \cs{@@_sep:} \meta{6d} \cs{@@_sep:} \meta{2d} \cs{@@_sep:}
+\meta{rounding digit} \meta{sign}
+\end{quote}
+有进位的情况非常相似。
+舍入甚至可以将第一位数字从 $1$ 提高到 $2$，但我们不在乎。
+###SEG 0015###
+\end{macro}
+
+\subsubsection{绝对减法}
+
+\begin{macro}[EXP]{\@@_sub_npos_o:NnwNnw}
+\begin{macro}[EXP]{\@@_sub_eq_o:Nnwnw, \@@_sub_npos_ii_o:Nnwnw}
+\begin{quote}
+\cs{@@_sub_npos_o:NnwNnw}
+\meta{sign_1} \meta{exp_1} \meta{body_1} \cs{@@_sep:}
+\cs{s_@@} \cs{@@_chk:w} |1|
+\meta{initial sign_2} \meta{exp_2} \meta{body_2} \cs{@@_sep:}
+\end{quote}
+在某些模式下正确舍入需要知道结果的符号是什么。
+因此，我们首先比较指数和尾数。
+如果数字重合，返回零。
+如果第二个数字更大，交换数字并用
+\meta{sign_1} 的相反数调用 \cs{@@_sub_npos_i_o:Nnwnw}。
+###SEG 0016###
+\end{macro}\end{macro}
+
+\begin{macro}[EXP]{\@@_sub_npos_i_o:Nnwnw}
+计算完成后，\cs{@@_sanitize:Nw} 检查溢出/下溢。
+它需要 \meta{final sign} 和 \meta{exponent}
+（由 \cs{@@_sep:} 分隔）。
+启动整数表达式求指数，
+该指数从最大数字的指数开始，
+如果两个数字非常接近则可能减少。
+如果两个数字具有相同指数，调用 \texttt{near} 辅助函数。
+否则，缩减 $y$，然后调用 \texttt{far} 辅助函数
+来计算两个尾数之间的差。
+注意我们缩减的量比预期少 $1$。
+###SEG 0017###
+\end{macro}
+\begin{macro}[rEXP]{\@@_sub_back_near_o:nnnnnnnnN}
+\begin{macro}[rEXP]
+{\@@_sub_back_near_pack:NNNNNNw, \@@_sub_back_near_after:wNNNNw}
+\begin{quote}
+\cs{@@_sub_back_near_o:nnnnnnnnN}
+\Arg{Y_1} \Arg{Y_2} \Arg{Y_3} \Arg{Y_4}
+\Arg{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4}
+\meta{final sign}
+\end{quote}
+在这种情况下，减法是精确的，因此我们丢弃
+\meta{final sign} |#9|。
+$10^{9}$ 和 $1.1\cdot10^{9}$ 的非常大的移位在这里是不必要的，
+但允许辅助函数稍后重用。
+每个整数表达式产生一个 $10$ 位数字的结果。
+如果得到的 $16$ 位数字以 $0$ 开头，
+那么我们需要移动组，用尾随零填充。
+###SEG 0018###
+\end{macro}\end{macro}
+
+\begin{macro}[rEXP]{\@@_sub_back_shift:wnnnn}
+\begin{macro}[rEXP]
+{
+\@@_sub_back_shift_ii:ww,
+\@@_sub_back_shift_iii:NNNNNNNNw,
+\@@_sub_back_shift_iv:nnnnw
+}
+\begin{quote}
+\cs{@@_sub_back_shift:wnnnn} \cs{@@_sep:}
+\Arg{Z_1} \Arg{Z_2} \Arg{Z_3} \Arg{Z_4} \cs{@@_sep:}
+\end{quote}
+调用此函数时 $\meta{Z_1}\leq 999$。
+用 \tn{number} 从 \meta{Z_1} \meta{Z_2} 中修剪前导零
+（我们不一次完成所有四个块，因为非零块会溢出 \TeX{} 的整数）。
+如果前两个块为零，
+辅助函数接收空 |#1| 并从 |#2#30| 中修剪前导零，
+产生介于 $7$ 和~$16$ 之间的总移位到指数。
+否则我们从 |#1| 单独得到移位，产生介于 $1$ 和~$6$ 之间的结果。
+一旦指数处理完毕，
+从 |#1#2#3| 中修剪前导零（当 |#1| 为空时，
+|#2#3| 前面的空格被忽略），
+得到四个 $4$~位数字块并最终清理。
+添加尾随零以便可以安全地抓取数字。
+###SEG 0019###
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_sub_back_far_o:NnnwnnnnN}
+\begin{quote}\raggedright
+\cs{@@_sub_back_far_o:NnnwnnnnN}
+\meta{rounding} \Arg{Y'_1} \Arg{Y'_2} \meta{extra-digits} \cs{@@_sep:}
+\Arg{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4}
+\meta{final sign}
+\end{quote}
+如果差大于 $10^{\meta{expo_x}}$，调用 \texttt{very_far} 辅助函数。
+如果结果小于 $10^{\meta{expo_x}}$，调用 \texttt{not_far} 辅助函数。
+如果它太接近而尚不知道，即如果
+$1 \meta{Y'_1} \meta{Y'_2} = \meta{X_1} \meta{X_2} \meta{X_3} \meta{X_4} 0$，
+则调用 \texttt{quite_far} 辅助函数。
+我们使用空格和 \cs{@@_sep:} 分隔符的奇怪组合，
+以允许 \texttt{not_far} 辅助函数单独抓取每个部分，
+\texttt{very_far} 辅助函数使用 \cs{@@_pack_eight:wNNNNNNNN}，
+而 \texttt{quite_far} 轻松忽略尾数
+（使用 \cs{@@_sep:} 分隔符）。
+###SEG 0020###
+\end{macro}
+
+
+\begin{macro}[EXP]{\@@_sub_back_quite_far_o:wwNN}
+\begin{macro}[EXP]{\@@_sub_back_quite_far_ii:NN}
+最简单的情况是 $x-y$ 非常接近 $10$ 的幂，
+即 $x$ 的第一位数字是 $1$，减去 $y$ 时其他都消失。
+然后 \meta{rounding} |#3| 和 \meta{final sign} |#4|
+控制我们得到 $1$ 还是 $0.9999 9999 9999 9999$。
+在通常的舍入到最近模式下，
+只要 \meta{rounding} 数字小于或等于 $5$，我们就得到 $1$
+（记住 \meta{rounding} 数字仅在没有其他非零数字时等于 $5$）。
+###SEG 0021###
+\end{macro}\end{macro}
+
+\begin{macro}[rEXP]{\@@_sub_back_not_far_o:wwwwNN}
+在目前情况下，$x$ 和 $y$ 具有不同的指数，
+但 $y$~足够大，使得 $x-y$ 的指数小于~$x$。
+递减指数（用 |-1|）。
+然后以类似于前面看到的 \texttt{near} 辅助函数的方式进行，
+但将 $x$ 乘以~$10$（下面的 |#30| 和 |#40|），
+并带有必须考虑 \meta{rounding} 数字的额外怪癖。
+即，如果 \cs{@@_round_neg:NNN} 返回~$1$，
+我们可能需要将结果减少一个单位。
+此函数需要 \meta{final sign}~|#6|、
+|1100000000+#40-#2| 的最后一位数字和
+\meta{rounding} 数字。
+我们不是为第二个参数重新计算，
+而是注意到 \cs{@@_round_neg:NNN} 只关心其奇偶性，
+它与~|#2| 的最后一位数字的奇偶性相同。
+###SEG 0022###
+\end{macro}
+\begin{macro}[EXP]{\@@_sub_back_very_far_o:wwwwNN}
+\begin{macro}[EXP]{\@@_sub_back_very_far_ii_o:nnNwwNN}
+$x-y$ 和 $x$ 具有相同指数的情况有点棘手，
+主要是因为它不能重用相同的辅助函数。
+通过添加前导~$0$ 来移动 $y$~尾数。
+然后逻辑类似于上面的 \texttt{not_far} 函数。
+舍入稍微复杂一些：
+我们有两个 \meta{rounding} 数字 |#3| 和 |#6|
+（来自缩减和新移位）需要考虑，
+获得主结果的奇偶性需要计算。
+第一个 \cs{int_value:w} 触发第二个，因为数字未完成；
+因此我们不能用 $0$ 代替那里的 $2$。
+###SEG 0023###
+\end{macro}
+\end{macro}
+
+\subsection{乘法}
+
+\subsubsection{符号与特殊数字}
+
+\begin{macro}[EXP]{\@@_*_o:ww}
+我们通过一个辅助函数，它与 
+\cs{@@_/_o:ww} 共用。
+第一个参数是操作，用于无效操作异常。
+第二个插入公式中，以在乘法和除法之间略有不同地分派情况。
+第三个是正规浮点数的操作。
+第四个用于 \cs{@@_/_o:ww} 中需要的额外情况。
+###SEG 0024###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_mul_cases_o:nNnnww}
+分为 $10$ 种情况（除法为 $12$ 种）。
+如果两个数字都是正规的，转到情况 $0$（同号）或情况 $1$（异号）：
+在这两种情况下，调用 \cs{@@_mul_npos_o:Nww} 完成工作。
+如果第一个操作数是 \texttt{nan}，转到情况 $2$，
+其中第二个操作数被丢弃；
+如果第二个操作数是 \texttt{nan}，转到情况 $3$，
+其中第一个操作数被丢弃
+（注意与最终符号测试的奇怪交互）。
+然后我们分离第一个数字为正规而第二个为零的情况：
+这对于乘法是情况 $4$ 和 $5$，对于除法是 $10$ 和 $11$。
+否则，我们进行计算，
+将乘积 $0\times 0 = 0\times 1 = 1\times 0 = 0$
+根据组合符号分派到情况 $4$ 或 $5$，
+乘积 $0\times\infty$ 和 $\infty\times0$ 到情况 $6$ 或 $7$（无效操作），
+以及乘积 $1\times\infty = \infty\times1 = \infty\times\infty = \infty$
+到情况 $8$ 和 $9$。
+注意这两种情况（返回 $\pm\infty$）的代码
+作为参数 |#4| 插入，因为在除法的情况下它不同。
+###SEG 0025###
+\end{macro}
+
+\subsubsection{绝对乘法}
+
+在本小节中，我们执行两个正正规数的乘法。
+
+\begin{macro}[EXP]{\@@_mul_npos_o:Nww}
+\begin{quote}
+\cs{@@_mul_npos_o:Nww} \meta{final sign}
+\cs{s_@@} \cs{@@_chk:w} |1| \meta{sign_1} 
+\Arg{exp_1}  \meta{body_1} \cs{@@_sep:}
+\cs{s_@@} \cs{@@_chk:w} |1| \meta{sign_2} 
+\Arg{exp_2}  \meta{body_2} \cs{@@_sep:}
+\end{quote}
+计算后，\cs{@@_sanitize:Nw} 检查溢出或下溢。
+像我们对加法所做的那样，\cs{@@_int_eval:w} 计算指数，
+捕获来自尾数计算的任何移位。
+\meta{final sign} 需要在尾数计算中正确舍入。
+我们在此设置后展开，由 \cs{@@_mul_significand_o:nnnnNnnnn} 触发。
+
+这也在 \pkg{l3fp-convert} 中使用。
+###SEG 0026###
+\end{macro}
+\begin{macro}[rEXP]{\@@_mul_significand_o:nnnnNnnnn}
+\begin{macro}[EXP]
+{\@@_mul_significand_drop:NNNNNw, \@@_mul_significand_keep:NNNNNw}
+\begin{quote}
+\cs{@@_mul_significand_o:nnnnNnnnn}
+\Arg{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4} \meta{sign}
+\Arg{Y_1} \Arg{Y_2} \Arg{Y_3} \Arg{Y_4}
+\end{quote}
+注意定义末尾的三个 \cs{@@_sep:}。
+一个用于最后一个 \cs{@@_mul_significand_drop:NNNNNw}；
+一个用于稍后的 \cs{@@_round_digit:Nw}；
+还有一个，前面有 \cs{exp_after:w}，正确展开
+（在 \cs{@@_int_eval:w} 内），
+由 \cs{@@_basics_pack_low:NNNNNw} 使用。
+
+两个 $16$ 位整数的乘积有 $31$ 或 $32$ 位数字，
+但在计算之前不可能知道是哪一个。
+我们舍入的位置取决于数字的数量，
+在某些罕见情况下可能取决于直到最后一位的所有数字。
+因此方法是计算前 $5$ 个 $4$ 位数字块
+（第一个介于 $100$ 和 $9999$ 之间，含），
+以及剩余 $3$ 个块的紧凑版本。
+之后，数字的数量已知，
+我们可以在另一组 \cs{@@_int_eval:w} 中进行舍入。
+###SEG 0027###
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_mul_significand_test_f:NNN}
+\begin{quote}
+\cs{@@_mul_significand_test_f:NNN} \meta{sign} |1|
+\meta{digits 1--8} \cs{@@_sep:} \meta{digits 9--12} 
+\cs{@@_sep:} \meta{digits 13--16} \cs{@@_sep:}
+|+| \meta{digits 17--20} |+| \meta{digits 21--24}
+|+| \meta{digits 25--28} |+| \meta{digits 29--32} \cs{@@_sep:}
+\cs{exp_after:w} \cs{@@_sep:}
+\end{quote}
+如果 \meta{digit 1} 非零，那么对于舍入我们只关心数字 $16$ 和 $17$，
+以及进一步的数字是否为零（检查精确平局）。
+另一方面，如果 \meta{digit 1} 为零，
+我们关心数字 $17$ 和 $18$，以及进一步的数字是否为零。
+###SEG 0028###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_mul_significand_large_f:NwwNNNN}
+在此分支中，\meta{digit 1} 非零。
+因此结果是 \meta{digits 1--16}，
+加上一些取决于数字 $16$、$17$
+以及所有后续数字是否为零的舍入。
+在这里，\cs{@@_round_digit:Nw} 取数字 $17$ 及以后（作为整数表达式），
+并将其替换为适合 \cs{@@_round:NNN} 的 \meta{rounding} 数字。
+###SEG 0029###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_mul_significand_small_f:NNwwwN}
+在此分支中，\meta{digit 1} 为零。
+因此我们的结果是 \meta{digits 2--17}，
+加上一些取决于数字 $17$、$18$
+以及所有后续数字是否为零的舍入。
+$8$ 位数字 |1#3| 在 \texttt{small_pack} 辅助函数展开后，
+后跟一个数字，形成一个 $9$ 位数字。
+###SEG 0030###
+\end{macro}
+
+\subsection{除法}
+
+\subsubsection{符号与特殊数字}
+
+现在是解决四个基本运算中最难的：除法的时候了。
+
+\begin{macro}[EXP]{\@@_/_o:ww}
+过滤特殊浮点数与我们对乘法所做的非常相似，
+有一些变化。无效操作异常显示 |/| 而不是 |*|。
+在分派公式中，我们用 |-| 替换 |- 2 +|。
+正规数的情况使用 
+\cs{@@_div_npos_o:Nww} 而不是
+\cs{@@_mul_npos_o:Nww} 处理。
+还有两种额外情况：如果第一个操作数是正规的而第二个是零，
+则引发除以零异常：
+\cs{@@_mul_cases_o:NnNnww} 中 
+\cs{if_case:w} 构造的情况 $10$ 和 $11$
+作为这里的第四个参数提供。
+###SEG 0031###
+\end{macro}
+\begin{macro}[EXP]{\@@_div_npos_o:Nww}
+\begin{quote}
+\cs{@@_div_npos_o:Nww} \meta{final sign}
+\cs{s_@@} \cs{@@_chk:w} |1| \meta{sign_A} \Arg{exp A}
+\Arg{A_1} \Arg{A_2} \Arg{A_3} \Arg{A_4} \cs{@@_sep:}
+\cs{s_@@} \cs{@@_chk:w} |1| \meta{sign_Z} \Arg{exp Z}
+\Arg{Z_1} \Arg{Z_2} \Arg{Z_3} \Arg{Z_4} \cs{@@_sep:}
+\end{quote}
+我们要计算 $A/Z$。
+对于乘法，\cs{@@_sanitize:Nw} 检查溢出或下溢；
+我们为它提供 \meta{final sign}，
+以及一个整数表达式，我们在其中计算指数。
+我们设置 \cs{@@_div_significand_i_o:wnnw} 的参数，
+即通过将 $Z$ 的前 $5$ 位数字加 $1$ 获得的整数 \meta{y}
+（解释稍后给出），然后是四个 \Arg{A_{i}}，
+然后是四个 \Arg{Z_{i}}，一个 \cs{@@_sep:}，
+以及用于最后舍入的 \meta{final sign}。
+###SEG 0032###
+\end{macro}
+\subsubsection{工作计划}
+
+在本小节中，我们解释在执行两个正正规数的除法时
+如何避免溢出 \TeX{} 的整数。
+
+我们给出两个数字，$A=0.A_{1}A_{2}A_{3}A_{4}$ 和
+$Z=0.Z_{1}Z_{2}Z_{3}Z_{4}$，以 $4$ 位数字块为单位，
+我们知道 $A_{1}$ 和 $Z_{1}$ 的第一位数字非零。
+要计算 $A/Z$，我们按如下进行。
+\begin{itemize}
+\item 找到整数 $Q_{A} \simeq 10^{4} A / Z$。
+\item 将 $A$ 替换为 $B = 10^{4} A - Q_{A} Z$。
+\item 找到整数 $Q_{B} \simeq 10^{4} B / Z$。
+\item 将 $B$ 替换为 $C = 10^{4} B - Q_{B} Z$。
+\item 找到整数 $Q_{C} \simeq 10^{4} C / Z$。
+\item 将 $C$ 替换为 $D = 10^{4} C - Q_{C} Z$。
+\item 找到整数 $Q_{D} \simeq 10^{4} D / Z$。
+\item 考虑 $E = 10^{4} D - Q_{D} Z$，并确保正确舍入。
+\end{itemize}
+结果然后是 $Q = 10^{-4} Q_{A} + 10^{-8} Q_{B} + 10^{-12} Q_{C}
++ 10^{-16} Q_{D} + \text{rounding}$。
+由于 $Q_{i}$ 是整数，$B$、$C$、$D$ 和~$E$
+都是 $10^{-16}$ 的精确倍数，
+换句话说，用小数点后 $16$ 位数字计算产生精确结果。
+问题是溢出的风险：
+一般来说 $B$、$C$、$D$ 和 $E$ 可能大于 $1$。
+
+不幸的是，事情并不像看起来那么简单。
+特别是，我们希望所有中间步骤都是正数，
+因为负数结果在最后需要额外计算。
+这要求 $Q_{A} \leq 10^{4} A / Z$ 等。
+一个合理的尝试是将 $Q_{A}$ 定义为
+\begin{equation*}
+\cs{int_eval:n} \left\{
+\frac{ A_{1} A_{2} }{ Z_{1} + 1 } - 1 \right\}
+\leq 10^{4} \frac{A}{Z}
+\end{equation*}
+最后减去 $1$ 解决了 \eTeX{} 的 \cs{@@_int_eval:w}
+舍入除法而不是截断的事实
+（实际上，$1/2$ 就足够了，但我们用整数工作）。
+我们给 $Z_{1}$ 加 $1$ 因为 $Z_{1} \leq 10^{4}Z < Z_{1}+1$，
+我们需要 $Q_{A}$ 是低估。
+但是，我们现在低估 $Q_{A}$ 太多了：
+它可能错达 $100$，例如当 $Z = 0.1$ 和 $A \simeq 1$ 时。
+然后 $B$ 可能取高达 $10$ 的值（也许更多），
+几行之后，我们会遇到算术溢出，
+因为 \TeX{} 只能处理小于大约 $2\cdot 10^{9}$ 的整数。
+
+更好的公式是取
+\begin{equation*}
+Q_{A} = \cs{int_eval:n} \left\{
+\frac{ 10 \cdot A_{1} A_{2} }
+{ \left\lfloor 10^{-3} \cdot Z_{1} Z_{2} \right\rfloor + 1 }
+- 1 \right\}.
+\end{equation*}
+这总是小于 $10^{9} A / (10^{5} Z)$，正如我们想要的。
+换句话说，我们考虑 $Z$ 的前 $5$ 位数字和 $A$ 的前 $8$ 位数字，
+出于效率原因使用 $0$ 作为第 $9$ 位数字而不是真实数字。
+我们将证明使用此公式定义所有 $Q_{i}$ 避免任何溢出。
+为方便起见，让我们表示
+\begin{equation*}
+y = \left\lfloor 10^{-3} \cdot Z_{1} Z_{2} \right\rfloor + 1,
+\end{equation*}
+因此，考虑到 \eTeX{} 向远离零方向舍入半值的事实，
+\begin{align*}
+Q_{A}
+&= \left\lfloor \frac{A_{1}A_{2}0}{y} - \frac{1}{2} \right\rfloor
+\\
+&>\frac{A_{1}A_{2}0}{y} - \frac{3}{2}.
+\end{align*}
+注意 $10^{4}<y\leq 10^{5}$，且 $999 \leq Q_{A} \leq 99989$。
+还要注意，只要 $A < (2^{31}-1) / 10^{9} \simeq 2.147\cdots$，
+此公式不会导致溢出，
+因为分子涉及一个略小于 $10^{9} A$ 的整数。
+
+让我们界定 $B$：
+\begin{align*}
+10^{5} B
+&=
+A_{1}A_{2}0 + 10 \cdot 0.A_{3}A_{4}
+- 10 \cdot Z_{1}.Z_{2}Z_{3}Z_{4} \cdot Q_{A}
+\\
+&<
+A_{1}A_{2}0
+\cdot \left( 1 - 10 \cdot \frac{Z_{1}.Z_{2}Z_{3}Z_{4}}{y} \right)
++ \frac{3}{2} \cdot 10 \cdot Z_{1}.Z_{2}Z_{3}Z_{4} + 10
+\\
+&\leq
+\frac{A_{1}A_{2}0 \cdot (y - 10 \cdot Z_{1}.Z_{2}Z_{3}Z_{4})}{y}
++ \frac{3}{2} y + 10
+\\
+&\leq
+\frac{A_{1}A_{2}0\cdot 1}{y} + \frac{3}{2} y + 10
+\leq
+\frac{10^{9} A}{y} + 1.6\cdot y.
+\end{align*}
+在最后一步，我们将 $10$ 隐藏到第二项中以备后用。
+同样的推理产生
+\begin{align*}
+10^{5} B &< 10^{9} A/y + 1.6 y, \\
+10^{5} C &< 10^{9} B/y + 1.6 y, \\
+10^{5} D &< 10^{9} C/y + 1.6 y, \\
+10^{5} E &< 10^{9} D/y + 1.6 y. \\
+\end{align*}
+目标现在是证明 $B$、$C$、$D$ 和 $E$ 都不能超过
+$(2^{31}-1) / 10^{9} = 2.147\cdots$。
+
+将各种不等式与 $A<1$ 结合起来，我们得到
+\begin{align*}
+10^{5} B &< 10^{9}/y + 1.6 y, \\
+10^{5} C &< 10^{13}/y^{2} + 1.6 (y + 10^{4}), \\
+10^{5} D &< 10^{17}/y^{3} + 1.6 (y + 10^{4} + 10^{8}/y), \\
+10^{5} E &< 10^{21}/y^{4} + 1.6 (y + 10^{4} + 10^{8}/y + 10^{12}/y^{2}). \\
+\end{align*}
+所有这些界限都是 $y$ 的凸函数（因为涉及的 $y$ 的每个幂都是凸的，
+且系数为正），因此在允许范围 $10^{4} < y \leq 10^{5}$ 的一个端点处最大。
+因此，
+\begin{align*}
+10^{5} B &< \mathrm{max} ( 1.16\cdot 10^{5}, 1.7 \cdot 10^{5}), \\
+10^{5} C &< \mathrm{max} ( 1.32\cdot 10^{5}, 1.77 \cdot 10^{5}), \\
+10^{5} D &< \mathrm{max} ( 1.48\cdot 10^{5}, 1.777 \cdot 10^{5}), \\
+10^{5} E &< \mathrm{max} ( 1.64\cdot 10^{5}, 1.7777 \cdot 10^{5}). \\
+\end{align*}
+所有这些界限都小于 $2.147\cdot 10^{5}$，
+因此我们在所有情况下都在 \TeX{} 的界限内！
+
+我们稍后需要对 $Q_{i}$ 有一个界限。
+它们的定义意味着 $Q_{A} < 10^{9} A/y - 1/2 < 10^{5} A$，
+其他 $Q_{i}$ 类似。
+因此，它们都小于 $177770$。
+
+最后一步是确保正确舍入。我们有
+\begin{equation*}
+A/Z = \sum_{i=1}^{4} \left(10^{-4i} Q_{i}\right) + 10^{-16} E/Z
+\end{equation*}
+精确地。此外，我们知道结果在 $[0.1,10)$ 中，
+因此将被舍入到 $10^{-16}$ 或 $10^{-15}$ 的倍数，
+所以我们只需要知道 $E/Z$ 的整数部分，
+以及编码其余部分的\enquote{舍入}数字。
+等价地，我们需要找到 $2E/Z$ 的整数部分，
+并确定它是否是精确整数（这用于检测平局）。
+由于
+\begin{equation*}
+\frac{2E}{Z} = 2\frac{10^{5} E}{10^{5} Z}
+\leq 2\frac{10^{5} E}{10^{4}} < 36,
+\end{equation*}
+此整数部分介于 $0$ 和 $35$（含）之间。
+我们让 \eTeX{} 舍入
+\begin{equation*}
+P = \cs{int_eval:n} \left\{
+\frac{2\cdot E_{1}E_{2}}{Z_{1}Z_{2}} \right\},
+\end{equation*}
+它与 $2E/Z$ 相差至多
+\begin{equation*}
+\frac{1}{2}
++ 2 \left\lvert \frac{E}{Z} - \frac{E}{10^{-8} Z_{1}Z_{2}}\right\rvert
++ 2 \left\lvert \frac{10^{8} E - E_{1}E_{2}}{Z_{1}Z_{2}}\right\rvert
+< 1,
+\end{equation*}
+（$1/2$ 来自 \eTeX{} 的舍入）因为每个绝对值都小于 $10^{-7}$。
+因此 $P$ 要么是正确的整数部分，要么差 $1$；
+此外，如果 $2 E / Z$ 是整数，$P = 2 E / Z$。
+我们将检查 $2 E - P Z$ 的符号。
+如果它是负的，则 $E / Z \in \big((P - 1) / 2, P / 2\big)$。
+如果它是零，则 $E / Z = P / 2$。
+如果它是正的，则 $E / Z \in \big(P / 2, (P - 1) / 2\big)$。
+在每种情况下，我们知道如何舍入到整数，
+取决于 $P$ 的奇偶性和舍入模式。
+
+\subsubsection{实现尾数除法}
+
+\begin{macro}[rEXP]{\@@_div_significand_i_o:wnnw}
+\begin{quote}
+\cs{@@_div_significand_i_o:wnnw} \meta{y} \cs{@@_sep:}
+\Arg{A_1} \Arg{A_2} \Arg{A_3} \Arg{A_4}
+\Arg{Z_1} \Arg{Z_2} \Arg{Z_3} \Arg{Z_4} \cs{@@_sep:} \meta{sign}
+\end{quote}
+计算 $10^{6} + Q_{A}$（由于移位是 $7$~位数字），
+解开 \meta{A_1} 和 \meta{A_2}，并准备
+\meta{continuation} 参数用于 $4$ 次连续调用
+\cs{@@_div_significand_calc:wwnnnnnnn}。
+每次调用需要 \meta{y}（|#1|），
+事实证明我们需要在那里进行后展开，因此有 \cs{int_value:w}。
+这里，|#4| 是六个花括号组，
+给出 \texttt{calc} 函数的前六个 |n| 类型参数。
+###SEG 0033###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_div_significand_calc:wwnnnnnnn}
+\begin{macro}[rEXP]
+{
+\@@_div_significand_calc_i:wwnnnnnnn,
+\@@_div_significand_calc_ii:wwnnnnnnn,
+}
+\begin{quote}
+\cs{@@_div_significand_calc:wwnnnnnnn} 
+\meta{$10^{6}+{}$Q_{A}} \cs{@@_sep:}
+\meta{A_1} \meta{A_2} \cs{@@_sep:} \Arg{A_3} \Arg{A_4}
+\Arg{Z_1} \Arg{Z_2} \Arg{Z_3} \Arg{Z_4}
+\Arg{continuation}
+\end{quote}
+展开为
+\begin{quote}
+\meta{$10^{6}+{}$Q_{A}} \meta{continuation} \cs{@@_sep:}
+\meta{B_1} \meta{B_2} \cs{@@_sep:} \Arg{B_3} \Arg{B_4}
+\Arg{Z_1} \Arg{Z_2} \Arg{Z_3} \Arg{Z_4}
+\end{quote}
+其中 $B = 10^{4} A - Q_{A} \cdot Z$。
+此函数还用于计算 $C$、$D$、$E$（输入相应移位），
+并在 \pkg{l3fp-expo} 中使用。
+
+我们知道 $0<Q_{A}<1.8\cdot 10^{5}$，
+因此 $Q_{A}$ 与每个 $Z_{i}$ 的乘积在 \TeX{} 的界限内。
+然而，对于我们的目的来说它有点太大了：
+我们将无法使用添加 $10$ 的大幂的通常技巧
+来确保数字位数固定。
+
+$Q_{A}$ 的界限意味着 $10^{6}+Q_{A}$ 以数字 $1$ 开头，
+后跟 $0$ 或 $1$。我们测试，并为这两种情况调用不同的辅助函数。
+早期的实现在计算中进行测试，但由于我们添加了
+\meta{continuation}，这是不可能的，因为宏有 $9$ 个参数。
+
+我们想要的结果然后是（$10$ 的整体幂是任意的）：
+\begin{align*}
+&10^{-4} ( \#2 - \#1 \cdot \#5 - 10 \cdot \meta{i} \cdot \#5\#6 )
++ 10^{-8} ( \#3 - \#1 \cdot \#6 - 10 \cdot 
+\meta{i} \cdot \#7 ) \\
+&+ 10^{-12}( \#4 - \#1 \cdot \#7 - 10 \cdot \meta{i} \cdot \#8 )
++ 10^{-16}(     - \#1 \cdot \#8 ),
+\end{align*}
+其中 \meta{i} 表示 $Q_{A}$ 的 $10^{5}$ 位数字，即 $0$ 或~$1$，
+而 $\#1$、$\#2$、\emph{等}是任一辅助函数的参数。
+$10$ 的因子来自 $Q_{A} = 10\cdot 10^{4} \cdot \meta{i} + \#1$ 的事实。
+像往常一样，要组合所有项，
+我们需要选择一些移位，
+必须确保第二、第三和第四项的数字位数各自固定。
+这里，正贡献至多为 $10^{8}$，负贡献可高达 $10^{9}$。
+实际上，对于 $\meta{i}=1$ 的辅助函数，|#1| 至多为 $80000$，
+导致最差贡献为 $-8\cdot 10^{8}4$，
+而另一个负项非常小 $<10^{6}$
+（除了在第一个表达式中，我们不关心数字位数）；
+对于 $\meta{i}=0$ 的辅助函数，|#1| 可达 $99999$，
+但没有其他负项。
+因此，一个好的选择是 $2\cdot 10^{9}$，
+它产生范围 $[10^{9}, 2.1\cdot 10^{9}]$ 内的总数。
+我们再次与 \TeX{} 的界限擦肩而过。
+###SEG 0034###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_div_significand_ii:wwn}
+\begin{quote}
+\cs{@@_div_significand_ii:wwn} \meta{y} \cs{@@_sep:}
+\meta{B_1} \cs{@@_sep:} \Arg{B_2} \Arg{B_3} \Arg{B_4}
+\Arg{Z_1} \Arg{Z_2} \Arg{Z_3} \Arg{Z_4}
+\meta{continuations} \meta{sign}
+\end{quote}
+通过求值 $\meta{B_1}\meta{B_2}0 / y - 1$ 计算 $Q_{B}$。
+结果输出到左侧，在一个 \cs{@@_int_eval:w} 中我们现在启动。
+一旦求值（以及其他 $Q_{i}$ 也，
+因为后来的展开由此一个触发），
+打包辅助函数负责以适当的方式放置 $Q_{B}$ 的数字
+用于最终相加获得 $Q$。
+此辅助函数还用于计算 $Q_{C}$ 和 $Q_{D}$，
+输入 $C$ 和 $D$ 而不是 $B$。
+###SEG 0035###
+\end{macro}
+\begin{macro}[rEXP]{\@@_div_significand_iii:wwnnnnn}
+\begin{quote}
+\cs{@@_div_significand_iii:wwnnnnn} \meta{y} \cs{@@_sep:}
+\meta{E_1} \cs{@@_sep:} \Arg{E_2} \Arg{E_3} \Arg{E_4}
+\Arg{Z_1} \Arg{Z_2} \Arg{Z_3} \Arg{Z_4} \meta{sign}
+\end{quote}
+我们通过舍入 $2 E_{1} E_{2}/Z_{1}Z_{2}$ 计算 $P \simeq 2E/Z$。
+注意第一个 $0$，它将 $Q_{D}$ 乘以 $10$：
+我们后来（大致）添加 $5\cdot P$，
+这相当于向 $Q_{D}$ 添加 $P/2 \simeq E/Z$，
+这是来自假设的 $Q_{E}$ 的适当修正。
+###SEG 0036###
+\end{macro}\begin{macro}[rEXP]
+{
+\@@_div_significand_iv:wwnnnnnnn,
+\@@_div_significand_v:NNw,
+\@@_div_significand_vi:Nw
+}
+\begin{quote}
+\cs{@@_div_significand_iv:wwnnnnnnn} \meta{P} \cs{@@_sep:}
+\meta{E_1} \cs{@@_sep:} \Arg{E_2} \Arg{E_3} \Arg{E_4}
+\Arg{Z_1} \Arg{Z_2} \Arg{Z_3} \Arg{Z_4} \meta{sign}
+\end{quote}
+这向当前表达式（$10^{7} + 10\cdot Q_{D}$）添加
+$5 \cdot P + \operatorname{sign}(T)$ 的贡献，
+其中 $T = 2 E - P Z$。
+这相当于向 $Q_{D}$ 添加 $P / 2$，
+带有额外的 \meta{rounding} 数字。
+此 \meta{rounding} 数字为 $0$ 或 $5$ 如果
+$T$ 不贡献，即如果 $0 = T = 2 E - P Z$，
+换句话说，如果 $10^{16} A / Z$ 是整数或半整数。
+否则它在适当的范围 $[1,4]$ 或 $[6,9]$ 内。
+这对于舍入目的足够精确（在任何模式下）。
+
+像我在这里所做的那样精确计算 $T$ 似乎是过分的，
+但我现在看不到更快的方法。
+
+再一次，我们需要小心并证明计算
+下面的 $\#1\cdot\#6\#7$ 不会导致溢出：
+天真地，$P$ 可达 $35$，$\#6\#7$ 可达 $10^{8}$，
+但两者不能同时发生。
+为了证明事情没问题，我们分为两种（非不相交）情况。
+\begin{itemize}
+\item 对于 $P < 10$，乘积服从 $P\cdot\#6\#7 < 10^{8} \cdot P < 10^{9}$。
+\item 对于大 $P\geq 3$，$P$ 上的舍入误差至多为 $1$，
+小于因子 $2$，因此 $P\leq 4E/Z$。
+此外，$\#6\#7 \leq 10^{8} \cdot Z$，
+因此 $P\cdot \#6\#7 \leq 4E\cdot 10^{8} < 10^{9}$。
+\end{itemize}
+如果需要，两个不等式都可以更紧。
+
+但是请注意，$P\cdot \#8\#9$ 可能溢出，
+因为这两个因子现在是独立的，结果可能达到 $3.5\cdot 10^{9}$。
+因此我们分别计算两个较低级别。
+其余是标准的，除了我们使用 |+| 作为分隔符
+（显式结束整数表达式）。
+如果第一个字符是|-|，$T$ 为负；
+如果第一个字符既不是 |0| 也不是 |-|，它为正。
+如果第一个字符是 |0| 且
+\cs{@@_div_significand_vi:Nw} 的第二个参数（几个项的和）也为零，它也为正。
+否则，存在精确一致：$T = 0$。
+###SEG 0037###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_div_significand_pack:NNN}
+在这个阶段，我们处于以下情况：
+\TeX{} 正在展开几个整数表达式的过程中，
+因此底部的函数在上面的函数之前展开。
+\begin{quote}
+\cs{@@_div_significand_test_o:w} $10^{6} + Q_{A}$
+\cs{@@_div_significand_pack:NNN} $10^{6} + Q_{B}$
+\cs{@@_div_significand_pack:NNN} $10^{6} + Q_{C}$
+\cs{@@_div_significand_pack:NNN}
+$10^{7} + 10\cdot Q_{D} + 5 \cdot P + \varepsilon$ \cs{@@_sep:} \meta{sign}
+\end{quote}
+这里，$\varepsilon = \operatorname{sign}(T)$ 在 $2E=PZ$ 的情况下为 $0$，
+在 $2E>PZ$ 的情况下为 $1$，这意味着 $P$ 是正确值，
+但不是精确商，而在 $2E<PZ$ 的情况下为 $-1$，
+即 $P$ 是高估。
+我们现在定义的打包函数不做任何特别的事情：
+它移除 $10^{6}$ 并携带两位数字（对于 $10^{5}$ 和 $10^{4}$）。
+###SEG 0038###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_div_significand_test_o:w}
+\begin{quote}
+\cs{@@_div_significand_test_o:w} |1| |0| 
+\meta{5d} \cs{@@_sep:}
+~~\meta{4d} \cs{@@_sep:} \meta{4d} 
+\cs{@@_sep:} \meta{5d} \cs{@@_sep:} \meta{sign}
+\end{quote}
+我们知道前两位数字是 |1| 和 |0| 的原因是
+最终结果已知介于 $0.1$（含）和 $10$ 之间，
+因此 $\widetilde{Q_{A}}$（波浪号表示来自其他 $Q_{i}$ 的贡献）
+至多为 $99999$，且 $10^{6}+\widetilde{Q_{A}} = 10\cdots$。
+
+现在是舍入的时候了。这取决于最终结果将有多少位数字。
+###SEG 0039###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_div_significand_small_o:wwwNNNNwN}
+\begin{quote}
+\cs{@@_div_significand_small_o:wwwNNNNwN} |0| \meta{4d} \cs{@@_sep:}
+~~\meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:} \meta{5d} \cs{@@_sep:} \meta{final sign}
+\end{quote}
+函数 \cs{@@_basics_pack_low:NNNNNw} 和
+\cs{@@_basics_pack_high:NNNNNw} 的标准使用。
+我们终于可以使用已经在那里放了一段时间的 \meta{final sign}。
+###SEG 0040###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_div_significand_large_o:wwwNNNNwN}
+\begin{quote}
+\cs{@@_div_significand_large_o:wwwNNNNwN} \meta{5d} \cs{@@_sep:}
+~~\meta{4d} \cs{@@_sep:} \meta{4d} 
+\cs{@@_sep:} \meta{5d} \cs{@@_sep:} \meta{sign}
+\end{quote}
+我们知道最终结果不能达到 $10$，因此 |1#1#2|
+连同来自下一级的贡献，不能达到 $2\cdot 10^{9}$。
+为了舍入，我们从我们 $18$ 位数字的最后两位构建 \meta{rounding digit}。
+###SEG 0041###
+\end{macro}
+
+\subsection{平方根}
+
+\begin{macro}[EXP]{\@@_sqrt_o:w}
+零不变：$\sqrt{-0} = -0$ 且 $\sqrt{+0} = +0$。
+负数（$ -0 $ 除外）没有实平方根。
+正无穷和 \texttt{nan} 不变。
+最后，对于正规正数，有一些工作要做。
+###SEG 0042###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_sqrt_npos_o:w}
+\begin{macro}[rEXP]
+{\@@_sqrt_npos_auxi_o:wwnnN, \@@_sqrt_npos_auxii_o:wNNNNNNNN}
+准备 \cs{@@_sanitize:Nw} 接收最终符号~|0|
+（结果总是正数）
+和指数，等于参数指数~|#1| 的一半。
+如果指数~|#1| 为偶数，找到尾数平方根的第一近似值
+$10^{8} a_1 + a_2 = 10^{8} |#2#3| + |#4#5|$
+通过牛顿法，从 $x = 57234133 \simeq 10^{7.75}$ 开始。
+否则，首先将参数的尾数移动一位数字，
+得到 $a_1'\in[10^{6}, 10^{7})$ 而不是 $[10^{7}, 10^{8})$，
+然后使用从 $17782794 \simeq 10^{7.25}$ 开始的牛顿法。
+###SEG 0043###
+\end{macro}\end{macro}
+\begin{macro}[rEXP]{\@@_sqrt_Newton_o:wwn}
+牛顿法在每次迭代中映射 $x\mapsto\bigl[(x + [10^{8} a_1 / x])/2\bigr]$，
+其中 $[b/c]$ 表示 \eTeX{} 的除法。
+此除法将实数 $b/c$ 舍入到最接近的整数，
+向远离零方向舍入半值，因此当 $c$~为偶数时，
+$b/c - 1/2 + 1/c \leq [b/c] \leq b/c + 1/2$
+当 $c$~为奇数时，
+$b/c - 1/2 + 1/(2c) \leq [b/c] \leq b/c + 1/2 - 1/(2c)$。
+对于所有~$c$，$b/c - 1/2 + 1/(2c) \leq [b/c] \leq b/c + 1/2$。
+
+让我们证明当用 \eTeX{} 整数除法实现时该方法收敛，
+对于任何 $10^{6} \leq a_1 < 10^{8}$ 和起始值 $10^{6} \leq x < 10^{8}$。
+使用上面的不等式和算术--几何不等式
+$(x+t)/2 \geq \sqrt{xt}$（对于 $t = 10^{8} a_1 / x$），我们发现
+\[
+x'
+= \left[\frac{x + [10^{8} a_1 / x]}{2}\right]
+\geq \frac{x + 10^{8} a_1 / x - 1/2 + 1/(2x)}{2}
+\geq \sqrt{10^{8} a_1} - \frac{1}{4} + \frac{1}{4x} \,.
+\]
+在任何迭代步骤之后，我们因此有
+$\delta = x - \sqrt{10^{8} a_1} \geq -0.25 + 0.25 \cdot 10^{-8}$。
+一步后的新差 $\delta' = x' - \sqrt{10^{8} a_1}$ 在上方有界
+\[
+x' - \sqrt{10^{8} a_1}
+\leq \frac{x + 10^{8} a_1 / x + 1/2}{2} + \frac{1}{2}
+- \sqrt{10^{8} a_1}
+\leq \frac{\delta}{2} \frac{\delta}{\sqrt{10^{8} a_1} + \delta}
++ \frac{3}{4} \,.
+\]
+对于 $\delta > 3/2$，最后一个表达式为
+$\leq\delta/2+3/4<\delta$，因此 $\delta$~在每一步递减：
+由于所有~$x$ 都是整数，$\delta$~必须达到值
+$-1/4<\delta\leq 3/2$。
+在此值范围内，我们得到
+$\delta' \leq \frac{3}{4} \frac{3}{2\sqrt{10^{8} a_1}} + \frac{3}{4} \leq
+0.75 + 1.125 \cdot 10^{-7}$。
+我们推断差 $\delta = x - \sqrt{10^{8} a_1}$ 最终达到区间内的值
+$[-0.25 + 0.25\cdot 10^{-8}, 0.75 + 11.25 \cdot 10^{-8}]$，
+其宽度为 $1 + 11 \cdot 10^{-8}$。
+$x$ 的相应区间可能包含两个整数，
+因此 $x$~可能在这两个值之间振荡。
+
+然而，$x\mapsto x-1$ 和 $x-1 \mapsto x$ 的事实
+施加了更强的约束，它们不兼容：
+第一个意味着
+\[
+x + [10^{8} a_1 / x] \leq 2x - 2
+\]
+因此 $10^{8} a_1 / x \leq x - 3/2$，
+而第二个意味着
+\[
+x - 1 + [10^{8} a_1 / (x - 1)] \geq 2x - 1
+\]
+因此 $10^{8} a_1 / (x - 1) \geq x - 1/2$。
+组合两个不等式得到
+$x^2 - 3x/2 \geq 10^{8} a_1 \geq x - 3x/2 + 1/2$，
+这不可能成立。
+因此，迭代总是收敛到单个整数~$x$。
+当两个连续结果相等时停止迭代，
+函数 \cs{@@_sqrt_Newton_o:wwn} 接收新计算的结果作为~|#1|，
+前一个结果作为~|#2|，$a_1$ 作为~|#3|。
+注意 \eTeX{} 将乘法和以下除法的计算结合起来，
+从而避免在 |#3 * 100000000 / #1| 中溢出。
+无论如何，结果在 $[10^{7}, 10^{8}]$ 内。
+###SEG 0044###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_sqrt_auxi_o:NNNNwnnN}
+此函数后跟 $10^{8}+x-1$，它有~$9$ 位数字以~$1$ 开头，
+然后是 \cs{@@_sep:} \Arg{a_1} \Arg{a_2} \meta{a'}。
+这里，$x \simeq \sqrt{10^{8} a_1}$，我们要估计
+$a = 10^{-8} a_1 + 10^{-16} a_2 + 10^{-17} a'$ 的平方根。
+我们设置初始低估
+\[
+y = (x - 1) 10^{-8} + 0.2499998875 \cdot 10^{-8} \lesssim \sqrt{a}\,.
+\]
+从前面显示的不等式，我们知道 $y \leq \sqrt{10^{-8} a_1} \leq \sqrt{a}$
+且 $\sqrt{10^{-8} a_1} \leq y + 10^{-8} + 11\cdot 10^{-16}$
+因此（使用 $0.1\leq y\leq \sqrt{a}\leq 1$）
+\[
+a - y^2 \leq 10^{-8} a_1 + 10^{-8} - y^2
+\leq (y + 10^{-8} + 11\cdot 10^{-16})^2 - y^2 + 10^{-8}
+< 3.2 \cdot 10^{-8} \,,
+\]
+且 $\sqrt{a} - y = (a - y^2)/(\sqrt{a} + y) \leq 16 \cdot 10^{-8}$。
+接下来，调用 \cs{@@_sqrt_auxii_o:NnnnnnnnN} 数次
+以获得越来越接近的 $\sqrt{a}$ 低估。
+通过构造，低估~$y$ 总是增加，
+对于所有 $a - y^2 < 3.2 \cdot 10^{-8}$。
+此外，$y<1$。
+###SEG 0045###
+\end{macro}
+\begin{macro}[rEXP]{\@@_sqrt_auxii_o:NnnnnnnnN}
+这接收一个连续函数~|#1|，然后是~$y$ 的五个 $4$ 位数字块，然后是两个 $8$ 位数字块和一个单独的数字表示~$a$。
+$\sqrt{a} - y = (a - y^2) / (\sqrt{a} + y)$ 的常见估计是
+$(a - y^2)/(2y)$，这导致交替的高估和低估。
+我们调整它，只使用低估
+（然后不需要担心计算中的符号）。
+每一步找到最大的整数 $j\leq 6$，使得
+$10^{4j}(a-y^2) < 2\cdot 10^{8}$，
+然后计算整数（用 \eTeX{} 的舍入除法）
+\[
+10^{4j} z =
+\Bigl[\bigl(\lfloor 10^{4j}(a-y^2)\rfloor - 257\bigr)
+\cdot (0.5\cdot 10^{8})
+\Bigm/ \lfloor 10^{8} y + 1\rfloor\Bigr] \,.
+\]
+$j$ 的选择确保 $10^{4j} z < 2\cdot 10^{8} \cdot 0.5\cdot 10^{8} / 10^{7} = 10^{9}$，
+因此 $10^{9} + 10^{4j} z$ 恰好有 $10$~位数字，
+不会溢出 \TeX{} 的整数范围，并以~$1$ 开头。
+顺便说一下，由于所有 $a - y^2 \leq 3.2\cdot 10^{-8}$，
+我们知道 $j\geq 3$。
+
+让我们证明 $z$ 是 $\sqrt{a} - y$ 的低估。
+一方面，$\sqrt{a} - y \leq 16\cdot 10^{-8}$，
+因为这对初始~$y$ 成立且~$y$ 的值只能增加。
+另一方面，$j$ 的选择意味着 $\sqrt{a} - y \leq
+5(\sqrt{a}+y)(\sqrt{a}-y) = 5(a - y^2) < 10^{9-4j}$。
+对于 $j=3$，第一个界限更好，
+而对于更大的~$j$，第二个界限更好。
+对于所有 $j\in[3,6]$，我们发现 $\sqrt{a}-y < 16\cdot 10^{-2j}$。
+由此我们推断
+\[
+10^{4j} (\sqrt{a}-y)
+= \frac{10^{4j}\bigl(a-y^2-(\sqrt{a}-y)^2\bigr)}{2y}
+\geq \frac{\bigl\lfloor 10^{4j}(a-y^2)\bigr\rfloor-257}
+{2\cdot 10^{-8} \lfloor 10^{8}y+1\rfloor}
++ \frac{1}{2}
+\]
+其中我们将界限 $10^{4j}(16\cdot 10^{-2j}) = 256$ 替换为~$257$
+并提取相应项
+$1/\bigl(2\cdot 10^{-8} \lfloor 10^{8}y+1\rfloor\bigr) \geq 1/2$。
+鉴于 \eTeX{} 的整数除法服从 $[b/c] \leq b/c + 1/2$，
+我们推断 $10^{4j} z \leq 10^{4j} (\sqrt{a}-y)$，
+因此 $y+z\leq\sqrt{a}$ 是 $\sqrt{a}$ 的低估，如所声称的。
+一个实现细节：
+因为计算涉及 |-#4*#4| |-| |2*#3*#5| |-| |2*#2*#6|，
+可能低至 $-5\cdot 10^{8}$，
+我们需要使用 \texttt{pack_big} 函数和 \texttt{big} 移位。
+###SEG 0046###
+\end{macro}
+\begin{macro}[rEXP]
+{
+\@@_sqrt_auxiii_o:wnnnnnnnn,
+\@@_sqrt_auxiv_o:NNNNNw,
+\@@_sqrt_auxv_o:NNNNNw,
+\@@_sqrt_auxvi_o:NNNNNw,
+\@@_sqrt_auxvii_o:NNNNNw
+}
+我们在这里接收差 $a-y^2=d=\sum_i d_i \cdot 10^{-4i}$，
+作为 \meta{d_2} \cs{@@_sep:} \Arg{d_3} \ldots{} \Arg{d_{10}}，
+其中每个块有~$4$ 位数字，除了 \meta{d_2}。
+此函数找到最大的 $j\leq 6$，使得 $10^{4j}(a-y^2) < 2\cdot 10^{8}$，
+然后留下一个开括号和整数
+$\bigl\lfloor 10^{4j}(a-y^2)\bigr\rfloor$ 在整数表达式中。
+右括号由调用者
+\cs{@@_sqrt_auxii_o:NnnnnnnnN} 提供，它完成表达式
+\[
+10^{4j} z =
+\Bigl[\bigl(\lfloor 10^{4j}(a-y^2)\rfloor - 257\bigr)
+\cdot (0.5\cdot 10^{8})
+\Bigm/ \lfloor 10^{8} y + 1\rfloor\Bigr]
+\]
+用于估计 $10^{4j} (\sqrt{a} - y)$。
+如果 $d_2\geq 2$，$j=3$ 且 \texttt{auxiv} 辅助函数接收 $10^{12} z$。
+如果 $d_2\leq 1$ 但 $10^{4} d_2 + d_3 \geq 2$，$j=4$ 且调用 \texttt{auxv} 辅助函数，
+并接收 $10^{16} z$，依此类推。
+在所有这些情况下，设置 \texttt{auxviii} 辅助函数以将~$z$ 添加到~$y$，
+然后用连续函数 \texttt{auxiii}（我们当前描述的函数）
+返回 \texttt{auxii} 步骤。
+$j$ 的最大值为~$6$，
+无论 $10^{12} d_2 + 10^{8} d_3 + 10^{4} d_4 + d_5 \geq 1$。
+在后一种情况下，我们检测何时 $10^{24} z < 10^{7}$，
+这本质上意味着 $\sqrt{a} - y \lesssim 10^{-17}$：
+一旦达到此阈值，就有足够的信息来找到正确舍入的~$\sqrt{a}$，
+只需再调用一次 \cs{@@_sqrt_auxii_o:NnnnnnnnN}。
+注意迭代不能在到达 $j=6$ 之前卡住，
+因为对于 $j<6$，有
+$2\cdot 10^{8}\leq 10^{4(j+1)}(a-y^2)$，因此
+\[
+10^{4j} z
+\geq \frac{(20000-257)(0.5\cdot 10^{8})}{\lfloor 10^{8} y + 1\rfloor}
+\geq (20000-257)\cdot 0.5 > 0 \,.
+\]
+###SEG 0047###
+\end{macro}
+
+\begin{macro}[rEXP]
+{\@@_sqrt_auxviii_o:nnnnnnn, \@@_sqrt_auxix_o:wnwnw}
+简单地添加~$z$ 的两个 $8$ 位数字块，
+与~$y$ 的五个 $4$ 位数字块的最后四个对齐，
+然后调用 \texttt{auxii} 辅助函数来求值 $y'^{2} = (y+z)^{2}$。
+###SEG 0048###
+\end{macro}
+\begin{macro}[rEXP]
+{\@@_sqrt_auxx_o:Nnnnnnnn, \@@_sqrt_auxxi_o:wwnnN}
+在这个阶段，$j=6$ 且 $10^{24} z < 10^{7}$，因此
+\[
+10^{7} + 1/2 > 10^{24} z + 1/2 \geq
+\bigl(10^{24}(a-y^2) - 258\bigr) \cdot (0.5\cdot 10^{8})
+\Bigm/ (10^{8} y + 1) \,,
+\]
+然后 $10^{24}(a-y^2) - 258 < 2 (10^{7} + 1/2) (y + 10^{-8})$，且
+\[
+10^{24}(a-y^2)
+< (10^{7} + 1290.5) (1 + 10^{-8}/y) (2y)
+< (10^{7} + 1290.5) (1 + 10^{-7}) (y + \sqrt{a}) \,,
+\]
+这最终意味着 $0\leq\sqrt{a}-y < 0.2\cdot 10^{-16}$。
+特别是，$y$~是~$\sqrt{a}$ 的低估，
+且 $y+0.5\cdot 10^{-16}$ 是（严格的）高估。
+在区间 $[y, y+0.5\cdot 10^{-16})$ 中恰好有一个~$m$
+是 $0.5\cdot 10^{-16}$ 的倍数。
+如果 $m^2>a$，则平方根不精确，
+通过将 $m-\epsilon$ 舍入到 $10^{-16}$ 的倍数获得
+（精确移位 $0<\epsilon<0.5\cdot 10^{-16}$ 与舍入无关）。
+如果 $m^2=a$，则平方根恰好是~$m$，没有舍入。
+如果 $m^2<a$，我们舍入 $m+\epsilon$。
+现在，丢弃一些不相关的参数 |#1|、|#2|、|#3|，
+并找到 $[y, y+0.5\cdot 10^{-16})$ 内 $0.5\cdot 10^{-16}$ 的倍数；
+更确切地说，只考虑~$y$ 的最后 $4$~位数字 |#8|，
+我们还不执行任何进位。
+\texttt{auxxi} 辅助函数设置 \texttt{auxii}，
+带有连续函数 \texttt{auxxii} 而不是像之前的 \texttt{auxiii}。
+为防止 \texttt{auxii} 给出负结果 $a-m^2$，
+我们改为计算 $a+10^{-16}-m^2$，总是正数，
+因为 $m<\sqrt{a}+0.5\cdot 10^{-16}$ 且 $a\leq 1-10^{-16}$。
+###SEG 0049###
+\end{macro}
+
+\begin{macro}[rEXP]
+{\@@_sqrt_auxxii_o:nnnnnnnnw, \@@_sqrt_auxxiii_o:w}
+差 $0\leq a+10^{-16}-m^2\leq
+10^{-16}+(\sqrt{a}-m)(\sqrt{a}+m)\leq 2\cdot 10^{-16}$ 刚刚计算：
+其前 $8$~位数字消失，接下来四位~|#1| 也消失，
+以下四位~|#2| 的大部分也消失。
+猜测~$m$ 是高估如果 $a+10^{-16}-m^2 < 10^{-16}$，
+即 |#1#2| 消失。
+否则它是低估，除非 $a+10^{-16}-m^2=10^{-16}$ 恰好。
+对于低估，用参数~$9998$ 调用 \texttt{auxxiv} 函数。
+对于精确结果用~$9999$ 调用它，对于高估用~$10000$ 调用。
+###SEG 0050###
+\end{macro}
+\begin{macro}[rEXP]{\@@_sqrt_auxxiv_o:wnnnnnnnN}
+这接收 $9998$、$9999$ 或 $10000$ 作为~|#1|，当 $m$~分别是低估、精确或高估时。
+然后是~$m$，作为五个 $4$ 位数字块，但最后一个块~|#6| 可能是 $0$、$5000$ 或~$10000$。
+在后一种情况下，我们需要添加进位，
+除非 $m$~是高估（|#1|~然后是 $10000$）。
+然后是~$a$ 作为三个参数。
+舍入由 \cs{@@_round:NNN} 完成，其第一个参数是最终符号~$0$
+（平方根是正数）。
+我们伪造它的第二个参数。
+它应该是保留的最后一位数字，
+但这仅在平局被\enquote{舍入到偶数}时使用，
+并且仅当结果恰好介于两个可表示数字的中间
+具有 $16$~位有效数字的数字的有理平方根有：
+这种情况对于平方根永远不会出现，
+因为 $16$~位数字的任何精确平方根至多有 $8$~位有效数字。
+最后，最后一个参数是下一位数字，
+当有其他非零数字时可能移位~$1$。
+这由 \cs{@@_round_digit:Nw} 实现，
+它（在移除 $10000$ 的数字后）接收 $0000$、$0001$、
+$4999$、$5000$、$5001$ 或~$9999$ 之一，
+它分别将其转换为 $0$、$1$、$4$、$5$、$6$ 和~$9$。
+###SEG 0051###
+\end{macro}
+
+\subsection{关于符号和指数}
+
+\begin{macro}[EXP]{\@@_logb_o:w, \@@_logb_aux_o:w}
+正规数的指数是其 \meta{exponent} 减一。
+###SEG 0052###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_sign_o:w}
+\begin{macro}[EXP]{\@@_sign_aux_o:w}
+找到浮点数的符号：\texttt{nan}、|+0|、|-0|、|+1| 或 |-1|。
+###SEG 0053###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_set_sign_o:w}
+此函数用于一元负号和 \texttt{abs}。
+它使 \texttt{nan} 的符号不变，
+将负数（符号~$2$）变为正数（符号~$0$），
+并根据~|#1| 将正数（符号~$0$）变为正数或负数。
+它还在输入流中自身之后展开，
+就像 \cs{@@_+_o:ww} 一样。
+###SEG 0054###
+\end{macro}
+
+\subsection{元组上的操作}
+
+\begin{macro}[EXP]{\@@_tuple_set_sign_o:w}
+\begin{macro}[EXP]{\@@_tuple_set_sign_aux_o:Nnw, \@@_tuple_set_sign_aux_o:w}
+两种情况：|abs(|\meta{tuple}|)|，其中 |#1| 为 $0$（对元组无效），
+以及 |-|\meta{tuple}，其中 |#1| 为 $2$。
+在那种情况下，对元组中的所有项映射一个辅助函数，
+该辅助函数分派到类型适当的符号翻转函数。
+###SEG 0055###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_*_tuple_o:ww, \@@_tuple_*_o:ww, \@@_tuple_/_o:ww}
+对于 \meta{number}|*|\meta{tuple} 和 \meta{tuple}|*|\meta{number}
+以及 \meta{tuple}|/|\meta{number}，
+通过元组循环一些代码，乘以或除以适当的 \meta{number}。
+重要的是我们需要根据类型分派，
+并确保以正确的顺序应用运算符。
+###SEG 0056###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_tuple_+_tuple_o:ww, \@@_tuple_-_tuple_o:ww}
+检查两个元组具有相同数量的项，
+并通过这些映射一个辅助函数，根据类型适当分派。
+这意味着 |(1,2)+((1,1),2)| 给出 |(nan,4)|。
+###SEG 0057###
+\end{macro}
+
+###SEG 0058###
+
+\end{implementation}
+
+\PrintChanges
+
+\PrintIndex

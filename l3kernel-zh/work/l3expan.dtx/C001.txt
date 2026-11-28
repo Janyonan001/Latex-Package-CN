@@ -1,0 +1,136 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3expan.dtx
+
+版权所有（C）1990-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+可以是该许可证的 1.3c 版本，
+或（由您选择）任何更新的版本。该许可证的最新版本
+位于文件
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 中所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3expan} 模块\\ 参数展开^^A
+}
+
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+本模块提供以系统方式展开 \TeX{} 参数的通用方法。
+本模块中的函数都带前缀 |exp|。
+
+并非对每个基础函数都实现了所有可能的变体。
+只实现了那些在 \LaTeX3 内核内部使用、
+或在其他方面看起来有普遍意义的变体。
+查阅模块说明可知实际定义了哪些函数。
+下一节将解释如何定义
+缺失的变体。
+
+\section{定义新的变体}
+\label{sec:l3expan:defining-variants}
+
+在编写新函数、或把内核函数应用于
+我们未曾想到过的情形时，
+可能需要为基础函数定义变体形式。
+
+在内部，参数的预处理由形如
+\cs[no-index]{exp_\ldots{}} 的函数完成。它们长得都差不多，
+例如 \cs{exp_args:NNo}。该函数有三个参数：
+前两个是单个记号，第三个参数应以花括号给出。
+应用 \cs{exp_args:NNo} 会在展开第一、二个参数之前，
+先把第三个参数的内容展开一次。若
+\cs{seq_gpush:No} 尚未定义，它可以按如下方式编码：
+###SEG 0002###
+换言之，传给 \cs{exp_args:NNo} 的第一个参数是基础
+函数，其余参数先被预处理，然后再传给这个基础
+函数。在示例中，基础函数的第一个参数应是一个
+保持不变的单个记号，而第二个参数被展开一次。
+从这个示例我们还能看出变体是如何定义的：
+它们只是展开为适当的 |\exp_| 函数，后接所需的
+基础函数，例如
+\begin{quote}
+|\cs_generate_variant:Nn \seq_gpush:Nn { No } |
+\end{quote}
+导致 |\seq_gpush:No| 的定义为
+\begin{quote}
+|\cs_new:Npn \seq_gpush:No { \exp_args:NNo \seq_gpush:Nn }|
+\end{quote}
+在样式文件中以这种方式提供变体是安全的，
+因为 \cs{cs_generate_variant:Nn} 只在尚不存在
+定义时才创建新定义。因此，日后内核的后续版本
+即使添加了此类定义，也不会使这样的样式文件
+过时。
+
+上述步骤可以借助 \cs{cs_generate_variant:Nn} 自动完成，
+该函数在下文中描述。
+
+\section{定义变体的方法}
+\label{sec:l3expan:variants-method}
+
+我们回顾一下可用的参数说明符集合。
+\begin{itemize}
+\item |N|~用于单个记号参数，而 |c|~则从其名称构造
+一个控制序列，并把它作为 |N|-型参数传给
+父函数。
+\item 许多参数类型会抽取或展开一些记号，并把它作为
+|n|-型参数（即带花括号的多记号参数）提供：
+|V|~抽取变量的值，|v|~从变量名抽取其值，|n|~按原样
+使用参数，|o|~展开一次，|f|~把记号列表的前部
+充分展开，|e| 与 |x|~充分展开所有记号
+（区别在后文解释）。
+\item 还有少数特殊参数类型：|T|~与 |F|~用于条件
+处理，除此之外与 |n|-型参数相同；
+|p|~用于定义中的参数文本，
+|w|~用于具有特定语法的参数，|D|~用于
+表示不应直接使用的原语。
+\end{itemize}
+
+\begin{function}[updated = 2017-11-28]
+{\cs_generate_variant:Nn, \cs_generate_variant:cn}
+\begin{syntax}
+\cs{cs_generate_variant:Nn} \meta{父控制序列} \Arg{变体参数说明符}
+\end{syntax}
+本函数用于为 \LaTeX3 代码级宏
+定义 \meta{父控制序列} 的参数说明符变体。
+该 \meta{父控制序列} 首先被拆分为
+\meta{基础名称} 与 \meta{原始参数说明符}。
+逗号分隔的 \meta{变体参数说明符} 列表随后用于
+为 \meta{原始参数说明符} 定义变体（若这些变体
+尚未定义）；与既有函数对应的条目被静默忽略。
+对给定的每个 \meta{变体}，都会创建一个函数，
+按详述方式展开其参数，并把它们传给
+\meta{父控制序列}。
+例如
+###SEG 0003###
+创建一个新函数 |\foo:cn|，它把第一个
+参数展开为一个控制序列名，并把结果传给
+|\foo:Nn|。类似地

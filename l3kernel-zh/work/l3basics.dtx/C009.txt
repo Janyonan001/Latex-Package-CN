@@ -1,0 +1,164 @@
+###SEG 0065###
+
+\begin{function}[EXP]{\@@_count_signature:N}
+\begin{syntax}
+\cs{@@_count_signature:N} \meta{函数}
+\end{syntax}
+把 \meta{函数} 拆分为 \meta{名称}（即冒号之前的部分）
+与 \meta{签名}（即冒号之后的部分）。
+随后 \meta{签名} 中记号的 \meta{个数} 留在
+输入流中。若没有 \meta{签名}，结果为
+标记值 $-1$。
+\end{function}
+
+\begin{function}{\@@_tmp:w}
+供各种短期用途使用的函数，例如定义
+其定义中含有难以正常插入的记号
+（空格、其他类别码的字符）的函数。
+\end{function}
+
+\begin{macro}[EXP]{\cs_to_str:N}
+\begin{macro}[EXP]{\@@_to_str:N, \@@_to_str:w}
+本函数把控制序列转换为其
+名称的字符串，并去掉开头的转义字符。事实证明这
+并非易事，因为存在不同的情形：
+\begin{itemize}
+\item 转义字符可打印的常见情形；
+\item 转义字符不可打印的情形，例如
+\tn{escapechar} 的值为负数时；
+\item 转义字符本身是空格的情形。
+\end{itemize}
+解决办法之一是测试
+|\token_to_str:N \a| 产生多少个记号。若为两个记号，
+则转义字符可打印；若不可打印，则
+只有一个记号。
+
+然而还有一个额外的复杂情况：控制
+序列本身可能以空格开头。显然在转换为字符串的
+过程中，该空格不应\emph{丢失}。因此采用的方法
+还要再精巧一些。当转义字符可打印时，
+\verb*|\token_to_str:N \ | 产生转义字符本身和一个空格。
+二者字符编码不同，因此 \cs{if:w} 测试为假，
+\TeX{} 在把接下来的
+控制序列转换为字符串之后读取 \cs{@@_to_str:N}；该辅助函数移除转义
+字符，并停止最初的 \cs{tex_romannumeral:D} 的展开。
+第二种情形是转义字符不可打印。此时
+\cs{if:w} 测试在从
+\verb*|\token_to_str:N \ | 读入空格之后尚未结束，
+辅助函数 \cs{@@_to_str:w} 被展开，把 |-| 作为测试的第二个字符送入；
+测试为假，\TeX{} 跳到 \cs{fi:}，随后执行
+\cs{token_to_str:N}，并用 \cs{c_zero_int} 停止 \cs{tex_romannumeral:D}。
+最后一种情形是转义字符本身就是空格。此时
+\cs{if:w} 测试为真，辅助函数 \cs{@@_to_str:w}
+开始工作，插入 |-\int_value:w|，它把 \cs{c_zero_int}
+展开为字符 |0|。最初的 \cs{tex_romannumeral:D} 随后看到
+|0|（一个未终止的数），其后是转义字符——
+一个空格，它被移除，从而终止
+\cs{tex_romannumeral:D} 的展开。
+在全部三种情形中，\cs{cs_to_str:N} 都需要两个展开步骤
+才能完全展开。
+###SEG 0066###
+我们使用 \cs{tex_romannumeral:D} 实现展开方案，
+并用 \cs{c_zero_int} 终止它，而不是像通常那样使用 \cs{exp:w} 与
+\cs{exp_end:}。原因是代码
+严重依赖用 \cs{c_zero_int} 终止展开，因此
+我们把这一依赖关系显式写出。
+###SEG 0067###
+若速度是考量因素，我们可以在 \LuaTeX{} 中使用 \tn{csstring}。对于
+空 csname，该原语给出空结果，而当前
+\cs{cs_to_str:N} 在所有引擎中都给出错误结果
+（在不付出巨大性能损失的前提下无法修复）。
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\cs_split_function:N}
+\begin{macro}[EXP]
+{\@@_split_function_auxi:w, \@@_split_function_auxii:w}
+本函数接收一个函数名，把它拆分为去掉
+转义字符的名称与参数说明符。除此之外，
+还返回第三个参数，即布尔值 \meta{true} 或 \meta{false}：
+函数中含有冒号时返回 \meta{true}，
+没有冒号时返回 \meta{false}。
+
+首先通过两次展开 \cs{cs_to_str:N}，确保我们确实得到
+一个正确求值的字符串。若函数含有
+冒号，则辅助函数以 |#1| 接收函数名（以
+第一个冒号定界），然后以 |#2| 接收签名（以 \cs{s_@@_mark} 定界），
+再以 |#3| 接收 \cs{c_true_bool}，而 |#4| 负责清理到 \cs{s_@@_stop}。
+否则，|#1| 含有函数名与 \cs{s_@@_mark}
+\cs{c_true_bool}，|#2| 为空，|#3| 为 \cs{c_false_bool}，|#4|
+负责清理。第二个
+辅助函数从函数名尾部去掉 \cs{s_@@_mark}（若存在）
+（即原函数没有冒号的情形）。
+###SEG 0068###
+\end{macro}
+\end{macro}
+
+\subsection{存在还是可用}
+
+若控制序列在哈希表中有条目、且其含义不同于原语
+\tn{relax} 记号，则称该控制序列\emph{存在}（可供使用）。
+若控制序列尚不存在，则称它\emph{可用}
+（可供定义）。
+
+\begin{macro}[pTF, EXP]{\cs_if_exist:N, \cs_if_exist:c}
+\begin{macro}{\@@_if_exist_c_aux:,\@@_if_exist_c_aux:w}
+检查存在性有两个版本。对于 |N| 形式，我们首先
+检查是否为 \cs{scan_stop:}，然后检查它是否在哈希
+表中。输入诸如 \cs{else:}
+或 \cs{fi:} 的内容没有问题，因为只有当被测记号
+是 \cs{scan_stop:} 时 \TeX{} 才会跳过输入。
+
+在 |N| 与 |c| 两种形式中，我们都利用 \cs{prg_set_conditional:Npnn}
+优化条件函数的方式，用 \cs{else:} 否定测试（顶层
+函数中的 \cs{else:} 会被优化移除，
+而此处对 \cs{else:} 的使用是没有问题的）。
+###SEG 0069###
+对于 |c| 形式，我们首先检查它是否在哈希表中，
+然后才检查是否为 \cs{scan_stop:}，以便在它原本不在表中时
+不把它加入哈希表。这里我们必须小心，因为
+若第一个测试为假，要跳过的文本可能含有
+干扰扫描器的记号。因此我们确保第二个测试
+在第一个测试完全结束之后才执行。
+###SEG 0070###
+\end{macro}
+\end{macro}
+
+\begin{macro}[pTF, EXP]{\cs_if_free:N, \cs_if_free:c}
+上述测试的逻辑反转。
+###SEG 0071###
+\end{macro}
+
+\begin{macro}[EXP,noTF]
+{\cs_if_exist_use:N, \cs_if_exist_use:c}
+\begin{macro}{\@@_if_exist_use_aux:w, \@@_if_exist_use_aux:Nnn}
+\cs[index=cs_if_exist_use:N]{cs_if_exist_use:\ldots{}}
+函数不能实现为
+条件函数，因为真分支必须在输入流中同时留下控制
+序列本身与真代码。
+对于 \texttt{c} 变体，我们小心不在控制序列不存在时
+把它加入哈希表。
+若 \tn{lastnamedcs} 原语可用，我们就使用它。
+###SEG 0072###
+\end{macro}
+\end{macro}
+
+\subsection{新函数的预备工作}
+
+我们提供两类可用于定义
+控制序列的函数。一类函数检查
+其参数是否尚不存在，它们称为
+|\..._new|。第二类定义函数不检查
+参数是否已定义。
+
+在定义它们之前，我们需要一些辅助宏来生成
+错误消息。这里接下来的几个定义
+只是临时的，稍后会被重新定义。
+
+\begin{macro}[documented-as = \msg_error:nnnn]
+{\msg_error:nnee, \msg_error:nne, \msg_error:nn}
+若在 \LaTeX3 加载 \pkg{l3msg} 之前发生内部错误，则
+代码应给出一条可用（虽简短）的错误消息并停机。
+这只可能在团队成员编码出错时发生，因此这是
+合理的应对。需要设置 \tn{newlinechar}，以便
+在 plain \TeX{} 中把 |^^J| 变成真正的换行。

@@ -1,0 +1,106 @@
+###SEG 0018###
+
+###SEG 0019###
+
+\subsection{实现方案}
+
+大多数正则表达式引擎使用回溯。这使得我们能够提供非常
+强大的功能（首先想到的就是反向引用），但它
+代价高昂，并引出灾难性回溯的问题。由于
+\TeX{} 首先不是一门编程语言，复杂
+的代码往往运行缓慢，我们必须采用来自自动机理论的、更快但略
+有限制的技术。
+
+给定一个长度为 $n$ 个字符的正则表达式，我们执行以下步骤：
+\begin{itemize}
+\item （编译。）分析正则表达式，找出非法输入，并
+将其转换为内部表示。
+\item （构建。）把编译后的正则表达式转换为一个
+非确定有限自动机（\textsc{nfa}），它有 $O(n)$ 个状态，
+恰好接受所有与该正则表达式匹配的记号列表。
+\item （匹配。）遍历查询记号列表，一次一个记号（一个
+\enquote{位置}），并行探索穿过 \textsc{nfa} 的每一条
+可能路径（\enquote{活动线程}），并按由
+量词贪婪性决定的顺序
+考察各活动线程。
+\end{itemize}
+
+我们在代码注释（以及变量
+名）中使用以下术语。
+\begin{itemize}
+\item \emph{组}：捕获组的编号，
+非捕获组为 $-1$。^^A 起始/结束索引？
+\item \emph{位置}：查询中的每个记号由一个
+整数 \meta{位置} 标记，满足 $\texttt{min_pos} - 1 \leq
+\meta{位置} \leq \texttt{max_pos}$。最低与最高
+位置 $\texttt{min_pos} - 1$ 与 $\texttt{max_pos}$
+对应于假想的开始与结束标记（其
+字符类别码与字符码并不存在）。
+$\texttt{max_pos}$ 要到处理很靠后时才设置。
+\item \emph{查询}：我们对之应用正则
+表达式的记号列表。
+\item \emph{状态}：\textsc{nfa} 的每个状态由一个
+整数 \meta{状态} 标记，满足 $\texttt{min_state} \leq \meta{状态} <
+\texttt{max_state}$。
+\item \emph{活动线程}：匹配时读取查询记号列表所到达的
+\textsc{nfa} 状态。这些线程
+按量词的贪婪性排序。
+\item \emph{步}：匹配时使用，从 $0$ 开始，
+每读一个字符加一，在搜索
+重复匹配时不重置。整数 \cs{l_@@_step_int} 是
+匹配算法所有步的唯一编号。
+\end{itemize}
+
+我们用 \pkg{l3intarray} 来操作整数数组。
+我们还借用 \TeX{} 的
+\tn{toks} 寄存器：直接按编号访问它们，而不
+用 \tn{newtoks} 分配函数把它们绑定到控制序列。
+具体而言，这些数组与 \tn{toks} 的用法
+如下。构建时，
+\tn{toks}\meta{状态} 保存要在 \textsc{nfa} 的
+\meta{状态} 中执行的检验与动作。匹配时，
+\begin{itemize}
+\item \cs{g_@@_state_active_intarray} 保存每个 \meta{状态}
+最近一次处于活动的 \meta{步}。
+\item \cs{g_@@_thread_info_intarray} 由每个
+\meta{线程}（满足 $\texttt{min_thread} \leq \meta{线程} <
+\texttt{max_thread}$）的块组成。每个块有
+$1+2\cs{l_@@_capturing_group_int}$ 个项：该 \meta{线程} 当前所处的 \meta{状态}，
+随后是所有子匹配的起点，
+再后是所有子匹配的终点。各
+\meta{线程} 按从最优到最不优先
+排序。
+\item \cs{g_@@_submatch_prev_intarray}、\cs{g_@@_submatch_begin_intarray}
+与 \cs{g_@@_submatch_end_intarray} 为每个子匹配（即
+\cs{regex_extract_all:nnN} 所提取的那样）保存
+开始查找该子匹配的位置及其两个端点。由于
+历史原因，最小索引是 \texttt{max_state} 的两倍，
+所用寄存器一直到 \cs{l_@@_submatch_int}。它们按
+\cs{l_@@_capturing_group_int} 个项的块组织，每个
+块对应一次匹配，其所有子匹配连续
+存放。
+\end{itemize}
+实际构建结果时，
+\begin{itemize}
+\item \tn{toks}\meta{位置} 保存 \meta{记号}，它们经 \texttt{o}-
+与 \texttt{e}-展开得到查询中第 \meta{位置} 个记号。
+\item \cs{g_@@_balance_intarray} 保存在记号列表中
+该点之前出现的开始组与结束组字符记号的
+平衡值。
+\end{itemize}
+
+代码结构如下。变量在相应小节中介绍。首先介绍
+一些通用辅助函数。然后是编译正则表达式以及显示
+编译结果的代码。构建阶段把编译后的
+正则表达式转换为 \textsc{nfa} 的状态，
+该自动机由下一节的
+代码驱动运行。剩下的唯一一块是解析
+替换文本并执行替换。之后就可以讲解
+所有用户函数了。最后是消息，以及少量
+跟踪代码。
+
+\subsection{辅助函数}
+
+\begin{macro}{\@@_int_eval:w}
+直接访问原语：性能在此至关重要，因此我们不走
+\emph{via} \cs{int_eval:n} 这条较慢的路径。

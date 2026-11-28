@@ -1,0 +1,2691 @@
+% \iffalse meta-comment
+%
+%% 文件：l3coffins.dtx
+%
+% 版权所有 (C) 2010-2026 The LaTeX Project
+%
+% 可在 LaTeX 项目公共许可证 (LPPL) 的条款下分发和/或修改，
+% 版本为本许可证的 1.3c 版或（由你选择）任何更高版本。
+% 该许可证的最新版本
+% 见文件
+%
+%    URL
+%
+% 本文件是 "l3kernel bundle" 的一部分（该 Work 受 LPPL 保护），
+% 该 bundle 中的所有文件必须一同分发。
+%
+% -----------------------------------------------------------------------
+%
+% 本 bundle 的开发版本可在以下地址获取：
+%
+%    URL
+%
+% 供有兴趣者参考。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3coffins} 模块\\ 棺代码层^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} Project\thanks
+%    {^^A
+%      E-mail:
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{Released 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% 在 \pkg{expl3} 术语中，\enquote{棺}（coffin）是一个
+% 包含
+% 排版材料的盒子。除盒子本身外，棺结构
+% 还包含盒子尺寸与形状的信息，这使得
+% 两个或更多棺可以轻松对齐。
+% 其做法
+% 是为每个棺提供一系列\enquote{轴}（pole）。这些
+% 是在棺上沿水平或垂直方向、在指定
+% 位置穿过棺的直线，例如顶部或水平中心。
+% 轴相交的点称为\enquote{柄}（handle）。两个
+% 棺即可通过描述一个棺上的某个柄与
+% 第二个棺上某个柄之间的关系来对齐。
+%   用文字来说，
+%   一个例子可以读作
+% 
+%\begin{quote}
+% 把棺 A 的左上角柄与棺 B 的右下角
+% 柄对齐。
+% \end{quote}
+% 
+% 棺柄的位置用图来说明要容易理解得多。
+% 图~\ref{fgr:handles} 展示了一个在水平模式下
+% 排版的棺（左）与一个在垂直模式下
+% 排版的棺（右）的标准柄位置。注意后一种情形
+% 会得到更多可用的柄。如图所示，每个柄
+% 都是两条轴相交的结果。例如，棺的中心
+%标记为 |(hc,vc)|，即它是
+% 水平中心轴与
+%   垂直中心轴的交点。当向棺添加轴时会自动生成新的柄：
+%   柄是\enquote{动态}实体。
+%     
+%     \begin{figure}
+%       \hfil
+%     \begin{minipage}{0.4\textwidth}
+%   \ExplSyntaxOn
+%   \hcoffin_set:Nn \l_tmpa_coffin
+%   { \color_select:n { black!10!white } \rule { 1in } { 1in } }
+%     \coffin_display_handles:Nn \l_tmpa_coffin { blue }
+%     \end{minipage}
+%       \hfil
+%     \begin{minipage}{0.4\textwidth}
+%   \ExplSyntaxOn
+%   \vcoffin_set:Nnn \l_tmpa_coffin { 1in }
+%   { \color_select:n { black!10!white } \rule { 1in } { 1in } }
+%     \coffin_display_handles:Nn \l_tmpa_coffin { blue }
+%   \end{minipage}
+% \hfil
+%\caption{标准棺柄：左为水平棺，右为
+% 垂直棺}
+%\label{fgr:handles}
+% \end{figure}
+% 
+% \section{控制棺轴}
+% 
+%   当设置棺或进行对齐时，会自动生成若干
+%     标准轴。所有棺的标准
+%   轴为：
+%     \begin{itemize}[font = \ttfamily]
+%       \item[l] 沿棺的边界框
+%   左边缘的轴；
+%     \item[hc] 一条垂直穿过棺中心的轴，位于
+%   棺左右边缘正中，
+%     即\enquote{水平中心}；
+%   \item[r] 沿棺的边界框
+%     右边缘的轴；
+%     \item[b] 沿棺的边界框
+%   底边的轴；
+%     \item[vc] 一条水平穿过棺中心的轴，位于
+%   棺上下边缘正中，
+%     即\enquote{垂直中心}；
+% \item[t] 沿棺的边界框
+% 顶边的轴；
+% \item[H] 沿棺中所排版材料
+% 基线的轴。
+%   \end{itemize}
+%     此外，包含垂直模式材料的棺还具有
+%   反映这些系统更丰富性质的轴：
+%     \begin{itemize}
+% \item[B] 沿棺底部材料
+%基线的轴。
+% \item[T] 沿棺顶部材料
+%基线的轴。
+% \end{itemize}
+%   
+%     \section{创建并初始化棺}
+%   
+%   \begin{function}[added = 2011-08-17]{\coffin_new:N, \coffin_new:c}
+%   \begin{syntax}
+%   \cs{coffin_new:N} \meta{coffin}
+% \end{syntax}
+%创建一个新的 \meta{coffin}；若名称已被占用
+% 则报错。该声明是全局的。
+%   该 \meta{coffin} 初始为空。
+%     \end{function}
+%     
+%   \begin{function}[added = 2011-08-17, updated = 2019-01-21]
+%   {
+%     \coffin_clear:N, \coffin_clear:c,
+%   \coffin_gclear:N, \coffin_gclear:c
+%   }
+% \begin{syntax}
+%\cs{coffin_clear:N} \meta{coffin}
+% \end{syntax}
+%  清空 \meta{coffin} 的内容。
+%    \end{function}
+%    
+%    \begin{function}[added = 2011-08-17, updated = 2019-01-21]
+%    {
+%  \coffin_set_eq:NN, \coffin_set_eq:Nc,
+%   \coffin_set_eq:cN, \coffin_set_eq:cc,
+%    \coffin_gset_eq:NN, \coffin_gset_eq:Nc,
+%   \coffin_gset_eq:cN, \coffin_gset_eq:cc
+%   }
+%   \begin{syntax}
+% \cs{coffin_set_eq:NN} \meta{coffin_1} \meta{coffin_2}
+%\end{syntax}
+% 把 \meta{coffin_1} 的内容与轴都设为等于
+%   \meta{coffin_2} 的内容与轴。
+%   \end{function}
+%     
+%     \begin{function}[EXP, pTF, added = 2012-06-20]
+%   {\coffin_if_exist:N, \coffin_if_exist:c}
+%   \begin{syntax}
+% \cs{coffin_if_exist_p:N} \meta{coffin}
+%\cs{coffin_if_exist:NTF} \meta{coffin} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试该 \meta{coffin} 当前是否已定义。
+% \end{function}
+%   
+%     \section{设置棺内容与轴}
+%     
+%   \begin{function}[added = 2011-08-17, updated = 2019-01-21]
+%   {
+%     \hcoffin_set:Nn, \hcoffin_set:cn,
+%   \hcoffin_gset:Nn, \hcoffin_gset:cn
+%   }
+%   \begin{syntax}
+%   \cs{hcoffin_set:Nn} \meta{coffin} \Arg{材料}
+% \end{syntax}
+%在水平模式下排版 \meta{材料}，将结果
+% 存入 \meta{coffin}。然后根据排版材料的
+%   尺寸设置 \meta{coffin} 的标准轴。
+%     \end{function}
+%     
+%   \begin{function}[added = 2011-09-10, updated = 2019-01-21]
+%   {
+%     \hcoffin_set:Nw, \hcoffin_set:cw, \hcoffin_set_end:,
+%   \hcoffin_gset:Nw, \hcoffin_gset:cw, \hcoffin_gset_end:
+%   }
+%   \begin{syntax}
+%   \cs{hcoffin_set:Nw} \meta{coffin} \meta{材料} \cs{hcoffin_set_end:}
+%   \end{syntax}
+%   在水平模式下排版 \meta{材料}，将结果
+% 存入 \meta{coffin}。然后根据排版材料的
+%尺寸设置 \meta{coffin} 的标准轴。
+% 这些函数适合把整个环境的内容
+%   设置到一个棺中。
+%     \end{function}
+%     
+%   \begin{function}[added = 2011-08-17, updated = 2023-02-03]
+%   {
+%     \vcoffin_set:Nnn, \vcoffin_set:cnn,
+%   \vcoffin_gset:Nnn, \vcoffin_gset:cnn
+%   }
+%   \begin{syntax}
+%   \cs{vcoffin_set:Nnn} \meta{coffin} \Arg{宽度} \Arg{材料}
+%   \end{syntax}
+% 在垂直模式下把 \meta{材料} 排版到给定
+%\meta{宽度} 内，并将结果存入 \meta{coffin}。
+% 然后根据排版材料的尺寸
+%   设置 \meta{coffin} 的标准轴。
+%     \end{function}
+%     
+%   \begin{function}[added = 2011-09-10, updated = 2023-02-03]
+%   {
+%     \vcoffin_set:Nnw, \vcoffin_set:cnw, \vcoffin_set_end:,
+%   \vcoffin_gset:Nnw, \vcoffin_gset:cnw, \vcoffin_gset_end:
+%   }
+%   \begin{syntax}
+%   \cs{vcoffin_set:Nnw} \meta{coffin} \Arg{宽度} \meta{材料} \cs{vcoffin_set_end:}
+%   \end{syntax}
+%   在垂直模式下把 \meta{材料} 排版到给定
+%   \meta{宽度} 内，并将结果存入 \meta{coffin}。
+% 然后根据排版材料的尺寸
+%设置 \meta{coffin} 的标准轴。
+% 这些函数适合把整个环境的内容
+%   设置到一个棺中。
+%     \end{function}
+%     
+%   \begin{function}[added = 2012-07-20, updated = 2019-01-21]
+%   {
+%     \coffin_set_horizontal_pole:Nnn, \coffin_set_horizontal_pole:cnn,
+%     \coffin_gset_horizontal_pole:Nnn, \coffin_gset_horizontal_pole:cnn
+%   }
+%   \begin{syntax}
+%   \cs{coffin_set_horizontal_pole:Nnn} \meta{coffin}
+%   ~~\Arg{轴} \Arg{偏移}
+%   \end{syntax}
+% 设置 \meta{轴}，使其水平穿过 \meta{coffin}。
+%\meta{轴} 位于距 \meta{coffin}
+% 基线 \meta{偏移} 处。\meta{偏移}
+%   应给为长度表达式。
+%     \end{function}
+%     
+%   \begin{function}[added = 2012-07-20, updated = 2019-01-21]
+%   {
+%     \coffin_set_vertical_pole:Nnn, \coffin_set_vertical_pole:cnn,
+%   \coffin_gset_vertical_pole:Nnn, \coffin_gset_vertical_pole:cnn
+%   }
+%   \begin{syntax}
+%   \cs{coffin_set_vertical_pole:Nnn} \meta{coffin} \Arg{轴} \Arg{偏移}
+%   \end{syntax}
+% 设置 \meta{轴}，使其垂直穿过 \meta{coffin}。
+%\meta{轴} 位于距 \meta{coffin} 边界框
+% 左边缘 \meta{偏移} 处。\meta{偏移}
+%   应给为长度表达式。
+%     \end{function}
+%   
+%   \begin{function}[added = 2023-05-17]{\coffin_reset_poles:N, \coffin_greset_poles:N}
+%   \begin{syntax}
+%   \cs{coffin_reset_poles:N} \meta{coffin}
+%   \end{syntax}
+%   把 \meta{coffin} 的轴重置为标准集合，移除任何
+% 自定义或继承的轴。因此所得轴将与
+%\cs{hcoffin_set:Nn} 等所得相同；棺的边界框
+% 不会被重置，故正式边界框之外的任何材料
+%   不会影响轴。
+%     \end{function}
+%   
+%   \begin{function}[added = 2026-02-09, EXP]{\coffin_pole:Nn}
+%   \begin{syntax}
+%   \cs{coffin_pole:Nn} \meta{coffin} \Arg{轴}
+%     \end{syntax}
+%     展开为四个花括号组，其中包含 \meta{coffin} 的给定
+%     \meta{轴} 的位置：
+%     \begin{enumerate}
+%   \item 轴上一点的 $x$ 坐标。
+%   \item 轴上一点的 $y$ 坐标。
+%   \item 表示轴方向的向量的 $x$ 分量。
+%   \item 表示轴方向的向量的 $y$ 分量。
+%   \end{enumerate}
+% $x$ 与 $y$ 坐标相对于棺的左基线（参考
+%点）；向量分量以点为单位给出，
+% 最大值为 $1000\,\mathrm{pt}$。
+%另见 \cs{coffin_show_structure:N} 的输出。
+% \end{function}
+%   
+%     \section{棺的仿射变换}
+%     
+%   \begin{function}[updated = 2019-01-23]
+%   {
+%     \coffin_resize:Nnn, \coffin_resize:cnn,
+%   \coffin_gresize:Nnn, \coffin_gresize:cnn
+%   }
+%   \begin{syntax}
+% \cs{coffin_resize:Nnn} \meta{coffin} \Arg{宽度} \Arg{总高度}
+%\end{syntax}
+% 把 \meta{coffin} 缩放到 \meta{宽度} 与 \meta{总高度}，
+%   两者均应给为长度表达式。
+%     \end{function}
+%     
+%   \begin{function}
+%   {
+%     \coffin_rotate:Nn, \coffin_rotate:cn,
+%   \coffin_grotate:Nn, \coffin_grotate:cn
+%   }
+%   \begin{syntax}
+%   \cs{coffin_rotate:Nn} \meta{coffin} \Arg{角度}
+%   \end{syntax}
+% 把 \meta{coffin} 旋转给定 \meta{角度}（以度为单位，
+%逆时针）。此过程同时旋转棺内容与轴。
+% 多次旋转不会使棺的边界框
+%   不必要地增大。
+%     \end{function}
+%     
+%   \begin{function}[updated = 2019-01-23]
+%   {
+%     \coffin_scale:Nnn, \coffin_scale:cnn,
+%   \coffin_gscale:Nnn, \coffin_gscale:cnn
+%   }
+%   \begin{syntax}
+%   \cs{coffin_scale:Nnn} \meta{coffin} \Arg{x-缩放} \Arg{y-缩放}
+% \end{syntax}
+%在水平与垂直方向上分别按因子 \meta{x-缩放} 与
+% \meta{y-缩放} 缩放 \meta{coffin}。
+%两个缩放因子均应给为实数。
+% \end{function}
+%   
+%     \section{连接并使用棺}
+%     
+%     \begin{function}[updated = 2019-01-22]
+%     {
+%   \coffin_attach:NnnNnnnn, \coffin_attach:cnnNnnnn,
+%   \coffin_attach:Nnncnnnn, \coffin_attach:cnncnnnn,
+%     \coffin_gattach:NnnNnnnn, \coffin_gattach:cnnNnnnn,
+%     \coffin_gattach:Nnncnnnn, \coffin_gattach:cnncnnnn
+%     }
+%     \begin{syntax}
+%   \cs{coffin_attach:NnnNnnnn}
+%   ~~\meta{coffin_1} \Arg{coffin_1-pole_1} \Arg{coffin_1-pole_2}
+%   ~~\meta{coffin_2} \Arg{coffin_2-pole_1} \Arg{coffin_2-pole_2}
+%   ~~\Arg{x-偏移} \Arg{y-偏移}
+%   \end{syntax}
+%   本函数把 \meta{coffin_2} 附着到 \meta{coffin_1}，使得 \meta{coffin_1} 的边界框
+%   不被改变，即 \meta{coffin_2} 可以
+%   伸出棺的边界框之外。对齐
+%   通过先计算 \meta{柄_1}（即
+%   \meta{coffin_1-pole_1} 与
+%   \meta{coffin_1-pole_2} 的交点）和 \meta{柄_2}（即
+%   \meta{coffin_2-pole_1} 与 \meta{coffin_2-pole_2} 的交点）来完成。
+% 然后把 \meta{coffin_2} 附着到 \meta{coffin_1}，使得
+%\meta{柄_1} 与 \meta{柄_2} 之间的关系由 \meta{x-偏移}
+% 与 \meta{y-偏移} 描述。两个偏移均应给为长度
+%   表达式。
+%     \end{function}
+%     
+%     \begin{function}[updated = 2019-01-22]
+%     {
+%   \coffin_join:NnnNnnnn, \coffin_join:cnnNnnnn,
+%   \coffin_join:Nnncnnnn, \coffin_join:cnncnnnn,
+%     \coffin_gjoin:NnnNnnnn, \coffin_gjoin:cnnNnnnn,
+%     \coffin_gjoin:Nnncnnnn, \coffin_gjoin:cnncnnnn
+%     }
+%     \begin{syntax}
+%   \cs{coffin_join:NnnNnnnn}
+%   ~~\meta{coffin_1} \Arg{coffin_1-pole_1} \Arg{coffin_1-pole_2}
+%   ~~\meta{coffin_2} \Arg{coffin_2-pole_1} \Arg{coffin_2-pole_2}
+%   ~~\Arg{x-偏移} \Arg{y-偏移}
+%   \end{syntax}
+%   本函数把 \meta{coffin_2} 连接到 \meta{coffin_1}，使得 \meta{coffin_1} 的边界框
+%   可以扩大。新的边界
+%   框覆盖包含两个原始棺边界框的区域。对齐通过先计算
+%   \meta{柄_1}（即 \meta{coffin_1-pole_1} 与
+%   \meta{coffin_1-pole_2} 的交点）和 \meta{柄_2}（即
+%   \meta{coffin_2-pole_1} 与 \meta{coffin_2-pole_2} 的交点）来完成。
+%   然后把 \meta{coffin_2} 附着到 \meta{coffin_1}，使得
+% \meta{柄_1} 与 \meta{柄_2} 之间的关系由 \meta{x-偏移}
+%与 \meta{y-偏移} 描述。两个偏移均应给为长度
+% 表达式。
+%   \end{function}
+%   
+%     \begin{function}[updated = 2012-07-20]
+%     {\coffin_typeset:Nnnnn, \coffin_typeset:cnnnn}
+%   \begin{syntax}
+%   \cs{coffin_typeset:Nnnnn} \meta{coffin} \Arg{pole_1} \Arg{pole_2}
+%   ~~\Arg{x-偏移} \Arg{y-偏移}
+%   \end{syntax}
+%   排版通过先计算 \meta{柄}（即
+%   \meta{pole_1} 与 \meta{pole_2} 的交点）来完成。然后在水平模式下
+%   排版该棺，使得文档中当前参考点与 \meta{柄} 之间的关系
+%   由 \meta{x-偏移} 与 \meta{y-偏移} 描述。两个偏移均应
+%   给为长度表达式。因此，排版一个棺
+% 类似于进行一次对齐，其中\enquote{父}棺
+%即当前插入点。
+% \end{function}
+%
+% \section{测量棺}
+%   
+%     \begin{function}{\coffin_dp:N, \coffin_dp:c}
+%   \begin{syntax}
+%   \cs{coffin_dp:N} \meta{coffin}
+%   \end{syntax}
+% 计算 \meta{coffin} 的深度（基线以下），
+%结果可用于 \meta{dim expr}。
+% \end{function}
+%   
+%     \begin{function}{\coffin_ht:N, \coffin_ht:c}
+%   \begin{syntax}
+%   \cs{coffin_ht:N} \meta{coffin}
+%   \end{syntax}
+% 计算 \meta{coffin} 的高度（基线以上），
+%结果可用于 \meta{dim expr}。
+% \end{function}
+%   
+%     \begin{function}[added = 2024-10-01]{\coffin_ht_plus_dp:N, \coffin_ht_plus_dp:c}
+%   \begin{syntax}
+%   \cs{coffin_ht_plus_dp:N} \meta{coffin}
+%   \end{syntax}
+% 计算 \meta{coffin} 的总垂直尺寸（高度加深度），
+%结果可用于 \meta{dim expr}。
+% \end{function}
+%   
+%     \begin{function}{\coffin_wd:N, \coffin_wd:c}
+%   \begin{syntax}
+%   \cs{coffin_wd:N} \meta{coffin}
+%   \end{syntax}
+% 计算 \meta{coffin} 的宽度，
+%结果可用于 \meta{dim expr}。
+% \end{function}
+%
+% \section{棺诊断}
+%   
+%   \begin{function}[updated = 2011-09-02]
+%     {\coffin_display_handles:Nn, \coffin_display_handles:cn}
+%   \begin{syntax}
+%   \cs{coffin_display_handles:Nn} \meta{coffin} \Arg{颜色}
+%   \end{syntax}
+%   本函数先计算 \meta{coffin} 所有 \meta{轴}
+%   之间的交点，得到一组
+%   \meta{柄}。然后在源文档的当前位置
+%   打印 \meta{coffin}，并在棺上
+%   标出 \meta{柄} 的位置。在此过程中会
+% 给 \meta{柄} 加标签：\meta{柄} 的位置与标签
+%均以所指定的 \meta{颜色} 打印。
+% \end{function}
+%   
+%   \begin{function}[updated = 2011-09-02]
+%     {\coffin_mark_handle:Nnnn, \coffin_mark_handle:cnnn}
+%   \begin{syntax}
+%   \cs{coffin_mark_handle:Nnnn} \meta{coffin} \Arg{pole_1} \Arg{pole_2} \Arg{颜色}
+%   \end{syntax}
+%   本函数先由 \meta{pole_1} 与
+%   \meta{pole_2} 的交点求出 \meta{coffin} 的 \meta{柄}。
+%   然后在 \meta{coffin} 上标出该 \meta{柄} 的位置。
+%   在此过程中会给 \meta{柄} 加标签：
+% \meta{柄} 的位置与标签均以所指定的
+%\meta{颜色} 打印。
+% \end{function}
+%   
+%   \begin{function}[updated = 2015-08-01]
+%     {\coffin_show_structure:N, \coffin_show_structure:c}
+%   \begin{syntax}
+%   \cs{coffin_show_structure:N} \meta{coffin}
+%   \end{syntax}
+%   本函数在终端中显示 \meta{coffin} 的
+%   结构信息。给出排版材料的宽度、高度与深度，
+%以及棺所有轴的位置。
+%   
+%   注意，一个棺的轴由四个值定义：
+%   该轴经过一点的 $x$ 与 $y$ 坐标，
+%   以及表示轴方向的向量的
+%   $x$ 与 $y$ 分量。
+%   决定轴方向的是后两者之比，
+% 而非其绝对值。
+%\end{function}
+% 
+%   \begin{function}[added = 2014-08-22, updated = 2015-08-01]
+%   {\coffin_log_structure:N, \coffin_log_structure:c}
+%     \begin{syntax}
+%   \cs{coffin_log_structure:N} \meta{coffin}
+%   \end{syntax}
+%   本函数把 \meta{coffin} 的结构信息
+%   写入日志文件。另见在终端中显示结果的
+% \cs{coffin_show_structure:N}。
+%\end{function}
+% 
+%   \begin{function}[added = 2021-05-11]
+%   {\coffin_show:N, \coffin_show:c, \coffin_log:N, \coffin_log:c}
+%     \begin{syntax}
+%     \cs{coffin_show:N} \meta{coffin}
+%   \cs{coffin_log:N} \meta{coffin}
+%   \end{syntax}
+%   在终端或日志文件中显示 \meta{coffin} 的轴与内容的
+%   完整细节。另见分别显示轴结构与
+%   内容的 \cs{coffin_show_structure:N} 与
+% \cs{box_show:N}。
+%\end{function}
+% 
+%   \begin{function}[added = 2021-05-11]
+%   {\coffin_show:Nnn, \coffin_show:cnn, \coffin_log:Nnn, \coffin_log:cnn}
+%     \begin{syntax}
+%     \cs{coffin_show:Nnn} \meta{coffin} \Arg{int expr_1} \Arg{int expr_2}
+%   \cs{coffin_log:Nnn} \meta{coffin} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   在终端或日志文件中显示 \meta{coffin} 的轴与内容，
+%   显示棺的前 \meta{int expr_1} 项，并下钻
+%   \meta{int expr_2} 层分组。另见分别显示轴结构与
+%   内容的 \cs{coffin_show_structure:N} 与
+% \cs{box_show:Nnn}。
+%\end{function}
+% 
+%\section{常量与变量}
+% 
+%   \begin{variable}{\c_empty_coffin}
+% 一个永久为空的棺。
+%\end{variable}
+% 
+%   \begin{variable}[added = 2012-06-19]{\l_tmpa_coffin, \l_tmpb_coffin}
+%   用于局部赋值的临时棺。内核代码从不使用它们，
+%   因此可安全地与任何 \LaTeX3 定义的函数
+%   一起使用。不过，它们可能被其他非内核
+% 代码覆盖，因此只应用于短期存储。
+%\end{variable}
+% 
+%   \begin{variable}[added = 2019-01-24]{\g_tmpa_coffin, \g_tmpb_coffin}
+%   用于全局赋值的临时棺。内核代码从不使用它们，
+%   因此可安全地与任何 \LaTeX3 定义的函数
+%   一起使用。不过，它们可能被其他非内核
+% 代码覆盖，因此只应用于短期存储。
+%\end{variable}
+% 
+%\end{documentation}
+% 
+%\begin{implementation}
+% 
+%\section{\pkg{l3coffins} 的实现}
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=coffin>
+%    \end{macrocode}
+%
+% \subsection{棺：数据结构与通用变量}
+%
+% \begin{variable}{\l_@@_tmp_box}
+% \begin{variable}{\l_@@_tmp_dim}
+% \begin{variable}{\l_@@_tmp_tl}
+%   临时变量。
+%    \begin{macrocode}
+\box_new:N \l_@@_tmp_box
+\dim_new:N \l_@@_tmp_dim
+\tl_new:N  \l_@@_tmp_tl
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\c_@@_corners_prop}
+%   棺的\enquote{角}定义了真实内容，区别于
+%   \TeX{} 边界框。当然，它们最初都在
+%   同一位置。
+%    \begin{macrocode}
+\prop_const_from_keyval:Nn \c_@@_corners_prop
+  {
+    tl = { 0pt } { 0pt } ,
+    tr = { 0pt } { 0pt } ,
+    bl = { 0pt } { 0pt } ,
+    br = { 0pt } { 0pt } ,
+  }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_@@_poles_prop}
+%   轴位置以水平、垂直以及基于参考点
+%   的值给出。
+%    \begin{macrocode}
+\prop_const_from_keyval:Nn \c_@@_poles_prop
+  {
+    l  = { 0pt } { 0pt } { 0pt } { 1000pt } ,
+    hc = { 0pt } { 0pt } { 0pt } { 1000pt } ,
+    r  = { 0pt } { 0pt } { 0pt } { 1000pt } ,
+    b  = { 0pt } { 0pt } { 1000pt } { 0pt } ,
+    vc = { 0pt } { 0pt } { 1000pt } { 0pt } ,
+    t  = { 0pt } { 0pt } { 1000pt } { 0pt } ,
+    B  = { 0pt } { 0pt } { 1000pt } { 0pt } ,
+    H  = { 0pt } { 0pt } { 1000pt } { 0pt } ,
+    T  = { 0pt } { 0pt } { 1000pt } { 0pt } ,
+  }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_slope_A_fp}
+% \begin{variable}{\l_@@_slope_B_fp}
+%   用于交点计算。
+%    \begin{macrocode}
+\fp_new:N \l_@@_slope_A_fp
+\fp_new:N \l_@@_slope_B_fp
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_error_bool}
+%   用于传播错误，以便代码的各部分能绕过它们。
+%    \begin{macrocode}
+\bool_new:N \l_@@_error_bool
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_offset_x_dim}
+% \begin{variable}{\l_@@_offset_y_dim}
+%   排版时两组棺柄之间的偏移。这些
+%   值是对齐中所请求值经柄位置
+%   校正后所得。
+%    \begin{macrocode}
+\dim_new:N \l_@@_offset_x_dim
+\dim_new:N \l_@@_offset_y_dim
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_x_dim}
+% \begin{variable}{\l_@@_y_dim}
+% \begin{variable}{\l_@@_x_prime_dim}
+% \begin{variable}{\l_@@_y_prime_dim}
+%   用于计算交点等。
+%    \begin{macrocode}
+\dim_new:N \l_@@_x_dim
+\dim_new:N \l_@@_y_dim
+\dim_new:N \l_@@_x_prime_dim
+\dim_new:N \l_@@_y_prime_dim
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+% \end{variable}
+% \end{variable}
+%
+% \subsection{基本棺函数}
+%
+% 创建棺并向其中放置材料需要若干基本函数。
+% 这一切都依赖于以下数据
+% 结构。
+%
+% \begin{macro}[EXP]{\@@_to_value:N}
+%   棺是一个两部分结构，我们借助盒子分配的内部性质
+%   来使一切正常工作。因此我们需要一个接口
+%   把棺标识符转成数字。此处所用的
+%   签名允许为 |N|，尽管底层原语的性质并非如此。
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_to_value:N \tex_number:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP, pTF]{\coffin_if_exist:N, \coffin_if_exist:c}
+%   若干较高级的棺函数在棺不存在时会报出多个
+%   错误。这里提供一种更干净的处理方式：
+%   同时检查盒子
+%   与棺结构。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \coffin_if_exist:N #1 { p , T , F , TF }
+  {
+    \cs_if_exist:NTF #1
+      {
+        \cs_if_exist:cTF { coffin ~ \@@_to_value:N #1 ~ poles }
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+      { \prg_return_false: }
+  }
+\prg_generate_conditional_variant:Nnn \coffin_if_exist:N
+  { c } { p , T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_if_exist:NT}
+%   若干较高级的棺函数在棺不存在时会报出多个
+%   错误。因此提供一个包装器来正确
+%   处理此事，并在错误使用时报错。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_if_exist:NT #1#2
+  {
+    \coffin_if_exist:NTF #1
+      { #2 }
+      {
+        \msg_error:nne { coffin } { unknown }
+          { \token_to_str:N #1 }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \coffin_clear:N, \coffin_clear:c,
+%     \coffin_gclear:N, \coffin_gclear:c
+%   }
+%   清空棺意味着把盒子倒空并重置所有
+%   结构。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_clear:N #1
+  {
+    \@@_if_exist:NT #1
+      {
+        \box_clear:N #1
+        \@@_reset_structure:N #1
+      }
+  }
+\cs_generate_variant:Nn \coffin_clear:N { c }
+\cs_new_protected:Npn \coffin_gclear:N #1
+  {
+    \@@_if_exist:NT #1
+      {
+        \box_gclear:N #1
+        \@@_greset_structure:N #1
+      }
+  }
+\cs_generate_variant:Nn \coffin_gclear:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\coffin_new:N, \coffin_new:c}
+%   创建一个新棺意味着建立底层盒子并添加
+%   数据结构。\cs{debug_suspend:} 与 \cs{debug_resume:} 函数
+%   阻止 \cs{prop_gclear_new:c} 向
+%   日志文件写入无用信息。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_new:N #1
+  {
+    \box_new:N #1
+    \debug_suspend:
+    \prop_gclear_new:c { coffin ~ \@@_to_value:N #1 ~ corners }
+    \prop_gclear_new:c { coffin ~ \@@_to_value:N #1 ~ poles }
+    \prop_gset_eq:cN { coffin ~ \@@_to_value:N #1 ~ corners }
+      \c_@@_corners_prop
+    \prop_gset_eq:cN { coffin ~ \@@_to_value:N #1 ~ poles }
+      \c_@@_poles_prop
+    \debug_resume:
+  }
+\cs_generate_variant:Nn \coffin_new:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \hcoffin_set:Nn, \hcoffin_set:cn,
+%     \hcoffin_gset:Nn, \hcoffin_gset:cn
+%   }
+%   水平棺相对简单：设置相应盒子，
+%   重置结构，然后更新柄位置。
+%    \begin{macrocode}
+\cs_new_protected:Npn \hcoffin_set:Nn #1#2
+  {
+    \@@_if_exist:NT #1
+      {
+        \hbox_set:Nn #1
+          {
+            \color_ensure_current:
+            #2
+          }
+        \coffin_reset_poles:N #1
+      }
+  }
+\cs_generate_variant:Nn \hcoffin_set:Nn { c }
+\cs_new_protected:Npn \hcoffin_gset:Nn #1#2
+  {
+    \@@_if_exist:NT #1
+      {
+        \hbox_gset:Nn #1
+          {
+            \color_ensure_current:
+            #2
+          }
+        \coffin_greset_poles:N #1
+      }
+  }
+\cs_generate_variant:Nn \hcoffin_gset:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \vcoffin_set:Nnn, \vcoffin_set:cnn,
+%     \vcoffin_gset:Nnn, \vcoffin_gset:cnn
+%   }
+%  \begin{macro}{\@@_set_vertical:NnnNNN}
+%  \begin{macro}{\@@_set_vertical_aux:}
+%   设置垂直棺更为复杂。先用给定宽度
+%   排版材料。默认柄与轴按水平棺的方式设置，
+%   然后用一个临时盒子找到顶基线。此处不使用
+%   \cs{color_ensure_current:}，因为那会在垂直盒子开头
+%   加入一个 whatsit，从而打乱
+%   \texttt{T}~轴的位置（测量所用的
+%   \tn{vtop} 原语的讨论见\emph{\TeX{} by Topic}）。
+%    \begin{macrocode}
+\cs_new_protected:Npn \vcoffin_set:Nnn #1#2#3
+  {
+    \@@_set_vertical:NnnNNN #1 {#2} {#3}
+      \vbox_set:Nn \coffin_reset_poles:N \@@_set_pole:Nnn
+  }
+\cs_generate_variant:Nn \vcoffin_set:Nnn { c }
+\cs_new_protected:Npn \vcoffin_gset:Nnn #1#2#3
+  {
+    \@@_set_vertical:NnnNNN #1 {#2} {#3}
+      \vbox_gset:Nn \coffin_greset_poles:N \@@_gset_pole:Nnn
+  }
+\cs_generate_variant:Nn \vcoffin_gset:Nnn { c }
+\cs_new_protected:Npn \@@_set_vertical:NnnNNN #1#2#3#4#5#6
+  {
+    \@@_if_exist:NT #1
+      {
+        #4 #1
+          {
+            \dim_set:Nn \tex_hsize:D {#2}
+            \@@_set_vertical_aux:
+            #3
+          }
+        #5 #1
+        \vbox_set_top:Nn \l_@@_tmp_box { \vbox_unpack:N #1 }
+        #6 #1 { T }
+          {
+            { 0pt }
+            {
+              \dim_eval:n
+                { \box_ht:N #1 - \box_ht:N \l_@@_tmp_box }
+            }
+            { 1000pt }
+            { 0pt }
+          }
+        \box_clear:N \l_@@_tmp_box
+      }
+  }
+\cs_new_protected:Npe \@@_set_vertical_aux:
+  {
+    \bool_lazy_and:nnT
+      { \cs_if_exist_p:N \fmtname }
+      { \str_if_eq_p:Vn \fmtname { LaTeX2e } }
+      {
+        \dim_set_eq:NN \exp_not:N \linewidth \tex_hsize:D
+        \dim_set_eq:NN \exp_not:N \columnwidth \tex_hsize:D
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {\hcoffin_set:Nw, \hcoffin_set:cw, \hcoffin_gset:Nw, \hcoffin_gset:cw}
+% \begin{macro}{\hcoffin_set_end:, \hcoffin_gset_end:}
+% 上述函数的\enquote{开始}/\enquote{结束}版本：
+% 注意分组！
+%    \begin{macrocode}
+\cs_new_protected:Npn \hcoffin_set:Nw #1
+  {
+    \@@_if_exist:NT #1
+      {
+        \hbox_set:Nw #1 \color_ensure_current:
+          \cs_set_protected:Npn \hcoffin_set_end:
+            {
+              \hbox_set_end:
+              \coffin_reset_poles:N #1
+            }
+      }
+  }
+\cs_generate_variant:Nn \hcoffin_set:Nw { c }
+\cs_new_protected:Npn \hcoffin_gset:Nw #1
+  {
+    \@@_if_exist:NT #1
+      {
+        \hbox_gset:Nw #1 \color_ensure_current:
+          \cs_set_protected:Npn \hcoffin_gset_end:
+            {
+              \hbox_gset_end:
+              \coffin_greset_poles:N #1
+            }
+      }
+  }
+\cs_generate_variant:Nn \hcoffin_gset:Nw { c }
+\cs_new_protected:Npn \hcoffin_set_end: { }
+\cs_new_protected:Npn \hcoffin_gset_end: { }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {\vcoffin_set:Nnw, \vcoffin_set:cnw, \vcoffin_gset:Nnw, \vcoffin_gset:cnw}
+% \begin{macro}{\@@_set_vertical:NnNNNNNw}
+% \begin{macro}{\vcoffin_set_end:, \vcoffin_gset_end:}
+%   垂直棺同理。
+%    \begin{macrocode}
+\cs_new_protected:Npn \vcoffin_set:Nnw #1#2
+  {
+    \@@_set_vertical:NnNNNNNw #1 {#2} \vbox_set:Nw
+      \vcoffin_set_end:
+      \vbox_set_end: \coffin_reset_poles:N \@@_set_pole:Nnn
+  }
+\cs_generate_variant:Nn \vcoffin_set:Nnw { c }
+\cs_new_protected:Npn \vcoffin_gset:Nnw #1#2
+  {
+    \@@_set_vertical:NnNNNNNw #1 {#2} \vbox_gset:Nw
+      \vcoffin_gset_end:
+      \vbox_gset_end: \coffin_greset_poles:N \@@_gset_pole:Nnn
+  }
+\cs_generate_variant:Nn \vcoffin_gset:Nnw { c }
+\cs_new_protected:Npn \@@_set_vertical:NnNNNNNw #1#2#3#4#5#6#7
+  {
+    \@@_if_exist:NT #1
+      {
+        #3 #1
+          \dim_set:Nn \tex_hsize:D {#2}
+          \@@_set_vertical_aux:
+          \cs_set_protected:Npn #4
+            {
+              #5
+              #6 #1
+              \vbox_set_top:Nn \l_@@_tmp_box { \vbox_unpack:N #1 }
+              #7 #1 { T }
+                {
+                  { 0pt }
+                  {
+                    \dim_eval:n
+                      { \box_ht:N #1 - \box_ht:N \l_@@_tmp_box }
+                  }
+                  { 1000pt }
+                  { 0pt }
+                }
+              \box_clear:N \l_@@_tmp_box
+            }
+      }
+  }
+\cs_new_protected:Npn \vcoffin_set_end: { }
+\cs_new_protected:Npn \vcoffin_gset_end: { }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \coffin_set_eq:NN, \coffin_set_eq:Nc,
+%     \coffin_set_eq:cN, \coffin_set_eq:cc,
+%     \coffin_gset_eq:NN, \coffin_gset_eq:Nc,
+%     \coffin_gset_eq:cN, \coffin_gset_eq:cc
+%   }
+%   把两个棺设为相等只是对其他函数的包装。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_set_eq:NN #1#2
+  {
+    \@@_if_exist:NT #2
+      {
+        \box_set_eq:NN #1 #2
+        \prop_set_eq:cc { coffin ~ \@@_to_value:N #1 ~ corners }
+          { coffin ~ \@@_to_value:N #2 ~ corners }
+        \prop_set_eq:cc { coffin ~ \@@_to_value:N #1 ~ poles }
+          { coffin ~ \@@_to_value:N #2 ~ poles }
+      }
+  }
+\cs_generate_variant:Nn \coffin_set_eq:NN { c , Nc , cc }
+\cs_new_protected:Npn \coffin_gset_eq:NN #1#2
+  {
+    \@@_if_exist:NT #2
+      {
+        \box_gset_eq:NN #1 #2
+        \prop_gset_eq:cc { coffin ~ \@@_to_value:N #1 ~ corners }
+          { coffin ~ \@@_to_value:N #2 ~ corners }
+        \prop_gset_eq:cc { coffin ~ \@@_to_value:N #1 ~ poles }
+          { coffin ~ \@@_to_value:N #2 ~ poles }
+      }
+  }
+\cs_generate_variant:Nn \coffin_gset_eq:NN { c , Nc , cc }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\c_empty_coffin}
+% \begin{variable}{\l_@@_aligned_coffin}
+% \begin{variable}{\l_@@_aligned_internal_coffin}
+%   特殊棺：它们无法提前建立，因为需要
+%   \cs{coffin_new:N}。空棺被设为一个盒子，因为完整的
+%   棺设置系统尚需一些尚不可用的材料。
+%   空棺完全手工创建：此时
+%   并非一切就绪。
+%    \begin{macrocode}
+\coffin_new:N \c_empty_coffin
+\coffin_new:N \l_@@_aligned_coffin
+\coffin_new:N \l_@@_aligned_internal_coffin
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}
+%   {\l_tmpa_coffin, \l_tmpb_coffin, \g_tmpa_coffin, \g_tmpb_coffin}
+%   常用的临时空间。
+%    \begin{macrocode}
+\coffin_new:N \l_tmpa_coffin
+\coffin_new:N \l_tmpb_coffin
+\coffin_new:N \g_tmpa_coffin
+\coffin_new:N \g_tmpb_coffin
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{测量棺}
+%
+% \begin{macro}
+%   {
+%     \coffin_dp:N, \coffin_dp:c, \coffin_ht:N, \coffin_ht:c,
+%     \coffin_ht_plus_dp:N, \coffin_ht_plus_dp:c,
+%     \coffin_wd:N, \coffin_wd:c,
+%   }
+%   在测量方面，棺就是盒子。不过，从语义上
+%   需要一组单独的函数。
+%    \begin{macrocode}
+\cs_new_eq:NN \coffin_dp:N \box_dp:N
+\cs_new_eq:NN \coffin_dp:c \box_dp:c
+\cs_new_eq:NN \coffin_ht:N \box_ht:N
+\cs_new_eq:NN \coffin_ht:c \box_ht:c
+\cs_new_eq:NN \coffin_ht_plus_dp:N \box_ht_plus_dp:N
+\cs_new_eq:NN \coffin_ht_plus_dp:c \box_ht_plus_dp:c
+\cs_new_eq:NN \coffin_wd:N \box_wd:N
+\cs_new_eq:NN \coffin_wd:c \box_wd:c
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{棺：柄与轴管理}
+%
+% \begin{macro}[EXP]{\coffin_pole:Nn}
+% \begin{macro}[EXP]{\@@_pole:nNn}
+%   对取回棺轴的简单包装，内建一些
+%   错误检查与恢复。
+%    \begin{macrocode}
+\cs_new:Npn \coffin_pole:Nn #1#2
+  {
+    \exp_args:Ne \@@_pole:nNn
+      { \prop_item:cn { coffin ~ \@@_to_value:N #1 ~ poles } {#2} }
+      #1 {#2}
+  }
+\cs_new:Npn \@@_pole:nNn #1#2#3
+  {
+    \tl_if_blank:nTF {#1}
+      {
+        \msg_expandable_error:nnee { coffin } { unknown-pole }
+          { \exp_not:n {#3} } { \token_to_str:N #2 }
+        { 0pt } { 0pt } { 0pt } { 0pt }
+      }
+      {#1}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_reset_structure:N, \@@_greset_structure:N}
+%   重置结构只是一个简单的复制工作。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_reset_structure:N #1
+  {
+    \prop_set_eq:cN { coffin ~ \@@_to_value:N #1 ~ corners }
+      \c_@@_corners_prop
+    \prop_set_eq:cN { coffin ~ \@@_to_value:N #1 ~ poles }
+      \c_@@_poles_prop
+  }
+\cs_new_protected:Npn \@@_greset_structure:N #1
+  {
+    \prop_gset_eq:cN { coffin ~ \@@_to_value:N #1 ~ corners }
+      \c_@@_corners_prop
+    \prop_gset_eq:cN { coffin ~ \@@_to_value:N #1 ~ poles }
+      \c_@@_poles_prop
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \coffin_set_horizontal_pole:Nnn, \coffin_set_horizontal_pole:cnn,
+%     \coffin_gset_horizontal_pole:Nnn, \coffin_gset_horizontal_pole:cnn
+%   }
+% \begin{macro}{\@@_set_horizontal_pole:NnnN}
+% \begin{macro}
+%   {
+%     \coffin_set_vertical_pole:Nnn, \coffin_set_vertical_pole:cnn,
+%     \coffin_gset_vertical_pole:Nnn, \coffin_gset_vertical_pole:cnn
+%   }
+% \begin{macro}{\@@_set_vertical_pole:NnnN}
+% \begin{macro}{\@@_set_pole:Nnn, \@@_gset_pole:Nnn}
+%   在用户/设计者层面设置棺的轴需要
+%   更小心一些。此处的思路是向系统提供一个合理的接口，
+%   然后以完全展开方式进行设置。
+%   三参数版本在内部用于直接设置。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_set_horizontal_pole:Nnn #1#2#3
+  { \@@_set_horizontal_pole:NnnN #1 {#2} {#3} \prop_put:cne }
+\cs_generate_variant:Nn \coffin_set_horizontal_pole:Nnn { c }
+\cs_new_protected:Npn \coffin_gset_horizontal_pole:Nnn #1#2#3
+  { \@@_set_horizontal_pole:NnnN #1 {#2} {#3} \prop_gput:cne }
+\cs_generate_variant:Nn \coffin_gset_horizontal_pole:Nnn { c }
+\cs_new_protected:Npn \@@_set_horizontal_pole:NnnN #1#2#3#4
+  {
+    \@@_if_exist:NT #1
+      {
+        #4 { coffin ~ \@@_to_value:N #1 ~ poles }
+          {#2}
+          {
+            { 0pt } { \dim_eval:n {#3} }
+            { 1000pt } { 0pt }
+          }
+      }
+  }
+\cs_new_protected:Npn \coffin_set_vertical_pole:Nnn #1#2#3
+  { \@@_set_vertical_pole:NnnN #1 {#2} {#3} \prop_put:cne }
+\cs_generate_variant:Nn \coffin_set_vertical_pole:Nnn { c }
+\cs_new_protected:Npn \coffin_gset_vertical_pole:Nnn #1#2#3
+  { \@@_set_vertical_pole:NnnN #1 {#2} {#3} \prop_gput:cne }
+  \cs_generate_variant:Nn \coffin_gset_vertical_pole:Nnn { c }
+\cs_new_protected:Npn \@@_set_vertical_pole:NnnN #1#2#3#4
+  {
+    \@@_if_exist:NT #1
+      {
+        #4 { coffin ~ \@@_to_value:N #1 ~ poles }
+          {#2}
+          {
+            { \dim_eval:n {#3} } { 0pt }
+            { 0pt } { 1000pt }
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_set_pole:Nnn #1#2#3
+  {
+    \prop_put:cne { coffin ~ \@@_to_value:N #1 ~ poles }
+      {#2} {#3}
+  }
+\cs_new_protected:Npn \@@_gset_pole:Nnn #1#2#3
+  {
+    \prop_gput:cne { coffin ~ \@@_to_value:N #1 ~ poles }
+      {#2} {#3}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\coffin_reset_poles:N, \coffin_greset_poles:N}
+%   简单的快捷方式。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_reset_poles:N #1
+  {
+    \@@_reset_structure:N #1
+    \@@_update_corners:N #1
+    \@@_update_poles:N #1
+  }
+\cs_new_protected:Npn \coffin_greset_poles:N #1
+  {
+    \@@_greset_structure:N #1
+    \@@_gupdate_corners:N #1
+    \@@_gupdate_poles:N #1
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_update_corners:N, \@@_gupdate_corners:N}
+% \begin{macro}{\@@_update_corners:NN}
+% \begin{macro}{\@@_update_corners:NNN}
+%   更新棺的角很直接，因为在此阶段
+%   不可能有旋转。所以内容的角
+%   就是底层 \TeX{} 盒子的角。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_update_corners:N #1
+  { \@@_update_corners:NN #1 \prop_put:Nne }
+\cs_new_protected:Npn \@@_gupdate_corners:N #1
+  { \@@_update_corners:NN #1 \prop_gput:Nne }
+\cs_new_protected:Npn \@@_update_corners:NN #1#2
+  {
+    \exp_args:Nc \@@_update_corners:NNN
+      { coffin ~ \@@_to_value:N #1 ~ corners }
+      #1 #2
+  }
+\cs_new_protected:Npn \@@_update_corners:NNN #1#2#3
+  {
+    #3 #1
+      { tl }
+      { { 0pt } { \dim_eval:n { \box_ht:N #2 } } }
+    #3 #1
+      { tr }
+      {
+        { \dim_eval:n { \box_wd:N #2 } }
+        { \dim_eval:n { \box_ht:N #2 } }
+      }
+    #3 #1
+      { bl }
+      { { 0pt } { \dim_eval:n { -\box_dp:N #2 } } }
+    #3 #1
+      { br }
+      {
+        { \dim_eval:n { \box_wd:N #2 } }
+        { \dim_eval:n { -\box_dp:N #2 } }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_update_poles:N, \@@_gupdate_poles:N}
+% \begin{macro}{\@@_update_poles:NN}
+% \begin{macro}{\@@_update_poles:NNN}
+%   本函数在设置棺时被调用，并更新轴以
+%   反映盒子尺寸的性质。因此本函数只修改
+%   默认位置依赖于盒子尺寸的轴。
+%   它也不设置只与垂直
+%   棺相关的轴。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_update_poles:N #1
+  { \@@_update_poles:NN #1 \prop_put:Nne }
+\cs_new_protected:Npn \@@_gupdate_poles:N #1
+  { \@@_update_poles:NN #1 \prop_gput:Nne }
+\cs_new_protected:Npn \@@_update_poles:NN #1#2
+  {
+    \exp_args:Nc \@@_update_poles:NNN
+      { coffin ~ \@@_to_value:N #1 ~ poles }
+      #1 #2
+  }
+\cs_new_protected:Npn \@@_update_poles:NNN #1#2#3
+  {
+    #3 #1 { hc }
+      {
+        { \dim_eval:n { 0.5 \box_wd:N #2 } }
+        { 0pt } { 0pt } { 1000pt }
+      }
+    #3 #1 { r }
+      {
+        { \dim_eval:n { \box_wd:N #2 } }
+        { 0pt } { 0pt } { 1000pt }
+      }
+    #3 #1 { vc }
+      {
+        { 0pt }
+        { \dim_eval:n { ( \box_ht:N #2 - \box_dp:N #2 ) / 2 } }
+        { 1000pt }
+        { 0pt }
+      }
+    #3 #1 { t }
+      {
+        { 0pt }
+        { \dim_eval:n { \box_ht:N #2 } }
+        { 1000pt }
+        { 0pt }
+      }
+    #3 #1 { b }
+      {
+        { 0pt }
+        { \dim_eval:n { -\box_dp:N #2 } }
+        { 1000pt }
+        { 0pt }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{棺：轴交点计算}
+%
+% \begin{macro}{\@@_calculate_intersection:Nnn}
+% \begin{macro}{\@@_calculate_intersection:nnnnnnnn}
+% \begin{macro}{\@@_calculate_intersection:nnnnnn}
+%   求交点的第一步是取回两条轴，
+%   然后交给辅助宏做实际计算。当然
+%   可能没有交点，为此需要一个错误
+%   陷阱。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_calculate_intersection:Nnn #1#2#3
+  {
+    \bool_set_false:N \l_@@_error_bool
+    \use:e
+      {
+        \@@_calculate_intersection:nnnnnnnn
+          \coffin_pole:Nn #1 {#2}
+          \coffin_pole:Nn #1 {#3}
+      }
+    \bool_if:NT \l_@@_error_bool
+      {
+        \msg_error:nn { coffin } { no-pole-intersection }
+        \dim_zero:N \l_@@_x_dim
+        \dim_zero:N \l_@@_y_dim
+      }
+  }
+%    \end{macrocode}
+%   此处传入的两条轴各有四个值（以维度形式给出），
+%   ($a$, $b$, $c$, $d$) 与
+%   ($a'$, $b'$, $c'$, $d'$)。它们分别是参数
+%   $1$--$4$ 与 $5$--$8$。在两种
+%   情形中，$a$ 与 $b$ 都是轴上一点的坐标，
+%   $c$ 与 $d$ 定义轴的方向。求
+%   交点取决于轴的方向，方向由 $d / c$ 与 $d' / c'$ 给出。
+%   不过，若某条轴
+%   是水平或垂直的，则 $c$、$d$、
+%   $c'$、$d'$ 中有一个或多个为零，需要特殊处理。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_calculate_intersection:nnnnnnnn
+  #1#2#3#4#5#6#7#8
+  {
+    \dim_compare:nNnTF {#3} = \c_zero_dim
+%    \end{macrocode}
+%   第一条轴为垂直轴的情形。于是交点的
+%   $x$ 分量为 $a$。然后对第二条轴做测试：
+%   若它也垂直，则报错。
+%    \begin{macrocode}
+      {
+        \dim_set:Nn \l_@@_x_dim {#1}
+        \dim_compare:nNnTF {#7} = \c_zero_dim
+          { \bool_set_true:N \l_@@_error_bool }
+%    \end{macrocode}
+%   第二条轴仍可能是水平的，此时交点的
+%   $y$ 分量为 $b'$。否则
+%   \[
+%     y = \frac{d'}{c'} \left ( a - a' \right ) + b'
+%   \]
+%   而 $x$ 分量已知为 |#1|。
+%    \begin{macrocode}
+          {
+            \dim_set:Nn \l_@@_y_dim
+              {
+                \dim_compare:nNnTF {#8} = \c_zero_dim
+                  {#6}
+                  {
+                    \fp_to_dim:n
+                      {
+                          ( \dim_to_fp:n {#8} / \dim_to_fp:n {#7} )
+                        * ( \dim_to_fp:n {#1} - \dim_to_fp:n {#5} )
+                        + \dim_to_fp:n {#6}
+                      }
+                  }
+              }
+          }
+      }
+%    \end{macrocode}
+%   若第一条轴不垂直，则它可能是水平的。若是，
+%   则过程与已做的基本相同，但
+%   交换 $x$ 与 $y$ 分量。
+%    \begin{macrocode}
+      {
+        \dim_compare:nNnTF {#4} = \c_zero_dim
+          {
+            \dim_set:Nn \l_@@_y_dim {#2}
+            \dim_compare:nNnTF {#8} = { \c_zero_dim }
+              { \bool_set_true:N \l_@@_error_bool }
+              {
+%    \end{macrocode}
+%   现在处理第二条轴可能垂直的情形，
+%   否则我们有
+%   \[
+%     x = \frac{c'}{d'} \left ( b - b' \right ) + a'
+%   \]
+%   这同样由同一个辅助宏处理。
+%    \begin{macrocode}
+                \dim_set:Nn \l_@@_x_dim
+                  {
+                    \dim_compare:nNnTF {#7} = \c_zero_dim
+                      {#5}
+                      {
+                        \fp_to_dim:n
+                          {
+                              ( \dim_to_fp:n {#7} / \dim_to_fp:n {#8} )
+                            * ( \dim_to_fp:n {#4} - \dim_to_fp:n {#6} )
+                            + \dim_to_fp:n {#5}
+                          }
+                      }
+                  }
+              }
+          }
+%    \end{macrocode}
+%   第一条轴既不水平也不垂直。为避免
+%   更多复杂性，我们先算出两个斜率，然后交给一个辅助宏。
+%    \begin{macrocode}
+          {
+            \use:e
+              {
+                \@@_calculate_intersection:nnnnnn
+                  { \dim_to_fp:n {#4} / \dim_to_fp:n {#3} }
+                  { \dim_to_fp:n {#8} / \dim_to_fp:n {#7} }
+              }
+                {#1} {#2} {#5} {#6}
+          }
+      }
+  }
+%    \end{macrocode}
+%   假设两条轴不平行，则交点分两步求出。先用
+%   \[
+%   x = \frac { sa - s'a'  - b + b' }{ s - s' }
+%     \]
+%   求出 $x$ 值，再用
+%   \[
+%   y = s ( x - a ) + b
+%     \]
+%   求出 $y$ 值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_calculate_intersection:nnnnnn #1#2#3#4#5#6
+  {
+    \fp_compare:nNnTF {#1} = {#2}
+      { \bool_set_true:N \l_@@_error_bool }
+      {
+        \dim_set:Nn \l_@@_x_dim
+          {
+            \fp_to_dim:n
+              {
+                (
+                    #1 * \dim_to_fp:n {#3}
+                  - #2 * \dim_to_fp:n {#5}
+                  - \dim_to_fp:n {#4}
+                  + \dim_to_fp:n {#6}
+                )
+                /
+                ( #1 - #2 )
+              }
+          }
+        \dim_set:Nn \l_@@_y_dim
+          {
+            \fp_to_dim:n
+              {
+                  #1 * ( \l_@@_x_dim - \dim_to_fp:n {#3} )
+                + \dim_to_fp:n {#4}
+              }
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{仿射变换}
+%
+% \begin{variable}{\l_@@_sin_fp}
+% \begin{variable}{\l_@@_cos_fp}
+%   用于旋转时求正弦与余弦值。
+%    \begin{macrocode}
+\fp_new:N \l_@@_sin_fp
+\fp_new:N \l_@@_cos_fp
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_bounding_prop}
+%   棺边界框的属性列表。它只在
+%   旋转期间需要，故只需这一个。
+%    \begin{macrocode}
+\prop_new:N \l_@@_bounding_prop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_corners_prop, \l_@@_poles_prop}
+%   用于避免在中间步骤中追踪作用域。
+%    \begin{macrocode}
+\prop_new:N \l_@@_corners_prop
+\prop_new:N \l_@@_poles_prop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_bounding_shift_dim}
+%   棺边界框相对真实内容的偏移。
+%    \begin{macrocode}
+\dim_new:N \l_@@_bounding_shift_dim
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_left_corner_dim}
+% \begin{variable}{\l_@@_right_corner_dim}
+% \begin{variable}{\l_@@_bottom_corner_dim}
+% \begin{variable}{\l_@@_top_corner_dim}
+%   这些用于保存各个角值的极值：
+%   因而它们定义了旋转后边界框的最小尺寸。
+%    \begin{macrocode}
+\dim_new:N \l_@@_left_corner_dim
+\dim_new:N \l_@@_right_corner_dim
+\dim_new:N \l_@@_bottom_corner_dim
+\dim_new:N \l_@@_top_corner_dim
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+% \end{variable}
+% \end{variable}
+%
+% \begin{macro}
+%   {
+%     \coffin_rotate:Nn, \coffin_rotate:cn,
+%     \coffin_grotate:Nn, \coffin_grotate:cn
+%   }
+% \begin{macro}{\@@_rotate:NnNNN}
+%   旋转一个棺需要若干步，可方便地
+%   连在一起运行。计算角度（以度为单位）的
+%   正弦与余弦。然后用它设置 \cs{l_@@_sin_fp} 与
+%   \cs{l_@@_cos_fp}，在后续过程中保持不变
+%   地携带下去。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_rotate:Nn #1#2
+  { \@@_rotate:NnNNN #1 {#2} \box_rotate:Nn \prop_set_eq:cN \hbox_set:Nn }
+\cs_generate_variant:Nn \coffin_rotate:Nn { c }
+\cs_new_protected:Npn \coffin_grotate:Nn #1#2
+  { \@@_rotate:NnNNN #1 {#2} \box_grotate:Nn \prop_gset_eq:cN \hbox_gset:Nn }
+\cs_generate_variant:Nn \coffin_grotate:Nn { c }
+\cs_new_protected:Npn \@@_rotate:NnNNN #1#2#3#4#5
+  {
+    \fp_set:Nn \l_@@_sin_fp { sind ( #2 ) }
+    \fp_set:Nn \l_@@_cos_fp { cosd ( #2 ) }
+%    \end{macrocode}
+%   使用属性列表的本地副本，以避免到处传递
+%   名称与作用域。
+%    \begin{macrocode}
+    \prop_set_eq:Nc \l_@@_corners_prop
+      { coffin ~ \@@_to_value:N #1 ~ corners }
+    \prop_set_eq:Nc \l_@@_poles_prop
+      { coffin ~ \@@_to_value:N #1 ~ poles }
+%    \end{macrocode}
+%   现在棺的角与轴可绕原点旋转。
+%    这最好用映射函数完成。
+%    \begin{macrocode}
+    \prop_map_inline:Nn \l_@@_corners_prop
+      { \@@_rotate_corner:Nnnn #1 {##1} ##2 }
+    \prop_map_inline:Nn \l_@@_poles_prop
+      { \@@_rotate_pole:Nnnnnn #1 {##1} ##2 }
+%    \end{macrocode}
+%   棺的边界框需要旋转，为此必须
+%   先求出角。然后以与棺材料本身的角
+%   相同的方式旋转它们。
+%    \begin{macrocode}
+    \@@_set_bounding:N #1
+    \prop_map_inline:Nn \l_@@_bounding_prop
+      { \@@_rotate_bounding:nnn {##1} ##2 }
+%    \end{macrocode}
+%   在此阶段，需要计算出内容的角与
+%   盒子本身最终落在何处。
+%    \begin{macrocode}
+    \@@_find_corner_maxima:N #1
+    \@@_find_bounding_shift:
+    #3 #1 {#2}
+%    \end{macrocode}
+%   盒子位置本身的校正在此进行。思路是：
+%   棺的边界框紧贴内容，
+%   且参考点位于左下角。$x$ 方向
+%   通过把内容移动边界框与内容左边缘
+%   位置之差来处理。$y$ 方向
+%   通过把盒子下移其所获得的任何深度来处理。
+%   此处使用内部盒子，以便进行下一步。
+%    \begin{macrocode}
+    \hbox_set:Nn \l_@@_tmp_box
+      {
+        \dim_horizontal:n
+            { \l_@@_bounding_shift_dim - \l_@@_left_corner_dim }
+        \box_move_down:nn { \l_@@_bottom_corner_dim }
+          { \box_use:N #1 }
+      }
+%    \end{macrocode}
+%   若此前已有过旋转，则边界框的
+%   尺寸会大于内容。这可通过把盒子尺寸设为
+%   内容的高度与宽度来轻松校正。由于此操作需要设置盒子维度，
+%   而维度会跨分组作用，安全的做法是
+%   使用内部盒子，
+%   并把结果重置回目标盒子。
+%    \begin{macrocode}
+    \box_set_ht:Nn \l_@@_tmp_box
+      { \l_@@_top_corner_dim - \l_@@_bottom_corner_dim }
+    \box_set_dp:Nn \l_@@_tmp_box { 0pt }
+    \box_set_wd:Nn \l_@@_tmp_box
+      { \l_@@_right_corner_dim - \l_@@_left_corner_dim }
+    #5 #1 { \box_use_drop:N \l_@@_tmp_box }
+%    \end{macrocode}
+%   最后一步是移动轴与角，使它们
+%   重新与盒子参考点对齐。
+%    \begin{macrocode}
+    \prop_map_inline:Nn \l_@@_corners_prop
+      { \@@_shift_corner:Nnnn #1 {##1} ##2 }
+    \prop_map_inline:Nn \l_@@_poles_prop
+      { \@@_shift_pole:Nnnnnn #1 {##1} ##2 }
+%    \end{macrocode}
+%   更新棺数据。
+%    \begin{macrocode}
+    #4 { coffin ~ \@@_to_value:N #1 ~ corners }
+      \l_@@_corners_prop
+    #4 { coffin ~ \@@_to_value:N #1 ~ poles }
+      \l_@@_poles_prop
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_set_bounding:N}
+%   棺的边界框角很容易求出：这与材料本身角的
+%   代码相同，但
+%   使用一个专用属性列表。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_set_bounding:N #1
+  {
+    \prop_put:Nne \l_@@_bounding_prop { tl }
+      { { 0pt } { \dim_eval:n { \box_ht:N #1 } } }
+    \prop_put:Nne \l_@@_bounding_prop { tr }
+      {
+        { \dim_eval:n { \box_wd:N #1 } }
+        { \dim_eval:n { \box_ht:N #1 } }
+      }
+    \dim_set:Nn \l_@@_tmp_dim { -\box_dp:N #1 }
+    \prop_put:Nne \l_@@_bounding_prop { bl }
+      { { 0pt } { \dim_use:N \l_@@_tmp_dim } }
+    \prop_put:Nne \l_@@_bounding_prop { br }
+      {
+        { \dim_eval:n { \box_wd:N #1 } }
+        { \dim_use:N \l_@@_tmp_dim }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_rotate_bounding:nnn}
+% \begin{macro}{\@@_rotate_corner:Nnnn}
+%   旋转棺的角位置只需
+%   把它当作相对于参考点的向量来处理。
+%   材料本身的角与
+%   边界框的角采用相同处理。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_rotate_bounding:nnn #1#2#3
+  {
+    \@@_rotate_vector:nnNN {#2} {#3} \l_@@_x_dim \l_@@_y_dim
+    \prop_put:Nne \l_@@_bounding_prop {#1}
+      { { \dim_use:N \l_@@_x_dim } { \dim_use:N \l_@@_y_dim } }
+  }
+\cs_new_protected:Npn \@@_rotate_corner:Nnnn #1#2#3#4
+  {
+    \@@_rotate_vector:nnNN {#3} {#4} \l_@@_x_dim \l_@@_y_dim
+    \prop_put:Nne \l_@@_corners_prop {#2}
+      { { \dim_use:N \l_@@_x_dim } { \dim_use:N \l_@@_y_dim } }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_rotate_pole:Nnnnnn}
+%   旋转一条轴只需移动
+%   该轴的坐标及其方向。此处的旋转绕棺的左下角
+%   进行。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_rotate_pole:Nnnnnn #1#2#3#4#5#6
+  {
+    \@@_rotate_vector:nnNN {#3} {#4} \l_@@_x_dim \l_@@_y_dim
+    \@@_rotate_vector:nnNN {#5} {#6}
+      \l_@@_x_prime_dim \l_@@_y_prime_dim
+    \prop_put:Nne \l_@@_poles_prop {#2}
+      {
+        { \dim_use:N \l_@@_x_dim } { \dim_use:N \l_@@_y_dim }
+        { \dim_use:N \l_@@_x_prime_dim }
+        { \dim_use:N \l_@@_y_prime_dim }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_rotate_vector:nnNN}
+%   一个旋转函数，只需一个输入向量（以维度形式给出）
+%   与一个输出空间。\cs{l_@@_cos_fp} 与
+%   \cs{l_@@_sin_fp} 应此前已正确设置。
+%   这样工作意味着浮点运算保持
+%   最少：毕竟对任一给定旋转，正弦与余弦值
+%   不变。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_rotate_vector:nnNN #1#2#3#4
+  {
+    \dim_set:Nn #3
+      {
+        \fp_to_dim:n
+          {
+              \dim_to_fp:n {#1} * \l_@@_cos_fp
+            - \dim_to_fp:n {#2} * \l_@@_sin_fp
+          }
+      }
+    \dim_set:Nn #4
+      {
+        \fp_to_dim:n
+          {
+              \dim_to_fp:n {#1} * \l_@@_sin_fp
+            + \dim_to_fp:n {#2} * \l_@@_cos_fp
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_find_corner_maxima:N}
+% \begin{macro}{\@@_find_corner_maxima_aux:nn}
+%   此处的思路是求出棺内容的
+%   端点。做法是寻找底边
+%   与左边角的最小值，以及顶边与右边
+%   角的最大值。这些值从最大尺寸开始，
+%   以便全正或全负的情形都能正确处理。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_find_corner_maxima:N #1
+  {
+    \dim_set:Nn \l_@@_top_corner_dim   { -\c_max_dim }
+    \dim_set:Nn \l_@@_right_corner_dim { -\c_max_dim }
+    \dim_set:Nn \l_@@_bottom_corner_dim { \c_max_dim }
+    \dim_set:Nn \l_@@_left_corner_dim   { \c_max_dim }
+    \prop_map_inline:Nn \l_@@_corners_prop
+      { \@@_find_corner_maxima_aux:nn ##2 }
+  }
+\cs_new_protected:Npn \@@_find_corner_maxima_aux:nn #1#2
+  {
+    \dim_set:Nn \l_@@_left_corner_dim
+      { \dim_min:nn { \l_@@_left_corner_dim } {#1} }
+    \dim_set:Nn \l_@@_right_corner_dim
+      { \dim_max:nn { \l_@@_right_corner_dim } {#1} }
+    \dim_set:Nn \l_@@_bottom_corner_dim
+      { \dim_min:nn { \l_@@_bottom_corner_dim } {#2} }
+    \dim_set:Nn \l_@@_top_corner_dim
+      { \dim_max:nn { \l_@@_top_corner_dim } {#2} }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_find_bounding_shift:}
+% \begin{macro}{\@@_find_bounding_shift_aux:nn}
+%   求边界框偏移的方法与求
+%   角类似。不过此处只需一个值，且
+%   输入属性列表固定，因此更清楚一些。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_find_bounding_shift:
+  {
+    \dim_set:Nn \l_@@_bounding_shift_dim { \c_max_dim }
+    \prop_map_inline:Nn \l_@@_bounding_prop
+      { \@@_find_bounding_shift_aux:nn ##2 }
+  }
+\cs_new_protected:Npn \@@_find_bounding_shift_aux:nn #1#2
+  {
+    \dim_set:Nn \l_@@_bounding_shift_dim
+      { \dim_min:nn { \l_@@_bounding_shift_dim } {#1} }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_shift_corner:Nnnn}
+% \begin{macro}{\@@_shift_pole:Nnnnnn}
+%   移动棺的角与轴意味着从 $x$ 与 $y$ 分量中
+%   减去相应的值。对于
+%   轴，这意味着方向向量不变。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_shift_corner:Nnnn #1#2#3#4
+  {
+    \prop_put:Nne \l_@@_corners_prop {#2}
+      {
+        { \dim_eval:n { #3 - \l_@@_left_corner_dim } }
+        { \dim_eval:n { #4 - \l_@@_bottom_corner_dim } }
+      }
+  }
+\cs_new_protected:Npn \@@_shift_pole:Nnnnnn #1#2#3#4#5#6
+  {
+    \prop_put:Nne \l_@@_poles_prop {#2}
+      {
+        { \dim_eval:n { #3 - \l_@@_left_corner_dim } }
+        { \dim_eval:n { #4 - \l_@@_bottom_corner_dim } }
+        {#5} {#6}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\l_@@_scale_x_fp}
+% \begin{variable}{\l_@@_scale_y_fp}
+%   分别存放 $x$ 与 $y$ 方向的缩放因子。
+%    \begin{macrocode}
+\fp_new:N \l_@@_scale_x_fp
+\fp_new:N \l_@@_scale_y_fp
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_scaled_total_height_dim}
+% \begin{variable}{\l_@@_scaled_width_dim}
+%   缩放时，给定的值必须转成绝对值。
+%    \begin{macrocode}
+\dim_new:N \l_@@_scaled_total_height_dim
+\dim_new:N \l_@@_scaled_width_dim
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{macro}
+%   {
+%     \coffin_resize:Nnn, \coffin_resize:cnn,
+%     \coffin_gresize:Nnn, \coffin_gresize:cnn
+%   }
+% \begin{macro}{\@@_resize:NnnNN}
+%   缩放棺始于为棺盒子的
+%   维度设置便于用户使用的名称。然后把新尺寸
+%   转成缩放因子。这与底层盒子所做的
+%   操作相同，但该操作被分组，故此处
+%   重复同样的计算。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_resize:Nnn #1#2#3
+  {
+    \@@_resize:NnnNN #1 {#2} {#3}
+      \box_resize_to_wd_and_ht_plus_dp:Nnn
+      \prop_set_eq:cN
+  }
+\cs_generate_variant:Nn \coffin_resize:Nnn { c }
+\cs_new_protected:Npn \coffin_gresize:Nnn #1#2#3
+  {
+    \@@_resize:NnnNN #1 {#2} {#3}
+      \box_gresize_to_wd_and_ht_plus_dp:Nnn
+      \prop_gset_eq:cN
+  }
+\cs_generate_variant:Nn \coffin_gresize:Nnn { c }
+\cs_new_protected:Npn \@@_resize:NnnNN #1#2#3#4#5
+  {
+    \fp_set:Nn \l_@@_scale_x_fp
+      { \dim_to_fp:n {#2} / \dim_to_fp:n { \coffin_wd:N #1 } }
+    \fp_set:Nn \l_@@_scale_y_fp
+      {
+          \dim_to_fp:n {#3}
+        / \dim_to_fp:n { \coffin_ht:N #1 + \coffin_dp:N #1 }
+      }
+    #4 #1 {#2} {#3}
+    \@@_resize_common:NnnN #1 {#2} {#3} #5
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_resize_common:NnnN}
+%   在实际缩放底层盒子之前，先把棺的轴与角
+%   缩放到相应位置。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_resize_common:NnnN #1#2#3#4
+  {
+    \prop_set_eq:Nc \l_@@_corners_prop
+      { coffin ~ \@@_to_value:N #1 ~ corners }
+    \prop_set_eq:Nc \l_@@_poles_prop
+      { coffin ~ \@@_to_value:N #1 ~ poles }
+    \prop_map_inline:Nn \l_@@_corners_prop
+      { \@@_scale_corner:Nnnn #1 {##1} ##2 }
+    \prop_map_inline:Nn \l_@@_poles_prop
+      { \@@_scale_pole:Nnnnnn #1 {##1} ##2 }
+%    \end{macrocode}
+%   负的 $x$ 缩放值会把轴放到错误的
+%   位置：此处予以校正。
+%    \begin{macrocode}
+    \fp_compare:nNnT \l_@@_scale_x_fp < \c_zero_fp
+      {
+        \prop_map_inline:Nn \l_@@_corners_prop
+          { \@@_x_shift_corner:Nnnn #1 {##1} ##2 }
+        \prop_map_inline:Nn \l_@@_poles_prop
+          { \@@_x_shift_pole:Nnnnnn #1 {##1} ##2 }
+      }
+    #4 { coffin ~ \@@_to_value:N #1 ~ corners }
+      \l_@@_corners_prop
+    #4 { coffin ~ \@@_to_value:N #1 ~ poles }
+      \l_@@_poles_prop
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \coffin_scale:Nnn, \coffin_scale:cnn,
+%     \coffin_gscale:Nnn, \coffin_gscale:cnn
+%   }
+% \begin{macro}{\@@_scale:NnnNN}
+%   对于缩放，用相反的计算求出棺的新
+%   维度。只需总高度，因为
+%   这是角与轴所需的偏移。缩放按
+%   \TeX{} 方式进行，因为它无需使用 \texttt{fp} 模块
+%   即可正确处理浮点值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_scale:Nnn #1#2#3
+  { \@@_scale:NnnNN #1 {#2} {#3} \box_scale:Nnn \prop_set_eq:cN }
+\cs_generate_variant:Nn \coffin_scale:Nnn { c }
+\cs_new_protected:Npn \coffin_gscale:Nnn #1#2#3
+  { \@@_scale:NnnNN #1 {#2} {#3} \box_gscale:Nnn \prop_gset_eq:cN }
+\cs_generate_variant:Nn \coffin_gscale:Nnn { c }
+\cs_new_protected:Npn \@@_scale:NnnNN #1#2#3#4#5
+  {
+    \fp_set:Nn \l_@@_scale_x_fp {#2}
+    \fp_set:Nn \l_@@_scale_y_fp {#3}
+    #4 #1 { \l_@@_scale_x_fp } { \l_@@_scale_y_fp }
+    \dim_set:Nn \l_@@_tmp_dim
+      { \coffin_ht:N #1 + \coffin_dp:N #1 }
+    \dim_set:Nn \l_@@_scaled_total_height_dim
+      { \fp_abs:n { \l_@@_scale_y_fp } \l_@@_tmp_dim }
+    \dim_set:Nn \l_@@_scaled_width_dim
+      { -\fp_abs:n { \l_@@_scale_x_fp  } \coffin_wd:N #1 }
+    \@@_resize_common:NnnN #1
+      { \l_@@_scaled_width_dim } { \l_@@_scaled_total_height_dim }
+      #5
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_scale_vector:nnNN}
+%   本函数用预设的 $x$ 与 $y$ 缩放因子
+%   缩放一个从原点出发的向量。这比旋转
+%   简单得多，因此代码也清楚得多。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_scale_vector:nnNN #1#2#3#4
+  {
+    \dim_set:Nn #3
+      { \fp_to_dim:n { \dim_to_fp:n {#1} * \l_@@_scale_x_fp } }
+    \dim_set:Nn #4
+      { \fp_to_dim:n { \dim_to_fp:n {#2} * \l_@@_scale_y_fp } }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_scale_corner:Nnnn}
+% \begin{macro}{\@@_scale_pole:Nnnnnn}
+%   缩放角与轴都是利用前述向量缩放的
+%   简单计算。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_scale_corner:Nnnn #1#2#3#4
+  {
+    \@@_scale_vector:nnNN {#3} {#4} \l_@@_x_dim \l_@@_y_dim
+    \prop_put:Nne \l_@@_corners_prop {#2}
+      { { \dim_use:N \l_@@_x_dim } { \dim_use:N \l_@@_y_dim } }
+  }
+\cs_new_protected:Npn \@@_scale_pole:Nnnnnn #1#2#3#4#5#6
+  {
+    \@@_scale_vector:nnNN {#3} {#4} \l_@@_x_dim \l_@@_y_dim
+    \prop_put:Nne \l_@@_poles_prop {#2}
+      {
+        { \dim_use:N \l_@@_x_dim } { \dim_use:N \l_@@_y_dim }
+        {#5} {#6}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_x_shift_corner:Nnnn}
+% \begin{macro}{\@@_x_shift_pole:Nnnnnn}
+%   这些函数校正负水平缩放时产生的
+%   $x$ 方向位移。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_x_shift_corner:Nnnn #1#2#3#4
+  {
+    \prop_put:Nne \l_@@_corners_prop {#2}
+      {
+        { \dim_eval:n { #3 + \box_wd:N #1 } } {#4}
+      }
+  }
+\cs_new_protected:Npn \@@_x_shift_pole:Nnnnnn #1#2#3#4#5#6
+  {
+    \prop_put:Nne \l_@@_poles_prop {#2}
+      {
+        { \dim_eval:n { #3 + \box_wd:N #1 } } {#4}
+        {#5} {#6}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{棺的对齐与排版}
+%
+% \begin{macro}
+%   {
+%     \coffin_join:NnnNnnnn, \coffin_join:cnnNnnnn,
+%     \coffin_join:Nnncnnnn, \coffin_join:cnncnnnn,
+%     \coffin_gjoin:NnnNnnnn, \coffin_gjoin:cnnNnnnn,
+%     \coffin_gjoin:Nnncnnnn, \coffin_gjoin:cnncnnnn
+%   }
+% \begin{macro}{\@@_join:NnnNnnnnN}
+%   本命令连接两个棺，从每个棺各取一条水平轴与一条垂直轴，
+%   并在两者之间设置偏移。结果
+%   存为第三个棺，其所有柄
+%   重置为标准值。首先使用更基本的对齐函数
+%   来开始。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_join:NnnNnnnn #1#2#3#4#5#6#7#8
+  {
+    \@@_join:NnnNnnnnN #1 {#2} {#3} #4 {#5} {#6} {#7} {#8}
+      \coffin_set_eq:NN
+  }
+\cs_generate_variant:Nn \coffin_join:NnnNnnnn { c , Nnnc , cnnc }
+\cs_new_protected:Npn \coffin_gjoin:NnnNnnnn #1#2#3#4#5#6#7#8
+  {
+    \@@_join:NnnNnnnnN #1 {#2} {#3} #4 {#5} {#6} {#7} {#8}
+      \coffin_gset_eq:NN
+  }
+\cs_generate_variant:Nn \coffin_gjoin:NnnNnnnn { c , Nnnc , cnnc }
+\cs_new_protected:Npn \@@_join:NnnNnnnnN #1#2#3#4#5#6#7#8#9
+  {
+    \@@_align:NnnNnnnnN
+      #1 {#2} {#3} #4 {#5} {#6} {#7} {#8} \l_@@_aligned_coffin
+%    \end{macrocode}
+%   校正参考点的位置。若 $x$ 偏移
+%   为负，则第二个盒子的参考点在第一个盒子参考点的
+%   左侧，这用一个 kern 校正。在右侧
+%   第一个盒子可能伸出，若它宽于
+%   $x$ 偏移与第二个盒子宽度之和，就会显露出来。
+%   因此可能需要第二个 kern。
+%    \begin{macrocode}
+    \hbox_set:Nn \l_@@_aligned_coffin
+      {
+        \dim_compare:nNnT { \l_@@_offset_x_dim } < \c_zero_dim
+          { \dim_horizontal:n { -\l_@@_offset_x_dim } }
+        \hbox_unpack:N \l_@@_aligned_coffin
+        \dim_set:Nn \l_@@_tmp_dim
+          { \l_@@_offset_x_dim - \box_wd:N #1 + \box_wd:N #4 }
+        \dim_compare:nNnT \l_@@_tmp_dim < \c_zero_dim
+          { \dim_horizontal:n { -\l_@@_tmp_dim } }
+      }
+%    \end{macrocode}
+%   重置棺结构，并清空角：
+%   只需来自两个父棺的角。
+%    \begin{macrocode}
+    \@@_reset_structure:N \l_@@_aligned_coffin
+    \prop_clear:c
+      {
+        coffin ~ \@@_to_value:N \l_@@_aligned_coffin
+        \c_space_tl corners
+      }
+    \@@_update_poles:N \l_@@_aligned_coffin
+%    \end{macrocode}
+%   父棺的结构此时转移到新棺，
+%   这需要施加相应的偏移。那又
+%   取决于是否需要任何移动。
+%    \begin{macrocode}
+    \dim_compare:nNnTF \l_@@_offset_x_dim < \c_zero_dim
+      {
+        \@@_offset_poles:Nnn #1 { -\l_@@_offset_x_dim } { 0pt }
+        \@@_offset_poles:Nnn #4 { 0pt } { \l_@@_offset_y_dim }
+        \@@_offset_corners:Nnn #1 { -\l_@@_offset_x_dim } { 0pt }
+        \@@_offset_corners:Nnn #4 { 0pt } { \l_@@_offset_y_dim }
+      }
+      {
+        \@@_offset_poles:Nnn #1 { 0pt } { 0pt }
+        \@@_offset_poles:Nnn #4
+          { \l_@@_offset_x_dim } { \l_@@_offset_y_dim }
+        \@@_offset_corners:Nnn #1 { 0pt } { 0pt }
+        \@@_offset_corners:Nnn #4
+          { \l_@@_offset_x_dim } { \l_@@_offset_y_dim }
+      }
+    \@@_update_TB_poles:NNnN #1 #4 { \l_@@_offset_y_dim } \l_@@_aligned_coffin
+    #9 #1 \l_@@_aligned_coffin
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \coffin_attach:NnnNnnnn, \coffin_attach:cnnNnnnn,
+%     \coffin_attach:Nnncnnnn, \coffin_attach:cnncnnnn,
+%     \coffin_gattach:NnnNnnnn, \coffin_gattach:cnnNnnnn,
+%     \coffin_gattach:Nnncnnnn, \coffin_gattach:cnncnnnn
+%   }
+% \begin{macro}{\@@_attach:NnnNnnnnN}
+% \begin{macro}{\@@_attach_mark:NnnNnnnn}
+%   上述函数的更简单版本，因为它直接用
+%   第一个棺的尺寸作为新棺的尺寸。这意味着此处的工作
+%   与上述代码相比大为简化。标记
+%   位置时所用的函数在此处也一样，因为它类似，只是不更新
+%   结构。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_attach:NnnNnnnn #1#2#3#4#5#6#7#8
+  {
+    \@@_attach:NnnNnnnnN #1 {#2} {#3} #4 {#5} {#6} {#7} {#8}
+      \coffin_set_eq:NN
+  }
+\cs_generate_variant:Nn \coffin_attach:NnnNnnnn { c , Nnnc , cnnc }
+\cs_new_protected:Npn \coffin_gattach:NnnNnnnn #1#2#3#4#5#6#7#8
+  {
+    \@@_attach:NnnNnnnnN #1 {#2} {#3} #4 {#5} {#6} {#7} {#8}
+      \coffin_gset_eq:NN
+  }
+\cs_generate_variant:Nn \coffin_gattach:NnnNnnnn { c , Nnnc , cnnc }
+\cs_new_protected:Npn \@@_attach:NnnNnnnnN #1#2#3#4#5#6#7#8#9
+  {
+    \@@_align:NnnNnnnnN
+      #1 {#2} {#3} #4 {#5} {#6} {#7} {#8} \l_@@_aligned_coffin
+    \box_set_ht:Nn \l_@@_aligned_coffin { \box_ht:N #1 }
+    \box_set_dp:Nn \l_@@_aligned_coffin { \box_dp:N #1 }
+    \box_set_wd:Nn \l_@@_aligned_coffin { \box_wd:N #1 }
+    \@@_reset_structure:N \l_@@_aligned_coffin
+    \prop_set_eq:cc
+      {
+        coffin ~ \@@_to_value:N \l_@@_aligned_coffin
+        \c_space_tl corners
+      }
+      { coffin ~ \@@_to_value:N #1 ~ corners }
+    \@@_update_poles:N  \l_@@_aligned_coffin
+    \@@_offset_poles:Nnn #1 { 0pt } { 0pt }
+    \@@_offset_poles:Nnn #4
+      { \l_@@_offset_x_dim } { \l_@@_offset_y_dim }
+    \@@_update_TB_poles:NNnN #1 #4 { \l_@@_offset_y_dim } \l_@@_aligned_coffin
+    #9 #1 \l_@@_aligned_coffin
+  }
+\cs_new_protected:Npn \@@_attach_mark:NnnNnnnn #1#2#3#4#5#6#7#8
+  {
+    \@@_align:NnnNnnnnN
+      #1 {#2} {#3} #4 {#5} {#6} {#7} {#8} \l_@@_aligned_coffin
+    \box_set_ht:Nn \l_@@_aligned_coffin { \box_ht:N #1 }
+    \box_set_dp:Nn \l_@@_aligned_coffin { \box_dp:N #1 }
+    \box_set_wd:Nn \l_@@_aligned_coffin { \box_wd:N #1 }
+    \box_set_eq:NN #1 \l_@@_aligned_coffin
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_align:NnnNnnnnN}
+%   内部函数把两个棺对齐到第三个棺中，
+%   但不对所得棺的轴做校正。过程
+%   从求每个输入棺的轴交点开始。
+%   第一个棺的交点在第二个棺的交点之后计算，
+%   因为这允许把带撇的
+%   存储区用于第二个棺。然后计算真实盒子
+%   偏移，再用它们把输入棺重新装盒。
+%   然后设置默认轴，但最终结果
+%   取决于边界框如何处理。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_align:NnnNnnnnN #1#2#3#4#5#6#7#8#9
+  {
+    \@@_calculate_intersection:Nnn #4 {#5} {#6}
+    \dim_set:Nn \l_@@_x_prime_dim { \l_@@_x_dim }
+    \dim_set:Nn \l_@@_y_prime_dim { \l_@@_y_dim }
+    \@@_calculate_intersection:Nnn #1 {#2} {#3}
+    \dim_set:Nn \l_@@_offset_x_dim
+      { \l_@@_x_dim - \l_@@_x_prime_dim + #7 }
+    \dim_set:Nn \l_@@_offset_y_dim
+      { \l_@@_y_dim - \l_@@_y_prime_dim + #8 }
+    \hbox_set:Nn \l_@@_aligned_internal_coffin
+      {
+        \box_use:N #1
+        \dim_horizontal:n { -\box_wd:N #1 }
+        \dim_horizontal:n { \l_@@_offset_x_dim }
+        \box_move_up:nn { \l_@@_offset_y_dim } { \box_use:N #4 }
+      }
+    \coffin_set_eq:NN #9 \l_@@_aligned_internal_coffin
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_offset_poles:Nnn}
+% \begin{macro}{\@@_offset_pole:Nnnnnnn}
+%   把结构从一个棺转移到另一个棺需要
+%   用两棺之间的偏移更新位置。做法是
+%   遍历源棺的属性列表，相应移动，
+%   并存入新棺数据结构。对 |-| 的测试
+%   意味着来自父棺的结构
+%   有唯一标签，不依赖于对齐顺序。
+%   这样做的代价是：不应在棺轴
+%   或柄名称中使用 |-|，且多次对齐不会产生
+%   一整套值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_offset_poles:Nnn #1#2#3
+  {
+    \prop_map_inline:cn { coffin ~ \@@_to_value:N #1 ~ poles }
+      { \@@_offset_pole:Nnnnnnn #1 {##1} ##2 {#2} {#3} }
+  }
+\cs_new_protected:Npn \@@_offset_pole:Nnnnnnn #1#2#3#4#5#6#7#8
+  {
+    \dim_set:Nn \l_@@_x_dim { #3 + #7 }
+    \dim_set:Nn \l_@@_y_dim { #4 + #8 }
+    \tl_if_in:nnTF {#2} { - }
+      { \tl_set:Nn \l_@@_tmp_tl { {#2} } }
+      { \tl_set:Nn \l_@@_tmp_tl { { #1 - #2 } } }
+    \exp_last_unbraced:NNo \@@_set_pole:Nnn \l_@@_aligned_coffin
+      { \l_@@_tmp_tl }
+      {
+        { \dim_use:N \l_@@_x_dim } { \dim_use:N \l_@@_y_dim }
+        {#5} {#6}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_offset_corners:Nnn}
+% \begin{macro}{\@@_offset_corner:Nnnnn}
+%   保存棺的偏移角非常类似，只是
+%   不必担心命名：每个角都可
+%   保存于此，因为顺序无关紧要。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_offset_corners:Nnn #1#2#3
+  {
+    \prop_map_inline:cn { coffin ~ \@@_to_value:N #1 ~ corners }
+      { \@@_offset_corner:Nnnnn #1 {##1} ##2 {#2} {#3} }
+  }
+\cs_new_protected:Npn \@@_offset_corner:Nnnnn #1#2#3#4#5#6
+  {
+    \prop_put:cne
+      {
+        coffin ~ \@@_to_value:N \l_@@_aligned_coffin
+        \c_space_tl corners
+      }
+      { #1 - #2 }
+      {
+        { \dim_eval:n { #3 + #5 } }
+        { \dim_eval:n { #4 + #6 } }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_update_TB_poles:NNnN}
+% \begin{macro}{\@@_update_TB_aux:NNnNnN}
+% \begin{macro}{\@@_extract_pole_y:NnN}
+% \begin{macro}{\@@_extract_pole_y_aux:nnnnN}
+%   对齐后需要重新计算 \texttt{T} 与 \texttt{B} 轴。
+%   为避免深层嵌套棺或自连接中因名称冲突
+%   而选错轴，这些函数直接从未改动的
+%   父棺中提取 \texttt{T} 与 \texttt{B} 轴的 $y$ 坐标，
+%   施加必要的垂直偏移，
+%   然后求最大值（对 \texttt{T}）或最小值（对 \texttt{B}）。
+%   由于这些轴严格水平，只需计算其
+%   $y$ 分量。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_update_TB_poles:NNnN #1#2#3#4
+  {
+    \@@_update_TB_aux:NNnNnN #1 #2 {#3} #4 { T } \dim_max:nn
+    \@@_update_TB_aux:NNnNnN #1 #2 {#3} #4 { B } \dim_min:nn
+  }
+\cs_new_protected:Npn \@@_update_TB_aux:NNnNnN #1#2#3#4#5#6
+  {
+    \@@_extract_pole_y:NnN #1 {#5} \l_@@_y_dim
+    \@@_extract_pole_y:NnN #2 {#5} \l_@@_y_prime_dim
+    \dim_set:Nn \l_@@_y_dim
+      { #6 { \l_@@_y_dim } { \l_@@_y_prime_dim + #3 } }
+    \@@_set_pole:Nnn #4 {#5}
+      {
+        { 0pt }
+        { \dim_use:N \l_@@_y_dim }
+        { 1000pt }
+        { 0pt }
+      }
+  }
+\cs_new_protected:Npn \@@_extract_pole_y:NnN #1#2#3
+  {
+    \use:e
+      {
+        \@@_extract_pole_y_aux:nnnnN
+          \coffin_pole:Nn #1 {#2}
+          \exp_not:N #3
+      }
+  }
+\cs_new_protected:Npn \@@_extract_pole_y_aux:nnnnN #1#2#3#4#5 { \dim_set:Nn #5 {#2} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\c_@@_empty_coffin}
+%   一个空但水平的棺。
+%    \begin{macrocode}
+\coffin_new:N \c_@@_empty_coffin
+\tex_setbox:D \c_@@_empty_coffin = \tex_hbox:D { }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\coffin_typeset:Nnnnn, \coffin_typeset:cnnnn}
+%   排版一个棺意味着把它与当前位置对齐，
+%   这是用一个完全无内容的棺完成的。除与
+%   空棺对齐外，如有必要还需离开垂直模式。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_typeset:Nnnnn #1#2#3#4#5
+  {
+    \mode_leave_vertical:
+    \@@_align:NnnNnnnnN \c_@@_empty_coffin { H } { l }
+      #1 {#2} {#3} {#4} {#5} \l_@@_aligned_coffin
+    \box_use_drop:N \l_@@_aligned_coffin
+  }
+\cs_generate_variant:Nn \coffin_typeset:Nnnnn { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{棺诊断}
+%
+% \begin{variable}{\l_@@_display_coffin}
+% \begin{variable}{\l_@@_display_coord_coffin}
+% \begin{variable}{\l_@@_display_pole_coffin}
+%   用于打印带有数据结构的棺。
+%    \begin{macrocode}
+\coffin_new:N \l_@@_display_coffin
+\coffin_new:N \l_@@_display_coord_coffin
+\coffin_new:N \l_@@_display_pole_coffin
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_display_handles_prop}
+%   此属性列表用于在合适位置
+%   打印棺柄。偏移以基本偏移值的倍数
+%   表示，因此后者充当缩放因子。
+%    \begin{macrocode}
+\prop_new:N \l_@@_display_handles_prop
+\prop_put:Nnn \l_@@_display_handles_prop { tl }
+  { { b } { r } { -1 } { 1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { thc }
+  { { b } { hc } { 0 } { 1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { tr }
+  { { b } { l } { 1 } { 1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { vcl }
+  { { vc } { r } { -1 } { 0 } }
+\prop_put:Nnn \l_@@_display_handles_prop { vchc }
+  { { vc } { hc } { 0 } { 0 } }
+\prop_put:Nnn \l_@@_display_handles_prop { vcr }
+  { { vc } { l } { 1 } { 0 } }
+\prop_put:Nnn \l_@@_display_handles_prop { bl }
+  { { t } { r } { -1 } { -1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { bhc }
+  { { t } { hc } { 0 } { -1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { br }
+  { { t } { l } { 1 } { -1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Tl }
+  { { t } { r } { -1 } { -1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Thc }
+  { { t } { hc } { 0 } { -1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Tr }
+  { { t } { l } { 1 } { -1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Hl }
+  { { vc } { r } { -1 } { 1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Hhc }
+  { { vc } { hc } { 0 } { 1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Hr }
+  { { vc } { l } { 1 } { 1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Bl }
+  { { b } { r } { -1 } { -1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Bhc }
+  { { b } { hc } { 0 } { -1 } }
+\prop_put:Nnn \l_@@_display_handles_prop { Br }
+  { { b } { l } { 1 } { -1 } }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_display_offset_dim}
+%   显示柄时标签相对柄位置的
+%   标准偏移。
+%    \begin{macrocode}
+\dim_new:N  \l_@@_display_offset_dim
+\dim_set:Nn \l_@@_display_offset_dim { 2pt }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_display_x_dim}
+% \begin{variable}{\l_@@_display_y_dim}
+%   由于必须计算轴交点才能决定
+%   打印哪些，需要避免重复。做法是
+%   把交点存入两个专用值。
+%    \begin{macrocode}
+\dim_new:N \l_@@_display_x_dim
+\dim_new:N \l_@@_display_y_dim
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_display_poles_prop}
+%   打印轴用的属性列表：需要从中删除各种
+%   东西以得到\enquote{漂亮}的输出。
+%    \begin{macrocode}
+\prop_new:N \l_@@_display_poles_prop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_display_font_tl}
+%   保存打印棺数据所用的设置：这使事情
+%   保持灵活。
+%    \begin{macrocode}
+\tl_new:N \l_@@_display_font_tl
+\bool_lazy_and:nnT
+  { \cs_if_exist_p:N \fmtname }
+  { \str_if_eq_p:Vn \fmtname { LaTeX2e } }
+  {
+    \tl_set:Nn \l_@@_display_font_tl
+      { \sffamily \tiny }
+  }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_rule:nn}
+%   在此把划线的创建抽象出来，直到有更高层接口。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_rule:nn #1#2
+  {
+    \mode_leave_vertical:
+    \hbox:n { \tex_vrule:D width #1 height #2 \scan_stop: }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\coffin_mark_handle:Nnnn, \coffin_mark_handle:cnnn}
+% \begin{macro}{\@@_mark_handle_aux:nnnnNnn}
+%   标记单个柄相对容易。使用标准附着
+%   函数，意味着对位置做两次
+%   计算。不过，考虑到预期负载，这大概
+%   可以接受。与接下来显示所有柄的
+%   更优化版本对比。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_mark_handle:Nnnn #1#2#3#4
+  {
+    \hcoffin_set:Nn \l_@@_display_pole_coffin
+      {
+        \color_select:n {#4}
+        \@@_rule:nn { 1pt } { 1pt }
+      }
+    \@@_attach_mark:NnnNnnnn #1 {#2} {#3}
+      \l_@@_display_pole_coffin { hc } { vc } { 0pt } { 0pt }
+    \hcoffin_set:Nn \l_@@_display_coord_coffin
+      {
+        \color_select:n {#4}
+        \l_@@_display_font_tl
+        ( \tl_to_str:n { #2 , #3 } )
+      }
+    \prop_get:NnN \l_@@_display_handles_prop
+      { #2 #3 } \l_@@_tmp_tl
+    \quark_if_no_value:NTF \l_@@_tmp_tl
+      {
+        \prop_get:NnN \l_@@_display_handles_prop
+          { #3 #2 } \l_@@_tmp_tl
+        \quark_if_no_value:NTF \l_@@_tmp_tl
+          {
+            \@@_attach_mark:NnnNnnnn #1 {#2} {#3}
+              \l_@@_display_coord_coffin { l } { vc }
+                { 1pt } { 0pt }
+          }
+          {
+            \exp_last_unbraced:No \@@_mark_handle_aux:nnnnNnn
+              \l_@@_tmp_tl #1 {#2} {#3}
+          }
+      }
+      {
+        \exp_last_unbraced:No \@@_mark_handle_aux:nnnnNnn
+          \l_@@_tmp_tl #1 {#2} {#3}
+      }
+  }
+\cs_new_protected:Npn \@@_mark_handle_aux:nnnnNnn #1#2#3#4#5#6#7
+  {
+    \@@_attach_mark:NnnNnnnn #5 {#6} {#7}
+      \l_@@_display_coord_coffin {#1} {#2}
+      { #3 \l_@@_display_offset_dim }
+      { #4 \l_@@_display_offset_dim }
+  }
+\cs_generate_variant:Nn \coffin_mark_handle:Nnnn { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\coffin_display_handles:Nn, \coffin_display_handles:cn}
+% \begin{macro}{\@@_display_handles_aux:nnnnnn}
+% \begin{macro}{\@@_display_handles_aux:nnnn}
+% \begin{macro}{\@@_display_attach:Nnnnn}
+%   打印轴始于删除任何重复项，其中
+%   \texttt{H} 轴用作基线与底边的
+%   权威版本。然后用两个循环求出
+%   所有这些轴的柄组合。做法是在循环中
+%   删除轴以避免重复。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_display_handles:Nn #1#2
+  {
+    \hcoffin_set:Nn \l_@@_display_pole_coffin
+      {
+        \color_select:n {#2}
+        \@@_rule:nn { 1pt } { 1pt }
+      }
+    \prop_set_eq:Nc \l_@@_display_poles_prop
+      { coffin ~ \@@_to_value:N #1 ~ poles }
+    \str_if_eq:eeT
+      { \coffin_pole:Nn #1 { H } }
+      { \coffin_pole:Nn #1 { T } }
+      { \prop_remove:Nn \l_@@_display_poles_prop { T } }
+    \str_if_eq:eeT
+      { \coffin_pole:Nn #1 { H } }
+      { \coffin_pole:Nn #1 { B } }
+      { \prop_remove:Nn \l_@@_display_poles_prop { B } }
+    \coffin_set_eq:NN \l_@@_display_coffin #1
+    \prop_map_inline:Nn \l_@@_display_poles_prop
+      {
+        \prop_remove:Nn \l_@@_display_poles_prop {##1}
+        \@@_display_handles_aux:nnnnnn {##1} ##2 {#2}
+      }
+    \box_use_drop:N \l_@@_display_coffin
+  }
+%    \end{macrocode}
+%   对每条轴检查是否有交点，此处若
+%   未找到交点并不报错。成功的值被
+%   保存，并用于把轴棺与主棺对齐以输出。
+%   位置若有预设列表则从中取回。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_display_handles_aux:nnnnnn #1#2#3#4#5#6
+  {
+    \prop_map_inline:Nn \l_@@_display_poles_prop
+      {
+        \bool_set_false:N \l_@@_error_bool
+        \@@_calculate_intersection:nnnnnnnn {#2} {#3} {#4} {#5} ##2
+        \bool_if:NF \l_@@_error_bool
+          {
+            \dim_set:Nn \l_@@_display_x_dim { \l_@@_x_dim }
+            \dim_set:Nn \l_@@_display_y_dim { \l_@@_y_dim }
+            \@@_display_attach:Nnnnn
+              \l_@@_display_pole_coffin { hc } { vc }
+              { 0pt } { 0pt }
+            \hcoffin_set:Nn \l_@@_display_coord_coffin
+              {
+                \color_select:n {#6}
+                \l_@@_display_font_tl
+                ( \tl_to_str:n { #1 , ##1 } )
+              }
+            \prop_get:NnN \l_@@_display_handles_prop
+              { #1 ##1 } \l_@@_tmp_tl
+            \quark_if_no_value:NTF \l_@@_tmp_tl
+              {
+                \prop_get:NnN \l_@@_display_handles_prop
+                  { ##1 #1 } \l_@@_tmp_tl
+                \quark_if_no_value:NTF \l_@@_tmp_tl
+                  {
+                    \@@_display_attach:Nnnnn
+                      \l_@@_display_coord_coffin { l } { vc }
+                      { 1pt } { 0pt }
+                  }
+                  {
+                    \exp_last_unbraced:No
+                      \@@_display_handles_aux:nnnn
+                      \l_@@_tmp_tl
+                  }
+              }
+              {
+                \exp_last_unbraced:No \@@_display_handles_aux:nnnn
+                  \l_@@_tmp_tl
+              }
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_display_handles_aux:nnnn #1#2#3#4
+  {
+    \@@_display_attach:Nnnnn
+      \l_@@_display_coord_coffin {#1} {#2}
+      { #3 \l_@@_display_offset_dim }
+      { #4 \l_@@_display_offset_dim }
+  }
+\cs_generate_variant:Nn \coffin_display_handles:Nn { c }
+%    \end{macrocode}
+%   这是 \cs{coffin_attach:NnnNnnnn} 的专用版本，
+%    第一个棺硬编码。由于交点已知
+%   并存入显示棺，代码直接使用它，
+%   无需计算。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_display_attach:Nnnnn #1#2#3#4#5
+  {
+    \@@_calculate_intersection:Nnn #1 {#2} {#3}
+    \dim_set:Nn \l_@@_x_prime_dim { \l_@@_x_dim }
+    \dim_set:Nn \l_@@_y_prime_dim { \l_@@_y_dim }
+    \dim_set:Nn \l_@@_offset_x_dim
+      { \l_@@_display_x_dim - \l_@@_x_prime_dim + #4 }
+    \dim_set:Nn \l_@@_offset_y_dim
+      { \l_@@_display_y_dim - \l_@@_y_prime_dim + #5 }
+    \hbox_set:Nn \l_@@_aligned_coffin
+      {
+        \box_use:N \l_@@_display_coffin
+        \dim_horizontal:n { -\box_wd:N \l_@@_display_coffin }
+        \dim_horizontal:n { \l_@@_offset_x_dim }
+        \box_move_up:nn { \l_@@_offset_y_dim } { \box_use:N #1 }
+      }
+    \box_set_ht:Nn \l_@@_aligned_coffin
+      { \box_ht:N \l_@@_display_coffin }
+    \box_set_dp:Nn \l_@@_aligned_coffin
+      { \box_dp:N \l_@@_display_coffin }
+    \box_set_wd:Nn \l_@@_aligned_coffin
+      { \box_wd:N \l_@@_display_coffin }
+    \box_set_eq:NN \l_@@_display_coffin \l_@@_aligned_coffin
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \coffin_show_structure:N, \coffin_show_structure:c,
+%     \coffin_log_structure:N, \coffin_log_structure:c,
+%     \@@_show_structure:NN
+%   }
+%   用于以相对可读的方式显示附着在棺上的
+%   各种内部结构。若没有明显的
+%   结构，则代码会抱怨。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_show_structure:N
+  { \@@_show_structure:NN \msg_show:nneeee }
+\cs_generate_variant:Nn \coffin_show_structure:N { c }
+\cs_new_protected:Npn \coffin_log_structure:N
+  { \@@_show_structure:NN \msg_log:nneeee }
+\cs_generate_variant:Nn \coffin_log_structure:N { c }
+\cs_new_protected:Npn \@@_show_structure:NN #1#2
+  {
+    \@@_if_exist:NT #2
+      {
+        #1 { coffin } { show }
+          { \token_to_str:N #2 }
+          {
+            \iow_newline: >~ ht ~=~ \dim_eval:n { \coffin_ht:N #2 }
+            \iow_newline: >~ dp ~=~ \dim_eval:n { \coffin_dp:N #2 }
+            \iow_newline: >~ wd ~=~ \dim_eval:n { \coffin_wd:N #2 }
+          }
+          {
+            \prop_map_function:cN
+              { coffin ~ \@@_to_value:N #2 ~ poles }
+              \msg_show_item_unbraced:nn
+          }
+          { }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \coffin_show:N, \coffin_show:c, \coffin_log:N, \coffin_log:c,
+%     \coffin_show:Nnn, \coffin_show:cnn, \coffin_log:Nnn, \coffin_log:cnn,
+%     \@@_show:NNNnn
+%   }
+%   本质上是 \cs{coffin_show_structure:N} 与
+%   \cs{box_show:Nnn} 的组合，但我们需要避免出现两个提示符，
+%   因此在 |show| 情形中使用 \cs{msg_term:nneeee} 而不是
+%   \cs{msg_show:nneeee}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \coffin_show:N #1
+  { \coffin_show:Nnn #1 \c_max_int \c_max_int }
+\cs_generate_variant:Nn \coffin_show:N { c }
+\cs_new_protected:Npn \coffin_log:N #1
+  { \coffin_log:Nnn #1 \c_max_int \c_max_int }
+\cs_generate_variant:Nn \coffin_log:N { c }
+\cs_new_protected:Npn \coffin_show:Nnn
+  { \@@_show:NNNnn \msg_term:nneeee \box_show:Nnn }
+\cs_generate_variant:Nn \coffin_show:Nnn { c }
+\cs_new_protected:Npn \coffin_log:Nnn
+  { \@@_show:NNNnn \msg_log:nneeee \box_show:Nnn }
+\cs_generate_variant:Nn \coffin_log:Nnn { c }
+\cs_new_protected:Npn \@@_show:NNNnn #1#2#3#4#5
+  {
+    \@@_if_exist:NT #3
+      {
+        \@@_show_structure:NN #1 #3
+        #2 #3 {#4} {#5}
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{消息}
+%
+%    \begin{macrocode}
+\msg_new:nnnn { coffin } { no-pole-intersection }
+  { No~intersection~between~coffin~poles. }
+  {
+    LaTeX~was~asked~to~find~the~intersection~between~two~poles,~
+    but~they~do~not~have~a~unique~meeting~point:~
+    the~value~(0pt,~0pt)~will~be~used.
+  }
+\msg_new:nnnn { coffin } { unknown }
+  { Unknown~coffin~'#1'. }
+  { The~coffin~'#1'~was~never~defined. }
+\msg_new:nnn { coffin } { unknown-pole }
+  { Pole~'#1'~unknown~for~coffin~'#2'. }
+\msg_new:nnn { coffin } { show }
+  {
+    Size~of~coffin~#1 : #2 \\
+    Poles~of~coffin~#1 : #3 .
+  }
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

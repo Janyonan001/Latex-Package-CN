@@ -1,0 +1,1821 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3int.dtx
+
+版权（C）1990-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+该许可证的最新版本位于文件
+之中，具体地址如下：
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3int} 模块\\ 整数^^A
+}
+
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+整数值的计算与比较可使用字面数字、\texttt{int} 寄存器、
+常量以及存储在记号列表变量中的整数来进行。标准运算符
+\texttt{+}、\texttt{-}、
+\texttt{/} 和 \texttt{*} 以及
+括号可在此类表达式内用于执行算术运算。本模块对
+\emph{整数表达式}（\enquote{
+\meta{int expr}}）执行这些函数。
+
+\section{整数表达式}
+
+在本模块中，（几乎）所有 \texttt{n} 类型参数都允许使用
+\meta{int expr} 参数，其语法如下。
+\meta{integer expression} 在展开后
+应包含 \texttt{+}、\texttt{-}、
+\texttt{*}、\texttt{/}、
+\texttt{(}、\texttt{)} 以及整数操作数。结果通过应用标准数学规则
+计算，但有以下特殊之处：
+\begin{itemize}
+\item \texttt{/} 表示除法，四舍五入到最接近的整数，
+正负半轴向远离零方向舍入；
+\item 每当任何中间结果的绝对值超过 $2^{31}-1$ 时
+报错且整个表达式求值为零，
+但缩放运算 $a$\texttt{*}$b$\texttt{/}$c$ 例外，
+其中 $a$\texttt{*}$b$ 可以任意大
+（但操作数 $a$、$b$、$c$ 仍受绝对值至多 $2^{31}-1$ 限制）；
+\item 括号不得出现在一元 \texttt{+} 或 
+\texttt{-} 之后，
+即在表达式开头或 \texttt{+}、\texttt{-}、\texttt{*}、
+\texttt{/} 或~\texttt{(} 之后放置 
+\texttt{+(} 或 \texttt{-(} 会导致错误。
+\end{itemize}
+每个整数操作数可以是整数变量（无需 \cs{int_use:N}）
+或整数表示。例如两者
+###SEG 0002###
+和
+###SEG 0003###
+显示相同的结果 $-6$，因为 \cs[no-index]{l_my_tl} 展开为
+整数表示~|5|，而整数变量 \cs[no-index]{l_my_int} 取值~$4$。
+由于 \meta{integer expression} 在求值时从左到右完全展开，
+完全可展开和受限可展开函数都可以使用，
+\cs{exp_not:n} 及其变体无效，
+而 \cs{exp_not:N} 可能错误地中断表达式。
+
+\begin{function}[EXP]{\int_eval:n}
+\begin{syntax}
+\cs{int_eval:n} \Arg{int expr}
+\end{syntax}
+对 \meta{int expr} 求值并将结果作为整数表示留在输入流中：
+正数结果为不以~\texttt{0} 开头的显式十进制数字序列，
+负数结果为 \texttt{-}~后跟此类序列，
+零为 \texttt{0}。
+\begin{texnote}
+求值 \cs{int_eval:n} 恰好需要两次展开。
+结果\emph{不是} \meta{internal integer}，
+因此在 \TeX{} 风格的整数赋值中使用时需要适当终止。
+
+作为所有 \TeX{} 整数，整数操作数也可以是维度或弹性长度变量，
+转换为以~\texttt{sp} 为单位的整数，
+或以 \texttt{'} 后跟非 \texttt{8} 和 \texttt{9} 的数字给出的八进制数，
+或以 |"| 后跟数字或 \texttt{A} 到~\texttt{F} 的大写字母给出的十六进制数，
+或某个字符或单字符控制序列的字符代码，
+以 \texttt{`}\meta{char} 给出。
+\end{texnote}
+\end{function}
+
+\begin{function}[EXP, added = 2018-03-30]{\int_eval:w}
+\begin{syntax}
+\cs{int_eval:w} \meta{int expr}
+\end{syntax}
+按 \cs{int_eval:n} 所述对 \meta{int expr} 求值。
+表达式的结束是遇到的第一个不能构成此类表达式一部分的记号。
+如果该记号是 \cs{scan_stop:}，则将其移除，否则不移除。
+空格\emph{不}终止表达式。
+但是空格终止显式整数，这可能终止表达式：
+例如，\cs{int_eval:w} \verb*|1 + 1 9|
+（在代码设置中使用 |~| 插入显式空格记号）展开为 \texttt{29}，
+因为数字~\texttt{9} 不是表达式的一部分。
+展开细节等与 \cs{int_eval:n} 所述相同。
+\end{function}
+
+\begin{function}[EXP, added = 2018-11-03]{\int_sign:n}
+\begin{syntax}
+\cs{int_sign:n} \Arg{int expr}
+\end{syntax}
+对 \meta{int expr} 求值，然后根据结果的符号
+在输入流中留下 $1$、$0$ 或 $-1$。
+\end{function}
+
+\begin{function}[EXP, updated = 2012-09-26]{\int_abs:n}
+\begin{syntax}
+\cs{int_abs:n} \Arg{int expr}
+\end{syntax}
+按 \cs{int_eval:n} 所述对 \meta{int expr} 求值，
+并在两次展开后将结果的绝对值作为 \meta{integer denotation}
+留在输入流中。
+\end{function}
+
+\begin{function}[EXP, updated = 2012-09-26]{
+\int_div_round:nn}
+\begin{syntax}
+\cs{int_div_round:nn} \Arg{int expr_1} \Arg{int expr_2}
+\end{syntax}
+按前述对两个 \meta{int expr} 求值，
+然后将第一个值除以第二个，
+并将结果四舍五入到最接近的整数。
+正负半轴向远离零方向舍入。
+注意这与在 \meta{int expr} 中直接使用 |/| 相同。
+结果在两次展开后作为 \meta{integer denotation} 留在输入流中。
+\end{function}
+
+\begin{function}[EXP, updated = 2012-02-09]{
+\int_div_truncate:nn}
+\begin{syntax}
+\cs{int_div_truncate:nn} 
+\Arg{int expr_1} \Arg{int expr_2}
+\end{syntax}
+按前述对两个 \meta{int expr} 求值，
+然后将第一个值除以第二个，
+并将结果向零截断。
+注意使用 |/| 的除法改为四舍五入到最接近的整数。
+结果在两次展开后作为 \meta{integer denotation} 留在输入流中。
+\end{function}
+
+\begin{function}[EXP, updated = 2012-09-26]{
+\int_max:nn, \int_min:nn}
+\begin{syntax}
+\cs{int_max:nn} \Arg{int expr_1} \Arg{int expr_2}
+\cs{int_min:nn} \Arg{int expr_1} \Arg{int expr_2}
+\end{syntax}
+按 \cs{int_eval:n} 所述对 \meta{int expr} 求值，
+并在两次展开后将较大或较小的值作为 \meta{integer denotation}
+留在输入流中。
+\end{function}
+
+\begin{function}[EXP, updated = 2012-09-26]{\int_mod:nn}
+\begin{syntax}
+\cs{int_mod:nn} \Arg{int expr_1} \Arg{int expr_2}
+\end{syntax}
+按前述对两个 \meta{int expr} 求值，
+然后计算将第一个表达式除以第二个表达式的整数余数。
+这通过从 \meta{int expr_1} 中减去
+\cs{int_div_truncate:nn} 
+\Arg{int expr_1} \Arg{int expr_2} 乘以
+\meta{int expr_2} 得到。
+因此，结果与 \meta{int expr_1} 同号，
+其绝对值严格小于 \meta{int expr_2} 的绝对值。
+结果在两次展开后作为 \meta{integer denotation} 留在输入流中。
+\end{function}
+
+\section{创建与初始化整数}
+
+\begin{function}{\int_new:N, \int_new:c}
+\begin{syntax}
+\cs{int_new:N} \meta{integer}
+\end{syntax}
+创建新的 \meta{integer}，如果名称已被占用则报错。
+声明是全局的。\meta{integer} 初始等于 $0$。
+\end{function}
+
+\begin{function}[updated = 2011-10-22]{
+\int_const:Nn, \int_const:cn}
+\begin{syntax}
+\cs{int_const:Nn} \meta{integer} \Arg{int expr}
+\end{syntax}
+创建新的常量 \meta{integer}，如果名称已被占用则报错。
+\meta{integer} 的值全局设置为 \meta{int expr}。
+\end{function}
+
+\begin{function}{\int_zero:N, 
+\int_zero:c, \int_gzero:N, \int_gzero:c}
+\begin{syntax}
+\cs{int_zero:N} \meta{integer}
+\end{syntax}
+将 \meta{integer} 设置为 $0$。
+\end{function}
+
+\begin{function}[added = 2011-12-13]
+{\int_zero_new:N, \int_zero_new:c, 
+\int_gzero_new:N, \int_gzero_new:c}
+\begin{syntax}
+\cs{int_zero_new:N} \meta{integer}
+\end{syntax}
+通过在必要时应用 \cs{int_new:N} 确保 \meta{integer} 全局存在，
+然后应用 \cs[index=int_zero:N]{int_(g)zero:N}
+使 \meta{integer} 置零。
+\end{function}
+
+\begin{function}
+{
+\int_set_eq:NN,  \int_set_eq:cN,  
+\int_set_eq:Nc,  \int_set_eq:cc,
+\int_gset_eq:NN, \int_gset_eq:cN, 
+\int_gset_eq:Nc, \int_gset_eq:cc
+}
+\begin{syntax}
+\cs{int_set_eq:NN} \meta{integer_1} \meta{integer_2}
+\end{syntax}
+将 \meta{integer_1} 的内容设置为等于 \meta{integer_2} 的内容。
+\end{function}
+
+\begin{function}[EXP, pTF, added=2012-03-03]
+{\int_if_exist:N, \int_if_exist:c}
+\begin{syntax}
+\cs{int_if_exist_p:N} \meta{integer}
+\cs{int_if_exist:NTF} \meta{integer} 
+\Arg{true code} \Arg{false code}
+\end{syntax}
+测试 \meta{integer} 当前是否已定义。
+这不检查 \meta{integer} 是否真的是整数变量。
+\end{function}
+
+\section{设置与递增整数}
+
+\begin{function}[updated = 2011-10-22]
+{\int_add:Nn, \int_add:cn, \int_gadd:Nn, \int_gadd:cn}
+\begin{syntax}
+\cs{int_add:Nn} \meta{integer} \Arg{int expr}
+\end{syntax}
+将 \meta{int expr} 的结果加到 \meta{integer} 的当前内容中。
+\end{function}
+
+\begin{function}{\int_decr:N, 
+\int_decr:c, \int_gdecr:N, \int_gdecr:c}
+\begin{syntax}
+\cs{int_decr:N} \meta{integer}
+\end{syntax}
+将 \meta{integer} 中存储的值减 $1$。
+\end{function}
+
+\begin{function}{\int_incr:N, 
+\int_incr:c, \int_gincr:N, \int_gincr:c}
+\begin{syntax}
+\cs{int_incr:N} \meta{integer}
+\end{syntax}
+将 \meta{integer} 中存储的值加 $1$。
+\end{function}
+
+\begin{function}[updated = 2011-10-22]
+{
+\int_set:Nn, \int_set:cn, \int_set:NV, \int_set:cV,
+\int_gset:Nn, \int_gset:cn, \int_gset:NV, \int_gset:cV
+}
+\begin{syntax}
+\cs{int_set:Nn} \meta{integer} \Arg{int expr}
+\end{syntax}
+将 \meta{integer} 设置为 \meta{int expr} 的值，
+该值必须求值为整数（如 \cs{int_eval:n} 所述）。
+\end{function}
+
+\begin{function}[added = 2024-12-08]
+{
+\int_set_regex_count:Nnn, \int_set_regex_count:cnn,
+\int_set_regex_count:NNn, \int_set_regex_count:cNn,
+\int_gset_regex_count:Nnn, \int_gset_regex_count:cnn,
+\int_gset_regex_count:NNn, \int_gset_regex_count:cNn,
+}
+\begin{syntax}
+\cs{int_set_regex_count:Nnn} \meta{integer} 
+\Arg{regex} \Arg{token list}
+\cs{int_set_regex_count:NNn} \meta{integer} 
+\meta{regex~var} \Arg{token list}
+\end{syntax}
+将 \meta{integer} 设置为 \meta{regular expression}
+在 \meta{token list} 中出现的次数。
+搜索从找到最左最长匹配开始，
+遵循贪婪和惰性（非贪婪）运算符。
+然后从上次匹配最后一个字符之后的字符开始再次搜索，
+直到到达记号列表末尾。
+当正则表达式可以匹配空记号列表时防止无限循环：
+此时我们在每对字符之间计数一次匹配。
+例如，
+###SEG 0004###
+导致 \cs[no-index]{l_foo_int} 取值 $5$。
+这些是 \cs{regex_count:nnN} 等的替代名称，
+参数重新排序以用于 \meta{integer} 设置；
+有关 \meta{regex} 格式的更多详细信息，请参见 \pkg{l3regex} 章节。
+\end{function}
+
+\begin{function}[updated = 2011-10-22]
+{\int_sub:Nn, \int_sub:cn, 
+\int_gsub:Nn, \int_gsub:cn}
+\begin{syntax}
+\cs{int_sub:Nn} \meta{integer} \Arg{int expr}
+\end{syntax}
+从 \meta{integer} 的当前内容中减去 \meta{int expr} 的结果。
+\end{function}
+
+\section{使用整数}
+
+\begin{function}[updated = 2011-10-22, EXP]{
+\int_use:N, \int_use:c}
+\begin{syntax}
+\cs{int_use:N} \meta{integer}
+\end{syntax}
+恢复 \meta{integer} 的内容并将其直接放入输入流中。
+如果变量不存在或无效则报错。
+在需要 \meta{integer} 的地方（例如 
+\cs{int_compare:nNnTF} 的第一和第三个参数中）可以省略。
+\begin{texnote}
+\cs{int_use:N} 是 \TeX{} 原语 \tn{the}：
+这是此原语的多个 \LaTeX3 名称之一。
+\end{texnote}
+\end{function}
+
+\section{整数表达式条件判断}
+
+\begin{function}[EXP,pTF]
+{
+\int_compare:nNn,
+\int_compare:vNn, 
+\int_compare:nNv, \int_compare:vNv
+}
+\begin{syntax}
+\cs{int_compare_p:nNn} \Arg{int expr_1} 
+\meta{relation} \Arg{int expr_2} \\
+\cs{int_compare:nNnTF}
+~~\Arg{int expr_1} 
+\meta{relation} \Arg{int expr_2}
+~~\Arg{true code} \Arg{false code}
+\end{syntax}
+此函数首先按 \cs{int_eval:n} 所述对每个 \meta{int expr} 求值。
+然后使用 \meta{relation} 比较两个结果：
+\begin{center}
+\begin{tabular}{ll}
+等于                 & |=| \\
+大于                  & |>| \\
+小于                  & |<| \\
+\end{tabular}
+\end{center}
+此函数不如 \cs{int_compare:nTF} 灵活，但快约 $5$~倍。
+
+变量可以直接在此处的 \meta{int exprs} 中使用：
+因此不需要 |V|-（或 |e|-）类型变体。
+提供 |v| 类型变体是为了方便。
+\end{function}
+
+\begin{function}[updated = 2013-01-13, EXP, pTF]{
+\int_compare:n}
+\begin{syntax}
+\cs{int_compare_p:n} \\
+~~\{ \\
+~~~~\meta{int expr_1} \meta{relation_1} \\
+~~~~\ldots{} \\
+~~~~\meta{int expr_N} \meta{relation_N} \\
+~~~~\meta{int expr_{N+1}} \\
+~~\} \\
+\cs{int_compare:nTF}
+~~\{ \\
+~~~~\meta{int expr_1} \meta{relation_1} \\
+~~~~\ldots{} \\
+~~~~\meta{int expr_N} \meta{relation_N} \\
+~~~~\meta{int expr_{N+1}} \\
+~~\} \\
+~~\Arg{true code} \Arg{false code}
+\end{syntax}
+此函数按 \cs{int_eval:n} 所述对 \meta{int expr} 求值，
+并使用相应的 \meta{relation} 比较连续的结果，
+即使用 \meta{relation_1} 比较 \meta{int expr_1} 和 
+\meta{int expr_2}，
+然后使用 \meta{relation_2} 比较 \meta{int expr_2} 和 
+\meta{int expr_3}，
+直到最后使用 \meta{relation_N} 比较
+\meta{int expr_N} 和 \meta{int expr_{N+1}}。
+如果所有比较均为 \texttt{true}，测试产生 \texttt{true}。
+每个 \meta{int expr} 只求值一次，
+且求值是惰性的，即如果一个比较为 \texttt{false}，
+则不求值其他 \meta{integer expression} 也不执行其他比较。
+\meta{relations} 可以是以下任意一种：
+\begin{center}
+\begin{tabular}{ll}
+等于                    & |=| 或 |==| \\
+大于或等于               & |>=|        \\
+大于                     & |>|         \\
+小于或等于               & |<=|        \\
+小于                     & |<|         \\
+不等于                   & |!=|        \\
+\end{tabular}
+\end{center}
+此函数比 \cs{int_compare:nNnTF} 更灵活，但慢约 $5$~倍。
+\end{function}
+
+\begin{function}[added = 2013-07-24, EXP, noTF]{
+\int_case:nn}
+\begin{syntax}
+\cs{int_case:nnTF} \Arg{test int expr} \\
+~~|{| \\
+~~~~\Arg{int expr case_1} \Arg{code case_1} \\
+~~~~\Arg{int expr case_2} \Arg{code case_2} \\
+~~~~\ldots \\
+~~~~\Arg{int expr case_n} \Arg{code case_n} \\
+~~|}| \\
+~~\Arg{true code}
+~~\Arg{false code}
+\end{syntax}
+此函数对 \meta{test int expr} 求值，
+并依次将其与每个 \meta{int expr case} 比较，直到找到匹配。
+如果两者相等，则关联的 \meta{code} 留在输入流中，
+其他情况被丢弃。
+如果匹配到任何情况，
+\meta{true code} 也插入输入流中（在相应情况的代码之后），
+如果都不匹配则插入 \meta{false code}。
+函数 \cs{int_case:nn} 在没有匹配时不执行任何操作，也可用。
+例如
+###SEG 0005###
+在输入流中留下 \enquote{\texttt{Medium}}。
+由于测试表达式的求值在第一个成功情况处停止，
+可能匹配的顺序通常应将最可能的放在前面：
+这将减少完成展开所需的平均步数。
+\end{function}
+
+\begin{function}[EXP,pTF]{\int_if_even:n, \int_if_odd:n}
+\begin{syntax}
+\cs{int_if_odd_p:n} \Arg{int expr}
+\cs{int_if_odd:nTF} \Arg{int expr}
+~~\Arg{true code} \Arg{false code}
+\end{syntax}
+此函数首先按 \cs{int_eval:n} 所述对 \meta{int expr} 求值。
+然后求值判断其为奇数还是偶数。
+\end{function}
+
+\begin{function}[EXP,pTF, added = 2023-05-17]{\int_if_zero:n}
+\begin{syntax}
+\cs{int_if_zero_p:n} \Arg{int expr}
+\cs{int_if_zero:nTF} \Arg{int expr}
+~~\Arg{true code} \Arg{false code}
+\end{syntax}
+此函数首先按 \cs{int_eval:n} 所述对 \meta{int expr} 求值。
+然后求值判断其是否为零。
+\end{function}
+
+\section{整数表达式循环}
+
+\begin{function}[rEXP]{\int_do_until:nNnn}
+\begin{syntax}
+\cs{int_do_until:nNnn} \Arg{int expr_1} 
+\meta{relation} \Arg{int expr_2} \Arg{code}
+\end{syntax}
+将 \meta{code} 放入输入流供 \TeX{} 处理，
+然后按 \cs{int_compare:nNnTF} 所述
+对两个 \meta{int expr} 之间的关系求值。
+如果测试为 \texttt{false}，
+则 \meta{code} 再次插入输入流中并发生循环，
+直到 \meta{relation} 为 \texttt{true}。
+\end{function}
+
+\begin{function}[rEXP]{\int_do_while:nNnn}
+\begin{syntax}
+\cs{int_do_while:nNnn} \Arg{int expr_1} 
+\meta{relation} \Arg{int expr_2} \Arg{code}
+\end{syntax}
+将 \meta{code} 放入输入流供 \TeX{} 处理，
+然后按 \cs{int_compare:nNnTF} 所述
+对两个 \meta{int expr} 之间的关系求值。
+如果测试为 \texttt{true}，
+则 \meta{code} 再次插入输入流中并发生循环，
+直到 \meta{relation} 为 \texttt{false}。
+\end{function}
+
+\begin{function}[rEXP]{\int_until_do:nNnn}
+\begin{syntax}
+\cs{int_until_do:nNnn} \Arg{int expr_1} 
+\meta{relation} \Arg{int expr_2} \Arg{code}
+\end{syntax}
+按 \cs{int_compare:nNnTF} 所述
+对两个 \meta{int expr} 之间的关系求值，
+然后如果 \meta{relation} 为 \texttt{false} 则将 \meta{code} 放入输入流。
+在 \meta{code} 被 \TeX{} 处理后重复测试，
+并发生循环直到测试为 \texttt{true}。
+\end{function}
+
+\begin{function}[rEXP]{\int_while_do:nNnn}
+\begin{syntax}
+\cs{int_while_do:nNnn} \Arg{int expr_1} 
+\meta{relation} \Arg{int expr_2} \Arg{code}
+\end{syntax}
+按 \cs{int_compare:nNnTF} 所述
+对两个 \meta{int expr} 之间的关系求值，
+然后如果 \meta{relation} 为 \texttt{true} 则将 \meta{code} 放入输入流。
+在 \meta{code} 被 \TeX{} 处理后重复测试，
+并发生循环直到测试为 \texttt{false}。
+\end{function}
+
+\begin{function}[updated = 2013-01-13, rEXP]{\int_do_until:nn}
+\begin{syntax}
+\cs{int_do_until:nn} \Arg{integer relation} \Arg{code}
+\end{syntax}
+将 \meta{code} 放入输入流供 \TeX{} 处理，
+然后按 \cs{int_compare:nTF} 所述对 \meta{integer relation} 求值。
+如果测试为 \texttt{false}，
+则 \meta{code} 再次插入输入流中并发生循环，
+直到 \meta{relation} 为 \texttt{true}。
+\end{function}
+
+\begin{function}[updated = 2013-01-13, rEXP]{\int_do_while:nn}
+\begin{syntax}
+\cs{int_do_while:nn} \Arg{integer relation} \Arg{code}
+\end{syntax}
+将 \meta{code} 放入输入流供 \TeX{} 处理，
+然后按 \cs{int_compare:nTF} 所述对 \meta{integer relation} 求值。
+如果测试为 \texttt{true}，
+则 \meta{code} 再次插入输入流中并发生循环，
+直到 \meta{relation} 为 \texttt{false}。
+\end{function}
+
+\begin{function}[updated = 2013-01-13, rEXP]{\int_until_do:nn}
+\begin{syntax}
+\cs{int_until_do:nn} \Arg{integer relation} \Arg{code}
+\end{syntax}
+按 \cs{int_compare:nTF} 所述对 \meta{integer relation} 求值，
+然后如果 \meta{relation} 为 \texttt{false} 则将 \meta{code} 放入输入流。
+在 \meta{code} 被 \TeX{} 处理后重复测试，
+并发生循环直到测试为 \texttt{true}。
+\end{function}
+
+\begin{function}[updated = 2013-01-13, rEXP]{\int_while_do:nn}
+\begin{syntax}
+\cs{int_while_do:nn} \Arg{integer relation} \Arg{code}
+\end{syntax}
+按 \cs{int_compare:nTF} 所述对 \meta{integer relation} 求值，
+然后如果 \meta{relation} 为 \texttt{true} 则将 \meta{code} 放入输入流。
+在 \meta{code} 被 \TeX{} 处理后重复测试，
+并发生循环直到测试为 \texttt{false}。
+\end{function}
+
+\section{整数步进函数}
+
+
+
+
+\begin{function}[added = 2012-06-04, updated = 2018-04-22, rEXP]
+{\int_step_function:nN, 
+\int_step_function:nnN, \int_step_function:nnnN}
+\begin{syntax}
+\cs{int_step_function:nN} \Arg{final value} \meta{function}
+\cs{int_step_function:nnN} \Arg{initial value} 
+\Arg{final value} \meta{function}
+\cs{int_step_function:nnnN} \Arg{initial value} 
+\Arg{step} \Arg{final value} \meta{function}
+\end{syntax}
+此函数首先对 \meta{initial value}、\meta{step}
+和 \meta{final value} 求值，所有都应为整数表达式。
+然后将 \meta{function} 依次放在从 \meta{initial value}
+到 \meta{final value} 的每个 \meta{value} 前面
+（在每个 \meta{value} 之间使用 \meta{step}）。
+\meta{step} 必须非零。
+如果 \meta{step} 为正，
+当 \meta{value} 变得大于 \meta{final value} 时循环停止。
+如果 \meta{step} 为负，
+当 \meta{value} 变得小于 \meta{final value} 时循环停止。
+\meta{function} 应吸收一个数值参数。例如
+###SEG 0006###
+将打印\begin{quote}
+[I saw 1] \quad
+[I saw 2] \quad
+[I saw 3] \quad
+[I saw 4] \quad
+[I saw 5] \quad
+\end{quote}
+
+函数 \cs{int_step_function:nN} 和 \cs{int_step_function:nnN}
+都使用固定的 \meta{step} $1$，
+且对于 \cs{int_step_function:nN}，
+\meta{initial value} 也固定为 $1$。
+这些函数作为简单快捷方式提供以提高代码清晰度。
+\end{function}
+
+\begin{function}[added = 2025-01-13, rEXP]
+{\int_step_tokens:nn, \int_step_tokens:nnn, \int_step_tokens:nnnn}
+\begin{syntax}
+\cs{int_step_tokens:nn} \Arg{final value} \Arg{code}
+\cs{int_step_tokens:nnn} \Arg{initial value} \Arg{final value} \Arg{code}
+\cs{int_step_tokens:nnnn} \Arg{initial value} \Arg{step} \Arg{final value} \Arg{code}
+\end{syntax}
+此函数的工作方式与 \cs{int_step_function:nnnN} 类似，
+但不是将单个函数映射到
+\meta{initial value} 和 \meta{final value} 之间的每个步进 \meta{value}，
+而是映射 \meta{code} 中的多个记号，
+使其获得当前 \meta{value} 作为其后的花括号参数。例如
+###SEG 0007###
+将打印
+\begin{quote}
+$2 \times 1 = 2$ \quad
+$2 \times 2 = 4$ \quad
+$2 \times 3 = 6$ \quad
+$2 \times 4 = 8$ \quad
+\end{quote}
+\end{function}
+
+\begin{function}[added = 2012-06-04, updated = 2018-04-22]
+{\int_step_inline:nn, \int_step_inline:nnn, \int_step_inline:nnnn}
+\begin{syntax}
+\cs{int_step_inline:nn} \Arg{final value} \Arg{code}
+\cs{int_step_inline:nnn} \Arg{initial value} \Arg{final value} \Arg{code}
+\cs{int_step_inline:nnnn} \Arg{initial value} \Arg{step} \Arg{final value} \Arg{code}
+\end{syntax}
+此函数首先对 \meta{initial value}、\meta{step}
+和 \meta{final value} 求值，所有都应为整数表达式。
+然后对于从 \meta{initial value} 到 \meta{final value} 的每个 \meta{value}
+（在每个 \meta{value} 之间使用 \meta{step}），
+将 \meta{code} 插入输入流，其中 |#1| 被替换为当前 \meta{value}。
+因此 \meta{code} 应定义一个单参数函数（|#1|）。
+
+函数 \cs{int_step_inline:nn} 和 \cs{int_step_inline:nnn}
+都使用固定的 \meta{step} $1$，
+且对于 \cs{int_step_inline:nn}，
+\meta{initial value} 也固定为 $1$。
+这些函数作为简单快捷方式提供以提高代码清晰度。
+\end{function}
+
+\begin{function}[added = 2012-06-04, updated = 2018-04-22]
+{\int_step_variable:nNn, \int_step_variable:nnNn, \int_step_variable:nnnNn}
+\begin{syntax}
+\cs{int_step_variable:nNn} \Arg{final value} \meta{tl~var} \Arg{code}
+\cs{int_step_variable:nnNn} \Arg{initial value} \Arg{final value} \meta{tl~var} \Arg{code}
+\cs{int_step_variable:nnnNn} \Arg{initial value} \Arg{step} 
+\Arg{final value} \meta{tl~var} \Arg{code}
+\end{syntax}
+此函数首先对 \meta{initial value}、\meta{step}
+和 \meta{final value} 求值，所有都应为整数表达式。
+然后对于从 \meta{initial value} 到 \meta{final value} 的每个 \meta{value}
+（在每个 \meta{value} 之间使用 \meta{step}），
+将 \meta{code} 插入输入流，
+其中 \meta{tl~var} 定义为当前 \meta{value}。
+因此 \meta{code} 应使用 \meta{tl~var}。
+
+函数 \cs{int_step_variable:nNn} 和 \cs{int_step_variable:nnNn}
+都使用固定的 \meta{step} $1$，
+且对于 \cs{int_step_variable:nNn}，
+\meta{initial value} 也固定为 $1$。
+这些函数作为简单快捷方式提供以提高代码清晰度。
+\end{function}
+
+\section{格式化整数}
+
+整数可以带格式放入输出流。这些转换适用于任何整数表达式。
+
+\begin{function}[updated = 2011-10-22, EXP]{\int_to_arabic:n, \int_to_arabic:v}
+\begin{syntax}
+\cs{int_to_arabic:n} \Arg{int expr}
+\end{syntax}
+将 \meta{int expr} 的值以数字形式放入输入流，
+字符类别码为 $12$（其他）。
+\end{function}
+
+\begin{function}[updated = 2011-09-17, EXP]{\int_to_alph:n, \int_to_Alph:n}
+\begin{syntax}
+\cs{int_to_alph:n} \Arg{int expr}
+\end{syntax}
+对 \meta{int expr} 求值并将结果转换为一系列字母，
+然后留在输入流中。
+转换规则使用英文字母表的 $26$ 个字母，按顺序，
+在必要时添加字母以增加可表示数字的总范围。因此
+###SEG 0008###
+在输入流中放置 |a|，
+###SEG 0009###
+表示为 |z|，
+###SEG 0010###
+转换为 |aa|。要使用其他字母表进行转换，
+请使用 \cs{int_to_symbols:nnn} 定义特定字母表的函数。
+基本的 \cs{int_to_alph:n} 和 
+\cs{int_to_Alph:n} 函数不应修改。
+结果记号是类别码 $12$（其他）的数字和
+类别码 $11$（字母）的字母。
+\end{function}
+
+
+
+\begin{function}[updated = 2011-09-17, EXP]{
+\int_to_symbols:nnn}
+\begin{syntax}
+\cs{int_to_symbols:nnn}
+~~\Arg{int expr} \Arg{total symbols}
+~~\Arg{value to symbol mapping}
+\end{syntax}
+这是将 \meta{int expr} 转换为符号形式（通常是字母）的底层函数。
+可用的 \meta{total symbols} 应以整数表达式给出。
+值实际根据 \meta{value to symbol mapping} 转换为符号。
+这应给出 \meta{total symbols} 对条目，一个数字和相应的符号。
+因此 \cs{int_to_alph:n} 函数定义为
+###SEG 0011###
+\end{function}
+
+\begin{function}[added = 2014-02-11, EXP]{\int_to_bin:n}
+\begin{syntax}
+\cs{int_to_bin:n} \Arg{int expr}
+\end{syntax}
+计算 \meta{int expr} 的值并将结果的二进制表示放入输入流。
+\end{function}
+
+\begin{function}[added = 2014-02-11, EXP]{
+\int_to_hex:n, \int_to_Hex:n}
+\begin{syntax}
+\cs{int_to_hex:n} \Arg{int expr}
+\end{syntax}
+计算 \meta{int expr} 的值并将结果的十六进制（基数~$16$）
+表示放入输入流。对超出~$9$ 的数字使用字母：
+\cs{int_to_hex:n} 使用小写字母，
+\cs{int_to_Hex:n} 使用大写字母。
+结果记号是类别码 $12$（其他）的数字和
+类别码 $11$（字母）的字母。
+\end{function}
+
+\begin{function}[added = 2014-02-11, EXP]{\int_to_oct:n}
+\begin{syntax}
+\cs{int_to_oct:n} \Arg{int expr}
+\end{syntax}
+计算 \meta{int expr} 的值并将结果的八进制（基数~$8$）
+表示放入输入流。
+结果记号是类别码 $12$（其他）的数字和
+类别码 $11$（字母）的字母。
+\end{function}
+
+\begin{function}[updated = 2014-02-11, EXP]
+{\int_to_base:nn, \int_to_Base:nn}
+\begin{syntax}
+\cs{int_to_base:nn} \Arg{int expr} \Arg{base}
+\end{syntax}
+计算 \meta{int expr} 的值并将其转换为 \meta{base} 中的相应表示；
+后者可以以整数表达式给出。对于大于 $10$ 的基数，
+较高的\enquote{数字}由英文字母表的字母表示：
+\cs{int_to_base:n} 使用小写字母，
+\cs{int_to_Base:n} 使用大写字母。
+最大 \meta{base} 值为 $36$。
+结果记号是类别码 $12$（其他）的数字和
+类别码 $11$（字母）的字母。
+\begin{texnote}
+这是 \cs{int_to_bin:n} 等的通用版本。
+\end{texnote}
+\end{function}
+
+\begin{function}[updated = 2011-10-22, rEXP]{
+\int_to_roman:n, \int_to_Roman:n}
+\begin{syntax}
+\cs{int_to_roman:n} \Arg{int expr}
+\end{syntax}
+将 \meta{int expr} 的值以罗马数字形式放入输入流，
+小写（\cs{int_to_roman:n}）或大写（\cs{int_to_Roman:n}）。
+如果值为负或零，输出为空。
+罗马数字是类别码 $11$（字母）的字母。
+使用的字母为 |mdclxvi|，根据需要重复：
+不使用带横线的记法（例如 $5000$ 的 $\bar{\mbox{v}}$）。
+例如 \cs{int_to_roman:n} |{| 8249 |}| 展开为 |mmmmmmmmccxlix|。
+\end{function}
+
+\begin{function}[EXP, added = 2025-06-09]{\int_format:nn}
+\begin{syntax}
+\cs{int_format:nn} \Arg{int expr} \Arg{format specification}
+\end{syntax}
+对 \meta{int expr} 求值并根据 \meta{format specification}
+将结果转换为字符串。不允许使用 \meta{precision} 参数。
+\meta{style} 可以是 |b| 表示二进制输出，
+|d| 表示十进制输出（默认），
+|o| 表示八进制输出，
+|X| 表示十六进制输出（使用大写字母）。
+\meta{format specification} 的详细信息在
+Section~\ref{sec:l3str-format:spec} 中描述。
+\end{function}
+
+\section{从其他格式转换为整数}
+
+\begin{function}[updated = 2014-08-25, EXP]{\int_from_alph:n}
+\begin{syntax}
+\cs{int_from_alph:n} \Arg{letters}
+\end{syntax}
+将 \meta{letters} 转换为整数（基数~$10$）表示并留在输入流中。
+\meta{letters} 首先转换为字符串，不展开。
+可以使用英文字母表的小写和大写字母，
+\enquote{a} 等于 $1$ 到 \enquote{z} 等于 $26$。
+该函数还接受由 |+| 和~|-| 组成的前导符号。
+这是 \cs{int_to_alph:n} 和 \cs{int_to_Alph:n} 的逆函数。
+\end{function}
+
+\begin{function}[added = 2014-02-11, updated = 2014-08-25, EXP]
+{\int_from_bin:n}
+\begin{syntax}
+\cs{int_from_bin:n} \Arg{binary number}
+\end{syntax}
+将 \meta{binary number} 转换为整数（基数~$10$）表示并留在输入流中。
+\meta{binary number} 首先转换为字符串，不展开。
+该函数接受由 |+| 和~|-| 组成的前导符号，后跟二进制数字。
+这是 \cs{int_to_bin:n} 的逆函数。
+\end{function}
+
+\begin{function}[added = 2014-02-11, updated = 2014-08-25, EXP]
+{\int_from_hex:n}
+\begin{syntax}
+\cs{int_from_hex:n} \Arg{hexadecimal number}
+\end{syntax}
+将 \meta{hexadecimal number} 转换为整数（基数~$10$）表示并留在输入流中。
+大于 $9$ 的数字可以在 \meta{hexadecimal number} 中由大写或小写字母表示。
+\meta{hexadecimal number} 首先转换为字符串，不展开。
+该函数还接受由 |+| 和~|-| 组成的前导符号。
+这是 \cs{int_to_hex:n} 和 \cs{int_to_Hex:n} 的逆函数。
+\end{function}
+
+\begin{function}[added = 2014-02-11, updated = 2014-08-25, EXP]
+{\int_from_oct:n}
+\begin{syntax}
+\cs{int_from_oct:n} \Arg{octal number}
+\end{syntax}
+将 \meta{octal number} 转换为整数（基数~$10$）表示并留在输入流中。
+\meta{octal number} 首先转换为字符串，不展开。
+该函数接受由 |+| 和~|-| 组成的前导符号，后跟八进制数字。
+这是 \cs{int_to_oct:n} 的逆函数。
+\end{function}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\begin{function}[updated = 2014-08-25, updated = 2014-08-25, EXP]
+{\int_from_roman:n}
+\begin{syntax}
+\cs{int_from_roman:n} \Arg{roman numeral}
+\end{syntax}
+将 \meta{roman numeral} 转换为整数（基数~$10$）表示并留在输入流中。
+\meta{roman numeral} 首先转换为字符串，不展开。
+\meta{roman numeral} 可以是大写或小写；
+如果数字包含 |mdclxvi| 或 |MDCLXVI| 以外的字符，
+则结果值为 $-1$。
+这是 \cs{int_to_roman:n} 和 \cs{int_to_Roman:n} 的逆函数。
+\end{function}
+
+\begin{function}[updated = 2014-08-25, EXP]{\int_from_base:nn}
+\begin{syntax}
+\cs{int_from_base:nn} \Arg{number} \Arg{base}
+\end{syntax}
+将以 \meta{base} 表示的 \meta{number} 转换为基数 $10$ 中的相应值。
+\meta{number} 首先转换为字符串，不展开。
+\meta{number} 应由数字和字母（小写或大写）组成，
+外加可选的前导符号。最大 \meta{base} 值为 $36$。
+这是 \cs{int_to_base:nn} 和 \cs{int_to_Base:nn} 的逆函数。
+\end{function}
+
+\section{随机整数}
+
+\begin{function}[EXP, added = 2016-12-06, updated = 2018-04-27]{
+\int_rand:nn}
+\begin{syntax}
+\cs{int_rand:nn} \Arg{int expr_1} \Arg{int expr_2}
+\end{syntax}
+对两个 \meta{int expr} 求值并产生介于两者之间的伪随机数（包含边界）。
+\end{function}
+
+\begin{function}[EXP, added = 2018-05-05]{\int_rand:n}
+\begin{syntax}
+\cs{int_rand:n} \Arg{int expr}
+\end{syntax}
+对 \meta{int expr} 求值，然后产生介于 $1$ 和 \meta{int expr} 之间的伪随机数（包含）。
+\end{function}
+
+\section{查看整数}
+
+\begin{function}{\int_show:N, \int_show:c}
+\begin{syntax}
+\cs{int_show:N} \meta{integer}
+\end{syntax}
+在终端上显示 \meta{integer} 的值。
+\end{function}
+
+\begin{function}[added = 2011-11-22, updated = 2015-08-07]{
+\int_show:n}
+\begin{syntax}
+\cs{int_show:n} \Arg{int expr}
+\end{syntax}
+在终端上显示对 \meta{int expr} 求值的结果。
+\end{function}
+
+\begin{function}[added = 2014-08-22, updated = 2015-08-03]{
+\int_log:N, \int_log:c}
+\begin{syntax}
+\cs{int_log:N} \meta{integer}
+\end{syntax}
+在日志文件中写入 \meta{integer} 的值。
+\end{function}
+
+\begin{function}[added = 2014-08-22, updated = 2015-08-07]{
+\int_log:n}
+\begin{syntax}
+\cs{int_log:n} \Arg{int expr}
+\end{syntax}
+在日志文件中写入对 \meta{int expr} 求值的结果。
+\end{function}
+
+\section{常量整数}
+
+\begin{variable}[added = 2018-05-07]{\c_zero_int, \c_one_int}
+用于原语测试和赋值的整数值：
+它们的自终止性质使其比字面数字更方便、更快。
+\end{variable}
+
+\begin{variable}[module = int]{\c_max_int}
+可存储为整数的最大值。
+\end{variable}
+
+\begin{variable}[module = int]{\c_max_register_int}
+最大寄存器数。
+\end{variable}
+
+\begin{variable}[module = int]{\c_max_char_int}
+引擎完全支持的最大字符代码。
+\end{variable}
+
+\begin{variable}[module = int, added = 2026-04-22]{
+\c_max_intarray_int}
+可存储在 \texttt{intarray} 中的最大值。
+\begin{texnote}
+由于实现原因，在 \LuaTeX{} 中如果程序员不检查值，
+可以赋值更大的值：这不作为 API 的一部分受支持。
+\end{texnote}
+\end{variable}
+
+\section{临时整数}
+
+\begin{variable}{\l_tmpa_int, \l_tmpb_int}
+用于局部赋值的临时整数。这些从不被内核代码使用，
+因此可安全用于任何 \LaTeX3 定义的函数。
+但是，它们可能被其他非内核代码覆盖，
+因此只应用于短期存储。
+\end{variable}
+
+\begin{variable}{\g_tmpa_int, \g_tmpb_int}
+用于全局赋值的临时整数。这些从不被内核代码使用，
+因此可安全用于任何 \LaTeX3 定义的函数。
+但是，它们可能被其他非内核代码覆盖，
+因此只应用于短期存储。
+\end{variable}
+
+\section{直接数字展开}
+
+\begin{function}[EXP, added = 2018-03-27]{\int_value:w}
+\begin{syntax}
+\cs{int_value:w} \meta{integer}
+\cs{int_value:w} \meta{integer denotation} \meta{optional space}
+\end{syntax}
+展开以下记号直到形成 \meta{integer}，
+并将规范化形式（除负数外无前导符号，
+除零外无前导数字~|0|）作为类别码 $12$（其他）字符留在输入流中。
+\meta{integer} 可以由任意数量的符号（带有中间空格）后跟
+\begin{itemize}
+\item 一个整数变量（实际上是除 \tn{toks} 外的任何 \TeX{} 寄存器）或
+\item 显式数字（或以 |'|
+\meta{octal digits} 或 |"|\meta{hexadecimal digits}
+或 |`|\meta{character} 开头）。
+\end{itemize}
+在后一种情况中，一旦找到非数字展开停止；
+如果是空格则像 \texttt{f}-展开一样被移除，
+因此 \cs{exp_stop_f:} 可用作结束标记。
+注意受保护函数\emph{会}被此过程展开。
+
+此函数恰好需要一次展开来产生值，
+因此适合在需要\enquote{直接}数字的情况下使用。
+一般来说，\cs{int_eval:n} 是生成数字的首选方法。
+\begin{texnote}
+这是 \TeX{} 原语 \tn{number}。
+\end{texnote}
+\end{function}
+
+\section{原语条件判断}
+
+\begin{function}[EXP]{\if_int_compare:w}
+\begin{syntax}
+\cs{if_int_compare:w} \meta{integer_1} 
+\meta{relation} \meta{integer_2}
+~~\meta{true code}
+\cs{else:}
+~~\meta{false code}
+\cs{fi:}
+\end{syntax}
+使用 \meta{relation} 比较两个整数，
+该关系必须是 |=|、|<| 或 |>| 之一，类别码 $12$。
+\cs{else:} 分支是可选的。
+\begin{texnote}
+这是 \TeX{} 原语 \tn{ifnum}。
+\end{texnote}
+\end{function}
+
+\begin{function}[EXP]{\if_case:w, \or:}
+\begin{syntax}
+\cs{if_case:w} \meta{integer} \meta{case_0}
+~~\cs{or:} \meta{case_1}
+~~\cs{or:} |...|
+~~\cs{else:} \meta{default}
+\cs{fi:}
+\end{syntax}
+根据 \meta{integer} 的值选择要执行的情况。
+如果 \meta{integer} 为 $0$ 则执行第一种情况（\meta{case_0}），
+如果 \meta{integer} 为 $1$ 则执行第二种（\meta{case_1}），依此类推。
+\meta{integer} 可以是字面量、常量或整数表达式
+（例如使用 \cs{int_eval:n}）。
+\begin{texnote}
+这些是 \TeX{} 原语 \tn{ifcase} 和 \tn{or}。
+\end{texnote}
+\end{function}
+
+\begin{function}[EXP]{\if_int_odd:w}
+\begin{syntax}
+\cs{if_int_odd:w} \meta{tokens}  \meta{optional space}
+~~\meta{true code}
+\cs{else:}
+~~\meta{true code}
+\cs{fi:}
+\end{syntax}
+展开 \meta{tokens} 直到找到非数字记号或空格，
+并测试结果 \meta{integer} 是否为奇数。
+如果是，则执行 \meta{true code}。
+\cs{else:} 分支是可选的。
+\begin{texnote}
+这是 \TeX{} 原语 \tn{ifodd}。
+\end{texnote}
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3int} 实现}
+###SEG 0012###
+
+###SEG 0013###
+
+
+\TestFiles{m3int001,m3int002,m3int03}
+
+\begin{variable}{\c_max_register_int}
+在 \pkg{l3basics} 中完成。
+\end{variable}
+
+\begin{macro}{\@@_to_roman:w}
+\begin{macro}{\if_int_compare:w}
+在 \pkg{l3basics} 中完成。
+\end{macro}
+\end{macro}
+
+\begin{macro}{\or:}
+在 \pkg{l3basics} 中完成。
+\end{macro}
+
+\begin{macro}{\int_value:w}
+\begin{macro}{\@@_eval:w}
+\begin{macro}{\@@_eval_end:}
+\begin{macro}{\if_int_odd:w}
+\begin{macro}{\if_case:w}
+以下是数字比较和表达式的其余原语。
+###SEG 0014###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{variable}{\s_@@_mark,\s_@@_stop}
+整个模块中使用的扫描标记。
+###SEG 0015###
+\end{variable}
+
+\begin{macro}[EXP]{\@@_use_none_delimit_by_s_stop:w}
+吞掉直到扫描标记的函数。
+###SEG 0016###
+\end{macro}
+
+\begin{variable}{\q_@@_recursion_tail,\q_@@_recursion_stop}
+递归用夸克常数。
+###SEG 0017###
+\end{variable}
+
+\begin{macro}[EXP]{\@@_if_recursion_tail_stop_do:Nn,\@@_if_recursion_tail_stop:N}
+查询夸克常数的函数。
+###SEG 0018###
+\end{macro}
+\subsection{整数表达式}
+
+\begin{macro}{\int_eval:n}
+\begin{macro}{\int_eval:w}
+\cs{@@_eval:w} 的包装器：
+可用于整数表达式或直接在输入流中。
+使用 \tn{the} 而不是 \tn{number} 将表达式转换为数字
+稍微快一点。
+调试时，我们引入括号以捕获提前终止（参见 \pkg{l3debug}）。
+###SEG 0019###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_sep:}
+###SEG 0020###
+\end{macro}
+
+\begin{macro}[EXP]{\int_sign:n, \@@_sign:Nw}
+参见 \cs{int_abs:n}。对表达式求值一次
+（并在启用调试时检查表达式格式正确），
+然后测试第一个字符以确定符号。
+这包装在 \cs{int_value:w} 
+\ldots{} \cs{exp_stop_f:} 中
+以确保固定数量的展开并避免处理关闭条件判断。
+###SEG 0021###
+\end{macro}
+
+\begin{macro}[EXP]{\int_abs:n}
+\begin{macro}[EXP]{\@@_abs:N}
+\UnitTested
+\begin{macro}[EXP]{\int_max:nn}
+\begin{macro}[EXP]{\int_min:nn}
+\begin{macro}[EXP]{\@@_maxmin:wwN}
+\UnitTested
+\UnitTested
+$\min$、$\max$ 和绝对值的函数，只需一次求值。
+绝对值通过移除非前导符号获得。
+所有三个函数分两步展开。
+###SEG 0022###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\int_div_truncate:nn}
+\UnitTested
+\begin{macro}[EXP]{\int_div_round:nn}
+\UnitTested
+\begin{macro}[EXP]{\int_mod:nn}
+\UnitTested
+\begin{macro}[EXP]{\@@_div_truncate:NwNw}
+\begin{macro}[EXP]{\@@_mod:ww}
+由于 \cs{@@_eval:w} 对除法结果舍入，
+我们还提供截断结果的版本。
+我们使用辅助函数确保分子和分母只求值一次：
+当那些更表达式求值代价高昂时这很方便
+（例如 \cs{tl_count:n}）。如果分子 |#1#2| 为 $0$，
+则我们将 $0$ 除以分母
+（这确保 $0/0$ 被正确报告为错误）。否则，
+将分子 |#1#2| 向 $0$ 移动
+$(\left\vert\texttt{\#3\#4}\right\vert-1)/2$，
+我们向远离零方向舍入。
+事实证明这个量恰好补偿了 \eTeX{} 的舍入与我们想要的截断行为之间的差异。
+细节归功于 Heiko Oberdiek：在所有情况下都正确处理并不容易。
+###SEG 0023###
+为完整起见：
+###SEG 0024###
+最后是取模运算。
+###SEG 0025###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\__kernel_int_add:nnn}
+等价于 \cs{int_eval:n} |{#1+#2+#3}|，
+只是溢出仅在最终结果溢出 $[-2^{31}+1,2^{31}-1]$ 时发生。
+想法是选择三个数字相加的顺序。
+如果 |#1| 和 |#2| 符号相反
+（一个在 $[-2^{31}+1,-1]$，另一个在 $[0,2^{31}-1]$），
+则 |#1+#2| 不会溢出，因此我们计算结果为 |#1+#2+#3|。
+如果它们符号相同，则要么 |#3| 符号相同且顺序无关紧要，
+要么 |#3| 符号相反且 |#3| 不在最后的任何顺序都可行。
+我们使用 |#1+#3+#2|。
+###SEG 0026###
+\end{macro}
+
+\subsection{创建与初始化整数}
+
+\begin{macro}{\int_new:N, \int_new:c}
+\UnitTested
+两种方式：一种用于格式，一种用于 \LaTeXe{} 宏包。
+在纯 \TeX{} 中，\cs{newcount}（和其他分配器）是
+\cs{outer}：为了允许此处的代码在\enquote{通用}模式下工作，
+因此按名称访问。（\cs{newbox}、
+\cs{newdimen} 等也一样。）
+###SEG 0027###
+\end{macro}
+
+\begin{macro}{\int_const:Nn, \int_const:cn}
+\begin{macro}{\@@_const:nN, \@@_const:eN}
+\begin{macro}{\@@_constdef:Nw}
+\begin{variable}{\c_@@_max_constdef_int}
+\UnitTested
+如前所述，大多数常量可以定义为 \tn{chardef} 或
+\tn{mathchardef}，但这取决于引擎。
+因此，有一些设置代码来确定可以做什么。
+还没有完整的引擎测试，所以一切都有点尴尬。
+我们不能使用 \cs{int_gset:Nn}，因为（当启用 |check-declarations| 时）
+这会运行一些常量会失败的检查。
+###SEG 0028###
+\end{variable}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\int_zero:N, \int_zero:c}
+\UnitTested
+\begin{macro}{\int_gzero:N, \int_gzero:c}
+\UnitTested
+将 \meta{integer} 寄存器重置为零的函数。
+###SEG 0029###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{\int_zero_new:N, \int_zero_new:c, \int_gzero_new:N, \int_gzero_new:c}
+在需要时创建寄存器，否则清除它。
+###SEG 0030###
+\end{macro}
+
+\begin{macro}{\int_set_eq:NN, \int_set_eq:cN, \int_set_eq:Nc, \int_set_eq:cc}
+\UnitTested
+\begin{macro}
+{\int_gset_eq:NN, \int_gset_eq:cN, \int_gset_eq:Nc, \int_gset_eq:cc}
+\UnitTested
+设置相等意味着在另一个的设置函数内使用一个整数。
+检查分配的整数是局部/全局的。
+无需检查另一个是否已定义，因为 \TeX{} 会为我们完成。
+###SEG 0031###
+\end{macro}
+\end{macro}
+
+\begin{macro}[pTF]{\int_if_exist:N, \int_if_exist:c}
+在 \pkg{l3basics} 中定义的 \texttt{cs} 函数的副本。
+###SEG 0032###
+\end{macro}
+
+\subsection{设置与递增整数}
+
+\begin{macro}{\int_add:Nn, \int_add:cn}
+\UnitTested
+\begin{macro}{
+\int_gadd:Nn, \int_gadd:cn}
+\UnitTested
+\begin{macro}{\int_sub:Nn, \int_sub:cn}
+\UnitTested
+\begin{macro}{\int_gsub:Nn, \int_gsub:cn}
+\UnitTested
+对计数器进行加减。
+在此处包含可选的 |by| 会使这些操作慢几个百分点。
+###SEG 0033###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\int_incr:N, \int_incr:c}
+\UnitTested
+\begin{macro}{
+\int_gincr:N, \int_gincr:c}
+\UnitTested
+\begin{macro}{\int_decr:N, \int_decr:c}
+\UnitTested
+\begin{macro}{\int_gdecr:N, \int_gdecr:c}
+\UnitTested
+整数寄存器的递增和递减通过以下函数完成。
+###SEG 0034###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\int_set:Nn, \int_set:cn, \int_set:NV, \int_set:cV}
+\UnitTested
+\begin{macro}{\int_gset:Nn, 
+\int_gset:cn, \int_gset:NV, \int_gset:cV}
+\UnitTested
+由于整数是基于寄存器的，如果未定义 \TeX{} 会报错。
+虽然 |=| 符号是可选的，但带 |=| 的这个版本比不带稍快，
+而在 |=| 后添加可选空格会稍微减慢速度。
+###SEG 0035###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\int_set_regex_count:Nnn, \int_set_regex_count:cnn,
+\int_gset_regex_count:Nnn, \int_gset_regex_count:cnn
+}
+\begin{macro}
+{
+\int_set_regex_count:NNn, \int_set_regex_count:cNn,
+\int_gset_regex_count:NNn, \int_set_gregex_count:cNn
+}
+###SEG 0036###
+\end{macro}
+\end{macro}
+
+\subsection{使用整数}
+
+\begin{macro}{\int_use:N, \int_use:c}
+\UnitTested
+以下是访问计数器的方式。
+我们手动编写 |c| 变体以获得一些速度提升。
+###SEG 0037###
+\end{macro}
+
+\subsection{整数表达式条件判断}
+
+
+
+
+\begin{macro}[EXP]{\@@_compare_error:, \@@_compare_error:Nw}
+这些函数用于比较测试，使用简单语法，
+只需一组花括号并支持额外运算符如 |!=| 和 |>=|。
+测试首先求值其左侧，带有尾随的 \cs{@@_compare_error:}。
+此标记通常不展开，
+但如果测试参数中缺少关系符号，
+则标记在触发相关 \TeX{} 错误后插入 |=|（及其自身）。
+如果求值并移除左侧后出现的第一个记号不是已知的关系符号，
+则一个明智放置的 \cs{@@_compare_error:Nw} 被展开，
+清理测试结尾并告诉用户问题所在。
+###SEG 0038###
+\end{macro}
+
+\begin{macro}[pTF, EXP]{\int_compare:n}
+\begin{macro}[EXP]
+{\@@_compare:w, \@@_compare:Nw, \@@_compare:NNw, \@@_compare:nnN}
+\begin{macro}[EXP]
+{
+\@@_compare_end_=:NNw,
+\@@_compare_=:NNw,
+\@@_compare_<:NNw,
+\@@_compare_>:NNw,
+\@@_compare_==:NNw,
+\@@_compare_!=:NNw,
+\@@_compare_<=:NNw,
+\@@_compare_>=:NNw
+}
+使用简单语法的比较测试，只需一组花括号，
+支持额外运算符如 |!=| 和 |>=|，
+并且可以一次执行多个比较，例如 |0 < 5 <= 1|。
+想法是循环遍历参数，一次找到一个操作数，
+并将其与前一个比较。
+循环辅助函数 \cs{@@_compare:Nw} 读取一个 \meta{operand}
+和一个 \meta{comparison} 符号，并大致留下
+\begin{quote}
+\meta{operand} \cs{prg_return_false:} \cs{fi:} \\
+\cs{reverse_if:N} \cs{if_int_compare:w} \meta{operand} \meta{comparison} \\
+\cs{@@_compare:Nw}
+\end{quote}
+在输入流中。每次调用此辅助函数提供上次调用的
+\cs{if_int_compare:w} 的第二个操作数。
+如果其中一个 \meta{comparisons} 为 \texttt{false}，
+则取 \TeX{} 条件判断的 \texttt{true} 分支（由于 \cs{reverse_if:N}），
+立即返回 \texttt{false} 作为测试结果。
+第一个操作数没有等待的 \TeX{} 条件判断，
+因此我们添加一个 \cs{if_false:} 并用 \cs{int_value:w} 手动展开，
+从而在第一次迭代跳过 \cs{prg_return_false:}。
+
+在开始循环之前，第一步是确保至少有一个关系符号。
+我们首先让 \TeX{} 使用 \cs{@@_eval:w} 求值此不等式的左侧。
+由于关系符号 |<|、|>|、|=| 和 |!| 在整数表达式中不允许，
+它们会终止表达式。如果参数不包含关系符号，
+则展开 \cs{@@_compare_error:}，
+在错误后插入~|=| 及其自身。在所有情况下，
+\cs{@@_compare:w} 接收一个整数、一个关系符号
+和一些更多记号作为参数。
+然后我们设置循环，
+由两个看起来奇怪的条目 |e| 和 |{=nd_}| 结束，
+带有尾随的 \cs{s_@@_stop} 用于在必要时获取整个参数。
+###SEG 0039###
+这里的目标是找到 \meta{operand} 和 \meta{comparison}。
+\meta{operand} 已经求值，但我们还不能将其作为参数获取。要访问以下关系符号，
+我们通过应用 \cs{@@_to_roman:w} 移除数字，在确保参数变为非正之后：
+其罗马数字表示为空。
+然后用 \cs{@@_compare:NNw} 探测前两个记号以确定关系符号，
+从中构建控制序列（如果 |#1| 不是字符，
+\cs{token_to_str:N} 给出更好的错误）。
+所有扩展形式都有一个额外的 |=|，
+因此将其作为第二个记号进行测试。
+如果关系符号未知，
+则控制序列被 \TeX{} 转换为 \cs{scan_stop:}，
+通过 \tn{unexpanded} 忽略，
+并且 \cs{@@_compare_error:Nw} 引发错误。
+###SEG 0040###
+当看到最后一个 \meta{operand} 时，
+\cs{@@_compare:NNw} 接收 |e| 和 |=nd_| 作为参数，
+因此调用 \cs{@@_compare_end_=:NNw} 结束循环：返回上次比较的结果（涉及我们刚找到的操作数）。
+当找到正常关系时，相应的辅助函数调用 \cs{@@_compare:nnN}，
+其中 |#1| 是 \cs{if_int_compare:w} 或
+\cs{reverse_if:N} \cs{if_int_compare:w}，
+|#2| 是 \meta{operand}，
+|#3| 是 |<|、|=| 或~|>| 之一。
+如前所述，我们为前一个条件判断留下 \meta{operand}。
+如果此条件判断为真，则测试结果已知，
+因此我们移除所有记号并返回 \texttt{false}。
+否则，我们将条件判断 |#1| 应用于 \meta{operand} |#2|
+和比较 |#3|，并调用 \cs{@@_compare:Nw}
+在求值以下表达式后查找额外操作数。
+###SEG 0041###
+实际的比较然后是简单的函数调用，
+使用关系作为分隔参数的分隔符并丢弃
+\cs{@@_compare_error:Nw} 
+\meta{token} 负责错误检测。
+###SEG 0042###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[pTF]
+{
+\int_compare:nNn ,
+\int_compare:vNn ,
+\int_compare:nNv ,
+\int_compare:vNv
+}
+\UnitTested
+更高效但输入不太自然；
+我们添加手动调整的变体，因为内置行为使这更高效。
+还没有映射，所以设置必须完整写出。
+###SEG 0043###
+\end{macro}
+
+\begin{macro}[pTF]{\int_if_zero:n}
+###SEG 0044###
+\end{macro}
+
+\begin{macro}[EXP, noTF]{\int_case:nn}
+\begin{macro}{\@@_case:nnTF}
+\begin{macro}{\@@_case:nw, \@@_case_end:nw}
+对于整数情况，第一个任务是完全展开检查条件。
+总体想法与 \pkg{l3str} 中描述的 
+\cs{str_case:nnTF} 大致相同。
+###SEG 0045###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[pTF]{\int_if_odd:n}
+\UnitTested
+\begin{macro}[pTF]{\int_if_even:n}
+\UnitTested
+谓词函数。
+###SEG 0046###
+\end{macro}
+\end{macro}
+
+\subsection{整数表达式循环}
+
+\begin{macro}{\int_while_do:nn}
+\UnitTested
+\TestMissing{Boundary cases}
+\begin{macro}{\int_until_do:nn}
+\UnitTested
+\TestMissing{Boundary cases}
+\begin{macro}{\int_do_while:nn}
+\UnitTested
+\TestMissing{Boundary cases}
+\begin{macro}{\int_do_until:nn}
+\UnitTested
+\TestMissing{Boundary cases}
+鉴于上述函数，这些非常简单。
+|while| 版本先测试然后执行主体。
+|do_while| 则反过来。
+###SEG 0047###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\int_while_do:nNnn}
+\begin{macro}{\int_until_do:nNnn}
+\begin{macro}{\int_do_while:nNnn}
+\begin{macro}{\int_do_until:nNnn}
+同上但不使用更自然的语法。
+###SEG 0048###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{整数步进函数}
+
+\begin{macro}{\int_step_function:nnnN}
+\begin{macro}{\@@_step:w, \@@_step:Nw}
+\begin{macro}{\int_step_function:nN}
+\begin{macro}{\int_step_function:nnN}
+首先，对初值、步长和终值求值。
+按步长重复函数首先需要检查步长方向。
+之后，对起始值执行函数然后步进并循环。
+在检查符号之前测试步长大小为零会更对称，
+但我们针对最常见的情况（正步长）进行优化。
+由于我们在进行测试时步长大小是 \cs{@@_eval:w} 的结果，
+我们知道只有值 $0$ 有前导记号 |0|，
+我们可以用它进行比 \cs{int_compare:nNnTF} 更快的测试。
+
+###SEG 0049###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{\int_step_tokens:nn, 
+\int_step_tokens:nnn, \int_step_tokens:nnnn}
+因为内部 \cs{@@_step:wwwn} 和 \cs{@@_step:Nwnnn} 的定义方式
+使其既适用于单个记号也适用于花括号记号组，
+这些实际上与 |function| 变体相同。
+###SEG 0050###
+\end{macro}
+\begin{macro}{\int_step_inline:nn, \int_step_inline:nnn, \int_step_inline:nnnn}
+\begin{macro}{\int_step_variable:nNn, \int_step_variable:nnNn, \int_step_variable:nnnNn}
+\UnitTested
+\begin{macro}{\@@_step:NNnnnn}
+此处的方法是构建一个函数，
+需要一个全局整数来使嵌套安全
+（如其他内联函数中所见），
+并使用 \cs{int_step_function:nnnN} 映射该函数。
+我们放置一个 \cs{prg_break_point:Nn}，
+以便其他模块的 \texttt{map_break} 函数在查找自己的断点之前
+正确递减 \cs{g__kernel_prg_map_int}。
+第一个参数是 \cs{scan_stop:}，
+这样没有中断函数将此断点识别为自己的。
+###SEG 0051###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{格式化整数}
+
+\begin{macro}{\int_to_arabic:n, \int_to_arabic:v}
+\UnitTested
+这里没什么特别的。
+###SEG 0052###
+\end{macro}
+
+\begin{macro}{\int_to_symbols:nnn}
+\UnitTested
+\begin{macro}{\@@_to_symbols:nnnn, \@@_to_symbols:ennn}
+对于将整数转换为任意符号，
+方法一般如下。
+输入数字（|#1|）与每个位置可用的符号总数（|#2|）进行比较。
+如果输入大于可用符号总数，则需要取模，
+并加一，这样位置不必从零开始编号。
+使用 \texttt{f}-类型展开，这样做是为了系统是递归的。
+因此实际的转换函数在每个阶段获得一个\enquote{好}数字。
+当然，如果初始输入足够小，
+则没有问题且一切都很容易。
+###SEG 0053###
+\end{macro}
+\end{macro}
+
+\begin{macro}{
+\int_to_alph:n, \int_to_Alph:n}
+\UnitTested
+两者都使用上述函数，输入函数对英文字母表有意义。
+###SEG 0054###
+\end{macro}
+
+\begin{macro}{\int_to_base:nn, \int_to_Base:nn}
+\UnitTested
+\begin{macro}{\@@_to_base:nn, \@@_to_Base:nn,
+\@@_to_base:nnN, \@@_to_Base:nnN, \@@_to_base:nnnN, \@@_to_Base:nnnN}
+\begin{macro}{\@@_to_letter:n, \@@_to_Letter:n}
+\UnitTested
+从十进制（|#1|）转换为第二进制（|#2|）
+从计算 |#1| 开始：
+如果是复杂计算，我们不应该执行两次。
+然后检查符号，存储它，\texttt{-} 或 \cs{c_empty_tl}，
+并将绝对值馈送到下一个辅助函数。
+###SEG 0055###
+这里的想法是提供一个递归系统来处理输入。
+输出在函数结束后构建。
+每次通过，检查 |#1| 中的值是否小于新基数（|#2|）。
+
+如果是，则直接转换，将符号放回前面。
+另一方面，如果要转换的值大于或等于新基数，
+则找到模数和余数值。
+模数转换为符号并放在右边，
+余数结转到下一轮。
+###SEG 0056###
+仅在必要时转换为字母，否则简单地返回值不变。
+使用 \cs{int_case:nn} 会更干净，
+但在我们的情况下，
+情况是连续的，因此使用 
+\cs{if_case:w} 原语快四十倍。
+第一个 \cs{exp_after:w} 展开条件判断，
+跳转到正确的情况，
+第二个
+###SEG 0057###
+在结果字符之后展开以关闭条件判断。由于 |#1| 可能是表达式，而不是直接单个数字，
+我们需要正确求值它，并展开尾随的 \cs{fi:}。\end{macro}\end{macro}
+\end{macro}
+
+\begin{macro}{\int_to_bin:n, \int_to_hex:n, \int_to_Hex:n, \int_to_oct:n}
+\UnitTested
+通用函数的包装器。
+###SEG 0058###
+\end{macro}
+
+\begin{macro}{\int_to_roman:n, \int_to_Roman:n}
+\UnitTested
+\begin{macro}{\@@_to_roman:N, \@@_to_roman:N}
+\begin{macro}
+{
+\@@_to_roman_i:w, \@@_to_roman_v:w, \@@_to_roman_x:w,
+\@@_to_roman_l:w, \@@_to_roman_c:w, \@@_to_roman_d:w,
+\@@_to_roman_m:w, \@@_to_roman_Q:w,
+\@@_to_Roman_i:w, \@@_to_Roman_v:w, \@@_to_Roman_x:w,
+\@@_to_Roman_l:w, \@@_to_Roman_c:w, \@@_to_Roman_d:w,
+\@@_to_Roman_m:w, \@@_to_Roman_Q:w,
+}
+\cs{@@_to_roman:w} 原语创建类别码 $12$（其他）的记号。
+通常，实际想要的是字母。
+此处的方法是使用适当的控制序列名称
+将原语的输出转换为字母。
+这使一切保持可展开。
+循环通过 |Q| 的转换终止。
+###SEG 0059###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{从其他格式转换为整数}
+
+\begin{macro}[rEXP]{\@@_pass_signs:wn, \@@_pass_signs_end:wn}
+以 \cs{@@_pass_signs:wn} \meta{signs and digits} \cs{s_@@_stop}
+\Arg{code} 调用，此函数在输入流中留下它找到的任何符号，
+然后在第一个非符号记号之前插入 \meta{code}
+（并移除 \cs{s_@@_stop}）。
+更准确地说，它删除任何~|+| 并将任何~|-| 传递到输入流，
+因此应在整数表达式中调用。
+###SEG 0060###
+\end{macro}
+
+\begin{macro}{\int_from_alph:n}
+\UnitTested
+
+\begin{macro}{\@@_from_alph:nN, \@@_from_alph:N}
+首先处理符号，然后使用 \texttt{recursion} 夸克常数遍历输入。
+\cs{@@_from_alph:nN} 辅助函数在其第一个参数中收集到目前为止获得的值，
+辅助函数 \cs{@@_from_alph:N} 将一个字母转换为
+求值为正确数字的表达式。
+###SEG 0061###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\int_from_base:nn}
+\UnitTested
+\begin{macro}{\@@_from_base:nnN, \@@_from_base:N}
+将符号留在整数表达式中，然后遍历字符，
+在 \cs{@@_from_base:nnN} 的第一个参数中收集到目前为止找到的值。
+要转换单个字符，
+\cs{@@_from_base:N} 首先检查数字，然后区分小写和大写字母，
+将它们转换为相应的数字。
+注意此辅助函数不使用 \cs{int_eval:n}，
+因此一般使用不安全。
+###SEG 0062###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\int_from_bin:n, \int_from_hex:n, \int_from_oct:n}
+\UnitTested
+通用函数的包装器。
+###SEG 0063###
+\end{macro}
+
+\begin{variable}
+{
+\c_@@_from_roman_i_int, \c_@@_from_roman_v_int,
+\c_@@_from_roman_x_int, \c_@@_from_roman_l_int,
+\c_@@_from_roman_c_int, \c_@@_from_roman_d_int,
+\c_@@_from_roman_m_int,
+\c_@@_from_roman_I_int, \c_@@_from_roman_V_int,
+\c_@@_from_roman_X_int, \c_@@_from_roman_L_int,
+\c_@@_from_roman_C_int, \c_@@_from_roman_D_int,
+\c_@@_from_roman_M_int
+}
+用于从罗马数字转换为整数的常量。
+###SEG 0064###
+\end{variable}
+
+\begin{macro}{\int_from_roman:n}
+\UnitTested
+
+\TestMissing{boundary cases / wrong input?}
+\begin{macro}{\@@_from_roman:NN}
+\begin{macro}{\@@_from_roman_error:w}
+此处的方法是遍历输入，找到每个字母的相应值并构建总和。
+然后由 \TeX{} 求值。
+如果找到任何未知字母，跳到右括号并在其后插入 |*0-1|，
+以将值替换为 $-1$。
+###SEG 0065###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{查看整数}
+
+\begin{macro}{\int_show:N, \int_show:c}
+\UnitTested
+\begin{macro}{\@@_show:nN}
+诊断。
+###SEG 0066###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\int_show:n}
+\UnitTested
+我们不使用 \TeX{} 原语 \tn{showthe} 来显示整数表达式：
+这给出更统一的输出。
+###SEG 0067###
+\end{macro}
+
+\begin{macro}{\int_log:N, \int_log:c}
+诊断。
+###SEG 0068###
+\end{macro}
+
+\begin{macro}{\int_log:n}
+类似于 \cs{int_show:n}。
+###SEG 0069###
+\end{macro}
+
+\subsection{随机整数}
+
+\begin{macro}{\int_rand:nn}
+在 \pkg{l3fp-random} 中定义。
+\end{macro}
+
+\subsection{常量整数}
+
+\begin{variable}{\c_zero_int, \c_one_int}
+零在 \pkg{l3basics} 中定义。
+###SEG 0070###
+\end{variable}
+
+\begin{variable}{\c_max_int}
+允许的最大数字为 $2^{31}-1$
+###SEG 0071###
+\end{variable}
+
+\begin{variable}{\c_max_char_int}
+在 Unicode 引擎中最大字符代码为 $1114111$（十六进制 |10FFFF|），
+在其他引擎中为 $255$。在许多地方
+\pTeX{} 和 \upTeX{} 支持更大的字符代码，
+但例如 \tn{lccode} 的值限制在 $[0,255]$。
+###SEG 0072###
+\end{variable}
+
+\begin{variable}{\c_max_intarray_int}
+允许的最大数字为 $2^{30}-1$。
+###SEG 0073###
+\end{variable}
+
+\subsection{临时整数}
+
+\begin{variable}{\l_tmpa_int, \l_tmpb_int}
+\begin{variable}{\g_tmpa_int, \g_tmpb_int}
+我们提供两个局部和两个全局临时计数器，
+也许我们需要更多或更少。
+###SEG 0074###
+\end{variable}
+\end{variable}
+
+
+\subsection{早期模块的整数}
+###SEG 0075###
+
+\begin{variable}{\l_@@_tmpa_int, \l_@@_tmpb_int}
+###SEG 0076###
+\end{variable}
+
+###SEG 0077###
+
+\end{implementation}
+
+\PrintIndex

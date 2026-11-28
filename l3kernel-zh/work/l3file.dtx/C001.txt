@@ -1,0 +1,270 @@
+###SEG 0000###
+\iffalse meta-comment
+
+File: l3file.dtx
+
+版权所有 (C) 1990-2026 The LaTeX Project
+
+可以在 LaTeX 项目公共许可证（LPPL）的条款下分发
+和/或修改本软件：可以使用该许可证的 1.3c
+版或（由你选择）任何更新版本。该许可证的最新版本
+位于以下文件中：
+
+https://www.latex-project.org/lppl.txt
+
+本文件是 "l3kernel bundle" 的一部分（LPPL 意义下的作品），
+该捆绑包中的所有文件必须一同分发。
+
+-----------------------------------------------------------------------
+
+本捆绑包的开发版本可在以下位置获取：
+
+https://github.com/latex3/latex3
+
+供有兴趣的读者参考。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3file} 模块\\ 文件与 I/O 操作^^A
+}
+
+\author{^^A
+The \LaTeX{} 项目\thanks
+{^^A
+电子邮件：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+本模块提供用于处理外部文件的函数。其中一些
+函数作用于整个文件，前缀为 \cs[no-index]{file_\ldots}，
+另一些函数用于逐行处理文件，其前缀为
+\cs[no-index]{ior_\ldots}（读）或 \cs[no-index]{iow_\ldots}（写）。
+
+需要注意，读取外部文件时 \TeX{}
+会同时利用操作系统路径与
+\TeX{} 文件数据库（大多数 \TeX{} 系统都有这样一个数据库）中的条目来定位文件。
+因此 \TeX{} 的\enquote{当前路径}比其他程序的
+当前路径范围更广。
+
+对于期望接收 \meta{文件名} 参数的函数，该参数
+可以同时包含字面内容与可展开内容；
+在充分展开后，它应成为所需的文件名。
+活动字符（按 \cs{l_char_active_seq} 中所声明的）\emph{不}被展开，
+因此可在文件名中直接使用。引号记号（|"|）
+不允许出现在文件名中，因为它被某些
+\TeX{} 原语保留作内部用途。
+
+文件名首尾处的空格会被去除：
+这反映了这样一个事实：某些文件系统不允许
+这些位置出现空格，或对其的处理不可预测。
+当未给出扩展名时，仅去除名称开头的空格。
+
+\section{输入--输出流管理}
+
+由于 \TeX{} 引擎的输入流与输出流数量有限，
+\LaTeX3 不支持程序员直接使用这些流。
+取而代之的是维护一个内部流池，
+由其他模块按需分配与释放。因此，程序员应
+在流不再需要时将其关闭，以便释放给
+其他过程使用。
+
+注意，I/O 操作是全局的：各流都应使用
+全局名称声明并按此对待。
+
+\begin{function}[added = 2011-09-26, updated = 2011-12-27]
+{\ior_new:N, \ior_new:c, \iow_new:N, \iow_new:c}
+\begin{syntax}
+\cs{ior_new:N} \meta{流}
+\cs{iow_new:N} \meta{流}
+\end{syntax}
+以全局方式保留 \meta{流} 的名称，
+按适当用途用于读取或写入。在使用相应的
+\cs[no-index]{\ldots_open:Nn} 函数之前，该 \meta{流} 不会被打开。
+使用尚未打开的 \meta{流} 属于错误，
+此时该 \meta{流} 的行为将如同相应的 \cs[no-index]{c_term_\ldots}。
+\end{function}
+
+\begin{function}[updated = 2012-02-10]{\ior_open:Nn, \ior_open:cn}
+\begin{syntax}
+\cs{ior_open:Nn} \meta{流} \Arg{文件名}
+\end{syntax}
+打开 \meta{文件名} 以供读取，使用 \meta{流} 作为
+文件访问的控制序列。若该 \meta{流} 已打开，
+则在新操作开始前先将其关闭。该
+\meta{流} 立即可用于访问，并将一直
+分配给 \meta{文件名}，直到给出 \cs{ior_close:N} 指令
+或本次 \TeX{} 运行结束。
+若未找到该文件，则抛出错误。
+\end{function}
+
+\begin{function}[added = 2013-01-12, TF]{\ior_open:Nn, \ior_open:cn}
+\begin{syntax}
+\cs{ior_open:NnTF} \meta{流} \Arg{文件名} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+打开 \meta{文件名} 以供读取，使用 \meta{流} 作为
+文件访问的控制序列。若该 \meta{流} 已打开，
+则在新操作开始前先将其关闭。该
+\meta{流} 立即可用于访问，并将一直
+分配给 \meta{文件名}，直到给出 \cs{ior_close:N} 指令
+或本次 \TeX{} 运行结束。随后将 \meta{真代码} 插入
+输入流。若未找到该文件，则不抛出错误，而将
+\meta{假代码} 插入输入流。
+\end{function}
+
+\begin{function}[updated = 2012-02-09]
+{\iow_open:Nn, \iow_open:NV, \iow_open:cn, \iow_open:cV}
+\begin{syntax}
+\cs{iow_open:Nn} \meta{流} \Arg{文件名}
+\end{syntax}
+打开 \meta{文件名} 以供写入，使用 \meta{流} 作为
+文件访问的控制序列。若该 \meta{流} 已打开，
+则在新操作开始前先将其关闭。该
+\meta{流} 立即可用于访问，并将一直
+分配给 \meta{文件名}，直到给出 \cs{iow_close:N} 指令
+或本次 \TeX{} 运行结束。为写入而打开文件会清空
+文件中已有的全部内容（即写入\emph{不是}
+追加）。
+\end{function}
+
+\begin{function}[added = 2019-05-08]{\ior_shell_open:Nn}
+\begin{syntax}
+\cs{ior_shell_open:Nn} \meta{流} \Arg{shell~命令}
+\end{syntax}
+打开由 \meta{shell 命令} 的输出所创建的
+\emph{伪}文件以供读取，使用 \meta{流} 作为
+访问的控制序列。若该 \meta{流} 已打开，
+则在新操作开始前先将其关闭。该
+\meta{流} 立即可用于访问，并将一直
+分配给 \meta{shell 命令}，直到给出 \cs{ior_close:N} 指令
+或本次 \TeX{} 运行结束。
+若管道系统调用被禁用，则抛出错误。
+
+有关 \meta{shell 命令} 的处理细节，
+见 \cs{sys_get_shell:nnNTF}。
+\end{function}
+
+\begin{function}[added = 2023-05-25]{\iow_shell_open:Nn}
+\begin{syntax}
+\cs{iow_shell_open:Nn} \meta{流} \Arg{shell~命令}
+\end{syntax}
+打开由 \meta{shell 命令} 的输出所创建的
+\emph{伪}文件以供写入，使用 \meta{流} 作为
+访问的控制序列。若该 \meta{流} 已打开，
+则在新操作开始前先将其关闭。该
+\meta{流} 立即可用于访问，并将一直
+分配给 \meta{shell 命令}，直到给出 \cs{iow_close:N} 指令
+或本次 \TeX{} 运行结束。
+若管道系统调用被禁用，则抛出错误。
+
+有关 \meta{shell 命令} 的处理细节，
+见 \cs{sys_get_shell:nnNTF}。
+\end{function}
+
+\begin{function}[updated = 2012-07-31]
+{\ior_close:N, \ior_close:c, \iow_close:N, \iow_close:c}
+\begin{syntax}
+\cs{ior_close:N} \meta{流}
+\cs{iow_close:N} \meta{流}
+\end{syntax}
+关闭该 \meta{流}。流使用完毕后
+应始终将其关闭，以确保它们仍可供
+其他程序员使用。
+\end{function}
+
+\begin{function}[added = 2021-05-11]
+{
+\ior_show:N, \ior_show:c, \ior_log:N, \ior_log:c,
+\iow_show:N, \iow_show:c, \iow_log:N, \iow_log:c
+}
+\begin{syntax}
+\cs{ior_show:N} \meta{流}
+\cs{ior_log:N} \meta{流}
+\cs{iow_show:N} \meta{流}
+\cs{iow_log:N} \meta{流}
+\end{syntax}
+显示（到终端或日志文件）与（读或写）
+\meta{流} 相关联的文件名。
+\end{function}
+
+\begin{function}[added = 2017-06-27]
+{
+\ior_show_list:, \ior_log_list:,
+\iow_show_list:, \iow_log_list:
+}
+\begin{syntax}
+\cs{ior_show_list:}
+\cs{ior_log_list:}
+\cs{iow_show_list:}
+\cs{iow_log_list:}
+\end{syntax}
+显示（到终端或日志文件）与每个已打开的
+（读或写）流相关联的文件名列表。此功能
+用于追踪问题。
+\end{function}
+
+\subsection{从文件中读取}
+
+在 \pkg{expl3} 中，从文件读取与从终端读取是相互独立的过程。
+函数 \cs{ior_get:NN} 与 \cs{ior_str_get:NN} 及其
+带分支的等价形式，是为处理\emph{文件}而设计的。
+
+\begin{function}[noTF, added = 2012-06-24, updated = 2019-03-23]{\ior_get:NN}
+\begin{syntax}
+\cs{ior_get:NN} \meta{流} \meta{tl~变量}
+\cs{ior_get:NNTF} \meta{流} \meta{tl~变量} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+本函数从文件输入 \meta{流} 读取一行或多行（直到
+左花括号与右花括号的数量相等为止），并将
+结果局部存入 \meta{记号列表} 变量。
+从 \meta{流} 读取的材料由 \TeX{} 按照
+使用本函数时生效的字符类别码与 \tn{endlinechar}
+进行记号化。假设设置正常，任何不以
+注释字符~|%| 结尾的行，其行尾
+都会被转换为空格，因此例如输入
+###SEG 0002###
+得到的记号列表为 \verb*|a b c |。任何空行
+都会被转换为记号 \cs{par}。因此，可以使用
+类似如下的判断来跳过空行：
+###SEG 0003###
+还要注意，若为匹配花括号而读取了多行，
+则所得记号列表中可能含有 \cs{par} 记号。
+在不带分支的版本中，若 \meta{流} 未打开，
+则 \meta{tl 变量} 被设为 \cs{q_no_value}。
+\begin{texnote}
+本受保护宏是对 \TeX{} 原语
+\tn{read} 的包装。无论设置如何，\TeX{} 都会在
+将各行末尾的空格与制表符（字符代码 32 与~9）
+替换为行尾字符（字符代码为 \tn{endlinechar}；
+若 \tn{endlinechar} 为负或过大则省略），
+然后再按当前字符类别码把字符转为记号。
+在默认设置下，出现在行首的空格
+也会被忽略。
+\end{texnote}
+\end{function}
+
+\begin{function}[noTF, added = 2016-12-04, updated = 2019-03-23]
+{\ior_str_get:NN}
+\begin{syntax}
+\cs{ior_str_get:NN} \meta{流} \meta{tl~变量}
+\cs{ior_str_get:NNTF} \meta{流} \meta{tl~变量} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+本函数从文件输入 \meta{流} 读取一行，并将
+结果局部存入 \meta{记号列表} 变量。
+从 \meta{流} 读取的材料是一系列
+字符类别码为 $12$（其他）的记号，但
+空格字符被赋予字符类别码 $10$（空格）。
+此过程会保留连续的多个空白字符。它
+始终只读一行，输入中的任何空行都会
+导致 \meta{tl~变量} 为空。与
+\cs{ior_get:NN} 不同，行尾不做任何特殊处理。因此
+输入

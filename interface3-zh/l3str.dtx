@@ -1,0 +1,2219 @@
+% \iffalse meta-comment
+%
+%% File: l3str.dtx
+%
+% Copyright (C) 2011-2026 The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% This file is part of the "l3kernel bundle" (The Work in LPPL)
+% and all files in that bundle must be distributed together.
+%
+% -----------------------------------------------------------------------
+%
+% The development version of the bundle can be found at
+%
+%    https://github.com/latex3/latex3
+%
+% for those people who are interested.
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3str} 模块\\ 字符串^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} Project\thanks
+%    {^^A
+%      电子邮件：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \TeX{} 为每个字符关联一个类别码：因此，并不存在其他许多
+% 编程语言中通常理解的\enquote{字符串}概念。然而，在某些场合我们希望
+% 处理标记列表，同时在某种意义上\enquote{忽略}类别码：这通过
+% 在 \TeX{} 意义下将标记列表当作字符串来处理。
+%
+% 一个 \TeX{} 字符串（因而也是一个 \pkg{expl3} 字符串）是一系列字符，
+% 它们的类别码为 $12$（other），但空格字符例外，
+% 其类别码为 $10$（space）。因此，在技术层面上，
+% 一个 \TeX{} 字符串就是带有相应类别码的标记列表。
+% 在本文档中，它们简称为字符串。
+%
+% 字符串变量只是特殊的标记列表，但按惯例
+% 应以 \texttt{\ldots{}str} 为后缀命名。此类变量
+% 应包含类别码为 $12$（other）的字符，空格除外，
+% 其类别码为 $10$（blank space）。本模块中所有
+% 接受标记列表参数的函数，在内部处理前都会先使用
+% \cs{tl_to_str:n} 将其转换为字符串，
+% 对标记列表与对应字符串表示不作区分。
+%
+% 由于字符串是更一般的标记列表的子集，有时并不清楚
+% 何时该用哪一个。对于并非主要用于排版、
+% 且需要一定程度防止意外展开的数据，应使用字符串变量。
+% 该数据类型简化了变量比较，因为无需担心其内容的展开。
+%
+% 函数 \cs{cs_to_str:N}、\cs{tl_to_str:n}、\cs{tl_to_str:N} 与
+% \cs{token_to_str:N}（及其变体）由相应输入生成字符串：
+% 它们分别文档化于 \pkg{l3basics}、\pkg{l3tl} 与 \pkg{l3token}。
+%
+% 本模块中大多数可展开函数有三种形式：
+% \begin{itemize}
+%   \item \cs[no-index]{str_\ldots{}:N}，其参数为标记列表或字符串
+%     变量；
+%   \item \cs[no-index]{str_\ldots{}:n}，接受任意标记列表（或字符串）作为
+%     参数；
+%   \item \cs[no-index]{str_\ldots{}_ignore_spaces:n}，在操作过程中
+%     忽略遇到的任何空格：此类函数通常
+%     比那些恰当地处理空格转义的函数更快。
+% \end{itemize}
+%
+% \section{创建并初始化字符串变量}
+%
+% \begin{function}[added = 2015-09-18]{\str_new:N, \str_new:c}
+%   \begin{syntax}
+%     \cs{str_new:N} \meta{str~var}
+%   \end{syntax}
+%   创建新的 \meta{str~var}，若名字已被占用则报错。
+%   声明是全局的。\meta{str~var} 初始为空。
+% \end{function}
+%
+% \begin{function}[added = 2015-09-18, updated = 2018-07-28]
+%   {
+%     \str_const:Nn, \str_const:NV, \str_const:Ne,
+%     \str_const:cn, \str_const:cV, \str_const:ce
+%   }
+%   \begin{syntax}
+%     \cs{str_const:Nn} \meta{str~var} \Arg{token list}
+%   \end{syntax}
+%   创建新的常量 \meta{str~var}，若名字已被占用则报错。
+%   \meta{str~var} 的值被全局设置为 \meta{token list}
+%   转换后得到的字符串。
+% \end{function}
+%
+% \begin{function}[added = 2015-09-18]
+%   {\str_clear:N, \str_clear:c, \str_gclear:N, \str_gclear:c}
+%   \begin{syntax}
+%     \cs{str_clear:N} \meta{str~var}
+%   \end{syntax}
+%   清空 \meta{str~var} 的内容。
+% \end{function}
+%
+% \begin{function}[added = 2015-09-18]
+%   {
+%     \str_clear_new:N, \str_clear_new:c,
+%     \str_gclear_new:N, \str_gclear_new:c
+%   }
+%   \begin{syntax}
+%     \cs{str_clear_new:N} \meta{str~var}
+%   \end{syntax}
+%   必要时通过 \cs{str_new:N} 确保 \meta{str~var} 在全局存在，
+%   然后应用 \cs[index=str_clear:N]{str_(g)clear:N}，
+%   使 \meta{str~var} 为空。
+% \end{function}
+%
+% \begin{function}[added = 2015-09-18]
+%   {
+%     \str_set_eq:NN,  \str_set_eq:cN,  \str_set_eq:Nc,  \str_set_eq:cc,
+%     \str_gset_eq:NN, \str_gset_eq:cN, \str_gset_eq:Nc, \str_gset_eq:cc
+%   }
+%   \begin{syntax}
+%     \cs{str_set_eq:NN} \meta{str~var_1} \meta{str~var_2}
+%   \end{syntax}
+%   将 \meta{str~var_1} 的内容设置为等于
+%   \meta{str~var_2} 的内容。
+% \end{function}
+%
+% \begin{function}[added = 2017-10-08]
+%   {
+%     \str_concat:NNN,  \str_concat:ccc,
+%     \str_gconcat:NNN, \str_gconcat:ccc
+%   }
+%   \begin{syntax}
+%     \cs{str_concat:NNN} \meta{str~var_1} \meta{str~var_2} \meta{str~var_3}
+%   \end{syntax}
+%   将 \meta{str~var_2} 与 \meta{str~var_3} 的内容
+%   拼接在一起，结果存入 \meta{str~var_1}。\meta{str~var_2}
+%   位于新字符串变量的左侧。
+%   \meta{str~var_2} 与 \meta{str~var_3} 必须确实是字符串，因为
+%   本函数不将其内容转换为字符串。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, added = 2015-09-18]
+%   {\str_if_exist:N, \str_if_exist:c}
+%   \begin{syntax}
+%     \cs{str_if_exist_p:N} \meta{str~var}
+%     \cs{str_if_exist:NTF} \meta{str~var} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{str~var} 当前是否已定义。本函数
+%   不检查 \meta{str~var} 是否真的是字符串。
+% \end{function}
+%
+% \section{向字符串变量添加数据}
+%
+% \begin{function}[added = 2015-09-18, updated = 2018-07-28]
+%   {
+%     \str_set:Nn,  \str_set:NV, \str_set:Ne,
+%     \str_set:cn,  \str_set:cV, \str_set:ce,
+%     \str_gset:Nn, \str_gset:NV, \str_gset:Ne,
+%     \str_gset:cn, \str_gset:cV, \str_gset:ce
+%   }
+%   \begin{syntax}
+%     \cs{str_set:Nn} \meta{str var} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，并将结果
+%   存入 \meta{str var}。
+% \end{function}
+%
+% \begin{function}[added = 2015-09-18, updated = 2018-07-28]
+%   {
+%     \str_put_left:Nn, \str_put_left:NV, \str_put_left:Ne,
+%     \str_put_left:cn, \str_put_left:cV, \str_put_left:ce,
+%     \str_gput_left:Nn, \str_gput_left:NV, \str_gput_left:Ne,
+%     \str_gput_left:cn, \str_gput_left:cV, \str_gput_left:ce
+%   }
+%   \begin{syntax}
+%     \cs{str_put_left:Nn} \meta{str var} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，并将结果
+%   前置到 \meta{str var}。\meta{str
+%     var} 的当前内容不会被自动转换为字符串。
+% \end{function}
+%
+% \begin{function}[added = 2015-09-18, updated = 2018-07-28]
+%   {
+%     \str_put_right:Nn, \str_put_right:NV, \str_put_right:Ne,
+%     \str_put_right:cn, \str_put_right:cV, \str_put_right:ce,
+%     \str_gput_right:Nn, \str_gput_right:NV, \str_gput_right:Ne,
+%     \str_gput_right:cn, \str_gput_right:cV, \str_gput_right:ce
+%   }
+%   \begin{syntax}
+%     \cs{str_put_right:Nn} \meta{str var} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，并将结果
+%   追加到 \meta{str var} 之后。\meta{str
+%     var} 的当前内容不会被自动转换为字符串。
+% \end{function}
+%
+% \section{字符串条件函数}
+%
+% \begin{function}[EXP,pTF, added = 2015-09-18, updated = 2022-03-21]
+%   {\str_if_empty:N, \str_if_empty:c, \str_if_empty:n}
+%   \begin{syntax}
+%     \cs{str_if_empty_p:N} \meta{str~var}
+%     \cs{str_if_empty:NTF} \meta{str~var} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{字符串变量} 是否完全为空
+%   （即不含任何字符）。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, added = 2015-09-18]
+%   {\str_if_eq:NN, \str_if_eq:Nc, \str_if_eq:cN, \str_if_eq:cc}
+%   \begin{syntax}
+%     \cs{str_if_eq_p:NN} \meta{str~var_1} \meta{str~var_2}
+%     \cs{str_if_eq:NNTF} \meta{str~var_1} \meta{str~var_2} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   比较两个 \meta{str variables} 的内容，
+%   若二者按相同顺序包含相同字符，则逻辑上为 \texttt{true}。
+%   若要比较标记（包括其类别码）而非字符，请见 \cs{tl_if_eq:NNTF}。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated  = 2018-06-18]
+%   {
+%     \str_if_eq:nn, \str_if_eq:Vn, \str_if_eq:on, \str_if_eq:no,
+%     \str_if_eq:nV, \str_if_eq:VV, \str_if_eq:vn, \str_if_eq:nv,
+%     \str_if_eq:ee
+%   }
+%   \begin{syntax}
+%     \cs{str_if_eq_p:nn} \Arg{tl_1} \Arg{tl_2}
+%     \cs{str_if_eq:nnTF} \Arg{tl_1} \Arg{tl_2} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   按字符逐个比较两个 \meta{token lists}（即先将其转换为字符串之后），
+%   若两个 \meta{strings} 按相同顺序包含相同字符，则为 \texttt{true}。
+%   因此例如
+% \begin{verbatim}
+%     \str_if_eq_p:no { abc } { \tl_to_str:n { abc } }
+%   \end{verbatim}
+%   在逻辑上为 \texttt{true}。若要比较标记
+%   （包括其类别码）而非字符，请见 \cs{tl_if_eq:nnTF}。
+% \end{function}
+%
+% \begin{function}[TF, added = 2017-10-08]{\str_if_in:Nn, \str_if_in:cn}
+%   \begin{syntax}
+%     \cs{str_if_in:NnTF} \meta{str~var} \Arg{token list} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，
+%   然后测试该 \meta{string} 是否出现在
+%   \meta{str~var} 的内容中。
+% \end{function}
+%
+% \begin{function}[TF, added = 2017-10-08]{\str_if_in:nn}
+%   \begin{syntax}
+%     \cs{str_if_in:nnTF} \Arg{tl_1} \Arg{tl_2} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   将两个 \meta{token lists} 都转换为 \meta{strings}，
+%   然后测试 \meta{string_2} 是否出现在 \meta{string_1} 中。
+% \end{function}
+%
+% \begin{function}[added = 2013-07-24, updated = 2022-03-21, EXP, noTF]
+%   {
+%     \str_case:nn, \str_case:Vn, \str_case:Nn, \str_case:on, \str_case:en,
+%     \str_case:nV, \str_case:nv, \str_case:ne
+%   }
+%   \begin{syntax}
+%     \cs{str_case:nnTF} \Arg{test string} \\
+%     ~~|{| \\
+%     ~~~~\Arg{string case_1} \Arg{code case_1} \\
+%     ~~~~\Arg{string case_2} \Arg{code case_2} \\
+%     ~~~~\ldots \\
+%     ~~~~\Arg{string case_n} \Arg{code case_n} \\
+%     ~~|}| \\
+%     ~~\Arg{true code}
+%     ~~\Arg{false code}
+%   \end{syntax}
+%   将 \meta{test string} 依次与每个 \meta{string case} 比较，
+%   直到找到匹配（所有标记列表均转换为字符串）。
+%   若二者相等（按 \cs{str_if_eq:nnTF} 所述），
+%   则对应的 \meta{code} 留在输入流中，其他分支被丢弃。
+%   若有任一
+%   分支匹配，\meta{true code} 也会被插入输入流（在相应分支的代码之后）；
+%   若无一匹配，则插入 \meta{false code}。函数
+%   \cs{str_case:nn} 也可用，无匹配时不做任何事。
+%
+%   这一组函数对每个 \meta{string~case} 参数不做展开，
+%   因此其中任何变量都会作为字符串进行比较。
+%   若需要在 \meta{string~case} 中展开，应改用
+%   \cs[no-index]{str_case_e:nn(TF)}。
+% \end{function}
+%
+% \begin{function}[added = 2018-06-19, EXP, noTF]
+%   {\str_case_e:nn, \str_case_e:en}
+%   \begin{syntax}
+%     \cs{str_case_e:nnTF} \Arg{test string} \\
+%     ~~|{| \\
+%     ~~~~\Arg{string case_1} \Arg{code case_1} \\
+%     ~~~~\Arg{string case_2} \Arg{code case_2} \\
+%     ~~~~\ldots \\
+%     ~~~~\Arg{string case_n} \Arg{code case_n} \\
+%     ~~|}| \\
+%     ~~\Arg{true code}
+%     ~~\Arg{false code}
+%   \end{syntax}
+%   将 \meta{test string} 的完全展开依次与 \meta{string case}
+%   的完全展开比较（所有标记列表均转换为字符串）。
+%   若两个完全展开相等（按 \cs{str_if_eq:eeTF} 所述），
+%   则对应的 \meta{code} 留在输入流中，
+%   其他分支被丢弃。若有任一
+%   分支匹配，\meta{true code} 也会被插入输入流（在相应分支的代码之后）；
+%   若无一匹配，则插入 \meta{false code}。函数
+%   \cs{str_case_e:nn} 也可用，无匹配时不做任何事。
+%   在 \cs[index=str_case_e:nnTF]{str_case_e:nn(TF)} 中，\meta{test string}
+%   在每次比较时都会展开，且必须始终产生相同结果：
+%   例如，该字符串中不得使用随机数。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, added = 2021-05-17]{\str_compare:nNn, \str_compare:eNe}
+%   \begin{syntax}
+%     \cs{str_compare_p:nNn} \Arg{tl_1} \meta{relation} \Arg{tl_2}
+%     \cs{str_compare:nNnTF} \Arg{tl_1} \meta{relation} \Arg{tl_2} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   按字符逐个比较两个 \meta{token lists}（即先将其转换为字符串之后），
+%   按字符码的字典序进行。
+%   \meta{relation} 可以是 |<|、|=| 或~|>|，测试在以下条件下为 \texttt{true}：
+%   \begin{itemize}
+%     \item 对于 |<|，若第一个字符串在字典序中早于第二个；
+%     \item 对于 |=|，若两个字符串字符完全相同；
+%     \item 对于 |>|，若第一个字符串在字典序中晚于第二个。
+%   \end{itemize}
+%   因此例如以下在逻辑上为 \texttt{true}：
+% \begin{verbatim}
+%     \str_compare_p:nNn { ab } < { abc }
+%   \end{verbatim}
+%   \begin{texnote}
+%     这是对 \TeX{} 原语
+%     \cs[index=pdfstrcmp]{(pdf)strcmp} 的封装。它用于编程，
+%     不用于文本排序，因为它只考虑
+%     字符码，而不考虑字素簇、locale 等更精细的因素。
+%   \end{texnote}
+% \end{function}
+%
+% \section{对字符串做映射}
+%
+% 所有映射都在当前分组层级进行，即下文讨论的 \meta{function} 或 \meta{code}
+% 所做的任何局部赋值在循环之后仍然有效。
+%
+% \begin{function}[added = 2017-11-14, rEXP]
+%   {\str_map_function:nN, \str_map_function:NN, \str_map_function:cN}
+%   \begin{syntax}
+%     \cs{str_map_function:nN} \Arg{token list} \meta{function}
+%     \cs{str_map_function:NN} \meta{str~var} \meta{function}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，然后
+%   对 \meta{string} 中的每个 \meta{character}（包括空格）
+%   应用 \meta{function}。
+% \end{function}
+%
+% \begin{function}[added = 2017-11-14]
+%   {\str_map_inline:nn, \str_map_inline:Nn, \str_map_inline:cn}
+%   \begin{syntax}
+%     \cs{str_map_inline:nn} \Arg{token list} \Arg{inline function}
+%     \cs{str_map_inline:Nn} \meta{str~var} \Arg{inline function}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，然后
+%   对 \meta{str~var} 中的每个 \meta{character}（包括空格）
+%   应用 \meta{inline function}。
+%   \meta{inline function} 应由以 |#1| 接收
+%   \meta{character} 的代码组成。
+% \end{function}
+%
+% \begin{function}[rEXP, added = 2021-05-05]
+%   {\str_map_tokens:nn, \str_map_tokens:Nn, \str_map_tokens:cn}
+%   \begin{syntax}
+%     \cs{str_map_tokens:nn} \Arg{token list} \Arg{code}
+%     \cs{str_map_tokens:Nn} \meta{str~var} \Arg{code}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，然后对 \meta{string} 中
+%   每个 \meta{character}（包括空格）应用 \meta{code}。
+%   \meta{code} 以尾随花括号组的形式接收每个字符。若 \meta{code}
+%   由单个函数组成，则等价于 \cs{str_map_function:nN}。
+% \end{function}
+%
+% \begin{function}[added = 2017-11-14]
+%   {\str_map_variable:nNn, \str_map_variable:NNn, \str_map_variable:cNn}
+%   \begin{syntax}
+%     \cs{str_map_variable:nNn} \Arg{token list} \meta{variable} \Arg{code}
+%     \cs{str_map_variable:NNn} \meta{str~var} \meta{variable} \Arg{code}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，然后依次将
+%   \meta{string} 中的每个 \meta{character}（包括空格）存入
+%   （字符串或标记列表）\meta{variable}，并应用 \meta{code}。
+%   \meta{code} 通常会使用 \meta{variable}，但不强制要求。
+%   对 \meta{variable} 的赋值是局部的。循环结束后其值为
+%   \meta{string} 中的最后一个 \meta{character}；若 \meta{string}
+%   为空，则为其原值。另见 \cs{str_map_inline:Nn}。
+% \end{function}
+%
+% \begin{function}[added = 2017-10-08, rEXP]{\str_map_break:}
+%   \begin{syntax}
+%     \cs{str_map_break:}
+%   \end{syntax}
+%   用于在 \meta{string} 中所有字符处理完毕之前
+%   终止 \cs[no-index]{str_map_\ldots} 函数。通常
+%   在条件语句中使用，例如
+% \begin{verbatim}
+%     \str_map_inline:Nn \l_my_str
+%       {
+%         \str_if_eq:nnT { #1 } { bingo } { \str_map_break: }
+%         % Do something useful
+%       }
+%   \end{verbatim}
+%   另见 \cs{str_map_break:n}。
+%   在 \cs[no-index]{str_map_\ldots} 场景之外使用会导致底层
+%   \TeX{} 错误。
+%   \begin{texnote}
+%     映射被中断时，在继续执行循环之后的代码之前，
+%     可能会插入额外的标记。
+%     这取决于映射函数的设计。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2017-10-08, rEXP]{\str_map_break:n}
+%   \begin{syntax}
+%     \cs{str_map_break:n} \Arg{code}
+%   \end{syntax}
+%   用于在 \meta{string} 中所有字符处理完毕之前
+%   终止 \cs[no-index]{str_map_\ldots} 函数，并在映射结束后插入
+%   \meta{code}。通常
+%   在条件语句中使用，例如
+% \begin{verbatim}
+%     \str_map_inline:Nn \l_my_str
+%       {
+%         \str_if_eq:nnT { #1 } { bingo }
+%           { \str_map_break:n { <code> } }
+%         % Do something useful
+%       }
+%   \end{verbatim}
+%   在 \cs[no-index]{str_map_\ldots} 场景之外使用会导致底层
+%   \TeX{} 错误。
+%   \begin{texnote}
+%     映射被中断时，在 \meta{code}
+%     被插入输入流之前，
+%     可能会插入额外的标记。
+%     这取决于映射函数的设计。
+%   \end{texnote}
+% \end{function}
+%
+% \section{处理字符串内容}
+%
+% \begin{function}[EXP, added = 2015-09-18]{\str_use:N, \str_use:c}
+%   \begin{syntax}
+%     \cs{str_use:N} \meta{str~var}
+%   \end{syntax}
+%   取出 \meta{str~var} 的内容并直接放入输入流。
+%   若变量不存在或无效，则报错。注意可以直接使用
+%   \meta{str}，无需访问器函数。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2015-09-18]
+%   {
+%     \str_count:N, \str_count:c, \str_count:n, \str_count:e,
+%     \str_count_ignore_spaces:n, \str_count_ignore_spaces:e
+%   }
+%   \begin{syntax}
+%     \cs{str_count:n} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 的字符串表示中的字符数作为整数记号
+%   留在输入流中。各函数在空格处理上有所不同。
+%   对于 \cs{str_count:N} 与 \cs{str_count:n}，包括空格在内的
+%   所有字符都计入。\cs{str_count_ignore_spaces:n} 函数
+%   将非空格字符数留在输入流中。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2015-09-18]
+%   {\str_count_spaces:N, \str_count_spaces:c, \str_count_spaces:n}
+%   \begin{syntax}
+%     \cs{str_count_spaces:n} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 的字符串表示中空格字符的数量
+%   作为整数记号留在输入流中。当然，本函数没有
+%   \texttt{_ignore_spaces} 变体。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2015-09-18]
+%   {\str_head:N, \str_head:c, \str_head:n, \str_head_ignore_spaces:n}
+%   \begin{syntax}
+%     \cs{str_head:n} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}。然后将
+%   \meta{string} 中的第一个字符留在输入流中，
+%   类别码为\enquote{other}。若第一个字符是空格，各函数行为不同：
+%   \cs{str_head:N} 与 \cs{str_head:n} 返回类别码为~$10$
+%   （blank space）的空格标记，而
+%   \cs{str_head_ignore_spaces:n} 函数忽略该空格
+%   字符，将第一个非空格字符留在输入流
+%   中。若 \meta{string} 为空（或在 \texttt{_ignore_spaces}
+%   函数的情况下仅含空格），则输入流中不留任何内容。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2015-09-18]
+%   {\str_tail:N, \str_tail:c, \str_tail:n, \str_tail_ignore_spaces:n}
+%   \begin{syntax}
+%     \cs{str_tail:n} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，去掉第一个
+%   字符，将剩余字符（若有）留在输入流中，
+%   类别码为 $12$ 和 $10$（空格）。
+%   当第一个字符是空格时，各函数行为不同：
+%   \cs{str_tail:N} 与 \cs{str_tail:n} 仅去掉该空格，而
+%   \cs{str_tail_ignore_spaces:n} 去掉第一个非空格字符
+%   及其前的所有空格。若 \meta{token list} 为空（或
+%   在 \texttt{_ignore_spaces} 变体的情况下为空白），则
+%   输入流中不留任何内容。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2015-09-18]
+%   {\str_item:Nn, \str_item:cn, \str_item:nn, \str_item_ignore_spaces:nn}
+%   \begin{syntax}
+%     \cs{str_item:nn} \Arg{token list} \Arg{integer expression}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，并将
+%   \meta{string} 中位置为 \meta{integer expression} 的字符
+%   留在输入流中，第一个（最左）字符位置为 $1$。
+%   对于 \cs{str_item:Nn} 与 \cs{str_item:nn}，
+%   包括空格在内的所有字符都计入。
+%   \cs{str_item_ignore_spaces:nn} 函数在计数时跳过空格。
+%   若 \meta{integer expression} 为负，
+%   则从 \meta{string} 末尾开始计数。因此
+%   $-1$ 是最右字符，依此类推。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2015-09-18]
+%   {
+%     \str_range:Nnn, \str_range:cnn, \str_range:nnn,
+%     \str_range_ignore_spaces:nnn
+%   }
+%   \begin{syntax}
+%     \cs{str_range:nnn} \Arg{token list} \Arg{start index} \Arg{end index}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，并将
+%   从 \meta{start index} 到 \meta{end index}（含两端）的字符
+%   留在输入流中。空格被保留并计入项数
+%   （与 \cs{tl_range:nnn} 对比，后者中空格不计入项数，
+%   且可能从输出中丢弃）。
+%
+%   此处 \meta{start index} 与 \meta{end index} 应为整数记号。
+%   为详细说明函数行为，设 $m$ 与 $n$ 分别为起始
+%   和结束索引。若任一为 $0$，结果为空。正索引表示
+%   `从左端开始计数'，负索引表示`从右端开始计数'。
+%   设 $l$ 为标记列表的长度。
+%
+%   \emph{实际起点} 确定为：若~$m>0$ 则 $M=m$，若~$m<0$ 则 $M=l+m+1$。
+%   类似地，\emph{实际终点} 为：若~$n>0$ 则 $N=n$，若~$n<0$ 则 $N=l+n+1$。
+%   若 $M>N$，结果为空。否则由位置 $M$ 到位置 $N$（含两端）的所有项组成；
+%   按本规则，可设想标记列表在两端向无穷延伸，
+%   位置 $s$ 处当 $s\le0$ 或 $s>l$ 时为空项。
+%   例如，
+% \begin{verbatim}
+%     \iow_term:e { \str_range:nnn { abcdef } { 2 } { 5 } }
+%     \iow_term:e { \str_range:nnn { abcdef } { -4 } { -1 } }
+%     \iow_term:e { \str_range:nnn { abcdef } { -2 } { -1 } }
+%     \iow_term:e { \str_range:nnn { abcdef } { 0 } { -1 } }
+%   \end{verbatim}
+%   分别在终端打印 \texttt{bcde}、\texttt{cdef}、\texttt{ef} 以及一个空行。
+%   \meta{start index} 必须始终小于或等于 \meta{end index}：
+%   否则不产生任何输出。因此
+% \begin{verbatim}
+%     \iow_term:e { \str_range:nnn { abcdef } { 5 } { 2 } }
+%     \iow_term:e { \str_range:nnn { abcdef } { -1 } { -4 } }
+%   \end{verbatim}
+%   二者均产生空字符串。
+% \end{function}
+%
+% ^^A If this stays in the same {function} environment, we get a really
+% ^^A awful page break. Perhaps we should add a way to allow a page break
+% ^^A in a function environment...
+%   \cs{str_range_ignore_spaces:nnn} 的行为类似，但在开始之前先去掉空格。
+%   输入
+% \begin{verbatim}
+%     \iow_term:e { \str_range:nnn { abcdefg } { 2 } { 5 } }
+%     \iow_term:e { \str_range:nnn { abcdefg } { 2 } { -3 } }
+%     \iow_term:e { \str_range:nnn { abcdefg } { -6 } { 5 } }
+%     \iow_term:e { \str_range:nnn { abcdefg } { -6 } { -3 } }
+%
+%     \iow_term:e { \str_range:nnn { abc~efg } { 2 } { 5 } }
+%     \iow_term:e { \str_range:nnn { abc~efg } { 2 } { -3 } }
+%     \iow_term:e { \str_range:nnn { abc~efg } { -6 } { 5 } }
+%     \iow_term:e { \str_range:nnn { abc~efg } { -6 } { -3 } }
+%
+%     \iow_term:e { \str_range_ignore_spaces:nnn { abcdefg } { 2 } { 5 } }
+%     \iow_term:e { \str_range_ignore_spaces:nnn { abcdefg } { 2 } { -3 } }
+%     \iow_term:e { \str_range_ignore_spaces:nnn { abcdefg } { -6 } { 5 } }
+%     \iow_term:e { \str_range_ignore_spaces:nnn { abcdefg } { -6 } { -3 } }
+%
+%     \iow_term:e { \str_range_ignore_spaces:nnn { abcd~efg } { 2 } { 5 } }
+%     \iow_term:e { \str_range_ignore_spaces:nnn { abcd~efg } { 2 } { -3 } }
+%     \iow_term:e { \str_range_ignore_spaces:nnn { abcd~efg } { -6 } { 5 } }
+%     \iow_term:e { \str_range_ignore_spaces:nnn { abcd~efg } { -6 } { -3 } }
+%   \end{verbatim}
+%   将打印四份 |bcde|、四份 |bc e| 和八份 |bcde|。
+% ^^A\end{function}
+%
+% \section{修改字符串变量}
+%
+% \begin{function}[added = 2017-10-08]
+%   {
+%     \str_replace_once:Nnn,  \str_replace_once:cnn,
+%     \str_greplace_once:Nnn, \str_greplace_once:cnn
+%   }
+%   \begin{syntax}
+%     \cs{str_replace_once:Nnn} \meta{str~var} \Arg{old} \Arg{new}
+%   \end{syntax}
+%   将 \meta{old} 与 \meta{new} 标记列表转换为字符串，然后
+%   将 \meta{str~var} 中第一处（最左）出现的 \meta{old string}
+%   替换为 \meta{new string}。
+% \end{function}
+%
+% \begin{function}[added = 2017-10-08]
+%   {
+%     \str_replace_all:Nnn, \str_replace_all:cnn,
+%     \str_greplace_all:Nnn, \str_greplace_all:cnn
+%   }
+%   \begin{syntax}
+%     \cs{str_replace_all:Nnn} \meta{str~var} \Arg{old} \Arg{new}
+%   \end{syntax}
+%   将 \meta{old} 与 \meta{new} 标记列表转换为字符串，然后
+%   将 \meta{str~var} 中所有出现的 \meta{old string}
+%   替换为 \meta{new string}。
+%   由于本函数从左向右操作，替换之后
+%   模式 \meta{old string} 可能仍然存在（示例见 \cs{str_remove_all:Nn}）。
+% \end{function}
+%
+% \begin{function}[added = 2017-10-08]
+%   {
+%     \str_remove_once:Nn,  \str_remove_once:cn,
+%     \str_gremove_once:Nn, \str_gremove_once:cn
+%   }
+%   \begin{syntax}
+%     \cs{str_remove_once:Nn} \meta{str~var} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，然后
+%   从 \meta{str~var} 中删除第一处（最左）出现的 \meta{string}。
+% \end{function}
+%
+% \begin{function}[added = 2017-10-08]
+%   {
+%     \str_remove_all:Nn,  \str_remove_all:cn,
+%     \str_gremove_all:Nn, \str_gremove_all:cn
+%   }
+%   \begin{syntax}
+%     \cs{str_remove_all:Nn} \meta{str~var} \Arg{token list}
+%   \end{syntax}
+%   将 \meta{token list} 转换为 \meta{string}，然后
+%   从 \meta{str~var} 中删除所有出现的 \meta{string}。
+%   由于本函数从左向右操作，删除之后
+%   模式 \meta{string} 可能仍然存在，例如：
+%   \begin{quote}
+%     \cs{str_set:Nn} \cs{l_tmpa_str} |{abbccd}|
+%     \cs{str_remove_all:Nn} \cs{l_tmpa_str} |{bc}|
+%   \end{quote}
+%   结果 \cs{l_tmpa_str} 包含 \texttt{abcd}。
+% \end{function}
+%
+% \section{字符串变换}
+%
+% \begin{function}[EXP, added = 2019-11-26]
+%    {
+%      \str_lowercase:n, \str_lowercase:f,
+%      \str_uppercase:n, \str_uppercase:f
+%   }
+%   \begin{syntax}
+%     \cs{str_lowercase:n} \Arg{tokens}
+%     \cs{str_uppercase:n} \Arg{tokens}
+%   \end{syntax}
+%   将输入 \meta{tokens} 按 \cs{tl_to_str:n} 所述转换为其字符串表示，
+%   然后按 Unicode Consortium 文件 |UnicodeData.txt|
+%   所述的一对一映射转换为小写或大写表示。
+%
+%   这些函数用于在大小写区分有意义的地方，
+%   对程序化数据进行大小写变换。一个例子是
+%   从用户输入自动生成函数名，其中需要进行某些大小写变换。
+%   在这种情况下，输入是程序化的而非文本的，
+%   大小写确实有意义，使用与语言无关的一对一映射是合适的。例如
+% \begin{verbatim}
+%     \cs_new_protected:Npn \myfunc:nn #1#2
+%       {
+%         \cs_set_protected:cpn
+%           {
+%             user
+%             \str_uppercase:f { \tl_head:n {#1} }
+%             \str_lowercase:f { \tl_tail:n {#1} }
+%           }
+%           { #2 }
+%       }
+%   \end{verbatim}
+%   将用于生成一个函数，其自动生成的名字由所给名字的大写形式
+%   后接输入其余部分的小写形式组成。
+%
+%   这些函数\emph{不应}用于
+%   \begin{itemize}
+%     \item 无大小写比较：此时应使用 \cs{str_casefold:n}
+%       （大小写折叠与小写化不同）。
+%     \item 为排版变换文本大小写：请见
+%       \cs[index=text_lowercase:n]{text_lowercase:n(n)}、
+%       \cs[index=text_uppercase:n]{text_uppercase:n(n)} 与
+%       \cs[index=text_titlecase_all:n]{text_titlecase_(all|first):n(n)} 函数，
+%       它们能正确处理上下文相关性以及其他与文本大小写变换相关的因素。
+%   \end{itemize}
+% \end{function}
+%
+% \begin{function}[EXP, added = 2022-10-16]
+%   {\str_casefold:n, \str_casefold:V}
+%   \begin{syntax}
+%     \cs{str_casefold:n} \Arg{tokens}
+%   \end{syntax}
+%   将输入 \meta{tokens} 按 \cs{tl_to_str:n} 所述转换为其字符串表示，
+%   然后对所得 \meta{string} 进行大小写折叠，以去除大小写信息。
+%   该过程的结果留在输入流中。
+%
+%   大小写折叠用于标识符之类的材料，而非\enquote{文本}。
+%   \cs{str_casefold:n} 提供的折叠遵循 \href{http://www.unicode.org}^^A
+%   {Unicode Consortium} 提供的映射，他们
+%   \href{http://www.unicode.org/faq/casemap_charprop.html#2}{声明}：
+%   \begin{quote}
+%     大小写折叠主要用于文本的无大小写比较，例如
+%     计算机程序中的标识符，而非实际的文本变换。
+%     Unicode 中的大小写折叠基于小写映射，但
+%     对源文本做额外修改，使其与语言无关且一致。
+%     因此，折叠后的文本应仅用于内部处理，
+%     通常不应存储或展示给最终用户。
+%   \end{quote}
+%   \cs{str_casefold:n} 实现的折叠方式遵循 Unicode Consortium 定义的
+%   \enquote{full} 方案（例如 \SS{} 与 \ss{} 都折叠为 \texttt{ss}）。
+%   由于大小写折叠是与语言无关的过程，
+%   对土耳其语输入不做特殊处理
+%   （即 \texttt{I} 始终折叠为 \texttt{i}，而不折叠为 \texttt{\i}）。
+% \end{function}
+%
+% \begin{function}[added = 2023-05-19, EXP]
+%   {
+%     \str_mdfive_hash:n, \str_mdfive_hash:V, \str_mdfive_hash:v,
+%     \str_mdfive_hash:o, \str_mdfive_hash:e
+%   }
+%   \begin{syntax}
+%     \cs{str_mdfive_hash:n} \Arg{tokens}
+%   \end{syntax}
+%   展开为由 \meta{tokens} 生成的 MD5 散列值，\meta{tokens}
+%   按 \cs{tl_to_str:n} 所述转换为 \meta{string}。
+% \end{function}
+%
+% \section{查看字符串}
+%
+% \begin{function}[added = 2015-09-18, updated = 2021-04-29]
+%   {\str_show:N, \str_show:c, \str_show:n}
+%   \begin{syntax}
+%     \cs{str_show:N} \meta{str~var}
+%   \end{syntax}
+%   在终端上显示 \meta{str~var} 的内容。
+% \end{function}
+%
+% \begin{function}[added = 2019-02-15, updated = 2021-04-29]
+%   {\str_log:N, \str_log:c, \str_log:n}
+%   \begin{syntax}
+%     \cs{str_log:N} \meta{str~var}
+%   \end{syntax}
+%   将 \meta{str~var} 的内容写入日志文件。
+% \end{function}
+%
+% \section{常量字符串}
+%
+% \begin{variable}[added = 2015-09-19, updated = 2020-12-22, module = str]
+%   {
+%     \c_ampersand_str,
+%     \c_atsign_str,
+%     \c_backslash_str,
+%     \c_left_brace_str,
+%     \c_right_brace_str,
+%     \c_circumflex_str,
+%     \c_colon_str,
+%     \c_dollar_str,
+%     \c_hash_str,
+%     \c_percent_str,
+%     \c_tilde_str,
+%     \c_underscore_str,
+%     \c_zero_str
+%   }
+%   常量字符串，各含一个字符标记，类别码为 $12$。
+% \end{variable}
+%
+% \begin{variable}[added = 2023-12-07]{\c_empty_str}
+%   始终为空的常量。
+% \end{variable}
+%
+% \section{临时字符串}
+%
+% \begin{variable}{\l_tmpa_str, \l_tmpb_str}
+%   用于局部赋值的临时字符串。内核代码从不使用它们，
+%   因此可安全地与任何 \LaTeX3 定义的
+%   函数一起使用。但它们可能被其他非内核
+%   代码覆盖，因此只应用于短期存储。
+% \end{variable}
+%
+% \begin{variable}{\g_tmpa_str, \g_tmpb_str}
+%   用于全局赋值的临时字符串。内核代码从不使用它们，
+%   因此可安全地与任何 \LaTeX3 定义的
+%   函数一起使用。但它们可能被其他非内核
+%   代码覆盖，因此只应用于短期存储。
+% \end{variable}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3str} implementation}
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=str>
+%    \end{macrocode}
+%
+% \subsection{Internal auxiliaries}
+%
+% \begin{variable}{\s_@@_mark,\s_@@_stop}
+%   Internal scan marks.
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{
+%     \@@_use_none_delimit_by_s_stop:w,
+%     \@@_use_i_delimit_by_s_stop:nw
+%   }
+%   Functions to gobble up to a scan mark.
+%    \begin{macrocode}
+\cs_new:Npn \@@_use_none_delimit_by_s_stop:w #1 \s_@@_stop { }
+\cs_new:Npn \@@_use_i_delimit_by_s_stop:nw #1 #2 \s_@@_stop {#1}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\q_@@_recursion_tail,\q_@@_recursion_stop}
+%   Internal recursion quarks.
+%    \begin{macrocode}
+\quark_new:N \q_@@_recursion_tail
+\quark_new:N \q_@@_recursion_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{
+%     \@@_if_recursion_tail_break:NN,
+%     \@@_if_recursion_tail_stop_do:Nn
+%   }
+%   Functions to query recursion quarks.
+%    \begin{macrocode}
+\__kernel_quark_new_test:N \@@_if_recursion_tail_break:NN
+\__kernel_quark_new_test:N \@@_if_recursion_tail_stop_do:Nn
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Creating and setting string variables}
+%
+% \begin{macro}
+%   {
+%     \str_new:N, \str_new:c,
+%     \str_use:N, \str_use:c,
+%     \str_clear:N, \str_clear:c,
+%     \str_gclear:N,\str_gclear:c,
+%     \str_clear_new:N, \str_clear_new:c,
+%     \str_gclear_new:N, \str_gclear_new:c
+%   }
+% \begin{macro}
+%   {
+%     \str_set_eq:NN,  \str_set_eq:cN,  \str_set_eq:Nc,  \str_set_eq:cc,
+%     \str_gset_eq:NN, \str_gset_eq:cN, \str_gset_eq:Nc, \str_gset_eq:cc
+%   }
+% \begin{macro}
+%   {\str_concat:NNN, \str_concat:ccc, \str_gconcat:NNN, \str_gconcat:ccc}
+%   A string is simply a token list. The full mapping system isn't set up
+%   yet so do things by hand.
+%    \begin{macrocode}
+\group_begin:
+  \cs_set_protected:Npn \@@_tmp:n #1
+    {
+      \tl_if_blank:nF {#1}
+        {
+          \cs_new_eq:cc { str_ #1 :N } { tl_ #1 :N }
+          \exp_args:Nc \cs_generate_variant:Nn { str_ #1 :N } { c }
+          \@@_tmp:n
+        }
+    }
+  \@@_tmp:n
+    { new }
+    { use }
+    { clear }
+    { gclear }
+    { clear_new }
+    { gclear_new }
+    { }
+\group_end:
+\cs_new_eq:NN \str_set_eq:NN \tl_set_eq:NN
+\cs_new_eq:NN \str_gset_eq:NN \tl_gset_eq:NN
+\cs_generate_variant:Nn \str_set_eq:NN  { c , Nc , cc }
+\cs_generate_variant:Nn \str_gset_eq:NN { c , Nc , cc }
+\cs_new_eq:NN \str_concat:NNN \tl_concat:NNN
+\cs_new_eq:NN \str_gconcat:NNN \tl_gconcat:NNN
+\cs_generate_variant:Nn \str_concat:NNN  { ccc }
+\cs_generate_variant:Nn \str_gconcat:NNN { ccc }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \str_set:Nn, \str_set:NV, \str_set:Ne, \str_set:Nx,
+%     \str_set:cn, \str_set:cV, \str_set:ce, \str_set:cx,
+%     \str_gset:Nn, \str_gset:NV, \str_gset:Ne, \str_gset:Nx,
+%     \str_gset:cn, \str_gset:cV, \str_gset:ce, \str_gset:cx,
+%     \str_const:Nn, \str_const:NV, \str_const:Ne, \str_const:Nx,
+%     \str_const:cn, \str_const:cV, \str_const:ce, \str_const:cx,
+%     \str_put_left:Nn, \str_put_left:NV, \str_put_left:Ne, \str_put_left:Nx,
+%     \str_put_left:cn, \str_put_left:cV, \str_put_left:ce, \str_put_left:cx,
+%     \str_gput_left:Nn, \str_gput_left:NV, \str_gput_left:Ne, \str_gput_left:Nx,
+%     \str_gput_left:cn, \str_gput_left:cV, \str_gput_left:ce, \str_gput_left:cx,
+%     \str_put_right:Nn, \str_put_right:NV, \str_put_right:Ne, \str_put_right:Nx,
+%     \str_put_right:cn, \str_put_right:cV, \str_put_right:ce, \str_put_right:cx,
+%     \str_gput_right:Nn, \str_gput_right:NV, \str_gput_right:Ne, \str_gput_right:Nx,
+%     \str_gput_right:cn, \str_gput_right:cV, \str_gput_right:ce, \str_gput_right:cx
+%   }
+%   Similar to corresponding \pkg{l3tl} base functions, except that
+%   \cs{__kernel_exp_not:w} is replaced with \cs{__kernel_tl_to_str:w}.
+%   Just like token list, string constants use \cs{cs_gset_nopar:Npe}
+%   instead of \cs{__kernel_tl_gset:Nx} so that the scope checking for
+%   |c| is applied when \pkg{l3debug} is used.
+%   To maintain backward compatibility, in
+%     \cs[index=str_put_left:Nn]{str_(g)put_left:Nn} and
+%     \cs[index=str_put_right:Nn]{str_(g)put_right:Nn},
+%   contents of string variables are wrapped in \cs{__kernel_exp_not:w}
+%   to prevent further expansion.
+%    \begin{macrocode}
+\cs_new_protected:Npn \str_set:Nn #1#2
+  { \__kernel_tl_set:Nx #1 { \__kernel_tl_to_str:w {#2} } }
+\cs_gset_protected:Npn \str_gset:Nn #1#2
+  { \__kernel_tl_gset:Nx #1 { \__kernel_tl_to_str:w {#2} } }
+\cs_new_protected:Npn \str_const:Nn #1#2
+  {
+    \__kernel_chk_if_free_cs:N #1
+    \cs_gset_nopar:Npe #1 { \__kernel_tl_to_str:w {#2} }
+  }
+\cs_new_protected:Npn \str_put_left:Nn #1#2
+  {
+    \__kernel_tl_set:Nx #1
+      { \__kernel_tl_to_str:w {#2} \__kernel_exp_not:w \exp_after:w {#1} }
+  }
+\cs_new_protected:Npn \str_gput_left:Nn #1#2
+  {
+    \__kernel_tl_gset:Nx #1
+      { \__kernel_tl_to_str:w {#2} \__kernel_exp_not:w \exp_after:w {#1} }
+  }
+\cs_new_protected:Npn \str_put_right:Nn #1#2
+  {
+    \__kernel_tl_set:Nx #1
+      { \__kernel_exp_not:w \exp_after:w {#1} \__kernel_tl_to_str:w {#2} }
+  }
+\cs_new_protected:Npn \str_gput_right:Nn #1#2
+  {
+    \__kernel_tl_gset:Nx #1
+      { \__kernel_exp_not:w \exp_after:w {#1} \__kernel_tl_to_str:w {#2} }
+  }
+\cs_generate_variant:Nn \str_set:Nn        { NV , Ne , Nx , c , cV , ce , cx }
+\cs_generate_variant:Nn \str_gset:Nn       { NV , Ne , Nx , c , cV , ce , cx }
+\cs_generate_variant:Nn \str_const:Nn      { NV , Ne , Nx , c , cV , ce , cx }
+\cs_generate_variant:Nn \str_put_left:Nn   { NV , Ne , Nx , c , cV , ce , cx }
+\cs_generate_variant:Nn \str_gput_left:Nn  { NV , Ne , Nx , c , cV , ce , cx }
+\cs_generate_variant:Nn \str_put_right:Nn  { NV , Ne , Nx , c , cV , ce , cx }
+\cs_generate_variant:Nn \str_gput_right:Nn { NV , Ne , Nx , c , cV , ce , cx }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Modifying string variables}
+%
+% \begin{macro}
+%   {
+%     \str_replace_all:Nnn,   \str_replace_all:cnn,
+%     \str_greplace_all:Nnn,  \str_greplace_all:cnn,
+%     \str_replace_once:Nnn,  \str_replace_once:cnn,
+%     \str_greplace_once:Nnn, \str_greplace_once:cnn
+%   }
+% \begin{macro}{\@@_replace:NNNnn}
+% \begin{macro}{\@@_replace_aux:NNNnnn}
+% \begin{macro}{\@@_replace_next:w}
+%   Start by applying \cs{tl_to_str:n} to convert the old and new token
+%   lists to strings, and also apply \cs{tl_to_str:N} to avoid any
+%   issues if we are fed a token list variable.  Then the code is a much
+%   simplified version of the token list code because neither the
+%   delimiter nor the replacement can contain macro parameters or
+%   braces.  The delimiter \cs{s_@@_mark} cannot appear in the string to
+%   edit so it is used in all cases.  Some |e|-expansion is unnecessary.
+%   There is no need to avoid losing braces nor to protect against
+%   expansion.  The ending code is much simplified and does not need to
+%   hide in braces.
+%    \begin{macrocode}
+\cs_new_protected:Npn \str_replace_once:Nnn
+  { \@@_replace:NNNnn \prg_do_nothing: \__kernel_tl_set:Nx  }
+\cs_new_protected:Npn \str_greplace_once:Nnn
+  { \@@_replace:NNNnn \prg_do_nothing: \__kernel_tl_gset:Nx }
+\cs_new_protected:Npn \str_replace_all:Nnn
+  { \@@_replace:NNNnn \@@_replace_next:w \__kernel_tl_set:Nx  }
+\cs_new_protected:Npn \str_greplace_all:Nnn
+  { \@@_replace:NNNnn \@@_replace_next:w \__kernel_tl_gset:Nx }
+\cs_generate_variant:Nn \str_replace_once:Nnn  { c }
+\cs_generate_variant:Nn \str_greplace_once:Nnn { c }
+\cs_generate_variant:Nn \str_replace_all:Nnn   { c }
+\cs_generate_variant:Nn \str_greplace_all:Nnn  { c }
+\cs_new_protected:Npn \@@_replace:NNNnn #1#2#3#4#5
+  {
+    \tl_if_empty:nTF {#4}
+      {
+        \msg_error:nne { kernel } { empty-search-pattern } {#5}
+      }
+      {
+        \use:e
+          {
+            \exp_not:n { \@@_replace_aux:NNNnnn #1 #2 #3 }
+              { \tl_to_str:N #3 }
+              { \tl_to_str:n {#4} } { \tl_to_str:n {#5} }
+          }
+      }
+  }
+\cs_new_protected:Npn \@@_replace_aux:NNNnnn #1#2#3#4#5#6
+  {
+    \cs_set:Npn \@@_replace_next:w ##1 #5 { ##1 #6 #1 }
+    #2 #3
+      {
+        \@@_replace_next:w
+        #4
+        \@@_use_none_delimit_by_s_stop:w
+        #5
+        \s_@@_stop
+      }
+  }
+\cs_new_eq:NN \@@_replace_next:w ?
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\str_remove_once:Nn, \str_remove_once:cn}
+% \begin{macro}{\str_gremove_once:Nn, \str_gremove_once:cn}
+%   Removal is just a special case of replacement.
+%    \begin{macrocode}
+\cs_new_protected:Npn \str_remove_once:Nn #1#2
+  { \str_replace_once:Nnn #1 {#2} { } }
+\cs_new_protected:Npn \str_gremove_once:Nn #1#2
+  { \str_greplace_once:Nnn #1 {#2} { } }
+\cs_generate_variant:Nn \str_remove_once:Nn  { c }
+\cs_generate_variant:Nn \str_gremove_once:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\str_remove_all:Nn, \str_remove_all:cn}
+% \begin{macro}{\str_gremove_all:Nn, \str_gremove_all:cn}
+%   Removal is just a special case of replacement.
+%    \begin{macrocode}
+\cs_new_protected:Npn \str_remove_all:Nn #1#2
+  { \str_replace_all:Nnn #1 {#2} { } }
+\cs_new_protected:Npn \str_gremove_all:Nn #1#2
+  { \str_greplace_all:Nnn #1 {#2} { } }
+\cs_generate_variant:Nn \str_remove_all:Nn  { c }
+\cs_generate_variant:Nn \str_gremove_all:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{String comparisons}
+%
+% \begin{macro}[pTF, EXP]
+%   {
+%     \str_if_empty:N, \str_if_empty:c, \str_if_empty:n,
+%     \str_if_exist:N, \str_if_exist:c
+%   }
+%   More copy-paste!
+%    \begin{macrocode}
+\prg_new_eq_conditional:NNn \str_if_exist:N \tl_if_exist:N
+  { p , T , F , TF }
+\prg_new_eq_conditional:NNn \str_if_exist:c \tl_if_exist:c
+  { p , T , F , TF }
+\prg_new_eq_conditional:NNn \str_if_empty:N \tl_if_empty:N
+  { p , T , F , TF }
+\prg_new_eq_conditional:NNn \str_if_empty:c \tl_if_empty:c
+  { p , T , F , TF }
+\prg_new_eq_conditional:NNn \str_if_empty:n \tl_if_empty:n
+  { p , T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_if_eq:nn}
+%   String comparisons rely on the primitive \tn[index=pdfstrcmp]{(pdf)strcmp},
+%   so we define a new name for it.
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_if_eq:nn \tex_strcmp:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF, EXP]{\str_compare:nNn, \str_compare:eNe}
+%   Simply rely on \cs{@@_if_eq:nn}, which expands to |-1|, |0|
+%   or~|1|.  The |ee| version is created directly because it is more efficient.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \str_compare:nNn #1#2#3 { p , T , F , TF }
+  {
+    \if_int_compare:w
+      \@@_if_eq:nn { \exp_not:n {#1} } { \exp_not:n {#3} }
+      #2 \c_zero_int
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+\prg_new_conditional:Npnn \str_compare:eNe #1#2#3 { p , T , F , TF }
+  {
+    \if_int_compare:w \@@_if_eq:nn {#1} {#3} #2 \c_zero_int
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF, EXP]
+%   {
+%     \str_if_eq:nn, \str_if_eq:Vn, \str_if_eq:on, \str_if_eq:nV,
+%     \str_if_eq:no, \str_if_eq:VV,
+%     \str_if_eq:ee
+%   }
+%   Modern engines provide a direct way of comparing two token lists,
+%   but returning a number. This set of conditionals therefore makes life
+%   a bit clearer. The \texttt{nn} and \texttt{ee} versions are created
+%   directly as this is most efficient. Since \cs{@@_if_eq:nn} will expand to
+%   |0| as an explicit character with category 12 if the two lists match (and
+%   either |-1| or |1| if they don't) we can use \cs{if:w} here which is faster
+%   than using \cs{if_int_compare:w}.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \str_if_eq:nn #1#2 { p , T , F , TF }
+  {
+    \if:w 0 \@@_if_eq:nn { \exp_not:n {#1} } { \exp_not:n {#2} }
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+\prg_generate_conditional_variant:Nnn \str_if_eq:nn
+  { V , v , o , nV , no , VV , nv } { p , T , F , TF }
+\prg_new_conditional:Npnn \str_if_eq:ee #1#2 { p , T , F , TF }
+  {
+    \if:w 0 \@@_if_eq:nn {#1} {#2}
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP, pTF]
+%   {\str_if_eq:NN, \str_if_eq:Nc, \str_if_eq:cN, \str_if_eq:cc}
+%   Note that \cs{str_if_eq:NNTF} is different from
+%   \cs{tl_if_eq:NNTF} because it needs to ignore category codes.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \str_if_eq:NN #1#2 { p , TF , T , F }
+  {
+    \if:w 0 \@@_if_eq:nn { \tl_to_str:N #1 } { \tl_to_str:N #2 }
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+\prg_generate_conditional_variant:Nnn \str_if_eq:NN
+  { c , Nc , cc } { T , F , TF , p }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[TF]{\str_if_in:Nn, \str_if_in:cn, \str_if_in:nn}
+%   Everything here needs to be detokenized but beyond that it is a
+%   simple token list test.  It would be faster to fine-tune the |T|,
+%   |F|, |TF| variants by calling the appropriate variant of
+%   \cs{tl_if_in:nnTF} directly but that takes more code.
+%    \begin{macrocode}
+\prg_new_protected_conditional:Npnn \str_if_in:Nn #1#2 { T , F , TF }
+  {
+    \use:e
+      { \tl_if_in:nnTF { \tl_to_str:N #1 } { \tl_to_str:n {#2} } }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+\prg_generate_conditional_variant:Nnn \str_if_in:Nn
+  { c } { T , F , TF }
+\prg_new_protected_conditional:Npnn \str_if_in:nn #1#2 { T , F , TF }
+  {
+    \use:e
+      { \tl_if_in:nnTF { \tl_to_str:n {#1} } { \tl_to_str:n {#2} } }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP, noTF]
+%   {
+%     \str_case:nn, \str_case:Vn, \str_case:Nn, \str_case:on, \str_case:en,
+%     \str_case:nV, \str_case:nv, \str_case:ne,
+%     \str_case_e:nn, \str_case_e:en
+%   }
+% \begin{macro}[EXP]{\@@_case:nnTF, \@@_case_e:nnTF}
+% \begin{macro}[EXP]
+%   {\@@_case:nw, \@@_case_e:nw, \@@_case_end:nw}
+%   The aim here is to allow the case statement to be evaluated
+%   using a known number of expansion steps (two), and without
+%   needing to use an explicit \enquote{end of recursion} marker.
+%   That is achieved by using the test input as the final case,
+%   as this is always true. The trick is then to tidy up
+%   the output such that the appropriate case code plus either
+%   the \texttt{true} or \texttt{false} branch code is inserted.
+%    \begin{macrocode}
+\cs_new:Npn \str_case:nn #1#2
+  {
+    \exp:w
+    \@@_case:nnTF {#1} {#2} { } { }
+  }
+\cs_new:Npn \str_case:nnT #1#2#3
+  {
+    \exp:w
+    \@@_case:nnTF {#1} {#2} {#3} { }
+  }
+\cs_new:Npn \str_case:nnF #1#2
+  {
+    \exp:w
+    \@@_case:nnTF {#1} {#2} { }
+  }
+\cs_new:Npn \str_case:nnTF #1#2
+  {
+    \exp:w
+    \@@_case:nnTF {#1} {#2}
+  }
+\cs_new:Npn \@@_case:nnTF #1#2#3#4
+  { \@@_case:nw {#1} #2 {#1} { } \s_@@_mark {#3} \s_@@_mark {#4} \s_@@_stop }
+\cs_generate_variant:Nn \str_case:nn   { V , o , e , nV , nv , ne }
+\prg_generate_conditional_variant:Nnn \str_case:nn
+  { V , o , e , nV , nv , ne } { T , F , TF }
+\cs_new_eq:NN \str_case:Nn   \str_case:Vn
+\cs_new_eq:NN \str_case:NnT  \str_case:VnT
+\cs_new_eq:NN \str_case:NnF  \str_case:VnF
+\cs_new_eq:NN \str_case:NnTF \str_case:VnTF
+\cs_new:Npn \@@_case:nw #1#2#3
+  {
+    \str_if_eq:nnTF {#1} {#2}
+      { \@@_case_end:nw {#3} }
+      { \@@_case:nw {#1} }
+  }
+\cs_new:Npn \str_case_e:nn #1#2
+  {
+    \exp:w
+    \@@_case_e:nnTF {#1} {#2} { } { }
+  }
+\cs_new:Npn \str_case_e:nnT #1#2#3
+  {
+    \exp:w
+    \@@_case_e:nnTF {#1} {#2} {#3} { }
+  }
+\cs_new:Npn \str_case_e:nnF #1#2
+  {
+    \exp:w
+    \@@_case_e:nnTF {#1} {#2} { }
+  }
+\cs_new:Npn \str_case_e:nnTF #1#2
+  {
+    \exp:w
+    \@@_case_e:nnTF {#1} {#2}
+  }
+\cs_new:Npn \@@_case_e:nnTF #1#2#3#4
+  { \@@_case_e:nw {#1} #2 {#1} { } \s_@@_mark {#3} \s_@@_mark {#4} \s_@@_stop }
+\cs_generate_variant:Nn \str_case_e:nn { e }
+\prg_generate_conditional_variant:Nnn \str_case_e:nn { e } { T , F , TF }
+\cs_new:Npn \@@_case_e:nw #1#2#3
+  {
+    \str_if_eq:eeTF {#1} {#2}
+      { \@@_case_end:nw {#3} }
+      { \@@_case_e:nw {#1} }
+  }
+%    \end{macrocode}
+%   To tidy up the recursion, there are two outcomes. If there was a hit to
+%   one of the cases searched for, then |#1| is the code to insert,
+%   |#2| is the \emph{next} case to check on and |#3| is all of
+%   the rest of the cases code. That means that |#4| is the \texttt{true}
+%   branch code, and |#5| tidies up the spare \cs{s_@@_mark} and the
+%   \texttt{false} branch. On the other hand, if none of the cases matched
+%   then we arrive here using the \enquote{termination} case of comparing
+%   the search with itself. That means that |#1| is empty, |#2| is
+%   the first \cs{s_@@_mark} and so |#4| is the \texttt{false} code (the
+%   \texttt{true} code is mopped up by |#3|).
+%    \begin{macrocode}
+\cs_new:Npn \@@_case_end:nw #1#2#3 \s_@@_mark #4#5 \s_@@_stop
+  { \exp_end: #1 #4 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Mapping over strings}
+%
+% \begin{macro}[rEXP]{\str_map_function:NN, \str_map_function:cN}
+% \begin{macro}[rEXP]{\str_map_function:nN}
+% \begin{macro}{\str_map_inline:Nn, \str_map_inline:cn}
+% \begin{macro}{\str_map_inline:nn}
+% \begin{macro}{\str_map_variable:NNn, \str_map_variable:cNn}
+% \begin{macro}{\str_map_variable:nNn}
+% \begin{macro}{\str_map_break:}
+% \begin{macro}{\str_map_break:n}
+% \begin{macro}[rEXP]{\@@_map_function:w, \@@_map_function:nn}
+% \begin{macro}{\@@_map_inline:NN, \@@_map_variable:NnN}
+%   The inline and variable mappings are similar to the usual token list
+%   mappings but start out by turning the argument to an ``other
+%   string''.  Doing the same for the expandable function mapping would
+%   require \cs{__kernel_str_to_other:n}, quadratic in the string length.  To deal
+%   with spaces in that case, \cs{@@_map_function:w} replaces the
+%   following space by a braced space and a further call to itself.
+%   These are received by \cs{@@_map_function:nn}, which passes
+%   the space to |#1| and calls \cs{@@_map_function:w} to deal with the
+%   next space.  The space before the braced space allows to optimize
+%   the \cs{q_@@_recursion_tail} test.  Of course we need to include a
+%   trailing space (the question mark is needed to avoid losing the
+%   space when \TeX{} tokenizes the line).
+%   At the cost of about three more auxiliaries this code could get a $9$
+%   times speed up by testing only every $9$-th character for whether it
+%   is \cs{q_@@_recursion_tail} (also by converting $9$ spaces at a time in
+%   the \cs{str_map_function:nN} case).
+%
+%   For the \texttt{map_variable} functions we use a string assignment
+%   to store each character because spaces are made catcode~$12$ before
+%   the loop.
+%    \begin{macrocode}
+\cs_new:Npn \str_map_function:nN #1#2
+  {
+    \exp_after:w \@@_map_function:w
+    \exp_after:w \@@_map_function:nn \exp_after:w #2
+      \__kernel_tl_to_str:w {#1}
+      \q_@@_recursion_tail ? ~
+    \prg_break_point:Nn \str_map_break: { }
+  }
+\cs_new:Npn \str_map_function:NN
+  { \exp_args:No \str_map_function:nN }
+\cs_new:Npn \@@_map_function:w #1 ~
+  { #1 { ~ { ~ } \@@_map_function:w } }
+\cs_new:Npn \@@_map_function:nn #1#2
+  {
+    \if_meaning:w \q_@@_recursion_tail #2
+      \exp_after:w \str_map_break:
+    \fi:
+    #1 #2 \@@_map_function:nn {#1}
+  }
+\cs_generate_variant:Nn \str_map_function:NN { c }
+\cs_new_protected:Npn \str_map_inline:nn #1#2
+  {
+    \int_gincr:N \g__kernel_prg_map_int
+    \cs_gset_protected:cpn
+      { @@_map_ \int_use:N \g__kernel_prg_map_int :w } ##1 {#2}
+    \use:e
+      {
+        \exp_not:N \@@_map_inline:NN
+        \exp_not:c { @@_map_ \int_use:N \g__kernel_prg_map_int :w }
+        \__kernel_str_to_other_fast:n {#1}
+      }
+      \q_@@_recursion_tail
+    \prg_break_point:Nn \str_map_break:
+      { \int_gdecr:N \g__kernel_prg_map_int }
+  }
+\cs_new_protected:Npn \str_map_inline:Nn
+  { \exp_args:No \str_map_inline:nn }
+\cs_generate_variant:Nn \str_map_inline:Nn { c }
+\cs_new:Npn \@@_map_inline:NN #1#2
+  {
+    \@@_if_recursion_tail_break:NN #2 \str_map_break:
+    \exp_args:No #1 { \token_to_str:N #2 }
+    \@@_map_inline:NN #1
+  }
+\cs_new_protected:Npn \str_map_variable:nNn #1#2#3
+  {
+    \use:e
+      {
+        \exp_not:n { \@@_map_variable:NnN #2 {#3} }
+        \__kernel_str_to_other_fast:n {#1}
+      }
+      \q_@@_recursion_tail
+    \prg_break_point:Nn \str_map_break: { }
+  }
+\cs_new_protected:Npn \str_map_variable:NNn
+  { \exp_args:No \str_map_variable:nNn }
+\cs_new_protected:Npn \@@_map_variable:NnN #1#2#3
+  {
+    \@@_if_recursion_tail_break:NN #3 \str_map_break:
+    \str_set:Nn #1 {#3}
+    \use:n {#2}
+    \@@_map_variable:NnN #1 {#2}
+  }
+\cs_generate_variant:Nn \str_map_variable:NNn { c }
+\cs_new:Npn \str_map_break:
+  { \prg_map_break:Nn \str_map_break: { } }
+\cs_new:Npn \str_map_break:n
+  { \prg_map_break:Nn \str_map_break: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\str_map_tokens:Nn, \str_map_tokens:cn}
+% \begin{macro}[rEXP]{\str_map_tokens:nn}
+%   Uses an auxiliary of \cs{str_map_function:NN}.
+%    \begin{macrocode}
+\cs_new:Npn \str_map_tokens:nn #1#2
+  {
+    \exp_args:Nno \use:nn
+      { \@@_map_function:w \@@_map_function:nn {#2} }
+      { \__kernel_tl_to_str:w {#1} }
+      \q_@@_recursion_tail ? ~
+    \prg_break_point:Nn \str_map_break: { }
+  }
+\cs_new:Npn \str_map_tokens:Nn { \exp_args:No \str_map_tokens:nn }
+\cs_generate_variant:Nn \str_map_tokens:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Accessing specific characters in a string}
+%
+% \begin{macro}[EXP]{\__kernel_str_to_other:n}
+% \begin{macro}[EXP]{\@@_to_other_loop:w, \@@_to_other_end:w}
+%   First apply \cs{tl_to_str:n}, then replace all spaces by
+%   \enquote{other} spaces, $8$ at a time, storing the converted part of
+%   the string between the \cs{s_@@_mark} and \cs{s_@@_stop} markers.  The end
+%   is detected when \cs{@@_to_other_loop:w} finds one of the trailing
+%   |A|, distinguished from any contents of the initial token list by
+%   their category.  Then \cs{@@_to_other_end:w} is called, and finds
+%   the result between \cs{s_@@_mark} and the first |A| (well, there is
+%   also the need to remove a space).
+%    \begin{macrocode}
+\cs_new:Npn \__kernel_str_to_other:n #1
+  {
+    \exp_after:w \@@_to_other_loop:w
+      \tl_to_str:n {#1} ~ A ~ A ~ A ~ A ~ A ~ A ~ A ~ A ~ \s_@@_mark \s_@@_stop
+  }
+\group_begin:
+\tex_lccode:D `\* = `\  %
+\tex_lccode:D `\A = `\A %
+\tex_lowercase:D
+  {
+    \group_end:
+    \cs_new:Npn \@@_to_other_loop:w
+      #1 ~ #2 ~ #3 ~ #4 ~ #5 ~ #6 ~ #7 ~ #8 ~ #9 \s_@@_stop
+      {
+        \if_meaning:w A #8
+          \@@_to_other_end:w
+        \fi:
+        \@@_to_other_loop:w
+        #9 #1 * #2 * #3 * #4 * #5 * #6 * #7 * #8 * \s_@@_stop
+      }
+    \cs_new:Npn \@@_to_other_end:w \fi: #1 \s_@@_mark #2 * A #3 \s_@@_stop
+      { \fi: #2 }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\__kernel_str_to_other_fast:n}
+% \begin{macro}[rEXP]{\__kernel_str_to_other_fast_loop:w, \@@_to_other_fast_end:w}
+%   The difference with \cs{__kernel_str_to_other:n} is that the converted part is
+%   left in the input stream, making these commands only
+%   restricted-expandable.
+%    \begin{macrocode}
+\cs_new:Npn \__kernel_str_to_other_fast:n #1
+  {
+    \exp_after:w \@@_to_other_fast_loop:w \tl_to_str:n {#1} ~
+      A ~ A ~ A ~ A ~ A ~ A ~ A ~ A ~ A ~ \s_@@_stop
+  }
+\group_begin:
+\tex_lccode:D `\* = `\  %
+\tex_lccode:D `\A = `\A %
+\tex_lowercase:D
+  {
+    \group_end:
+    \cs_new:Npn \@@_to_other_fast_loop:w
+      #1 ~ #2 ~ #3 ~ #4 ~ #5 ~ #6 ~ #7 ~ #8 ~ #9 ~
+      {
+        \if_meaning:w A #9
+          \@@_to_other_fast_end:w
+        \fi:
+        #1 * #2 * #3 * #4 * #5 * #6 * #7 * #8 * #9
+        \@@_to_other_fast_loop:w *
+      }
+    \cs_new:Npn \@@_to_other_fast_end:w #1 * A #2 \s_@@_stop {#1}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_sep:}
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_sep: \__kernel_int_sep:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {\str_item:Nn, \str_item:cn, \str_item:nn, \str_item_ignore_spaces:nn}
+% \begin{macro}[EXP]{\@@_item:nn, \@@_item:w}
+%   The \cs{str_item:nn} hands its argument with spaces escaped to
+%   \cs{@@_item:nn}, and makes sure to turn the result back into
+%   a proper string (with category code~$10$ spaces) eventually.  The
+%   \cs{str_item_ignore_spaces:nn} function does not escape spaces,
+%   which are thus ignored by \cs{@@_item:nn} since
+%   everything else is done with undelimited arguments.
+%   Evaluate the \meta{index} argument~|#2| and count characters in
+%   the string, passing those two numbers to \cs{@@_item:w} for
+%   further analysis.  If the \meta{index} is negative, shift it by
+%   the \meta{count} to know the how many character to discard, and if
+%   that is still negative give an empty result.  If the \meta{index}
+%   is larger than the \meta{count}, give an empty result, and
+%   otherwise discard $\meta{index}-1$ characters before returning the
+%   following one.  The shift by $-1$ is obtained by inserting an empty
+%   brace group before the string in that case: that brace group also
+%   covers the case where the \meta{index} is zero.
+%    \begin{macrocode}
+\cs_new:Npn \str_item:Nn { \exp_args:No \str_item:nn }
+\cs_generate_variant:Nn \str_item:Nn { c }
+\cs_new:Npn \str_item:nn #1#2
+  {
+    \exp_args:Nf \tl_to_str:n
+      {
+        \exp_args:Nf \@@_item:nn
+          { \__kernel_str_to_other:n {#1} } {#2}
+      }
+  }
+\cs_new:Npn \str_item_ignore_spaces:nn #1
+  { \exp_args:No \@@_item:nn { \tl_to_str:n {#1} } }
+\cs_new:Npn \@@_item:nn #1#2
+  {
+    \exp_after:w \@@_item:w
+    \int_value:w \int_eval:n {#2} \exp_after:w \@@_sep:
+    \int_value:w \@@_count:n {#1} \@@_sep:
+    #1 \s_@@_stop
+  }
+\cs_new:Npn \@@_item:w #1 \@@_sep: #2 \@@_sep:
+  {
+    \int_compare:nNnTF {#1} < 0
+      {
+        \int_compare:nNnTF {#1} < {-#2}
+          { \@@_use_none_delimit_by_s_stop:w }
+          {
+            \exp_after:w \@@_use_i_delimit_by_s_stop:nw
+            \exp:w \exp_after:w \@@_skip_exp_end:w
+              \int_value:w \int_eval:n { #1 + #2 } \@@_sep:
+          }
+      }
+      {
+        \int_compare:nNnTF {#1} > {#2}
+          { \@@_use_none_delimit_by_s_stop:w }
+          {
+            \exp_after:w \@@_use_i_delimit_by_s_stop:nw
+            \exp:w \@@_skip_exp_end:w #1 \@@_sep: { }
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_skip_exp_end:w}
+% \begin{macro}[EXP]
+%   {\@@_skip_loop:wNNNNNNNN, \@@_skip_end:w, \@@_skip_end:NNNNNNNN}
+%   Removes |max(#1,0)| characters from the input stream, and then
+%   leaves \cs{exp_end:}.  This should be expanded using
+%   \cs{exp:w}.  We remove characters $8$ at a time until
+%   there are at most $8$ to remove.  Then we do a dirty trick: the
+%   \cs{if_case:w} construction leaves between $0$ and $8$ times the
+%   \cs{or:} control sequence, and those \cs{or:} become arguments of
+%   \cs{@@_skip_end:NNNNNNNN}.  If the number of characters to remove
+%   is $6$, say, then there are two \cs{or:} left, and the $8$ arguments
+%   of \cs{@@_skip_end:NNNNNNNN} are the two \cs{or:}, and $6$
+%   characters from the input stream, exactly what we wanted to
+%   remove. Then close the \cs{if_case:w} conditional with \cs{fi:}, and
+%   stop the initial expansion with \cs{exp_end:} (see places where
+%   \cs{@@_skip_exp_end:w} is called).
+%    \begin{macrocode}
+\cs_new:Npn \@@_skip_exp_end:w #1 \@@_sep:
+  {
+    \if_int_compare:w #1 > 8 \exp_stop_f:
+      \exp_after:w \@@_skip_loop:wNNNNNNNN
+    \else:
+      \exp_after:w \@@_skip_end:w
+      \int_value:w \int_eval:w
+    \fi:
+    #1 \@@_sep:
+  }
+\cs_new:Npn \@@_skip_loop:wNNNNNNNN #1 \@@_sep: #2#3#4#5#6#7#8#9
+  {
+    \exp_after:w \@@_skip_exp_end:w
+      \int_value:w \int_eval:n { #1 - 8 } \@@_sep:
+  }
+\cs_new:Npn \@@_skip_end:w #1 \@@_sep:
+  {
+    \exp_after:w \@@_skip_end:NNNNNNNN
+    \if_case:w #1 \exp_stop_f: \or: \or: \or: \or: \or: \or: \or: \or:
+  }
+\cs_new:Npn \@@_skip_end:NNNNNNNN #1#2#3#4#5#6#7#8 { \fi: \exp_end: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {\str_range:Nnn, \str_range:nnn, \str_range_ignore_spaces:nnn}
+% \begin{macro}[EXP]{\@@_range:nnn}
+% \begin{macro}[EXP]{\@@_range:w, \@@_range:nnw}
+%   Sanitize the string.  Then evaluate the arguments.  At this stage we
+%   also decrement the \meta{start index}, since our goal is to know how
+%   many characters should be removed.  Then limit the range to be
+%   non-negative and at most the length of the string (this avoids
+%   needing to check for the end of the string when grabbing
+%   characters), shifting negative numbers by the appropriate amount.
+%   Afterwards, skip characters, then keep some more, and finally drop
+%   the end of the string.
+%    \begin{macrocode}
+\cs_new:Npn \str_range:Nnn { \exp_args:No \str_range:nnn }
+\cs_generate_variant:Nn \str_range:Nnn { c }
+\cs_new:Npn \str_range:nnn #1#2#3
+  {
+    \exp_args:Nf \tl_to_str:n
+      {
+        \exp_args:Nf \@@_range:nnn
+          { \__kernel_str_to_other:n {#1} } {#2} {#3}
+      }
+  }
+\cs_new:Npn \str_range_ignore_spaces:nnn #1
+  { \exp_args:No \@@_range:nnn { \tl_to_str:n {#1} } }
+\cs_new:Npn \@@_range:nnn #1#2#3
+  {
+    \exp_after:w \@@_range:w
+    \int_value:w \@@_count:n {#1} \exp_after:w \@@_sep:
+    \int_value:w \int_eval:n { (#2) - 1 } \exp_after:w \@@_sep:
+    \int_value:w \int_eval:n {#3} \@@_sep:
+    #1 \s_@@_stop
+  }
+\cs_new:Npn \@@_range:w #1 \@@_sep: #2 \@@_sep: #3 \@@_sep:
+  {
+    \exp_args:Nf \@@_range:nnw
+      { \@@_range_normalize:nn {#2} {#1} }
+      { \@@_range_normalize:nn {#3} {#1} }
+  }
+\cs_new:Npn \@@_range:nnw #1#2
+  {
+    \exp_after:w \@@_collect_delimit_by_q_stop:w
+    \int_value:w \int_eval:n { #2 - #1 } \exp_after:w \@@_sep:
+    \exp:w \@@_skip_exp_end:w #1 \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \begin{macro}[EXP]{\@@_range_normalize:nn}
+%   This function converts an \meta{index} argument into an explicit
+%   position in the string (a result of $0$ denoting \enquote{out of
+%     bounds}).  Expects two explicit integer arguments: the
+%   \meta{index} |#1| and the string count~|#2|.  If |#1| is negative,
+%   replace it by $|#1| + |#2| + 1$, then limit to the range $[0,
+%   |#2|]$.
+%    \begin{macrocode}
+\cs_new:Npn \@@_range_normalize:nn #1#2
+  {
+    \int_eval:n
+      {
+        \if_int_compare:w #1 < \c_zero_int
+          \if_int_compare:w #1 < -#2 \exp_stop_f:
+            0
+          \else:
+            #1 + #2 + 1
+          \fi:
+        \else:
+          \if_int_compare:w #1 < #2 \exp_stop_f:
+            #1
+          \else:
+            #2
+          \fi:
+        \fi:
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \begin{macro}[EXP]{\@@_collect_delimit_by_q_stop:w}
+% \begin{macro}[EXP]
+%   {
+%     \@@_collect_loop:wn, \@@_collect_loop:wnNNNNNNN,
+%     \@@_collect_end:wn, \@@_collect_end:nnnnnnnnw
+%   }
+%   Collects |max(#1,0)| characters, and removes everything else until
+%   \cs{s_@@_stop}. This is somewhat similar to \cs{@@_skip_exp_end:w}, but
+%   accepts integer expression arguments.  This time we can only grab
+%   $7$ characters at a time.  At the end, we use an \cs{if_case:w}
+%   trick again, so that the $8$ first arguments of
+%   \cs{@@_collect_end:nnnnnnnnw} are some \cs{or:}, followed by an
+%   \cs{fi:}, followed by |#1| characters from the input stream. Simply
+%   leaving this in the input stream closes the conditional properly
+%   and the \cs{or:} disappear.
+%    \begin{macrocode}
+\cs_new:Npn \@@_collect_delimit_by_q_stop:w #1 \@@_sep:
+  { \@@_collect_loop:wn #1 \@@_sep: { } }
+\cs_new:Npn \@@_collect_loop:wn #1 \@@_sep:
+  {
+    \if_int_compare:w #1 > 7 \exp_stop_f:
+      \exp_after:w \@@_collect_loop:wnNNNNNNN
+    \else:
+      \exp_after:w \@@_collect_end:wn
+    \fi:
+    #1 \@@_sep:
+  }
+\cs_new:Npn \@@_collect_loop:wnNNNNNNN #1 \@@_sep: #2 #3#4#5#6#7#8#9
+  {
+    \exp_after:w \@@_collect_loop:wn
+    \int_value:w \int_eval:n { #1 - 7 } \@@_sep:
+    { #2 #3#4#5#6#7#8#9 }
+  }
+\cs_new:Npn \@@_collect_end:wn #1 \@@_sep:
+  {
+    \exp_after:w \@@_collect_end:nnnnnnnnw
+    \if_case:w \if_int_compare:w #1 > \c_zero_int
+      #1 \else: 0 \fi: \exp_stop_f:
+      \or: \or: \or: \or: \or: \or: \fi:
+  }
+\cs_new:Npn \@@_collect_end:nnnnnnnnw #1#2#3#4#5#6#7#8 #9 \s_@@_stop
+  { #1#2#3#4#5#6#7#8 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Counting characters}
+%
+% \begin{macro}[EXP]
+%   {\str_count_spaces:N, \str_count_spaces:c, \str_count_spaces:n}
+% \begin{macro}[EXP]{\@@_count_spaces_loop:w}
+%   To speed up this function, we grab and discard $9$ space-delimited
+%   arguments in each iteration of the loop.  The loop stops when the
+%   last argument is one of the trailing |X|\meta{number}, and that
+%   \meta{number} is added to the sum of $9$ that precedes, to adjust
+%   the result.
+%    \begin{macrocode}
+\cs_new:Npn \str_count_spaces:N
+  { \exp_args:No \str_count_spaces:n }
+\cs_generate_variant:Nn \str_count_spaces:N { c }
+\cs_new:Npn \str_count_spaces:n #1
+  {
+    \int_eval:n
+      {
+        \exp_after:w \@@_count_spaces_loop:w
+        \tl_to_str:n {#1} ~
+        X 7 ~ X 6 ~ X 5 ~ X 4 ~ X 3 ~ X 2 ~ X 1 ~ X 0 ~ X -1 ~
+        \s_@@_stop
+      }
+  }
+\cs_new:Npn \@@_count_spaces_loop:w #1~#2~#3~#4~#5~#6~#7~#8~#9~
+  {
+    \if_meaning:w X #9
+      \@@_use_i_delimit_by_s_stop:nw
+    \fi:
+    9 + \@@_count_spaces_loop:w
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \str_count:N, \str_count:c, \str_count:n, \str_count:e,
+%     \str_count_ignore_spaces:n, \str_count_ignore_spaces:e
+%   }
+% \begin{macro}[EXP]{\@@_count:n}
+% \begin{macro}[EXP]{\@@_count_aux:n, \@@_count_loop:NNNNNNNNN}
+%   To count characters in a string we could first escape all spaces
+%   using \cs{__kernel_str_to_other:n}, then pass the result to \cs{tl_count:n}.
+%   However, the escaping step would be quadratic in the number of
+%   characters in the string, and we can do better.  Namely, sum the
+%   number of spaces (\cs{str_count_spaces:n}) and the result of
+%   \cs{tl_count:n}, which ignores spaces.  Since strings tend to be
+%   longer than token lists, we use specialized functions to count
+%   characters ignoring spaces.  Namely, loop, grabbing $9$ non-space
+%   characters at each step, and end as soon as we reach one of the $9$
+%   trailing items.  The internal function \cs{@@_count:n}, used in
+%   \cs{str_item:nn} and \cs{str_range:nnn}, is similar to
+%   \cs{str_count_ignore_spaces:n} but expects its argument to already
+%   be a string or a string with spaces escaped.
+%    \begin{macrocode}
+\cs_new:Npn \str_count:N { \exp_args:No \str_count:n }
+\cs_generate_variant:Nn \str_count:N { c }
+\cs_new:Npn \str_count:n #1
+  {
+    \@@_count_aux:n
+      {
+        \str_count_spaces:n {#1}
+        + \exp_after:w \@@_count_loop:NNNNNNNNN \tl_to_str:n {#1}
+      }
+  }
+\cs_generate_variant:Nn \str_count:n { e }
+\cs_new:Npn \@@_count:n #1
+  {
+    \@@_count_aux:n
+      { \@@_count_loop:NNNNNNNNN #1 }
+  }
+\cs_new:Npn \str_count_ignore_spaces:n #1
+  {
+    \@@_count_aux:n
+      { \exp_after:w \@@_count_loop:NNNNNNNNN \tl_to_str:n {#1} }
+  }
+\cs_generate_variant:Nn \str_ignore_spaces:n { e }
+\cs_new:Npn \@@_count_aux:n #1
+  {
+    \int_eval:n
+      {
+        #1
+        { X 8 } { X 7 } { X 6 }
+        { X 5 } { X 4 } { X 3 }
+        { X 2 } { X 1 } { X 0 }
+        \s_@@_stop
+      }
+  }
+\cs_new:Npn \@@_count_loop:NNNNNNNNN #1#2#3#4#5#6#7#8#9
+  {
+    \if_meaning:w X #9
+      \exp_after:w \@@_use_none_delimit_by_s_stop:w
+    \fi:
+    9 + \@@_count_loop:NNNNNNNNN
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{The first character in a string}
+%
+% \begin{macro}[EXP]
+%   {\str_head:N, \str_head:c, \str_head:n, \str_head_ignore_spaces:n}
+% \begin{macro}[EXP]{\@@_head:w}
+%   The \texttt{_ignore_spaces} variant applies \cs{tl_to_str:n} then
+%   grabs the first item, thus skipping spaces.
+%   As usual, \cs{str_head:N} expands its argument and
+%   hands it to \cs{str_head:n}.  To circumvent the fact that \TeX{}
+%   skips spaces when grabbing undelimited macro parameters,
+%   \cs{@@_head:w} takes an argument delimited by a space. If |#1|
+%   starts with a non-space character, \cs{@@_use_i_delimit_by_s_stop:nw}
+%   leaves that in the input stream. On the other hand, if |#1| starts
+%   with a space, the \cs{@@_head:w} takes an empty argument, and the
+%   single (initially braced) space in the definition of \cs{@@_head:w}
+%   makes its way to the output. Finally, for an empty argument, the
+%   (braced) empty brace group in the definition of \cs{str_head:n}
+%   gives an empty result after passing through
+%   \cs{@@_use_i_delimit_by_s_stop:nw}.
+%    \begin{macrocode}
+\cs_new:Npn \str_head:N { \exp_args:No \str_head:n }
+\cs_generate_variant:Nn \str_head:N { c }
+\cs_new:Npn \str_head:n #1
+  {
+    \exp_after:w \@@_head:w
+    \tl_to_str:n {#1}
+    { { } } ~ \s_@@_stop
+  }
+\cs_new:Npn \@@_head:w #1 ~ %
+  { \@@_use_i_delimit_by_s_stop:nw #1 { ~ } }
+\cs_new:Npn \str_head_ignore_spaces:n #1
+  {
+    \exp_after:w \@@_use_i_delimit_by_s_stop:nw
+    \tl_to_str:n {#1} { } \s_@@_stop
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {\str_tail:N, \str_tail:c, \str_tail:n, \str_tail_ignore_spaces:n}
+% \begin{macro}[EXP]{\@@_tail_auxi:w, \@@_tail_auxii:w}
+%   Getting the tail is a little bit more convoluted than the head of a
+%   string.  We hit the front of the string with \cs{reverse_if:N}
+%   \cs{if_charcode:w} \cs{scan_stop:}.  This removes the first
+%   character, and necessarily makes the test true, since the character
+%   cannot match \cs{scan_stop:}. The auxiliary function then inserts
+%   the required \cs{fi:} to close the conditional, and leaves the tail
+%   of the string in the input stream.  The details are such that an
+%   empty string has an empty tail (this requires in particular that the
+%   end-marker |X| be unexpandable and not a control sequence).  The
+%   \texttt{_ignore_spaces} is rather simpler: after converting the
+%   input to a string, \cs{@@_tail_auxii:w} removes one undelimited
+%   argument and leaves everything else until an end-marker \cs{s_@@_mark}.
+%   One can check that an empty (or blank) string yields an empty
+%   tail.
+%    \begin{macrocode}
+\cs_new:Npn \str_tail:N { \exp_args:No \str_tail:n }
+\cs_generate_variant:Nn \str_tail:N { c }
+\cs_new:Npn \str_tail:n #1
+  {
+    \exp_after:w \@@_tail_auxi:w
+    \reverse_if:N \if_charcode:w
+        \scan_stop: \tl_to_str:n {#1} X X \s_@@_stop
+  }
+\cs_new:Npn \@@_tail_auxi:w #1 X #2 \s_@@_stop { \fi: #1 }
+\cs_new:Npn \str_tail_ignore_spaces:n #1
+  {
+    \exp_after:w \@@_tail_auxii:w
+    \tl_to_str:n {#1} \s_@@_mark \s_@@_mark \s_@@_stop
+  }
+\cs_new:Npn \@@_tail_auxii:w #1 #2 \s_@@_mark #3 \s_@@_stop { #2 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{String manipulation}
+%
+% \begin{macro}[EXP]
+%   {
+%     \str_casefold:n, \str_casefold:V,
+%     \str_lowercase:n, \str_lowercase:f,
+%     \str_uppercase:n, \str_uppercase:f
+%   }
+% \begin{macro}[EXP]{\@@_change_case:nn}
+% \begin{macro}[EXP]{\@@_change_case_aux:nn}
+% \begin{macro}[EXP]{\@@_change_case_result:n}
+% \begin{macro}[EXP]{\@@_change_case_output:nw, \@@_change_case_output:fw}
+% \begin{macro}[EXP]{\@@_change_case_end:nw}
+% \begin{macro}[EXP]{\@@_change_case_loop:nw}
+% \begin{macro}[EXP]{\@@_change_case_space:n}
+% \begin{macro}[EXP]
+%   {\@@_change_case_char:nN, \@@_change_case_char_auxi:nN, \@@_change_case_char_auxii:nN}
+% \begin{macro}[EXP]{\@@_change_case_codepoint:nN}
+% \begin{macro}[EXP]{\@@_change_case_codepoint:nNN}
+% \begin{macro}[EXP]{\@@_change_case_codepoint:nNNN}
+% \begin{macro}[EXP]{\@@_change_case_codepoint:nNNNN}
+% \begin{macro}[EXP]{\@@_change_case_char:nnn, \@@_change_case_char_aux:nnn}
+% \begin{macro}[EXP]{\@@_change_case_char:nnnnn}
+%   Case changing for programmatic reasons is done by first detokenizing
+%   input then doing a simple loop that only has to worry about spaces
+%   and everything else. The output is detokenized to allow data sharing
+%   with text-based case changing. Similarly, for $8$-bit engines the
+%   multi-byte information is shared.
+%    \begin{macrocode}
+\cs_new:Npn \str_casefold:n  #1 { \@@_change_case:nn {#1} { casefold } }
+\cs_new:Npn \str_lowercase:n #1 { \@@_change_case:nn {#1} { lowercase } }
+\cs_new:Npn \str_uppercase:n #1 { \@@_change_case:nn {#1} { uppercase } }
+\cs_generate_variant:Nn \str_casefold:n  { V }
+\cs_generate_variant:Nn \str_lowercase:n { f }
+\cs_generate_variant:Nn \str_uppercase:n { f }
+\cs_new:Npn \@@_change_case:nn #1
+  {
+    \exp_after:w \@@_change_case_aux:nn \exp_after:w
+      { \tl_to_str:n {#1} }
+  }
+\cs_new:Npn \@@_change_case_aux:nn #1#2
+  {
+    \@@_change_case_loop:nw {#2} #1 \q_@@_recursion_tail \q_@@_recursion_stop
+      \@@_change_case_result:n { }
+  }
+\cs_new:Npn \@@_change_case_output:nw #1#2 \@@_change_case_result:n #3
+  { #2 \@@_change_case_result:n { #3 #1 } }
+\cs_generate_variant:Nn  \@@_change_case_output:nw { f }
+\cs_new:Npn \@@_change_case_end:wn #1 \@@_change_case_result:n #2
+  { \tl_to_str:n {#2} }
+\cs_new:Npn \@@_change_case_loop:nw #1#2 \q_@@_recursion_stop
+  {
+    \tl_if_head_is_space:nTF {#2}
+      { \@@_change_case_space:n }
+      { \@@_change_case_char:nN }
+    {#1} #2 \q_@@_recursion_stop
+  }
+\exp_last_unbraced:NNNNo
+  \cs_new:Npn \@@_change_case_space:n #1 \c_space_tl
+  {
+    \@@_change_case_output:nw { ~ }
+    \@@_change_case_loop:nw {#1}
+  }
+\cs_new:Npn \@@_change_case_char:nN #1#2
+  {
+    \@@_if_recursion_tail_stop_do:Nn #2
+      { \@@_change_case_end:wn }
+    \@@_change_case_codepoint:nN {#1} #2
+  }
+\if_int_compare:w 0
+  \cs_if_exist:NT \tex_XeTeXversion:D { 1 }
+  \cs_if_exist:NT \tex_luatexversion:D { 1 }
+  > 0 \exp_stop_f:
+  \cs_new:Npn \@@_change_case_codepoint:nN #1#2
+    { \@@_change_case_char:fnn { \int_eval:n {`#2} } {#1} {#2} }
+\else:
+    \cs_new:Npe \@@_change_case_codepoint:nN #1#2
+      {
+        \exp_not:N \int_compare:nNnTF {`#2} > { "80 }
+          {
+            \cs_if_exist:NTF \tex_pdftexversion:D
+              { \exp_not:N \@@_change_case_char_auxi:nN }
+              {
+                \exp_not:N \int_compare:nNnTF {`#2} > { "FF }
+                  { \exp_not:N \@@_change_case_char_auxii:nN }
+                  { \exp_not:N \@@_change_case_char_auxi:nN }
+              }
+          }
+          { \exp_not:N \@@_change_case_char_auxii:nN }
+            {#1} #2
+      }
+    \cs_new:Npn \@@_change_case_char_auxi:nN #1#2
+      {
+        \int_compare:nNnTF {`#2} < { "E0 }
+          { \@@_change_case_codepoint:nNN }
+          {
+            \int_compare:nNnTF {`#2} < { "F0 }
+              { \@@_change_case_codepoint:nNNN }
+              { \@@_change_case_codepoint:nNNNNN }
+          }
+            {#1} #2
+      }
+    \cs_new:Npn \@@_change_case_char_auxii:nN #1#2
+      { \@@_change_case_char:fnn { \int_eval:n {`#2} } {#1} {#2} }
+    \cs_new:Npn \@@_change_case_codepoint:nNN #1#2#3
+      {
+        \@@_change_case_char:fnn
+          { \int_eval:n { (`#2 - "C0) * "40 + `#3 - "80 } }
+          {#1} {#2#3}
+      }
+    \cs_new:Npn \@@_change_case_codepoint:nNNN #1#2#3#4
+      {
+        \@@_change_case_char:fnn
+          {
+            \int_eval:n
+              { (`#2 - "E0) * "1000 + (`#3 - "80) * "40 + `#4 - "80 }
+          }
+          {#1} {#2#3#4}
+      }
+    \cs_new:Npn \@@_change_case_codepoint:nNNNN #1#2#3#4#5
+      {
+        \@@_change_case_char:fnn
+          {
+            \int_eval:n
+              {
+                  (`#2 - "F0) * "40000
+                + (`#3 - "80) * "1000
+                + (`#4 - "80) * "40
+                + `#5 - "80
+              }
+          }
+          {#1} {#2#3#4#5}
+      }
+\fi:
+\cs_new:Npn \@@_change_case_char:nnn #1#2#3
+  {
+    \@@_change_case_output:fw
+      {
+        \exp_args:Ne \@@_change_case_char_aux:nnn
+          { \__kernel_codepoint_case:nn {#2} {#1} } {#1} {#3}
+      }
+    \@@_change_case_loop:nw {#2}
+  }
+\cs_generate_variant:Nn \@@_change_case_char:nnn { f }
+\cs_new:Npn \@@_change_case_char_aux:nnn #1#2#3
+  {
+    \use:e { \@@_change_case_char:nnnnn #1 {#2} {#3} }
+  }
+\cs_new:Npn \@@_change_case_char:nnnnn #1#2#3#4#5
+  {
+    \int_compare:nNnTF {#1} = {#4}
+      { \tl_to_str:n {#5} }
+      {
+        \codepoint_str_generate:n {#1}
+        \tl_if_blank:nF {#2}
+          {
+            \codepoint_str_generate:n {#2}
+            \tl_if_blank:nF {#3}
+              { \codepoint_str_generate:n {#3} }
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \str_mdfive_hash:n,
+%     \str_mdfive_hash:V,
+%     \str_mdfive_hash:v,
+%     \str_mdfive_hash:o,
+%     \str_mdfive_hash:e
+%   }
+%    \begin{macrocode}
+\cs_new:Npn \str_mdfive_hash:n #1 { \tex_mdfivesum:D { \tl_to_str:n {#1} } }
+\cs_generate_variant:Nn \str_mdfive_hash:n { V , v , o }
+\cs_new:Npn \str_mdfive_hash:e #1 { \tex_mdfivesum:D {#1} }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}
+%   {
+%     \c_ampersand_str,
+%     \c_atsign_str,
+%     \c_backslash_str,
+%     \c_left_brace_str,
+%     \c_right_brace_str,
+%     \c_circumflex_str,
+%     \c_colon_str,
+%     \c_dollar_str,
+%     \c_hash_str,
+%     \c_percent_str,
+%     \c_tilde_str,
+%     \c_underscore_str,
+%     \c_zero_str
+%   }
+%   For all of those strings, use \cs{cs_to_str:N} to get characters with
+%   the correct category code without worries
+%    \begin{macrocode}
+\str_const:Ne \c_ampersand_str   { \cs_to_str:N \& }
+\str_const:Ne \c_atsign_str      { \cs_to_str:N \@ }
+\str_const:Ne \c_backslash_str   { \cs_to_str:N \\ }
+\str_const:Ne \c_left_brace_str  { \cs_to_str:N \{ }
+\str_const:Ne \c_right_brace_str { \cs_to_str:N \} }
+\str_const:Ne \c_circumflex_str  { \cs_to_str:N \^ }
+\str_const:Ne \c_colon_str       { \cs_to_str:N \: }
+\str_const:Ne \c_dollar_str      { \cs_to_str:N \$ }
+\str_const:Ne \c_hash_str        { \cs_to_str:N \# }
+\str_const:Ne \c_percent_str     { \cs_to_str:N \% }
+\str_const:Ne \c_tilde_str       { \cs_to_str:N \~ }
+\str_const:Ne \c_underscore_str  { \cs_to_str:N \_ }
+\str_const:Ne \c_zero_str        { 0 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_empty_str}
+%   An empty string is simply an empty token list.
+%    \begin{macrocode}
+\cs_new_eq:NN \c_empty_str \c_empty_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_tmpa_str, \l_tmpb_str, \g_tmpa_str, \g_tmpb_str}
+%   Scratch strings.
+%    \begin{macrocode}
+\str_new:N \l_tmpa_str
+\str_new:N \l_tmpb_str
+\str_new:N \g_tmpa_str
+\str_new:N \g_tmpb_str
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{Viewing strings}
+%
+% \begin{macro}{\str_show:n, \str_show:N, \str_show:c}
+% \begin{macro}{\str_log:n, \str_log:N, \str_log:c}
+%   Displays a string on the terminal.
+%    \begin{macrocode}
+\cs_new_eq:NN \str_show:n \tl_show:n
+\cs_new_protected:Npn \str_show:N #1
+  {
+    \__kernel_chk_tl_type:NnnT #1 { str } { \tl_to_str:N #1 }
+      { \tl_show:N #1 }
+  }
+\cs_generate_variant:Nn \str_show:N { c }
+\cs_new_eq:NN \str_log:n \tl_log:n
+\cs_new_protected:Npn \str_log:N #1
+  {
+    \__kernel_chk_tl_type:NnnT #1 { str } { \tl_to_str:N #1 }
+      { \tl_log:N #1 }
+  }
+\cs_generate_variant:Nn \str_log:N { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Held-over functions}
+%    \begin{macrocode}
+%<@@=cs>
+%    \end{macrocode}
+% \begin{macro}{\@@_generate_variant_chk:nnTF}
+%   From the \pkg{l3expan} module.
+%    \begin{macrocode}
+\cs_gset_eq:NN \@@_generate_variant_chk:nnTF \str_if_eq:nnTF
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

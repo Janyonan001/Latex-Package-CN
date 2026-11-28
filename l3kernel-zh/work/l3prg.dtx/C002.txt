@@ -1,0 +1,484 @@
+###SEG 0014###
+\end{macro}
+\end{macro}
+
+\begin{macro}[added = 2018-05-10]
+{\bool_set_inverse:N, \bool_set_inverse:c, \bool_gset_inverse:N, \bool_gset_inverse:c}
+局部或全局地设置为 \texttt{false} 或 \texttt{true}。
+###SEG 0015###
+\end{macro}
+
+\subsection{内部辅助函数}
+
+\begin{variable}{\q_@@_recursion_tail,\q_@@_recursion_stop}
+内部递归夸克常数。
+###SEG 0016###
+\end{variable}
+
+\begin{macro}[EXP]{\@@_use_i_delimit_by_q_recursion_stop:nw}
+吞掉直到某个夸克常数为止的函数。
+###SEG 0017###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_if_recursion_tail_stop_do:nn}
+查询递归夸克常数的函数。
+###SEG 0018###
+\end{macro}
+
+\begin{macro}[pTF]{\bool_if:N, \bool_if:c}
+\UnitTested
+这里很直接。我们本可以在此优化，因为
+布尔值可以直接输入。
+###SEG 0019###
+\end{macro}
+
+\begin{macro}[EXP]{\bool_to_str:N, \bool_to_str:c, \bool_to_str:n}
+展开为字符串字面量 \texttt{true} 或 \texttt{false}。
+###SEG 0020###
+\end{macro}
+
+\begin{macro}{\bool_show:n, \bool_log:n}
+显示该布尔值的真值。
+###SEG 0021###
+\end{macro}
+
+\begin{macro}{\bool_show:N, \bool_show:c, \bool_log:N, \bool_log:c, \@@_show:NN}
+以 \texttt{true} 或 \texttt{false}
+显示该布尔值的真值。
+###SEG 0022###
+\end{macro}
+
+\begin{variable}{\l_tmpa_bool, \l_tmpb_bool, \g_tmpa_bool, \g_tmpb_bool}
+几个供你随时取用的布尔值。
+###SEG 0023###
+\end{variable}
+
+\begin{macro}[pTF]{\bool_if_exist:N, \bool_if_exist:c}
+\pkg{l3basics} 中定义的 \texttt{cs} 系列函数的拷贝。
+###SEG 0024###
+\end{macro}
+
+\subsection{布尔表达式}
+
+\begin{macro}[pTF]{\bool_if:n}
+\UnitTested
+对一个谓词列表的真值求值，使用的输入语法
+与其他编程语言中的输入语法
+略有相似：用 |(| 和 |)|
+分组，用 |!| 表示逻辑\enquote{非}，用 |&&| 表示逻辑\enquote{与}，
+用 \verb"||" 表示逻辑\enquote{或}。不过它们执行
+急切求值。我们用 Not、And、Or、Open、
+Close 这几个词来称呼这些运算。
+
+任何表达式都以一个 Close 运算结束。求值
+按下述方式从左到右进行，使用一个 GetNext
+函数：
+\begin{itemize}
+\item 若见到 Open，则用 Eval 函数开始对一个新
+表达式求值，并再次调用 GetNext。
+\item 若见到 Not，则去掉 |!|，并以取反后的逻辑
+调用一次 GetNext 函数。
+\item 若以上皆非，则把找到的记号（应是一个谓词
+函数）重新插入到一个 Eval
+函数之前，该函数把它求值为布尔值 \meta{真} 或
+\meta{假}。
+\end{itemize}
+Eval 函数随后包含一个后处理操作，抓取
+紧随谓词之后的指令。该指令是 And、Or
+或 Close 之一。每种情况下都用真值来决定
+下一步走向。可能出现如下情形：
+\begin{description}
+\item[\meta{真}And] 当前真值为真，见到逻辑 And，
+继续调用 GetNext 以检查下一个布尔
+（子）表达式的真值。
+\item[\meta{假}And] 当前真值为假，见到逻辑 And，
+停止使用本子表达式中各谓词的值，
+直到下一个 Close。然后返回 \meta{假}。
+\item[\meta{真}Or] 当前真值为真，见到逻辑 Or，
+停止使用本子表达式中各谓词的值，
+直到最近的 Close。然后返回 \meta{真}。
+\item[\meta{假}Or] 当前真值为假，见到逻辑 Or，
+继续调用 GetNext 以检查下一个布尔
+（子）表达式的真值。
+\item[\meta{真}Close] 当前真值为真，见到 Close，
+返回 \meta{真}。
+\item[\meta{假}Close] 当前真值为假，见到 Close，
+返回 \meta{假}。
+\end{description}
+###SEG 0025###
+\end{macro}
+
+\begin{macro}[EXP]{\bool_if_p:n, \@@_if_p:n, \@@_if_p_aux:w}
+为加快单个谓词的情形，先 \texttt{f}-展开，
+并检查结果是否为一个记号（可能被空格
+包围），且必须是 \cs{c_true_bool} 或 \cs{c_false_bool}。我们
+使用一个为速度优化过的 \cs{tl_if_single:nTF} 版本，因为
+我们知道空的~|#1| 是错误。辅助函数
+\cs{@@_if_p_aux:w} 去掉末尾的括号并去掉
+任何空格，然后酌情返回 \cs{c_true_bool} 或
+\cs{c_false_bool}。之所以要这一额外处理，是因为在
+\cs{bool_set:Nn} 中，底层的 \tn{chardef} 会把被赋值的布尔值
+临时设为等于 \tn{relax}，于是把一个布尔值赋给
+它自身就会失败（gh/1055）。一般情形下，先发出
+一次 \cs{group_align_safe_begin:}，因为我们用 |&&| 作为
+And 运算的语法简写，需要对 \TeX{}
+隐藏它。该组在 \cs{@@_get_next:NN} 返回
+\cs{c_true_bool} 或 \cs{c_false_bool} 之后关闭。那个函数
+需要末尾的括号来知道表达式在哪里结束。
+###SEG 0026###
+\end{macro}
+
+\begin{macro}{\@@_get_next:NN}
+GetNext 运算。它的第一个参数是 \cs{use_i:nnnn}、
+\cs{use_ii:nnnn}、\cs{use_iii:nnnn} 或 \cs{use_iv:nnnn}（我们称
+它们为\enquote{状态}）。在第一个状态下，此函数
+最终展开为其后表达式的真值 \cs{c_true_bool} 或
+\cs{c_false_bool}，直到下一个
+未配对的右括号为止。例如
+\enquote{\cs{@@_get_next:NN} \cs{use_i:nnnn} \cs{c_true_bool}
+\texttt{\&\&} \cs{c_true_bool} \texttt{)}}（含右括号）展开为
+\cs{c_true_bool}。在第二个状态下（|!| 之后）
+逻辑被取反。我们称这两个状态为
+\enquote{正常}，后两个为\enquote{跳过}。在第三个
+状态下（\cs{c_true_bool}\verb"||" 之后）它总是返回
+\cs{c_true_bool}。在第四个状态下（\cs{c_false_bool}|&&| 之后）
+它总是返回 \cs{c_false_bool}，并且在遇到
+\verb"||" 时也会停止，而不只是遇到括号。这段代码本身是一个开关：若
+接下来的既不是 |!| 也不是 |(|，就假定它是一个谓词。
+###SEG 0027###
+\end{macro}
+
+\begin{macro}{\@@_!:Nw}
+Not 运算取反逻辑：它丢弃 |!|~记号，
+并以合适的第一个参数调用 GetNext 运算。
+具体而言，第一状态与第二状态互换，但在
+\cs{c_true_bool}\verb"||" 或 \cs{c_false_bool}|&&| 之后，该 |!|~被
+忽略。
+###SEG 0028###
+\end{macro}
+
+\begin{macro}{\@@_(:Nw}
+Open 运算在丢弃左括号后开始一个子表达式。
+这是通过调用 GetNext（它最终会
+丢弃对应的右括号）完成的，并附带一个
+后处理步骤：它在该组之后寻找 And、Or
+或 Close。
+###SEG 0029###
+\end{macro}
+
+\begin{macro}{\@@_p:Nw}
+若 GetNext 之后的既不是 |!| 也不是 |(|，则用
+原语 \cs{int_value:w} 对该谓词求值。标准的
+\texttt{true} 与 \texttt{false} 值的数值分别为 $1$
+与 $0$。然后寻找其后的 And、Or 或 Close。
+###SEG 0030###
+\end{macro}
+
+\begin{macro}{\@@_choose:NNN}
+\begin{macro}+\@@_)_0:+
+\begin{macro}+\@@_)_1:+
+\begin{macro}+\@@_)_2:+
+\begin{macro}+\@@_&_0:+
+\begin{macro}+\@@_&_1:+
+\begin{macro}+\@@_&_2:+
+\begin{macro}+\@@_|_0:+
+\begin{macro}+\@@_|_1:+
+\begin{macro}+\@@_|_2:+
+参数为：|#1| 为 \cs{use_i:nnnn} 之类的函数，|#2| 为
+$0$ 或 $1$，对应当前真值，|#3| 为下一个
+运算，And、Or 或 Close。我们按 |#1| 与 |#2| 的
+组合区分三种情形。情形~2 是 |#1| 为
+\cs{use_iii:nnnn}（状态~3），即在
+\cs{c_true_bool}~\verb"||" 之后。情形~1 是 |#1| 为 \cs{use_i:nnnn}
+且 |#2| 为 \texttt{true}，或 |#1| 为 \cs{use_ii:nnnn} 且 |#2|
+为 \texttt{false}，例如 |!|\cs{c_false_bool}。情形~0
+包括把 \texttt{true}/\texttt{false} 互换后的相同情形，以及
+|#1| 为 \cs{use_iv:nnnn} 即处于
+\cs{c_false_bool}~|&&| 之后的情形。
+
+见到~|)| 时，当前子表达式已完成，留下
+合适的布尔值。在情形~0 下见到~|&| 时进入状态~4，
+等价于已经见到 \cs{c_false_bool}~|&&|。在情形~1 下，即
+参数为 \texttt{true} 且我们处于正常状态时，
+继续停留在正常状态~1。在情形~2 下，即在 Or 中
+跳过其他分支时，继续停留在同一状态。在
+情形~0 下见到~\verb"|" 时继续正常状态；尤其
+要为 \cs{c_false_bool}~|&&| 停止跳过，因为它比~\verb"||"
+结合更紧。在另外两种情形下，则为
+\cs{c_true_bool}~\verb"||" 开始跳过。
+###SEG 0031###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[pTF]{\bool_lazy_all:n}
+\begin{macro}{\@@_lazy_all:n}
+\UnitTested
+遍历表达式列表，一旦某个表达式
+为 \texttt{false} 即停止。若到达列表末尾仍未发现任何
+\texttt{false} 表达式，则结果为 \texttt{true}。
+###SEG 0032###
+\end{macro}
+\end{macro}
+
+\begin{macro}[pTF]{\bool_lazy_and:nn}
+\UnitTested
+只有当第一个表达式为 \texttt{true} 时才对第二个求值。
+注意，|#2| 必须作为参数被移除，而不只是跳到
+该条件函数的 \cs{else:} 分支，因为 |#2| 可能含有
+不配对的 \TeX{} 条件函数。
+###SEG 0033###
+\end{macro}
+
+\begin{macro}[pTF]{\bool_lazy_any:n}
+\begin{macro}{\@@_lazy_any:n}
+\UnitTested
+遍历表达式列表，一旦某个表达式
+为 \texttt{true} 即停止。若到达列表末尾仍未发现任何
+\texttt{true} 表达式，则结果为 \texttt{false}。
+###SEG 0034###
+\end{macro}
+\end{macro}
+
+\begin{macro}[pTF]{\bool_lazy_or:nn}
+\UnitTested
+只有当第一个表达式为 \texttt{false} 时才对第二个求值。
+###SEG 0035###
+\end{macro}
+
+\begin{macro}{\bool_not_p:n}
+\UnitTested
+Not 变体只是把 \cs{bool_if_p:n} 的结果取反。可以
+优化，但这样简洁明了，也符合
+实现计划。当中缀记法更易用时，它甚至
+并不特别有用。
+###SEG 0036###
+\end{macro}
+
+\begin{macro}[pTF]{\bool_xor:nn}
+\UnitTested
+异或。若两个布尔表达式真值相同，
+返回 \texttt{false}，否则返回 \texttt{true}。
+###SEG 0037###
+\end{macro}
+
+\subsection{逻辑循环}
+
+\begin{macro}{\bool_while_do:Nn, \bool_while_do:cn}
+\UnitTested
+\begin{macro}{\bool_until_do:Nn, \bool_until_do:cn}
+\UnitTested
+一种 |while| 循环，布尔值在执行语句之前
+被测试。\enquote{while} 版本在布尔值为真时
+执行代码；\enquote{until} 版本在布尔值为假时
+执行代码。
+###SEG 0038###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\bool_do_while:Nn, \bool_do_while:cn}
+\UnitTested
+\begin{macro}{\bool_do_until:Nn, \bool_do_until:cn}
+\UnitTested
+一种 |do-while| 循环，循环体至少执行一次，
+布尔值在执行循环体之后测试。其余与
+上述函数相同。
+###SEG 0039###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\bool_while_do:nn, \bool_do_while:nn ,
+\bool_until_do:nn, \bool_do_until:nn
+}
+\UnitTested
+测试位于第一次循环体展开之前或之后的
+循环函数。
+###SEG 0040###
+\end{macro}
+
+\begin{variable}{\s_@@_mark,\s_@@_stop}
+内部扫描标记。
+###SEG 0041###
+\end{variable}
+
+\begin{macro}[EXP, noTF]{\bool_case:n}
+\begin{macro}{\@@_case:NnTF}
+\begin{macro}{\@@_case:w,\@@_case_end:nw}
+布尔情形的总体思路与
+\pkg{l3str} 中所述的 \cs{str_case:nnTF} 相同。
+###SEG 0042###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{生成多份拷贝}
+
+###SEG 0043###
+
+\begin{macro}{\prg_replicate:nn}
+\UnitTested
+\begin{macro}{\@@_replicate:N, \@@_replicate_first:N}
+\begin{macro}{\@@_replicate_}
+\begin{macro}
+{
+\@@_replicate_0:n,
+\@@_replicate_1:n,
+\@@_replicate_2:n,
+\@@_replicate_3:n,
+\@@_replicate_4:n,
+\@@_replicate_5:n,
+\@@_replicate_6:n,
+\@@_replicate_7:n,
+\@@_replicate_8:n,
+\@@_replicate_9:n
+}
+\begin{macro}
+{
+\@@_replicate_first_-:n,
+\@@_replicate_first_0:n,
+\@@_replicate_first_1:n,
+\@@_replicate_first_2:n,
+\@@_replicate_first_3:n,
+\@@_replicate_first_4:n,
+\@@_replicate_first_5:n,
+\@@_replicate_first_6:n,
+\@@_replicate_first_7:n,
+\@@_replicate_first_8:n,
+\@@_replicate_first_9:n
+}
+此函数使用 David Kastrup（还能有谁 :-)
+）提出的级联 csname 技术。
+
+其思路是：输入 |25| 时，先添加五份，
+再添加二十份待复制代码的拷贝。该技术使用
+级联 csname，意味着我们先构建若干 csname，
+最终得到一个按相反顺序调用的函数列表。
+这在这里（以及其他地方）很重要，因为它意味着
+例如我们可以让插入五份拷贝的函数
+同时把十份拷贝移交给下一个
+函数。这里正是如此：在 |25| 的例子中，
+下一个函数是插入两份拷贝的那个，但它
+会看到上一个函数交下来的十份拷贝。为了
+避免最后那个函数（比如说）为了再吞掉它们而插入
+$100$ 份原始参数的拷贝，我们定义了先被
+插入的独立函数。这些函数同时闭合
+\cs{exp:w} 的展开，这保证了 \cs{prg_replicate:nn} 只需要
+两步展开。
+
+不过此函数有一个缺陷：由于它不断把
+上一个参数的十份拷贝向下传递，一旦你要求成百
+上万份拷贝，主存就会受到严重影响。我想这对
+任何常规用途都不算真正的限制；如有必要，也可以写成
+\cs{prg_replicate:nn} |{1000}|
+|{| \cs{prg_replicate:nn} |{1000}| \Arg{代码}~|}|。另一种
+做法是用 \cs{exp:w} 生成一串 |m|，
+只需四个宏即可完成，但那种
+方法也有它自己的问题：它可能耗尽字符串
+池。而且它比我们这里用的方法慢得多，所以
+我认为多花这几个 csname 是值得的。
+###SEG 0044###
+接下来是所有做插入全部拷贝这一苦活的函数。
+第一个函数以 |:n| 为参数。
+###SEG 0045###
+用户不应该要求把某个东西复制一次，甚至
+一次都不复制，不过\dots
+###SEG 0046###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{检测 \TeX{} 的模式}
+
+\begin{macro}[pTF]{\mode_if_vertical:}
+\UnitTested
+用于测试竖直模式。这是我和 David 在公交车上
+突然想到的：既然我们讨论的只是返回真
+或假两种状态，我们完全可以直接用原语条件函数，
+再把输入流中的 \cs{exp_end:} 吞掉。然而这需要了解
+其实现，所以我们还是保持代码干净
+清爽，使用返回语句。
+###SEG 0047###
+\end{macro}
+
+\begin{macro}[pTF]{\mode_if_horizontal:}
+\UnitTested
+用于测试水平模式。
+###SEG 0048###
+\end{macro}
+
+\begin{macro}[pTF]{\mode_if_inner:}
+\UnitTested
+用于测试内部模式。
+###SEG 0049###
+\end{macro}
+
+\begin{macro}[pTF]{\mode_if_math:}
+\UnitTested
+用于测试数学模式。在一个对齐单元格的
+开头，此函数只应在不可展开函数内使用。
+###SEG 0050###
+\end{macro}
+
+\subsection{内部编程函数}
+
+\begin{macro}{\group_align_safe_begin:, \group_align_safe_end:}
+\TeX{} 的对齐结构带来许多问题。正如 Knuth 在
+《\emph{\TeX : The Program}》中自己所说：\enquote{每当
+\tn{halign} 或 \tn{valign} 正常工作时，都堪称奇迹，[\ldots]} 其中一个问题
+涉及那些在内部发出 \tn{cr}、但又向前窥探
+下一个字符以供（比如）可选参数使用的命令。若
+下一个记号恰好是字符类别码~$4$ 的 |&|，我们就会得到
+某种怪异的错误信息，因为底层的
+\tn{futurelet} 把记号存储在对齐
+模板的末尾。这可能是 |&|$_4$，给出诸如
+|! Misplaced \cr.| 的信息，甚至更糟：可能是
+\tn{endtemplate} 记号，从而引起更大的麻烦！为解决此问题，
+我们必须打开一个特殊的组，使 \TeX{} 仍认为自己
+处于安全境地，但同时我们又不希望引入任何可能
+进入输出的花括号组。以下函数借助
+\emph{The \TeX{}book} 附录~D 中才记载的行为
+来解决这个问题\dots
+简言之，把 |`{| 与 |`}| 作为数字求值不会改变
+\TeX{} 在对齐中跟踪其状态所用的计数器，而用
+\cs{if_false:} 吞掉一个花括号则会影响 \TeX 的状态，
+却不产生任何真正的组。
+我们把 \cs{if_false:} |{| \cs{fi:} 这一部分放在那个位置，
+使 \cs{group_align_safe_begin/end:} 的逐次展开
+始终保持花括号配对平衡。
+###SEG 0051###
+\end{macro}
+
+\begin{variable}{\g__kernel_prg_map_int}
+映射的嵌套计数器。
+###SEG 0052###
+\end{variable}
+
+\begin{macro}{\prg_break_point:Nn}
+\begin{macro}{\prg_map_break:Nn}
+这些都定义于 \pkg{l3basics}，因为它们\enquote{早期}
+就需要。此处仅作提醒，情况就是如此！
+\end{macro}
+\end{macro}
+
+\begin{macro}{\prg_break_point:}
+\begin{macro}{\prg_break:, \prg_break:n}
+同样在 \pkg{l3basics} 中完成。
+\end{macro}
+\end{macro}
+
+###SEG 0053###
+
+\end{implementation}
+
+\PrintIndex

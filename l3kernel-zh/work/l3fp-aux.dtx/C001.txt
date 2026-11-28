@@ -1,0 +1,824 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3fp-aux.dtx
+
+版权（C）2011-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+该许可证的最新版本位于文件
+之中，具体地址如下：
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3fp-aux} 模块\\ 浮点数支持^^A
+}
+
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3fp-aux} 实现}
+
+###SEG 0002###
+
+###SEG 0003###
+
+^^A todo: make sanitize and pack more homogeneous between modules.
+
+\subsection{访问原语}
+
+
+\begin{macro}{\@@_int_eval:w, \@@_int_eval_end:, \@@_int_to_roman:w}
+主要出于性能原因，我们需要直接访问原语而不是使用
+\cs{int_eval:n}。这种情况\emph{非常多}，因此我们使用私有名称。
+\tn{romannumeral} 也是如此，尽管它的使用范围小得多。
+###SEG 0004###
+\end{macro}
+
+\begin{macro}{\@@_sep:}
+###SEG 0005###
+\end{macro}
+
+\subsection{内部表示}
+
+在内部，浮点数 \meta{X} 是一个记号列表，包含
+\begin{quote}
+\cs{s_@@} \cs{@@_chk:w} \meta{case} \meta{sign} \meta{body} \cs{@@_sep:}
+\end{quote}
+我们分别解释每个部分。
+
+内部浮点数用于表达式中，
+在此上下文中受 \texttt{f}-展开约束。
+它们必须在 \texttt{f}-展开后留下可识别的标记，
+以防止浮点数被重新解析。
+因此，\cs{s_@@} 只是 \tn{relax} 的另一个名称。
+
+当直接访问而不使用访问函数时，浮点数应产生错误：
+这是 \cs{@@_chk:w} 的作用。
+我们可以将浮点变量设为受保护以防止它们在
+\texttt{e}/\texttt{x}-展开下展开，
+但将它们视为记号列表变量的子情况似乎更方便。
+
+IEEE-754-2008 标准（的十进制部分）要求格式
+能够表示除通常正负数之外的特殊浮点数。
+我们通过 \meta{case} 区分各种可能性，它是单个数字：
+\begin{itemize}
+\item[0] 零：|+0| 和 |-0|，
+\item[1] \enquote{正规}数（正数和负数），
+\item[2] 无穷：|+inf| 和 |-inf|，
+\item[3] 安静和信号 \texttt{nan}。
+\end{itemize}
+\meta{sign} 为 |0|（正）或 |2|（负），
+但 \texttt{nan} 例外，其 $\meta{sign} = 1$。
+这确保将 \meta{sign} 数字更改为 $2-\meta{sign}$
+完全等价于更改数字的符号。
+
+特殊浮点数的形式为
+\begin{quote}
+\cs{s_@@} \cs{@@_chk:w} \meta{case} 
+\meta{sign} \cs[no-index]{s_@@_\ldots} \cs{@@_sep:}
+\end{quote}
+其中 \cs[no-index]{s_@@_\ldots} 是一个扫描标记，
+携带关于数字如何形成的信息（用于调试）。
+
+正规浮点数（$\meta{case} = 1$）的形式为
+\begin{quote}
+\cs{s_@@} \cs{@@_chk:w} 1 \meta{sign} \Arg{exponent}
+\Arg{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4} \cs{@@_sep:}
+\end{quote}
+这里，\meta{exponent} 是一个整数，介于
+$-\ExplSyntaxOn\int_use:N\c__fp_minus_min_exponent_int$ 和
+$\ExplSyntaxOn\int_use:N\c__fp_max_exponent_int$ 之间。
+主体由恰好 $4$ 位数字的四个块组成，
+$0000 \leq \meta{X_i} \leq 9999$，浮点数为
+\[
+(-1)^{\meta{sign}/2} \meta{X_1}\meta{X_2}
+\meta{X_3}\meta{X_4}\cdot 10^{\meta{exponent}-16}
+\]
+其中我们连接了 $16$ 个数字。
+目前，浮点数被规范化为 \meta{exponent} 最小，
+换句话说，$1000 \leq \meta{X_1} \leq 9999$。
+
+\begin{table}\centering
+\caption{浮点数的内部表示。}
+\label{tab:fp-convert-special}
+\begin{tabular}{ll}
+\toprule
+\multicolumn{1}{c}{表示} & 含义 \\
+\midrule
+0 0 \cs[no-index]{s_@@_\ldots} \cs{@@_sep:} & 正零。      \\
+0 2 \cs[no-index]{s_@@_\ldots} \cs{@@_sep:} & 负零。      \\
+1 0 \Arg{exponent} \Arg{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4} \cs{@@_sep:}
+& 正浮点数。 \\
+1 2 \Arg{exponent} \Arg{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4} \cs{@@_sep:}
+& 负浮点数。 \\
+2 0 \cs[no-index]{s_@@_\ldots} \cs{@@_sep:} & 正无穷。  \\
+2 2 \cs[no-index]{s_@@_\ldots} \cs{@@_sep:} & 负无穷。  \\
+3 1 \cs[no-index]{s_@@_\ldots} \cs{@@_sep:} & 安静 \texttt{nan}。        \\
+3 1 \cs[no-index]{s_@@_\ldots} \cs{@@_sep:} & 信号 \texttt{nan}。   \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+计算以基数 $10000$（即一万）进行。
+
+\subsection{使用参数和 \cs{@@_sep:}}
+
+\begin{macro}[EXP]{\@@_use_none_stop_f:n}
+此函数移除一个参数（通常是一个数字），
+并用 \cs{exp_stop_f:} 替换它，
+这是一个停止 \texttt{f}-类型展开的标记。
+###SEG 0006###
+\end{macro}
+
+
+\begin{macro}[EXP]{\@@_use_s:n, \@@_use_s:nn}
+这些函数在一个或两个参数（通常是数字）后放置一个 \cs{@@_sep:}。
+###SEG 0007###
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_use_none_until_s:w, \@@_use_i_until_s:nw, \@@_use_ii_until_s:nnw}
+这些函数在由 \cs{@@_sep:} 分隔的参数集中
+选择特定参数。
+###SEG 0008###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_reverse_args:Nww}
+许多内部函数接受由 \cs{@@_sep:} 分隔的参数，
+偶尔交换两个这样的参数很有用。
+###SEG 0009###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_rrot:www}
+旋转由 \cs{@@_sep:} 分隔的三个参数。
+这是 Forth 原语 |ROT| 的逆（或平方），因此得名。
+###SEG 0010###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_use_i:ww, \@@_use_i:www}
+许多内部函数接受由 \cs{@@_sep:} 分隔的参数，
+偶尔移除一个或两个这样的参数很有用。
+###SEG 0011###
+\end{macro}
+
+\subsection{常量与浮点数结构}
+
+\begin{macro}{\@@_misused:n}
+这接收一个浮点对象（浮点数或元组），
+并生成一个错误说明它被误用。
+例如当一个 |fp| 变量留在输入流中
+且其内容到达 \TeX{} 的胃部时调用。
+###SEG 0012###
+\end{macro}
+\begin{macro}{\s_@@, \@@_chk:w}
+浮点数都以 \cs{s_@@} \cs{@@_chk:w} 开头，
+其中 \cs{s_@@} 等于 \TeX{} 原语 \tn{relax}，
+且 \cs{@@_chk:w} 是受保护的。
+浮点数的其余部分由字符（或 \tn{relax}）组成。
+这确保在 \texttt{f}-展开下以及
+\texttt{e}/\texttt{x}-展开下都不会展开。
+但是，排版时 \cs{s_@@} 不执行任何操作，
+而 \cs{@@_chk:w} 被展开。
+我们定义 \cs{@@_chk:w} 以产生错误。
+###SEG 0013###
+\end{macro}
+
+\begin{variable}{\s_@@_expr_mark, \s_@@_expr_stop}
+\cs{tex_relax:D} 的别名，用于终止表达式。
+###SEG 0014###
+\end{variable}
+
+\begin{variable}{\s_@@_mark, \s_@@_stop}
+整个模块中使用的通用扫描标记。
+###SEG 0015###
+\end{variable}
+
+\begin{macro}[EXP]{\@@_use_i_delimit_by_s_stop:nw}
+吞掉直到扫描标记的函数。
+###SEG 0016###
+\end{macro}
+
+\begin{macro}
+{
+\s_@@_invalid, 
+\s_@@_underflow, \s_@@_overflow,
+\s_@@_division, \s_@@_exact
+}
+几个扫描标记，用于指示特殊浮点数的来源。
+###SEG 0017###
+\end{macro}
+
+\begin{variable}
+{\c_zero_fp, \c_minus_zero_fp, 
+\c_inf_fp, \c_minus_inf_fp, \c_nan_fp}
+特殊浮点数。我们在此将浮点数定义为\enquote{精确}。
+###SEG 0018###
+\end{variable}
+
+\begin{variable}{\c_@@_prec_int, \c_@@_half_prec_int, \c_@@_block_int}
+浮点数的位数。
+###SEG 0019###
+\end{variable}
+
+\begin{variable}{\c_@@_myriad_int}
+块有 $4$ 位数字，所以这个整数很有用。
+###SEG 0020###
+\end{variable}
+
+\begin{variable}{\c_@@_minus_min_exponent_int, \c_@@_max_exponent_int}
+正规浮点数的指数介于 $-$
+\texttt{minus_min_exponent} 和 \texttt{max_exponent}（含）之间。
+较大的数字舍入为 $\pm\infty$。
+较小的数字舍入为 $\pm 0$。
+定义符号相反的 \texttt{min_exponent} 会更自然，
+但那会浪费一个 \TeX{} count。
+###SEG 0021###
+\end{variable}
+
+\begin{variable}{
+\c_@@_max_exp_exponent_int}
+如果数字的指数大于该值，其指数将溢出/下溢。
+###SEG 0022###
+\end{variable}
+
+\begin{variable}{
+\c_@@_overflowing_fp}
+一个大于所有正规浮点数的浮点数。
+这在转换为不支持无穷的格式时替换无穷。
+###SEG 0023###
+\end{variable}
+
+\begin{macro}[EXP]{\@@_zero_fp:N, \@@_inf_fp:N}
+在溢出或下溢的情况下，
+我们必须输出具有给定符号的零或无穷。
+###SEG 0024###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_exponent:w}
+对于正规数字，函数展开为指数，否则为 $0$。
+这在 \pkg{l3str-format} 中使用。
+###SEG 0025###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_neg_sign:N}
+当出现在整数表达式中或在 \cs{int_value:w} 之后时，
+这展开为与 |#1| 相反的符号，
+即 $0$（正）变为 $2$（负），$1$（\texttt{nan}）变为 $1$，$2$ 变为 $0$。
+###SEG 0026###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_kind:w}
+零展开为 $0$，正规浮点数展开为 $1$，
+无穷展开为 $2$，\nan{} 展开为 $3$，元组展开为 $4$。
+###SEG 0027###
+\end{macro}
+
+\subsection{溢出、下溢与精确零}
+
+^^A todo: the sign of exact zeros should depend on the rounding mode.
+
+\begin{macro}[EXP]{\@@_sanitize:Nw, \@@_sanitize:wN}
+\begin{macro}[EXP]{\@@_sanitize_zero:w}
+按某种顺序接收符号和指数，然后是尾数（我们不触碰它）。
+输出相应的浮点数，
+可能下溢为 $\pm 0$ 或溢出为 $\pm\infty$。
+函数 \cs{@@_underflow:w} 和
+\cs{@@_overflow:w} 在 \pkg{l3fp-traps} 中定义。
+###SEG 0028###
+\end{macro}
+\end{macro}
+
+\subsection{浮点数之后展开}
+
+\begin{macro}[EXP]{\@@_exp_after_o:w}
+\begin{macro}[EXP]{\@@_exp_after_f:nw}
+\begin{syntax}
+\cs{@@_exp_after_o:w} \meta{floating point}
+\cs{@@_exp_after_f:nw} \Arg{tokens} \meta{floating point}
+\end{syntax}
+将 \meta{tokens}（对于 \cs{@@_exp_after_o:w} 为空）
+放在 \meta{floating point} 和后续记号之间，
+然后用 \texttt{o} 或 \texttt{f}-展开处理那些记号，
+并保持浮点数不变。
+
+我们首先区分有尾数的正规浮点数
+与简单得多的特殊浮点数。
+###SEG 0029###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_exp_after_special:nNNw}
+\begin{syntax}
+\cs{@@_exp_after_special:nNNw} \Arg{after} \meta{case} 
+\meta{sign} \meta{scan mark} \cs{@@_sep:}
+\end{syntax}
+特殊浮点数很容易跳过，因为它们包含很少的记号。
+###SEG 0030###
+\end{macro}
+\begin{macro}[EXP]{\@@_exp_after_normal:nNNw}
+对于正规浮点数，事情稍微困难一些，
+因为我们有很多记号要跳过。
+在这里，如果数字不是花括号而是分隔参数
+（例如由 |,| 分隔），会稍微好一些。
+这可能有一天会改变。
+###SEG 0031###
+\end{macro}
+\subsection{其他浮点数类型}
+
+\begin{macro}{\s_@@_tuple, \@@_tuple_chk:w}
+\begin{variable}{\c_@@_empty_tuple_fp}
+浮点元组的形式为 \cs{s_@@_tuple}
+\cs{@@_tuple_chk:w} |{| \meta{fp 1} \meta{fp 2} \dots |}| \cs{@@_sep:}
+其中每个 \meta{fp} 是一个浮点数或元组，因此以
+\cs{@@_sep:} 本身结尾。
+当元组被排版时，\cs{@@_tuple_chk:w} 产生错误，
+就像通常的浮点数一样。
+元组可以有零个或一个元素。
+###SEG 0032###
+\end{variable}
+\end{macro}
+
+
+\begin{macro}[EXP]{\@@_tuple_count:w, \@@_array_count:n}
+\begin{macro}[EXP]{\@@_tuple_count_loop:Nw}
+通过计算 \cs{@@_sep:} 来计数浮点元组中的项数。
+该技术与 \cs{tl_count:n} 非常相似，但内建循环。
+检查循环结束通过 |\use_none:n #1| 构造完成。
+###SEG 0033###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_if_type_fp:NTwFw}
+用作 \cs{@@_if_type_fp:NTwFw} \meta{marker} \Arg{true code}
+\cs{s_@@} \Arg{false code} \cs{s_@@_stop}，
+这测试 \meta{marker} 是否为 \cs{s_@@} 并运行相应的
+\meta{code}。非常不寻常的语法是出于优化目的，
+因为该函数用于所有浮点运算。
+###SEG 0034###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_array_if_all_fp:nTF, \@@_array_if_all_fp_loop:w}
+如果所有项都是浮点数则为真。用于 |min|。
+###SEG 0035###
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_type_from_scan:N, \@@_type_from_scan_other:N, \@@_type_from_scan:w}
+用作 \cs{@@_type_from_scan:N} \meta{token}。
+抓取字符串化 \meta{token} 中位于
+第一个 |s__fp| 之后的部分。
+如果 \meta{token} 不包含该字符串，结果为 |_?|。
+###SEG 0036###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_change_func_type:NNN}
+
+\begin{macro}[EXP]{\@@_change_func_type_aux:w, \@@_change_func_type_chk:NNN}
+参数为 \meta{type marker} \meta{function} \meta{recovery}。
+这给出通过将类型放在 |@@| 之后获得的函数。
+如果函数未定义，则使用 \meta{recovery} \meta{function} 代替；
+但是当 \meta{type marker} 是 \cs{s_@@} 时不运行该测试。
+###SEG 0037###
+\end{macro}\end{macro}
+
+\begin{macro}[EXP]{\@@_exp_after_any_f:Nnw, \@@_exp_after_any_f:nw}
+\begin{macro}[EXP]{\@@_exp_after_expr_stop_f:nw}
+|Nnw| 函数简单地分派到相应的
+\cs[no-index]{@@_exp_after\ldots{}_f:nw}，
+其中\enquote{\ldots{}}（空或 |_|\meta{type}）
+从 |#1| 提取，它应该以 |\s__fp| 开头。
+如果它不以 |\s__fp| 开头，
+则在 \pkg{l3fp-parse} 中定义的函数
+\cs{@@_exp_after_?_f:nw} 给出错误；
+另一个特殊 \meta{type} 是 |stop|，用于循环，见下文。
+|nw| 函数对浮点数有重要的优化；
+它还从浮点数中获取其类型标记 |#2|。
+###SEG 0038###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_exp_after_tuple_o:w}
+
+\begin{macro}[EXP]{\@@_exp_after_tuple_f:nw, \@@_exp_after_array_f:w}
+循环通过使用 \cs{@@_exp_after_any_f:nw} 的 |n| 参数
+将循环宏放在元组中下一项之后并展开它。
+\begin{quote}
+\cs{@@_exp_after_array_f:w}\\
+\meta{fp_1} \cs{@@_sep:}\\
+\ldots{}\\
+\meta{fp_n} \cs{@@_sep:}\\
+\cs{s_@@_expr_stop}
+\end{quote}
+###SEG 0039###
+\end{macro}
+\end{macro}
+
+\subsection{打包数字}
+
+当已知正整数 |#1| 小于 $10^8$ 时，
+以下技巧将其拆分为两个 $4$ 位数字块，
+在左侧补零。
+###SEG 0040###
+想法是在数字上加 $10^8$ 确保它恰好有 $9$ 位数字，
+然后可以容易地找到哪些数字对应数字中的位置。
+当然，这可以修改为小于或等于~$9$ 的任何位数
+（我们受限于 \TeX{} 的整数）。
+此方法在 \texttt{l3fp-basics} 中被大量依赖。
+
+更具体地，辅助函数插入 |+ #1#2#3#4#5| 
+\cs{@@_sep:} |{#6}|，
+这允许我们以嵌套方式计算多个 $4$ 位数字块，
+动态执行进位。假设我们要计算 $1\,2345 \times
+6677\,8899$。用简化名称，我们会做
+###SEG 0041###
+\cs{exp_after:w} 触发 \cs{int_value:w} \cs{@@_int_eval:w}，
+它开始第一次计算，其初始值为 $- 5\,0000$（\enquote{前导移位}）。
+在该计算中出现一个 \cs{exp_after:w}，它触发嵌套计算
+\cs{int_value:w} \cs{@@_int_eval:w}，起始值为
+$4\,9995\,0000$（\enquote{中间移位}）。
+那又展开 \cs{exp_after:w}
+触发第三次计算。第三次计算的值为
+$5\,0000\,0000 + 12345 \times 8899$，有 $9$ 位数字。
+在乘积上加 $5\cdot 10^{8}$ 使我们知道预期的位数，
+只要要乘的数字不太大；
+它在某种程度上也适用于负结果。\texttt{pack}
+函数将这 $9$ 个数字中的最后 $4$ 个放入花括号组，
+移动 \cs{@@_sep:} 分隔符，并插入一个 |+|，
+将进位与先前的计算组合。移位很好地组合成
+$5\,0000\,0000 / 10^{4} + 4\,9995\,0000 = 5\,0000\,0000$。
+只要操作数在某个范围内，第二次计算的结果
+有 $9$ 位数字。相应的 \texttt{pack} 函数，
+在结果计算后展开，将最后 $4$ 位数字括起来，
+并为初始计算留下 |+| \meta{5 digits}。
+\enquote{前导移位}抵消其他移位的组合，
+|\post_processing:w| 负责打包最后几位数字。
+
+诚然，这相当复杂。
+它可能是使 \pkg{l3fp}
+与其他纯 \TeX{} 浮点单元一样快的关键，
+尽管其精度更高。
+事实上，这被使用得如此频繁，
+以至于我们根据输入范围提供不同的打包函数和移位集。
+
+\begin{macro}[EXP]{\@@_pack:NNNNNw}
+\begin{variable}
+{
+\c_@@_trailing_shift_int ,
+\c_@@_middle_shift_int   ,
+\c_@@_leading_shift_int  ,
+}
+这组移位允许涉及结果在
+$[-4\cdot 10^{8}, 5\cdot 10^{8}-1]$ 范围内的计算。
+移位值都恰好有 $9$ 位数字。
+###SEG 0042###
+\end{variable}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_pack_big:NNNNNNw}
+\begin{variable}
+{
+\c_@@_big_trailing_shift_int ,
+\c_@@_big_middle_shift_int   ,
+\c_@@_big_leading_shift_int  ,
+}
+这组移位允许涉及结果在
+$[-5\cdot 10^{8}, 6\cdot 10^{8}-1]$ 范围内的计算（实际稍多）。
+移位值都恰好有 $10$ 位数字。
+注意上界是由于 \TeX{} 对整数的 $2^{31}-1$ 限制。
+移位选择大致为 $10^{9}$ 和
+$2^{31}$ 的中点，即 \TeX{} 中 $10$ 位整数的两个界限。
+###SEG 0043###
+\end{variable}
+\end{macro}
+
+^^A \@@_pack_Bigg:NNNNNNw = \@@_pack_big:NNNNNNw ?
+\begin{macro}[EXP]{\@@_pack_Bigg:NNNNNNw}
+\begin{variable}
+{
+\c_@@_Bigg_trailing_shift_int ,
+\c_@@_Bigg_middle_shift_int   ,
+\c_@@_Bigg_leading_shift_int  ,
+}
+这组移位允许结果在
+$[-1\cdot 10^{9}, 147483647]$ 范围内的计算；
+端点为 $2^{31} - 1 - 2\cdot 10^{9} \simeq 1.47\cdot 10^{8}$。
+移位值都恰好有 $10$ 位数字。
+###SEG 0044###
+\end{variable}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_pack_twice_four:wNNNNNNNN}
+\begin{syntax}
+\cs{@@_pack_twice_four:wNNNNNNNN} \meta{tokens} \cs{@@_sep:} \meta{$\geq 8$ digits}
+\end{syntax}
+抓取两组 $4$ 位数字并将它们放在 \cs{@@_sep:}
+分隔符之前。将此函数的多个副本放在
+\cs{@@_sep:} 之前会打包更多数字，
+因为每个函数在其第一个参数中接收其他函数打包的数字。
+###SEG 0045###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_pack_eight:wNNNNNNNN}
+\begin{syntax}
+\cs{@@_pack_eight:wNNNNNNNN} \meta{tokens} \cs{@@_sep:} \meta{$\geq 8$ digits}
+\end{syntax}
+抓取一组 $8$ 位数字并将它们作为单个组
+放在 \cs{@@_sep:} 分隔符之前。将此函数的多个副本
+放在 \cs{@@_sep:} 之前会打包更多数字，
+因为每个函数在其第一个参数中接收其他函数打包的数字。
+###SEG 0046###
+\end{macro}
+\begin{macro}[EXP]
+{
+\@@_basics_pack_low:NNNNNw,
+\@@_basics_pack_high:NNNNNw,
+\@@_basics_pack_high_carry:w
+}
+尾数的加法和分两步完成：
+首先计算（或多或少）精确结果，
+然后在最终（花括号）形式中舍入和打包数字。
+这些函数负责打包，
+特别注意舍入导致进位的情况。
+由于舍入只能将最后一位数字移动 $1$，
+进位总是产生 $10$ 的精确幂。
+因此，\cs{@@_basics_pack_high_carry:w} 后面总是跟四次
+|{0000}|。
+
+这在 \pkg{l3fp-basics} 和 \pkg{l3fp-extended} 中使用。
+###SEG 0047###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_basics_pack_weird_low:NNNNw,
+\@@_basics_pack_weird_high:NNNNNNNNw
+}
+这在 \pkg{l3fp-basics} 中用于加法和除法。
+它们的语法令人困惑，因此得名。
+###SEG 0048###
+\end{macro}
+
+\subsection{缩减（除以 10 的幂）}
+
+^^A begin[todo]
+\begin{macro}[EXP]{\@@_decimate:nNnnnn}
+\begin{syntax}
+\cs{@@_decimate:nNnnnn} \Arg{shift} \meta{f_1}
+~~\Arg{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4}
+\end{syntax}
+每个 \meta{X_i} 恰好由 $4$ 位数字组成，
+且 $1000\leq\meta{X_1}<9999$。
+第一个参数确定我们移动数字的位数。
+\meta{f_1} 按如下方式调用：
+\begin{syntax}
+\meta{f_1} \meta{rounding} \Arg{X'_1} 
+\Arg{X'_2} \meta{extra-digits} \cs{@@_sep:}
+\end{syntax}
+其中 $0\leq\meta{X'_i}<10^{8}-1$ 是 $8$ 位整数，
+构成我们数字的截断。换句话说，
+\[
+\left(
+\sum_{i=1}^{4} \meta{X_i} \cdot 10^{-4i} \cdot 10^{-\meta{shift}}
+\right)
+- \bigl( \meta{X'_1} \cdot 10^{-8} + \meta{X'_2} \cdot 10^{-16} \bigr)
+= 0.\meta{extra-digits} \cdot 10^{-16}
+\in [0,10^{-16}).
+\]
+为了稍后正确舍入，我们需要记住有关差异的一些信息。
+当且仅当差异恰好为 $0$ 时，\meta{rounding} 数字为 $0$，
+当且仅当差异恰好为 $0.5\cdot 10^{-16}$ 时为 $5$。
+否则，它是最接近 $10^{17}$ 倍差异的（非 $0$、非 $5$）数字。
+特别是，如果移位为 $17$ 或更多，
+所有数字都被丢弃，\meta{rounding} 为 $1$（非 $0$），
+且 \meta{X'_1} 和 \meta{X'_2} 都为零。
+
+如果移位为 $1$，\meta{rounding} 数字就是
+被推出花括号组的唯一数字（这对减法很重要）。
+将 \meta{rounding} 数字放在 \meta{X'_i} 之后会更自然，
+但我们做的选择涉及较少的重新排列。
+
+注意此函数将负 \meta{shift} 视为 $0$。
+###SEG 0049###
+每个辅助函数看到函数 \meta{f_1}，
+后跟 $4$ 个 $4$ 位数字块。
+\end{macro}
+
+\begin{macro}[EXP]{\@@_decimate_:Nnnnn, \@@_decimate_tiny:Nnnnn}
+如果 \meta{shift} 为零或太大，事情非常简单。
+###SEG 0050###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_decimate_auxi:Nnnnn,    \@@_decimate_auxii:Nnnnn,
+\@@_decimate_auxiii:Nnnnn,  \@@_decimate_auxiv:Nnnnn,
+\@@_decimate_auxv:Nnnnn,    \@@_decimate_auxvi:Nnnnn,
+\@@_decimate_auxvii:Nnnnn,  \@@_decimate_auxviii:Nnnnn,
+\@@_decimate_auxix:Nnnnn,   \@@_decimate_auxx:Nnnnn,
+\@@_decimate_auxxi:Nnnnn,   \@@_decimate_auxxii:Nnnnn,
+\@@_decimate_auxxiii:Nnnnn, \@@_decimate_auxxiv:Nnnnn,
+\@@_decimate_auxxv:Nnnnn,   \@@_decimate_auxxvi:Nnnnn
+}
+\begin{syntax}
+\cs{@@_decimate_auxi:Nnnnn} \meta{f_1} \Arg{X_1} 
+\Arg{X_2} \Arg{X_3} \Arg{X_4}
+\end{syntax}
+分两步进行移位：计算 \meta{rounding} 数字，
+并将数字重新打包成两个 $8$ 位数字块。
+这十六个函数非常相似，通过 \cs{@@_tmp:w} 定义。
+参数如下：|#1| 指示正在定义哪个函数；
+在一步展开后，|#2| 产生\enquote{额外数字}，
+然后通过 \cs{@@_round_digit:Nw} 转换为 \meta{rounding} 数字
+（注意分隔数字块的 |+| 以避免溢出 \TeX{} 的整数）。
+这触发 \cs{@@_decimate_pack:nnnnnnnnnnw} 的 \texttt{f}-展开，
+\footnote{不，参数说明符不是错误：
+该函数调用辅助函数完成一半工作。}
+负责构建两个 $8$ 位数字块并移除其余部分。
+为此，|#3| 在花括号和非花括号的
+$4$ 位数字块之间交替，
+使得前 $5$ 组和接下来的 $5$ 组记号
+产生正确的 $8$ 位数字块。
+###SEG 0051###
+\end{macro}
+\begin{macro}[EXP]{\@@_decimate_pack:nnnnnnnnnnw}
+\meta{rounding} 数字的计算留下一个未完成的
+\cs{int_value:w}，它展开以下函数。
+这允许我们很好地重新打包保留的数字。
+这些数字以非花括号和花括号的 $4$ 位数字块交替出现，
+使得前 $5$ 组记号由 $4$ 个单个数字和
+一个花括号组组成（顺序不定），
+接下来的 $5$ 组具有相同结构。
+其后是一些数字和一个 \cs{@@_sep:}。
+###SEG 0052###
+\end{macro}
+^^A end[todo]
+
+\subsection{原语条件分支内使用的函数}
+
+本节描述的函数并不美观，容易被误用。
+正确使用时，每个函数在其参数文本中移除一个 \cs{fi:}，
+并在其替换文本中放回一个。
+
+\pkg{l3fp} 中的许多计算函数必须对其接收的
+浮点数类型进行测试。
+这通常在 \cs{if_case:w} 语句或其他条件语句中完成，
+只有少数情况导致实际计算：
+大多数特殊情况使用几个标准函数处理，我们现在定义它们。
+这些函数的典型使用上下文是
+\begin{syntax}
+\cs{if_case:w} \meta{integer} \cs{exp_stop_f:}
+|     |\cs{@@_case_return_o:Nw} \meta{fp var}
+\cs{or:} \cs{@@_case_use:nw} \Arg{some computation}
+\cs{or:} \cs{@@_case_return_same_o:w}
+\cs{or:} \cs{@@_case_return:nw} \Arg{something}
+\cs{fi:}
+\meta{junk}
+\meta{floating point}
+\end{syntax}
+在此示例中，情况 $0$ 返回浮点数
+\meta{fp~var}，在该浮点数后展开一次。
+情况 $1$ 使用 \meta{floating point}
+执行 \meta{some computation}（大概计算用户在该非平凡情况下请求的操作）。
+情况 $2$ 返回 \meta{floating point} 而不修改它，
+移除 \meta{junk} 并在之后展开一次。
+情况 $3$ 关闭条件判断，移除 \meta{junk}
+和 \meta{floating point}，然后展开 \meta{something}。
+在其他情况下，\enquote{\meta{junk}} 被展开，
+对 \meta{floating point} 执行其他操作。
+我们提供类似的函数，带有两个尾随 \meta{floating point}。
+
+\begin{macro}[EXP]{\@@_case_use:nw}
+此函数结束 \TeX{} 条件判断，
+移除直到下一个浮点数的垃圾，
+并将其第一个参数放在该浮点数之前，
+以对浮点数执行某些操作。
+###SEG 0053###
+\end{macro}
+\begin{macro}[EXP]{\@@_case_return:nw}
+此函数结束 \TeX{} 条件判断，
+移除垃圾和一个浮点数，
+并将其第一个参数放入输入流。
+一个怪癖是我们不定义此函数要求浮点数跟随，
+只需任何以 \cs{@@_sep:} 结尾的内容。
+这反过来意味着 \meta{junk} 不能包含 \cs{@@_sep:}。
+###SEG 0054###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_case_return_o:Nw}
+此函数结束 \TeX{} 条件判断，
+移除垃圾和一个浮点数，
+并返回其第一个参数（一个 \meta{fp~var}），然后在其后展开一次。
+###SEG 0055###
+\end{macro}
+\begin{macro}[EXP]{\@@_case_return_same_o:w}
+此函数结束 \TeX{} 条件判断，
+移除垃圾，并返回以下浮点数，
+在其后展开一次。
+###SEG 0056###
+\end{macro}
+
+
+\begin{macro}[EXP]{\@@_case_return_o:Nww}
+与 \cs{@@_case_return_o:Nw} 相同，但带有两个尾随浮点数。
+###SEG 0057###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_case_return_i_o:ww, \@@_case_return_ii_o:ww}
+类似于 \cs{@@_case_return_same_o:w}，
+但这返回两个尾随浮点数中的第一个或第二个，
+在结果后展开一次。
+###SEG 0058###
+\end{macro}
+
+\subsection{整数浮点数}
+
+\begin{macro}[EXP, pTF]{\@@_int:w}
+测试浮点参数是否为整数。
+对于正规浮点数，当且仅当
+从 \cs{@@_decimate:nNnnnn} 得到的舍入数字为~$0$ 时成立。
+###SEG 0059###
+\end{macro}
+
+\subsection{小整数浮点数}
+
+\begin{macro}[EXP]{\@@_small_int:wTF}
+\begin{macro}[EXP]
+{
+\@@_small_int_true:wTF,
+\@@_small_int_normal:NnwTF,
+\@@_small_int_test:NnnwNTF
+}
+测试浮点参数是否为整数或 $\pm\infty$。
+如果是，它被裁剪为 $[-10^{8},10^{8}]$ 范围内的整数，
+并作为花括号参数馈送给 \meta{true code}。
+否则，执行 \meta{false code}。
+
+首先过滤特殊情况：零和无穷是整数，
+\texttt{nan} 不是。对于正规数字，缩减。
+如果舍入数字不是 $0$ 则运行 \meta{false code}。
+如果是，则整数为 |#2| |#3|；
+如果 |#2| 消失则使用 |#3|，否则为 $10^{8}$。
+###SEG 0060###
+\end{macro}
+\end{macro}
+
+\subsection{快速字符串比较}
+
+\begin{macro}{\@@_str_if_eq:nn}
+底层字符串比较函数的私有版本。
+###SEG 0061###
+\end{macro}
+
+\subsection{从其 \pkg{l3fp-parse} 名称获取函数名称}
+
+\begin{macro}[EXP]{\@@_func_to_name:N, \@@_func_to_name_aux:w}
+目标是例如将 \cs{@@_sin_o:w} 转换为 |sin|。
+这在错误消息中使用，因此不需要快。
+###SEG 0062###
+\end{macro}
+
+\subsection{消息}
+
+直接使用浮点数是错误。
+###SEG 0063###
+
+###SEG 0064###
+
+\end{implementation}
+
+\PrintChanges
+
+\PrintIndex

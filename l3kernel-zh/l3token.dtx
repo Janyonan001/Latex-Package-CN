@@ -1,0 +1,3012 @@
+% \iffalse meta-comment
+%
+%% 文件：l3token.dtx
+%
+% 版权（C）2005-2026 LaTeX 项目组
+%
+% 本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改；
+% 可以是该许可证的 1.3c 版，或（由你选择）任何更高版本。
+% 该许可证的最新版本位于文件
+% 
+%https://www.latex-project.org/lppl.txt
+%    
+%本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+% 该宏包集中的所有文件必须一起分发。
+% 
+%-----------------------------------
+% ------------------------------------
+%
+% 该宏包集的开发版本可以在
+%
+%    https://github.com/latex3/latex3
+%
+% 找到，供感兴趣的人士使用。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3token} 模块\\ 记号操作^^A
+% }
+%
+% \author{^^A
+%  \LaTeX{} 项目组\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@late
+%    x-project.org}^^A
+% }^^A
+%}
+% 
+%\date{发布于 2026-09-09}
+% 
+%\maketitle
+% 
+%\begin{documentation}
+% 
+% 本模块处理记号。这或许不是最精确的
+% 描述，
+% 让我们换个更好的描述：用 \TeX{} 编程时，
+% 常需要知道某个记号究竟是什么：它是控制序列还是
+% 别的什么。类似地，常需要知道一个控制序列
+% 是否可展开、是宏还是原语、带多少参数
+% 等。另一件非常重要的事（尤其在文档命令中）是在记号流中向前
+% 查看是否存在某个字符，甚至可能去掉它或
+% 在扫描时忽略其他记号。本模块为这两种用途都提供
+% 函数，因此有两个主要函数
+% 类别：|\token_| 用于处理记号的一切，
+% |\peek_| 用于在记号流中向前查看。
+%
+% 我们在此描述的大多数函数都可用于控制序列，
+% 因为它们也是记号。
+%
+% 区分一个记号的两个方面很重要：其
+% \enquote{形状}（姑且这么叫），
+% 它影响分隔参数的匹配和
+% 含该记号的记号列表的比较；以及其 \enquote{意义}，它影响
+% 该记号是否展开或执行什么操作。可以有
+% 形状不同但意义相同的记号，但反之
+% 不成立。
+%
+% 例如，\cs{if:w}、
+% \cs{if_charcode:w} 和 \cs[no-index]{tex_if:D} 是
+% \TeX{} 同一内部操作的三个名字，即
+% 测试接下来两个字符的字符码是否相等的
+% 原语。它们意义相同，因此在许多情形下行为一致。
+% 然而，\TeX{} 在搜索分隔参数时区分它们。即下文定义的示例函数
+% |\show_until_if:w| 取直到 \cs{if:w} 的一切
+% 作为参数，尽管存在其他名字的 \cs{if:w} 副本。
+% 
+% \begin{verbatim}
+% \cs_new:Npn \show_until_if:w #1 \if:w { \tl_show:n {#1} }
+% \show_until_if:w \tex_if:D \if_charcode:w \if:w
+% \end{verbatim}
+% 所有可能形状的列表和所有可能意义的列表
+% 见 section~\ref{sec:l3token:all-tokens}。
+%
+% \section{创建字符记号}
+%
+% \begin{function}[updated = 2015-11-12]
+%   {
+%     \char_set_active_eq:NN,  \char_set_active_eq:Nc,
+%     \char_gset_active_eq:NN, \char_gset_active_eq:Nc
+%   }
+%   \begin{syntax}
+%      \cs{char_set_active_eq:NN} \meta{字符} \meta{函数}
+%   \end{syntax}
+%   把 \meta{字符} 在其
+%   活跃（字符类别码 $13$）时的行为设置为等价于
+%   使用 \cs{char_set_active_eq:NN} 时
+%   \meta{函数} 的定义。\meta{字符} 的字符类别码
+%   在此过程中 \emph{不变}。\meta{函数} 本身
+%   可以是一个活跃字符。
+% \end{function}
+%
+% \begin{function}[added = 2015-11-12]
+%   {
+%     \char_set_active_eq:nN,  \char_set_active_eq:nc,
+%     \char_gset_active_eq:nN, \char_gset_active_eq:nc
+%   }
+%   \begin{syntax}
+%      \cs{char_set_active_eq:nN} \Arg{整数表达式} \meta{函数}
+%   \end{syntax}
+%   把字符码由 \meta{整数表达式} 给出的 \meta{字符} 在其
+%   活跃（字符类别码 $13$）时的行为设置为等价于
+%   使用 \cs{char_set_active_eq:nN} 时
+%   \meta{函数} 的定义。\meta{字符} 的字符类别码
+%   在此过程中 \emph{不变}。\meta{函数} 本身
+%   可以是一个活跃字符。
+%   \end{function}
+% 
+%\begin{function}[EXP, added = 2015-09-09, updated = 2019-01-16]
+% {\char_generate:nn}
+%   \begin{syntax}
+%   \cs{char_generate:nn} \Arg{字符码} \Arg{字符类别码}
+%      \end{syntax}
+%   生成给定 \meta{字符码} 和 \meta{字符类别码} 的字符记号
+%   （二者都可以是整数表达式）。\meta{字符类别码} 可以是
+%   以下之一
+%   \begin{itemize}
+%   \item $1$（开始组）
+%     \item $2$（结束组）
+%     \item $3$（数学切换）
+%     \item $4$（对齐）
+%     \item $6$（参数）
+%     \item $7$（数学上标）
+%     \item $8$（数学下标）
+%     \item $10$（空格）
+%     \item $11$（字母）
+%     \item $12$（其他）
+%     \item $13$（活跃）
+%     \end{itemize}
+%   其他值会报错。\meta{字符码} 可以是所用引擎支持的任何值，
+%   但 \meta{字符类别码} 为 $10$ 时，\meta{字符码}
+%   $0$ 不允许。
+%   旧版 \XeTeX{} 中无法生成活跃字符。
+%   另一种用异常字符类别码构造记号列表的方法是
+%   \cs{regex_replace_all:nnN} |{.*}| \Arg{替换} \meta{记号列表变量}。
+%   \begin{texnote}
+%   产生该字符恰好需要两次展开。
+%     \end{texnote}
+%   \end{function}
+% 
+%\begin{variable}[added = 2017-08-07]{\c_catcode_active_space_tl}
+% 含一个字符类别码 $13$（\enquote{活跃}）、
+%   字符码 $32$（空格）的记号列表。
+%   \end{variable}
+% 
+%\begin{variable}[added = 2011-09-05]{\c_catcode_other_space_tl}
+% 含一个字符类别码 $12$（\enquote{其他}）、
+%   字符码 $32$（空格）的记号列表。
+%   \end{variable}
+% 
+%\section{操作和查询字符记号}
+% 
+%\begin{function}[updated = 2015-11-11]
+% {
+%   \char_set_catcode_escape:N           ,
+%     \char_set_catcode_group_begin:N      ,
+%     \char_set_catcode_group_end:N        ,
+%     \char_set_catcode_math_toggle:N      ,
+%     \char_set_catcode_alignment:N        ,
+%     \char_set_catcode_end_line:N         ,
+%     \char_set_catcode_parameter:N        ,
+%     \char_set_catcode_math_superscript:N ,
+%     \char_set_catcode_math_subscript:N   ,
+%     \char_set_catcode_ignore:N           ,
+%     \char_set_catcode_space:N            ,
+%     \char_set_catcode_letter:N           ,
+%     \char_set_catcode_other:N            ,
+%     \char_set_catcode_active:N           ,
+%     \char_set_catcode_comment:N          ,
+%     \char_set_catcode_invalid:N
+%     }
+%   \begin{syntax}
+%   \cs{char_set_catcode_letter:N} \meta{字符}
+%     \end{syntax}
+%   把 \meta{字符} 的字符类别码设置为函数名所指的值。
+%   根据 \meta{记号} 的当前字符类别码，可能还需要
+%   转义记号：
+%   
+%   \begin{verbatim}
+%     \char_set_catcode_other:N \%
+%   \end{verbatim}
+%   本赋值是局部的。
+% \end{function}
+%
+% \begin{function}[updated = 2015-11-11]
+%   {
+%     \char_set_catcode_escape:n           ,
+%     \char_set_catcode_group_begin:n      ,
+%     \char_set_catcode_group_end:n        ,
+%     \char_set_catcode_math_toggle:n       ,
+%     \char_set_catcode_alignment:n        ,
+%     \char_set_catcode_end_line:n         ,
+%     \char_set_catcode_parameter:n        ,
+%     \char_set_catcode_math_superscript:n ,
+%     \char_set_catcode_math_subscript:n   ,
+%     \char_set_catcode_ignore:n           ,
+%     \char_set_catcode_space:n            ,
+%     \char_set_catcode_letter:n           ,
+%     \char_set_catcode_other:n            ,
+%     \char_set_catcode_active:n           ,
+%     \char_set_catcode_comment:n          ,
+%     \char_set_catcode_invalid:n
+%   }
+%   \begin{syntax}
+%     \cs{char_set_catcode_letter:n} \Arg{整数表达式}
+%   \end{syntax}
+%   把字符码由 \meta{整数表达式} 给出的 \meta{字符} 的
+%   字符类别码设置为指定值。此版本可用于
+%   设置其他方式无法给出的字符
+%   （\emph{参见}~|\texttt{N}| 型变体）。本赋值是局部的。
+% \end{function}
+%
+% \begin{function}[updated = 2015-11-11]{\char_set_catcode:nn}
+%   \begin{syntax}
+%     \cs{char_set_catcode:nn} \Arg{整数表达式_1} \Arg{整数表达式_2}
+%   \end{syntax}
+%   这些函数把字符码由 \meta{整数表达式} 给出的 \meta{字符} 的
+%   字符类别码设置为指定值。
+%   第一个 \meta{整数表达式}
+%   是字符码，第二个是要应用的字符类别码。
+%   此设置在当前 \TeX{} 组内生效。一般应优先使用
+%   符号化函数 \cs[no-index]{char_set_catcode_\meta{类型}}，
+%   
+% 但在某些情形下这些低层函数可能有用。
+%\end{function}
+% 
+%   \begin{function}[EXP]{\char_value_catcode:n}
+%     \begin{syntax}
+%   \cs{char_value_catcode:n} \Arg{整数表达式}
+%   \end{syntax}
+%   展开为字符码由
+%   \meta{整数表达式} 给出的 \meta{字符} 的当前字符类别码。
+% \end{function}
+%
+% \begin{function}{\char_show_value_catcode:n}
+%   \begin{syntax}
+%     \cs{char_show_value_catcode:n} \Arg{整数表达式}
+%   \end{syntax}
+%   在终端上显示字符码由 \meta{整数表达式} 给出的
+%   \meta{字符} 的当前字符类别码。
+%   \end{function}
+% 
+%\begin{function}[updated = 2015-08-06]{\char_set_lccode:nn}
+% \begin{syntax}
+%   \cs{char_set_lccode:nn} \Arg{整数表达式_1} \Arg{整数表达式_2}
+%     \end{syntax}
+%   设置 \meta{字符} 在
+%   \cs{text_lowercase:n} 内的行为，
+%   使 \meta{字符_1}
+%   被转换为 \meta{字符_2}。两个 \meta{字符} 都可以用相关字符码的
+%   \meta{整数表达式} 指定。这可以包括把单个字符转换为其字符码的
+%   \TeX{} |`|\meta{字符}
+%   方法：
+%   
+%   \begin{verbatim}
+%     \char_set_lccode:nn { `\A } { `\a } % Standard behavior
+%     \char_set_lccode:nn { `\A } { `\A + 32 }
+%     \char_set_lccode:nn { 50 } { 60 }
+%   \end{verbatim}
+%   此设置在当前 \TeX{} 组内生效。
+% \end{function}
+%
+% \begin{function}[EXP]{\char_value_lccode:n}
+%   \begin{syntax}
+%     \cs{char_value_lccode:n} \Arg{整数表达式}
+%   \end{syntax}
+%   展开为字符码由
+%   \meta{整数表达式} 给出的 \meta{字符} 的当前小写码。
+%   \end{function}
+% 
+%\begin{function}{\char_show_value_lccode:n}
+% \begin{syntax}
+%   \cs{char_show_value_lccode:n} \Arg{整数表达式}
+%     \end{syntax}
+%   在终端上显示字符码由 \meta{整数表达式} 给出的
+%   \meta{字符} 的当前小写码。
+%   \end{function}
+%   
+% \begin{function}[updated = 2015-08-06]{\char_set_uccode:nn}
+%\begin{syntax}
+% \cs{char_set_uccode:nn} \Arg{整数表达式_1} \Arg{整数表达式_2}
+%   \end{syntax}
+%     设置 \meta{字符} 在
+%   \cs{text_uppercase:n} 内的行为，使 \meta{字符_1}
+%   被转换为 \meta{字符_2}。
+%   两个 \meta{字符} 
+%   都可以用相关字符码的
+%   \meta{整数表达式} 指定。这可以包括把单个字符转换为其字符码的
+%   \TeX{} |`|\meta{字符}
+%   方法：
+%   
+%   \begin{verbatim}
+%     \char_set_uccode:nn { `\a } { `\A } % Standard behavior
+%     \char_set_uccode:nn { `\A } { `\A - 32 }
+%     \char_set_uccode:nn { 60 } { 50 }
+%   \end{verbatim}
+%   此设置在当前 \TeX{} 组内生效。
+% \end{function}
+%
+% \begin{function}[EXP]{\char_value_uccode:n}
+%   \begin{syntax}
+%     \cs{char_value_uccode:n} \Arg{整数表达式}
+%   \end{syntax}
+%   展开为字符码由
+%   \meta{整数表达式} 给出的 \meta{字符} 的当前大写码。
+%   \end{function}
+% 
+%\begin{function}{\char_show_value_uccode:n}
+% \begin{syntax}
+%   \cs{char_show_value_uccode:n} \Arg{整数表达式}
+%     \end{syntax}
+%   在终端上显示字符码由 \meta{整数表达式} 给出的
+%   \meta{字符} 的当前大写码。
+%   \end{function}
+%   
+% \begin{function}[updated = 2015-08-06]{\char_set_mathcode:nn}
+%\begin{syntax}
+% \cs{char_set_mathcode:nn} \Arg{整数表达式_1} \Arg{整数表达式_2}
+%   \end{syntax}
+%     本函数设置 \meta{字符} 的数学码。
+%   \meta{字符} 用
+%   一个 \meta{整数表达式} 指定，
+%   它用作相关字符的字符码。
+%   此设置在当前 \TeX{} 组内生效。
+%   \end{function}
+%   
+% \begin{function}[EXP]{\char_value_mathcode:n}
+%\begin{syntax}
+% \cs{char_value_mathcode:n} \Arg{整数表达式}
+%   \end{syntax}
+%     展开为字符码由
+%   \meta{整数表达式} 给出的 \meta{字符} 的当前数学码。
+%   \end{function}
+%   
+%   \begin{function}{\char_show_value_mathcode:n}
+% \begin{syntax}
+%\cs{char_show_value_mathcode:n} \Arg{整数表达式}
+% \end{syntax}
+%   在终端上显示字符码由 \meta{整数表达式} 给出的
+%     \meta{字符} 的当前数学码。
+%   \end{function}
+%   
+%   \begin{function}[updated = 2015-08-06]{\char_set_sfcode:nn}
+%   \begin{syntax}
+% \cs{char_set_sfcode:nn} \Arg{整数表达式_1} \Arg{整数表达式_2}
+%\end{syntax}
+% 本函数设置 \meta{字符} 的空格因子。
+%   \meta{字符} 用
+%     一个 \meta{整数表达式} 指定，
+%   它用作相关字符的字符码。
+%   此设置在当前 \TeX{} 组内生效。
+%   \end{function}
+%   
+%   \begin{function}[EXP]{\char_value_sfcode:n}
+%   \begin{syntax}
+% \cs{char_value_sfcode:n} \Arg{整数表达式}
+%\end{syntax}
+% 展开为字符码由
+%   \meta{整数表达式} 给出的 \meta{字符} 的当前空格因子。
+%     \end{function}
+%   
+%   \begin{function}{\char_show_value_sfcode:n}
+%   \begin{syntax}
+%   \cs{char_show_value_sfcode:n} \Arg{整数表达式}
+% \end{syntax}
+%在终端上显示字符码由 \meta{整数表达式} 给出的
+% \meta{字符} 的当前空格因子。
+%   \end{function}
+%     
+%   \begin{variable}[added = 2012-01-23, updated = 2015-11-11]{\l_char_active_seq}
+%   用于跟踪在文档层面可能需要特殊处理的记号，因为它们
+%   （或曾经在某个时刻）是
+%   \meta{活跃} 类别（字符类别码~$13$）。序列中的每项由单个转义记号组成，
+% 例如 |\~|。
+%活跃记号在为一般文档使用而定义时应被加入序列。
+% \end{variable}
+%   
+%   \begin{variable}[added = 2012-01-23, updated = 2015-11-11]{\l_char_special_seq}
+%   用于跟踪在文档层面处理类逐字材料时需要
+%   特殊处理的记号，因为它们不属于 \meta{字母}
+%   （字符类别码~$11$）或 \meta{其他}（字符类别码~$12$）类别。
+%   序列中的每项由单个转义记号组成，
+% 例如反斜杠用 |\\|、左花括号用 |\{|。^^A }
+%转义记号在为一般文档使用而定义时
+% 应被加入序列。
+%   \end{variable}
+%   
+%   \section{通用记号}
+%   
+%   \begin{variable}[module = token]
+%   {
+%   \c_group_begin_token,
+% \c_group_end_token,
+%\c_math_toggle_token,
+% \c_alignment_token,
+%\c_parameter_token,
+% \c_math_super
+%   script_token,
+%     \c_math_subscript_token,
+%     \c_space_token
+%     }
+%     这些是隐式记号，其字符类别码由名字描述。它们内部用于测试，
+%     但也可供程序员作其他用途。
+%     \begin{texnote}
+%     记号 \cs{c_group_begin_token}、
+%     \cs{c_group_end_token} 和
+%   \cs{c_space_token} 是 \LaTeXe{} 的
+%   \tn{bgroup}、\tn{egroup} 和 \cs{@sptoken} 的 \pkg{expl3} 对应物。
+%   \end{texnote}
+%   \end{variable}
+%   
+%     \begin{variable}
+%     {
+%     \c_catcode_letter_token,
+%   \c_catcode_other_token
+% }
+%这些是隐式记号，其字符类别码由名字描述。它们内部用于测试，
+% 除字符类别码测试外不应使用。
+%   \end{variable}
+%     
+%     \section{转换记号}
+%   
+%   \begin{function}[EXP]{\token_to_meaning:N, \token_to_meaning:c}
+%   \begin{syntax}
+%   \cs{token_to_meaning:N} \meta{记号}
+% \end{syntax}
+%把 \meta{记号} 的当前意义作为
+% 一系列字符类别码 $12$（其他）的字符
+%插入输入流。这是 \meta{记号} 的 \TeX{} 原语描述，
+% 因此例如由 \cs{cs_set_nopar:Npn} 定义的
+%   函数和用 \cs{tl_new:N} 定义的记号列表变量都被描述
+%     为 |macro|。
+%   \begin{texnote}
+%   这是 \TeX{} 原语 \tn{meaning}。
+%   
+%   因此 \meta{记号} 可以是显式空格记号或
+%   显式开始组或结束组字符记号（当适用正常 \TeX{} 字符类别码时为 |{|~或~|}|），
+%   即使这些不是
+%   合法的 \texttt{N} 型参数。
+%   \end{texnote}
+%     \end{function}
+%     
+%     \begin{function}[EXP]{\token_to_str:N, \token_to_str:c}
+%     \begin{syntax}
+%     \cs{token_to_s
+%   tr:N} \meta{记号}
+% \end{syntax}
+%把给定 \meta{记号} 转换为一系列字符类别码 $12$（其他）的字符。
+% 若 \meta{记号} 是控制序列，这将以当前转义字符开头，字符类别码 $12$（转义字符是
+%   \meta{记号} 的一部分）。本函数只需一次展开。
+%     \begin{texnote}
+%   \cs{token_to_str:N} 是 \TeX{} 原语 \tn{string}。
+%   
+%   因此 \meta{记号} 可以是显式空格记号或
+%   显式开始组或结束组字符记号（当适用正常 \TeX{} 字符类别码时为 |{|~或~|}|），
+%   即使这些不是
+%   合法的 \texttt{N} 型参数。
+%   \end{texnote}
+%     \end{function}
+%     
+%     \begin{function}[EXP,added = 2023-10-15]{\token_to_catcode:N}
+%     \begin{syntax}
+%     \cs{token_to_catcode:N} \meta{记号}
+%   \end{syntax}
+% 把给定 \meta{记号} 转换为描述其字符类别码的数字。
+%若 \meta{记号} 是控制序列，这展开为 $16$。它无法
+% 检测类别 $0$（转义字符）、$5$（行尾）、$9$（忽略字符）、
+%   $14$（注释字符）或 $15$（无效字符）。
+%     
+%   导致可检测字符类别码之一的控制序列或活跃字符将给出该类别。
+%   \end{function}
+%   
+%   \section{记号条件}
+%   
+%   \begin{function}[EXP,pTF]
+%   {\token_if_group_begin:N}
+% \begin{syntax}
+%\cs{token_if_group_begin_p:N} \meta{记号} \\
+% \cs{token_if_group_begin:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试 \meta{记号} 是否具有开始组记号的字符类别码
+%   （当适用正常 \TeX{} 字符类别码时为 |{| ^^A }
+%     ）。注意显式开始组记号无法以此方式测试，
+%     因为它不是合法的 \texttt{N} 型参数。
+%   \end{function}
+%   
+%   \begin{function}[EXP,pTF]{\token_if_group_end:N}
+%   \begin{syntax}
+%   \cs{token_if_group_end_p:N} \meta{记号} \\
+%   \cs{token_if_group_end:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试 \meta{记号} 是否具有结束组记号的字符类别码
+% （^^A {
+%   当适用正常 \TeX{} 字符类别码时为 |}|）。
+%     
+%     注意显式结束组记号无法以此方式测试，
+%    因为它不是合法的 \texttt{N} 型参数。
+%   \end{function}
+%   
+%   \begin{function}[EXP,pTF]{\token_if_math_toggle:N}
+%   \begin{syntax}
+%   \cs{token_if_math_toggle_p:N} \meta{记号} \\
+% \cs{token_if_math_toggle:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试 \meta{记号} 是否具有数学切换记号的字符类别码
+%   （当适用正常 \TeX{} 字符类别码时为 |$|）。
+%     \end{function}
+%     
+%   \begin{function}[EXP,pTF]{\token_if_alignment:N}
+%   \begin{syntax}
+%   \cs{token_if_alignment_p:N} \meta{记号} \\
+% \cs{token_if_alignment:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试 \meta{记号} 是否具有对齐记号的字符类别码
+%   （当适用正常 \TeX{} 字符类别码时为 |&|）。
+%     \end{function}
+%     \begin{function}[EXP,pTF]{\token_if_parameter:N}
+%   \begin{syntax}
+%   \cs{token_if_parameter_p:N} \meta{记号} \\
+%   \cs{token_if_parameter:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试 \meta{记号} 是否具有宏参数记号的字符类别码
+% （当适用正常 \TeX{} 字符类别码时为 |#|）。
+%   \end{function}
+%     \begin{function}[EXP,pTF]{\
+%     token_if_math_superscript:N}
+%   \begin{syntax}
+%   \cs{token_if_math_superscript_p:N} \meta{记号} \\
+%   \cs{token_if_math_superscript:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试 \meta{记号} 是否具有上标记号的字符类别码
+% （当适用正常 \TeX{} 字符类别码时为 |^|）。
+%   \end{function}
+%     
+%     \begin{function}[EXP,pTF]{\token_if_math_subscript:N}
+%   \begin{syntax}
+%   \cs{token_if_math_subscript_p:N} \meta{记号} \\
+%   \cs{token_if_math_subscript:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试 \meta{记号} 是否具有下标记号的字符类别码
+% （当适用正常 \TeX{} 字符类别码时为 |_|）。
+%   \end{function}
+%     
+%     \begin{function}[EXP,pTF]{\token_if_space:N}
+%   \begin{syntax}
+%   \cs{token_if_space
+%   _p:N} \meta{记号} \\
+% \cs{token_if_space:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试 \meta{记号} 是否具有空格记号的字符类别码。
+%   注意字符码 $32$ 的显式空格记号无法
+%     以此方式测试，因为它不是合法的 \texttt{N} 型参数。
+%     \end{function}
+%   
+%   \begin{function}[EXP,pTF]{\token_if_letter:N}
+%   \begin{syntax}
+%   \cs{token_if_letter_p:N} \meta{记号} \\
+% \cs{token_if_letter:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试 \meta{记号} 是否具有字母记号的字符类别码。
+%   \end{function}
+%     
+%     \begin{function}[EXP,pTF]{\token_if_other:N}\begin{syntax}
+%   \cs{token_if_other_p:N} \meta{记号} \\
+%   \cs{token_if_other:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试 \meta{记号} 是否具有 \enquote{其他}
+% 记号的字符类别码。
+%   \end{function}
+%     
+%     \begin{function}[EXP,pTF]{\token_if_active:N}
+%   \begin{syntax}
+%   \cs{token_if_active_p:N} \meta{记号} \\
+%   \cs{token_if_active:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试 \meta{记号} 是否具有活跃字符的字符类别码。
+% \end{function}
+%   
+%     \begin{function}[EXP,pTF]{\token_if_eq_catcode:NN}
+%     \begin{syntax}
+%   \cs{token_if_eq_catcode_p:NN} \meta{记号_1} \meta{记号_2} \\
+%   \cs{token_if_eq_catcode:NNTF} \meta{
+% 记号_1} \meta{记号_2} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试两个 \meta{记号} 是否具有相同字符类别码。
+%   \end{function}
+%     
+%     \begin{function}[EXP,pTF]{\token_if_eq_charcode:NN}
+%   \begin{syntax}
+%   \cs{token_if_eq_charcode_p:NN} \meta{记号_1} \meta{记号_2} \\
+% \cs{token_if_eq_charcode:NNTF} \meta{记号_1} \meta{记号_2} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试两个 \meta{记号} 是否具有相同字符码。
+%   \end{function}
+%     
+%     \begin{function}[EXP,pTF]{\token_if_eq_meaning:NN}
+%   \begin{syntax}
+%   \cs{token_if_eq_meaning_p:NN} \meta{记号_1} \meta{记号_2} \\
+% \cs{token_if_eq_meaning:NNTF} \meta{记号_1} \meta{记号_2} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试两个 \meta{记号} 展开后是否具有相同意义。
+%   \end{function}
+%     
+%     \begin{function}[updated = 2011-05-23, EXP,pTF]{\token_if_macro:N}
+%   \begin{syntax}
+%   \cs{token_if_macro_p:N} \meta{记号} \\
+% \cs{token_if_macro:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试 \meta{记号} 是否为 \TeX{} 宏。
+%   \end{function}
+%     
+%     \begin{function}[EXP,pTF]{\token_if_cs:N}
+%   \begin{syntax}
+%   \cs{token_if_cs_p:N} \meta{记号} \\
+% \cs{token_if_cs:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}\end{syntax}
+%测试 \meta{记号} 是否为控制序列。
+% \end{function}
+%   
+%     \begin{function}[EXP,pTF]{\token_if_expandable:N}
+%     \begin{syntax}
+%   \cs{token_if_expandable_p:N} \meta{记号} \\
+%   \cs{token_if_expandable:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试 \meta{记号} 是否可展开。对未定义记号此测试返回
+% \meta{假}。
+%   \end{function}
+%     
+%     \begin{function}[EXP, pTF, added = 2025-05-12]{\token_if_control_symbol:N}
+%   \begin{syntax}
+%   \cs{token_if_control_
+%   symbol_p:N} \meta{记号}
+% \cs{token_if_control_symbol:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试 \meta{记号} 是否为名称恰好由一个非字母字符组成的
+%   控制序列（称为\enquote{控制符号}）。
+%     具体地，只有以下记号留下 \meta{假代码}：
+%     \begin{itemize}
+%   \item 显式字符，如 |a| 或 |"|
+%   \item 转义字符后接一个或多个字符类别码
+%   11（字母）的字符，如 |\foo|
+%   \end{itemize}
+%   任何其他记号都留下 \meta{真代码}。适用的字符类别码是使用测试时的那些，
+%     而非定义 \meta{记号} 时的那些。
+%     \end{function}
+%       
+%   \begin{function}[EXP, pTF, added = 2025-05-12]{\token_if_control_word:N}
+%   \begin{syntax}
+%   \cs{token_if_control_word_p:N} \meta{记号}
+%   \cs{token_if_control_word:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%测试 \meta{记号} 是否为名称由一个或多个字母组成的
+% 控制序列（称为\enquote{控制词}）。具体地，只有以下记号留下 \meta{假代码}：
+%   \begin{itemize}
+%     \item 显式字符，如 |a| 或 |"|
+%     \item 转义字符后接恰好一个字符类别码
+%   不是 11（字母）的字符（使用时，而非记号化时），如
+%   |\ |、|\&|
+%   \end{itemize}
+%   任何其他记号都留下 \meta{真代码}。适用的字符类别码是使用测试时的那些，
+%   而非定义 \meta{记号} 时的那些。
+%     
+%     \end{function}
+%       
+%       \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_long_macro:N}
+%   \begin{syntax}
+%   \cs{token_if_long_macro_p:N} \meta{记号} \\
+%   \cs{token_if_long_macro:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+% 测试 \meta{记号} 是否为无其他前缀的长宏；要测试既长又
+%保护的宏，使用
+% \cs[index = token_if_protected_long_macro:NTF]^^A
+%   {token_if_protected_long_macro:N(TF)}。
+%     \end{function}
+%     
+%   \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_protected_macro:N}
+%   \begin{syntax}
+%   \cs{token_if_protected_macro_p:N} \meta{记号} \\
+%   \cs{token_if_protected_macro:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+% 测试 \meta{记号} 是否为无其他前缀的保护宏；要测试既保护又
+%长的宏，使用
+% \cs[index = token_if_protected_long_macro:NTF]^^A
+%   {token_if_protected_long_macro:N(TF)}。
+%     \end{function}
+%     
+%   \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_protected_long_macro:N}
+%   \begin{syntax}
+%   \cs{token_if_protected_long_macro_p:N} \meta{记号} \\
+%   \cs{token_if_protected_long_macro:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+% 测试 \meta{记号} 是否为保护的长宏。
+%\end{function}
+% 
+%   \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_chardef:N}
+%     \begin{syntax}
+%     \cs{token_if_chardef_p:N} \meta{记号} \\
+%   \cs{token_if_chardef:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+% 测试 \meta{记号} 是否被定义为 chardef。
+%\begin{texnote}
+% 布尔量、盒子和小整数常量实现为
+%   \tn{chardef}。
+%     \end{texnote}
+%     \end{function}
+%   
+%   \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_mathchardef:N}
+%   \begin{syntax}
+%     \cs{token_if_mathchardef_p:N} \meta{记号} \\
+%     \cs{token_if_mathchardef:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+% 测试 \meta{记号} 是否被定义为 mathchardef。
+%\end{function}
+% 
+%   \begin{function}[EXP,pTF, added=2020-10-27]{\token_if_font_selection:N}
+%     \begin{syntax}
+%     \cs{token_if_font_selection_p:N} \meta{记号} \\
+%   \cs{token_if_font_selection:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+% 测试 \meta{记号} 是否被定义为字体选择命令。
+%\end{function}
+% 
+%   \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_dim_register:N}
+%     \begin{syntax}
+%     \cs{token_if_dim_register_p:N} \meta{记号} \\
+%   \cs{token_if_dim_register:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+% 测试 \meta{记号} 是否被定义为维度寄存器。
+%\end{function}
+% 
+%   \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_int_register:N}
+%     \begin{syntax}
+%     \cs{token_if_int_regi
+%   ster_p:N} \
+%   meta{记号} \\
+% \cs{token_if_int_register:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试 \meta{记号} 是否被定义为整数寄存器。
+%   \begin{texnote}
+%     常量整数可根据其值实现为整数寄存器、
+%     \tn{chardef} 或 \tn{mathchardef}。
+%   \end{texnote}
+%   \end{function}
+%   
+%     \begin{function}[EXP,pTF, added=2012-02-15]{\token_if_muskip_register:N}
+%     \begin{syntax}
+%   \cs{token_if_muskip_reg
+% ister_p:N} \meta{记号} \\
+%\cs{token_if_muskip_register:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%   测试 \meta{记号} 是否被定义为数学弹性长度寄存器。
+%     \end{function}
+%     
+%   \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_skip_register:N}
+%   \begin{syntax}
+% \cs{token_if_skip_register_p:N} \meta{记号} \\
+%\cs{token_if_skip_register:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+% \end{syntax}
+%   测试 \meta{记号} 是否被定义为弹性长度寄存器。
+%     \end{function}
+%     
+%   \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_toks_register:N}
+%   \begin{syntax}
+% \cs{token_if_toks_regi
+%ster_p:N} \meta{记号} \\
+% \cs{token_if_toks_register:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%     测试 \meta{记号} 是否被定义为 toks 寄存器
+%     （\LaTeX3 未使用）。
+%   \end{function}
+%   
+%   \begin{function}[updated = 2020-09-11, EXP,pTF]{\token_if_primitive:N}
+% \begin{syntax}
+%\cs{token_if_primitive_p:N} \meta{记号} \\
+% \cs{token_if_primitive:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%     测试 \meta{记号} 是否为引擎原语。在 \LuaTeX{} 中
+%     这包括用 |token.set_lua| 定义的类原语命令。
+%   \end{function}
+%   
+%   \begin{function}[added = 2020-12-03, EXP, noTF]
+% {\token_case_catco
+%de:Nn, \token_case
+% _charcode:Nn, \token_case_meaning:Nn}
+%   \begin{syntax}
+%   \cs{token_case_meaning:NnTF} \meta{测试记号} \\
+%     ~~"{" \\
+%     ~~~~\meta{记号情形_1} \Arg{代码情形_1} \\
+%     ~~~~\meta{记号情形_2} \Arg{代码情形_2} \\
+%     ~~~~\ldots \\
+%     ~~~~\meta{记号情形_n} \Arg{代码情形_n} \\
+%     ~~"}" \\
+%     ~~\Arg{真代码}
+%     ~~\Arg{假代码}
+%     \end{syntax}
+%   本函数依次把 \meta{测试记号} 与每个
+%   \meta{记号情形} 比较。若二者相等（分别如
+%   \cs{token_if_eq_catcode:NNTF}、\cs{token_if_eq_charcode:NNTF} 和
+%   \cs{token_if_eq_meaning:NNTF} 所述），则相关联的
+%   \meta{代码} 留在输入流中，其他情形被
+%   丢弃。若任一情形匹配，
+%   \meta{真代码} 也被
+%   插入输入流（在相应情形的代码之后），若无一匹配则插入
+%   \meta{假代码}。函数 \cs{token_case_catcode:Nn}、
+%   \cs{token_case_charcode:Nn} 和 \cs{token_case_meaning:Nn} 在无匹配时不做任何事，
+%   也可用。
+%   \end{function}
+% 
+%\section{向前查看下一个记号}
+% 
+%常需要在输入流中向前查看下一个记号，同时
+% 保留其位置。这用 \enquote{peek} 函数处理。通用
+% \cs{peek_after:Nw} 连同一组预定义的常见情形测试一起提供。
+% 向前查看 \emph{不}跳过空格：而应使用 \cs{peek_remove_spaces:n}。
+% 
+% 
+% 
+% 
+% 
+%
+% 
+%   
+%     
+%   此外，
+%   用 \cs{peek_analysis_map_inline:n} 可以遍历输入流中后续的记号并
+%   重复执行某些测试。
+%   
+%   \begin{function}
+%   {\peek_after:Nw}
+%   \begin{syntax}
+%   \cs{peek_after:Nw} \meta{函数} \meta{记号}
+% \end{syntax}
+%局部地把测试变量 \cs{l_peek_token} 设为等于 \meta{记号}
+% （作为隐式记号，\emph{不}作为记号列表），然后
+%   展开 \meta{函数}。\meta{记号} 保留在
+%     输入流中，作为 \meta{函数} 之后的下一项。
+%   此处 \meta{记号} 可以是 \verb*| |、|{| 或 |}|（假设
+%   正常 \TeX{} 字符类别码），即它不一定是
+%   普通函数会抓取的下一个参数。
+%   \end{function}
+%   
+%   \begin{function}
+%   {\peek_gafter:Nw}
+%   \begin{syntax}
+% \cs{peek_gafter:Nw} \meta{函数} \meta{记号}
+%\end{syntax}
+% 全局地把测试变量 \cs{g_peek_token} 设为等于 \meta{记号}
+%  （作为隐式记号，\emph{不}作为记号列表），然后
+%  展开 \meta{函数}。\meta{记号} 保留在
+% 输入流中，作为 \meta{函数} 之后的下一项。
+%此处 \meta{记号} 可以是 \verb*| |、|{| 或 |}|（假设
+% 正常 \TeX{} 字符类别码），即它不一定是
+%  普通函数会抓取的下一个参数。
+%  \end{function}
+% 
+%\begin{variable}{\l_peek_token}
+% 由 \cs{peek_after:Nw} 设置的记号，可按上文所述用于测试。
+%   \end{variable}
+%     
+%   \begin{variable}{\g_peek_token}
+%   由 \cs{peek_gafter:Nw} 设置的记号，
+%   可按上文所述用于测试。
+%   \end{variable}
+%   
+%   \begin{function}[updated = 2012-12-20, TF]{\peek_catcode:N}
+%   \begin{syntax}
+% \cs{peek_catcode:NTF} \meta{测试记号} \Arg{真代码} \Arg{假代码}
+%\end{syntax}
+% 测试输入流中下一个 \meta{记号} 是否与 \meta{测试记号} 具有相同
+%   字符类别码（由测试 \cs{token_if_eq_catcode:NNTF} 定义）。测试
+%     考虑空格，\meta{记号} 保留在输入流中，位于
+%   \meta{真代码} 或 \meta{假代码} 之后（取决于
+%   测试结果）。\end{function}
+%   
+%   \begin{function}[updated = 2012-12-20, TF]{\peek_catcode_remove:N}
+%   \begin{syntax}
+%   \cs{peek_catcode_remove:NTF} \meta{测试记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{记号} 是否与 \meta{测试记号} 具有相同
+% 字符类别码（由测试 \cs{token_if_eq_catcode:NNTF} 定义）。测试
+%考虑空格，若测试为真则从输入流中
+% 去掉该 \meta{记号}。然后函数把
+%   \meta{真代码} 或 \meta{假代码} 放入输入流（取决于
+%     测试结果）。
+%   \end{function}
+%   \begin{function}[updated = 2012-12-20, TF]{\peek_charcode:N}
+%   \begin{syntax}
+%   \cs{peek_charcode:NTF} \meta{测试记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{记号} 是否与 \meta{测试记号} 具有相同
+%   字符码（由测试 \cs{token_if_eq_charcode:NNTF} 定义）。测试
+% 考虑空格，\meta{记号} 保留在输入流中，位于
+%\meta{真代码} 或 \meta{假代码} 之后（取决于
+% 测试结果）。
+%   \end{function}
+%     \begin{function}[updated = 2012-12-20, TF]{\peek_charcode_remove:N}
+%   \begin{syntax}
+%   \cs{peek_charcode_remove:NTF} \meta{测试记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{记号} 是否与 \meta{测试记号} 具有相同
+%   字符码（由测试 \cs{token_if_eq_charcode:NNTF} 定义）。
+%   测试
+%   考虑空格，若测试为真则从输入流中
+%   去掉该 \meta{记号}。然后函数把
+% \meta{真代码} 或 \meta{假代码} 放入输入流（取决于
+%测试结果）。
+% \end{function}
+%   
+%     \begin{function}[updated = 2011-07-02, TF]{\peek_meaning:N}\begin{syntax}
+%   \cs{peek_meaning:NTF} \meta{测试记号} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{记号} 是否与 \meta{测试记号} 具有相同
+%   意义（由测试 \cs{token_if_eq_meaning:NNTF} 定义）。测试
+%   考虑空格，\meta{记号} 保留在输入流中，位于
+%   \meta{真代码} 或 \meta{假代码} 之后（取决于
+%   测试结果）。
+% \end{function}
+%
+% \begin{function}[updated = 2011-07-02, TF]{\peek_meaning_remove:N}
+%   \begin{syntax}\cs{peek_meaning_remove:NTF} \meta{测试记号} \Arg{真代码} \Arg{假代码}
+%     \end{syntax}
+%   测试输入流中下一个 \meta{记号} 是否与 \meta{测试记号} 具有相同
+%   意义（由测试 \cs{token_if_eq_meaning:NNTF} 定义）。测试
+%   考虑空格，若测试为真则从输入流中
+%   去掉该 \meta{记号}。然后函数把
+%   \meta{真代码} 或 \meta{假代码} 放入输入流（取决于
+%   测试结果）。
+%   \end{function}
+%   
+% \begin{function}[added = 2018-10-01]{\peek_remove_spaces:n}
+%\begin{syntax}
+% \cs{peek_remove_spaces:n} \Arg{代码}
+%   \end{syntax}
+%     向前查看并检测下一个记号是否为空格（字符类别码
+%   $10$ 且字符码 $32$）。若是，去掉该记号并检查
+%   下一个记号。一旦找到非空格记号，
+%   \meta{代码} 将被
+%   插入输入流。通常这会包含一个 \texttt{peek}
+%   操作，但不是必须的。
+%   \end{function}
+% 
+%\begin{function}[added = 2022-01-10]{\peek_remove_filler:n}
+% \begin{syntax}
+%   \cs{peek_remove_filler:n} \Arg{代码}
+%     \end{syntax}
+%   向前查看并检测下一个记号是否为空格（字符类别码
+%   $10$）或意义等于 \cs{scan_stop:}。若是，
+%   去掉该记号并检查下一个记号。若这两种情形都不
+%   适用，用 \texttt{f} 型展开展开下一个记号，然后以同样方式检查
+%   所得的前导记号。若展开后下一个记号
+%   不属于这两种测试情形，\meta{代码} 将被
+%   插入输入流。通常这会包含一个 \texttt{peek}
+%   操作，但不是必须的。
+%   \begin{texnote}
+%   这本质上是基于宏的实现，模拟 \TeX{} 如何
+%     在例如 \tn{everypar} 之后搜索左花括号，
+%     
+%     区别在于
+%     任何不可展开记号都干净地结束 \meta{填充}（即不会
+%导致 \TeX{} 错误）。
+%     
+%     与 \TeX{} 的填充去除不同，构造
+%   \verb|\exp_not:N \foo| 将与 \verb|\foo| 同样处理。
+% \end{texnote}
+%\end{function}
+% 
+%   \begin{function}[TF, updated = 2012-12-20]{\peek_N_type:}
+%     \begin{syntax}
+%   \cs{peek_N_type:TF} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{记号} 是否可以安全地
+%   作为 \texttt{N} 型参数抓取。若下一个 \meta{记号} 是显式或隐式
+%   开始组或结束组记号（任何字符码）、或
+%   显式或隐式空格字符（字符码 $32$
+%   且字符类别码 $10$）、或外部记号（\LaTeX3 中从不使用），则测试为 \meta{假}，
+%   其他所有情形为 \meta{真}。
+%   注意 \meta{真} 结果确
+%   保下一个 \meta{记号} 是
+%   合法的 \texttt{N} 型参数。然而，若下一个 \meta{记号}
+%   例如是 \cs{c_space_token}，测试走
+%   \meta{假} 分支，
+%   即使下一个 \meta{记号} 实际上是
+%   合法的 \texttt{N} 型参数。\meta{记号} 保留在
+% 输入流中，位于 \meta{真代码} 或 \meta{假代码} 之后
+%（取决于测试结果）。
+% \end{function}
+%   
+%   \begin{function}[added = 2020-12-03, updated = 2024-02-07]
+%     {\peek_analysis_map_inline:n}
+%   \begin{syntax}
+%   \cs{peek_analysis_map_inline:n} \Arg{内联函数}
+%   \end{syntax}
+%   反复从输入流中去掉一个 \meta{记号} 并
+%   对其应用 \meta{内联函数}，直到
+%   调用 \cs{peek_analysis_map_break:}。
+%   对输入流中的每个 \meta{记号}，
+%     \meta{内联函数} 接收三个参数：
+%     \begin{itemize}
+%   \item \meta{记号}，它同时 \texttt{o} 展开和
+%     \texttt{e}/\texttt{x} 展开为该 \meta{记号}。
+%   \meta{记号} 的详细形式在后续版本中可能改变。
+%     
+%     \item \meta{字符码}，\meta{记号} 字符码的十进制表示，
+%     若为控制序列则为 $-1$。
+%     \item \meta{字符类别码}，一个大写十六进制数字，表示
+%     \meta{记号} 的字符类别码（0：~控制序列，
+%   1：~开始组，2：~结束组，3：~数学切换，4：~对齐制表，
+%   6：~参数，7：~上标，8：~下标，A：~空格，B：~字母，
+%   C：~其他，D：~活跃）。这可以通过写 |"|\meta{字符类别码} 转换为整数。
+%   \end{itemize}
+%   这些参数与 \pkg{l3tl-analysis} 中定义的
+%   \cs{tl_analysis_map_inline:nn} 相同。\meta{字符码} 和
+%   \meta{字符类别码} 不考虑控制序列或活跃字符的意义：例如在输入流中遇到记号
+%   \cs{c_group_begin_token} 时，
+%   \cs{peek_analysis_map_inline:n} 用以下参数调用 \meta{内联函数}：
+%   |#1| 为 \cs{exp_not:n} |{| \cs{c_group_begin_token} |}|
+%   （在当前实现下），
+%   |#2|~为~$-1$，|#3|~为~$0$，与任何其他控制序列一样。相反，
+%   遇到显式开始组记号~|{| 时，% ^^A |}|
+%   以参数
+%\cs{exp_after:w} |{| \cs{if_false:} |}| \cs{fi:}、$123$ 和~$1$
+%   调用 \meta{内联函数}。
+%   
+%   映射在当前组层级进行，即 \meta{内联函数} 做的任何
+%   局部赋值在循环后仍然有效。在代码内，\cs{l_peek_token} 被设为
+%   等于（作为记号，而非记号列表）所考虑的记号。
+%
+%   peek 函数不能在此映射函数内使用（也不能在
+%   其他映射函数内使用），因为输入流含有循环正常工作所需的尾随
+%   材料。
+%   \begin{texnote}
+%     若输入流尚未被记号化（从字符转换为记号），
+%     字符会按需要逐个被
+%     \cs{peek_analysis_map_inline:n} 用当前
+%     字符类别码体制记号化。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2020-12-03]
+%   {\peek_analysis_map_break:, 
+%   \peek_analysis_map_break:n}
+%     \begin{syntax}
+%       \cs{peek_analys
+%   is_map_inline:n}
+%   |{| \dots{} \cs{peek_analysis_map_break:n} \Arg{代码} |}|
+%   \end{syntax}
+%   停止 \cs{peek_analysis_map_inline:n} 循环寻找更多
+% 记号，并把 \meta{代码} 插入输入流（对
+%\cs{peek_analysis_map_break:} 为空）。
+% \end{function}
+%   
+%     \begin{function}[added = 2020-12-03, TF]{\peek_regex:n, \peek_regex:N}
+%   \begin{syntax}
+%   \cs{peek_regex:nTF} \Arg{
+%   正则表达式} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试输入流中后续的 \meta{记号} 是否匹配
+%   \meta{正则表达式}。已读取的任何 \meta{记号} 都保留在输入流中，位于
+%   \meta{真代码} 或 \meta{假代码} 之后（取决于测试结果）。正则
+%   表达式语法见 \pkg{l3regex} 文档。\meta{正则表达式} 隐式
+%   锚定在开头，因此例如 \cs{peek_regex:nTF}~|{|~|a|~|}| 基本等价于
+%   \cs{peek_charcode:NTF}~|a|。
+%     \begin{texnote}
+%     隐式字符记号被
+%     \cs{peek_regex:nTF} 正确地视为控制序列，而检查单个记号的函数（例如 \cs{peek_charcode:NTF}）
+%     只考虑其意义。
+%
+%     \cs{peek_regex:nTF} 函数只检查确定正则表达式匹配所需的最少记号。
+%     例如 \cs{peek_regex:nTF} \verb"{ abc | [a-z] }" |{ } { }|
+%     |abc| 只检查第一个记号~|a|，即使在
+%     \cs{peek_regex_remove_once:nTF} 等函数中优先选择备选的第一个分支 |abc|。
+%     若输入流尚未记号化且字符类别码被改变，这可能影响
+%     记号化。
+%     \end{texnote}
+%     \end{function}
+%   
+% \begin{function}[added = 2020-12-03, TF]
+%{\peek_regex_remove_once:n, 
+% \peek_regex_remove_once:N}
+%   \begin{syntax}
+%   \cs{peek_regex_remove_once:nTF} \Arg{正则表达式} \Arg{真代码} \Arg{假代码}
+%     \end{syntax}
+%   测试输入流中后续的 \meta{记号} 是否匹配
+%   \meta{正则表达式}。若测试为真，\meta{记号} 被
+%   从输入流中去掉并插入 \meta{真代码}；若测试为假，插入
+%   \meta{假代码}，后接原本在输入流中的
+%   \meta{记号}。正则表达式语法见
+%   \pkg{l3regex} 文档。\meta{正则表达式} 隐式
+%   锚定在开头，因此例如
+%   \cs{peek_regex_remove_once:nTF}~|{|~|a|~|}| 基本等价于
+%   \cs{peek_charcode_remove:NTF}~|a|。
+%   \begin{texnote}
+%   隐式字符记号被
+%   \cs{peek_regex_remove_once:nTF} 正确地视为控制序列，而
+%     检查单个记号的函数（例如
+%     \cs{peek_charcode:NTF}）只考虑其意义。
+%     \end{texnote}
+%     \end{function}
+%   
+% \begin{function}[added = 2020-12-03, noTF]
+%{\peek_regex_replace_once:nn, 
+% \peek_regex_replace_once:Nn}
+%   \begin{syntax}
+%   \cs{peek_regex_replace_once:nnTF} \Arg{正则表达式} \Arg{替换} \Arg{真代码} \Arg{假代码}
+%     \end{syntax}
+%   若输入流中后续的 \meta{记号} 匹配
+%   \meta{正则表达式}，则按 \meta{替换} 替换它们，如
+%   \cs{regex_replace_once:nnN} 一样，把结果留在输入流中，位于
+%   \meta{真代码} 之后。否则，留下 \meta{假
+%   代码}，后接原本在输入流中的 \meta{记号}，
+%   不作修改。正则表达式语法和
+%   \meta{替换} 见 \pkg{l3regex} 文档：例如 \meta{替换} 中的 |\0| 被
+%   输入流中匹配的记号替换。\meta{正则表达式} 隐式锚定在开头。与
+%   \cs{regex_replace_once:nnN} 不同，若 \meta{替换} 导致不平衡的记号列表也不报错：记号被
+%   无问题地插入输入流。
+%   \begin{texnote}
+%   隐式字符记号被
+%   \cs{peek_regex_replace_once:nnTF} 正确地视为控制序列，而
+%   检查单个记号的函数（例如
+%   \cs{peek_charcode:NTF}）只考虑其意义。
+%     \end{texnote}
+%     \end{function}
+%     
+%     \section{所有可能记号的描述}
+%   \label{sec:l3token:all-tokens}
+% 
+%最后让我们回顾一个给定记号可能落入的每种情形。
+% 本节相当技术性，某些细节只为
+% 完整性而设。我们区分记号的意义（它控制
+%记号的展开及其对 \TeX{} 状态的影响）和其形状（用于比较记号列表，如分隔
+% 参数）。
+% 形状相同的两个记号意义必须相同，
+% 但反之不成立。
+% 
+% 一个记号具有以下形状之一。
+% \begin{itemize}
+% \item 控制序列，由构成其名称的
+%字符序列表征：例如 \cs{use:n} 是一个五字母控制序列。
+% \item 活跃字符记号，由其字符码
+% （对 \LuaTeX{} 和 \XeTeX{} 在 $0$ 到 $1114111$ 之间，
+%   其他引擎更小）和字符类别码~$13$ 表征。
+%     \item 字符记号，由其字符码和
+%     字符类别码（$1$、$2$、$3$、$4$、$6$、$7$、$8$、$10$、
+%   $11$ 或~$12$ 之一，意义见下文）表征。
+%     \end{itemize}
+%     还有一些内部记号。以下列表在某些引擎中可能
+%   不完整。
+%     \begin{itemize}
+%     \item 展开 \tn{the}\tn{font} 得到一个看起来与用于选择当前字体的命令
+% 完全相同的记号（如 \tn{tenrm}），但它在形状上与该命令不同。
+% \item 一个\enquote{冻结}的 |\relax|，
+% 
+% 它在形状上与原语不同
+%   （但意义相同），在条件被求值之前遇到条件的结束 \tn{fi} 时插入。
+%     \item 展开 \tn{noexpand} \meta{记号}（当 \meta{记号} 可展开时）得到一个内部记号，
+%     
+%   （临时）显示为 \cs[module = {}]{notexpanded: \meta{记号}}，
+%     
+%     其形状与
+%   \meta{记号} 相同，其意义与 \tn{relax} 不同。
+%     \item 向前查看下一个记号时可能遇到 |\outer endtemplate:|；
+%     它展开为另一个内部记号
+%     |end of alignment template|。
+%   
+%     \item 巧妙的编程可能访问冻结的 |\endwrite|。
+%     
+%   \item 某些冻结记号只能在交互式
+%   会话中访问：|\cr|、|\right|、|\endgroup|、
+%     |\fi|、|\inaccessible|。
+%   \item 在 \LuaTeX{} 中，还有 \enquote{字节} 的奇怪情形
+%     |^^^^^^1100|$xy$，其中 $x,y$ 是任意两个小写十六进制
+%     数字，使十六进制数范围从
+%     |"|$11\,0000=1\,114\,112$ 到~|"|$110\,0\mathrm{ff}=1\,114\,367$。这些
+%     用于向文件输出单个字节，而非 UTF-8。就记号比较而言，
+%     它们表现为不可展开的
+%     原语控制序列（\emph{非字符}），其
+%     \tn{meaning} 为 \verb*|the character | 后接给定字节。
+%     若此字节在范围 |80|--|ff| 内，这会给出 \enquote{无效
+%     utf-8 序列}错误：对这些记号应用 \cs{token_to_str:N} 或
+%     \cs{token_to_meaning:N} 是不安全的。
+%     不幸的是，
+%     除了或许用 Lua 代码外，似乎无法安全地检测它们。
+% \end{itemize}
+%（非活跃）字符记号的意义由其字符
+% 类别码（和字符码）固定，不能改变。我们称这些
+% 记号为\emph{显式}字符记号。字符记号可以具有的字符类别码
+% 在下面列出，
+% 给出 \TeX{} 原语 \tn{meaning} 的示例输出，
+% 以及它们的 \LaTeX3 名称和最常见示例：
+% \begin{itemize}
+% \item[1] 开始组字符（|group_begin|，通常为 |{|），
+%   \item[2] 结束组字符（|group_end|，通常为 |}|），
+%   \item[3] 数学切换字符（|math_toggle|，通常为 |$|），%^^A $
+%   \item[4] 对齐制表字符（|alignment|，通常为 |&|），
+%   \item[6] 宏参数字符（|parameter|，通常为 |#|），
+%   \item[7] 上标字符（|math_superscript|，通常为 |^|），
+%   \item[8] 下标字符（|math_subscript|，通常为 |_|），
+%   \item[10] 空白格（|space|，
+%   通常为字符码~$32$），
+%   \item[11] 字母（|letter|，如 |A|），
+%   \item[12] 字符（|other|，如 |0|）。
+% \end{itemize}
+% 字符类别码~$13$（|active|）在下文讨论。输入字符
+% 还可以有其他一些字符类别码，它们不会导致后续处理的
+% 字符记号：$0$~（|escape|）、
+% $5$~（|end_line|）、$9$~（|ignore|）、
+% $14$~（|comment|）和
+%$15$~（|invalid|）。
+% 
+% 控制序列或活跃字符的意义可以与上面列出的任何字符记号相同
+% （具有任何字符码），
+% 我们称这种记号为\emph{隐式}字符记号。
+% 否则意义在以下列表中：
+%   \begin{itemize}
+%     \item 宏，
+%   在 \LaTeX3 中用于大多数函数和一些变量
+%     （|tl|、|fp|、|seq| 等），
+%   \item 原语，如 \tn{def} 或 \tn{topmark}，在 \LaTeX3 中用于
+%     某些函数，
+%   \item 寄存器，如 \tn{count}|123|，在 \LaTeX3 中用于
+%   某些变量的实现（|int|、|dim| 等），
+%   \item 常量整数，如 \tn{char}|"56| 或 \tn{mathchar}|"121|，
+% \item 字体选择命令，
+% \item 未定义。
+% \end{itemize}
+% 宏可以是 \tn{protected} 或不、\tn{long} 或不（与
+% \LaTeX3 所称的 |nopar| 相反）、以及 \tn{outer} 或不（\LaTeX3 中未使用）。
+%   其 \tn{meaning} 形式为
+% \begin{quote}
+% \meta{前缀} |macro:|\meta{参数}|->|\meta{替换}
+% \end{quote}
+% 其中 \meta{前缀} 为 \tn{protected}、
+% \tn{long}、\tn{outer} 之一，
+%\meta{参数} 描述宏期望的参数，如
+% |#1#2#3|，\meta{替换} 描述参数如何被
+% 处理，如~|\int_eval:n{#2+#1*#3}|。
+% 
+% 现在也许是时候提及与字符类别码 $10$（空格）记号相关的一些微妙之处了。
+%任何具有此字符类别码的输入字符（通常是空格和制表符）都变为普通
+% 空格，字符码~$32$、字符类别码~$10$。
+% 
+% 当宏取无分隔参数时，显式空格字符
+% （字符码 $32$、字符类别码 $10$）被忽略。若下一个记号是字符类别码 $1$
+% （开始组）、任意字符码的显式字符记号，则 \TeX{} 向前
+% 扫描以获取同等数量的字符类别码
+% $1$（开始组）和 $2$（结束组）的显式字符记号，所得记号列表
+% （去掉外层花括号）成为参数。否则，取
+% 单个记号作为宏的参数：我们称这种
+% 单个记号为\enquote{N 型}，因为它们适合作为签名为~\texttt{:N} 的函数的
+%参数。
+% 
+% 当宏取分隔参数时，\TeX{} 向前扫描直到
+% 找到分隔符（在任何开始组/结束组
+% 显式字符对之外），所得记号列表（去掉外层
+% 花括号）成为参数。注意参数开头的显式空格
+% 字符在此情形下\emph{不}被忽略（它们阻止去花括号）。
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3token} 实现}
+%
+%    \begin{macrocode}
+%<@@=char>
+%    \end{macrocode}
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+% \subsection{内部辅助}
+%
+% \begin{variable}{\s_@@_stop}
+%   内部扫描标记。
+%    \begin{macrocode}
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\q_@@_no_value}
+%   内部递归夸克常数。
+%    \begin{macrocode}
+\quark_new:N \q_@@_no_value
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[pTF]{\@@_quark_if_no_value:N}
+%   查询递归夸克常数的函数。
+%    \begin{macrocode}
+\__kernel_quark_new_conditional:Nn \@@_quark_if_no_value:N { TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{操作和查询字符记号}
+%
+% \begin{macro}{\char_set_catcode:nn}
+% \begin{macro}{\char_value_catcode:n}
+% \begin{macro}{\char_show_value_catcode:n}
+%   原语的简单包装。
+%    \begin{macrocode}
+\cs_new_protected:Npn \char_set_catcode:nn #1#2
+  { \tex_catcode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_catcode:n #1
+  { \tex_the:D \tex_catcode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_catcode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_catcode:n {#1} } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \char_set_catcode_escape:N           ,
+%     \char_set_catcode_group_begin:N      ,
+%     \char_set_catcode_group_end:N        ,
+%     \char_set_catcode_math_toggle:N      ,
+%     \char_set_catcode_alignment:N        ,
+%     \char_set_catcode_end_line:N         ,
+%     \char_set_catcode_parameter:N        ,
+%     \char_set_catcode_math_superscript:N ,
+%     \char_set_catcode_math_subscript:N   ,
+%     \char_set_catcode_ignore:N           ,
+%     \char_set_catcode_space:N            ,
+%     \char_set_catcode_letter:N           ,
+%     \char_set_catcode_other:N            ,
+%     \char_set_catcode_active:N           ,
+%     \char_set_catcode_comment:N          ,
+%     \char_set_catcode_invalid:N
+%   }
+%    \begin{macrocode}
+\cs_new_protected:Npn \char_set_catcode_escape:N #1
+  { \char_set_catcode:nn { `#1 } { 0 } }
+\cs_new_protected:Npn \char_set_catcode_group_begin:N #1
+  { \char_set_catcode:nn { `#1 } { 1 } }
+\cs_new_protected:Npn \char_set_catcode_group_end:N #1
+  { \char_set_catcode:nn { `#1 } { 2 } }
+\cs_new_protected:Npn \char_set_catcode_math_toggle:N #1
+  { \char_set_catcode:nn { `#1 } { 3 } }
+\cs_new_protected:Npn \char_set_catcode_alignment:N #1
+  { \char_set_catcode:nn { `#1 } { 4 } }
+\cs_new_protected:Npn \char_set_catcode_end_line:N #1
+  { \char_set_catcode:nn { `#1 } { 5 } }
+\cs_new_protected:Npn \char_set_catcode_parameter:N #1
+  { \char_set_catcode:nn { `#1 } { 6 } }
+\cs_new_protected:Npn \char_set_catcode_math_superscript:N #1
+  { \char_set_catcode:nn { `#1 } { 7 } }
+\cs_new_protected:Npn \char_set_catcode_math_subscript:N #1
+  { \char_set_catcode:nn { `#1 } { 8 } }
+\cs_new_protected:Npn \char_set_catcode_ignore:N #1
+  { \char_set_catcode:nn { `#1 } { 9 } }
+\cs_new_protected:Npn \char_set_catcode_space:N #1
+  { \char_set_catcode:nn { `#1 } { 10 } }
+\cs_new_protected:Npn \char_set_catcode_letter:N #1
+  { \char_set_catcode:nn { `#1 } { 11 } }
+\cs_new_protected:Npn \char_set_catcode_other:N #1
+  { \char_set_catcode:nn { `#1 } { 12 } }
+\cs_new_protected:Npn \char_set_catcode_active:N #1
+  { \char_set_catcode:nn { `#1 } { 13 } }
+\cs_new_protected:Npn \char_set_catcode_comment:N #1
+  { \char_set_catcode:nn { `#1 } { 14 } }
+\cs_new_protected:Npn \char_set_catcode_invalid:N #1
+  { \char_set_catcode:nn { `#1 } { 15 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \char_set_catcode_escape:n           ,
+%     \char_set_catcode_group_begin:n      ,
+%     \char_set_catcode_group_end:n        ,
+%     \char_set_catcode_math_toggle:n      ,
+%     \char_set_catcode_alignment:n        ,
+%     \char_set_catcode_end_line:n         ,
+%     \char_set_catcode_parameter:n        ,
+%     \char_set_catcode_math_superscript:n ,
+%     \char_set_catcode_math_subscript:n   ,
+%     \char_set_catcode_ignore:n           ,
+%     \char_set_catcode_space:n            ,
+%     \char_set_catcode_letter:n           ,
+%     \char_set_catcode_other:n            ,
+%     \char_set_catcode_active:n           ,
+%     \char_set_catcode_comment:n          ,
+%     \char_set_catcode_invalid:n
+%   }
+%    \begin{macrocode}
+\cs_new_protected:Npn \char_set_catcode_escape:n #1
+  { \char_set_catcode:nn {#1} { 0 } }
+\cs_new_protected:Npn \char_set_catcode_group_begin:n #1
+  { \char_set_catcode:nn {#1} { 1 } }
+\cs_new_protected:Npn \char_set_catcode_group_end:n #1
+  { \char_set_catcode:nn {#1} { 2 } }
+\cs_new_protected:Npn \char_set_catcode_math_toggle:n #1
+  { \char_set_catcode:nn {#1} { 3 } }
+\cs_new_protected:Npn \char_set_catcode_alignment:n #1
+  { \char_set_catcode:nn {#1} { 4 } }
+\cs_new_protected:Npn \char_set_catcode_end_line:n #1
+  { \char_set_catcode:nn {#1} { 5 } }
+\cs_new_protected:Npn \char_set_catcode_parameter:n #1
+  { \char_set_catcode:nn {#1} { 6 } }
+\cs_new_protected:Npn \char_set_catcode_math_superscript:n #1
+  { \char_set_catcode:nn {#1} { 7 } }
+\cs_new_protected:Npn \char_set_catcode_math_subscript:n #1
+  { \char_set_catcode:nn {#1} { 8 } }
+\cs_new_protected:Npn \char_set_catcode_ignore:n #1
+  { \char_set_catcode:nn {#1} { 9 } }
+\cs_new_protected:Npn \char_set_catcode_space:n #1
+  { \char_set_catcode:nn {#1} { 10 } }
+\cs_new_protected:Npn \char_set_catcode_letter:n #1
+  { \char_set_catcode:nn {#1} { 11 } }
+\cs_new_protected:Npn \char_set_catcode_other:n #1
+  { \char_set_catcode:nn {#1} { 12 } }
+\cs_new_protected:Npn \char_set_catcode_active:n #1
+  { \char_set_catcode:nn {#1} { 13 } }
+\cs_new_protected:Npn \char_set_catcode_comment:n #1
+  { \char_set_catcode:nn {#1} { 14 } }
+\cs_new_protected:Npn \char_set_catcode_invalid:n #1
+  { \char_set_catcode:nn {#1} { 15 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\char_set_mathcode:nn}
+% \begin{macro}{\char_value_mathcode:n}
+% \begin{macro}{\char_show_value_mathcode:n}
+% \begin{macro}{\char_set_lccode:nn}
+% \begin{macro}{\char_value_lccode:n}
+% \begin{macro}{\char_show_value_lccode:n}
+% \begin{macro}{\char_set_uccode:nn}
+% \begin{macro}{\char_value_uccode:n}
+% \begin{macro}{\char_show_value_uccode:n}
+% \begin{macro}{\char_set_sfcode:nn}
+% \begin{macro}{\char_value_sfcode:n}
+% \begin{macro}{\char_show_value_sfcode:n}
+%   相当重复，但必要！
+%    \begin{macrocode}
+\cs_new_protected:Npn \char_set_mathcode:nn #1#2
+  { \tex_mathcode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_mathcode:n #1
+  { \tex_the:D \tex_mathcode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_mathcode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_mathcode:n {#1} } }
+\cs_new_protected:Npn \char_set_lccode:nn #1#2
+  { \tex_lccode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_lccode:n #1
+  { \tex_the:D \tex_lccode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_lccode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_lccode:n {#1} } }
+\cs_new_protected:Npn \char_set_uccode:nn #1#2
+  { \tex_uccode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_uccode:n #1
+  { \tex_the:D \tex_uccode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_uccode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_uccode:n {#1} } }
+\cs_new_protected:Npn \char_set_sfcode:nn #1#2
+  { \tex_sfcode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_sfcode:n #1
+  { \tex_the:D \tex_sfcode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_sfcode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_sfcode:n {#1} } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\l_char_active_seq, \l_char_special_seq}
+%   处理特殊字符的两个序列。第一个是可能活跃的字符，
+%   第二个更长的列表用于更一般的\enquote{特殊}
+%   字符。两个列表都被转义，以便例如
+%   可以批量执行代码赋值。两种情形下，顺序都按
+%   \textsc{ascii} 字符码（如 \cs{ExplSyntaxOn} 中所做）。
+%   
+%    \begin{macrocode}
+\seq_new:N \l_char_special_seq
+\seq_set_split:Nnn \l_char_special_seq { }
+  { \  \" \# \$ \% \& \\ \^ \_ \{ \} \~ }
+\seq_new:N \l_char_active_seq
+\seq_set_split:Nnn \l_char_active_seq { }
+  { \" \$ \& \^ \_ \~ }
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{创建字符记号}
+%
+% \begin{macro}
+%   {
+%     \char_set_active_eq:NN, \char_gset_active_eq:NN,
+%     \char_set_active_eq:Nc, \char_gset_active_eq:Nc,
+%     \char_set_active_eq:nN, \char_gset_active_eq:nN,
+%     \char_set_active_eq:nc, \char_gset_active_eq:nc
+%   }
+%   四个非常相似的简单函数，因此用辅助函数设置。
+%   这些与 \LuaTeX{} 的 \tn{letcharcode} 原语类似。
+%   
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N \^^@
+  \cs_set_protected:Npn \@@_tmp:nN #1#2
+    {
+      \cs_new_protected:cpn { #1 :nN } ##1
+        {
+          \group_begin:
+            \char_set_lccode:nn { `\^^@ } { ##1 }
+          \tex_lowercase:D { \group_end: #2 ^^@ }
+        }
+      \cs_new_protected:cpe { #1 :NN } ##1
+        { \exp_not:c { #1 : nN } { `##1 } }
+    }
+  \@@_tmp:nN { char_set_active_eq }  \cs_set_eq:NN
+  \@@_tmp:nN { char_gset_active_eq } \cs_gset_eq:NN
+\group_end:
+\cs_generate_variant:Nn \char_set_active_eq:NN  { Nc }
+\cs_generate_variant:Nn \char_gset_active_eq:NN { Nc }
+\cs_generate_variant:Nn \char_set_active_eq:nN  { nc }
+\cs_generate_variant:Nn \char_gset_active_eq:nN { nc }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_int_to_roman:w}
+%   为在 $8$ 位引擎中提高效率，我们用更快的原语方法
+%   生成罗马数字。
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_int_to_roman:w \tex_romannumeral:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_sep:}
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_sep: \__kernel_int_sep:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\char_generate:nn}
+% \begin{macro}[EXP]{\@@_generate_aux:nn}
+% \begin{macro}[EXP]{\@@_generate_aux:nnw, \@@_generate_auxii:nnw}
+% \begin{variable}{\l_@@_tmp_tl}
+% \begin{macro}[EXP]{\@@_generate_invalid_catcode:}
+%   此处的目的是生成（广义）任意字符类别码的字符。
+%   可能时用引擎支持（\XeTeX{}、\LuaTeX{}）完成。
+%   但有各种问题，见下文。在接口层，
+%   预先把两个参数转为整数，这样只做一次。
+%   
+%    \begin{macrocode}
+\cs_new:Npn \char_generate:nn #1#2
+  {
+    \exp:w \exp_after:w \@@_generate_aux:w
+      \int_value:w \int_eval:n {#1} \exp_after:w \@@_sep:
+      \int_value:w \int_eval:n {#2} \@@_sep:
+  }
+%    \end{macrocode}
+%   在做任何实际转换之前，先做一些特殊情形过滤。
+%   空格在此被排除，因为 \LuaTeX{} 模拟只生成普通（字符码
+%   $32$ 空格）。然而 |^^@| 被单独滤除，因为
+%   宏模拟也无法处理它，因此单独处理。
+%   完成后，交给引擎相关部分。
+%    \begin{macrocode}
+\cs_new:Npn \@@_generate_aux:w #1 \@@_sep: #2 \@@_sep:
+  {
+    \if_int_odd:w 0
+        \if_int_compare:w #2 < 1  \exp_stop_f: 1 \fi:
+        \if_int_compare:w #2 = 5  \exp_stop_f: 1 \fi:
+        \if_int_compare:w #2 = 9  \exp_stop_f: 1 \fi:
+        \if_int_compare:w #2 > 13 \exp_stop_f: 1 \fi: \exp_stop_f:
+      \msg_expandable_error:nn { char }
+        { invalid-catcode }
+    \else:
+      \if_int_odd:w 0
+        \if_int_compare:w #1 < \c_zero_int 1 \fi:
+        \if_int_compare:w #1 > \c_max_char_int 1 \fi: \exp_stop_f:
+        \msg_expandable_error:nn { char }
+          { out-of-range }
+      \else:
+        \if_int_compare:w #2#1 = 100 \exp_stop_f:
+          \msg_expandable_error:nn { char } { null-space }
+        \else:
+          \@@_generate_aux:nnw {#1} {#2}
+        \fi:
+      \fi:
+    \fi:
+    \exp_end:
+  }
+\tl_new:N \l_@@_tmp_tl
+%    \end{macrocode}
+%   现在需要引擎相关的定义。新版
+%   (u)p\TeX{} 和 Unicode 引擎在引擎层面有
+%   可展开字符创建的支持；\pdfTeX{} 没有。
+%   此处的分支在低层以避免固定
+%   假分支中使用的空字符的字符类别码。
+%   最后一层是引擎层面的基本定义：此处的
+%   参数是整数，因此无需过多担心。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N \^^L
+  \cs_set:Npn ^^L { }
+  \if_cs_exist:N \tex_Ucharcat:D
+      \cs_new:Npn \@@_generate_aux:nnw #1#2#3 \exp_end:
+        {
+          #3
+          \exp_after:w \exp_end:
+          \tex_Ucharcat:D #1 \exp_stop_f: #2 \exp_stop_f:
+        }
+  \else:
+%    \end{macrocode}
+%   对 \tn{Ucharcat} 不可用或未模拟的引擎，我们必须
+%   用宏工作，且只覆盖 $8$ 位范围。第一阶段是
+%   构造一个含 |^^@| 的 |tl|，带上每种可通过此方式
+%   访问的字符类别码，对其他情形设置错误。
+%   所有这些都使它可以用 |\if_case:w|
+%   低层条件快速访问。列表按反序排列，因为这把活跃记号的情形放在\emph{最前}：
+%   这需要覆盖它是 \tn{outer} 的可能性。把花括号放入列表用
+%   一些标准 \cs{if_false:} 操作完成，而所有 \cs{exp_not:N}
+%   都是必需的，因为设置中有展开。
+%   
+%    \begin{macrocode}
+    \char_set_catcode_active:n { 0 }
+    \tl_set:Nn \l_@@_tmp_tl { \exp_not:N ^^@ \exp_not:N \or: }
+    \char_set_catcode_other:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_letter:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+%    \end{macrocode}
+%   要生成空格，需要对 |\use:n| 作 |o| 型展开
+%   （或某种其他记号化）以避免丢掉空格。
+%    \begin{macrocode}
+    \tl_put_right:Nn \l_@@_tmp_tl { \use:n { ~ } \exp_not:N \or: }
+    \tl_put_right:Nn \l_@@_tmp_tl { \exp_not:N \or: }
+    \char_set_catcode_math_subscript:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_math_superscript:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_parameter:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \tl_put_right:Nn \l_@@_tmp_tl { { \if_false: } \fi: \exp_not:N \or: }
+    \char_set_catcode_alignment:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_math_toggle:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_group_end:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { \if_false: { \fi: ^^@ \exp_not:N \or: } % }
+    \char_set_catcode_group_begin:n { 0 } % {
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: } }
+%    \end{macrocode}
+%   用 \cs{tex_lowercase:D} 把上述临时列表转换为一系列常量记号
+%   列表，每个字符码一个，在各情形中转换 |^^@|。
+%   \texttt{e} 型展开确保
+%   \cs{tex_lowercase:D} 收到记号列表的内容。
+%    \begin{macrocode}
+      \cs_set_protected:Npn \@@_tmp:n #1
+        {
+          \char_set_lccode:nn { 0 } {#1}
+          \char_set_lccode:nn { 32 } {#1}
+          \exp_args:Ne \tex_lowercase:D
+            {
+              \tl_const:Ne
+                \exp_not:c { c_@@_ \@@_int_to_roman:w #1 _tl }
+                { \exp_not:o \l_@@_tmp_tl }
+            }
+        }
+      \int_step_function:nnN { 0 } { 255 }  \@@_tmp:n
+%    \end{macrocode}
+%   由于 \TeX{} 在原语 \tn{halign} 内发现对齐字符时非常不满，
+%   即使跳过假分支时也是如此，需要一些
+%   预防措施。若记号藏在 \cs{if_false:} \dots{} \cs{fi:} 内的花括号之间，
+%   \TeX{} 就满意。这里相当低层的方法一步展开为
+%   \meta{目标记号}（\cs{or:} \dots{}），然后 \cs{exp_after:w}
+%   \meta{目标记号}（\cs{or:} \dots{}）一步展开为
+%   \meta{目标记号}。这意味着 \cs{exp_not:N} 被应用于
+%   一个可能有问题的活跃记号。
+%   
+%    \begin{macrocode}
+      \cs_new:Npn \@@_generate_aux:nnw #1#2#3 \exp_end:
+        {
+          #3
+          \if_false: { \fi:
+          \exp_after:w \exp_after:w \exp_after:w \exp_end:
+          \exp_after:w \exp_after:w
+          \if_case:w \tex_numexpr:D 13 - #2
+            \exp_after:w \exp_after:w \exp_after:w \exp_after:w
+            \exp_after:w \exp_after:w \exp_after:w \scan_stop:
+            \exp_after:w \exp_after:w \exp_after:w \exp_not:N
+              \cs:w c_@@_ \@@_int_to_roman:w #1 _tl \cs_end:
+          }
+          \fi:
+        }
+  \fi:
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+% \end{variable}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\c_catcode_active_space_tl}
+%   可以简单地改变
+%   空格的字符类别码，但那样代码就需要避开所有
+%   空格，使其相当不可读。我们改用原语
+%   \cs{tex_lowercase:D} 技巧。
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N *
+  \char_set_lccode:nn { `* } { `\ }
+  \tex_lowercase:D { \tl_const:Nn \c_catcode_active_space_tl { * } }
+\group_end:
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\c_catcode_other_space_tl}
+%   创建一个字符类别码 $12$ 的空格：一个\enquote{其他}空格。
+%    \begin{macrocode}
+\tl_const:Ne \c_catcode_other_space_tl { \char_generate:nn { `\  } { 12 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{通用记号}
+%
+%    \begin{macrocode}
+%<@@=token>
+%    \end{macrocode}
+%
+% \begin{variable}{\s_@@_mark, \s_@@_stop}
+%   内部扫描标记。
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\token_to_meaning:N, \token_to_meaning:c}
+% \begin{macro}{\token_to_str:N, \token_to_str:c}
+%   这些都在 \pkg{l3basics} 中定义，因为它们需要
+%   \enquote{早}用。这只是提醒！
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\token_to_catcode:N}
+% \begin{macro}{\@@_to_catcode:N}
+%   该宏通过用 \cs{if_catcode:w} 把输入记号与所有
+%   合法字符类别码比较来工作。由于普通参数列表中最常见的记号
+%   是类别 $11$ 或 $12$，先测试这些。而由于空格
+%   和花括号不是普通的 |N| 型参数，且只有导致这些类别的控制序列
+%   能匹配它们，最后测试它们。
+%    \begin{macrocode}
+\cs_new:Npn \token_to_catcode:N
+  { \int_value:w \group_align_safe_begin: \@@_to_catcode:N }
+\cs_new:Npn \@@_to_catcode:N #1
+  {
+    \if_catcode:w \exp_not:N #1 \c_catcode_letter_token
+      11
+    \else:
+      \if_catcode:w \exp_not:N #1 \c_catcode_other_token
+        12
+      \else:
+        \if_catcode:w \exp_not:N #1 \c_math_toggle_token
+          3
+        \else:
+          \if_catcode:w \exp_not:N #1 \c_alignment_token
+            4
+          \else:
+            \if_catcode:w \exp_not:N #1 ##
+              6
+            \else:
+              \if_catcode:w \exp_not:N #1 \c_math_superscript_token
+                7
+              \else:
+                \if_catcode:w \exp_not:N #1 \c_math_subscript_token
+                  8
+                \else:
+                  \if_catcode:w \exp_not:N #1 \c_group_begin_token
+                    1
+                  \else:
+                    \if_catcode:w \exp_not:N #1 \c_group_end_token
+                      2
+                    \else:
+                      \if_catcode:w \exp_not:N #1 \c_space_token
+                        10
+                      \else:
+                        \token_if_cs:NTF #1 { 16 } { 13 }
+                      \fi:
+                    \fi:
+                  \fi:
+                \fi:
+              \fi:
+            \fi:
+          \fi:
+        \fi:
+      \fi:
+    \fi:
+    \group_align_safe_end:
+    \exp_stop_f:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \c_group_begin_token,
+%     \c_group_end_token,
+%     \c_math_toggle_token,
+%     \c_alignment_token,
+%     \c_parameter_token,
+%     \c_math_superscript_token,
+%     \c_math_subscript_token,
+%     \c_space_token,
+%     \c_catcode_letter_token,
+%     \c_catcode_other_token
+%   }
+%   我们定义这些有用的记号。花括号和空格记号必须
+%   手工完成：\cs{cs_new_eq:NN} 的正式参数说明符不
+%   覆盖它们，因此我们手工做。（按当前编码它对 \cs{cs_new_eq:NN} 会\emph{工作}，但那不是
+%   值得炫耀的好主意：我们希望人们坚持使用定义的接口，
+%   包括我们自己。）为使这些少数奇怪名字在适当时
+%   进入日志，需要手工应用 \cs{__kernel_chk_if_free_cs:N} 检查。
+%   
+%    \begin{macrocode}
+\group_begin:
+  \__kernel_chk_if_free_cs:N \c_group_begin_token
+  \tex_global:D \tex_let:D \c_group_begin_token {
+  \__kernel_chk_if_free_cs:N \c_group_end_token
+  \tex_global:D \tex_let:D \c_group_end_token }
+  \char_set_catcode_math_toggle:N \*
+  \cs_new_eq:NN \c_math_toggle_token *
+  \char_set_catcode_alignment:N \*
+  \cs_new_eq:NN \c_alignment_token *
+  \cs_new_eq:NN \c_parameter_token #
+  \cs_new_eq:NN \c_math_superscript_token ^
+  \char_set_catcode_math_subscript:N \*
+  \cs_new_eq:NN \c_math_subscript_token *
+  \__kernel_chk_if_free_cs:N \c_space_token
+  \use:n { \tex_global:D \tex_let:D \c_space_token = ~ } ~
+  \cs_new_eq:NN \c_catcode_letter_token a
+  \cs_new_eq:NN \c_catcode_other_token 1
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\c_@@_active_tl}
+%   不是隐式记号！
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N \*
+  \tl_const:Nn \c_@@_active_tl { \exp_not:N * }
+\group_end:
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{记号条件}
+%
+% \begin{macro}[pTF]{\token_if_group_begin:N}
+%   检查记号是否为开始组记号。我们用常量
+%   \cs{c_group_begin_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_group_begin:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_group_begin_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_group_end:N}
+%   检查记号是否为结束组记号。我们用常量
+%   \cs{c_group_end_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_group_end:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_group_end_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_math_toggle:N}
+%   检查记号是否为数学切换记号。我们用常量
+%   \cs{c_math_toggle_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_math_toggle:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_math_toggle_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_alignment:N}
+%   检查记号是否为对齐制表记号。我们用常量
+%   \cs{c_alignment_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_alignment:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_alignment_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_parameter:N}
+%   检查记号是否为参数记号。我们用常量
+%   \cs{c_parameter_token} 做此检查。我们必须稍微
+%   技巧性地对付 \TeX{} 以避免错误信息：在组内我们阻止
+%   \cs{c_parameter_token} 表现为宏参数字符。
+%   \cs{prg_new_conditional:Npnn} 的定义是全局的，因此它们
+%   在组后保留。
+%    \begin{macrocode}
+\group_begin:
+\cs_set_eq:NN \c_parameter_token \scan_stop:
+\prg_new_conditional:Npnn \token_if_parameter:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_parameter_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_math_superscript:N}
+%   检查记号是否为数学上标记号。我们用常量
+%   \cs{c_math_superscript_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_math_superscript:N #1
+  { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_math_superscript_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_math_subscript:N}
+%   检查记号是否为数学下标记号。我们用常量
+%   \cs{c_math_subscript_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_math_subscript:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_math_subscript_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_space:N}
+%   检查记号是否为空格记号。我们用常量
+%   \cs{c_space_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_space:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_space_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_letter:N}
+%   检查记号是否为字母记号。我们用常量
+%   \cs{c_catcode_letter_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_letter:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_catcode_letter_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_other:N}
+%   检查记号是否为其他字符记号。我们用常量
+%   \cs{c_catcode_other_token} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_other:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_catcode_other_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_active:N}
+%   检查记号是否为活跃字符记号。我们用常量
+%   \cs{c_@@_active_tl} 做此检查。一个技术要点是
+%   \cs{c_@@_active_tl} 实际上是展开为
+%   |\exp_not:N *| 的宏，其中 |*| 是活跃的。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_active:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_@@_active_tl
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_eq_meaning:NN}
+%   检查记号 |#1| 和 |#2| 是否具有相同意义。
+%    \begin{macrocode}
+\prg_new_eq_conditional:NNn \token_if_eq_meaning:NN \cs_if_eq:NN
+  { p , T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_eq_catcode:NN}
+%  检查记号 |#1| 和 |#2| 是否具有相同字符类别码。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_eq_catcode:NN #1#2 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \exp_not:N #2
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_eq_charcode:NN}
+%  检查记号 |#1| 和 |#2| 是否具有相同字符码。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_eq_charcode:NN #1#2 { p , T ,  F , TF }
+  {
+    \if_charcode:w \exp_not:N #1 \exp_not:N #2
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_macro:N}
+% \begin{macro}{\@@_if_macro_p:w}
+%   当记号是宏时，\cs{token_to_meaning:N} 总是输出
+%   类似 |\long macro:#1->#1| 的内容，因此我们可以天真地检查
+%   意义是否含 |->|。然而这可能在五个
+%   \tn[no-index]{...mark} 原语上失败，其意义形式为
+%   |...mark:|\meta{用户材料}。问题是
+%   \meta{用户材料} 可以含 |->|。
+%
+%   然而，只有字符、宏和标记可以含冒号
+%   字符。因此思路是抓取到第一个 |:|，并分析
+%   剩下的内容。然而，宏在 |macro:| 字符串之前可以有
+%   |\long|、|\protected| 或 |\outer|（\LaTeX3 未使用）的任意组合。
+%   因此我们只选意义中第一个 |ma| 和其后第一个 |:| 之间的部分。
+%   若此字符串是 |cro|，则我们有一个宏。
+%   若字符串是 |rk|，则我们有一个标记。
+%   字符串也可以是 |cro parameter character |，用于
+%   类别码异常的冒号（即 |#| 的通常类别码）。
+%   否则它为空。
+%
+%   这依赖于 |\long|、|\protected|、|\outer|
+%   不能含 |ma|，无论转义字符如何，
+%   即使转义字符是 |m|\ldots{}。
+%
+%   |ma| 和 |:| 都必须是字符类别码 $12$（其他），
+%   因此被去记号化。
+%
+%    \begin{macrocode}
+\use:e
+  {
+    \prg_new_conditional:Npnn \exp_not:N \token_if_macro:N #1
+      { p , T ,  F , TF }
+      {
+        \exp_not:N \exp_after:w \exp_not:N \@@_if_macro_p:w
+        \exp_not:N \token_to_meaning:N #1 \tl_to_str:n { ma : }
+          \s_@@_stop
+      }
+    \cs_new:Npn \exp_not:N  \@@_if_macro_p:w
+      #1 \tl_to_str:n { ma } #2 \c_colon_str #3 \s_@@_stop
+  }
+      {
+        \str_if_eq:nnTF { #2 } { cro }
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_cs:N}
+%   检查记号是否与控制序列具有相同字符类别码。这
+%   遵循与 \cs{token_if_letter:N} 等相同的模式。
+%   我们用 \cs{scan_stop:} 做此检查。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_cs:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \scan_stop:
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_expandable:N}
+%   检查记号是否可展开。我们利用 \TeX{} 的以下事实：
+%   若 \meta{记号} 可展开，\cs{exp_not:N} \meta{记号} 被临时转换为 \cs{scan_stop:}。
+%   \texttt{未定义} 记号不被视为可展开。嵌套条件没有问题，
+%   因为第三个 |#1| 只在不可展开时才被跳过（因此
+%   不属于 \TeX{} 的条件装置）。
+%   
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_expandable:N #1 { p , T ,  F , TF }
+  {
+    \exp_after:w \if_meaning:w \exp_not:N #1 #1
+      \prg_return_false:
+    \else:
+      \if_cs_exist:N #1
+        \prg_return_true:
+      \else:
+        \prg_return_false:
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \@@_delimit_by_char":w,
+%     \@@_delimit_by_count:w,
+%     \@@_delimit_by_dimen:w,
+%     \@@_delimit_by_ font:w,
+%     \@@_delimit_by_macro:w,
+%     \@@_delimit_by_muskip:w,
+%     \@@_delimit_by_skip:w,
+%     \@@_delimit_by_toks:w,
+%   }
+%   这些辅助函数在下方用于定义一些
+%   条件，它们检测其参数的 \tn{meaning} 是否以
+%   特定字符串开头。每个辅助函数取一个由字符串分隔的参数、
+%   一个由 \cs{s_@@_stop} 分隔的参数，
+%   返回第一个参数及其分隔符。此结果最终
+%   与另一个字符串比较。注意 ``font'' 辅助函数由空格后接
+%   ``\texttt{font}'' 分隔。这避免了下方对 \tn{font} 原语的
+%   不必要检查。
+%   
+%    \begin{macrocode}
+\group_begin:
+\cs_set_protected:Npn \@@_tmp:w #1
+  {
+    \use:e
+      {
+        \cs_new:Npn \exp_not:c { @@_delimit_by_ #1 :w }
+            ##1 \tl_to_str:n {#1} ##2 \s_@@_stop
+          { ##1 \tl_to_str:n {#1} }
+      }
+  }
+\@@_tmp:w { char" }
+\@@_tmp:w { count }
+\@@_tmp:w { dimen }
+\@@_tmp:w { ~ font }
+\@@_tmp:w { macro }
+\@@_tmp:w { muskip }
+\@@_tmp:w { skip }
+\@@_tmp:w { toks }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]
+%   {
+%     \token_if_chardef:N,               \token_if_mathchardef:N,
+%                                        \token_if_long_macro:N,
+%     \token_if_protected_macro:N,       \token_if_protected_long_macro:N,
+%     \token_if_font_selection:N,
+%     \token_if_dim_register:N,          \token_if_int_register:N,
+%     \token_if_muskip_register:N,
+%     \token_if_skip_register:N,         \token_if_toks_register:N,
+%   }
+%   这些条件中的每个都测试其参数的
+%   \tn{meaning} 是否以给定字符串开头。这本质上是通过
+%   让辅助函数抓取一个由字符串分隔的参数并
+%   测试该参数是否为空来完成的。当然，必须首先把此字符串的副本
+%   添加到 \tn{meaning} 末尾，以在其不含该字符串时
+%   避免参数失控。有两个
+%   复杂之处。第一，转义字符不是固定的，且
+%   不能包含在辅助函数的分隔符中（此
+%   函数不能即时定义，因为测试必须保持
+%   可展开）：而是用 \cs{str_if_eq:eeTF} 比
+%   较辅助函数的第一个参数（加上分
+%   隔符以避免尾随空格的复杂问题）
+%   与对控制序列应用 \cs{token_to_str:N} 的结果。第二，
+%   \tn{dimen} 或 \tn{dimen
+%   def} 等原语的 \tn{meaning}
+%   与 \tn{dimen}\texttt{123} 等寄存器以相同方式开头，
+%因此必须测试它们。
+%   
+%   用作分隔符的字符必须是字符类别码~$12$，
+%   
+%   通过 \cs{tl_to_str:n} 获取。这要求在 \texttt{e} 展开内做所有
+%   定义。用于定义每个条件的临时函数
+%   \cs{@@_tmp:w} 接收三个参数：条件的名称、辅助函数的分隔符
+%   （也用于命名辅助函数）、以及与之
+%   比较辅助函数结果的字符串。
+%   注意保护长宏的 \tn{meaning} 以
+%   |\protected\long macro| 开头，|\protected| 后无空格但 |\long| 后有空格，因此
+%混合使用 \cs{token_to_str:N} 和 \cs{tl_to_str:n}。
+%   
+%   对前六个条件，\cs{cs_if_exist:cT} 结果为
+%   \texttt{假}（归功于 \texttt{font} 的前导空格），
+%   代码归结为
+%   辅助函数对条件参数 |####1| 的 \tn{meaning} 结果与 |#3| 之间的
+%   字符串比较。两者都在
+%运行时求值，因为这对获得正确的转义字符很重要。
+%   
+%   其他五个条件有额外代码，把参数 |####1| 与两个 \TeX{} 原语比较，否则它们会被
+%   错误地识别为寄存器。尽管使用 \TeX{} 的
+%   原语条件构造，当 |####1| 本身是条件时这不会破坏，因为
+%   条件的分支只在 |####1| 是所测试的两个
+%   原语之一（它们不是 \TeX{} 条件）时才被跳过。
+%   
+%    \begin{macrocode}
+\group_begin:
+\cs_set_protected:Npn \@@_tmp:w #1#2#3
+  {
+    \use:e
+      {
+        \prg_new_conditional:Npnn \exp_not:c { token_if_ #1 :N } ##1
+          { p , T ,  F , TF }
+          {
+            \cs_if_exist:cT { tex_ #2 :D }
+              {
+                \exp_not:N \if_meaning:w ##1 \exp_not:c { tex_ #2 :D }
+                \exp_not:N \prg_return_false:
+                \exp_not:N \else:
+                \exp_not:N \if_meaning:w ##1 \exp_not:c { tex_ #2 def:D }
+                \exp_not:N \prg_return_false:
+                \exp_not:N \else:
+              }
+            \exp_not:N \str_if_eq:eeTF
+              {
+                \exp_not:N \exp_after:w
+                \exp_not:c { @@_delimit_by_ #2 :w }
+                \exp_not:N \token_to_meaning:N ##1
+                ? \tl_to_str:n {#2} \s_@@_stop
+              }
+              { \exp_not:n {#3} }
+              { \exp_not:N \prg_return_true: }
+              { \exp_not:N \prg_return_false: }
+            \cs_if_exist:cT { tex_ #2 :D }
+              {
+                \exp_not:N \fi:
+                \exp_not:N \fi:
+              }
+          }
+      }
+  }
+\@@_tmp:w { chardef } { char" } { \token_to_str:N \char" }
+\@@_tmp:w { mathchardef } { char" } { \token_to_str:N \mathchar" }
+\@@_tmp:w { long_macro } { macro } { \tl_to_str:n { \long } macro }
+\@@_tmp:w { protected_macro } { macro }
+  { \tl_to_str:n { \protected } macro }
+\@@_tmp:w { protected_long_macro } { macro }
+  { \token_to_str:N \protected \tl_to_str:n { \long } macro }
+\@@_tmp:w { font_selection } { ~ font } { select ~ font }
+\@@_tmp:w { dim_register } { dimen } { \token_to_str:N \dimen }
+\@@_tmp:w { int_register } { count } { \token_to_str:N \count }
+\@@_tmp:w { muskip_register } { muskip } { \token_to_str:N \muskip }
+\@@_tmp:w { skip_register } { skip } { \token_to_str:N \skip }
+\@@_tmp:w { toks_register } { toks } { \token_to_str:N \toks }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_control_word:N}
+% \begin{macro}[EXP]{\@@_if_control_word_aux:w}
+%   这检查记号是否由转义字符后接
+%   一个或多个字母组成。由于 |#1| 可能是 let 到
+%   \cs{else:} 或 \cs{fi:} 等的控制符号，我们用辅助函数
+%   抓取第二个 \cs{if:w}。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_control_word:N #1 { p , T , F , TF }
+  {
+    \if:w \exp_not:N #1 \token_to_str:N #1
+      \@@_if_control_word_false:w
+    \fi:
+    \if:w 0 \tex_strcmp:D { \exp_not:N #1 } { \token_to_str:N #1 }
+      \@@_if_control_word_false:w
+    \fi:
+    \if_true:
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\cs_new:Npn \@@_if_control_word_false:w \fi: #1 \if_true: { \fi: \if_false: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \begin{macro}[pTF]{\token_if_control_symbol:N}
+% \begin{macro}[EXP]{\@@_if_control_symbol_false:w}
+%   类似的方案，但我们需要测试空格行为，然后测试是否
+%   在处理控制序列。此处不用担心
+%   悬挂记号。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_control_symbol:N #1 { p , T , F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \scan_stop:
+    \else:
+      \@@_if_control_symbol_false:w
+    \fi:
+    \if:w 0 \tex_strcmp:D { \exp_not:N #1 } { \token_to_str:N #1 }
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\cs_new:Npn \@@_if_control_symbol_false:w \fi: \if:w 0 \tex_strcmp:D #1#2
+  { \fi: \if_false: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_primitive:N}
+% \begin{macro}{\@@_if_primitive:NNw,
+%     \@@_if_primitive_space:w,
+%     \@@_if_primitive_nullfont:N,
+%     \@@_if_primitive_loop:N,
+%     \@@_if_primitive:Nw,
+%     \@@_if_primitive_undefined:N,
+%     \@@_if_primitive_lua:N}
+%^^A 见 http://groups.google.com/group/comp.text.tex/browse_thread/thread/0a72666873f8753d#
+%
+%   我们首先滤掉宏，因为它们否则会在后文造成无尽麻烦。
+%   
+%原语几乎总是通过以下事实区分：
+%   \cs{token_to_meaning:N} 的结果只由字母组成。其他
+%   记号要么有空格（如 |the letter A|）、
+%   数字
+%   （如 |\count123|）或双引号（如 |\char"A|）。
+%
+%   十个例外：一方面，\cs{tex_undefined:D} 不是
+%   原语，但其意义是 |undefined|，只含字母；
+%   另一方面，\tn{space}、\tn{italiccorr}、
+%   \tn{hyphen}、\tn{firstmark}、\tn{topmark}、
+%   \tn{botmark}、\tn{splitfirstmark}、\tn{splitbotmark}
+%   和 \tn{nullfont} 是原语，但意义中含非字母。
+%   
+%我们首先从意义中去掉前两个（非空格）字符。
+%   
+%   这去掉转义字符（根据 \tn{endlinechar} 可能不存在），
+%   并处理三个例外：\tn{space}、\tn{italiccorr}
+%   和 \tn{hyphen}，
+%   其意义至多两个字符。
+%   这留下一个以某个 |:| 和 \cs{s_@@_stop} 结尾的字符串。
+%
+%   五个 \tn[no-index]{...mark} 原语各自的意义
+%   形式为 \meta{字母}|:|\meta{用户材料}。换言之，
+%   第一个非字母是冒号。我们去掉第一个冒号后的一切。
+%   
+%现在我们剩下一个字符串，必须分析它。对原语，
+%   它只含字母。对非原语，它含
+%   |"|、空格或数字。还有两个例外：\cs{tex_undefined:D}，
+%   它不是原语；以及 \tn{nullfont}，它是原语。
+%   
+%空格不能以无分隔方式抓取，因此我们单独检查。
+%   若有空格，我们测试 \tn{nullfont}。
+%   否则我们逐字符检查，停在第一个
+%   小于 |`A| 的字符（这不完全是\enquote{只含字母}测试，
+%   但在此上下文中足够接近）。
+%   若此第一个字符是 |:|，
+%   则我们有一个原语
+%   或 \cs{tex_undefined:D}；若它是 |"| 或数字，
+%   则记号不是原语。
+%
+%   对 \LuaTeX{}，我们用不同的实现，只查看记号的
+%   命令码并与非原语列表比较。
+%   同样，\tn{nullfont} 是特殊情形，因为它是唯一具有
+%   通常非原语 |set_font| 命令码的原语。
+%
+%   在 LuaMeta\TeX{} 中一些命令名不同，因此我们检查
+%   两个版本。第一个总是 \LuaTeX{} 版本。
+%
+%    \begin{macrocode}
+\sys_if_engine_luatex:TF
+  {
+%</code>
+%<*lua>
+do
+  local get_command = token.get_command
+  local get_index = token.get_index
+  local get_mode = token.get_mode or token.get_index
+  local cmd = command_id
+  local set_font = cmd'get_font'
+  local biggest_char = token.biggest_char and token.biggest_char()
+                    or status.getconstants().max_character_code
+
+  local mode_below_biggest_char = {}
+  local index_not_nil = {}
+  local mode_not_null = {}
+  local non_primitive = {
+    [cmd'left_brace'] = true,
+    [cmd'right_brace'] = true,
+    [cmd'math_shift'] = true,
+    [cmd'mac_param' or cmd'parameter'] = mode_below_biggest_char,
+    [cmd'sup_mark' or cmd'superscript'] = true,
+    [cmd'sub_mark' or cmd'subscript'] = true,
+    [cmd'endv' or cmd'ignore'] = true,
+    [cmd'spacer'] = true,
+    [cmd'letter'] = true,
+    [cmd'other_char'] = true,
+    [cmd'tab_mark' or cmd'alignment_tab'] = mode_below_biggest_char,
+    [cmd'char_given'] = true,
+    [cmd'math_given' or 'math_char_given'] = true,
+    [cmd'xmath_given' or 'math_char_xgiven'] = true,
+    [cmd'set_font'] = mode_not_null,
+    [cmd'undefined_cs'] = true,
+    [cmd'call'] = true,
+    [cmd'long_call' or cmd'protected_call'] = true,
+    [cmd'outer_call' or cmd'tolerant_call'] = true,
+    [cmd'long_outer_call' or cmd'tolerant_protected_call'] = true,
+    [cmd'assign_glue' or cmd'register_glue'] = index_not_nil,
+    [cmd'assign_mu_glue' or cmd'register_mu_glue' or cmd'register_muglue'] = index_not_nil,
+    [cmd'assign_toks' or cmd'register_toks'] = index_not_nil,
+    [cmd'assign_int' or cmd'register_int' or cmd'register_integer'] = index_not_nil,
+    [cmd'assign_attr' or cmd'register_attribute'] = true,
+    [cmd'assign_dimen' or cmd'register_dimen' or cmd'register_dimension'] = index_not_nil,
+  }
+
+  luacmd("@@_if_primitive_lua:N", function()
+    local tok = get_next()
+    local is_non_primitive = non_primitive[get_command(tok)]
+    return put_next(
+           is_non_primitive == true
+             and false_tok
+        or is_non_primitive == nil
+             and true_tok
+        or is_non_primitive == mode_not_null
+             and (get_mode(tok) == 0 and true_tok or false_tok)
+        or is_non_primitive == index_not_nil
+             and (get_index(tok) and false_tok or true_tok)
+        or is_non_primitive == mode_below_biggest_char
+             and (get_mode(tok) > biggest_char and true_tok or false_tok))
+  end, "global")
+end
+%</lua>
+%<*code>
+    \prg_new_conditional:Npnn \token_if_primitive:N #1 { p , T , F , TF }
+      {
+        \@@_if_primitive_lua:N #1
+      }
+  }
+  {
+    \tex_global:D \tex_chardef:D \c_@@_A_int = `A ~ %
+    \use:e
+      {
+        \prg_new_conditional:Npnn \exp_not:N \token_if_primitive:N #1
+          { p , T , F , TF }
+          {
+            \exp_not:N \token_if_macro:NTF #1
+              \exp_not:N \prg_return_false:
+              {
+                \exp_not:N \exp_after:w \exp_not:N \@@_if_primitive:NNw
+                \exp_not:N \token_to_meaning:N #1
+                  \tl_to_str:n { : : : } \s_@@_stop #1
+              }
+          }
+        \cs_new:Npn \exp_not:N \@@_if_primitive:NNw
+          #1#2 #3 \c_colon_str #4 \s_@@_stop
+          {
+            \exp_not:N \tl_if_empty:oTF
+              { \exp_not:N \@@_if_primitive_space:w #3 ~ }
+              {
+                \exp_not:N \@@_if_primitive_loop:N #3
+                  \c_colon_str \s_@@_stop
+              }
+              { \exp_not:N \@@_if_primitive_nullfont:N }
+          }
+      }
+    \cs_new:Npn \@@_if_primitive_space:w #1 ~ { }
+    \cs_new:Npn \@@_if_primitive_nullfont:N #1
+      {
+        \if_meaning:w \tex_nullfont:D #1
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+    \cs_new:Npn \@@_if_primitive_loop:N #1
+      {
+        \if_int_compare:w `#1 < \c_@@_A_int %
+          \exp_after:w \@@_if_primitive:Nw
+          \exp_after:w #1
+        \else:
+          \exp_after:w \@@_if_primitive_loop:N
+        \fi:
+      }
+    \cs_new:Npn \@@_if_primitive:Nw #1 #2 \s_@@_stop
+      {
+        \if:w : #1
+          \exp_after:w \@@_if_primitive_undefined:N
+        \else:
+          \prg_return_false:
+          \exp_after:w \use_none:n
+        \fi:
+      }
+    \cs_new:Npn \@@_if_primitive_undefined:N #1
+      {
+        \if_cs_exist:N #1
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP, noTF]
+%   {\token_case_catcode:Nn, \token_case_charcode:Nn, \token_case_meaning:Nn}
+% \begin{macro}[EXP]{\@@_case:NNnTF, \@@_case:NNw, \@@_case_end:nw}
+%   此处的目的是允许 case 语句用已知次数的展开
+%   （两次）求值，且无需
+%   使用显式\enquote{递归结束}标记。
+%   这通过把测试输入作为最终 case 实现，
+%   因为它总是为真。技巧是整理
+%   输出，使适当的 case 代码加上
+%   \texttt{真} 或 \texttt{假} 分支代码被插入。
+%    \begin{macrocode}
+\cs_new:Npn \token_case_catcode:Nn #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_catcode:NNTF #1 {#2} { } { } }
+\cs_new:Npn \token_case_catcode:NnT #1#2#3
+  { \exp:w \@@_case:NNnTF \token_if_eq_catcode:NNTF #1 {#2} {#3} { } }
+\cs_new:Npn \token_case_catcode:NnF #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_catcode:NNTF #1 {#2} { } }
+\cs_new:Npn \token_case_catcode:NnTF
+  { \exp:w \@@_case:NNnTF \token_if_eq_catcode:NNTF }
+\cs_new:Npn \token_case_charcode:Nn #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_charcode:NNTF #1 {#2} { } { } }
+\cs_new:Npn \token_case_charcode:NnT #1#2#3
+  { \exp:w \@@_case:NNnTF \token_if_eq_charcode:NNTF #1 {#2} {#3} { } }
+\cs_new:Npn \token_case_charcode:NnF #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_charcode:NNTF #1 {#2} { } }
+\cs_new:Npn \token_case_charcode:NnTF
+  { \exp:w \@@_case:NNnTF \token_if_eq_charcode:NNTF }
+\cs_new:Npn \token_case_meaning:Nn #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_meaning:NNTF #1 {#2} { } { } }
+\cs_new:Npn \token_case_meaning:NnT #1#2#3
+  { \exp:w \@@_case:NNnTF \token_if_eq_meaning:NNTF #1 {#2} {#3} { } }
+\cs_new:Npn \token_case_meaning:NnF #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_meaning:NNTF #1 {#2} { } }
+\cs_new:Npn \token_case_meaning:NnTF
+  { \exp:w \@@_case:NNnTF \token_if_eq_meaning:NNTF }
+\cs_new:Npn \@@_case:NNnTF #1#2#3#4#5
+  {
+    \@@_case:NNw #1 #2 #3 #2 { }
+    \s_@@_mark {#4}
+    \s_@@_mark {#5}
+    \s_@@_stop
+  }
+\cs_new:Npn \@@_case:NNw #1#2#3#4
+  {
+    #1 #2 #3
+      { \@@_case_end:nw {#4} }
+      { \@@_case:NNw #1 #2 }
+  }
+%    \end{macrocode}
+%   整理递归时有两种结果。若命中所搜的某个 case，
+%   则 |#1| 是要插入的代码，
+%   |#2| 是要检查的\emph{下一个} case，|#3| 是
+%   其余所有 case 代码。这意味着 |#4| 是 \texttt{真}
+%   分支代码，|#5| 整理多余的 \cs{s_@@_mark} 和
+%   \texttt{假} 分支。另一方面，若无一 case 匹配，
+%   则我们用把搜索与自身比较的\enquote{终止} case 到达此处。
+%   这意味着 |#1| 为空，|#2| 是
+%   第一个 \cs{s_@@_mark}，因此 |#4| 是 \texttt{假} 代码（
+%   \texttt{真} 代码被 |#3| 收拾掉）。
+%    \begin{macrocode}
+\cs_new:Npn \@@_case_end:nw #1#2#3 \s_@@_mark #4#5 \s_@@_stop
+  { \exp_end: #1 #4 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{向前查看下一个记号}
+%
+%    \begin{macrocode}
+%<@@=peek>
+%    \end{macrocode}
+%
+% 向前查看用两部分机制实现。
+% 外层为低层材料提供定义好的接口。
+% 这允许大量代码共享。有四种
+% 情形：
+% \begin{enumerate}
+%   \item 查看下一个记号；
+%   \item 查看下一个非空格记号；
+%   \item 查看下一个记号并去掉它；
+%   \item 查看下一个非空格记号并去掉它。
+% \end{enumerate}
+%
+% \begin{variable}{\l_peek_token}
+% \begin{variable}{\g_peek_token}
+%   公开记录的存储记号：所 peek 的记号。
+%    \begin{macrocode}
+\cs_new_eq:NN \l_peek_token ?
+\cs_new_eq:NN \g_peek_token ?
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_search_token}
+%   要搜索的记号，作为隐式记号：
+%   \emph{参见}~\cs{l_@@_search_tl}。
+%    \begin{macrocode}
+\cs_new_eq:NN \l_@@_search_token ?
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_search_tl}
+%   要搜索的记号，作为显式记号：
+%   \emph{参见}~\cs{l_@@_search_token}。
+%    \begin{macrocode}
+\tl_new:N \l_@@_search_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}
+%   {\@@_true:w, \@@_true_aux:w, \@@_false:w, \@@_tmp:w}
+%   分支和去空格代码使用的函数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_true:w  { }
+\cs_new:Npn \@@_true_aux:w  { }
+\cs_new:Npn \@@_false:w { }
+\cs_new:Npn \@@_tmp:w { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\s_@@_mark,\s_@@_stop}
+%   内部扫描标记。
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_use_none_delimit_by_s_stop:w}
+%   吞掉直到扫描标记的函数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_use_none_delimit_by_s_stop:w #1 \s_@@_stop { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\peek_after:Nw}
+% \begin{macro}{\peek_gafter:Nw}
+%   \tn{futurelet} 的简单包装：此处不吸收
+%   参数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \peek_after:Nw
+  { \tex_futurelet:D \l_peek_token }
+\cs_new_protected:Npn \peek_gafter:Nw
+  { \tex_global:D \tex_futurelet:D \g_peek_token }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_true_remove:w}
+%   去掉下一个记号然后重新获得控制的函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_true_remove:w
+  {
+    \tex_afterassignment:D \@@_true_aux:w
+    \cs_set_eq:NN \@@_tmp:w
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\peek_remove_spaces:n, \@@_remove_spaces:}
+%   反复用 \cs{@@_true_remove:w} 去掉一个空格并调用
+%   \cs{@@_true_aux:w}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \peek_remove_spaces:n #1
+  {
+    \cs_set:Npe \@@_false:w { \exp_not:n {#1} }
+    \group_align_safe_begin:
+    \cs_set:Npn \@@_true_aux:w { \peek_after:Nw \@@_remove_spaces: }
+    \@@_true_aux:w
+  }
+\cs_new_protected:Npn \@@_remove_spaces:
+  {
+    \if_meaning:w \l_peek_token \c_space_token
+      \exp_after:w \@@_true_remove:w
+    \else:
+      \group_align_safe_end:
+      \exp_after:w \@@_false:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\peek_remove_filler:n}
+% \begin{macro}{\@@_remove_filler:w}
+% \begin{macro}{\@@_remove_filler:}
+% \begin{macro}{\@@_remove_filler_expand:w}
+%   此处我们展开输入，去掉空格和 \cs{scan_stop:} 记号，直到
+%   到达不可展开记号。在那个阶段我们重新插入有效载荷。
+%   为处理 |&| 记号的问题，我们必须把对齐安全
+%   组放在正确位置。
+%    \begin{macrocode}
+\cs_new_protected:Npn \peek_remove_filler:n #1
+  {
+    \cs_set:Npn \@@_true_aux:w { \@@_remove_filler:w }
+    \cs_set:Npe \@@_false:w
+      {
+        \exp_not:N \group_align_safe_end:
+        \exp_not:n {#1}
+      }
+    \group_align_safe_begin:
+    \@@_remove_filler:w
+  }
+\cs_new_protected:Npn \@@_remove_filler:w
+  {
+    \exp_after:w \peek_after:Nw \exp_after:w \@@_remove_filler:
+    \exp:w \exp_end_continue_f:w
+  }
+%    \end{macrocode}
+%   此处我们可以嵌套条件，因为 \cs{l_peek_token} 只在
+%   嵌套条件中是空格时才被跳过：条件或外部记号没有
+%   问题。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_remove_filler:
+  {
+    \if_catcode:w \exp_not:N \l_peek_token \c_space_token
+      \exp_after:w \@@_true_remove:w
+    \else:
+      \if_meaning:w \l_peek_token \scan_stop:
+        \exp_after:w \exp_after:w \exp_after:w
+          \@@_true_remove:w
+      \else:
+        \exp_after:w \exp_after:w \exp_after:w
+          \@@_remove_filler_expand:w
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+%   为以 \TeX{} 相同的方式处理未定义控制序列，
+%   我们需要手动检查展开。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_remove_filler_expand:w
+  {
+    \exp_after:w \if_meaning:w \exp_not:N \l_peek_token \l_peek_token
+      \exp_after:w \@@_false:w
+    \else:
+      \exp_after:w \@@_remove_filler:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_token_generic_aux:NNNTF}
+%   通用函数以隐式和
+%   显式两种模式存储测试记号，并把 \texttt{真} 和 \texttt{假} 代码作为
+%   记号列表存储。两个分支必须在此被吸收，
+%   因为输入流需要为 peek 函数本身清理。
+%   此处 |#1| 在去掉记号时是 \cs{@@_true_remove:w}，
+%   否则是 \cs{@@_true_aux:w}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_token_generic_aux:NNNTF #1#2#3#4#5
+  {
+    \group_align_safe_begin:
+    \cs_set_eq:NN \l_@@_search_token #3
+    \tl_set:Nn \l_@@_search_tl {#3}
+    \cs_set:Npe \@@_true_aux:w
+      {
+        \exp_not:N \group_align_safe_end:
+        \exp_not:n {#4}
+      }
+    \cs_set_eq:NN \@@_true:w #1
+    \cs_set:Npe \@@_false:w
+      {
+        \exp_not:N \group_align_safe_end:
+        \exp_not:n {#5}
+      }
+    \peek_after:Nw #2
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[TF]{\@@_token_generic:NN, \@@_token_remove_generic:NN}
+%   去掉记号时需要调用做实际工作的辅助
+%   函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_token_generic:NNTF
+  { \@@_token_generic_aux:NNNTF \@@_true_aux:w }
+\cs_new_protected:Npn \@@_token_generic:NNT #1#2#3
+  { \@@_token_generic:NNTF #1 #2 {#3} { } }
+\cs_new_protected:Npn \@@_token_generic:NNF #1#2#3
+  { \@@_token_generic:NNTF #1 #2 { } {#3} }
+\cs_new_protected:Npn \@@_token_remove_generic:NNTF
+  { \@@_token_generic_aux:NNNTF \@@_true_remove:w }
+\cs_new_protected:Npn \@@_token_remove_generic:NNT #1#2#3
+  { \@@_token_remove_generic:NNTF #1 #2 {#3} { } }
+\cs_new_protected:Npn \@@_token_remove_generic:NNF #1#2#3
+  { \@@_token_remove_generic:NNTF #1 #2 { } {#3} }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_execute_branches_meaning:}
+%   意义测试很直接。
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_branches_meaning:
+  {
+    \if_meaning:w \l_peek_token \l_@@_search_token
+      \exp_after:w \@@_true:w
+    \else:
+      \exp_after:w \@@_false:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_execute_branches_catcode:, \@@_execute_branches_charcode:}
+% \begin{macro}
+%   {
+%     \@@_execute_branches_catcode_aux:    ,
+%     \@@_execute_branches_catcode_auxii:N ,
+%     \@@_execute_branches_catcode_auxiii:
+%   }
+%   字符类别码和字符码测试非常相似，为使用
+%   相同的辅助函数，我们做一点奇怪的事：在找到
+%   这些测试的操作数之前触发 \cs{if_catcode:w} 和 \cs{if_charcode:w}，
+%   
+%   操作数只在 |auxii:N| 和
+%   |auxiii:| 辅助函数中给出。对我们的目的，peek 函数后可能跟随
+%   三类记号：
+%     \begin{itemize}
+%       \item 不等于非活跃字符记号的控制序列（如宏、原语）；
+%     \item 不等于非活跃字符记号的活跃字符（如宏、原语）；
+%       \item 显式非活跃字符记号，或等于非活跃字符记号的控制序列
+%     或活跃字符。
+%       \end{itemize}
+%   前两种情形不能简单地用 \TeX{} 的
+%   \tn{futurelet} 区分，因为我们只能以那种方式访问记号的 \tn{meaning}。
+%   在这些情形中，通过与 \cs{scan_stop:} 比较检测到，
+%   我们抓取后续记号，并
+%   与存储在 \cs{l_@@_search_tl} 中的显式搜索记号显式比较。
+%   \cs{exp_not:N} 阻止外部宏
+%   （来自非 \LaTeX3 代码）爆炸。在第三种情形中，
+%   \cs{l_peek_token} 足以做测试，
+%   我们再次
+%   与显式搜索记号比较。与 peek 记号一样，搜索记号可以是上述三种类型之一，
+%   因此需要使用传给 peek 函数的显式记号。
+%   
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_branches_catcode:
+  { \if_catcode:w \@@_execute_branches_catcode_aux: }
+\cs_new:Npn \@@_execute_branches_charcode:
+  { \if_charcode:w \@@_execute_branches_catcode_aux: }
+\cs_new:Npn \@@_execute_branches_catcode_aux:
+  {
+        \if_catcode:w \exp_not:N \l_peek_token \scan_stop:
+          \exp_after:w \exp_after:w
+          \exp_after:w \@@_execute_branches_catcode_auxii:N
+          \exp_after:w \exp_not:N
+        \else:
+          \exp_after:w \@@_execute_branches_catcode_auxiii:
+        \fi:
+  }
+\cs_new:Npn \@@_execute_branches_catcode_auxii:N #1
+  {
+        \exp_not:N #1
+        \exp_after:w \exp_not:N \l_@@_search_tl
+      \exp_after:w \@@_true:w
+    \else:
+      \exp_after:w \@@_false:w
+    \fi:
+    #1
+  }
+\cs_new:Npn \@@_execute_branches_catcode_auxiii:
+  {
+        \exp_not:N \l_peek_token
+        \exp_after:w \exp_not:N \l_@@_search_tl
+      \exp_after:w \@@_true:w
+    \else:
+      \exp_after:w \@@_false:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[TF]
+%   {
+%     \peek_catcode:N,
+%     \peek_catcode_remove:N,
+%     \peek_charcode:N,
+%     \peek_charcode_remove:N,
+%     \peek_meaning:N,
+%     \peek_meaning_remove:N,
+%   }
+%   公开函数本身不能用
+%   \cs{prg_new_protected_conditional:Npnn} 定义。而是 |TF|、|T|、|F| 变体
+%   用 \cs{@@_token_generic:NNTF} 或 \cs{@@_token_remove_generic:NNTF} 的相应变体定义，
+%   第一个参数为 \cs{@@_execute_branches_catcode:}、
+%   \cs{@@_execute_branches_charcode:} 或
+%   \cs{@@_execute_branches_meaning:} 之一。
+%   
+%    \begin{macrocode}
+\tl_map_inline:nn { { catcode } { charcode } { meaning } }
+  {
+    \tl_map_inline:nn { { } { _remove } }
+      {
+        \tl_map_inline:nn { { TF } { T } { F } }
+          {
+            \cs_new_protected:cpe { peek_ #1 ##1 :N ####1 }
+              {
+                \exp_not:c { @@_token ##1 _generic:NN ####1 }
+                \exp_not:c { @@_execute_branches_ #1 : }
+              }
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[TF]{\peek_N_type:}
+% \begin{macro}
+%   {\@@_execute_branches_N_type:, \
+%   @@_N_type:w, \@@_N_type_aux:nnw}
+%   所有记号都是 \texttt{N} 型记号，除了四种情形：
+%   开始组记号、结束组记号、字符码~$32$ 的空格记号、
+%   以及外部记号。由于 \cs{l_peek_token} 可能是
+%   外部的，我们不能用方便的 \cs{bool_if:nTF} 函数，
+%   必须诉诸用 \tn{ifodd} 展开一组测试的旧技巧。此测试的
+%   \texttt{假} 分支在记号是前三种非 \texttt{N} 型记号之一时取
+%   （显式或隐式），因此我们调用 \cs{@@_false:w}。在
+%   \texttt{真} 分支中，我们必须检测外部记号，而对非外部记号
+%   不过多影响性能。第一个过滤器是在 \cs{l_peek_token} 的 \tn{meaning} 中
+%   搜索 \texttt{outer}。
+%   若不存在，\cs{@@_use_none_delimit_by_s_stop:w} 清理，
+%   我们调用 \cs{@@_true:w}。否则，记号可以是非外部
+%   宏或参数或替换文本中含 \texttt{outer} 的原语标记，
+%   可以是原语 \tn{outer}，或
+%   可以是外部记号。宏和标记在第一个 \texttt{outer} 出现之前的部分中有 \texttt{ma}；
+%   \tn{outer} 的意义在 \texttt{outer} 之后什么也没有，与外部
+%   宏相反；这覆盖了所有情形，适当调用 \cs{@@_true:w} 或
+%   \cs{@@_false:w}。此处没有 \meta{搜索
+%   记号}，因此我们把一个虚拟 \cs{scan_stop:} 传给
+%     \cs{@@_token_generic:NNTF} 函数。
+%   
+%    \begin{macrocode}
+\group_begin:
+  \cs_set_protected:Npn \@@_tmp:w #1 \s_@@_stop
+    {
+      \cs_new_protected:Npn \@@_execute_branches_N_type:
+        {
+          \if_int_odd:w
+              \if_catcode:w \exp_not:N \l_peek_token {   \c_zero_int \fi:
+              \if_catcode:w \exp_not:N \l_peek_token }   \c_zero_int \fi:
+              \if_meaning:w \l_peek_token \c_space_token \c_zero_int \fi:
+              \c_one_int
+            \exp_after:w \@@_N_type:w
+              \token_to_meaning:N \l_peek_token
+              \s_@@_mark \@@_N_type_aux:nnw
+              #1 \s_@@_mark \@@_use_none_delimit_by_s_stop:w
+              \s_@@_stop
+            \exp_after:w \@@_true:w
+          \else:
+            \exp_after:w \@@_false:w
+          \fi:
+        }
+      \cs_new_protected:Npn \@@_N_type:w ##1 #1 ##2 \s_@@_mark ##3
+        { ##3 {##1} {##2} }
+    }
+  \exp_after:w \@@_tmp:w \tl_to_str:n { outer } \s_@@_stop
+\group_end:
+\cs_new_protected:Npn \@@_N_type_aux:nnw #1 #2 #3 \fi:
+  {
+    \fi:
+    \tl_if_in:noTF {#1} { \tl_to_str:n {ma} }
+      { \@@_true:w }
+      { \tl_if_empty:nTF {#2} { \@@_true:w } { \@@_false:w } }
+  }
+\cs_new_protected:Npn \peek_N_type:TF
+  {
+    \@@_token_generic:NNTF
+      \@@_execute_branches_N_type: \scan_stop:
+  }
+\cs_new_protected:Npn \peek_N_type:T
+  { \@@_token_generic:NNT \@@_execute_branches_N_type: \scan_stop: }
+\cs_new_protected:Npn \peek_N_type:F
+  { \@@_token_generic:NNF \@@_execute_branches_N_type: \scan_stop: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

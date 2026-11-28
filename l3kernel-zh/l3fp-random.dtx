@@ -1,0 +1,633 @@
+% \iffalse meta-comment
+%
+%% 文件：l3fp-random.dtx
+%
+% 版权所有 (C) 2016-2026 LaTeX 项目组
+%
+% 本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+% 无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+% 该许可证的最新版本位于
+% 如下文件中：
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% 本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+% 该宏包集中的所有文件必须一起分发。
+%
+% -----------------------------------------------------------------------
+%
+% 该宏包集的开发版本可以在
+%
+%    https://github.com/latex3/latex3
+%
+% 找到，供感兴趣的人士使用。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3fp-random} 模块\\
+%   浮点数随机数
+% }
+% \author{^^A
+%  \LaTeX{} 项目组\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3fp-random} 实现}
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=fp>
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]{\@@_parse_word_rand:N , \@@_parse_word_randint:N}
+%   这些函数可能接收可变数量的参数。我们
+%   不使用参数 |?|。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_word_rand:N
+  { \@@_parse_function:NNN \@@_rand_o:Nw ? }
+\cs_new:Npn \@@_parse_word_randint:N
+  { \@@_parse_function:NNN \@@_randint_o:Nw ? }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{引擎支持}
+%
+% 显然，下文的每一个\enquote{随机}都指
+% \enquote{伪随机}，因为我们无法访问熵（除了一个非常不可靠的熵源：
+% 运行某些代码所花费的时间
+% ）。
+%
+% 原语随机数生成器（RNG）由
+% \cs{tex_uniformdeviate:D} 提供。在底层，它维护一个
+% 由 $55$ 个 $28$ 位数组成的数组，用线性递推关系
+% （类似斐波那契数列）模 $2^{28}$ 更新。当调用
+% \cs{tex_uniformdeviate:D} \meta{整数} 被调用时（为简洁记
+% $N$ 为该 \meta{整数}），从数组中读出下一个 $28$ 位数，
+% 乘以 $N/2^{28}$ 并舍入。为防止 $0$ 和 $N$ 出现频率
+% 只有其他数字的一半，它们都被映射到
+% 结果 $0$。
+%
+% 这一过程意味着 \cs{tex_uniformdeviate:D} 只有在
+% $N$ 整除 $2^{28}$ 时才给出 $0$ 到 $N-1$ 的均匀分布，因此我们
+% 主要用这样的 $2$ 的幂作为参数调用 RNG。若 $N$
+% 不整除 $2^{28}$，则相对不均匀度（得到不同数字的概率之差）约为
+% $N/2^{28}$。这意味着检测固定值 X 的概率偏离 $1/N$ 需要
+% 约 $2^{56}/N$ 次随机试验。但集体模式可将其降至约
+% $2^{56}/N^2$。例如当 $N=3\times 2^{k}$ 时，此类随机数模 $3$ 的
+% 重分布有偏，不均匀度约为 $2^k/2^{28}$（比直接取 $N=3$ 时的
+% 约 $3/2^{28}$ 不均匀度差得多）。这在约
+% $2^{56}/2^{2k} = 9\cdot 2^{56}/N^2$ 个随机数后可检测。对于 $k=15$，
+% $N=98304$，这意味着约 $2^{26}$ 次 RNG 调用
+% （实验表明在 2 GHz 处理器上至少需要 16 秒）。
+% 虽然这种偏差不算大，但它令人不安地接近问题边缘，
+% 而且随 $N$ 增大而恶化。
+% 在我们的代码中，我们将因此组合多个
+% RNG 结果。
+% 
+% 该 RNG 有三种意外相关。首先，一切
+% 都是模 $2^{28}$ 线性的，因此随机数的最低 $k$ 位
+%只依赖于种子的最低 $k$ 位（当然还有
+% 自设置种子以来调用 RNG 的次数）。从 $0$ 到 $N-1$ 获取数字的
+% 推荐方法是按引擎 RNG 的方式缩放
+% 原始 $28$ 位整数，如引擎 RNG 所做的那样。我们将更进一步，
+% 实际上通常会丢弃一些最低位。
+% 
+% 其次，假设我们用相同的参数 $N$ 调用 RNG 以得到
+% $[0,N-1]$ 中的一组 $K$ 个整数（丢弃重复），并
+%假设 $N>K^3$ 且 $K>55$。从先前的 $28$ 位数构造更多
+% $28$ 位数所用的递推是线性的：
+% $x_n = x_{n-55} - x_{n-24}$ 或 $x_n = x_{n-55}-x_{n-24}+2^{28}$。
+% 
+% 缩放并舍入后，我们发现结果 $N_n\in[0,N-1]$
+% 落在 $N_{n-55} - N_{n-24} + \{-1,0,1\}$ 模 $N$ 之中
+% （更详细的分析表明 $0$ 出现的频率接近
+% $3/4$）。由此产生的集合中，满足 $a=b+c$ 模 $N$ 的三元组 $(a,b,c)$ 比预期多。
+% 具体来说，它将有约
+% $(K-55)\times 3/4$ 个这样的三元组，而预期为 $K^3/(6N)$。
+% 这在 $N=2^{18}>55^3$ 附近开始可检测（若
+% 同时跟踪位置则更早，但这比看起来更微妙，因为
+% 引擎是反向读取 $28$ 位整数数组的）。
+% 希望这种相关性足够微妙，不影响实际文档，
+% 因此我们不专门缓解它。
+% 
+% 由于我们通常每个 \cs{int_rand:nn} 调用两次 RNG，我们
+% 需要研究 $x_{2n}$ 之间的线性关系，以及
+% $x_{2n+1}$ 之间的线性关系。这些关系
+% 的系数将比 $\pm 1$ 更复杂，从而缓解了
+% 问题。
+% 
+%第三，考虑连续批次的 $165$ 次 RNG 调用（用
+% 参数 $2^{28}$ 或例如参数 $2$），则大多数
+% 批次中奇数比偶数多。注意这并不意味着
+% 总体上奇数比偶数多。类似问题在
+% Knuth 的 TAOCP 第 2 卷习题 3.3.2-31 附近讨论。我们
+% 对此没有缓解策略。
+% 
+%理想情况下，我们的算法应该：
+% \begin{itemize}
+% \item 均匀。结果应尽可能均匀，假设
+% RNG 的底层 $28$ 位整数是均匀的。
+%   \item 不相关。结果不应有可检测的
+% 不同种子之间的相关性，类似于前面提到的最低位相关性。
+%   \item 快速。算法在 \TeX{} 中应快速，因此不做\enquote{位操作}，
+%   但\enquote{数字操作}是可以的。
+% \item 简单。行为必须能被精确地文档化。
+%   \item 可预测。对任何 \cs{int_rand:nn}，调用 RNG 的次数应相同，
+% 因为这样算法以后可以修改，
+% 而不改变 RNG 其他用途的结果。
+%   \item 健壮。它甚至应适用于 \cs{int_rand:nn} |{| |-|
+%   \cs{c_max_int} |}| |{| \cs{c_max_int} |}|，其中范围
+% 不能表示为整数。实际上，我们稍后还提供一个
+%   浮点 |randint|，其范围可达
+%   $2\times 10^{16}-1$ 个可能值。
+%   \end{itemize}
+%   这些要求中有一些相互冲突。例如，均匀性不能
+% 在固定次数的 RNG 调用下实现。
+% 
+% 记 $\operatorname{random}(N)$ 为调用一次
+%\cs{tex_uniformdeviate:D}，参数为 $N$；记
+% $\operatorname{ediv}(p,q)$ 为 \eTeX{} 舍入除法，给出
+% $\lfloor p/q+1/2\rfloor$。记 $\meta{min}$、$\meta{max}$ 和
+% $R=\meta{max}-\meta{min}+1$ 为 \cs{int_min:nn} 的参数
+% 以及可能结果的数量。注意 $R\in [1,2^{32}-1]$ 不一定
+% 能表示为整数（但 $R-2^{31}$ 可以）。
+% 
+% 我们的策略是从 RNG 获取两个 $28$ 位整数 $X$ 和 $Y$，
+% 将每个拆分为 $14$ 位整数，即 $X=X_1\times 2^{14}+X_0$ 和
+% $Y=Y_1\times 2^{14}+Y_0$，然后本质上返回
+% $\meta{min} + \lfloor R (X_1\times 2^{-14} + Y_1\times 2^{-28} +
+% Y_0\times 2^{-42} + X_0\times 2^{-56})\rfloor$。对于小的 $R$，
+% $X_0$ 项影响极小，因此我们忽略它，可以计算
+% $R\times Y/2^{28}$，通过 $\operatorname{random}(R)$ 更直接地完成。
+% 
+% \begin{itemize}
+% \item 若 $R \leq 2^{17}-1$，则返回
+%   $\operatorname{ediv}(R\operatorname{random}(2^{14}) +
+%   \operatorname{random}(R) + 2^{13}, 2^{14}) - 1 + \meta{min}$。
+%   偏移 $2^{13}$ 和 $-1$ 将 \eTeX{} 除法转换为截断
+%   除法。$R$ 的上界确保偏移后得到的数字
+%   小于 \cs{c_max_int}。不均匀度
+%   至多为 $2^{17}/2^{42} = 2^{-25}$。
+% \item 拆分 $R=R_2\times 2^{28}+R_1\times 2^{14}+R_0$，其中
+%   $R_2\in [0,15]$。计算
+%   $\meta{min} + R_2 X_1 2^{14} + (R_2 Y_1 + R_1 X_1) +
+%   \operatorname{ediv}(R_2 Y_0 + R_1 Y_1 + R_0 X_1 +
+%   \operatorname{ediv}(R_2 X_0 + R_0 Y_1 + \operatorname{ediv}((2^{14}
+%   R_1 + R_0) (2^{14} Y_0 + X_0), 2^{28}), 2^{14}), 2^{14})$，然后把
+%   $\meta{max}+1$ 的结果映射到 $\meta{min}$。把每个
+%   $\operatorname{ediv}$ 写成带偏移的截断除法，
+%   并使用
+%   $\lfloor(p+\lfloor r/s\rfloor)/q\rfloor =
+%   \lfloor(ps+r)/(sq)\rfloor$，我们计算的等于
+%   $\lfloor\meta{exact}+2^{-29}+2^{-15}+2^{-1}\rfloor$，其中
+%   $\meta{exact}=\meta{min} + R \times 0.X_1Y_1Y_0X_0$。由于我们把
+%   $\meta{max}+1$ 映射到 $\meta{min}$，偏移对均匀性无影响。
+%   不均匀度上界为 $R/2^{56}<2^{-24}$。
+%   可能通过丢弃 $R_0 X_0$ 这样的小项来加速代码，
+%   但不均匀度分析太难。
+%
+%   为避免当计算结果为 $\meta{max}+1$ 且
+%   $\meta{max}=2^{31}-1$ 时（注意此时 $R$ 是任意的）溢出，我们
+%   分两部分计算结果。计算
+%   $\meta{first} = \meta{min} + R_2 X_1 2^{14}$（若 $R_2<8$）或
+%   $\meta{min} + 8 X_1 2^{14} + (R_2-8) X_1 2^{14}$（若 $R_2\geq 8$），
+%   这些表达式的选择是为了避免溢出。计算
+%   $\meta{second} = R_2 Y_1 + R_1 X_1 + \operatorname{ediv}({\dots})$，
+%   至多
+%   $R_2 2^{14} + R_1 2^{14} + R_0\leq 2^{28} + 15\times 2^{14} - 1$，
+%   无溢出风险。我们有
+%   $\meta{first}+\meta{second}=\meta{max}+1=\meta{min}+R$ 当且仅当
+%   $\meta{second} = R1 2^{14} + R_0 + R_2 2^{14}$ 且
+%   $2^{14} R_2 X_1 = 2^{28} R_2 - 2^{14} R_2$（即 $R_2=0$ 或
+%   $X_1=2^{14}-1$）。在这种情况下返回 \meta{min}，否则返回
+%   $\meta{first}+\meta{second}$，这是安全的，因为它至多为
+%   \meta{max}。注意返回什么的决策不需要
+%   显式计算 \meta{first}，因此我们实际上不计算它，只是把它
+%   放入一个整数表达式中，其中 \meta{second} 最终会被加上
+%   （或不被加上）。
+% \item 要得到 $[0,1)$ 中的浮点数，只需调用
+%   上述 $R=10000\leq 2^{17}-1$ 的过程，生成四个
+%   四位数字块。
+% \item 要得到范围内的整数浮点数（范围大小
+%   可达 $2\times 10^{16}-1$），使用定点数：
+%   获取六次四位数字来构建一个定点数，乘以
+%   $R$ 并加上 $\meta{min}$。这需要一些注意，因为
+%   \pkg{l3fp-extended} 只支持非负数。
+% \end{itemize}
+%
+% \begin{variable}{\c__kernel_randint_max_int}
+%   等于 $2^{17}-1$ 的常量，即 \cs{int_range:nn} 用其
+%   \enquote{简单}算法能处理的最大范围大小。
+%    \begin{macrocode}
+\int_const:Nn \c__kernel_randint_max_int { 131071 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\__kernel_randint:n}
+%   在整数表达式中使用，\cs{__kernel_randint:n} |{|$R$|}|
+%   给出一个随机数
+%   $1+\lfloor(R\operatorname{random}(2^{14}) +
+%   \operatorname{random}(R))/2^{14}\rfloor$，它在 $[1,R]$ 中。
+%   先前的代码用
+%   $\operatorname{ediv}(p-2^{13},2^{14})$ 计算 $\lfloor p/2^{14}\rfloor$，但这对 $p=0$ 错误地给出 $-1$
+%   。
+%    \begin{macrocode}
+\cs_new:Npn \__kernel_randint:n #1
+  {
+    (#1 * \tex_uniformdeviate:D 16384
+    + \tex_uniformdeviate:D #1 + 8192 ) / 16384
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {\@@_rand_myriads:n, \@@_rand_myriads_loop:w, \@@_rand_myriads_get:w}
+%   用作 \cs{@@_rand_myriads:n} |{XXX}|，每个字母 |X|
+%   （具体地）对应我们想要的一个四位数字块；它展开为 \cs{@@_sep:}
+%   后跟所请求数量的花括号组，每组包含
+%   四个（伪随机）数字。数字以 $[10000,19999]$ 中的随机数产生，
+%   这是为了保留前导零的通常原因。
+%    \begin{macrocode}
+\cs_new:Npn \@@_rand_myriads:n #1
+  { \@@_rand_myriads_loop:w #1 \prg_break: X \prg_break_point: \@@_sep: }
+\cs_new:Npn \@@_rand_myriads_loop:w #1 X
+  {
+    #1
+    \exp_after:w \@@_rand_myriads_get:w
+    \int_value:w \@@_int_eval:w 9999 +
+      \__kernel_randint:n { 10000 }
+    \@@_rand_myriads_loop:w
+  }
+\cs_new:Npn \@@_rand_myriads_get:w 1 #1 \@@_sep: { \@@_sep: {#1} }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{随机浮点数}
+%
+% \begin{macro}[EXP]{\@@_rand_o:Nw, \@@_rand_o:w}
+%   首先我们检查 |random| 是否被无参数调用。然后获取
+%   四个四位数字块，并把该定点数转换为
+%   浮点数（这会正确设置指数）。这有一个
+%   小 bug：若所有随机数都是零，则结果
+%   正确地为 $0$，但它会抛出 \texttt{underflow} 标志；它
+%   不应该这样做。
+%    \begin{macrocode}
+\cs_new:Npn \@@_rand_o:Nw ? #1 @
+  {
+    \tl_if_empty:nTF {#1}
+      {
+        \exp_after:w \@@_rand_o:w
+        \exp:w \exp_end_continue_f:w
+        \@@_rand_myriads:n { XXXX } { 0000 } { 0000 } \@@_sep: 0
+      }
+      {
+        \@@_error_num_args:ffff { rand } { 0 } { 0 }
+          { \@@_array_count:n {#1} }
+        \exp_after:w \c_nan_fp
+      }
+  }
+\cs_new:Npn \@@_rand_o:w \@@_sep:
+  {
+    \exp_after:w \@@_sanitize:Nw
+    \exp_after:w 0
+    \int_value:w \@@_int_eval:w \c_zero_int
+      \@@_fixed_to_float_o:wN
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{随机整数}
+%
+% \begin{macro}[EXP]{\@@_randint_o:Nw}
+% \begin{macro}[EXP]
+%   {
+%     \@@_randint_default:w,
+%     \@@_randint_badarg:w,
+%     \@@_randint_o:w,
+%     \@@_randint_auxi_o:ww,
+%     \@@_randint_auxii:wn,
+%     \@@_randint_auxiii_o:ww,
+%     \@@_randint_auxiv_o:ww,
+%     \@@_randint_auxv_o:w,
+%   }
+%     强制要求有一个参数（然后给第一个参数加 $1$）
+%     或两个参数。对每个调用 \cs{@@_randint_badarg:w}；这个
+%     函数插入 |1| \cs{exp_stop_f:} 来结束 \cs{if_case:w}
+%     语句，如果参数不是整数或其
+%     绝对值 $\geq 10^{16}$。若
+%     \cs{@@_compare_back:ww} 给出 |1|，表示上下界
+%     顺序不对。否则一个辅助函数把每个
+%     参数乘以 $10^{-16}$（因此指数有偏移）转换为
+%     $24$ 位定点数（见 \pkg{l3fp-extended}）。
+%     然后计算选择数 $\meta{max}+1-\meta{min}$。
+%     用 \cs{@@_rand_myriads:n} 创建一个随机的 $24$ 位定点数，
+%     然后使用融合乘加指令把选择数乘以该随机数，
+%     并把它加到 \meta{min}。
+%     然后截断为 $16$ 位（即选择结果的 $10^{16}$ 倍的整数部分），
+%     再转换回浮点数
+%     （\cs{@@_sanitize:Nw} 负责处理零）。
+%     为避免负数问题，给所有定点数加 $1$
+%     （即给它们表示的整数加 $10^{16}$），
+%     当然在转换回浮点数时除外。
+%    \begin{macrocode}
+\cs_new:Npn \@@_randint_o:Nw ?
+  {
+    \@@_parse_function_one_two:nnw
+      { randint }
+      { \@@_randint_default:w \@@_randint_o:w }
+  }
+\cs_new:Npn \@@_randint_default:w #1 { \exp_after:w #1 \c_one_fp }
+\cs_new:Npn \@@_randint_badarg:w \s_@@ \@@_chk:w #1#2#3\@@_sep:
+  {
+    \@@_int:wTF \s_@@ \@@_chk:w #1#2#3\@@_sep:
+      {
+        \if_meaning:w 1 #1
+          \if_int_compare:w
+              \@@_use_i_until_s:nw #3 \@@_sep: > \c_@@_prec_int
+            \c_one_int
+          \fi:
+        \fi:
+      }
+      { \c_one_int }
+  }
+\cs_new:Npn \@@_randint_o:w #1\@@_sep: #2\@@_sep: @
+  {
+    \if_case:w
+        \@@_randint_badarg:w #1\@@_sep:
+        \@@_randint_badarg:w #2\@@_sep:
+        \if:w 1 \@@_compare_back:ww #2\@@_sep: #1\@@_sep: \c_one_int \fi:
+        \c_zero_int
+      \@@_randint_auxi_o:ww #1\@@_sep: #2\@@_sep:
+    \or:
+      \@@_invalid_operation_tl_o:ff
+        { randint } { \@@_array_to_clist:n { #1\@@_sep: #2\@@_sep: } }
+      \exp:w
+    \fi:
+    \exp_after:w \exp_end:
+  }
+\cs_new:Npn \@@_randint_auxi_o:ww #1 \@@_sep: #2 \@@_sep: #3 \exp_end:
+  {
+    \fi:
+    \@@_randint_auxii:wn #2 \@@_sep:
+    { \@@_randint_auxii:wn #1 \@@_sep: \@@_randint_auxiii_o:ww }
+  }
+\cs_new:Npn \@@_randint_auxii:wn \s_@@ \@@_chk:w #1#2#3#4 \@@_sep:
+  {
+    \if_meaning:w 0 #1
+      \exp_after:w \use_i:nn
+    \else:
+      \exp_after:w \use_ii:nn
+    \fi:
+    { \exp_after:w \@@_fixed_continue:wn \c_@@_one_fixed_tl }
+    {
+      \exp_after:w \@@_ep_to_fixed:wwn
+      \int_value:w \@@_int_eval:w
+        #3 - \c_@@_prec_int , #4 {0000} {0000} \@@_sep:
+      {
+        \if_meaning:w 0 #2
+          \exp_after:w \use_i:nnnn
+          \exp_after:w \@@_fixed_add_one:wN
+        \fi:
+        \exp_after:w \@@_fixed_sub:wwn \c_@@_one_fixed_tl
+      }
+      \@@_fixed_continue:wn
+    }
+  }
+\cs_new:Npn \@@_randint_auxiii_o:ww #1 \@@_sep: #2 \@@_sep:
+  {
+    \@@_fixed_add:wwn #2 \@@_sep:
+      {0000} {0000} {0000} {0001} {0000} {0000} \@@_sep:
+    \@@_fixed_sub:wwn #1 \@@_sep:
+    {
+      \exp_after:w \use_i:nn
+      \exp_after:w \@@_fixed_mul_add:wwwn
+      \exp:w \exp_end_continue_f:w \@@_rand_myriads:n { XXXXXX } \@@_sep:
+    }
+    #1 \@@_sep:
+    \@@_randint_auxiv_o:ww
+    #2 \@@_sep:
+    \@@_randint_auxv_o:w #1 \@@_sep: @
+  }
+\cs_new:Npn \@@_randint_auxiv_o:ww #1#2#3#4#5 \@@_sep: #6#7#8#9
+  {
+    \if_int_compare:w
+      \if_int_compare:w #1#2 > #6#7 \exp_stop_f: 1 \else:
+        \if_int_compare:w #1#2 < #6#7 \exp_stop_f: - \fi: \fi:
+      #3#4 > #8#9 \exp_stop_f:
+      \@@_use_i_until_s:nw
+    \fi:
+    \@@_randint_auxv_o:w {#1}{#2}{#3}{#4}#5
+  }
+\cs_new:Npn \@@_randint_auxv_o:w #1#2#3#4#5 \@@_sep: #6 @
+  {
+    \exp_after:w \@@_sanitize:Nw
+    \int_value:w
+    \if_int_compare:w #1 < 10000 \exp_stop_f:
+      2
+    \else:
+      0
+      \exp_after:w \exp_after:w
+      \exp_after:w \@@_reverse_args:Nww
+    \fi:
+    \exp_after:w \@@_fixed_sub:wwn \c_@@_one_fixed_tl
+    {#1} {#2} {#3} {#4} {0000} {0000} \@@_sep:
+    {
+      \exp_after:w \exp_stop_f:
+      \int_value:w \@@_int_eval:w \c_@@_prec_int
+        \@@_fixed_to_float_o:wN
+    }
+    0
+    \exp:w \exp_after:w \exp_end:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_rand:nn, \@@_randint:ww}
+%   对参数求值，并过滤掉下界
+%   |#1| 大于上界 |#2| 的情况。然后确定
+%   范围是否比 \cs{c__kernel_randint_max_int} 窄；
+%   对于非常大的正 |#2| 和负 |#1|，|#2-#1| 可能溢出。
+%   若范围窄，调用 \cs{__kernel_randint:n} \Arg{选择数}，
+%   其中 \meta{选择数} 是可能结果的数量。若
+%   范围宽，使用稍慢的代码。
+%    \begin{macrocode}
+\cs_new:Npn \int_rand:nn #1#2
+  {
+    \int_eval:n
+      {
+        \exp_after:w \@@_randint:ww
+        \int_value:w \int_eval:n {#1} \exp_after:w \@@_sep:
+        \int_value:w \int_eval:n {#2} \@@_sep:
+      }
+  }
+\cs_new:Npn \@@_randint:ww #1\@@_sep: #2\@@_sep:
+  {
+    \if_int_compare:w #1 > #2 \exp_stop_f:
+      \msg_expandable_error:nnnn
+        { kernel } { randint-backward-range } {#1} {#2}
+      \@@_randint:ww #2\@@_sep: #1\@@_sep:
+    \else:
+      \if_int_compare:w \@@_int_eval:w #2
+          \if_int_compare:w #1 > \c_zero_int
+            - #1 < \@@_int_eval:w
+          \else:
+            < \@@_int_eval:w #1 +
+          \fi:
+          \c__kernel_randint_max_int
+          \@@_int_eval_end:
+        \__kernel_randint:n
+          { \@@_int_eval:w #2 - #1 + 1 \@@_int_eval_end: }
+        - 1 + #1
+      \else:
+        \__kernel_randint:nn {#1} {#2}
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \__kernel_randint:nn, \@@_randint_split_o:Nw, \@@_randint_split_aux:w,
+%     \@@_randinat_wide_aux:w, \@@_randinat_wide_auxii:w,
+%   }
+%   任何 $n\in[-2^{31}+1,2^{31}-1]$ 都可唯一地写为
+%   $2^{14}n_1+n_2$，其中 $n_1\in[-2^{17},2^{17}-1]$ 且
+%   $n_2\in[0,2^{14}-1]$。调用 \cs{@@_randint_split_o:Nw} $n$ \cs{@@_sep:}
+%   给出 $n_1$\cs{@@_sep:} $n_2$\cs{@@_sep:} 并展开下一个记号一次。我们
+%   对两个随机数这样做，并对范围 $R$ 应用两次 \cs{@@_randint_split_o:Nw}
+%   来完全分解它。一个微妙之处是我们计算
+%   $R-2^{31}=\meta{max}-\meta{min}-(2^{31}-1)\in[-2^{31}+1,2^{31}-1]$
+%   而不是 $R$，以避免溢出。
+%
+%   然后我们有 \cs{@@_randint_wide_aux:w} \meta{X_1}\cs{@@_sep:}\meta{X_0}\cs{@@_sep:}
+%   \meta{Y_1}\cs{@@_sep:}\meta{Y_0}\cs{@@_sep:}
+%   \meta{R_2}\cs{@@_sep:}\meta{R_1}\cs{@@_sep:}\meta{R_0}\cs{@@_sep:}|.|
+%   我们应用前面描述的算法。
+%    \begin{macrocode}
+\cs_new:Npn \__kernel_randint:nn #1#2
+  {
+    #1
+    \exp_after:w \@@_randint_wide_aux:w
+    \int_value:w
+      \exp_after:w \@@_randint_split_o:Nw
+      \tex_uniformdeviate:D 268435456 \@@_sep:
+    \int_value:w
+      \exp_after:w \@@_randint_split_o:Nw
+      \tex_uniformdeviate:D 268435456 \@@_sep:
+    \int_value:w
+      \exp_after:w \@@_randint_split_o:Nw
+      \int_value:w \@@_int_eval:w 131072 +
+        \exp_after:w \@@_randint_split_o:Nw
+        \int_value:w
+          \__kernel_int_add:nnn {#2} { -#1 } { -\c_max_int } \@@_sep:
+    .
+  }
+\cs_new:Npn \@@_randint_split_o:Nw #1#2 \@@_sep:
+  {
+    \if_meaning:w 0 #1
+      0 \exp_after:w \@@_sep: \int_value:w 0
+    \else:
+      \exp_after:w \@@_randint_split_aux:w
+      \int_value:w \@@_int_eval:w (#1#2 - 8192) / 16384 \@@_sep:
+      + #1#2
+    \fi:
+    \exp_after:w \@@_sep:
+  }
+\cs_new:Npn \@@_randint_split_aux:w #1 \@@_sep:
+  {
+    #1 \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w - #1 * 16384
+  }
+\cs_new:Npn \@@_randint_wide_aux:w
+    #1\@@_sep:#2\@@_sep: #3\@@_sep:#4\@@_sep:
+    #5\@@_sep:#6\@@_sep:#7\@@_sep: .
+  {
+    \exp_after:w \@@_randint_wide_auxii:w
+    \int_value:w \@@_int_eval:w #5 * #3 + #6 * #1 +
+      (#5 * #4 + #6 * #3 + #7 * #1 +
+        (#5 * #2 +           #7 * #3 +
+          (16384 * #6 + #7) * (16384 * #4 + #2) / 268435456) / 16384
+      ) / 16384 \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w (#5 + #6) * 16384 + #7 \@@_sep:
+    #1 \@@_sep: #5 \@@_sep:
+  }
+\cs_new:Npn \@@_randint_wide_auxii:w
+    #1\@@_sep: #2\@@_sep: #3\@@_sep: #4\@@_sep:
+  {
+    \if_int_odd:w 0
+        \if_int_compare:w #1 = #2 \else: \exp_stop_f: \fi:
+        \if_int_compare:w #4 = \c_zero_int 1 \fi:
+        \if_int_compare:w #3 = 16383 ~ 1 \fi:
+        \exp_stop_f:
+      \exp_after:w \prg_break:
+    \fi:
+    \if_int_compare:w #4 < 8 \exp_stop_f:
+      + #4 * #3 * 16384
+    \else:
+      + 8 * #3 * 16384 + (#4 - 8) * #3 * 16384
+    \fi:
+    + #1
+    \prg_break_point:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_rand:n, \@@_randint:n}
+%   类似于 \cs{int_rand:nn}，但需要的检查更少。
+%    \begin{macrocode}
+\cs_new:Npn \int_rand:n #1
+  {
+    \int_eval:n
+      { \exp_args:Nf \@@_randint:n { \int_eval:n {#1} } }
+  }
+\cs_new:Npn \@@_randint:n #1
+  {
+    \if_int_compare:w #1 < \c_one_int
+      \msg_expandable_error:nnnn
+        { kernel } { randint-backward-range } { 1 } {#1}
+      \@@_randint:ww #1\@@_sep: 1\@@_sep:
+    \else:
+      \if_int_compare:w #1 > \c__kernel_randint_max_int
+        \__kernel_randint:nn { 1 } {#1}
+      \else:
+        \__kernel_randint:n {#1}
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintChanges
+%
+% \PrintIndex

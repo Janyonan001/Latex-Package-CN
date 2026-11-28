@@ -1,0 +1,387 @@
+% \iffalse meta-comment
+%
+%% File: l3flag.dtx
+%
+% Copyright (C) 2011-2026 The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% This file is part of the "l3kernel bundle" (The Work in LPPL)
+% and all files in that bundle must be distributed together.
+%
+% -----------------------------------------------------------------------
+%
+% The development version of the bundle can be found at
+%
+%    https://github.com/latex3/latex3
+%
+% for those people who are interested.
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   The \pkg{l3flag} module\\ 可展开的标志^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} Project\thanks
+%    {^^A
+%      E-mail:
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{Released 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% 标志是唯一一种可在纯展开上下文中修改的数据类型。本模块主要供内核使用：
+% 在几乎所有情况下，都应优先使用布尔或整数而非标志，因为它们要快得多。
+%
+% 一个标志可以保存任意（较小的）非负值，我们称之为它的 \meta{height}。
+% 在纯展开上下文中，标志只能被\enquote{提升}：这会使 \meta{height} 增加
+% $1$。\meta{height} 也可以被可展开地查询。然而，减小它或将其置零则需要
+% 不可展开的赋值。
+%
+% 标志变量始终是局部的。
+%
+% 标志的一个典型用例是：跟踪在可展开处理过程中是否出现了异常情况，并在
+% 可展开处理结束后产生一条有意义的（不可展开的）消息。\pkg{l3str-convert}
+% 就是一个例子：出于性能考虑，它以可展开方式逐个字符地进行转换；出于可读性
+% 考虑，它只产生一条错误消息来描述所遇到的错误输入。
+%
+% 在使用标志之前，必须仔细考虑以下事实：提升一个标志所花费的时间和内存与其
+% 高度成正比，而且即使标志被清除，这些内存也无法回收。除非万不得已，否则不应
+% 使用标志。
+%
+% 在早期版本中，标志通过 \texttt{n} 型的 \meta{flag name} 来引用，例如
+% \texttt{fp_overflow}，用作 \cs{use:c} 构造的一部分。下面描述的所有命令都
+% 有对应的 \texttt{n} 型版本，这些版本仍可能出现在旧代码中，但今后应优先使用
+% \texttt{N} 型命令。\texttt{n} 型的 \meta{flag name} 会被简单地映射为
+% \cs[no-index]{l_\meta{flag name}_flag}，这使得使用公共标志的宏包（例如
+% \pkg{l3fp}）更容易保持向后兼容性。
+%
+% \section{建立标志}
+%
+% \begin{function}[added = 2024-01-12]{\flag_new:N, \flag_new:c}
+%   \begin{syntax}
+%     \cs{flag_new:N} \meta{flag~var}
+%   \end{syntax}
+%   创建一个新的 \meta{flag~var}；如果该名称已被占用，则引发错误。此声明是
+%   全局的，但标志始终是局部变量。\meta{flag~var} 初始高度为零。
+% \end{function}
+%
+% \begin{function}[added = 2024-01-12]{\flag_clear:N, \flag_clear:c}
+%   \begin{syntax}
+%     \cs{flag_clear:N} \meta{flag~var}
+%   \end{syntax}
+%   将 \meta{flag~var} 的高度置为零。此赋值是局部的。
+% \end{function}
+%
+% \begin{function}[added = 2024-01-12]{\flag_clear_new:N, \flag_clear_new:c}
+%   \begin{syntax}
+%     \cs{flag_clear_new:N} \meta{flag~var}
+%   \end{syntax}
+%   如有必要，先通过 \cs{flag_new:N} 确保 \meta{flag~var} 全局存在，然后调用
+%   \cs{flag_clear:N}，将高度局部地置为零。
+% \end{function}
+%
+% \begin{function}[added = 2024-01-12]{\flag_show:N, \flag_show:c}
+%   \begin{syntax}
+%     \cs{flag_show:N} \meta{flag~var}
+%   \end{syntax}
+%   在终端上显示 \meta{flag~var} 的高度。
+% \end{function}
+%
+% \begin{function}[added = 2024-01-12]{\flag_log:N, \flag_log:c}
+%   \begin{syntax}
+%     \cs{flag_log:N} \meta{flag~var}
+%   \end{syntax}
+%   将 \meta{flag~var} 的高度写入日志文件。
+% \end{function}
+%
+% \section{可展开的标志命令}
+%
+% \begin{function}[EXP, pTF, added = 2024-01-12]{\flag_if_exist:N, \flag_if_exist:c}
+%   \begin{syntax}
+%     \cs{flag_if_exist_p:N} \meta{flag~var}
+%     \cs{flag_if_exist:NTF} \meta{flag~var} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   如果 \meta{flag~var} 当前已定义，此函数返回 \texttt{true}，否则返回
+%   \texttt{false}。它并不检查 \meta{flag~var} 是否确实是一个标志变量。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, added = 2024-01-12]{\flag_if_raised:N, \flag_if_raised:c}
+%   \begin{syntax}
+%     \cs{flag_if_raised_p:N} \meta{flag~var}
+%     \cs{flag_if_raised:NTF} \meta{flag~var} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   如果 \meta{flag~var} 的高度非零，此函数返回 \texttt{true}；如果
+%   \meta{flag~var} 的高度为零，则返回 \texttt{false}。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2024-01-12]{\flag_height:N, \flag_height:c}
+%   \begin{syntax}
+%     \cs{flag_height:N} \meta{flag~var}
+%   \end{syntax}
+%   展开为 \meta{flag~var} 的高度，结果为一个整数表示。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2024-01-12]{\flag_raise:N, \flag_raise:c}
+%   \begin{syntax}
+%     \cs{flag_raise:N} \meta{flag~var}
+%   \end{syntax}
+%   将 \meta{flag~var} 的高度局部地增加 $1$。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2024-01-12]{\flag_ensure_raised:N, \flag_ensure_raised:c}
+%   \begin{syntax}
+%     \cs{flag_ensure_raised:N} \meta{flag~var}
+%   \end{syntax}
+%   局部地确保 \meta{flag~var} 被提升，使其高度至少为~$1$。
+% \end{function}
+%
+% \begin{variable}[added = 2024-01-12]{\l_tmpa_flag, \l_tmpb_flag}
+%   供局部赋值使用的临时标志。内核代码从不使用它们，因此可以安全地与任何
+%   \LaTeX3 定义的函数配合使用。但是，它们可能会被其他非内核代码覆盖，
+%   因此只应用于短期存储。
+% \end{variable}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3flag} implementation}
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=flag>
+%    \end{macrocode}
+%
+% \TestFiles{m3flag001}
+%
+% \begin{macro}{\@@_sep:}
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_sep: \__kernel_int_sep:
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Protected flag commands}
+%
+% The height $h$ of a flag (which is initially zero) is stored by
+% setting control sequences of the form \cs[no-index]{\meta{flag
+% name}\meta{integer}} to \tn{relax} for $0\leq\meta{integer}<h$.  These
+% control sequences are produced by \cs{cs:w} \meta{flag~var}
+% \meta{integer} \cs{cs_end:}, namely the \meta{flag~var} is actually a
+% (protected) macro expanding to its own csname.
+%
+% \begin{macro}{\flag_new:N, \flag_new:c}
+%   Evaluate the csname of~|#1| for use in constructing the various
+%   indexed macros.
+%   \begin{macrocode}
+\cs_new_protected:Npn \flag_new:N #1
+  { \cs_new_protected:Npe #1 { \cs_to_str:N #1 } }
+\cs_generate_variant:Nn \flag_new:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\l_tmpa_flag, \l_tmpb_flag}
+%   Two flag variables for scratch use.
+%    \begin{macrocode}
+\flag_new:N \l_tmpa_flag
+\flag_new:N \l_tmpb_flag
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\flag_clear:N, \flag_clear:c}
+% \begin{macro}{\@@_clear:wN}
+%   Undefine control sequences, starting from the |0| flag, upwards,
+%   until reaching an undefined control sequence.  We don't use
+%   \cs{cs_undefine:c} because that would act globally.
+%    \begin{macrocode}
+\cs_new_protected:Npn \flag_clear:N #1
+  {
+    \@@_clear:wN 0 \@@_sep: #1
+    \prg_break_point:
+  }
+\cs_generate_variant:Nn \flag_clear:N { c }
+\cs_new_protected:Npn \@@_clear:wN #1 \@@_sep: #2
+  {
+    \if_cs_exist:w #2 #1 \cs_end: \else:
+      \prg_break:n
+    \fi:
+    \cs_set_eq:cN { #2 #1 } \tex_undefined:D
+    \exp_after:w \@@_clear:wN
+    \int_value:w \int_eval:w \c_one_int + #1 \@@_sep: #2
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\flag_clear_new:N, \flag_clear_new:c}
+%   As for other datatypes, clear the \meta{flag~var} or create a new one,
+%   as appropriate.
+%    \begin{macrocode}
+\cs_new_protected:Npn \flag_clear_new:N #1
+  { \flag_if_exist:NTF #1 { \flag_clear:N } { \flag_new:N } #1 }
+\cs_generate_variant:Nn \flag_clear_new:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\flag_show:N, \flag_show:c, \flag_log:N, \flag_log:c, \@@_show:NN}
+%   Show the height (terminal or log file) using appropriate \pkg{l3msg}
+%   auxiliaries.
+%    \begin{macrocode}
+\cs_new_protected:Npn \flag_show:N { \@@_show:NN \tl_show:n }
+\cs_generate_variant:Nn \flag_show:N { c }
+\cs_new_protected:Npn \flag_log:N { \@@_show:NN \tl_log:n }
+\cs_generate_variant:Nn \flag_log:N { c }
+\cs_new_protected:Npn \@@_show:NN #1#2
+  {
+    \__kernel_chk_defined:NT #2
+      { \exp_args:Ne #1 { \tl_to_str:n { #2 height } = \flag_height:N #2 } }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Expandable flag commands}
+%
+% \begin{macro}[EXP, pTF]{\flag_if_exist:N, \flag_if_exist:c}
+%   Copies of the \texttt{cs} functions defined in \pkg{l3basics}.
+%    \begin{macrocode}
+\prg_new_eq_conditional:NNn \flag_if_exist:N \cs_if_exist:N
+  { TF , T , F , p }
+\prg_new_eq_conditional:NNn \flag_if_exist:c \cs_if_exist:c
+  { TF , T , F , p }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP, pTF]{\flag_if_raised:N, \flag_if_raised:c}
+%   Test if the flag has a non-zero height, by checking the |0| control sequence.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \flag_if_raised:N #1 { p , T , F , TF }
+  {
+    \if_cs_exist:w #1 0 \cs_end:
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\prg_generate_conditional_variant:Nnn \flag_if_raised:N
+  { c } { p , T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\flag_height:N, \flag_height:c}
+% \begin{macro}[EXP]{\@@_height_loop:wN, \@@_height_end:wN}
+%   Extract the value of the flag by going through all of the
+%   control sequences starting from |0|.
+%    \begin{macrocode}
+\cs_new:Npn \flag_height:N #1 { \@@_height_loop:wN 0 \@@_sep: #1 }
+\cs_new:Npn \@@_height_loop:wN #1 \@@_sep: #2
+  {
+    \if_cs_exist:w #2 #1 \cs_end: \else:
+      \exp_after:w \@@_height_end:wN
+    \fi:
+    \exp_after:w \@@_height_loop:wN
+    \int_value:w \int_eval:w \c_one_int + #1 \@@_sep: #2
+  }
+\cs_new:Npn \@@_height_end:wN #1 + #2 \@@_sep: #3 {#2}
+\cs_generate_variant:Nn \flag_height:N { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\flag_raise:N, \flag_raise:c}
+%   Change the appropriate control sequence to \tn{relax} by expanding a
+%   \cs{cs:w} \ldots{} \cs{cs_end:} construction, then pass it to
+%   \cs{use_none:n} to avoid leaving anything in the input stream.
+%    \begin{macrocode}
+\cs_new:Npn \flag_raise:N #1
+  { \exp_after:w \use_none:n \cs:w #1 \flag_height:N #1 \cs_end: }
+\cs_generate_variant:Nn \flag_raise:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\flag_ensure_raised:N, \flag_ensure_raised:c}
+%   Pass the control sequence with name \meta{flag name}\texttt{0} to
+%   \cs{use_none:n}.  Constructing the control sequence ensures that it
+%   changes from being undefined (if it was so) to being \tn{relax}.
+%    \begin{macrocode}
+\cs_new:Npn \flag_ensure_raised:N #1
+  { \exp_after:w \use_none:n \cs:w #1 0 \cs_end: }
+\cs_generate_variant:Nn \flag_ensure_raised:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Old \texttt{n}-type flag commands}
+%
+% Here we keep the old flag commands since our policy is to no longer
+% delete deprecated functions.  The idea is to simply map \meta{flag
+% name} to \cs[no-index]{l_\meta{flag name}_flag}.  When the debugging
+% code is activated, it checks existence of the \texttt{N}-type flag
+% variables that result.
+%
+% \begin{macro}[no-user-doc]{\flag_new:n, \flag_clear:n, \flag_clear_new:n}
+% \begin{macro}[EXP, pTF, no-user-doc]{\flag_if_exist:n, \flag_if_raised:n}
+% \begin{macro}[EXP, no-user-doc]{\flag_height:n, \flag_raise:n, \flag_ensure_raised:n}
+%   \begin{macrocode}
+\cs_new_protected:Npn \flag_new:n #1 { \flag_new:c { l_#1_flag } }
+\cs_new_protected:Npn \flag_clear:n #1 { \flag_clear:c { l_#1_flag } }
+\cs_new_protected:Npn \flag_clear_new:n #1 { \flag_clear_new:c { l_#1_flag } }
+\cs_new:Npn \flag_if_exist_p:n #1 { \flag_if_exist_p:c { l_#1_flag } }
+\cs_new:Npn \flag_if_exist:nT #1 { \flag_if_exist:cT { l_#1_flag } }
+\cs_new:Npn \flag_if_exist:nF #1 { \flag_if_exist:cF { l_#1_flag } }
+\cs_new:Npn \flag_if_exist:nTF #1 { \flag_if_exist:cTF { l_#1_flag } }
+\cs_new:Npn \flag_if_raised_p:n #1 { \flag_if_raised_p:c { l_#1_flag } }
+\cs_new:Npn \flag_if_raised:nT #1 { \flag_if_raised:cT { l_#1_flag } }
+\cs_new:Npn \flag_if_raised:nF #1 { \flag_if_raised:cF { l_#1_flag } }
+\cs_new:Npn \flag_if_raised:nTF #1 { \flag_if_raised:cTF { l_#1_flag } }
+\cs_new:Npn \flag_height:n #1 { \flag_height:c { l_#1_flag } }
+\cs_new:Npn \flag_raise:n #1 { \flag_raise:c { l_#1_flag } }
+\cs_new:Npn \flag_ensure_raised:n #1 { \flag_ensure_raised:c { l_#1_flag } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[no-user-doc]{\flag_show:n, \flag_log:n, \@@_show:Nn}
+%   To avoid changing the output here we mostly keep the old code.
+%    \begin{macrocode}
+\cs_new_protected:Npn \flag_show:n { \@@_show:Nn \tl_show:n }
+\cs_new_protected:Npn \flag_log:n { \@@_show:Nn \tl_log:n }
+\cs_new_protected:Npn \@@_show:Nn #1#2
+  {
+    \exp_args:Nc \__kernel_chk_defined:NT { l_#2_flag }
+      {
+        \exp_args:Ne #1
+          { \tl_to_str:n { flag~#2~height } = \flag_height:n {#2} }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

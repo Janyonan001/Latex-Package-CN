@@ -1,0 +1,2636 @@
+% \iffalse meta-comment
+%
+%% 文件：l3prop.dtx
+%
+% 版权（C）1990-2026 LaTeX 项目组
+%
+% 本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+% 无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+% 该许可证的最新版本
+% 位于以下文件中：
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% 本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+% 该宏包集中的所有文件必须一起分发。
+%
+% -----------------------------------------------------------------------
+%
+% 该宏包集的开发版本可以在
+%
+%    https://github.com/latex3/latex3
+%
+% 找到，供感兴趣的人士使用。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3prop} 模块\\ 属性列表^^A
+% }
+%
+% \author{^^A
+%  \LaTeX{} 项目组\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \pkg{expl3} 实现了一种\enquote{属性列表}数据类型，
+% 它包含一个无序条目列表，
+% 每个条目由一个
+% \meta{键}（字符串）和相关联的 \meta{值}（记号列表）组成。
+% \meta{键} 和 \meta{值} 都可以是任意平衡文本，
+% 而 \meta{键} 经 \cs{tl_to_str:n} 处理，
+% 即忽略字符类别码。
+%条目既可单独操作，
+% 也可通过对列表中每个
+% 键--值对应用函数来整体操作。
+% 
+% 属性列表中每个条目必须有唯一的 \meta{键}：
+%若向已包含该 \meta{键} 的属性列表添加条目，
+% 新条目会覆盖已有的。
+% \meta{键} 的比较基于字符串，
+% 使用与 \cs{str_if_eq:nnTF} 相同的方法。
+% 
+% 属性列表用于在代码中存储基于键的信息。
+%它可与键--值列表相互转换，
+% 后者是
+% \pkg{l3keys} 模块解析的一种\emph{输入}形式。
+% 若键--值列表中某个 \meta{键} 出现多次，
+% 转换为属性列表时只保留与它相关联的最后一个 \meta{值}。
+% 
+% 在内部，属性列表可使用两种不同的数据存储实现，
+% 在声明属性列表变量时用
+% \cs{prop_new:N}（\enquote{扁平}存储）
+% 或 \cs{prop_new_linked:N}（\enquote{链接}存储）决定。
+%   属性列表用 \cs{prop_new:N} 或 \cs{prop_new_linked:N} 声明后，
+%     内部数据存储类型可由 \cs{prop_make_flat:N} 或
+%     \cs{prop_make_linked:N} 更改，
+%     但只能在最外层组级别进行。
+%     所有其他 \pkg{l3prop} 函数透明地操作两种存储方式，
+%     并在需要时转换。
+%     \begin{itemize}
+%\item
+%   （默认的）\enquote{扁平}存储方法适合条目数量相对较少，
+%     或属性列表可能被整体（复制、遍历）
+%     而非逐条目操作的情形。
+%     它对 \cs{prop_set_eq:NN} 明显更快，
+%     对 \cs{prop_clear:N}、\cs{prop_concat:NNN}
+%     以及遍历函数 \cs[no-index]{prop_map_\ldots{}} 仅略快。
+%     
+%     \item
+%     \enquote{链接}存储方法用于条目数量很多的属性列表。
+%     它在运行期间占用 \TeX{} 更多内存，
+%     但在访问或修改
+%     单个条目时（对长列表）明显更快，
+% 所用函数如
+%\cs{prop_if_in:Nn}、\cs{prop_item:Nn}、\cs{prop_put:Nnn}、
+% \cs{prop_get:NnN}、\cs{prop_pop:NnN}、\cs{prop_remove:Nn}，
+%因为这些操作耗时恒定
+% （而非像\enquote{扁平}属性列表那样
+%   与条目数成正比）。
+%     一个技术缺点是，
+%   存储在\enquote{链接}属性列表中的 \meta{键}
+%   会永久占用内存\footnote{即直到运行结束。}，
+%   即使它们被删除且属性列表被销毁。
+%   \end{itemize}
+% 
+%\section{创建与初始化属性列表}
+% 
+%   \begin{function}{\prop_new:N, \prop_new:c}
+%     \begin{syntax}
+%   \cs{prop_new:N} \meta{属性列表}
+%   \end{syntax}
+%   创建一个新的\enquote{扁平}\meta{属性列表}；
+%   若名称已被占用则报错。声明是全局的。
+%   该 \meta{属性列表} 初始不含任何条目。
+%   另见 \cs{prop_new_linked:N}。
+% \end{function}
+%
+% \begin{function}[added = 2024-02-12]{\prop_new_linked:N, \prop_new_linked:c}
+%   \begin{syntax}
+%   \cs{prop_new_linked:N} \meta{属性列表}
+%     \end{syntax}
+%   创建一个新的\enquote{链接}\meta{属性列表}；
+%   若名称已被占用则报错。
+% 声明是全局的。
+%该 \meta{属性列表} 初始不含任何条目。
+% 其内部数据存储与 \cs{prop_new:N} 产生的不同，
+%   针对条目数量很多的属性列表作了优化。
+%     \end{function}
+%     
+%   \begin{function}
+%   {\prop_clear:N, \prop_clear:c, \prop_gclear:N, \prop_gclear:c}
+%     \begin{syntax}
+%   \cs{prop_clear:N} \meta{属性列表}
+%   \end{syntax}
+%   清除 \meta{属性列表} 中的所有条目。
+%   \end{function}
+%   
+%     \begin{function}
+%     {
+%   \prop_clear_new:N,  \prop_clear_new:c,
+% \prop_gclear_new:N, \prop_gclear_new:c
+%}
+% \begin{syntax}
+%   \cs{prop_clear_new:N} \meta{属性列表}
+%     \end{syntax}
+%     确保该 \meta{属性列表} 在全局存在
+%   （必要时应用 \cs{prop_new:N}），
+%   然后应用 \cs[index=prop_clear:N]{prop_(g)clear:N}，
+%     使列表为空。
+%   \begin{texnote}
+%   若属性列表已存在且为\enquote{链接}类型，
+%   它被清除但不转为扁平属性列表。
+%   \end{texnote}
+%   \end{function}
+%     
+%     \begin{function}[added = 2024-02-12]
+%   {
+% \prop_clear_new_linked:N,  \prop_clear_new_linked:c,
+%\prop_gclear_new_linked:N, \prop_gclear_new_linked:c
+% }
+%   \begin{syntax}
+%     \cs{prop_clear_new_linked:N} \meta{属性列表}
+%     \end{syntax}
+%   确保该 \meta{属性列表} 在全局存在（必要时
+%   应用 \cs{prop_new_linked:N}），然后应用
+%     \cs[index=prop_clear:N]{prop_(g)clear:N}，使列表为空。
+%   \begin{texnote}
+%   若属性列表已存在且为\enquote{扁平}类型，
+%   它被清除但不转为链接属性列表。
+% \end{texnote}
+%\end{function}
+% 
+%   \begin{function}
+%     {
+%     \prop_set_eq:NN,  \prop_set_eq:cN,  \prop_set_eq:Nc,  \prop_set_eq:cc,
+%   \prop_gset_eq:NN, \prop_gset_eq:cN, \prop_gset_eq:Nc, \prop_gset_eq:cc
+%   }
+%     \begin{syntax}
+%     \cs{prop_set_eq:NN} \meta{属性列表_1} \meta{属性列表_2}
+%     \end{syntax}
+%     把 \meta{属性列表_1} 的内容设置为与
+%     \meta{属性列表_2} 相等。
+%   这会在两种存储类型之间
+%   按需转换。
+%   \end{function}
+%   
+%   \begin{function}[added = 2017-11-28, updated = 2021-11-07]
+%   {
+%\prop_set_from_keyval:Nn, \prop_set_from_keyval:cn,
+%   \prop_gset_from_keyval:Nn, \prop_gset_from_keyval:cn,
+%   }
+%   \begin{syntax}
+%   \cs{prop_set_from_keyval:Nn} \meta{属性列表} \\
+%   ~~\{ \\
+%   ~~~~\meta{键_1} |=| \meta{值_1} |,| \\
+%   ~~~~\meta{键_2} |=| \meta{值_2} |,| \ldots{} \\
+% ~~\}
+%\end{syntax}
+% 把 \meta{属性列表} 设置为包含第二个参数中给出的
+%   键--值对。
+%   若出现重复键，只保留最后一个值。
+%     与大多数键值列表（如 \pkg{l3keys} 中的）不同，
+%     此处每个键\emph{必须}后接 \texttt{=} 号，
+%     即使要指定空 \meta{值}。
+%     
+%     每个 \meta{键} 和每个 \meta{值} 两侧的空格被去掉，
+%   若去空格结果为单个花括号组，
+%   则去掉一对外层花括号。
+%   这使 \meta{键} 和 \meta{值} 都可包含
+%   空格、逗号或等号。
+%   \meta{键} 随后由 \cs{tl_to_str:n} 处理。
+%   只要 |=| 和 |,| 号具有标准字符类别码 $12$
+%   或为活动字符，
+%   本函数即可正确识别它们。
+%   \end{function}
+% 
+%\begin{function}[added = 2017-11-28, updated = 2021-11-07]
+% {\prop_const_from_keyval:Nn, \prop_const_from_keyval:cn}
+%   \begin{syntax}
+%   \cs{prop_const_from_keyval:Nn} \meta{属性列表} \\
+%     ~~\{ \\
+%     ~~~~\meta{键_1} |=| \meta{值_1} |,| \\
+%     ~~~~\meta{键_2} |=| \meta{值_2} |,| \ldots{} \\
+%     ~~\}
+%     \end{syntax}
+%   创建一个新的常量\enquote{扁平}\meta{属性列表}；
+%   若名称已被占用则报错。
+%   该 \meta{属性列表} 被全局设置为包含第二个参数中给出的
+%   键--值对，处理方式同 \cs{prop_set_from_keyval:Nn}。
+%   若出现重复键，只保留最后一个值。
+%   只要 |=| 和 |,| 号具有标准字符类别码 $12$ 或为活动字符，
+%   本函数即可正确识别它们。
+%   \end{function}
+%   
+% \begin{function}[added = 2024-02-12]
+%{\prop_const_linked_from_keyval:Nn, \prop_const_linked_from_keyval:cn}
+% \begin{syntax}
+%   \cs{prop_const_linked_from_keyval:Nn} \meta{属性列表} \\
+%     ~~\{ \\
+%   ~~~~\meta{键_1} |=| \meta{值_1} |,| \\
+%   ~~~~\meta{键_2} |=| \meta{值_2} |,| \ldots{} \\
+%   ~~\}
+%   \end{syntax}
+%   创建一个新的常量\enquote{链接}\meta{属性列表}；
+%   若名称已被占用则报错。
+% 该 \meta{属性列表} 被全局设置为包含第二个参数中给出的
+%键--值对，处理方式同 \cs{prop_set_from_keyval:Nn}。
+% 若出现重复键，只保留最后一个值。
+%   只要 |=| 和 |,| 号具有标准字符类别码 $12$ 或为活动字符，
+%     本函数即可正确识别它们。
+%   \end{function}
+%   
+%   \begin{function}[added = 2024-02-12]{\prop_make_flat:N, \prop_make_flat:c}
+%   \begin{syntax}
+%   \cs{prop_make_flat:N} \meta{属性列表}
+%   \end{syntax}
+% 把 \meta{属性列表} 的内部存储类型改为与
+%\cs{prop_new:N} 相同的\enquote{扁平}存储。
+% 更改过程中保留 \meta{属性列表} 的键--值对。
+%若属性列表已是扁平的，则不做任何事。
+% 本函数只能在最外层组级别使用。
+%   \end{function}
+%     
+%     \begin{function}[added = 2024-02-12]{\prop_make_linked:N, \prop_make_linked:c}
+%     \begin{syntax}
+%     \cs{prop_make_linked:N} \meta{属性列表}
+%     \end{syntax}
+%     把 \meta{属性列表} 的内部存储类型改为与
+%     \cs{prop_new_linked:N} 相同的\enquote{链接}存储。
+%     更改过程中保留 \meta{属性列表} 的键--值对。
+%     若属性列表已是链接的，则不做任何事。
+%     本函数只能在最外层组级别使用。
+%     \end{function}
+%     
+%     \section{添加与更新属性列表条目}
+%     
+%     \begin{function}[updated = 2012-07-09]
+%     {
+%     \prop_put:Nnn,  \prop_put:NnV,  \prop_put:Nnv,  \prop_put:Nne,
+%     \prop_put:NVn,  \prop_put:NVV,  \prop_put:NVv,  \prop_put:NVe,
+%     \prop_put:Nvn,  \prop_put:NvV,  \prop_put:Nvv,  \prop_put:Nve,
+%     \prop_put:Nen,  \prop_put:NeV,  \prop_put:Nev,  \prop_put:Nee,
+%   \prop_put:Nno,  \prop_put:Non,  \prop_put:Noo,
+%   \prop_put:cnn,  \prop_put:cnV,  \prop_put:cnv,  \prop_put:cne,
+%     \prop_put:cVn,  \prop_put:cVV,  \prop_put:cVv,  \prop_put:cVe,
+%   \prop_put:cvn,  \prop_put:cvV,  \prop_put:cvv,  \prop_put:cve,
+%   \prop_put:cen,  \prop_put:ceV,  \prop_put:cev,  \prop_put:cee,
+%   \prop_put:cno,  \prop_put:con,  \prop_put:coo,
+%   \prop_gput:Nnn, \prop_gput:NnV, \prop_gput:Nnv, \prop_gput:Nne,
+%   \prop_gput:NVn, \prop_gput:NVV, \prop_gput:NVv, \prop_gput:NVe,
+%   \prop_gput:Nvn, \prop_gput:NvV, \prop_gput:Nvv, \prop_gput:Nve,
+%   \prop_gput:Nen, \prop_gput:NeV, \prop_gput:Nev, \prop_gput:Nee,
+%   \prop_gput:Nno, \prop_gput:Non, \prop_gput:Noo,
+% \prop_gput:cnn, \prop_gput:cnV, \prop_gput:cnv, \prop_gput:cne,
+%\prop_gput:cVn, \prop_gput:cVV, \prop_gput:cVv, \prop_gput:cVe,
+% \prop_gput:cvn, \prop_gput:cvV, \prop_gput:cvv, \prop_gput:cve,
+%   \prop_gput:cen, \prop_gput:ceV, \prop_gput:cev, \prop_gput:cee,
+%     \prop_gput:cno, \prop_gput:con, \prop_gput:coo
+%     }
+%     \begin{syntax}
+%     \cs{prop_put:Nnn} \meta{属性列表} \Arg{键} \Arg{值}
+%     \end{syntax}
+%     向 \meta{属性列表} 添加一个条目，
+%     可用 \meta{键} 访问，其值为 \meta{值}。
+%     若 \meta{键} 已存在于 \meta{属性列表} 中，
+%     已有条目被新 \meta{值} 覆盖。
+%     \meta{键} 和 \meta{值} 都可包含任意 \meta{平衡文本}。
+%     \meta{键} 经 \cs{tl_to_str:n} 处理后存储，
+%     即忽略字符类别码。
+%     \end{function}
+%     
+%     \begin{function}[added = 2024-03-30, updated = 2024-05-07]
+%     {
+%   \prop_put_if_not_in:Nnn, \prop_put_if_not_in:NnV, \prop_put_if_not_in:Nnv, \prop_put_if_not_in:Nne,
+%   \prop_put_if_not_in:NVn, \prop_put_if_not_in:NVV, \prop_put_if_not_in:NVv, \prop_put_if_not_in:NVe,
+%     \prop_put_if_not_in:Nvn, \prop_put_if_not_in:NvV, \prop_put_if_not_in:Nvv, \prop_put_if_not_in:Nve,
+%   \prop_put_if_not_in:Nen, \prop_put_if_not_in:NeV, \prop_put_if_not_in:Nev, \prop_put_if_not_in:Nee,
+%   \prop_put_if_not_in:cnn, \prop_put_if_not_in:cnV, \prop_put_if_not_in:cnv, \prop_put_if_not_in:cne,
+%   \prop_put_if_not_in:cVn, \prop_put_if_not_in:cVV, \prop_put_if_not_in:cVv, \prop_put_if_not_in:cVe,
+%   \prop_put_if_not_in:cvn, \prop_put_if_not_in:cvV, \prop_put_if_not_in:cvv, \prop_put_if_not_in:cve,
+% \prop_put_if_not_in:cen, \prop_put_if_not_in:ceV, \prop_put_if_not_in:cev, \prop_put_if_not_in:cee,
+%\prop_gput_if_not_in:Nnn, \prop_gput_if_not_in:NnV, \prop_gput_if_not_in:Nnv, \prop_gput_if_not_in:Nne,
+% \prop_gput_if_not_in:NVn, \prop_gput_if_not_in:NVV, \prop_gput_if_not_in:NVv, \prop_gput_if_not_in:NVe,
+%   \prop_gput_if_not_in:Nvn, \prop_gput_if_not_in:NvV, \prop_gput_if_not_in:Nvv, \prop_gput_if_not_in:Nve,
+%     \prop_gput_if_not_in:Nen, \prop_gput_if_not_in:NeV, \prop_gput_if_not_in:Nev, \prop_gput_if_not_in:Nee,
+%     \prop_gput_if_not_in:cnn, \prop_gput_if_not_in:cnV, \prop_gput_if_not_in:cnv, \prop_gput_if_not_in:cne,
+%   \prop_gput_if_not_in:cVn, \prop_gput_if_not_in:cVV, \prop_gput_if_not_in:cVv, \prop_gput_if_not_in:cVe,
+%   \prop_gput_if_not_in:cvn, \prop_gput_if_not_in:cvV, \prop_gput_if_not_in:cvv, \prop_gput_if_not_in:cve,
+%     \prop_gput_if_not_in:cen, \prop_gput_if_not_in:ceV, \prop_gput_if_not_in:cev, \prop_gput_if_not_in:cee
+%   }
+%   \begin{syntax}
+%   \cs{prop_put_if_not_in:Nnn} \meta{属性列表} \Arg{键} \Arg{值}
+%   \end{syntax}
+%   若 \meta{键} 已存在于 \meta{属性列表} 中，则不做任何事。
+%   否则，按 \cs{prop_put:Nnn} 所述添加新条目。
+% \end{function}
+%
+% \begin{function}[added = 2021-05-16]
+%   {
+%     \prop_concat:NNN,  \prop_concat:ccc,
+%     \prop_gconcat:NNN, \prop_gconcat:ccc
+%   }
+%   \begin{syntax}
+%     \cs{prop_concat:NNN} \meta{属性列表_1} \meta{属性列表_2} \meta{属性列表_3}
+%     \end{syntax}
+%     把 \meta{属性列表_2} 与 \meta{属性列表_3} 的键--值对
+%     合并，结果存入 \meta{属性列表_1}。
+%     若某个键同时出现在 \meta{属性列表_2} 和 \meta{属性列表_3} 中，
+%   则保留最后一个值，即 \meta{属性列表_3} 中的值。
+%   这会在两种存储类型之间按需转换。
+%   \end{function}
+%   
+%   \begin{function}[added = 2021-05-16, updated = 2021-11-07]
+%   {
+%   \prop_put_from_keyval:Nn, \prop_put_from_keyval:cn,
+%\prop_gput_from_keyval:Nn, \prop_gput_from_keyval:cn,
+%   }
+%   \begin{syntax}
+%   \cs{prop_put_from_keyval:Nn} \meta{属性列表} \\
+%   ~~\{ \\
+%   ~~~~\meta{键_1} |=| \meta{值_1} |,| \\
+%   ~~~~\meta{键_2} |=| \meta{值_2} |,| \ldots{} \\
+%   ~~\}
+%   \end{syntax}
+% 通过为第二个参数中给出的每个键--值对添加条目，
+%更新 \meta{属性列表}。添加通过 \cs{prop_put:Nnn} 进行，
+% 因此若 \meta{属性列表} 已包含某些键，
+%对应的值被丢弃并替换为键--值列表中给出的值。
+% 若键--值列表中出现重复键，只保留最后一个值。
+%   
+%     本函数等价于先用 \cs{prop_set_from_keyval:Nn}
+%     把键--值对存入临时属性列表，再用
+%     \cs{prop_concat:NNN} 把 \meta{属性列表} 与该临时变量合并。
+%     特别地，\meta{键} 和 \meta{值} 按
+%     \cs{prop_set_from_keyval:Nn} 所述去空格、去花括号。
+%   只要 |=| 和 |,| 号具有标准字符类别码 $12$ 或为活动字符，
+%   本函数即可正确识别它们。
+%     \end{function}
+%   
+%   \section{从属性列表取回值}
+%   
+%   \begin{function}[updated = 2011-08-28]
+%   {
+%   \prop_get:NnN, \prop_get:NVN, \prop_get:NvN, \prop_get:NeN,
+%     \prop_get:NoN,
+%   \prop_get:cnN, \prop_get:cVN, \prop_get:cvN, \prop_get:ceN,
+% \prop_get:coN,
+%\prop_get:cnc
+% }
+%   \begin{syntax}
+%     \cs{prop_get:NnN} \meta{属性列表} \Arg{键} \meta{记号列表变量}
+%     \end{syntax}
+%     从 \meta{属性列表} 中取回与 \meta{键} 一起存储的
+%     \meta{值}，放入 \meta{记号列表变量}。
+%   若在 \meta{属性列表} 中未找到该 \meta{键}，
+%   则 \meta{记号列表变量} 被置为特殊标记 \cs{q_no_value}。
+%     \meta{记号列表变量} 在当前 \TeX{} 组内赋值。
+%   另见 \cs{prop_get:NnNTF}。
+%   \end{function}
+%   
+%   \begin{function}[updated = 2011-08-18]
+%   {
+%   \prop_pop:NnN, \prop_pop:NVN,
+%   \prop_pop:NoN,
+%   \prop_pop:cnN, \prop_pop:cVN,
+% \prop_pop:coN
+%}
+% \begin{syntax}
+%   \cs{prop_pop:NnN} \meta{属性列表} \Arg{键} \meta{记号列表变量}
+%     \end{syntax}
+%     从 \meta{属性列表} 中取回与 \meta{键} 一起存储的
+%     \meta{值}，放入 \meta{记号列表变量}。
+%     若在 \meta{属性列表} 中未找到该 \meta{键}，
+%   则 \meta{记号列表变量} 被置为特殊标记 \cs{q_no_value}。
+%   随后该 \meta{键} 和 \meta{值} 从属性列表中删除。
+%     两个赋值均为局部的。另见 \cs{prop_pop:NnNTF}。
+%   \end{function}
+%   
+%   \begin{function}[updated = 2011-08-18]
+%   {
+%   \prop_gpop:NnN, \prop_gpop:NVN,
+%   \prop_gpop:NoN,
+%   \prop_gpop:cnN, \prop_gpop:cVN,
+%   \prop_gpop:coN
+%   }
+% \begin{syntax}
+%\cs{prop_gpop:NnN} \meta{属性列表} \Arg{键} \meta{记号列表变量}
+% \end{syntax}
+%   从 \meta{属性列表} 中取回与 \meta{键} 一起存储的
+%     \meta{值}，放入 \meta{记号列表变量}。
+%     若在 \meta{属性列表} 中未找到该 \meta{键}，
+%   则 \meta{记号列表变量} 被置为特殊标记 \cs{q_no_value}。
+%   随后该 \meta{键} 和 \meta{值} 从属性列表中删除。
+%     \meta{属性列表} 为全局修改，
+%   而 \meta{记号列表变量} 为局部赋值。
+%   另见 \cs{prop_gpop:NnNTF}。
+%   \end{function}
+%   
+%   \begin{function}[EXP, added = 2014-07-17]
+%     {
+%     \prop_item:Nn, \prop_item:NV, \prop_item:Ne, \prop_item:No,
+%     \prop_item:cn, \prop_item:cV, \prop_item:ce, \prop_item:co
+%     }
+%\begin{syntax}
+%     \cs{prop_item:Nn} \meta{属性列表} \Arg{键}
+%     \end{syntax}
+%     展开为 \meta{属性列表} 中与 \meta{键} 对应的 \meta{值}。
+%     若 \meta{键} 缺失，则展开为空。
+%   \begin{texnote}
+% 对\enquote{扁平}属性列表，本可展开函数遍历每个键--值对，
+%因此比基于 \cs{prop_get:NnN} 的不可展开方法慢。
+% （对\enquote{链接}属性列表，两个函数都快。）
+%   
+%     结果在 \tn{unexpanded}
+%   原语（\cs{exp_not:n}）中返回，这意味着当
+%   \meta{值} 出现在 \texttt{e} 型
+%   或 \texttt{x} 型参数展开中时不会进一步展开。
+% \end{texnote}
+%\end{function}
+% 
+%   \begin{function}[EXP]{\prop_count:N, \prop_count:c}
+%     \begin{syntax}
+%   \cs{prop_count:N} \meta{属性列表}
+%   \end{syntax}
+%   把 \meta{属性列表} 中键--值对的个数
+%   作为 \meta{整数表示} 留在输入流中。
+%   \end{function}
+%     
+%     \begin{function}[EXP]{\prop_to_keyval:N}
+%     \begin{syntax}
+%     \cs{prop_to_keyval:N} \meta{属性列表}
+%   \end{syntax}
+% 展开为键--值记号形式的 \meta{属性列表}。
+%请注意 \meta{属性列表} 是\emph{无序}的，
+% 而键--值接口则不一定无序，
+%因此本函数不能用于任意接口。
+% \begin{texnote}
+%   结果在 \tn{unexpanded}
+%     原语（\cs{exp_not:n}）中返回，这意味着键--值列表
+%     出现在 \texttt{e} 型或 \texttt{x} 型参数展开中时
+%     不会进一步展开。它还恰好需要两步展开。
+%     \end{texnote}
+%   \end{function}
+%   
+%     \section{修改属性列表}
+%   
+%   \begin{function}[added = 2012-05-12]
+%   {
+%   \prop_remove:Nn,  \prop_remove:NV,  \prop_remove:Ne,
+%   \prop_remove:cn,  \prop_remove:cV,  \prop_remove:ce,
+%   \prop_gremove:Nn, \prop_gremove:NV, \prop_gremove:Ne,
+% \prop_gremove:cn, \prop_gremove:cV, \prop_gremove:ce,
+%}
+% \begin{syntax}
+%\cs{prop_remove:Nn} \meta{属性列表} \Arg{键}
+% \end{syntax}
+%   从 \meta{属性列表} 中删除 \meta{键} 下的条目。
+%   若在 \meta{属性列表} 中未找到该 \meta{键}，
+%     则不做任何更改，\emph{即} 删除前无需测试键是否存在。
+%     \end{function}
+%   
+%   \section{属性列表条件函数}
+%   
+% \begin{function}[EXP, pTF, added = 2012-03-03]
+%{\prop_if_exist:N, \prop_if_exist:c}
+% \begin{syntax}
+%   \cs{prop_if_exist_p:N} \meta{属性列表}
+%     \cs{prop_if_exist:NTF} \meta{属性列表} \Arg{真代码} \Arg{假代码}
+%     \end{syntax}
+%   测试该 \meta{属性列表} 当前是否已定义。
+%   这并不检查该 \meta{属性列表} 是否真为属性列表变量。
+% \end{function}
+%
+% \begin{function}[EXP, pTF]{\prop_if_empty:N, \prop_if_empty:c}
+%   \begin{syntax}
+%     \cs{prop_if_empty_p:N} \meta{属性列表}
+%     \cs{prop_if_empty:NTF} \meta{属性列表} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试 \meta{属性列表} 是否为空（不含任何条目）。
+%     \end{function}
+%     
+%   \begin{function}[EXP, pTF, updated = 2011-09-15]
+%   {
+%   \prop_if_in:Nn, \prop_if_in:NV, \prop_if_in:Ne, \prop_if_in:No,
+%   \prop_if_in:cn, \prop_if_in:cV, \prop_if_in:ce, \prop_if_in:co
+%     }
+%     \begin{syntax}
+%     \cs{prop_if_in_p:Nn} \meta{属性列表} \Arg{键}
+%     \cs{prop_if_in:NnTF} \meta{属性列表} \Arg{键} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+% 测试 \meta{键} 是否出现在 \meta{属性列表} 中，
+%比较方法同 \cs{str_if_eq:nnTF} 所述。
+% \begin{texnote}
+%对\enquote{扁平}属性列表，本可展开函数遍历每个键--值对，
+% 因此比基于 \cs{prop_get:NnNTF} 的不可展开方法慢。
+% （对\enquote{链接}属性列表，两个函数都快。）
+% \end{texnote}
+% \end{function}
+% 
+%\section{带分支地从属性列表取回值}
+% 
+%   本节函数把"属性列表中是否存在某键"的测试
+%     与取回相关值结合起来。这使它们适用于
+%     根据属性列表中键的有无而执行不同代码的情形。
+%     相比分开测试和取回，它们可读性更好、性能更高。
+%     
+%     \begin{function}[TF, updated = 2012-05-19]
+%   {
+%   \prop_get:NnN, \prop_get:NVN, \prop_get:NvN, \prop_get:NeN,
+%     \prop_get:NoN,
+%     \prop_get:cnN, \prop_get:cVN, \prop_get:cvN, \prop_get:ceN,
+%   \prop_get:coN,
+%   \prop_get:cnc
+%   }
+%   \begin{syntax}
+%   \cs{prop_get:NnNTF} \meta{属性列表} \Arg{键} \meta{记号列表变量} \\
+%   ~~\Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   若 \meta{键} 不在 \meta{属性列表} 中，
+%   把 \meta{假代码} 留在输入流中。
+% 此时 \meta{记号列表变量} 的值未定义，
+%不应依赖。若 \meta{键} 在 \meta{属性列表} 中，
+% 把对应的 \meta{值} 存入 \meta{记号列表变量}
+%   （不从 \meta{属性列表} 中删除），
+%     然后把 \meta{真代码} 留在输入流中。
+%     \meta{记号列表变量} 为局部赋值。
+%     \end{function}
+%     
+%   \begin{function}[TF, added = 2011-08-18, updated = 2012-05-19]
+%   {
+%     \prop_pop:NnN, \prop_pop:NVN,
+%     \prop_pop:NoN,
+%   \prop_pop:cnN, \prop_pop:cVN,
+%   \prop_pop:coN
+%   }
+%   \begin{syntax}
+%   \cs{prop_pop:NnNTF} \meta{属性列表} \Arg{键} \meta{记号列表变量} \\
+%   ~~\Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   若 \meta{键} 不在 \meta{属性列表} 中，
+%   把 \meta{假代码} 留在输入流中。
+%   此时 \meta{记号列表变量} 的值未定义，
+% 不应依赖。若 \meta{键} 在 \meta{属性列表} 中，
+%把对应的 \meta{值} 弹入 \meta{记号列表变量}，
+% 即从 \meta{属性列表} 中删除该条目。
+%   \meta{属性列表} 与 \meta{记号列表变量}
+%     均为局部赋值。
+%     \end{function}
+%     
+%     \begin{function}[TF, added = 2011-08-18, updated = 2012-05-19]
+%   {
+%   \prop_gpop:NnN, \prop_gpop:NVN,
+%     \prop_gpop:NoN,
+%     \prop_gpop:cnN, \prop_gpop:cVN,
+%   \prop_gpop:coN
+%   }
+%   \begin{syntax}
+%   \cs{prop_gpop:NnNTF} \meta{属性列表} \Arg{键} \meta{记号列表变量} \\
+%   ~~\Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   若 \meta{键} 不在 \meta{属性列表} 中，
+%   把 \meta{假代码} 留在输入流中。
+%   此时 \meta{记号列表变量} 的值未定义，
+%   不应依赖。若 \meta{键} 在 \meta{属性列表} 中，
+% 把对应的 \meta{值} 弹入 \meta{记号列表变量}，
+%即从 \meta{属性列表} 中删除该条目。
+% \meta{属性列表} 为全局修改，
+%而 \meta{记号列表变量} 为局部赋值。
+% \end{function}
+% 
+% \section{遍历属性列表}
+%
+% 所有遍历都在当前组级别进行，即下文所述
+%   \meta{函数} 或 \meta{代码} 所作的局部赋值
+%   在循环结束后仍然有效。
+%     
+%   \begin{function}[rEXP, updated = 2013-01-08]
+%   {\prop_map_function:NN, \prop_map_function:cN}
+%   \begin{syntax}
+%   \cs{prop_map_function:NN} \meta{属性列表} \meta{函数}
+%   \end{syntax}
+%   把 \meta{函数} 应用于 \meta{属性列表} 中存储的
+%   每个 \meta{条目}。每次迭代 \meta{函数} 接收两个参数：
+%   \meta{键} 和相关联的 \meta{值}。
+% \meta{条目} 返回的顺序未定义，不应依赖。
+%要向 \meta{函数} 传递更多参数，
+% 见 \cs{prop_map_inline:Nn}（不可展开）或 \cs{prop_map_tokens:Nn}。
+%   \end{function}
+%   
+%     \begin{function}[updated = 2013-01-08]
+%   {\prop_map_inline:Nn, \prop_map_inline:cn}
+%   \begin{syntax}
+%   \cs{prop_map_inline:Nn} \meta{属性列表} \Arg{内联函数}
+%   \end{syntax}
+%   把 \meta{内联函数} 应用于 \meta{属性列表} 中存储的
+%   每个 \meta{条目}。\meta{内联函数} 应为由代码组成，
+%   该代码以 \meta{键} 作为 |#1|、以 \meta{值} 作为 |#2|。
+% \meta{条目} 返回的顺序未定义，不应依赖。
+%\end{function}
+% 
+%   \begin{function}[rEXP]
+%   {\prop_map_tokens:Nn, \prop_map_tokens:cn}
+%     \begin{syntax}
+%   \cs{prop_map_tokens:Nn} \meta{属性列表} \Arg{代码}
+%   \end{syntax}
+%   \cs{prop_map_function:NN} 的对应版本，但遍历多个记号
+%   而非单个函数。\meta{代码} 把 \meta{属性列表} 中的每个
+%   键--值对作为两个末尾花括号组接收。例如，
+%   \begin{verbatim}
+%     \prop_map_tokens:Nn \l_my_prop { \str_if_eq:nnT { mykey } }
+%   \end{verbatim}
+%   展开为 \texttt{mykey} 对应的值：对 |\l_my_prop| 中的每一对，
+%   函数 \cs{str_if_eq:nnT} 接收 \texttt{mykey}、
+%   \meta{键} 和 \meta{值} 作为其三个参数。
+%   对该特定任务，\cs{prop_item:Nn} 更快。
+% \end{function}
+%
+% \begin{function}[rEXP, updated = 2012-06-29]{\prop_map_break:}
+%   \begin{syntax}
+%     \cs{prop_map_break:}
+%   \end{syntax}
+%   用于在处理完 \meta{属性列表} 中所有条目之前
+%   终止 \cs[no-index]{prop_map_\ldots} 函数。
+%   通常在条件语句中使用，例如
+%   \begin{verbatim}
+%     \prop_map_inline:Nn \l_my_prop
+%       {
+%         \str_if_eq:nnTF { #1 } { bingo }
+%           { \prop_map_break: }
+%           {
+%             % Do something useful
+%           }
+%       }
+%   \end{verbatim}
+%   在 \cs[no-index]{prop_map_\ldots} 场景之外使用
+%   会导致低级 \TeX{} 错误。
+%   \begin{texnote}
+%     遍历中断时，在从输入流取出
+%     后续元素之前可能插入额外的记号。
+%     这取决于
+%     遍历函数的设计。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[rEXP, updated = 2012-06-29]{\prop_map_break:n}
+%   \begin{syntax}
+%     \cs{prop_map_break:n} \Arg{代码}
+%   \end{syntax}
+%   用于在处理完 \meta{属性列表} 中所有条目之前
+%   终止 \cs[no-index]{prop_map_\ldots} 函数，
+%   并在遍历结束后插入 \meta{代码}。
+%   这通常在条件语句中使用，例如
+%   \begin{verbatim}
+%     \prop_map_inline:Nn \l_my_prop
+%       {
+%         \str_if_eq:nnTF { #1 } { bingo }
+%           { \prop_map_break:n { <code> } }
+%           {
+%             % Do something useful
+%           }
+%       }
+%   \end{verbatim}
+%   在 \cs[no-index]{prop_map_\ldots} 场景之外使用
+%   会导致低级 \TeX{} 错误。
+%   \begin{texnote}
+%     遍历中断时，在 \meta{代码} 被
+%     插入输入流之前可能插入额外的记号。
+%     这取决于遍历函数的设计。
+%     \end{texnote}
+%   \end{function}
+% 
+%\section{查看属性列表}
+% 
+%\begin{function}[updated = 2021-04-29]{\prop_show:N, \prop_show:c}
+% \begin{syntax}
+%   \cs{prop_show:N} \meta{属性列表}
+%     \end{syntax}
+%   在终端显示 \meta{属性列表} 中的条目，
+%   并指明其存储类型。
+%   \end{function}
+% 
+%\begin{function}[added = 2014-08-12, updated = 2021-04-29]{\prop_log:N, \prop_log:c}
+% \begin{syntax}
+%   \cs{prop_log:N} \meta{属性列表}
+%     \end{syntax}
+%   把 \meta{属性列表} 中的条目写入日志文件，
+%   并指明其存储类型。
+%   \end{function}
+% 
+%\section{临时属性列表}
+% 
+%无需同时提供扁平和链接属性列表作为临时变量。
+% 我们随意选用较早的实现。
+% 
+%\begin{variable}[added = 2012-06-23]{\l_tmpa_prop, \l_tmpb_prop}
+% 供局部赋值使用的临时\enquote{扁平}属性列表。
+%   内核代码从不使用它们，
+%   因此可安全用于任何
+%   \LaTeX3 定义的函数。
+%   但它们可能被其他非内核代码覆盖，
+%   故只应用于短期存储。
+% \end{variable}
+%
+% \begin{variable}[added = 2012-06-23]{\g_tmpa_prop, \g_tmpb_prop}
+%   供全局赋值使用的临时\enquote{扁平}属性列表。
+%   内核代码从不使用它们，
+%   因此可安全用于任何
+%   \LaTeX3 定义的函数。
+%   但它们可能被其他非内核代码覆盖，
+% 故只应用于短期存储。
+%\end{variable}
+% 
+%\section{常量}
+% 
+%   \begin{variable}{\c_empty_prop}
+% 供内部比较使用的永久空属性列表。
+%\end{variable}
+% 
+%\end{documentation}
+% 
+%\begin{implementation}
+% 
+%\section{\pkg{l3prop} 实现}
+% 
+%\TestFiles{m3prop001, m3prop002, m3prop003, m3prop004, m3show001}
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=prop>
+%    \end{macrocode}
+%
+% 在（默认的）扁平数据存储下，属性列表是一个宏，
+% 其顶层展开形如
+% \begin{quote}
+%   \cs{s_@@} \cs{@@_chk:w}
+%   \cs{@@_pair:wn} \meta{键_1} \cs{s_@@} \Arg{值_1} \\
+%   \ldots{} \\
+%   \cs{@@_pair:wn} \meta{键_n} \cs{s_@@} \Arg{值_n} \\
+% \end{quote}
+% 其中 \cs{s_@@} 是扫描标记（等于 \cs{scan_stop:}），
+% \cs{@@_chk:w} 在属性列表被直接用于输入流时产生合适错误，
+% 而 \cs{@@_pair:wn} 可用于遍历属性列表。
+%
+% 在链接数据存储下，每个属性列表条目
+% \meta{键_i}--\meta{值_i} 存入一个记号列表
+% \cs[no-index]{@@~\meta{前缀}~\meta{键_i}}。
+% \meta{前缀} 是一个或多个字符（无空格），
+% 仅在属性列表初始声明时自动构造一次。
+% 该控制序列名称不符合变量的标准命名，因为
+% (1) 这是内部控制序列，并非真正的 \pkg{expl3} 变量；
+% (2) 在所有函数中跟踪作用域 |l| 或 |g| 会相当混乱，
+% 尤其是用户不小心混用局部和全局使用时
+% （我们将不得不始终检查这类错误，
+% 而非仅在设置了合适的调试选项时才检查）；
+% (3) 较短的控制序列名称占用更少内存，
+% 在哈希冲突时更快——由于我们使用大量控制序列，
+%这一点可能很重要。
+% 
+% 我们需要能遍历这样的属性列表，
+% 但又不在任何地方存储所有条目的列表：
+% 做法是让每个记号列表还存储一个指向下一条目的指针。
+% 为支持高效删除，记号列表还存储一个指向前一条目的指针。
+% 这意味着我们有一个双向链表。
+% 为避免删除条目时对双向链表两端作特殊处理，
+% 我们在双向链表中把属性列表变量本身作为第零个条目，
+% 并在双向链表中加入一个结束指针
+% \cs{@@~\meta{前缀}}（无末尾空格，故区别于空键）
+% 作为第 $(n+1)$ 个条目。
+% \meta{前缀} 前的空格确保不会与其他 \pkg{l3prop}
+%内部函数冲突，即使我们定义非常多的链接属性列表。
+% 
+% 属性列表变量本身是一个记号列表，形如
+%   \begin{quote}
+%   \cs{@@_flatten:w} \cs{@@~\meta{前缀}} \cs{s_@@} \Arg{前缀}
+% \cs[no-index]{@@~\meta{前缀}~\meta{键_1}}
+% \end{quote}
+% 此处 \cs{@@_flatten:w} 充当一个可高效识别的标记，
+% 在 \texttt{f} 展开时它负责把属性列表完全解包为
+% 与默认数据存储相同的形式，以便转换。
+% \meta{前缀} 用于查找条目。
+% 记号列表 \cs{@@~\meta{前缀}}（见下）包含指向最后一个键的指针，
+% 以帮助插入新条目。指向 \meta{键_1} 的指针用于启动遍历。
+% 以 \meta{键_i} 命名的记号列表形如
+%   \begin{quote}
+%   \cs{use_none:n} \cs[no-index]{@@~\meta{前缀}~\meta{键$_{i-1}$}}
+%   \cs{@@_pair:wn} \meta{键_i} \cs{s_@@} \Arg{值_i}
+% \cs[no-index]{@@~\meta{前缀}~\meta{键$_{i+1}$}}
+% \end{quote}
+% 其中指向 \meta{键$_{i-1}$} 的指针在删除 \meta{键_i} 时需要。
+% 展开它会对 \meta{键_i}--\meta{值_i} 对运行 \cs{@@_pair:wn}
+% （为速度起见，\meta{键_i} 保留为显式记号，
+% 而非从控制序列名称中缓慢提取），然后移到下一个键，
+% 从而遍历整个列表。遍历在展开 \cs{@@~\meta{前缀}} 时结束，
+% 它是记号列表
+%   \begin{quote}
+% \cs{use_none:n} \cs[no-index]{@@~\meta{前缀}~\meta{键_n}}
+% \end{quote}
+% 来考虑删除 \meta{键_i}。我们需要把
+% \meta{键$_{i-1}$} 和 \meta{键$_{i+1}$} 更新为互相指向，
+% 而非指向 \meta{键_i}。要编辑相应的记号列表，
+% 重要的是 \cs[no-index]{@@~\meta{前缀}~\meta{键_i}}
+% 在边界情形 $i=1$ 或 $i=n$ 下也处于记号列表中的
+% \enquote{同一位置}，即作为第二个记号，
+%或作为 \cs{s_@@} 之后的第二个参数。
+% 
+%\subsection{内部辅助函数}
+% 
+%   \begin{macro}{\@@_tmp:w}
+%   临时宏，按需定义，例如在拼接时保存 \cs{@@_pair:wn}。
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_tmp:w ?
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\l_@@_tmp_tl}
+%   记号列表，用于多处：存放前缀；
+%   扁平和链接属性列表之间转换时；
+%   以及存放 \cs{prop_put:Nnn} 插入的新键--值对。
+%    \begin{macrocode}
+\tl_new:N \l_@@_tmp_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\s_@@_mark,\s_@@_stop}
+%   内部扫描标记。
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\q_@@_recursion_tail,\q_@@_recursion_stop}
+%   内部递归夸克常数。
+%    \begin{macrocode}
+\quark_new:N \q_@@_recursion_tail
+\quark_new:N \q_@@_recursion_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_if_recursion_tail_stop:n}
+% \begin{macro}[EXP]{\@@_if_recursion_tail_stop:o}
+%   查询递归夸克常数的函数。
+%    \begin{macrocode}
+\__kernel_quark_new_test:N \@@_if_recursion_tail_stop:n
+\cs_generate_variant:Nn \@@_if_recursion_tail_stop:n { o }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{属性列表的结构}
+%
+% \begin{macro}{\s_@@}
+%   每个键之后
+%   以及属性列表最开头使用一个私有扫描标记。
+%    \begin{macrocode}
+\scan_new:N \s_@@
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_chk:w, \@@_chk_loop:nw, \@@_chk_get:nw}
+%   这把扁平属性列表从输入流中移除，
+%   并就属性列表的错误使用发出抱怨。
+%   由于属性列表没有结束标记，我们在循环中缓慢向前探测。
+%   速度无关紧要，因为这是错误情形。
+%   虽然 \cs{@@_pair:wn} 不保持固定定义，
+%   但它的参数说明符中始终包含内部 \cs{s_@@}，
+%   这样在做意义测试时不会误取公开记号而非 \cs{@@_pair:wn}。
+%   我们收集键和值以产生更有用的错误信息。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_chk:w { \@@_chk_loop:nw { } }
+\cs_new_protected:Npn \@@_chk_loop:nw #1
+  {
+    \peek_meaning:NTF \@@_pair:wn
+      { \@@_chk_get:nw {#1} }
+      { \msg_error:nne { prop } { misused } {#1} }
+  }
+\cs_new_protected:Npn \@@_chk_get:nw #1 \@@_pair:wn #2 \s_@@ #3
+  { \@@_chk_loop:nw { #1 , ~ {#2} = { \tl_to_str:n {#3} } } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_pair:wn}
+%   对两种存储类型都用作 \cs{@@_pair:wn} \meta{键} \cs{s_@@} \Arg{元素}，
+%   这个内部记号在属性列表中开始每个键--值对。
+%   任何遍历函数都会全局更改此默认定义，
+%   因此把它设为错误并无多大意义。
+%   相反，错误由 \cs{@@_chk:w} 产生。
+%    \begin{macrocode}
+\cs_new:Npn \@@_pair:wn #1 \s_@@ #2 { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_flatten:w}
+%   我们在此实现：对链接属性列表作 \texttt{f} 展开
+%   会得到扁平属性列表。
+%   把链接属性列表留在输入流中
+%   会将其转为扁平属性列表，
+%   从而正确触发 \cs{@@_chk:w} 实现的错误。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_flatten:w #1 \s_@@ #2#3
+  { \use:e { \@@_flatten_aux:N #3 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]
+%   {\@@_flatten:N, \@@_flatten_aux:w, \@@_flatten_aux:N, \@@_flatten_loop:w}
+%   主函数 \cs{@@_flatten:N} 接收一个链接属性列表并将其展平。
+%   辅助函数 \cs{@@_flatten_aux:N} 接收指向第一个键的指针，
+%   并把链接属性列表展平为扁平属性列表。
+%   它只是受限可展开的，因为需要从 \meta{键_1} 开始
+%   遍历属性列表的所有条目。循环函数
+%   \cs{@@_flatten_loop:w} 去掉 \cs{use_none:n} 和后向指针~|#2|，
+%   留下键--值对供 \cs{use:e} 接收，
+%   并在展开下一键的记号列表后再次调用自身。
+%   其参数 |#3| 为空，除了在循环末尾它是
+%   \cs{@@_flatten_aux:N} 定义中出现的 \cs{use_none:nnnn}，用于结束循环。
+%    \begin{macrocode}
+\cs_new:Npn \@@_flatten:N #1
+  { \exp_after:w \@@_flatten_aux:w #1 }
+\cs_new:Npn \@@_flatten_aux:w #1 \s_@@ #2 { \@@_flatten_aux:N }
+\cs_new:Npn \@@_flatten_aux:N #1
+  {
+    \s_@@ \@@_chk:w
+    \exp_after:w \@@_flatten_loop:w #1
+    \use_none:nnnn \@@_pair:wn \s_@@ { }
+  }
+\cs_new:Npn \@@_flatten_loop:w #1#2#3 \@@_pair:wn #4 \s_@@ #5
+  {
+    #3
+    \exp_not:n { \@@_pair:wn #4 \s_@@ {#5} }
+    \exp_after:w \@@_flatten_loop:w
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\g_@@_prefix_int, \c_@@_basis_int}
+%   用于为每个链接属性列表分配前缀。
+%   它被转换为以 \cs{c_@@_basis_int} 为基，
+%   然后每个数字转换为一个字符，从 |!|（空格之后的字符）开始。
+%    \begin{macrocode}
+\int_new:N \g_@@_prefix_int
+\int_const:Nn \c_@@_basis_int { \c_max_char_int - `\! }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\@@_next_prefix:, \@@_to_prefix:n}
+%   把 \cs{g_@@_prefix_int} 到字符的转换存入 \cs{l_@@_tmp_tl}，并把该整数递增，
+%   供下一个链接属性列表使用。无需优化，
+%   因为这只在首次声明属性列表时使用。
+%   此处目标是在可用的不同字符范围内
+%   使该字符串尽可能短。
+%   这加快了 \cs{cs:w} \ldots{} \cs{cs_end:}
+%   在哈希表中查找键的工作。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_next_prefix:
+  {
+    \tl_set:Ne \l_@@_tmp_tl
+      { \@@_to_prefix:n { \g_@@_prefix_int } }
+    \int_gincr:N \g_@@_prefix_int
+  }
+\cs_new:Npn \@@_to_prefix:n #1
+  {
+    \int_compare:nNnTF {#1} > \c_@@_basis_int
+      {
+        \exp_args:Nf \@@_to_prefix:n
+          { \int_div_truncate:nn {#1} \c_@@_basis_int }
+        \exp_args:Nf \@@_to_prefix:n
+          { \int_mod:nn {#1} \c_@@_basis_int }
+      }
+      { \char_generate:nn { `\! + #1 } { 12 } }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_if_flat:NTF, \@@_if_flat_aux:w}
+%   我们可以测试是否存在 \cs{@@_chk:w}（扁平属性列表）
+%   或 \cs{@@_flatten:w}（链接属性列表）。
+%   我们选后者；这样，意外被 \tn{relax} 的属性按以前的方式处理。辅助函数接收
+%   \cs{use_i:nn} 或 \cs{use_ii:nn} 作为~|#3|。
+%   作为过渡性修复，若属性未定义则不报错
+%   （此时省略 \cs{exp_after:w}，走扁平分支）。
+%    \begin{macrocode}
+\cs_new:Npn \@@_if_flat:NTF #1
+  {
+    \prop_if_exist:NT #1
+    \exp_after:w \@@_if_flat_aux:w #1
+    \s_@@_mark \use_ii:nn
+    \@@_flatten:w \s_@@_mark \use_i:nn \s_@@_stop
+  }
+\cs_new:Npn \@@_if_flat_aux:w
+    #1 \@@_flatten:w #2 \s_@@_mark #3 #4 \s_@@_stop {#3}
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{分配与初始化}
+%
+% \begin{variable}[tested = m3prop004]{\c_empty_prop}
+%   一个空的扁平属性。
+%    \begin{macrocode}
+\tl_const:Nn \c_empty_prop { \s_@@ \@@_chk:w }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[tested = m3prop001]{\prop_new:N, \prop_new:c}
+%   扁平属性列表用值 \cs{c_empty_prop} 初始化。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_new:N #1
+  {
+    \__kernel_chk_if_free_cs:N #1
+    \cs_gset_eq:NN #1 \c_empty_prop
+  }
+\cs_generate_variant:Nn \prop_new:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[tested = m3prop001]{\prop_new_linked:N, \prop_new_linked:c}
+% \begin{macro}{\@@_new_linked:N}
+%   该辅助函数用于 \cs{prop_make_linked:N}。
+%   对链接属性列表，在 \cs{l_@@_tmp_tl} 中获取新前缀，
+%   然后用它建立内部结构：|#1| 中最后一个记号通常是
+%   指向第一个键的指针，此处是结束指针。
+%   该结束指针有一个指向前一键的指针（通常是最后一个键），
+%   即双向链表开头的变量~|#1| 本身。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_new_linked:N #1
+  {
+    \__kernel_chk_if_free_cs:N #1
+    \@@_new_linked:N #1
+  }
+\cs_new_protected:Npn \@@_new_linked:N #1
+  {
+    \@@_next_prefix:
+    \cs_gset_nopar:Npe #1
+      {
+        \@@_flatten:w
+        \exp_not:c { @@ ~ \l_@@_tmp_tl }
+        \s_@@ { \l_@@_tmp_tl }
+        \exp_not:c { @@ ~ \l_@@_tmp_tl }
+      }
+    \cs_gset_nopar:cpe { @@ ~ \l_@@_tmp_tl }
+      {
+        \exp_not:N \use_none:n
+        \exp_not:N #1
+      }
+  }
+\cs_generate_variant:Nn \prop_new_linked:N { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[tested = m3prop001]{\prop_clear:N, \prop_clear:c}
+% \begin{macro}[tested = m3prop001]{\prop_gclear:N, \prop_gclear:c}
+% \begin{macro}{\@@_clear:NNN, \@@_clear:wNNN, \@@_clear_loop:Nw}
+%   清除扁平属性列表就像重新声明它，简单地把它设为
+%   等于 \cs{c_empty_prop}。对链接属性列表，
+%   我们必须清除存储各个键的所有变量，这需要一个循环。
+%   循环每一步，\cs{@@_clear_loop:Nw} 接收
+%   \cs[index=cs_set_eq:NN]{cs_(g)set_eq:NN}、\cs{use_none:n}、后向指针、
+%   空的~|#4|（除循环末尾外），以及我们不关心的
+%   键--值对 |#5=#6|。
+%   循环辅助函数使前一键的记号列表未定义
+%   （这包括主记号列表，但没关系，因为它在末尾恢复），
+%   并在展开下一键的记号列表后再次调用自身。
+%   当 |#4| 为 \cs{use_none:nnnn} 时循环结束。
+%   循环后，\cs{@@_clear:wNNN} 正确设置主变量~|#6|
+%   和结束指针~|#1|。重要的是，这使用
+%   \cs[index=cs_set_nopar:Npe]{cs_(g)set_nopar:Npe} 和 \cs{exp_not:n} 完成，
+%   因为几乎等价的 \cs{tl_set:Nn} 会在调试模式下抱怨
+%   主变量在此阶段未定义。重要的是，
+%   \cs{@@_clear_entries:NN} 用于 \cs{prop_set_eq:NN} 的实现。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_clear:N
+  { \@@_clear:NNN \cs_set_eq:NN \cs_set_nopar:Npe }
+\cs_generate_variant:Nn \prop_clear:N  { c }
+\cs_new_protected:Npn \prop_gclear:N
+  { \@@_clear:NNN \cs_gset_eq:NN \cs_gset_nopar:Npe }
+\cs_generate_variant:Nn \prop_gclear:N { c }
+\cs_new_protected:Npn \@@_clear:NNN #1#2#3
+  {
+    \@@_if_flat:NTF #3
+      { #1 #3 \c_empty_prop }
+      { \exp_after:w \@@_clear:wNNN #3 #1 #2 #3 }
+  }
+\cs_new_protected:Npn \@@_clear:wNNN
+    \@@_flatten:w #1 \s_@@ #2#3#4#5#6
+  {
+    \@@_clear_entries:NN #4 #3
+    #5 #6 { \exp_not:n { \@@_flatten:w #1 \s_@@ {#2} #1 } }
+    #5 #1 { \exp_not:n { \use_none:n #6 } }
+  }
+\cs_new_protected:Npn \@@_clear_entries:NN #1#2
+  {
+    \exp_after:w \@@_clear_loop:Nw \exp_after:w #1 #2
+    \use_none:nnnn \@@_pair:wn \s_@@ { }
+  }
+\cs_new_protected:Npn \@@_clear_loop:Nw
+    #1#2#3#4 \@@_pair:wn #5 \s_@@ #6
+  {
+    #1 #3 \tex_undefined:D
+    #4
+    \exp_after:w \@@_clear_loop:Nw
+    \exp_after:w #1
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[tested = m3prop001]
+%   {
+%     \prop_clear_new:N, \prop_clear_new:c,
+%     \prop_gclear_new:N, \prop_gclear_new:c,
+%     \prop_clear_new_linked:N, \prop_clear_new_linked:c,
+%     \prop_gclear_new_linked:N, \prop_gclear_new_linked:c
+%   }
+%   记号列表函数的简单变体。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_clear_new:N  #1
+  { \prop_if_exist:NTF #1 { \prop_clear:N #1 } { \prop_new:N #1 } }
+\cs_generate_variant:Nn \prop_clear_new:N  { c }
+\cs_new_protected:Npn \prop_gclear_new:N #1
+  { \prop_if_exist:NTF #1 { \prop_gclear:N #1 } { \prop_new:N #1 } }
+\cs_generate_variant:Nn \prop_gclear_new:N { c }
+\cs_new_protected:Npn \prop_clear_new_linked:N  #1
+  { \prop_if_exist:NTF #1 { \prop_clear:N #1 } { \prop_new_linked:N #1 } }
+\cs_generate_variant:Nn \prop_clear_new_linked:N  { c }
+\cs_new_protected:Npn \prop_gclear_new_linked:N #1
+  { \prop_if_exist:NTF #1 { \prop_gclear:N #1 } { \prop_new_linked:N #1 } }
+\cs_generate_variant:Nn \prop_gclear_new_linked:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[tested = m3prop001]
+%   {\prop_set_eq:NN, \prop_set_eq:cN, \prop_set_eq:Nc, \prop_set_eq:cc}
+% \begin{macro}[tested = m3prop001]
+%   {\prop_gset_eq:NN, \prop_gset_eq:cN, \prop_gset_eq:Nc, \prop_gset_eq:cc}
+% \begin{macro}
+%   {
+%     \@@_set_eq:NNNN, \@@_set_eq:wNNNN, \@@_set_eq:nNnNN,
+%     \@@_set_eq_loop:NNnw, \@@_set_eq_end:w
+%   }
+%   若两个变量碰巧是同一个变量（或实际上是相等的扁平属性列表），
+%   我们什么也不做，否则下面的代码会丢失所有条目。
+%   若目标变量~|#3| 是扁平属性，直接复制或先展平再复制。
+%   若是链接属性，我们必须先清除它，然后遍历~|#4| 中的条目
+%   把它们添加到~|#3|。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_set_eq:NN
+  { \@@_set_eq:NNNN \cs_set_eq:NN \cs_set_nopar:Npe }
+\cs_generate_variant:Nn \prop_set_eq:NN { Nc , cN , cc }
+\cs_new_protected:Npn \prop_gset_eq:NN
+  { \@@_set_eq:NNNN \cs_gset_eq:NN \cs_gset_nopar:Npe }
+\cs_generate_variant:Nn \prop_gset_eq:NN { Nc , cN , cc }
+\cs_new_protected:Npn \@@_set_eq:NNNN #1#2#3#4
+  {
+    \cs_if_eq:NNF #3#4
+      {
+        \@@_if_flat:NTF #3
+          {
+            \@@_if_flat:NTF #4
+              { #1 #3 #4 }
+              { #2 #3 { \@@_flatten:N #4 } }
+          }
+          { \exp_after:w \@@_set_eq:wNNNN #3 #1#2#3#4 }
+      }
+  }
+\cs_new_protected:Npn \@@_set_eq:wNNNN
+    \@@_flatten:w #1 \s_@@ #2#3#4#5#6#7
+  {
+    \@@_clear_entries:NN #4 #3
+    \exp_args:Nf \@@_set_eq:nNnNN {#7} #1 {#2} #5 #6
+  }
+%    \end{macrocode}
+%   我们利用了对任一类型属性作 |f| 展开都会得到扁平属性。
+%   此阶段 \cs{@@_set_eq:nNnNN} 接收第二个变量作为扁平属性、
+%   结束指针、前缀、合适的
+%   \cs[index=cs_set_nopar:Npe]{cs_(g)set_nopar:Npe} 赋值，
+%   以及第一个变量本身。用 \cs{use_i:nnn} 去掉开头的
+%   \cs{s_@@} 和 \cs{@@_chk:w}，然后开始循环。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_set_eq:nNnNN #1#2#3#4#5
+  {
+    \use_i:nnn
+      {
+        \@@_set_eq_loop:NNnw #5 #4 {#3}
+        \@@_flatten:w #2 \s_@@ {#3}
+      }
+      #1
+    \use_none:n \@@_pair:wn ? \s_@@
+  }
+%    \end{macrocode}
+%   循环函数接收当前指针~|#1|（最初是变量本身）、
+%   定义函数~|#2| 和前缀~|#3|，然后是一个部分定义~|#4|
+%   （在后续阶段包括后向指针），
+%   接着是以 \cs{s_@@} |{#5}| 形式的当前值。
+%   它在 \cs{l_@@_tmp_tl} 中寻找下一个键~|#7| 以构造下一个指针
+%   \cs[no-index]{@@~\meta{前缀}~\meta{下一键}}
+%   （参数~|#6| 为空，除循环末尾外，在那里它是
+%   \cs{use_none:n}，从而删除 \meta{空格} 和 \meta{下一键}）。
+%   然后记号列表（当前指针）~|#1| 被设置为包含
+%   部分定义、当前值以及新构造的下一个指针。
+%   在一行负责用 \cs{@@_set_eq_end:w} 正确结束循环后，
+%   我们循环，建立下一个定义，它以 \cs{use_none:n}
+%   和指向~|#1| 的后向指针开头，后接
+%   \meta{下一键}~|#7|，依此类推。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_set_eq_loop:NNnw
+    #1#2#3#4 \s_@@ #5#6 \@@_pair:wn #7 \s_@@
+  {
+    \tl_set:Ne \l_@@_tmp_tl { \exp_not:c { @@ ~ #3 #6 ~ #7 } }
+    #2 #1 { \exp_not:n { #4 \s_@@ {#5} } \exp_not:o \l_@@_tmp_tl }
+    \use_none:n #6 \@@_set_eq_end:w
+    \exp_after:w \@@_set_eq_loop:NNnw \l_@@_tmp_tl #2 {#3}
+    \use_none:n #1 \@@_pair:wn #7 \s_@@
+  }
+%    \end{macrocode}
+%   结束代码取出正确赋值最后一个记号列表
+%   （结束指针）所需的内容，它就是简单的
+%   \cs{use_none:n} \cs[no-index]{@@_\meta{前缀}\meta{空格}\meta{键_n}}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_set_eq_end:w
+    \exp_after:w \@@_set_eq_loop:NNnw #1#2#3
+    \use_none:n #4#5 \s_@@
+  {
+    \exp_after:w #2 \l_@@_tmp_tl { \exp_not:n { \use_none:n #4 } }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\prop_make_flat:N, \prop_make_flat:c \@@_make_flat:Nn}
+%   唯一值得注意的情形是给定链接属性。
+%   用 \cs{@@_clear:wNNN} 以局部赋值清除链接属性列表
+%   （没关系，因为我们在最外层组级别，
+%   且 \cs{cs_set_eq:NN} 比其全局版本略快）。
+%   然后用 \cs{cs_set_nopar:Npe} 赋值存储内容
+%   （由 \cs{exp_args:NNf} 预防性展开），
+%   该赋值不执行 \pkg{l3debug} 检查。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_make_flat:N #1
+  {
+    \int_compare:nNnTF { \tex_currentgrouplevel:D } = 0
+      {
+        \@@_if_flat:NTF #1 { }
+          { \exp_args:NNf \@@_make_flat:Nn #1 {#1} }
+      }
+      {
+        \msg_error:nnee { prop } { inner-make }
+          { \token_to_str:N \prop_make_flat:N } { \token_to_str:N #1 }
+      }
+  }
+\cs_generate_variant:Nn \prop_make_flat:N { c }
+\cs_new_protected:Npn \@@_make_flat:Nn #1#2
+  {
+    \exp_after:w \@@_clear:wNNN #1 \cs_set_eq:NN \cs_set_nopar:Npe #1
+    \cs_set_nopar:Npe #1 { \exp_not:n {#2} }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\prop_make_linked:N, \prop_make_linked:c, \@@_make_linked:Nn}
+%   唯一值得注意的情形是给定扁平属性。
+%   我们展开内容供后用。然后 \cs{@@_new_linked:N}
+%   忽略~|#1| 的先前值并初始化链接属性。
+%   我们随后可使用 \cs{prop_set_eq:NN} 底层的辅助函数
+%   \cs{@@_set_eq:wNNNN}，把属性内容保存为
+%   \cs{l_@@_tmp_tl}。这一步有点不安全，
+%   因为 \cs{l_@@_tmp_tl}（此处实际是扁平属性）
+%   在 \cs{@@_set_eq:wNNNN} 本身内部使用，
+%   但实际上它足够早地被展开，所以没问题。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_make_linked:N #1
+  {
+    \int_compare:nNnTF { \tex_currentgrouplevel:D } = 0
+      {
+        \@@_if_flat:NTF #1
+          { \exp_args:NNo \@@_make_linked:Nn #1 {#1} } { }
+      }
+      {
+        \msg_error:nnee { prop } { inner-make }
+          { \token_to_str:N \prop_make_linked:N } { \token_to_str:N #1 }
+      }
+  }
+\cs_generate_variant:Nn \prop_make_linked:N { c }
+\cs_new_protected:Npn \@@_make_linked:Nn #1#2
+  {
+    \@@_new_linked:N #1
+    \tl_set:Nn \l_@@_tmp_tl {#2}
+    \exp_after:w \@@_set_eq:wNNNN #1
+      \cs_set_eq:NN \cs_set_nopar:Npe #1 \l_@@_tmp_tl
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}[tested = m3prop004]{\l_tmpa_prop, \l_tmpb_prop}
+% \begin{variable}[tested = m3prop004]{\g_tmpa_prop, \g_tmpb_prop}
+%   我们现在可以初始化临时变量。
+%    \begin{macrocode}
+\prop_new:N \l_tmpa_prop
+\prop_new:N \l_tmpb_prop
+\prop_new:N \g_tmpa_prop
+\prop_new:N \g_tmpb_prop
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{macro}
+%   {
+%     \prop_concat:NNN, \prop_concat:ccc,
+%     \prop_gconcat:NNN, \prop_gconcat:ccc,
+%     \@@_concat:NNNNN, \@@_concat:nNNN
+%   }
+%   基本策略是把第一个变量复制到目标，
+%   然后遍历第二个变量，对每个元素调用
+%   \cs[index=prop_put:Nnn]{prop_(g)put:Nnn}。
+%   为避免在每一步都运行 \pkg{l3debug} 作用域检查，
+%   我们使用 \cs{prop_set_eq:NN} 和 \cs{prop_put:Nnn}
+%   底层的辅助函数，其语法有点笨拙。
+%   我们直接用目标属性 |#3| 作为临时空间，
+%   因为在链接情形下
+%   从临时变量复制到 |#3| 会慢。
+%   若 |#5| 就是 |#3| 本身，我们必须小心不要丢失数据，
+%   甚至趁机完全跳过复制步骤。
+%   为保留重复键的正确版本，我们使用
+%   \cs{prop_put_if_not_in:Nnn} 底层代码，
+%   它涉及向辅助函数传递 \cs{use_none:nnn} 而非空。
+%   无需检查 |#3| 等于~|#4| 的情形，
+%   因为在那种情况下 \cs[index=prop_set_eq:NN]{prop_(g)set_eq:NN}
+%   |#3| |#4|（或更确切地说底层辅助函数）已正确设置，
+%   不做多余工作。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_concat:NNN
+  { \@@_concat:NNNNN \cs_set_eq:NN \cs_set_nopar:Npe }
+\cs_generate_variant:Nn \prop_concat:NNN { ccc }
+\cs_new_protected:Npn \prop_gconcat:NNN
+  { \@@_concat:NNNNN \cs_gset_eq:NN \cs_gset_nopar:Npe }
+\cs_generate_variant:Nn \prop_gconcat:NNN { ccc }
+\cs_new_protected:Npn \@@_concat:NNNNN #1#2#3#4#5
+  {
+    \cs_if_eq:NNTF #3 #5
+      { \@@_concat:nNNN \use_none:nnn #2 #3 #4 }
+      {
+        \@@_set_eq:NNNN #1 #2 #3 #4
+        \@@_concat:nNNN { } #2 #3 #5
+      }
+  }
+\cs_new_protected:Npn \@@_concat:nNNN #1#2#3#4
+  {
+    \cs_gset_eq:NN \@@_tmp:w \@@_pair:wn
+    \cs_gset_protected:Npn \@@_pair:wn ##1 \s_@@
+      { \@@_put:nNNnn {#1} #2 #3 {##1} }
+    \exp_last_unbraced:Nf \use_none:nn #4
+    \cs_gset_eq:NN \@@_pair:wn \@@_tmp:w
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \prop_put_from_keyval:Nn, \prop_put_from_keyval:cn,
+%     \prop_gput_from_keyval:Nn, \prop_gput_from_keyval:cn,
+%     \@@_from_keyval:nn, \@@_from_keyval:Nnn,
+%     \@@_missing_eq:n
+%   }
+%   核心是调用 \cs{keyval_parse:nnn}，
+%   对没有~|=| 的条目用错误信息
+%   \cs{@@_missing_eq:n}，对合法键--值对调用
+%   （实质上）\cs[index=prop_put:Nnn]{prop_(g)put:Nnn}。
+%   为避免 \pkg{l3debug} 激活时重复的作用域检查（和错误），
+%   我们改用 \cs{prop_put:Nnn} 底层的辅助函数。
+%   由于与 \pkg{l3keys} 不同，此处空白键是合法的，
+%   我们设置并恢复 \cs{l__kernel_keyval_allow_blank_keys_bool}。
+%   键--值参数可能相当大，因此我们避免真正必要时才读取它。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_put_from_keyval:Nn #1
+  { \@@_from_keyval:nn { \@@_put:nNNnn { } \cs_set_nopar:Npe #1 } }
+\cs_generate_variant:Nn \prop_put_from_keyval:Nn { c }
+\cs_new_protected:Npn \prop_gput_from_keyval:Nn #1
+  { \@@_from_keyval:nn { \@@_put:nNNnn { } \cs_gset_nopar:Npe #1 } }
+\cs_generate_variant:Nn \prop_gput_from_keyval:Nn { c }
+\cs_new_protected:Npn \@@_from_keyval:nn
+  {
+    \bool_if:NTF \l__kernel_keyval_allow_blank_keys_bool
+      { \@@_from_keyval:Nnn \c_true_bool }
+      { \@@_from_keyval:Nnn \c_false_bool }
+  }
+\cs_new_protected:Npn \@@_from_keyval:Nnn #1#2#3
+  {
+    \bool_set_eq:NN \l__kernel_keyval_allow_blank_keys_bool \c_true_bool
+    \keyval_parse:nnn \@@_missing_eq:n {#2} {#3}
+    \bool_set_eq:NN \l__kernel_keyval_allow_blank_keys_bool #1
+  }
+\cs_new_protected:Npn \@@_missing_eq:n
+  { \msg_error:nnn { prop } { prop-keyval } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \prop_set_from_keyval:Nn, \prop_set_from_keyval:cn,
+%     \prop_gset_from_keyval:Nn, \prop_gset_from_keyval:cn,
+%   }
+%   只需清空属性（用 \cs{prop_clear:N} 底层的辅助函数
+%   以避免 \pkg{l3debug} 问题），
+%   然后用 \cs[index=prop_put_from_keyval:Nn]{prop_(g)put_from_keyval:Nn}
+%   压入键--值条目。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_set_from_keyval:Nn #1
+  {
+    \@@_clear:NNN \cs_set_eq:NN \cs_set_nopar:Npe #1
+    \prop_put_from_keyval:Nn #1
+  }
+\cs_generate_variant:Nn \prop_set_from_keyval:Nn { c }
+\cs_new_protected:Npn \prop_gset_from_keyval:Nn #1
+  {
+    \@@_clear:NNN \cs_gset_eq:NN \cs_gset_nopar:Npe #1
+    \prop_gput_from_keyval:Nn #1
+  }
+\cs_generate_variant:Nn \prop_gset_from_keyval:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \prop_const_from_keyval:Nn, \prop_const_from_keyval:cn,
+%     \prop_const_linked_from_keyval:Nn, \prop_const_linked_from_keyval:cn
+%   }
+%   对扁平和链接常量属性，我们先创建 |#1|，
+%   然后使用与 \cs{prop_gput_from_keyval:Nn} 相同的辅助函数。
+%   最自然的做法是用已经封装好的 \cs{prop_gput:Nnn}，
+%   但那意味着对一个本应是常量的属性列表作赋值。
+%   为避免 \pkg{l3debug} 激活时的错误，
+%   我们使用 \cs{prop_gput:Nnn} 底层的辅助函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_const_from_keyval:Nn #1
+  {
+    \prop_new:N #1
+    \@@_from_keyval:nn { \@@_put:nNNnn { } \cs_gset_nopar:Npe #1 }
+  }
+\cs_generate_variant:Nn \prop_const_from_keyval:Nn { c }
+\cs_new_protected:Npn \prop_const_linked_from_keyval:Nn #1
+  {
+    \prop_new_linked:N #1
+    \@@_from_keyval:nn { \@@_put:nNNnn { } \cs_gset_nopar:Npe #1 }
+  }
+\cs_generate_variant:Nn \prop_const_linked_from_keyval:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{访问属性列表中的数据}
+%
+% 访问/删除/添加条目主要由 \cs{@@_split:NnTFn} 完成，
+% 它必须快，
+% 因为在许多 \pkg{l3prop} 函数中使用。其语法如下。
+% \begin{quote}
+%   \cs{@@_split:NnTFn} \meta{属性列表} \Arg{键} \\
+%   ~~\Arg{真代码} \Arg{假代码} \Arg{链接代码}
+% \end{quote}
+% 若 \meta{属性列表} 使用链接数据存储，则运行
+% \meta{链接代码}，否则如下处理。
+%
+% 它在 \meta{键} 处把 \meta{属性列表} 分裂为三个
+% 记号列表：\meta{键} 之前的 \meta{条目}、
+% 与 \meta{键} 相关联的 \meta{值}、以及 \meta{键} 之后的
+% \meta{条目}。\meta{键} 之前的 \meta{条目} 和
+% \meta{键} 之后的 \meta{条目} 都可为空，
+% 或由若干连续条目 \cs{@@_pair:wn} \meta{键_i} \cs{s_@@}
+% \Arg{值_i} 组成。
+% 若 \meta{键} 出现在 \meta{属性列表} 中，
+% 则 \meta{真代码} 留在输入流中，
+% 其中 |#1|、|#2|、|#3| 分别被替换为
+% \meta{键} 之前的 \meta{条目}、
+% \meta{值}、以及 \meta{键} 之后的 \meta{条目}。
+% 若 \meta{键} 不在 \meta{属性列表} 中，
+% 则 \meta{假代码} 留在输入流中。
+%只有 \meta{真代码} 用在
+% 内部定义的宏的替换文本中，这需要 |##| 加倍。
+%   
+%     \begin{macro}
+%     {
+%   \@@_split:NnTFn, \@@_split_aux:nNTFn, \@@_split_test:wn,
+%   \@@_split_flat:w, \@@_split_linked:w, \@@_split_wrong:Nw
+%   }
+%   目标是区分四种情形：包含给定 \meta{键} 的扁平属性、
+%   不包含它的扁平属性、链接属性、以及非法属性。
+%   最后一种包括那些被 \texttt{c} 扩展置为 \tn{relax} 的，
+%   以及不相关的记号列表变量，因为不幸的是它们在早期实现中
+%   曾"可用"。
+%   前三种情形我们运行 \texttt{T}、\texttt{F}、和
+%   \texttt{n} 参数，
+%   最后一种情形我们抛出错误，
+%   把变量置为已知状态（空属性），
+%并运行 \texttt{F}
+%   代码（否则一些条件函数如 \cs{prop_pop:NnNTF} 会崩得很难看）。
+%   
+%   这些情形之间的第一个区分由 \cs{@@_split_test:wn} 完成，
+%   它查找 \cs{s_@@} 之后的参数。
+%   对扁平属性，它将是
+%   \cs{@@_chk:w}，从而运行 \cs{@@_split_flat:w}，下文解释。
+%   对链接属性，它是由字符组成的前缀，
+%   于是我们最终运行 \cs{@@_split_linked:w}，
+%   它清理并选择前述 \texttt{n} 参数。
+%   对非法属性（更确切地说，不包含 \cs{s_@@} 的变量），
+%   参数包括 \cs{fi:}，
+%于是我们最终调用
+%   \cs{@@_split_wrong:Nw}，它调用 \cs{prop_show:N}
+%   抛出详细错误，说明变量错在哪里。
+%   
+%     回到 \cs{@@_split_flat:w}。该函数动态定义为
+%     \begin{quote}
+%     \cs{cs_set:Npn} \cs{@@_split_flat:w} \cs{@@_split_linked:w} |#1| \\
+%     \quad \cs{@@_pair:wn} \meta{键} \cs{s_@@} |#2| \\
+%   \quad |#3| \cs{s_@@_mark} |#4| |#5| \cs{s_@@_stop} \\
+%   \quad |{| |#4| \Arg{真代码} |}|
+%   \end{quote}
+%   它的工作是在属性列表中（此阶段已知是扁平的）
+%   寻找 \meta{键}，方法是用一个基本上由该键分隔的参数 |#1|。
+%   若变量确实包含 \meta{键}，则 |#1| 是键--值对之前的
+%   \meta{提取_1}，|#2| 是与 \meta{键} 相关联的 \meta{值}，
+%   |#3| 是键--值对之后的 \meta{提取_2}，|#4| 是
+%   \cs{use_i:nnn}，我们运行 \cs{use_i:nnn} \Arg{真代码} \Arg{假代码} \Arg{链接代码}，
+%   选择 \meta{真代码}。否则，整个属性列表连同
+%   \cs{s_@@_mark} \cs{use_i:nnn} 作为 |#1| 被接收，
+%   然后 |#2| 是某些记号 |?| \cs{fi:}
+%   \cs{@@_split_wrong:Nw} \meta{变量}，它们仅在非法属性情形下有用，
+%   |#3| 为空，最重要的是 |#4| 是 \cs{use_ii:nnn}。
+%该命令选择 \meta{假代码}。
+%   
+%   注意我们在所有情形下都定义 \cs{@@_split_flat:w}，
+%   即使它只在扁平情形使用。确实，为避免把整个
+%   属性列表（可能很大）作为参数接收超过严格必要，
+%   我们必须把 \meta{真代码} 定位在属性变量展开之前，
+%   以便在定义中使用它。唯一的做法是用赋值存储它，
+%   那我们不如就执行
+%   在扁平情形实际能用的那个赋值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_split:NnTFn #1#2
+  {
+    \exp_after:w \@@_split_aux:nNTFn
+    \exp_after:w { \tl_to_str:n {#2} } #1
+  }
+\cs_new_protected:Npn \@@_split_aux:nNTFn #1#2#3
+  {
+    \cs_set:Npn \@@_split_flat:w \@@_split_linked:w ##1
+      \@@_pair:wn #1 \s_@@ ##2 ##3 \s_@@_mark ##4 ##5 \s_@@_stop
+      { ##4 {#3} }
+    \exp_after:w \@@_split_test:wn #2 \s_@@_mark \use_i:nnn
+      \@@_pair:wn #1 \s_@@ { ? \fi: \@@_split_wrong:Nw #2 }
+      \s_@@_mark \use_ii:nnn
+      \s_@@_stop
+  }
+\cs_new:Npn \@@_split_flat:w { }
+\cs_new_protected:Npn \@@_split_test:wn #1 \s_@@ #2
+  {
+    \if_meaning:w \@@_chk:w #2 \exp_after:w \@@_split_flat:w \fi:
+    \@@_split_linked:w
+  }
+\cs_new_protected:Npn \@@_split_linked:w #1 \s_@@_stop #2#3 {#3}
+\cs_new_protected:Npn \@@_split_wrong:Nw #1#2 \s_@@_stop #3#4
+  {
+    \prop_show:N #1
+    \cs_gset_eq:NN #1 \c_empty_prop
+    #3
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[tested = m3prop002]
+%   {
+%     \prop_get:NnN, \prop_get:NVN, \prop_get:NvN, \prop_get:NeN,
+%     \prop_get:NoN, \prop_get:NxN,
+%     \prop_get:cnN, \prop_get:cVN, \prop_get:cvN, \prop_get:ceN,
+%     \prop_get:coN, \prop_get:cxN,
+%     \prop_get:cnc
+%   }
+% \begin{macro}[TF, tested = m3prop004]
+%   {
+%     \prop_get:NnN, \prop_get:NVN, \prop_get:NvN, \prop_get:NeN,
+%     \prop_get:NoN, \prop_get:NxN,
+%     \prop_get:cnN, \prop_get:cVN, \prop_get:cvN, \prop_get:ceN,
+%     \prop_get:coN, \prop_get:cxN,
+%     \prop_get:cnc
+%   }
+% \begin{macro}{\@@_get:NnnTF}
+% \begin{macro}[EXP]{\@@_get_linked:w, \@@_get_linked_aux:w}
+%   此处我们通过 \cs{@@_get:NnnTF} 同时实现 \cs{prop_get:NnN} 及其分支版本。
+%   它接收属性和键，后接一个在找到值时使用的赋值、
+%   赋值后运行的 \meta{真代码}、以及针对缺失值的
+%   回退 \meta{假代码}。它依赖 \cs{@@_split:NnTFn}。
+%   对扁平属性，使用 \cs{@@_split:NnTFn} 的前四个参数，
+%   运行赋值~|#3{##3}| 和 \meta{真代码}~|#4|，
+%   或 \meta{假代码}~|#5|。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_get:NnN #1#2#3
+  {
+    \@@_get:NnnTF #1 {#2}
+      { \tl_set:Nn #3 } { } { \tl_set:Nn #3 { \q_no_value } }
+  }
+\cs_generate_variant:Nn \prop_get:NnN { NV , Nv , Ne , c , cV , cv , ce }
+\cs_generate_variant:Nn \prop_get:NnN { No , Nx , co , cx }
+\cs_generate_variant:Nn \prop_get:NnN { cnc }
+\prg_new_protected_conditional:Npnn \prop_get:NnN #1#2#3 { T , F , TF }
+  {
+    \@@_get:NnnTF #1 {#2}
+      { \tl_set:Nn #3 } \prg_return_true: \prg_return_false:
+  }
+\prg_generate_conditional_variant:Nnn \prop_get:NnN
+  { NV , Nv , Ne , c , cV , cv , ce } { T , F , TF }
+\prg_generate_conditional_variant:Nnn \prop_get:NnN
+  { No , Nx , co , cx } { T , F , TF }
+\prg_generate_conditional_variant:Nnn \prop_get:NnN
+  { cnc } { T , F , TF }
+\cs_new_protected:Npn \@@_get:NnnTF #1#2#3#4#5
+  {
+    \@@_split:NnTFn #1 {#2}
+      { #3 {##2} #4 }
+      {#5}
+      { \exp_after:w \@@_get_linked:w #1 {#2} {#3} {#4} {#5} }
+  }
+%    \end{macrocode}
+%   对链接属性，我们必须多做一点：\cs{@@_get_linked:w} 后接
+%   属性的展开，然后是四个花括号组：键~|#4|、
+%   赋值代码~|#5|、\meta{真代码}~|#6|、以及 \meta{假代码}~|#7|。
+%   若键存在，其值存入记号列表
+%   \cs[no-index]{@@_}|#2~#4|。若该记号列表存在，
+%   调用 \cs{@@_get_linked_aux:w}，后接该记号列表的展开，
+%   我们把与该键相关联的值取为~|#2|，喂给赋值代码
+%   和后续代码。若键不存在，记号列表可能是
+%   \tn{undefined} 或 \tn{relax}。两种情况下
+%   \cs{@@_get_linked_aux:w} 都把一个空花括号组取为~|#2|、
+%   \cs{use_none:n} 取为~|#4|、\meta{假代码} 取为~|#5|。
+%   注意我们让 \cs{@@_get_linked:w} 及后续辅助函数可展开，
+%   因为它们也用于 \cs{prop_item:Nn}。
+%    \begin{macrocode}
+\cs_new:Npn \@@_get_linked:w
+    \@@_flatten:w #1 \s_@@ #2#3#4#5#6#7
+  {
+    \if_cs_exist:w @@ ~ #2 ~ \tl_to_str:n {#4} \cs_end:
+      \exp_after:w \exp_after:w \exp_after:w \@@_get_linked_aux:w
+      \cs:w @@ ~ #2 ~ \tl_to_str:n {#4} \exp_after:w \cs_end:
+    \else:
+      \exp_after:w \@@_get_linked_aux:w
+    \fi:
+    \s_@@_mark {#5} {#6}
+    \s_@@ { } \s_@@_mark \use_none:n {#7}
+    \s_@@_stop
+  }
+\cs_new:Npn \@@_get_linked_aux:w
+    #1 \s_@@ #2 #3 \s_@@_mark #4 #5 #6 \s_@@_stop { #4 {#2} #5 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \prop_item:Nn, \prop_item:NV, \prop_item:No, \prop_item:Ne,
+%     \prop_item:cn, \prop_item:cV, \prop_item:co, \prop_item:ce
+%   }
+% \begin{macro}[EXP]{\@@_item:nnn}
+%   以可展开方式获取扁平属性列表中与键对应的值，只需用 \cs{prop_map_tokens:Nn}
+%   遍历属性列表。
+%   辅助函数 \cs{@@_item:nnn} 接收搜索串~|#1|、
+%   键~|#2| 和值~|#3|，
+%   并酌情返回。
+%    \begin{macrocode}
+\cs_new:Npn \prop_item:Nn #1#2
+  {
+    \@@_if_flat:NTF #1
+      {
+        \exp_args:NNo \prop_map_tokens:Nn #1
+          {
+            \exp_after:w \@@_item:nnn
+            \exp_after:w { \tl_to_str:n {#2} }
+          }
+      }
+      { \exp_after:w \@@_get_linked:w #1 {#2} \exp_not:n { } { } }
+  }
+\cs_new:Npn \@@_item:nnn #1#2#3
+  {
+    \str_if_eq:eeT {#1} {#2}
+      { \prop_map_break:n { \exp_not:n {#3} } }
+  }
+\cs_generate_variant:Nn \prop_item:Nn { NV , No , Ne , c , cV , co , ce }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{从属性列表删除数据}
+%
+% \begin{macro}
+%   {
+%     \@@_pop:NnNNnTF,
+%     \@@_pop_linked:wnNNnTF, \@@_pop_linked:NNNn,
+%     \@@_pop_linked:w,
+%     \@@_pop_linked_prev:w, \@@_pop_linked_next:w
+%   }
+%   本辅助函数被 \cs[no-index]{prop_pop} 家族和
+%   \cs[no-index]{prop_remove} 家族函数共用。
+%   它接收一个 \meta{属性} 和一个 \Arg{键}、三个赋值函数
+%   （\cs{tl_set:Nn}、\cs{cs_set_eq:NN}、\cs{cs_set_nopar:Npe}
+%   或其全局版本），然后是 \Arg{代码} \Arg{真代码} \Arg{假代码}。
+%
+%   对扁平属性，分裂它。若 \meta{键} 在，
+%   用两个提取 |##2| |##4| 重建属性其余部分，
+%   并用 \cs[index=tl_set:Nn]{tl_(g)set:Nn} 赋值，
+%   然后用找到的 \meta{值} 运行 \meta{代码} \Arg{值}，
+%   并运行 \meta{真代码}。若 \meta{键} 缺失，运行 \meta{假代码}。
+%
+%   对链接属性，删除由 \cs{@@_pop_linked:wnNNnTF} 完成，
+%   它从双向链表中删除键--值对，并根据键--值是否找到
+%   运行其最后三个参数 \Arg{代码} \Arg{真代码} \Arg{假代码}，
+%   方式同扁平属性。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_pop:NnNNnTF #1#2#3#4#5#6#7
+  {
+    \@@_split:NnTFn #1 {#2}
+      {
+        #4 #1 { \exp_not:n { \s_@@ \@@_chk:w ##1 ##3 } }
+        #5 {##2}
+        #6
+      }
+      {#7}
+      {
+        \exp_after:w \@@_pop_linked:wnNNnTF #1 {#2}
+          #3 #4 {#5} {#6} {#7}
+      }
+  }
+%    \end{macrocode}
+%   下一个辅助函数 \cs{@@_pop_linked:wnNNnTF}，连同 |NNNn|
+%   辅助函数，检查键是否在 \meta{链接属性} 中，然后
+%   对应的值（若存在）作为花括号参数传给
+%   \meta{代码}，并酌情运行 \meta{真代码} 或 \meta{假代码}。
+%   在此之前还有三个赋值：
+%   前一键和下一键的记号列表
+%   被设为互相指向（见 \cs{@@_pop_linked:w}），
+%   给定键的记号列表被置为未定义。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_pop_linked:wnNNnTF
+    \@@_flatten:w #1 \s_@@ #2#3#4#5#6#7
+  {
+    \if_cs_exist:w @@ ~ #2 ~ \tl_to_str:n {#4} \cs_end:
+      \exp_after:w \@@_pop_linked:NNNn
+      \cs:w @@ ~ #2 ~ \tl_to_str:n {#4} \cs_end:
+      #5 #6 {#7}
+    \else:
+      \exp_after:w \use_iii:nnn
+    \fi:
+    \use_i:nn
+  }
+\cs_new_protected:Npn \@@_pop_linked:NNNn #1#2#3#4
+  {
+    \if_meaning:w \scan_stop: #1
+      \exp_after:w \exp_after:w \exp_after:w \use_iii:nnn
+    \else:
+      \exp_after:w \@@_pop_linked:w #1 #1 #2 #3 {#4}
+    \fi:
+  }
+\cs_new_protected:Npn \@@_pop_linked:w
+    \use_none:n #1#2 \s_@@ #3#4#5#6#7#8
+  {
+    #6 #5 \tex_undefined:D
+    #7 #1
+      {
+        \exp_after:w \@@_pop_linked_prev:w #1
+        \exp_not:N #4
+      }
+    #7 #4
+      {
+        \exp_not:n { \use_none:n #1 }
+        \exp_not:f { \exp_after:w \@@_pop_linked_next:w #4 }
+      }
+    #8 {#3}
+  }
+\cs_new:Npn \@@_pop_linked_prev:w #1 \s_@@ #2#3
+  { \exp_not:n { #1 \s_@@ {#2} } }
+\cs_new:Npn \@@_pop_linked_next:w \use_none:n #1 { \exp_stop_f: }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[tested = m3prop002]
+%   {
+%     \prop_remove:Nn, \prop_remove:NV, \prop_remove:Ne,
+%     \prop_remove:cn, \prop_remove:cV, \prop_remove:ce
+%   }
+% \begin{macro}[tested = m3prop002]
+%   {
+%     \prop_gremove:Nn, \prop_gremove:NV, \prop_gremove:Ne,
+%     \prop_gremove:cn, \prop_gremove:cV, \prop_gremove:ce
+%   }
+%   从属性中删除依赖 \cs{@@_pop:NnNNnTF}。三个
+%   赋值函数酌情为局部或全局。最后三个参数是
+%   \cs{use_none:n} 和两个空花括号组：若找到键，我们得到
+%   \cs{use_none:n} \Arg{键} \meta{空}，它展开为空；
+%   否则我们只得到 \meta{空}。
+%   辅助函数负责实际从属性中删除条目。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_remove:Nn #1#2
+  {
+    \@@_pop:NnNNnTF #1 {#2}
+      \cs_set_eq:NN \cs_set_nopar:Npe
+      \use_none:n { } { }
+  }
+\cs_new_protected:Npn \prop_gremove:Nn #1#2
+  {
+    \@@_pop:NnNNnTF #1 {#2}
+      \cs_gset_eq:NN \cs_gset_nopar:Npe
+      \use_none:n { } { }
+  }
+\cs_generate_variant:Nn \prop_remove:Nn  { NV , Ne , c , cV , ce }
+\cs_generate_variant:Nn \prop_gremove:Nn { NV , Ne , c , cV , ce }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[tested = m3prop002]
+%   {
+%     \prop_pop:NnN, \prop_pop:NVN, \prop_pop:NoN,
+%     \prop_pop:cnN, \prop_pop:cVN, \prop_pop:coN,
+%     \prop_gpop:NnN, \prop_gpop:NVN, \prop_gpop:NoN,
+%     \prop_gpop:cnN, \prop_gpop:cVN, \prop_gpop:coN,
+%   }
+% \begin{macro}[TF, tested = m3prop004]
+%   {
+%     \prop_pop:NnN, \prop_pop:NVN, \prop_pop:NoN,
+%     \prop_pop:cnN, \prop_pop:cVN, \prop_pop:coN,
+%     \prop_gpop:NnN, \prop_gpop:NVN, \prop_gpop:NoN,
+%     \prop_gpop:cnN, \prop_gpop:cVN, \prop_gpop:coN,
+%   }
+%   弹出值几乎相同，但保留找到的值。
+%   对非分支版本，我们额外把目标记号列表置为
+%   \cs{q_no_value}；对分支版本，我们必须产生
+%   \cs{prg_return_true:} 或 \cs{prg_return_false:}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_pop:NnN #1#2#3
+  {
+    \@@_pop:NnNNnTF #1 {#2}
+      \cs_set_eq:NN \cs_set_nopar:Npe
+      { \tl_set:Nn #3 } { } { \tl_set:Nn #3 { \q_no_value } }
+  }
+\cs_new_protected:Npn \prop_gpop:NnN #1#2#3
+  {
+    \@@_pop:NnNNnTF #1 {#2}
+      \cs_gset_eq:NN \cs_gset_nopar:Npe
+      { \tl_set:Nn #3 } { } { \tl_set:Nn #3 { \q_no_value } }
+  }
+\cs_generate_variant:Nn \prop_pop:NnN  {     NV , No }
+\cs_generate_variant:Nn \prop_pop:NnN  { c , cV , co }
+\cs_generate_variant:Nn \prop_gpop:NnN {     NV , No }
+\cs_generate_variant:Nn \prop_gpop:NnN { c , cV , co }
+\prg_new_protected_conditional:Npnn \prop_pop:NnN #1#2#3 { T , F , TF }
+  {
+    \@@_pop:NnNNnTF #1 {#2}
+      \cs_set_eq:NN \cs_set_nopar:Npe
+      { \tl_set:Nn #3 } \prg_return_true: \prg_return_false:
+  }
+\prg_new_protected_conditional:Npnn \prop_gpop:NnN #1#2#3 { T , F , TF }
+  {
+    \@@_pop:NnNNnTF #1 {#2}
+      \cs_gset_eq:NN \cs_gset_nopar:Npe
+      { \tl_set:Nn #3 } \prg_return_true: \prg_return_false:
+  }
+\prg_generate_conditional_variant:Nnn \prop_pop:NnN
+  { NV , No , c , cV , co } { T , F , TF }
+\prg_generate_conditional_variant:Nnn \prop_gpop:NnN
+  { NV , No , c , cV , co } { T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{向属性列表添加数据}
+%
+% \begin{macro}[tested = m3prop002]
+%   {
+%     \prop_put:Nnn,  \prop_put:NnV,  \prop_put:Nnv,  \prop_put:Nne,
+%     \prop_put:NVn,  \prop_put:NVV,  \prop_put:NVv,  \prop_put:NVe,
+%     \prop_put:Nvn,  \prop_put:NvV,  \prop_put:Nvv,  \prop_put:Nve,
+%     \prop_put:Nen,  \prop_put:NeV,  \prop_put:Nev,  \prop_put:Nee,
+%     \prop_put:Nno,  \prop_put:Non,  \prop_put:Noo,
+%     \prop_put:Nnx,  \prop_put:NVx,  \prop_put:NxV,  \prop_put:Nxx,
+%     \prop_put:cnn,  \prop_put:cnV,  \prop_put:cnv,  \prop_put:cne,
+%     \prop_put:cVn,  \prop_put:cVV,  \prop_put:cVv,  \prop_put:cVe,
+%     \prop_put:cvn,  \prop_put:cvV,  \prop_put:cvv,  \prop_put:cve,
+%     \prop_put:cen,  \prop_put:ceV,  \prop_put:cev,  \prop_put:cee,
+%     \prop_put:cno,  \prop_put:con,  \prop_put:coo,
+%     \prop_put:cnx,  \prop_put:cVx,  \prop_put:cxV,  \prop_put:cxx
+%   }
+% \begin{macro}[tested = m3prop002]
+%   {
+%     \prop_gput:Nnn, \prop_gput:NnV, \prop_gput:Nnv, \prop_gput:Nne,
+%     \prop_gput:NVn, \prop_gput:NVV, \prop_gput:NVv, \prop_gput:NVe,
+%     \prop_gput:Nvn, \prop_gput:NvV, \prop_gput:Nvv, \prop_gput:Nve,
+%     \prop_gput:Nen, \prop_gput:NeV, \prop_gput:Nev, \prop_gput:Nee,
+%     \prop_gput:Nno, \prop_gput:Non, \prop_gput:Noo,
+%     \prop_gput:Nnx, \prop_gput:NVx, \prop_gput:NxV, \prop_gput:Nxx,
+%     \prop_gput:cnn, \prop_gput:cnV, \prop_gput:cnv, \prop_gput:cne,
+%     \prop_gput:cVn, \prop_gput:cVV, \prop_gput:cVv, \prop_gput:cVe,
+%     \prop_gput:cvn, \prop_gput:cvV, \prop_gput:cvv, \prop_gput:cve,
+%     \prop_gput:cen, \prop_gput:ceV, \prop_gput:cev, \prop_gput:cee,
+%     \prop_gput:cno, \prop_gput:con, \prop_gput:coo,
+%     \prop_gput:cnx, \prop_gput:cVx, \prop_gput:cxV, \prop_gput:cxx
+%   }
+% \begin{macro}[tested = m3prop002]
+%   {
+%     \prop_put_if_not_in:Nnn, \prop_put_if_not_in:NnV, \prop_put_if_not_in:Nnv, \prop_put_if_not_in:Nne,
+%     \prop_put_if_not_in:NVn, \prop_put_if_not_in:NVV, \prop_put_if_not_in:NVv, \prop_put_if_not_in:NVe,
+%     \prop_put_if_not_in:Nvn, \prop_put_if_not_in:NvV, \prop_put_if_not_in:Nvv, \prop_put_if_not_in:Nve,
+%     \prop_put_if_not_in:Nen, \prop_put_if_not_in:NeV, \prop_put_if_not_in:Nev, \prop_put_if_not_in:Nee,
+%     \prop_put_if_not_in:cnn, \prop_put_if_not_in:cnV, \prop_put_if_not_in:cnv, \prop_put_if_not_in:cne,
+%     \prop_put_if_not_in:cVn, \prop_put_if_not_in:cVV, \prop_put_if_not_in:cVv, \prop_put_if_not_in:cVe,
+%     \prop_put_if_not_in:cvn, \prop_put_if_not_in:cvV, \prop_put_if_not_in:cvv, \prop_put_if_not_in:cve,
+%     \prop_put_if_not_in:cen, \prop_put_if_not_in:ceV, \prop_put_if_not_in:cev, \prop_put_if_not_in:cee,
+%     \prop_gput_if_not_in:Nnn, \prop_gput_if_not_in:NnV, \prop_gput_if_not_in:Nnv, \prop_gput_if_not_in:Nne,
+%     \prop_gput_if_not_in:NVn, \prop_gput_if_not_in:NVV, \prop_gput_if_not_in:NVv, \prop_gput_if_not_in:NVe,
+%     \prop_gput_if_not_in:Nvn, \prop_gput_if_not_in:NvV, \prop_gput_if_not_in:Nvv, \prop_gput_if_not_in:Nve,
+%     \prop_gput_if_not_in:Nen, \prop_gput_if_not_in:NeV, \prop_gput_if_not_in:Nev, \prop_gput_if_not_in:Nee,
+%     \prop_gput_if_not_in:cnn, \prop_gput_if_not_in:cnV, \prop_gput_if_not_in:cnv, \prop_gput_if_not_in:cne,
+%     \prop_gput_if_not_in:cVn, \prop_gput_if_not_in:cVV, \prop_gput_if_not_in:cVv, \prop_gput_if_not_in:cVe,
+%     \prop_gput_if_not_in:cvn, \prop_gput_if_not_in:cvV, \prop_gput_if_not_in:cvv, \prop_gput_if_not_in:cve,
+%     \prop_gput_if_not_in:cen, \prop_gput_if_not_in:ceV, \prop_gput_if_not_in:cev, \prop_gput_if_not_in:cee
+%   }
+% \begin{macro}[tested = m3prop002]
+%   {
+%     \@@_put:NNNnn, \@@_put_linked:wnNN,
+%     \@@_put_linked:NNNN, \@@_put_linked_old:w,
+%     \@@_put_linked_new:w
+%   }
+%   所有 \cs[no-index]{prop_(g)put(_if_new):Nnn} 函数都
+%   基于同一辅助函数，它接收 \meta{代码} 和一个
+%   \enquote{赋值}，后接 \meta{属性} \Arg{键} \Arg{新值}。
+%   赋值 \cs[index=cs_set_nopar:Npe]{cs_(g)set_nopar:Npe} 是
+%   不作任何检查的原语赋值：在链接属性情形，
+%   它应用于链接属性的各个片段，
+%   这些片段通常尚未定义。变量作用域的调试
+%   在更高层进行，让 \pkg{l3debug} 更改
+%   \cs{prop_put:Nnn} 及其同类。
+%   这允许其他 \pkg{l3prop}
+%   命令直接调用底层辅助函数以跳过此检查步骤，
+%   避免同一错误产生多条错误信息。
+%   \meta{代码}（|put| 时为空，
+%   |put_if_not_in| 时为
+%   \cs{use_none:nnn}）在键已存在的情形下
+%   放在赋值之前，
+%   以便在 |put_if_not_in| 情形下抑制赋值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_put:Nnn
+  { \@@_put:nNNnn { } \cs_set_nopar:Npe }
+\cs_new_protected:Npn \prop_gput:Nnn
+  { \@@_put:nNNnn { } \cs_gset_nopar:Npe }
+\cs_new_protected:Npn \prop_put_if_not_in:Nnn
+  { \@@_put:nNNnn \use_none:nnn \cs_set_nopar:Npe }
+\cs_new_protected:Npn \prop_gput_if_not_in:Nnn
+  { \@@_put:nNNnn \use_none:nnn \cs_gset_nopar:Npe }
+\cs_generate_variant:Nn \prop_put:Nnn
+  {
+         NnV , Nnv , Nne , NV , NVV , NVv , NVe ,
+    Nv , NvV , Nvv , Nve , Ne , NeV , Nev , Nee
+  }
+\cs_generate_variant:Nn \prop_put:Nnn
+  { Nno , No , Noo , Nnx , NVx , NxV , Nxx }
+\cs_generate_variant:Nn \prop_put:Nnn
+  {
+    c  , cnV , cnv , cne , cV , cVV , cVv , cVe ,
+    cv , cvV , cvv , cve , ce , ceV , cev , cee
+  }
+\cs_generate_variant:Nn \prop_put:Nnn
+  { cno , co , coo , cnx , cVx , cxV , cxx }
+\cs_generate_variant:Nn \prop_gput:Nnn
+  {
+         NnV , Nnv , Nne , NV , NVV , NVv , NVe ,
+    Nv , NvV , Nvv , Nve , Ne , NeV , Nev , Nee
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn
+  { Nno , No , Noo , Nnx , NVx , NxV , Nxx }
+\cs_generate_variant:Nn \prop_gput:Nnn
+  {
+    c  , cnV , cnv , cne , cV , cVV , cVv , cVe ,
+    cv , cvV , cvv , cve , ce , ceV , cev , cee
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn
+  { cno , co , coo , cnx , cVx , cxV , cxx }
+\cs_generate_variant:Nn \prop_put_if_not_in:Nnn
+  {
+         NnV , Nnv , Nne , NV , NVV , NVv , NVe ,
+    Nv , NvV , Nvv , Nve , Ne , NeV , Nev , Nee ,
+    c  , cnV , cnv , cne , cV , cVV , cVv , cVe ,
+    cv , cvV , cvv , cve , ce , ceV , cev , cee
+  }
+\cs_generate_variant:Nn \prop_gput_if_not_in:Nnn
+  {
+         NnV , Nnv , Nne , NV , NVV , NVv , NVe ,
+    Nv , NvV , Nvv , Nve , Ne , NeV , Nev , Nee ,
+    c  , cnV , cnv , cne , cV , cVV , cVv , cVe ,
+    cv , cvV , cvv , cve , ce , ceV , cev , cee
+  }
+%    \end{macrocode}
+%   由于 \cs{@@_split:NnTFn} 的真分支被用作
+%   内部宏的替换文本，且 \meta{键} 和新 \meta{值}
+%   可能包含任意记号，把它们包含在 \cs{@@_split:NnTFn}
+%   的参数中并不安全。于是我们先在 \cs{l_@@_tmp_tl}
+%   中存储一些记号，它们（经 \texttt{x} 展开后）
+%   编码该键--值对。该变量可安全用于 \cs{@@_split:NnTFn}。
+%   对扁平属性，若 \meta{键} 缺失，把新键--值
+%   追加到列表；否则把提取 |##2| 和 |##4| 与新
+%   键--值对 \cs{l_@@_tmp_tl} 拼接。
+%   更新后的条目放在
+%   属性列表中原 \meta{键} 相同的位置，
+%   保持条目顺序。对链接属性，调用
+%   \cs{@@_put_linked:wnNN}，它构造我们将放入新值的
+%   控制序列。若它匹配 \cs{scan_stop:}，
+%   则键尚未存在，
+%   我们用 \cs{@@_put_linked_new:w} 添加它；
+%   否则它已存在，我们用 \cs{@@_put_linked_old:w}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_put:nNNnn #1#2#3#4#5
+  {
+    \tl_set:Nn \l_@@_tmp_tl
+      {
+        \exp_not:N \@@_pair:wn \tl_to_str:n {#4}
+        \s_@@ { \exp_not:n {#5} }
+      }
+    \@@_split:NnTFn #3 {#4}
+      {
+        #1 #2 #3
+          {
+            \s_@@ \@@_chk:w \exp_not:n {##1}
+            \l_@@_tmp_tl \exp_not:n {##3}
+          }
+      }
+      { #2 #3 { \exp_not:o {#3} \l_@@_tmp_tl } }
+      { \exp_after:w \@@_put_linked:wnnN #3 {#4} {#1} #2 }
+  }
+\cs_new_protected:Npn \@@_put_linked:wnnN
+    \@@_flatten:w #1 \s_@@ #2#3#4
+  {
+    \exp_after:w \@@_put_linked:NNnN
+    \cs:w @@ ~ #2 ~ \tl_to_str:n {#4} \cs_end:
+    #1
+  }
+\cs_new_protected:Npn \@@_put_linked:NNnN #1#2#3#4
+  {
+    \if_meaning:w \scan_stop: #1
+      \exp_after:w \@@_put_linked_new:w #2 #1 #2 #4
+    \else:
+      \exp_after:w \@@_put_linked_old:w #1 { #3 #4 #1 }
+    \fi:
+  }
+%    \end{macrocode}
+%   要添加新条目，\cs{@@_put_linked_new:w} 接收结束指针的展开，
+%   即 \cs{use_none:n} \meta{最后键指针}，
+%   后接新键指针~|#2|、结束指针~|#3|、以及赋值函数~|#4|。
+%   按顺序 |#1|、|#2|、|#3| 建立双向链表，
+%   把键--值对 \cs{l_@@_tmp_tl} 放入~|#2|。
+%   要替换旧条目，\cs{@@_put_linked_old:w} 接收该条目的展开，
+%   并用赋值~|#6| 重新赋值它（|#5|），
+%   方法是简单地用 \cs{l_@@_tmp_tl} 替换载荷
+%   |#2| \cs{s_@@} |#3|。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_put_linked_new:w
+    \use_none:n #1#2#3#4
+  {
+    #4 #1
+      {
+        \exp_after:w \@@_pop_linked_prev:w #1
+        \exp_not:N #2
+      }
+    #4 #2
+      {
+        \exp_not:n { \use_none:n #1 }
+        \l_@@_tmp_tl
+        \exp_not:N #3
+      }
+    #4 #3 { \exp_not:n { \use_none:n #2 } }
+  }
+\cs_new_protected:Npn \@@_put_linked_old:w
+    \use_none:n #1#2 \s_@@ #3#4#5
+  {
+    #5
+      {
+        \exp_not:n { \use_none:n #1 }
+        \l_@@_tmp_tl
+        \exp_not:N #4
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{属性列表条件函数}
+%
+% \begin{macro}[pTF, tested = m3prop004]{\prop_if_exist:N, \prop_if_exist:c}
+%   \pkg{l3basics} 中定义的 \texttt{cs} 函数的副本。
+%    \begin{macrocode}
+\prg_new_eq_conditional:NNn \prop_if_exist:N \cs_if_exist:N
+  { TF , T , F , p }
+\prg_new_eq_conditional:NNn \prop_if_exist:c \cs_if_exist:c
+  { TF , T , F , p }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF, tested = m3prop003]{\prop_if_empty:N, \prop_if_empty:c}
+% \begin{macro}{\@@_if_empty_return:w}
+%   扁平属性列表若匹配 \cs{c_empty_prop} 则为空。
+%   链接属性列表若其第二个记号（结束指针）
+%   和最后一个记号（第一个键指针）相等则为空。
+%   不会有误判，因为结束指针形如
+%   \cs{use_none:n} \meta{指针}，而其他指针结构更复杂。
+%   此处微妙的代码分支是给定非空扁平属性列表时：
+%   那时 \cs{@@_if_empty:w} 把整个属性列表读为~|#1|，
+%   而 |#2|、|#3|、|#4| 分别为 |2|、|3|、|4|。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \prop_if_empty:N #1 { p , T , F , TF }
+  {
+    \if_meaning:w #1 \c_empty_prop
+      \prg_return_true:
+    \else:
+      \exp_after:w \@@_if_empty_return:w #1
+        \@@_flatten:w 2 \s_@@ 34 \s_@@_stop
+    \fi:
+  }
+\cs_new:Npn \@@_if_empty_return:w
+    #1 \@@_flatten:w #2 \s_@@ #3#4#5 \s_@@_stop
+  {
+    \if_meaning:w #2 #4
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\prg_generate_conditional_variant:Nnn \prop_if_empty:N
+  { c } { p , T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF, tested = m3prop003]
+%   {
+%     \prop_if_in:Nn, \prop_if_in:NV, \prop_if_in:Ne, \prop_if_in:No,
+%     \prop_if_in:cn, \prop_if_in:cV, \prop_if_in:ce, \prop_if_in:co
+%   }
+% \begin{macro}[EXP]{\@@_if_in_flat:nnn}
+%   对链接属性，用 \cs{@@_get_linked:w} 查找由前缀和
+%   所寻键构造的控制序列是否存在；该辅助函数在找到键时
+%   调用 \cs{use_none:n} \Arg{值} \cs{prg_return_true:}，
+%   否则调用 \cs{prg_return_false:}。对扁平属性，
+%   以可展开方式测试键是否存在需要逐一
+%   遍历键--值对。这相当慢，更快的测试会是
+%   \begin{verbatim}
+%     \prg_new_protected_conditional:Npnn \prop_if_in:Nn #1 #2
+%       {
+%         \@@_split:NnTFn #1 {#2}
+%           { \prg_return_true: }
+%           { \prg_return_false: }
+%           { ... }
+%       }
+%   \end{verbatim}
+%   但 \cs{@@_split:NnTFn} 不可展开。
+%   我们改用 \cs{prop_map_tokens:Nn}，用可展开的 \cs{str_if_eq:ee} 把搜索键
+%   依次与每个键比较。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \prop_if_in:Nn #1#2 { p , T , F , TF }
+  {
+    \@@_if_flat:NTF #1
+      {
+        \exp_after:w \prop_map_tokens:Nn \exp_after:w #1
+          {
+            \exp_after:w \@@_if_in_flat:nnn
+            \exp_after:w { \tl_to_str:n {#2} }
+          }
+        \prg_return_false:
+      }
+      {
+        \exp_after:w \@@_get_linked:w #1 {#2}
+        \use_none:n \prg_return_true: \prg_return_false:
+      }
+  }
+\cs_new:Npn \@@_if_in_flat:nnn #1#2#3
+  {
+    \str_if_eq:eeT {#1} {#2}
+      { \prop_map_break:n { \use_i:nn \prg_return_true: } }
+  }
+\prg_generate_conditional_variant:Nnn \prop_if_in:Nn
+  { NV , Ne , No , c , cV , ce , co } { p , T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{遍历属性列表}
+%
+% \begin{macro}[tested = m3prop003]
+%   {
+%     \prop_map_function:NN, \prop_map_function:Nc,
+%     \prop_map_function:cN, \prop_map_function:cc
+%   }
+% \begin{macro}{\@@_map_function:Nw}
+%   我们先作 |f| 展开以展平~|#1|，以防它是链接列表。
+%   \cs{use_i:nnn} 去掉展平后属性开头的
+%   \cs{s_@@} \cs{@@_chk:w}。
+%   \cs{@@_map_function:Nw} 的偶数参数是键，
+%   故具有字符串字符类别码，除了在末尾它们是
+%   \cs{fi:} \cs{prop_map_break:}。\cs{fi:} 结束
+%   \cs{if_false:} |#|\meta{偶数} \cs{fi:} 结构，
+%   我们跳出循环。无需任何夸克测试。
+%    \begin{macrocode}
+\cs_new:Npn \prop_map_function:NN #1#2
+  {
+    \exp_last_unbraced:Nnf
+      \use_i:nnn { \@@_map_function:Nw #2 } #1
+    \@@_pair:wn \fi: \prop_map_break: \s_@@ { }
+    \@@_pair:wn \fi: \prop_map_break: \s_@@ { }
+    \@@_pair:wn \fi: \prop_map_break: \s_@@ { }
+    \@@_pair:wn \fi: \prop_map_break: \s_@@ { }
+    \prg_break_point:Nn \prop_map_break: { }
+  }
+\cs_new:Npn \@@_map_function:Nw #1
+    \@@_pair:wn #2 \s_@@ #3
+    \@@_pair:wn #4 \s_@@ #5
+    \@@_pair:wn #6 \s_@@ #7
+    \@@_pair:wn #8 \s_@@ #9
+  {
+    \if_false: #2 \fi: #1 {#2} {#3}
+    \if_false: #4 \fi: #1 {#4} {#5}
+    \if_false: #6 \fi: #1 {#6} {#7}
+    \if_false: #8 \fi: #1 {#8} {#9}
+    \@@_map_function:Nw #1
+  }
+\cs_generate_variant:Nn \prop_map_function:NN { Nc , c , cc }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[tested = m3prop003]{\prop_map_inline:Nn, \prop_map_inline:cn}
+%   内联遍历需要一个嵌套层次计数器。
+%   保存 \cs{@@_pair:wn} 的当前定义，然后重新定义它。
+%   循环结束时恢复早先的定义。注意除了形如
+%   \cs{@@_pair:wn} \meta{键} \cs{s_@@} \Arg{值} 的对之外，
+%   还有一个开头和一个末尾记号，但二者都等于
+%   \cs{scan_stop:}，因此在此类内联遍历中无效。
+%   这样的 \cs{scan_stop:} 若出现在遍历过程中，
+%   本可能影响连字。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_map_inline:Nn #1#2
+  {
+    \cs_gset_eq:cN
+      { @@_map_ \int_use:N \g__kernel_prg_map_int :wn } \@@_pair:wn
+    \int_gincr:N \g__kernel_prg_map_int
+    \cs_gset_protected:Npn \@@_pair:wn ##1 \s_@@ ##2 {#2}
+    \exp_last_unbraced:Nf \use_none:nn #1
+    \prg_break_point:Nn \prop_map_break:
+      {
+        \int_gdecr:N \g__kernel_prg_map_int
+        \cs_gset_eq:Nc \@@_pair:wn
+          { @@_map_ \int_use:N \g__kernel_prg_map_int :wn }
+      }
+  }
+\cs_generate_variant:Nn \prop_map_inline:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\prop_map_tokens:Nn, \prop_map_tokens:cn}
+% \begin{macro}{\@@_map_tokens:nw}
+%   遍历与 \cs{prop_map_function:NN} 非常相似。
+%   奇特的构造
+%   |\use:n {#1}| 允许 |#1| 包含任意记号而不干扰
+%   \cs{prop_map_break:}。当 \cs{@@_pair:wn} 与
+%   \cs{s_@@} 之间的 \meta{键} 是 \cs{fi:}
+%   \cs{prop_map_break:} 而非字符串时，循环停止。
+%    \begin{macrocode}
+\cs_new:Npn \prop_map_tokens:Nn #1#2
+  {
+    \exp_last_unbraced:Nnf
+      \use_i:nnn { \@@_map_tokens:nw {#2} } #1
+    \@@_pair:wn \fi: \prop_map_break: \s_@@ { }
+    \@@_pair:wn \fi: \prop_map_break: \s_@@ { }
+    \@@_pair:wn \fi: \prop_map_break: \s_@@ { }
+    \@@_pair:wn \fi: \prop_map_break: \s_@@ { }
+    \prg_break_point:Nn \prop_map_break: { }
+  }
+\cs_new:Npn \@@_map_tokens:nw #1
+    \@@_pair:wn #2 \s_@@ #3
+    \@@_pair:wn #4 \s_@@ #5
+    \@@_pair:wn #6 \s_@@ #7
+    \@@_pair:wn #8 \s_@@ #9
+  {
+    \if_false: #2 \fi: \use:n {#1} {#2} {#3}
+    \if_false: #4 \fi: \use:n {#1} {#4} {#5}
+    \if_false: #6 \fi: \use:n {#1} {#6} {#7}
+    \if_false: #8 \fi: \use:n {#1} {#8} {#9}
+    \@@_map_tokens:nw {#1}
+  }
+\cs_generate_variant:Nn \prop_map_tokens:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%
+% \begin{macro}[tested = m3prop003]{\prop_map_break:}
+% \begin{macro}[tested = m3prop003]{\prop_map_break:n}
+%   中断语句基于通用的 \cs{prg_map_break:Nn}。
+%    \begin{macrocode}
+\cs_new:Npn \prop_map_break:
+  { \prg_map_break:Nn \prop_map_break: { } }
+\cs_new:Npn \prop_map_break:n
+  { \prg_map_break:Nn \prop_map_break: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{遍历属性列表的用途}
+%
+% \begin{macro}[EXP]{\prop_count:N, \prop_count:c}
+% \begin{macro}[EXP]{\@@_count:nn}
+%   计数属性列表中的键--值对所用方法
+%   与其他计数函数相同：
+%   把每个条目变为一个 \texttt{+1}，
+%   然后用整数求值实际做数学运算。
+%    \begin{macrocode}
+\cs_new:Npn \prop_count:N #1
+  {
+    \int_eval:n
+      {
+        0
+        \prop_map_function:NN #1 \@@_count:nn
+      }
+  }
+\cs_new:Npn \@@_count:nn #1#2 { + 1 }
+\cs_generate_variant:Nn \prop_count:N { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\prop_to_keyval:N}
+% \begin{macro}[EXP]
+%   {\@@_to_keyval_exp_after:w, \@@_to_keyval:nn, \@@_to_keyval:nnw}
+%   每个属性名和值对将以形式
+%   \verb*| |\marg{name}\verb*|= |\marg{value} 返回。
+%   由于本宏的主要用途之一是把 \meta{属性列表}
+%   传给键--值解析器，我们必须确保行为尽可能好。
+%   在开花括号前加一个空格，
+%   可让 \LaTeX{} 中大多数键--值解析器获得正确的去花括号行为。
+%   遍历 \meta{属性列表}，之后去掉开头的逗号。
+%   只有值需要用 \cs{__kernel_exp_not:w} 保护，
+%   因为属性名总是字符串。
+%   循环后开头的逗号由
+%   \cs{use_none:n} 去掉，之后 \cs{__kernel_exp_not:w} 最终
+%   找到其参数的开花括号。
+%    \begin{macrocode}
+\cs_new:Npn \prop_to_keyval:N #1
+  {
+    \__kernel_exp_not:w
+      \prop_if_empty:NTF #1
+        { {} }
+        {
+          \exp_after:w \exp_after:w \exp_after:w
+          {
+            \tex_expanded:D
+              {
+                \exp_not:N \use_none:n
+                \prop_map_function:NN #1 \@@_to_keyval:nn
+              }
+          }
+        }
+  }
+\cs_new:Npn \@@_to_keyval:nn #1#2
+  { , ~ {#1} =~ { \__kernel_exp_not:w {#2} } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{查看属性列表}
+%
+% \begin{macro}[tested = m3show001]
+%   {\prop_show:N, \prop_show:c, \prop_log:N, \prop_log:c}
+% \begin{macro}{\@@_show:NN, \@@_show_finally:NNn, \@@_show_prepare:w, \@@_show_loop:NNw, \@@_show_bad_name:NNN, \@@_show_end:NNN, \@@_show_loop_key:wNNN}
+% \begin{macro}[rEXP]{\@@_show_flat:w, \@@_show_linked:w}
+%   经验表明一个问题来源很难调试：
+%   当像 |seq| 或~|prop| 这样的数据结构损坏时。
+%   过去，\cs{prop_show:N} 在某些情况下会愉快地显示
+%   这种 |prop| 的条目，即使其他更严格的
+%   \pkg{l3prop} 函数会卡住。因此最好让
+%   \cs{prop_show:N} 非常彻底地检查结构并标记问题，
+%   尽管这对链接属性来说非常痛苦。在下面的代码中，
+%   我们力求尽可能安全，但在解释中
+%   我们只在属性结构正确时说明参数是什么，
+%   而非在每一步都说各种参数可以是任意垃圾，
+%   慷慨地用 \cs{tl_to_str:n} 使其安全。
+%
+%   通用的 \cs{__kernel_chk_tl_type:NnnT} 检查其第一个
+%   参数是否为记号列表，若是，则它对第二个参数作
+%   \texttt{e} 展开，并与第一个参数的内容比较。
+%   因此，在此 \texttt{e} 展开内，可安全使用
+%   \cs{@@_if_flat:NTF} 检查属性是扁平还是链接。
+%   扁平情形下我们简单地用 \cs{@@_show_flat:w}
+%   重建预期结构，它遍历属性并正确地
+%   把所有键转为字符串。链接情形下，我们用
+%   \cs{@@_show_linked:w}，它确保形如
+%   \cs{@@_flatten:w} \cs[no-index]{@@~\meta{前缀}} \cs{s_@@} \Arg{前缀} \meta{其余}，
+%   其中 \meta{前缀} 被转为字符串，而 \meta{其余}
+%   不能是花括号组或多个记号，因为在这些情形下
+%   \cs{@@_show_linked:w} 会给出与原记号列表不同的结果。
+%    \begin{macrocode}
+\cs_new_protected:Npn \prop_show:N { \@@_show:NN \msg_show:nneeee }
+\cs_generate_variant:Nn \prop_show:N { c }
+\cs_new_protected:Npn \prop_log:N { \@@_show:NN \msg_log:nneeee }
+\cs_generate_variant:Nn \prop_log:N { c }
+\cs_new_protected:Npn \@@_show:NN #1#2
+  {
+    \__kernel_chk_tl_type:NnnT #2 { prop }
+      {
+        \@@_if_flat:NTF #2
+          {
+            \s_@@ \@@_chk:w
+            \exp_after:w \@@_show_flat:w #2
+            \s_@@ { }
+            \@@_pair:wn \q_@@_recursion_tail \s_@@ { }
+            \q_@@_recursion_stop
+          }
+          { \exp_after:w \@@_show_linked:w #2 \s_@@ ! ? \s_@@_stop }
+      }
+      {
+        \@@_if_flat:NTF #2
+          { \@@_show_finally:NNn #1 #2 { flat } }
+          {
+            \tl_set:Nn \l_@@_tmp_tl { #1 #2 }
+            \exp_after:w \@@_show_prepare:w #2 #2
+          }
+      }
+  }
+\cs_new:Npn \@@_show_flat:w #1 \@@_pair:wn #2 \s_@@ #3
+  {
+    \@@_if_recursion_tail_stop:n {#2}
+    \exp_not:N \@@_pair:wn \tl_to_str:n {#2} \s_@@ \exp_not:n { {#3} }
+    \@@_show_flat:w
+  }
+\cs_new:Npn \@@_show_linked:w #1 \s_@@ #2#3#4 \s_@@_stop
+  {
+    \exp_not:N \@@_flatten:w
+    \exp_not:c { @@ ~ \tl_to_str:n {#2} }
+    \s_@@ { \tl_to_str:n {#2} }
+    \exp_not:n {#3}
+  }
+%    \end{macrocode}
+%   对扁平属性，我们用 \cs{msg_show:nneeee} 或
+%   \cs{msg_log:nneeee} 即可。辅助函数 \cs{@@_show_finally:NNn}
+%   最终在链接情形下经过更多测试后也会使用。
+%   为避免携带消息函数和属性列表，
+%   我们把它们存入 \cs{l_@@_tmp_tl}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_show_finally:NNn #1#2#3
+  {
+    #1 { prop } { show }
+      { \token_to_str:N #2 }
+      { \prop_map_function:NN #2 \msg_show_item:nn }
+      {#3} { }
+  }
+%    \end{macrocode}
+%   对链接属性，我们现在知道它们有合理形式，
+%   于是调用 \cs{@@_show_prepare:w} \cs{@@_flatten:w}
+%   \cs[no-index]{@@~\meta{前缀}} \cs{s_@@} \Arg{前缀} \meta{记号}
+%   \meta{属性列表}，任务是遍历链接列表并检查完整性。
+%   我们先设置：辅助函数 \cs{@@_tmp:w} 将负责
+%   检查各种记号是否以 \cs[no-index]{@@~\meta{前缀}} 开头
+%   （指字符串表示意义上），并调用
+%   \cs{@@_show_loop_key:wNNN}、\cs{@@_show_end:NNN}、
+%   \cs{@@_show_bad_name:NNN} 之一。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_show_prepare:w
+    \@@_flatten:w #1 \s_@@ #2#3#4
+  {
+    \use:e
+      {
+        \cs_set_nopar:Npn \exp_not:N \@@_tmp:w
+            ##1 \token_to_str:N #1 ##2 \s_@@_mark ##3 \s_@@_stop
+          {
+            \exp_not:N \tl_if_empty:nTF {##1}
+              {
+                \exp_not:N \tl_if_head_is_space:nTF {##2}
+                  { \exp_not:N \exp_args:Nf \@@_show_loop_key:wNNN }
+                  { \exp_not:N \tl_if_empty:nTF }
+                {##2}
+              }
+              { \exp_not:N \use_ii:nn }
+            \@@_show_end:NNN
+            \@@_show_bad_name:NNN
+          }
+      }
+    \exp_last_unbraced:NNNo \@@_show_loop:NNw #1 #4 #4
+  }
+%    \end{macrocode}
+%   循环由对 \cs{@@_show_loop:NNw}
+%   \cs[no-index]{@@~\meta{前缀}} \meta{记号} \meta{展开} 的调用组成，
+%   其中 \meta{记号} 是列表中的一个元素，
+%   具体说是 \meta{键$_{i-1}$} 的键容器
+%   （从 $i=1$ 开始，即属性列表变量本身），
+%   而 \meta{展开} 代表该记号的展开（已检查过），
+%   形如 \meta{垃圾} \cs{s_@@} \Arg{值}
+%   \cs[no-index]{@@~\meta{前缀}~\meta{键_i}}。因此，
+%   循环辅助函数接收前缀命令作为 |#1|，
+%   以及第 $(i-1)$ 个和第 $i$ 个键容器作为 |#2| 和~|#5|。
+%   然后 \cs{@@_tmp:w} 检查第 $i$ 个键容器的名称是否合法。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_show_loop:NNw #1#2 #3 \s_@@ #4#5
+  {
+    \exp_last_two_unbraced:Noo \@@_tmp:w
+      { \token_to_str:N #5 \s_@@_mark }
+      { \token_to_str:N #1 \s_@@_mark \s_@@_stop }
+      #1 #2 #5
+  }
+%    \end{macrocode}
+%   若第 $i$ 个键容器名称错误，我们得到
+%   \cs{@@_show_bad_name:NNN} \cs[no-index]{@@~\meta{前缀}}
+%   \meta{前一容器} \meta{名称错误的当前容器}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_show_bad_name:NNN #1#2#3
+  {
+    \msg_error:nneeee { prop } { bad-link }
+      { \tl_tail:N \l_@@_tmp_tl }
+      { \token_to_str:N #2 }
+      { \token_to_str:N #3 }
+      { \token_to_str:N #1 }
+  }
+%    \end{macrocode}
+%   若第 $i$ 个键容器名称为
+%   \cs[no-index]{@@~\meta{前缀}}（无空格），则它是末尾那个。
+%   我们检查它是正确种类的宏、可作为记号列表，
+%   且具有正确内容 \cs{use_none:n}
+%   \meta{前一容器}。若如此，我们完成所有检查，
+%   并用消息函数和存于 \cs{l_@@_tmp_tl} 的
+%   属性列表名显示该属性列表。注意我们还在
+%   \cs{__kernel_chk_tl_type:NnnT} 的类型参数中使用
+%   此 \cs{l_@@_tmp_tl}，以构造错误信息中使用的名称
+%   \enquote{\meta{属性列表} prop entry}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_show_end:NNN #1#2#3
+  {
+    \__kernel_chk_tl_type:NnnT #3
+      { \tl_tail:N \l_@@_tmp_tl prop~entry }
+      { \exp_not:n { \use_none:n #2 } }
+      {
+        \exp_after:w \@@_show_finally:NNn
+        \l_@@_tmp_tl { linked }
+      }
+  }
+%    \end{macrocode}
+%   若第 $i$ 个容器名称为 \cs[no-index]{@@~\meta{前缀}
+%   \meta{键}}（键前有空格），则我们有一次对
+%   \cs{@@_show_loop_key:wNNN} \Arg{键} \meta{垃圾_1} \meta{垃圾_2}
+%   \cs[no-index]{@@~\meta{前缀}} \meta{前一容器}
+%   \meta{当前容器} 的调用（用 \texttt{f} 展开去掉空格）。
+%   第一个参数是不带前导空格的 \meta{键}，
+%   这要归功于早先一次明智的 \texttt{f} 展开。
+%   我们检查 \meta{当前容器} 是一个记号列表，
+%   具有预期结构 \cs{use_none:n} \meta{前一容器}
+%   \cs{@@_pair:wn} \meta{字符串} \cs{s_@@} \Arg{任意} \meta{单
+%   记号}。辅助函数 \cs{@@_show_flat:w} 被复用以产生
+%   \cs{@@_pair:wn} 部分，最后一个记号由
+%   \cs{tl_item:Nn} 产生（我们不浪费一个专门辅助函数来
+%   加速那一步）。若检查通过，移到下一个元素。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_show_loop_key:wNNN #1#2#3#4#5#6
+  {
+    \__kernel_chk_tl_type:NnnT #6
+      { \tl_tail:N \l_@@_tmp_tl prop~entry }
+      {
+        \exp_not:n { \use_none:n #5 }
+        \exp_after:w \@@_show_flat:w #6 \s_@@ { }
+        \@@_pair:wn \q_@@_recursion_tail \s_@@ { }
+        \q_@@_recursion_stop
+        \tl_item:Nn #6 { -1 }
+      }
+      { \exp_last_unbraced:NNNo \@@_show_loop:NNw #4 #6 #6 }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

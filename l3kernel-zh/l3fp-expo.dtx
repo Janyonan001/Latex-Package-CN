@@ -1,0 +1,1405 @@
+% \iffalse meta-comment
+%
+%% 文件：l3fp-expo.dtx
+%
+% 版权所有 (C) 2011-2026 LaTeX 项目组
+%
+% 本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+% 无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+% 该许可证的最新版本位于
+% 如下文件中：
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% 本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+% 该宏包集中的所有文件必须一起分发。
+%
+% -----------------------------------------------------------------------
+%
+% 该宏包集的开发版本可以在
+%
+%    https://github.com/latex3/latex3
+%
+% 找到，供感兴趣的人士使用。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3fp-expo} 模块\\
+%   浮点数指数相关函数^^A
+% }
+% \author{^^A
+%  \LaTeX{} 项目组\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3fp-expo} 实现}
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=fp>
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]
+%   {
+%     \@@_parse_word_exp:N   ,
+%     \@@_parse_word_ln:N    ,
+%     \@@_parse_word_fact:N,
+%   }
+%   一元函数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_parse_word_exp:N
+  { \@@_parse_unary_function:NNN \@@_exp_o:w ? }
+\cs_new:Npn \@@_parse_word_ln:N
+  { \@@_parse_unary_function:NNN \@@_ln_o:w ? }
+\cs_new:Npn \@@_parse_word_fact:N
+  { \@@_parse_unary_function:NNN \@@_fact_o:w ? }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{对数}
+%
+% \subsubsection{工作计划}
+%
+% 与许多其他函数一样，我们在
+% \cs{@@_ln_o:w} 中过滤特殊情况。然后 \cs{@@_ln_npos_o:w} 接收一个正正规
+% 数，我们将其写为 $a\cdot 10^{b}$ 的形式，其中 $a\in[0.1,1)$。
+%
+% \emph{本节其余部分实际上与代码不同步。
+%   或者说代码与本节不同步？在当前代码中，
+%   $c\in [1,10]$ 满足 $0.7\leq ac < 1.4$。}
+%
+% 给定一个正正规数，形式为 $a\cdot 10^{b}$，
+% 其中 $a\in[0.1,1)$。为计算其对数，我们找一个小整数
+% $5\leq c < 50$ 使得 $0.91 \leq a c / 5 < 1.1$，并使用
+% 关系
+% \begin{equation*}
+%   \ln (a \cdot 10^b) = b \cdot \ln (10) - \ln (c/5) + \ln (ac/5).
+% \end{equation*}
+% 对数 $\ln(10)$ 和 $\ln(c/5)$ 查表得到。
+% 最后一项用 $\ln$ 在
+% $1$ 附近的如下泰勒级数计算：
+% \begin{equation*}
+%   \ln\left(\frac{ac}{5}\right)
+%   = \ln\left(\frac{1+t}{1-t}\right)
+%   = 2t\left(1 + t^2 \left(\frac{1}{3} + t^2 \left(\frac{1}{5}
+%         + t^2 \left(\frac{1}{7} + t^2 \left( \frac{1}{9} + \cdots
+%           \right)\right)\right)\right)\right)
+% \end{equation*}
+% 其中 $t=1-10/(ac+5)$。现在可以看出选择
+% $ac\sim 5$ 的一个原因：此时 $ac+5=10(1-\epsilon)$，其中 $-0.05<\epsilon\leq
+% 0.045$，因此
+% \begin{equation*}
+%   t = \frac{\epsilon}{1-\epsilon}
+%   = \epsilon (1+\epsilon)(1+\epsilon^2)(1+\epsilon^4)\ldots,
+% \end{equation*}
+% 计算起来并不太难。
+%
+% \subsubsection{一些常量}
+%
+% \begin{variable}
+%   {
+%     \c_@@_ln_i_fixed_tl ,
+%     \c_@@_ln_ii_fixed_tl ,
+%     \c_@@_ln_iii_fixed_tl ,
+%     \c_@@_ln_iv_fixed_tl ,
+%     \c_@@_ln_vi_fixed_tl ,
+%     \c_@@_ln_vii_fixed_tl ,
+%     \c_@@_ln_viii_fixed_tl ,
+%     \c_@@_ln_ix_fixed_tl ,
+%     \c_@@_ln_x_fixed_tl,
+%   }
+%   对数的若干值，以扩展定点数表示。
+%   这些在实现中需要。实际上我们不
+%   需要 $\ln(5)$ 的值。
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_ln_i_fixed_tl
+  { {0000}{0000}{0000}{0000}{0000}{0000}\@@_sep:}
+\tl_const:Nn \c_@@_ln_ii_fixed_tl
+  { {6931}{4718}{0559}{9453}{0941}{7232}\@@_sep:}
+\tl_const:Nn \c_@@_ln_iii_fixed_tl
+  {{10986}{1228}{8668}{1096}{9139}{5245}\@@_sep:}
+\tl_const:Nn \c_@@_ln_iv_fixed_tl
+  {{13862}{9436}{1119}{8906}{1883}{4464}\@@_sep:}
+\tl_const:Nn \c_@@_ln_vi_fixed_tl
+  {{17917}{5946}{9228}{0550}{0081}{2477}\@@_sep:}
+\tl_const:Nn \c_@@_ln_vii_fixed_tl
+  {{19459}{1014}{9055}{3133}{0510}{5353}\@@_sep:}
+\tl_const:Nn \c_@@_ln_viii_fixed_tl
+  {{20794}{4154}{1679}{8359}{2825}{1696}\@@_sep:}
+\tl_const:Nn \c_@@_ln_ix_fixed_tl
+  {{21972}{2457}{7336}{2193}{8279}{0490}\@@_sep:}
+\tl_const:Nn \c_@@_ln_x_fixed_tl
+  {{23025}{8509}{2994}{0456}{8401}{7991}\@@_sep:}
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsubsection{符号、指数和特殊数}
+%
+% \begin{macro}[EXP]{\@@_ln_o:w}
+%   负数（包括 $-\infty$ 和 $-0$）的
+%   对数抛出\enquote{无效}异常。$+0$ 的对数是
+%   $-\infty$，抛出除以零异常。
+%   $+\infty$ 或 \texttt{nan} 的对数是其自身。正正规数调用
+%   \cs{@@_ln_npos_o:w}。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_o:w #1 \s_@@ \@@_chk:w #2#3#4\@@_sep: @
+  {
+    \if_meaning:w 2 #3
+      \@@_case_use:nw { \@@_invalid_operation_o:nw { ln } }
+    \fi:
+    \if_case:w #2 \exp_stop_f:
+      \@@_case_use:nw
+        { \@@_division_by_zero_o:Nnw \c_minus_inf_fp { ln } }
+    \or:
+    \else:
+      \@@_case_return_same_o:w
+    \fi:
+    \@@_ln_npos_o:w \s_@@ \@@_chk:w #2#3#4\@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsubsection{绝对 ln}
+%
+% \begin{macro}[EXP]{\@@_ln_npos_o:w}
+%   我们捕获尾数非常接近 $0.1$ 或 $1$ 的情况。
+%   在所有其他情况下，最终结果至少为 $10^{-4}$，
+%   此时 $0.5\cdot 10^{-20}$ 的误差是可接受的。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_npos_o:w \s_@@ \@@_chk:w 10#1#2#3\@@_sep:
+  { %^^A todo: ln(1) should be "exact zero", not "underflow"
+    \exp_after:w \@@_sanitize:Nw
+    \int_value:w % for the overall sign
+      \if_int_compare:w #1 < \c_one_int
+        2
+      \else:
+        0
+      \fi:
+      \exp_after:w \exp_stop_f:
+      \int_value:w \@@_int_eval:w % for the exponent
+        \@@_ln_significand:NNNNnnnN #2#3
+        \@@_ln_exponent:wn {#1}
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_ln_significand:NNNNnnnN}
+%   \begin{syntax}
+%     \cs{@@_ln_significand:NNNNnnnN} \meta{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4} \meta{continuation}
+%   \end{syntax}
+%   本函数展开为
+%   \begin{syntax}
+%     \meta{continuation} \Arg{Y_1} \Arg{Y_2} \Arg{Y_3} \Arg{Y_4} \Arg{Y_5} \Arg{Y_6} \cs{@@_sep:}
+%   \end{syntax}
+%   其中 $Y = - \ln(X)$，为扩展定点数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_significand:NNNNnnnN #1#2#3#4
+  {
+    \exp_after:w \@@_ln_x_ii:wnnnn
+    \int_value:w
+      \if_case:w #1 \exp_stop_f:
+      \or:
+        \if_int_compare:w #2 < 4 \exp_stop_f:
+          \@@_int_eval:w 10 - #2
+        \else:
+          6
+        \fi:
+      \or: 4
+      \or: 3
+      \or: 2
+      \or: 2
+      \or: 2
+      \else: 1
+      \fi:
+    \@@_sep: { #1 #2 #3 #4 }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_ln_x_ii:wnnnn}
+%   我们 thus 找到 $c \in [1,10]$ 使得在所有情况下 $0.7\leq ac < 1.4$。
+%   计算 $ 1 + x = 1 + ac \in [1.7,2.4)$。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_x_ii:wnnnn #1\@@_sep: #2#3#4#5
+  {
+    \exp_after:w \@@_ln_div_after:Nw
+    \cs:w c_@@_ln_ \@@_int_to_roman:w #1 _fixed_tl \exp_after:w \cs_end:
+    \int_value:w
+      \exp_after:w \@@_ln_x_iv:wnnnnnnnn
+      \int_value:w \@@_int_eval:w
+        \exp_after:w \@@_ln_x_iii_var:NNNNNw
+        \int_value:w \@@_int_eval:w 9999 9990 + #1*#2#3 +
+          \exp_after:w \@@_ln_x_iii:NNNNNNw
+          \int_value:w \@@_int_eval:w 10 0000 0000 + #1*#4#5 \@@_sep:
+    {20000} {0000} {0000} {0000}
+  } %^^A todo: reoptimize (a generalization attempt failed).
+\cs_new:Npn \@@_ln_x_iii:NNNNNNw #1#2 #3#4#5#6 #7\@@_sep:
+  { #1#2\@@_sep: {#3#4#5#6} {#7} }
+\cs_new:Npn \@@_ln_x_iii_var:NNNNNw #1 #2#3#4#5 #6\@@_sep:
+  {
+    #1#2#3#4#5 + 1 \@@_sep:
+    {#1#2#3#4#5} {#6}
+  }
+%    \end{macrocode}
+%   所用的泰勒级数以
+%   $t = (x-1)/(x+1) = 1 - 2/(x+1)$ 表示。我们现在计算
+%   商，以扩展精度，复用一些代码
+%   来自 \cs{@@_/_o:ww}。注意 $1+x$ 是已知精确的。
+%
+%   为复用 \pkg{l3fp-basics} 中的记号，我们想
+%   计算 $ A / Z $，其中 $ A = 2 $ 且 $ Z = x + 1 $。
+%   在 \pkg{l3fp-basics} 中，我们考虑了
+%   $A$ 和 $Z$ 都在 $[0.1,1)$ 范围内任意取值的情况，
+%   并必须监视余数序列的增长
+%   $A$、$B$、$C$ 等，以确保不会发生溢出
+%   在计算下一个商时。
+%   主要风险来源是我们选择将
+%   商定义为约 $10^9 \cdot A / 10^5 \cdot Z$：此时
+%   $A$ 必然小于 $2.147\cdots$，而这个
+%   极限从未远离。
+%
+%   在我们的情况中，可以简单地用 $10^8 \cdot A$ 和
+%   $10^4 \cdot Z$ 计算，因为我们使用更高
+%   次幂的理由已经不存在了：我们需要整数 $y \simeq 10^5 \cdot Z$
+%   至少为 $10^4$，而现在，定义
+%   $y \simeq 10^4 \cdot Z$ 就足够了。
+%
+%   因此我们定义 $y = \left\lfloor 10^4 \cdot Z \right\rfloor + 1
+%   \in ( 1.7 \cdot 10^4, 2.4 \cdot 10^4 ] $，且
+%   \[
+%   Q_{1}
+%   =
+%   \left\lfloor
+%     \frac {\left\lfloor 10^8 \cdot A\right\rfloor} {y} - \frac{1}{2}
+%   \right\rfloor.
+%   \]
+%   （$1/2$ 来自 \eTeX{} 的舍入方式。）与除法一样，容易看出 $Q_{1} \leq 10^4 A / Z$，
+%   即 $Q_{1}$
+%   是一个低估。
+%
+%   与除法完全一样，我们设 $B = 10^4 A - Q_{1}Z$。则
+%   \begin{align*}
+%     10^4 B
+%     & \leq
+%     A_{1}A_{2}.A_{3}A_{4}
+%     - \left( \frac{A_{1}A_{2}}{y} - \frac{3}{2} \right) 10^4 Z
+%     \\
+%     & \leq
+%     A_{1}A_{2} \left( 1 - \frac{10^4 Z}{y} \right) + 1 + \frac{3}{2} y
+%     \\
+%     & \leq
+%     10^8 \frac{A}{y} + 1 + \frac{3}{2} y
+%   \end{align*}
+%   同样地，利用 $1.7\cdot 10^4\leq y\leq 2.4\cdot 10^4$，
+%   和凸性，我们得到
+%   \begin{align*}
+%     10^4 A &= 2\cdot 10^4 \\
+%     10^4 B &\leq 10^8 \frac{A}{y} + 1.6 y \leq 4.7\cdot 10^4\\
+%     10^4 C &\leq 10^8 \frac{B}{y} + 1.6 y \leq 5.8\cdot 10^4\\
+%     10^4 D &\leq 10^8 \frac{C}{y} + 1.6 y \leq 6.3\cdot 10^4\\
+%     10^4 E &\leq 10^8 \frac{D}{y} + 1.6 y \leq 6.5\cdot 10^4\\
+%     10^4 F &\leq 10^8 \frac{E}{y} + 1.6 y \leq 6.6\cdot 10^4\\
+%   \end{align*}
+%   注意我们比除法计算了更多步骤：由于 $t$ 不是
+%   最终结果，我们需要更精确地知道它
+%   （另一方面，结尾要简单得多，因为我们不
+%   需要对超越函数做精确舍入，只需要
+%   忠实舍入）。
+%   ^^A todo: doc
+%
+%   \begin{syntax}
+%     \cs{@@_ln_x_iv:wnnnnnnnn} \meta{1 or 2} \meta{8d} \cs{@@_sep:} \Arg{4d} \Arg{4d} \meta{fixed-tl}
+%   \end{syntax}
+%   该数字是 $x$。通过给前五位加 $1$ 计算 $y$。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_x_iv:wnnnnnnnn #1\@@_sep: #2#3#4#5 #6#7#8#9
+  {
+    \exp_after:w \@@_div_significand_pack:NNN
+    \int_value:w \@@_int_eval:w
+    \@@_ln_div_i:w #1 \@@_sep:
+      #6 #7 \@@_sep: {#8} {#9}
+      {#2} {#3} {#4} {#5}
+      { \exp_after:w \@@_ln_div_ii:wwn \int_value:w #1 }
+      { \exp_after:w \@@_ln_div_ii:wwn \int_value:w #1 }
+      { \exp_after:w \@@_ln_div_ii:wwn \int_value:w #1 }
+      { \exp_after:w \@@_ln_div_ii:wwn \int_value:w #1 }
+      { \exp_after:w \@@_ln_div_vi:wwn \int_value:w #1 }
+  }
+\cs_new:Npn \@@_ln_div_i:w #1\@@_sep:
+  {
+    \exp_after:w \@@_div_significand_calc:wwnnnnnnn
+    \int_value:w \@@_int_eval:w 999999 + 2 0000 0000 / #1 \@@_sep: % Q1
+  }
+\cs_new:Npn \@@_ln_div_ii:wwn
+    #1\@@_sep: #2\@@_sep:#3 % y\@@_sep: B1\@@_sep:B2 <- for k=1
+  {
+    \exp_after:w \@@_div_significand_pack:NNN
+    \int_value:w \@@_int_eval:w
+      \exp_after:w \@@_div_significand_calc:wwnnnnnnn
+      \int_value:w \@@_int_eval:w 999999 + #2 #3 / #1 \@@_sep: % Q2
+      #2 #3 \@@_sep:
+  }
+\cs_new:Npn \@@_ln_div_vi:wwn
+    #1\@@_sep: #2\@@_sep:#3#4#5 #6#7#8#9 %y\@@_sep:F1\@@_sep:F2F3F4x1x2x3x4
+  {
+    \exp_after:w \@@_div_significand_pack:NNN
+    \int_value:w \@@_int_eval:w 1000000 + #2 #3 / #1 \@@_sep: % Q6
+  }
+%    \end{macrocode}
+%   我们现在本质上有
+%   ^^A todo: determine error on $Q_{6}$ (probably $6.7$),
+%   ^^A todo: conclude the final result is off by $<10^{-23}$
+%   \begin{syntax}
+%     \cs{@@_ln_div_after:Nw} \meta{fixed tl}
+%     \cs{@@_div_significand_pack:NNN} $10^6 + Q_{1}$
+%     \cs{@@_div_significand_pack:NNN} $10^6 + Q_{2}$
+%     \cs{@@_div_significand_pack:NNN} $10^6 + Q_{3}$
+%     \cs{@@_div_significand_pack:NNN} $10^6 + Q_{4}$
+%     \cs{@@_div_significand_pack:NNN} $10^6 + Q_{5}$
+%     \cs{@@_div_significand_pack:NNN} $10^6 + Q_{6}$ \cs{@@_sep:}
+%     \meta{指数} \cs{@@_sep:} \meta{continuation}
+%   \end{syntax}
+%   其中 \meta{fixed tl} 保存 $[1,10]$ 中某个数的
+%   对数，且 \meta{指数} 是
+%   指数。另外，展开是反向进行的。然后
+%   \cs{@@_div_significand_pack:NNN} 把各部分按正确
+%   顺序排列，将 $Q_{i}$ 加在一起，并在每部分之间放 \cs{@@_sep:}s
+%   。一旦这些展开后，我们得到
+%   \begin{syntax}
+%     \cs{@@_ln_div_after:Nw} \meta{fixed-tl} \meta{1d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:}
+%     ~~\meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:}
+%     ~~\meta{4d} \cs{@@_sep:} \meta{指数} \cs{@@_sep:}
+%   \end{syntax}
+%   ^^A todo: redoc.
+%   与除法一样，我们知道前两位
+%   是 |1| 和 |0|，这是因为除法 $2/(x+1)$ 最终结果的范围
+%   约为 $0.8$ 到 $1.2$。
+%   然后我们计算 $1-2/(x+1)$，先测试 $2/(x+1)$
+%   大于还是小于 $1$。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_div_after:Nw #1#2\@@_sep:
+  {
+    \if_meaning:w 0 #2
+      \exp_after:w \@@_ln_t_small:Nw
+    \else:
+      \exp_after:w \@@_ln_t_large:NNw
+      \exp_after:w -
+    \fi:
+    #1
+  }
+\cs_new:Npn \@@_ln_t_small:Nw
+    #1 #2\@@_sep: #3\@@_sep: #4\@@_sep: #5\@@_sep: #6\@@_sep: #7\@@_sep:
+  {
+    \exp_after:w \@@_ln_t_large:NNw
+    \exp_after:w + % <sign>
+    \exp_after:w #1
+    \int_value:w \@@_int_eval:w 9999 - #2 \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w 9999 - #3 \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w 9999 - #4 \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w 9999 - #5 \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w 9999 - #6 \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w 1 0000 - #7 \@@_sep:
+  }
+%    \end{macrocode}
+%
+%   \begin{syntax}
+%     \cs{@@_ln_t_large:NNw} \meta{符号} \meta{fixed tl}
+%     ~~\meta{t_1}\cs{@@_sep:} \meta{t_2} \cs{@@_sep:} \meta{t_3}\cs{@@_sep:} \meta{t_4}
+%     ~~\cs{@@_sep:} \meta{t_5} \cs{@@_sep:} \meta{t_6}\cs{@@_sep:}
+%     ~~\meta{指数} \cs{@@_sep:} \meta{continuation}
+%   \end{syntax}
+%   计算平方 $|t|^2$，最后保留 $|t|$ 及其
+%   符号。我们知道 $|t|<0.1765$，所以每部分至多 $4$
+%   位。但由于我们在 \cs{@@_ln_t_small:w} 中不够小心，
+%   它们可能少于 $4$ 位。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_t_large:NNw
+    #1 #2
+    #3\@@_sep: #4\@@_sep: #5\@@_sep: #6\@@_sep: #7\@@_sep: #8\@@_sep:
+  {
+    \exp_after:w \@@_ln_square_t_after:w
+    \int_value:w \@@_int_eval:w 9999 0000 + #3*#3
+      \exp_after:w \@@_ln_square_t_pack:NNNNNw
+      \int_value:w \@@_int_eval:w 9999 0000 + 2*#3*#4
+        \exp_after:w \@@_ln_square_t_pack:NNNNNw
+        \int_value:w \@@_int_eval:w 9999 0000 + 2*#3*#5 + #4*#4
+          \exp_after:w \@@_ln_square_t_pack:NNNNNw
+          \int_value:w \@@_int_eval:w 9999 0000 + 2*#3*#6 + 2*#4*#5
+            \exp_after:w \@@_ln_square_t_pack:NNNNNw
+            \int_value:w \@@_int_eval:w
+              1 0000 0000 + 2*#3*#7 + 2*#4*#6 + #5*#5
+              + (2*#3*#8 + 2*#4*#7 + 2*#5*#6) / 1 0000
+              % \@@_sep: \@@_sep: \@@_sep:
+    \exp_after:w \@@_ln_twice_t_after:w
+    \int_value:w \@@_int_eval:w -1 + 2*#3
+      \exp_after:w \@@_ln_twice_t_pack:Nw
+      \int_value:w \@@_int_eval:w 9999 + 2*#4
+        \exp_after:w \@@_ln_twice_t_pack:Nw
+        \int_value:w \@@_int_eval:w 9999 + 2*#5
+          \exp_after:w \@@_ln_twice_t_pack:Nw
+          \int_value:w \@@_int_eval:w 9999 + 2*#6
+            \exp_after:w \@@_ln_twice_t_pack:Nw
+            \int_value:w \@@_int_eval:w 9999 + 2*#7
+              \exp_after:w \@@_ln_twice_t_pack:Nw
+              \int_value:w \@@_int_eval:w 10000 + 2*#8 \@@_sep: \@@_sep:
+    { \@@_ln_c:NwNw #1 }
+    #2
+  }
+\cs_new:Npn \@@_ln_twice_t_pack:Nw #1 #2\@@_sep: { + #1 \@@_sep: {#2} }
+\cs_new:Npn \@@_ln_twice_t_after:w #1\@@_sep:
+  { \@@_sep:\@@_sep:\@@_sep: {#1} }
+\cs_new:Npn \@@_ln_square_t_pack:NNNNNw #1 #2#3#4#5 #6\@@_sep:
+  { + #1#2#3#4#5 \@@_sep: {#6} }
+\cs_new:Npn \@@_ln_square_t_after:w 1 0 #1#2#3 #4\@@_sep:
+  { \@@_ln_Taylor:wwNw {0#1#2#3} {#4} }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_ln_Taylor:wwNw}
+%   记 $T=t^2$，我们得到
+%   \begin{syntax}
+%     \cs{@@_ln_Taylor:wwNw}
+%     ~~\Arg{T_1} \Arg{T_2} \Arg{T_3} \Arg{T_4} \Arg{T_5} \Arg{T_6} \cs{@@_sep:} \cs{@@_sep:}
+%     ~~\Arg{(2t)_1} \Arg{(2t)_2} \Arg{(2t)_3} \Arg{(2t)_4} \Arg{(2t)_5} \Arg{(2t)_6} \cs{@@_sep:}
+%     ~~|{| \cs{@@_ln_c:NwNw} \meta{符号} |}|
+%     ~~\meta{fixed tl} \meta{指数} \cs{@@_sep:} \meta{continuation}
+%   \end{syntax}
+%   我们要计算
+%   \[
+%   \ln\left(\frac{1+t}{1-t}\right)
+%   = 2t\left(1 + T \left(\frac{1}{3} + T \left(\frac{1}{5}
+%         + T \left(\frac{1}{7} + T \left( \frac{1}{9} + \cdots
+%           \right)\right)\right)\right)\right)
+%   \]
+%   过程如下（\cs{@@_sep:} 用 |;| 表示）
+%   \begin{verbatim}
+%     \loop 5; A;
+%     \div_int 5; 1.0; \add A; \mul T; {\loop \eval 5-2;}
+%     \add 0.2; A; \mul T; {\loop \eval 5-2;}
+%     \mul B; T; {\loop 3;}
+%     \loop 3; C;
+%   \end{verbatim}
+%   ^^A todo: doc
+%
+%   这使用除以小整数
+%   （$<10^4$）的例程。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_Taylor:wwNw
+  {
+    \@@_ln_Taylor_loop:www
+      21 \@@_sep: {0000}{0000}{0000}{0000}{0000}{0000} \@@_sep:
+  }
+\cs_new:Npn \@@_ln_Taylor_loop:www #1\@@_sep: #2\@@_sep: #3\@@_sep:
+  {
+    \if_int_compare:w #1 = \c_one_int
+      \@@_ln_Taylor_break:w
+    \fi:
+    \exp_after:w \@@_fixed_div_int:wwN \c_@@_one_fixed_tl #1\@@_sep:
+    \@@_fixed_add:wwn #2\@@_sep:
+    \@@_fixed_mul:wwn #3\@@_sep:
+    {
+      \exp_after:w \@@_ln_Taylor_loop:www
+      \int_value:w \@@_int_eval:w #1 - 2 \@@_sep:
+    }
+    #3\@@_sep:
+  }
+\cs_new:Npn \@@_ln_Taylor_break:w
+    \fi: #1 \@@_fixed_add:wwn #2#3\@@_sep: #4 \@@_sep:\@@_sep:
+  {
+    \fi:
+    \exp_after:w \@@_fixed_mul:wwn
+    \exp_after:w { \int_value:w \@@_int_eval:w 10000 + #2 } #3\@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_ln_c:NwNw}
+%   \begin{syntax}
+%     \cs{@@_ln_c:NwNw} \meta{符号}
+%     ~~\Arg{r_1} \Arg{r_2} \Arg{r_3} \Arg{r_4} \Arg{r_5} \Arg{r_6} \cs{@@_sep:}
+%     ~~\meta{fixed tl} \meta{指数} \cs{@@_sep:} \meta{continuation}
+%   \end{syntax}
+%   我们现在只需在表中查 $\ln(c)$ 和 \meta{指数}$\ln(10)$，
+%   并把它加入混合。第一步是
+%   得到 $\ln(c) - \ln(x) = - \ln(a)$，然后得到 $|b|\ln(10)$ 并加
+%   上或减去。
+%
+%   目前，$\ln(x)$ 以 $\cdot 10^0$ 为单位给出。除非指数
+%   为 $1$ 且 $c=1$，我们切换到以 $\cdot 10^4$ 为单位，
+%   因为最终结果至少为 $\ln(10/7) \simeq 0.35$。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_c:NwNw #1 #2\@@_sep: #3
+  {
+    \if_meaning:w + #1
+      \exp_after:w \exp_after:w \exp_after:w \@@_fixed_sub:wwn
+    \else:
+      \exp_after:w \exp_after:w \exp_after:w \@@_fixed_add:wwn
+    \fi:
+    #3 #2 \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_ln_exponent:wn}
+%   \begin{syntax}
+%     \cs{@@_ln_exponent:wn}
+%     ~~\Arg{s_1} \Arg{s_2} \Arg{s_3} \Arg{s_4} \Arg{s_5} \Arg{s_6} \cs{@@_sep:}
+%     ~~\Arg{exponent}
+%   \end{syntax}
+%   计算 \meta{指数} 乘以 $\ln(10)$。除
+%   \meta{指数} 为 $0$ 或 $1$ 的情况外，结果的大小必然
+%   至少为 $\ln(10) \simeq 2.3$。因此我们可以丢弃最
+%   不重要的 $4$ 位。对于非常大（正或负）的
+%   指数，我们可以（也需要）再丢弃 $4$
+%   位，因为结果的量级为 $10^4$。天真地想，人们会
+%   以为在两种情况下我们都可以比实际再多丢弃 $4$ 位，
+%   但那样对于正确舍入来说太紧了。
+%   此外，我们已经有 $24$ 位
+%   定点数的加减法。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_exponent:wn #1\@@_sep: #2
+  {
+    \if_case:w #2 \exp_stop_f:
+      0 \@@_case_return:nw { \@@_fixed_to_float_o:Nw 2 }
+    \or:
+      \exp_after:w \@@_ln_exponent_one:ww \int_value:w
+    \else:
+      \if_int_compare:w #2 > \c_zero_int
+        \exp_after:w \@@_ln_exponent_small:NNww
+        \exp_after:w 0
+        \exp_after:w \@@_fixed_sub:wwn \int_value:w
+      \else:
+        \exp_after:w \@@_ln_exponent_small:NNww
+        \exp_after:w 2
+        \exp_after:w \@@_fixed_add:wwn \int_value:w -
+      \fi:
+    \fi:
+    #2\@@_sep: #1\@@_sep:
+  }
+%    \end{macrocode}
+%   现在我们费力地写出所有情况。\footnote{Bruno: do rounding.}
+%   除了计算 \texttt{ln(1)} 时，不会发生溢出或下溢。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_exponent_one:ww 1\@@_sep: #1\@@_sep:
+  {
+    0
+    \exp_after:w \@@_fixed_sub:wwn \c_@@_ln_x_fixed_tl #1\@@_sep:
+    \@@_fixed_to_float_o:wN 0
+  }
+%    \end{macrocode}
+%   对于小指数，我们只丢弃一块数字，并把
+%   对数的指数设为 $4$（减去从定点转换为浮点时
+%   前导零带来的任何偏移）。注意这里
+%   指数已被设为正数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ln_exponent_small:NNww #1#2#3\@@_sep: #4#5#6#7#8#9\@@_sep:
+  {
+    4
+    \exp_after:w \@@_fixed_mul:wwn
+      \c_@@_ln_x_fixed_tl
+      {#3}{0000}{0000}{0000}{0000}{0000} \@@_sep:
+    #2
+      {0000}{#4}{#5}{#6}{#7}{#8}\@@_sep:
+    \@@_fixed_to_float_o:wN #1
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{指数函数}
+%
+% \subsubsection{符号、指数和特殊数}
+%
+% \begin{macro}[EXP]{\@@_exp_o:w}
+%    \begin{macrocode}
+\cs_new:Npn \@@_exp_o:w #1 \s_@@ \@@_chk:w #2#3#4\@@_sep: @
+  {
+    \if_case:w #2 \exp_stop_f:
+      \@@_case_return_o:Nw \c_one_fp
+    \or:
+      \exp_after:w \@@_exp_normal_o:w
+    \or:
+      \if_meaning:w 0 #3
+        \exp_after:w \@@_case_return_o:Nw
+        \exp_after:w \c_inf_fp
+      \else:
+        \exp_after:w \@@_case_return_o:Nw
+        \exp_after:w \c_zero_fp
+      \fi:
+    \or:
+      \@@_case_return_same_o:w
+    \fi:
+    \s_@@ \@@_chk:w #2#3#4\@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_exp_normal_o:w, \@@_exp_pos_o:Nnwnw, \@@_exp_overflow:NN}
+%   \begin{macrocode}
+\cs_new:Npn \@@_exp_normal_o:w \s_@@ \@@_chk:w 1#1
+  {
+    \if_meaning:w 0 #1
+      \@@_exp_pos_o:NNwnw + \@@_fixed_to_float_o:wN
+    \else:
+      \@@_exp_pos_o:NNwnw - \@@_fixed_inv_to_float_o:wN
+    \fi:
+  }
+\cs_new:Npn \@@_exp_pos_o:NNwnw #1#2#3 \fi: #4#5\@@_sep:
+  {
+    \fi:
+    \if_int_compare:w #4 > \c_@@_max_exp_exponent_int
+      \token_if_eq_charcode:NNTF + #1
+        { \@@_exp_overflow:NN \@@_overflow:w \c_inf_fp }
+        { \@@_exp_overflow:NN \@@_underflow:w \c_zero_fp }
+      \exp:w
+    \else:
+      \exp_after:w \@@_sanitize:Nw
+      \exp_after:w 0
+      \int_value:w #1 \@@_int_eval:w
+        \if_int_compare:w #4 < \c_zero_int
+          \exp_after:w \use_i:nn
+        \else:
+          \exp_after:w \use_ii:nn
+        \fi:
+        {
+          0
+          \@@_decimate:nNnnnn { - #4 }
+            \@@_exp_Taylor:Nnnwn
+        }
+        {
+          \@@_decimate:nNnnnn { \c_@@_prec_int - #4 }
+            \@@_exp_pos_large:NnnNwn
+        }
+        #5
+        {#4}
+        #1 #2 0
+        \exp:w
+    \fi:
+    \exp_after:w \exp_end:
+  }
+\cs_new:Npn \@@_exp_overflow:NN #1#2
+  {
+    \exp_after:w \exp_after:w
+    \exp_after:w #1
+    \exp_after:w #2
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_exp_Taylor:Nnnwn}
+% \begin{macro}[EXP]{\@@_exp_Taylor_loop:www, \@@_exp_Taylor_break:Nww}
+%   本函数用于 $[10^{-9},
+%   10^{-1})$ 范围内的数字。我们计算泰勒级数的 $10$
+%   项。第一个参数无关紧要（某些其他
+%   函数使用的舍入位）。接下来三个参数，至少 $16$
+%   位，由 \cs{@@_sep:} 分隔，构成一个定点数，因此我们将其
+%   打包为 $4$ 位一块。
+%    \begin{macrocode}
+\cs_new:Npn \@@_exp_Taylor:Nnnwn #1#2#3 #4\@@_sep: #5 #6
+  {
+    #6
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_exp_Taylor_ii:ww
+    \@@_sep: #2#3#4 0000 0000 \@@_sep:
+  }
+\cs_new:Npn \@@_exp_Taylor_ii:ww #1\@@_sep: #2\@@_sep:
+  { \@@_exp_Taylor_loop:www 10 \@@_sep: #1 \@@_sep: #1 \@@_sep: \s_@@_stop }
+\cs_new:Npn \@@_exp_Taylor_loop:www #1\@@_sep: #2\@@_sep: #3\@@_sep:
+  {
+    \if_int_compare:w #1 = \c_one_int
+      \exp_after:w \@@_exp_Taylor_break:Nww
+    \fi:
+    \@@_fixed_div_int:wwN #3 \@@_sep: #1 \@@_sep:
+    \@@_fixed_add_one:wN
+    \@@_fixed_mul:wwn #2 \@@_sep:
+    {
+      \exp_after:w \@@_exp_Taylor_loop:www
+      \int_value:w \@@_int_eval:w #1 - 1 \@@_sep:
+      #2 \@@_sep:
+    }
+  }
+\cs_new:Npn \@@_exp_Taylor_break:Nww #1 #2\@@_sep: #3 \s_@@_stop
+  { \@@_fixed_add_one:wN #2 \@@_sep: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\c_@@_exp_intarray}
+%   该整数数组有 $6\times 9\times 4=216$ 个条目，
+%   编码 $\exp(j\times 10^i)$ 的值，其中 $j=1,\dots,9$，$i=-1,\dots,4$。
+%   每个值表示为 $\simeq 10^p \times 0.m_1m_2m_3$，
+%   其中三个 $8$ 位块 $m_1$、$m_2$、$m_3$ 和整数
+%   指数 $p$（比科学计数法指数大 $1$），这些
+%   作为四个条目存储在整数数组中：$p$、$10^8+m_1$、
+%   $10^8+m_2$、$10^8+m_3$。各个指数按
+%   $j\times 10^i$ 的递增顺序存储。
+%
+%   将这些数据存储在整数数组中使其访问稍难
+%   （也更慢），但每个存储的指数占用 $16$
+%   字节内存，而存储为记号约用 $40$ 个记号；
+%   在支持 Unicode 的引擎中，记号的占用空间特别大。
+%    \begin{macrocode}
+\intarray_const_from_clist:Nn \c_@@_exp_intarray
+  {
+         1 , 1 1105 1709 , 1 1807 5647 , 1 6248 1171 ,
+         1 , 1 1221 4027 , 1 5816 0169 , 1 8339 2107 ,
+         1 , 1 1349 8588 , 1 0757 6003 , 1 1039 8374 ,
+         1 , 1 1491 8246 , 1 9764 1270 , 1 3178 2485 ,
+         1 , 1 1648 7212 , 1 7070 0128 , 1 1468 4865 ,
+         1 , 1 1822 1188 , 1 0039 0508 , 1 9748 7537 ,
+         1 , 1 2013 7527 , 1 0747 0476 , 1 5216 2455 ,
+         1 , 1 2225 5409 , 1 2849 2467 , 1 6045 7954 ,
+         1 , 1 2459 6031 , 1 1115 6949 , 1 6638 0013 ,
+         1 , 1 2718 2818 , 1 2845 9045 , 1 2353 6029 ,
+         1 , 1 7389 0560 , 1 9893 0650 , 1 2272 3043 ,
+         2 , 1 2008 5536 , 1 9231 8766 , 1 7740 9285 ,
+         2 , 1 5459 8150 , 1 0331 4423 , 1 9078 1103 ,
+         3 , 1 1484 1315 , 1 9102 5766 , 1 0342 1116 ,
+         3 , 1 4034 2879 , 1 3492 7351 , 1 2260 8387 ,
+         4 , 1 1096 6331 , 1 5842 8458 , 1 5992 6372 ,
+         4 , 1 2980 9579 , 1 8704 1728 , 1 2747 4359 ,
+         4 , 1 8103 0839 , 1 2757 5384 , 1 0077 1000 ,
+         5 , 1 2202 6465 , 1 7948 0671 , 1 6516 9579 ,
+         9 , 1 4851 6519 , 1 5409 7902 , 1 7796 9107 ,
+        14 , 1 1068 6474 , 1 5815 2446 , 1 2146 9905 ,
+        18 , 1 2353 8526 , 1 6837 0199 , 1 8540 7900 ,
+        22 , 1 5184 7055 , 1 2858 7072 , 1 4640 8745 ,
+        27 , 1 1142 0073 , 1 8981 5684 , 1 2836 6296 ,
+        31 , 1 2515 4386 , 1 7091 9167 , 1 0062 6578 ,
+        35 , 1 5540 6223 , 1 8439 3510 , 1 0525 7117 ,
+        40 , 1 1220 4032 , 1 9431 7840 , 1 8020 0271 ,
+        44 , 1 2688 1171 , 1 4181 6135 , 1 4484 1263 ,
+        87 , 1 7225 9737 , 1 6812 5749 , 1 2581 7748 ,
+       131 , 1 1942 4263 , 1 9524 1255 , 1 9365 8421 ,
+       174 , 1 5221 4696 , 1 8976 4143 , 1 9505 8876 ,
+       218 , 1 1403 5922 , 1 1785 2837 , 1 4107 3977 ,
+       261 , 1 3773 0203 , 1 0092 9939 , 1 8234 0143 ,
+       305 , 1 1014 2320 , 1 5473 5004 , 1 5094 5533 ,
+       348 , 1 2726 3745 , 1 7211 2566 , 1 5673 6478 ,
+       391 , 1 7328 8142 , 1 2230 7421 , 1 7051 8866 ,
+       435 , 1 1970 0711 , 1 1401 7046 , 1 9938 8888 ,
+       869 , 1 3881 1801 , 1 9428 4368 , 1 5764 8232 ,
+      1303 , 1 7646 2009 , 1 8905 4704 , 1 8893 1073 ,
+      1738 , 1 1506 3559 , 1 7005 0524 , 1 9009 7592 ,
+      2172 , 1 2967 6283 , 1 8402 3667 , 1 0689 6630 ,
+      2606 , 1 5846 4389 , 1 5650 2114 , 1 7278 5046 ,
+      3041 , 1 1151 7900 , 1 5080 6878 , 1 2914 4154 ,
+      3475 , 1 2269 1083 , 1 0850 6857 , 1 8724 4002 ,
+      3909 , 1 4470 3047 , 1 3316 5442 , 1 6408 6591 ,
+      4343 , 1 8806 8182 , 1 2566 2921 , 1 5872 6150 ,
+      8686 , 1 7756 0047 , 1 2598 6861 , 1 0458 3204 ,
+     13029 , 1 6830 5723 , 1 7791 4884 , 1 1932 7351 ,
+     17372 , 1 6015 5609 , 1 3095 3052 , 1 3494 7574 ,
+     21715 , 1 5297 7951 , 1 6443 0315 , 1 3251 3576 ,
+     26058 , 1 4665 6719 , 1 0099 3379 , 1 5527 2929 ,
+     30401 , 1 4108 9724 , 1 3326 3186 , 1 5271 5665 ,
+     34744 , 1 3618 6973 , 1 3140 0875 , 1 3856 4102 ,
+     39087 , 1 3186 9209 , 1 6113 3900 , 1 6705 9685 ,
+  }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[rEXP]
+%   {
+%     \@@_exp_pos_large:NnnNwn ,
+%     \@@_exp_large_after:wwn ,
+%     \@@_exp_large:NwN ,
+%     \@@_exp_intarray:w ,
+%     \@@_exp_intarray_aux:w ,
+%   }
+%   前两个参数无关紧要（一个舍入位，和一个
+%   含 $8$ 个零的花括号组）。第三个参数是我们数字的整数部分
+%   ，然后是以 \cs{@@_sep:} 分隔的小数部分，
+%   最后是指数，范围在 $[0,5]$。从
+%   整数部分去掉前导零：把 |#4| 也放在那里
+%   确保整数部分为 $0$ 时也被去掉。然后逐位
+%   读取，在表中查 $\exp(\meta{数字}\cdot
+%   10^{\meta{指数}})$，并将其乘到当前
+%   总数上。循环由 \cs{@@_exp_large:NwN} 完成，
+%   其 |#1| 是 \meta{指数}，|#2| 是当前尾数，|#3|
+%   是 \meta{数字}。最后，\cs{@@_exp_large_after:wwn} 转到
+%   泰勒级数，最终与我们刚计算的
+%   尾数相乘。
+%    \begin{macrocode}
+\cs_new:Npn \@@_exp_pos_large:NnnNwn #1#2#3 #4#5\@@_sep: #6
+  {
+    \exp_after:w \exp_after:w \exp_after:w \@@_exp_large:NwN
+    \exp_after:w \exp_after:w \exp_after:w #6
+    \exp_after:w \c_@@_one_fixed_tl
+    \int_value:w #3 #4 \exp_stop_f:
+    #5 00000 \@@_sep:
+  }
+\cs_new:Npn \@@_exp_large:NwN #1#2\@@_sep: #3
+  {
+    \if_case:w #3 ~
+      \exp_after:w \@@_fixed_continue:wn
+    \else:
+      \exp_after:w \@@_exp_intarray:w
+      \int_value:w \@@_int_eval:w 36 * #1 + 4 * #3 \exp_after:w \@@_sep:
+    \fi:
+    #2\@@_sep:
+    {
+      \if_meaning:w 0 #1
+        \exp_after:w \@@_exp_large_after:wwn
+      \else:
+        \exp_after:w \@@_exp_large:NwN
+        \int_value:w \@@_int_eval:w #1 - 1 \exp_after:w \scan_stop:
+      \fi:
+    }
+  }
+\cs_new:Npn \@@_exp_intarray:w #1 \@@_sep:
+  {
+    +
+    \__kernel_intarray_item:Nn \c_@@_exp_intarray
+      { \@@_int_eval:w #1 - 3 \scan_stop: }
+    \exp_after:w \use_i:nnn
+    \exp_after:w \@@_fixed_mul:wwn
+    \int_value:w 0
+    \exp_after:w \@@_exp_intarray_aux:w
+    \int_value:w \__kernel_intarray_item:Nn
+                   \c_@@_exp_intarray { \@@_int_eval:w #1 - 2 }
+    \exp_after:w \@@_exp_intarray_aux:w
+    \int_value:w \__kernel_intarray_item:Nn
+                   \c_@@_exp_intarray { \@@_int_eval:w #1 - 1 }
+    \exp_after:w \@@_exp_intarray_aux:w
+    \int_value:w \__kernel_intarray_item:Nn
+                   \c_@@_exp_intarray {#1} \@@_sep: \@@_sep:
+  }
+\cs_new:Npn \@@_exp_intarray_aux:w 1 #1#2#3#4#5 \@@_sep:
+  { \@@_sep: {#1#2#3#4} {#5} }
+\cs_new:Npn \@@_exp_large_after:wwn #1\@@_sep: #2\@@_sep: #3
+  {
+    \@@_exp_Taylor:Nnnwn ? { } { } 0 #2\@@_sep: {} #3
+    \@@_fixed_mul:wwn #1\@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{幂运算}
+%
+% 将数 $a$ 升到幂 $b$ 会导致许多不同情况。
+% \begin{center}\def\abs#1{\lvert #1\rvert}
+%   \begin{tabular}{>{$}c<{$}|*8{>{$}l<{$}}}
+%     a^b          &-\infty &(-\infty,-0)  &-\text{integer}     &\pm 0 &+\text{integer}   &(0,\infty)      &+\infty &\nan \\ \hline
+%     +\infty      &+0      &\multicolumn{2}{c}{$+0$}           &+1    &\multicolumn{2}{c}{$+\infty$}      &+\infty &\nan \\
+%     (1,\infty)   &+0      &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+1    &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+\infty &\nan \\
+%     +1           &+1      &\multicolumn{2}{c}{$+1$}           &+1    &\multicolumn{2}{c}{$+1$}           &+1      &+1   \\
+%     (0,1)        &+\infty &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+1    &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+0      &\nan \\
+%     +0           &+\infty &\multicolumn{2}{c}{$+\infty$}      &+1    &\multicolumn{2}{c}{$+0$}           &+0      &\nan \\
+%     -0           &+\infty &\nan          &(-1)^b\infty        &+1    &(-1)^b 0          &+0              &+0      &\nan \\
+%     (-1,0)       &+\infty &\nan          &(-1)^b\abs{a}^{b}   &+1    &(-1)^b\abs{a}^{b} &\nan            &+0      &\nan \\
+%     -1           &+1      &\nan          &(-1)^b              &+1    &(-1)^b            &\nan            &+1      &\nan \\
+%     (-\infty,-1) &+0      &\nan          &(-1)^b\abs{a}^{b}   &+1    &(-1)^b\abs{a}^{b} &\nan            &+\infty &\nan \\
+%     -\infty      &+0      &+0            &(-1)^b 0            &+1    &(-1)^b\infty      &\nan            &+\infty &\nan \\
+%     \nan         &\nan    &\nan          &\nan                &+1    &\nan              &\nan            &\nan    &\nan \\
+%   \end{tabular}
+% \end{center}
+% 在这个表中我们区分了有限（正或负）
+% 整数指数的情况，因为 $(-1)^b$ 在这种情况下有定义。
+% 本运算的一个特点是 $\nan^{0} = 1^{\nan} = 1$，
+% 因为这个关系对任何数都成立，即使是 $\pm\infty$。
+%
+% \begin{macro}[EXP]+\@@_^_o:ww+
+%   我们把大部分测试塞进一个函数以节省控制序列名。
+%   首先处理 $b=0$ 的情况：对任何 $a$，$a^0=1$，即使是 \texttt{nan}。
+%   然后测试 $a$ 的符号。
+%   \begin{itemize}
+%   \item 若为正且 $a$ 是正规数，调用
+%     \cs{@@_pow_normal_o:ww}，后跟两个 \texttt{fp} $a$ 和 $b$。
+%     对于 $a=+0$ 或 $+\inf$，调用 \cs{@@_pow_zero_or_inf:ww} 代替，
+%     以适当返回 $+0$ 或 $+\infty$。
+%   \item 若 $a$ 是 \texttt{nan}，则跳到下一个 \cs{@@_sep:}
+%     （恰好是 $b$ 的末尾，方便地）并返回
+%     \texttt{nan}。
+%   \item 最后，若 $a$ 为负，计算 $|a|^b$
+%     （\cs{@@_pow_normal_o:ww} 忽略其第一个操作数的符号），
+%     并保留 $a$ 和 $b$ 的额外副本（第二个花括号组，
+%     包含 \{~$b$~$a$~\}，插入在 $a$ 和 $b$ 之间）。
+%     然后做一些测试来确定结果的最终符号
+%     （如果存在）。
+%   \end{itemize}
+%    \begin{macrocode}
+\cs_new:cpn { @@_ \iow_char:N \^ _o:ww }
+    \s_@@ \@@_chk:w #1#2#3\@@_sep: \s_@@ \@@_chk:w #4#5#6\@@_sep:
+  {
+    \if_meaning:w 0 #4
+      \@@_case_return_o:Nw \c_one_fp
+    \fi:
+    \if_case:w #2 \exp_stop_f:
+      \exp_after:w \use_i:nn
+    \or:
+      \@@_case_return_o:Nw \c_nan_fp
+    \else:
+      \exp_after:w \@@_pow_neg:www
+      \exp:w \exp_end_continue_f:w \exp_after:w \use:nn
+    \fi:
+    {
+      \if_meaning:w 1 #1
+        \exp_after:w \@@_pow_normal_o:ww
+      \else:
+        \exp_after:w \@@_pow_zero_or_inf:ww
+      \fi:
+      \s_@@ \@@_chk:w #1#2#3\@@_sep:
+    }
+    { \s_@@ \@@_chk:w #4#5#6\@@_sep: \s_@@ \@@_chk:w #1#2#3\@@_sep: }
+    \s_@@ \@@_chk:w #4#5#6\@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_pow_zero_or_inf:ww}
+%   将 $-0$ 或 $-\infty$ 升到 \texttt{nan} 得到 \texttt{nan}。
+%   对于其他幂，若 $0$ 升到正幂或 $\infty$
+%   升到负幂，结果为 $+0$，否则为 $+\infty$。
+%   因此，若 $a$ 的类型和 $b$ 的符号重合，
+%   结果为 $0$，因为它们方便地取相同的
+%   可能值 $0$ 和 $2$。否则，要么 $a=\pm\infty$ 且 $b>0$，
+%   结果为 $+\infty$，要么 $a=\pm 0$ 且 $b<0$，此时是除以零，
+%   除非 $b=-\infty$。
+%    \begin{macrocode}
+\cs_new:Npn \@@_pow_zero_or_inf:ww
+    \s_@@ \@@_chk:w #1#2\@@_sep: \s_@@ \@@_chk:w #3#4
+  {
+    \if_meaning:w 1 #4
+      \@@_case_return_same_o:w
+    \fi:
+    \if_meaning:w #1 #4
+      \@@_case_return_o:Nw \c_zero_fp
+    \fi:
+    \if_meaning:w 2 #1
+      \@@_case_return_o:Nw \c_inf_fp
+    \fi:
+    \if_meaning:w 2 #3
+      \@@_case_return_o:Nw \c_inf_fp
+    \else:
+      \@@_case_use:nw
+        {
+          \@@_division_by_zero_o:NNww \c_inf_fp ^
+            \s_@@ \@@_chk:w #1 #2 \@@_sep:
+        }
+    \fi:
+    \s_@@ \@@_chk:w #3#4
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_pow_normal_o:ww}
+%   我们面前有 $a$，且 $b\neq 0$，我们知道 $a$ 是
+%   正规数，我们希望计算 $\lvert a\rvert^{b}$。若
+%   $\lvert a\rvert=1$，我们返回 $1$，除非 $a=-1$ 且 $b$
+%   是 \texttt{nan}。实际上，在此时返回 $1$ 会
+%   在考虑符号时错误地抛出\enquote{无效}。若 $\lvert
+%   a\rvert\neq 1$，测试 $b$ 的类型：
+%   \begin{itemize}
+%   \item[0] 不可能，我们已经过滤了 $b=\pm 0$。
+%   \item[1] 调用 \cs{@@_pow_npos_o:Nww}。
+%   \item[2] 根据 $b$ 的符号和
+%     $a$ 的指数是否为正，返回 $+\infty$ 或 $+0$。
+%   \item[3] 返回 $b$。
+%   \end{itemize}
+%    \begin{macrocode}
+\cs_new:Npn \@@_pow_normal_o:ww
+    \s_@@ \@@_chk:w 1 #1#2#3\@@_sep: \s_@@ \@@_chk:w #4#5
+  {
+    \if:w 0 \@@_str_if_eq:nn { #2 #3 } { 1 {1000} {0000} {0000} {0000} }
+      \if_int_compare:w #4 #1 = 32 \exp_stop_f:
+        \exp_after:w \@@_case_return_ii_o:ww
+      \fi:
+      \@@_case_return_o:Nww \c_one_fp
+    \fi:
+    \if_case:w #4 \exp_stop_f:
+    \or:
+      \exp_after:w \@@_pow_npos_o:Nww
+      \exp_after:w #5
+    \or:
+      \if_meaning:w 2 #5 \exp_after:w \reverse_if:N \fi:
+      \if_int_compare:w #2 > \c_zero_int
+        \exp_after:w \@@_case_return_o:Nww
+        \exp_after:w \c_inf_fp
+      \else:
+        \exp_after:w \@@_case_return_o:Nww
+        \exp_after:w \c_zero_fp
+      \fi:
+    \or:
+      \@@_case_return_ii_o:ww
+    \fi:
+    \s_@@ \@@_chk:w 1 #1 {#2} #3 \@@_sep:
+    \s_@@ \@@_chk:w #4 #5
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% ^^A todo: check that we compute ln to 21 digits!
+% \begin{macro}[EXP]{\@@_pow_npos_o:Nww}
+%   我们现在知道 $a\neq\pm 1$ 是正规数，且 $b$ 也是
+%   正规数。我们想计算 $\lvert a\rvert^{b} = (\lvert
+%   x\rvert\cdot 10^{n})^{y\cdot 10^{p}} = \exp((\ln\lvert x\rvert + n
+%   \ln(10))\cdot y \cdot 10^{p}) = \exp(z)$。为精确
+%   计算指数，我们需要知道 $z$ 到第
+%   $16$ 位的数字。由于 $10^{5}$ 的指数是无穷大，我们
+%   至多需要 $21$ 位，因此 \cs{@@_ln_o:w} 的定点结果
+%   对我们的需求足够精确。启动一个整数
+%   表达式来计算 $e^{\lvert z\rvert}$ 的十进制指数。若 $z$
+%   为负，取反该十进制指数，并准备
+%   在从定点转换为浮点结果时取逆。
+%    \begin{macrocode}
+\cs_new:Npn \@@_pow_npos_o:Nww #1 \s_@@ \@@_chk:w 1#2#3
+  {
+    \exp_after:w \@@_sanitize:Nw
+    \exp_after:w 0
+    \int_value:w
+      \if:w #1 \if_int_compare:w #3 > \c_zero_int 0 \else: 2 \fi:
+        \exp_after:w \@@_pow_npos_aux:NNnww
+        \exp_after:w +
+        \exp_after:w \@@_fixed_to_float_o:wN
+      \else:
+        \exp_after:w \@@_pow_npos_aux:NNnww
+        \exp_after:w -
+        \exp_after:w \@@_fixed_inv_to_float_o:wN
+      \fi:
+      {#3}
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%^^A begin[todo]
+% \begin{macro}[EXP]{\@@_pow_npos_aux:NNnww}
+%   第一个参数是从定点到浮点的
+%   转换函数。然后是一个指数和 $x$ 的 $4$ 个花括号组，
+%   后跟 $b$。计算 $-\ln(x)$。
+%    \begin{macrocode}
+\cs_new:Npn \@@_pow_npos_aux:NNnww
+    #1#2#3#4#5\@@_sep: \s_@@ \@@_chk:w 1#6#7#8\@@_sep:
+  {
+    #1
+    \@@_int_eval:w
+      \@@_ln_significand:NNNNnnnN #4#5
+      \@@_pow_exponent:wnN {#3}
+      \@@_fixed_mul:wwn #8 {0000}{0000} \@@_sep:
+      \@@_pow_B:wwN #7\@@_sep:
+      #1 #2 0 % fixed_to_float_o:wN
+  }
+\cs_new:Npn \@@_pow_exponent:wnN #1\@@_sep: #2
+  {
+    \if_int_compare:w #2 > \c_zero_int
+      \exp_after:w \@@_pow_exponent:Nwnnnnnw % n\ln(10) - (-\ln(x))
+      \exp_after:w +
+    \else:
+      \exp_after:w \@@_pow_exponent:Nwnnnnnw % -(|n|\ln(10) + (-\ln(x)))
+      \exp_after:w -
+    \fi:
+    #2\@@_sep: #1\@@_sep:
+  }
+\cs_new:Npn \@@_pow_exponent:Nwnnnnnw #1#2\@@_sep: #3#4#5#6#7#8\@@_sep:
+  { %^^A todo: use that in ln.
+    \exp_after:w \@@_fixed_mul_after:wwn
+    \int_value:w \@@_int_eval:w \c_@@_leading_shift_int
+      \exp_after:w \@@_pack:NNNNNw
+      \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+        #1#2*23025 - #1 #3
+        \exp_after:w \@@_pack:NNNNNw
+        \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+          #1 #2*8509 - #1 #4
+          \exp_after:w \@@_pack:NNNNNw
+          \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+            #1 #2*2994 - #1 #5
+            \exp_after:w \@@_pack:NNNNNw
+            \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+              #1 #2*0456 - #1 #6
+              \exp_after:w \@@_pack:NNNNNw
+              \int_value:w \@@_int_eval:w \c_@@_trailing_shift_int
+                #1 #2*8401 - #1 #7
+                #1 ( #2*7991 - #8 ) / 1 0000 \@@_sep: \@@_sep:
+  }
+\cs_new:Npn \@@_pow_B:wwN #1#2#3#4#5#6\@@_sep: #7\@@_sep:
+  {
+    \if_int_compare:w #7 < \c_zero_int
+      \exp_after:w \@@_pow_C_neg:w \int_value:w -
+    \else:
+      \if_int_compare:w #7 < 22 \exp_stop_f:
+        \exp_after:w \@@_pow_C_pos:w \int_value:w
+      \else:
+        \exp_after:w \@@_pow_C_overflow:w \int_value:w
+      \fi:
+    \fi:
+    #7 \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w 10 0000 + #1 \@@_int_eval_end:
+    #2#3#4#5#6 0000 0000 0000 0000 0000 0000 \@@_sep: %^^A todo: how many 0?
+  }
+\cs_new:Npn \@@_pow_C_overflow:w #1\@@_sep: #2\@@_sep: #3
+  {
+    + 2 * \c_@@_max_exponent_int
+    \exp_after:w \@@_fixed_continue:wn \c_@@_one_fixed_tl
+  }
+\cs_new:Npn \@@_pow_C_neg:w #1 \@@_sep: 1
+  {
+    \exp_after:w \exp_after:w \exp_after:w \@@_pow_C_pack:w
+    \prg_replicate:nn {#1} {0}
+  }
+\cs_new:Npn \@@_pow_C_pos:w #1\@@_sep: 1
+  { \@@_pow_C_pos_loop:wN #1\@@_sep: }
+\cs_new:Npn \@@_pow_C_pos_loop:wN #1\@@_sep: #2
+  {
+    \if_meaning:w 0 #1
+      \exp_after:w \@@_pow_C_pack:w
+      \exp_after:w #2
+    \else:
+      \if_meaning:w 0 #2
+        \exp_after:w \@@_pow_C_pos_loop:wN \int_value:w
+      \else:
+        \exp_after:w \@@_pow_C_overflow:w \int_value:w
+      \fi:
+      \@@_int_eval:w #1 - 1 \exp_after:w \@@_sep:
+    \fi:
+  }
+\cs_new:Npn \@@_pow_C_pack:w
+  {
+    \exp_after:w \@@_exp_large:NwN
+    \exp_after:w 5
+    \c_@@_one_fixed_tl
+  }
+%    \end{macrocode}
+% \end{macro}
+%^^A end[todo]
+%
+% \begin{macro}[EXP]{\@@_pow_neg:www, \@@_pow_neg_aux:wNN}
+%   本函数后跟三个浮点数：$|a|^b$、
+%   $a\in[-\infty,-0]$ 和 $b$。若 $b$ 是偶数（情况 $-1$），
+%   $a^b=|a|^b$。若 $b$ 是奇数（情况 $0$），$a^b=-|a|^b$，
+%   通过调用 \cs{@@_pow_neg_aux:wNN} 得到。否则，符号
+%   未定义。这是无效的，除非 $|a|^b$ 结果为 $+0$ 或
+%   \texttt{nan}，此时我们将其作为 $a^b$ 返回。特别地，
+%   由于下溢检测发生在 \cs{@@_pow_neg:www} 被
+%   调用之前，|(-0.1)**(12345.67)| 给出 $+0$，
+%   而不是抱怨符号未定义。
+%    \begin{macrocode}
+\cs_new:Npn \@@_pow_neg:www
+    \s_@@ \@@_chk:w #1#2\@@_sep: #3\@@_sep: #4\@@_sep:
+  {
+    \if_case:w \@@_pow_neg_case:w #4 \@@_sep:
+      \exp_after:w \@@_pow_neg_aux:wNN
+    \or:
+      \if_int_compare:w \@@_int_eval:w #1 / 2 = \c_one_int
+        \@@_invalid_operation_o:Nww ^ #3\@@_sep: #4\@@_sep:
+        \exp:w \exp_end_continue_f:w
+        \exp_after:w \exp_after:w
+        \exp_after:w \@@_use_none_until_s:w
+      \fi:
+    \fi:
+    \@@_exp_after_o:w
+    \s_@@ \@@_chk:w #1#2\@@_sep:
+  }
+\cs_new:Npn \@@_pow_neg_aux:wNN #1 \s_@@ \@@_chk:w #2#3
+  {
+    \exp_after:w \@@_exp_after_o:w
+    \exp_after:w \s_@@
+    \exp_after:w \@@_chk:w
+    \exp_after:w #2
+    \int_value:w \@@_int_eval:w 2 - #3 \@@_int_eval_end:
+  }
+%    \end{macrocode}
+% ^^A todo: is this \@@_exp_after_o:w necessary?  Appropriate?
+% \end{macro}
+%
+% \begin{macro}[rEXP]
+%   {
+%     \@@_pow_neg_case:w, \@@_pow_neg_case_aux:nnnnn,
+%     \@@_pow_neg_case_aux:Nnnw
+%   }
+%   本函数期望一个浮点数，并确定其
+%   \enquote{奇偶性}。应在 \cs{if_case:w} 之后或在
+%   整数表达式中使用。若该数是偶数，给出
+%   $-1$；若是奇数，给出 $0$；否则给出 $1$。
+%   零和 $\pm\infty$ 是偶数（因为非常大的有限浮点数是
+%   偶数），而 \texttt{nan} 是非整数。正规
+%   数的符号与奇偶性无关。在 \cs{@@_decimate:nNnnnn} 之后，
+%   \cs{@@_pow_neg_case_aux:Nnnw} 的参数 |#1| 是一个舍入位，
+%   当且仅当该数是整数时为 |0|，|#3| 是该整数的 $8$
+%   个最不重要的位。
+%    \begin{macrocode}
+\cs_new:Npn \@@_pow_neg_case:w \s_@@ \@@_chk:w #1#2#3\@@_sep:
+  {
+    \if_case:w #1 \exp_stop_f:
+           -1
+    \or:   \@@_pow_neg_case_aux:nnnnn #3
+    \or:   -1
+    \else: 1
+    \fi:
+    \exp_stop_f:
+  }
+\cs_new:Npn \@@_pow_neg_case_aux:nnnnn #1#2#3#4#5
+  {
+    \if_int_compare:w #1 > \c_@@_prec_int
+      -1
+    \else:
+      \@@_decimate:nNnnnn { \c_@@_prec_int - #1 }
+        \@@_pow_neg_case_aux:Nnnw
+        {#2} {#3} {#4} {#5}
+    \fi:
+  }
+\cs_new:Npn \@@_pow_neg_case_aux:Nnnw #1#2#3#4 \@@_sep:
+  {
+    \if_meaning:w 0 #1
+      \if_int_odd:w #3 \exp_stop_f:
+        0
+      \else:
+        -1
+      \fi:
+    \else:
+      1
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{阶乘}
+%
+% \begin{variable}{\c_@@_fact_max_arg_int}
+%   阶乘适合指数范围的最大整数是
+%   $3248$，因为 $3249!\sim 10^{10000.8}$
+%    \begin{macrocode}
+\int_const:Nn \c_@@_fact_max_arg_int { 3248 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_fact_o:w}
+%   首先检测 $\pm 0$、$+\infty$ 和 \texttt{nan}。然后注意
+%   任何带负号的数（除 $-0$ 外）的阶乘
+%   未定义。然后调用 \cs{@@_small_int:wTF} 得到一个整数作为
+%   参数，并启动循环。这不是计算阶乘最高效的
+%   方法，但它工作正常。当然我们用 $24$ 位而不是 $16$ 位。
+%   容易验证
+%   以这种精度计算阶乘足够了。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fact_o:w #1 \s_@@ \@@_chk:w #2#3#4\@@_sep: @
+  {
+    \if_case:w #2 \exp_stop_f:
+      \@@_case_return_o:Nw \c_one_fp
+    \or:
+    \or:
+      \if_meaning:w 0 #3
+        \exp_after:w \@@_case_return_same_o:w
+      \fi:
+    \or:
+      \@@_case_return_same_o:w
+    \fi:
+    \if_meaning:w 2 #3
+      \@@_case_use:nw { \@@_invalid_operation_o:fw { fact } }
+    \fi:
+    \@@_fact_pos_o:w
+    \s_@@ \@@_chk:w #2 #3 #4 \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_fact_pos_o:w, \@@_fact_int_o:w}
+%   然后检查输入是否为整数，并
+%   以该 \texttt{int} 为参数调用
+%   \cs{@@_facorial_int_o:n}。若太大，阶乘溢出。
+%   否则以正号标记 |0| 和一个整数表达式调用 \cs{@@_sanitize:Nw}，
+%   该整数表达式将清理计算中的任何指数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fact_pos_o:w #1\@@_sep:
+  {
+    \@@_small_int:wTF #1\@@_sep:
+      { \@@_fact_int_o:n }
+      { \@@_invalid_operation_o:fw { fact } #1\@@_sep: }
+  }
+\cs_new:Npn \@@_fact_int_o:n #1
+  {
+    \if_int_compare:w #1 > \c_@@_fact_max_arg_int
+      \@@_case_return:nw
+        {
+          \exp_after:w \exp_after:w \exp_after:w \@@_overflow:w
+          \exp_after:w \c_inf_fp
+        }
+    \fi:
+    \exp_after:w \@@_sanitize:Nw
+    \exp_after:w 0
+    \int_value:w \@@_int_eval:w
+    \@@_fact_loop_o:w #1 . 4 , { 1 } { } { } { } { } { } \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_fact_loop_o:w}
+%   循环接收一个整数 |#1|，我们要
+%   计算其阶乘，我们逐次递减它，以及目前结果作为
+%   扩展精度数 |#2|，形式为
+%   \meta{指数}|,|\meta{mantissa}\cs{@@_sep:}。循环以两步为步长进行，
+%   因为我们将 |#1*#1-1| 作为整数表达式计算（它必然适合，
+%   因为 |#1| 至多为 $3248$），然后与目前结果相乘。
+%   我们不需要用零填充大部分尾数，因为
+%   \cs{@@_ep_mul:wwwwn} 首先将扩展精度数归一化
+%   以避免精度损失。当达到足够小的数
+%   时，直接使用小于 $10^8$ 的阶乘表。选择这个限制是因为
+%   归一化步骤无法处理更大的
+%   整数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fact_loop_o:w #1 . #2 \@@_sep:
+  {
+    \if_int_compare:w #1 < 12 \exp_stop_f:
+      \@@_fact_small_o:w #1
+    \fi:
+    \exp_after:w \@@_ep_mul:wwwwn
+    \exp_after:w 4 \exp_after:w ,
+    \exp_after:w { \int_value:w \@@_int_eval:w #1 * (#1 - 1) }
+    { } { } { } { } { } \@@_sep:
+    #2 \@@_sep:
+    {
+      \exp_after:w \@@_fact_loop_o:w
+      \int_value:w \@@_int_eval:w #1 - 2 .
+    }
+  }
+\cs_new:Npn \@@_fact_small_o:w #1 \fi: #2 \@@_sep: #3 \@@_sep: #4
+  {
+    \fi:
+    \exp_after:w \@@_ep_mul:wwwwn
+    \exp_after:w 4 \exp_after:w ,
+    \exp_after:w
+      {
+        \int_value:w
+        \if_case:w #1 \exp_stop_f:
+        1 \or: 1 \or: 2 \or: 6 \or: 24 \or: 120 \or: 720 \or: 5040
+        \or: 40320 \or: 362880 \or: 3628800 \or: 39916800
+        \fi:
+      } { } { } { } { } { } \@@_sep:
+    #3 \@@_sep:
+    \@@_ep_to_float_o:wwN 0
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintChanges
+%
+% \PrintIndex

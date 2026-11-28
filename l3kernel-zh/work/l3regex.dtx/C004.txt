@@ -1,0 +1,204 @@
+###SEG 0007###
+结果是 \cs[no-index]{l_my_tl} 持有 |H(ell--el)(o,--o) w(or--o)(ld--l)!|
+
+子匹配按捕获组的左圆括号在
+待匹配正则表达式中出现的顺序编号。
+若捕获组少于 $n$ 个，第 $n$ 个子匹配为空；
+若捕获组出现在未被用于匹配的分支中，
+第 $n$ 个子匹配也为空。
+若一个捕获组在一次匹配中多次匹配（由量词所致），
+则替换文本中只使用最后一次匹配。子匹配始终保持
+与原记号列表中相同的字符类别码。
+
+默认情况下，替换所插入字符的字符类别码
+由替换发生时现行的字符类别码体制
+决定，但有两个例外：
+\begin{itemize}
+\item 用 \verb*|\ | 或 |\x20| 或 |\x{20}| 插入的
+空格字符（字符码为 $32$），无论现行字符类别码体制如何，
+其字符类别码均为~$10$；
+\item 若字符类别码将是 $0$~（转义符）、$5$~（换行）、
+$9$~（忽略）、$14$~（注释）或 $15$~（无效），则改为
+$12$~（其他）。
+\end{itemize}
+转义序列 |\c| 允许插入任意字符类别码的
+字符，以及控制序列。
+\begin{l3regex-syntax}
+\item[\\cX(\ldots{})] 生成字符 \enquote{\ldots{}}，其
+类别为~|X|，与正则表达式中一样，|X| 必须是 |CBEMTPUDSLOA| 之一。
+单个字符时圆括号可省略（该字符
+可以是一个转义序列）。嵌套时，以最内层的类别码
+为准，例如 |\cL(Hello\cS\ world)!| 给出具有标准
+字符类别码的该文本。
+\item[\\c\Arg{文本}] 生成 csname 为
+\meta{文本} 的控制序列。\meta{文本} 中可以引用
+子匹配 |\0|、|\1| 等，如下文 |\u| 的示例所示。
+\end{l3regex-syntax}
+
+转义序列 |\u|\Arg{变量名} 允许把
+名为 \meta{变量名} 的变量的内容直接插入
+替换文本，从而更方便地控制字符类别码。当
+嵌套于 |\c{|\ldots{}|}| 与 |\u{|\ldots{}|}| 构造中时，
+|\u| 与 |\c|~转义序列执行 \cs{tl_to_str:v}，即
+取出控制序列的值并将其转为字符串。
+匹配也可以用于 |\c| 与 |\u| 的参数中。
+例如，
+###SEG 0008###
+结果是 \cs[no-index]{l_my_tl} 持有 |first,\emph{second},first,first|。
+
+正则替换也是生成任意字符类别码记号列表
+的便捷手段。例如
+###SEG 0009###
+结果是 \cs[no-index]{l_tmpa_tl} 含有百分号字符
+（字符类别码为~$7$，上标）以及一个活动波浪号字符。
+
+\section{预编译正则表达式}
+
+若一个正则表达式要多次使用，
+最好只编译一次，而不要每次使用
+时都编译。编译后的
+正则表达式存入一个变量。
+\pkg{l3regex} 模块的所有函数，其
+正则表达式参数既可以给出显式字符串，
+也可以给出已编译的正则表达式。
+
+\begin{function}[added = 2017-05-26]{\regex_new:N}
+\begin{syntax}
+\cs{regex_new:N} \meta{正则表达式变量}
+\end{syntax}
+创建一个新的 \meta{正则表达式变量}；若该名称
+已被占用，则报错。该声明是全局的。
+\meta{正则表达式变量} 初始状态为永不匹配。
+\end{function}
+
+\begin{function}[added = 2017-05-26]{\regex_set:Nn, \regex_gset:Nn}
+\begin{syntax}
+\cs{regex_set:Nn} \meta{正则表达式变量} \Arg{正则表达式}
+\end{syntax}
+把 \meta{正则表达式} 的编译版本存入
+\meta{正则表达式变量}。\cs{regex_set:Nn} 的赋值是局部的，
+\cs{regex_gset:Nn} 的赋值是全局的。例如，该函数可以
+这样使用：
+###SEG 0010###
+\end{function}
+
+\begin{function}[added = 2017-05-26]{\regex_const:Nn}
+\begin{syntax}
+\cs{regex_const:Nn} \meta{正则表达式变量} \Arg{正则表达式}
+\end{syntax}
+创建一个新的常量 \meta{正则表达式变量}；若该名称
+已被占用，则报错。\meta{正则表达式变量} 的值被
+全局设置为 \meta{正则表达式} 的编译版本。
+\end{function}
+
+\begin{function}[added = 2021-04-26, updated = 2021-04-29]
+{\regex_show:N, \regex_show:n, \regex_log:N, \regex_log:n}
+\begin{syntax}
+\cs{regex_show:n} \Arg{正则表达式}
+\cs{regex_log:n} \Arg{正则表达式}
+\end{syntax}
+（分别）在终端上显示或写入日志文件，
+说明 \pkg{l3regex} 如何解释该 \meta{正则表达式}。例如，
+\cs{regex_show:n} \verb+{\A X|Y}+ 显示
+###SEG 0011###
+表明锚点 |\A| 只作用于第一个分支：
+第二个分支并未锚定到匹配的开头。
+\end{function}
+
+\section{匹配}
+
+所有正则表达式函数都有 |:n| 与 |:N|
+两种变体。前者要求给出\enquote{标准}正则表达式，
+后者要求给出由 \cs{regex_set:Nn}
+生成的已编译表达式。
+
+\begin{function}[TF, added = 2025-05-14]
+{
+\regex_if_match:nn, \regex_if_match:nV,
+\regex_if_match:Nn, \regex_if_match:NV
+}
+\begin{syntax}
+\cs{regex_if_match:nnTF} \Arg{正则表达式} \Arg{记号列表} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+检验 \meta{正则表达式} 是否匹配
+\meta{记号列表} 的任何一部分。例如，
+###SEG 0012###
+在输入流中先留下 \texttt{TRUE}，再留下 \texttt{FALSE}。
+\end{function}
+
+\begin{function}[added = 2017-05-26]
+{
+\regex_count:nnN, \regex_count:nVN,
+\regex_count:NnN, \regex_count:NVN
+}
+\begin{syntax}
+\cs{regex_count:nnN} \Arg{正则表达式} \Arg{记号列表} \meta{整数}
+\end{syntax}
+在当前 \TeX{} 组层级内，把 \meta{整数} 设置为
+\meta{正则表达式} 在 \meta{记号列表} 中
+出现的次数。
+搜索以找到最左最长匹配为起点，
+并尊重贪婪与懒惰（非贪婪）算子。然后从上次匹配
+最后一个字符的下一个字符
+重新开始搜索，直到到达记号列表末尾。
+当正则表达式可以匹配空记号列表时，
+通过在每对字符之间计一次匹配来防止
+无限循环。
+例如，
+###SEG 0013###
+结果是 \cs[no-index]{l_foo_int} 取 $5$。
+\end{function}
+
+\begin{function}[noTF, added = 2022-01-10]{\regex_match_case:nn}
+\begin{syntax}
+\cs{regex_match_case:nnTF}
+~~|{| \\
+~~~~\Arg{正则表达式_1} \Arg{代码 情形_1} \\
+~~~~\Arg{正则表达式_2} \Arg{代码 情形_2} \\
+~~~~\ldots \\
+~~~~\Arg{正则表达式_n} \Arg{代码 情形_n} \\
+~~|}| \Arg{记号列表}
+~~\Arg{真代码} \Arg{假代码}
+\end{syntax}
+判断在 \meta{记号列表} 中最早的位置上，
+哪个 \meta{正则表达式} 能够匹配，并把
+相应的 \meta{代码} 连同其后的 \meta{真代码} 留在
+输入流中。若有多个 \meta{正则表达式} 从同一位置
+开始匹配，则选中列表中的第一个，其余
+被丢弃。若所有 \meta{正则表达式} 都不匹配，则
+把 \meta{假代码} 留在输入流中。每个 \meta{正则表达式}
+既可以以正则表达式变量给出，也可以以显式正则表达式给出。
+
+具体而言，对 \meta{记号列表} 的每个起始位置，
+依次搜索每个 \meta{正则表达式}。若其中有一个匹配，
+则使用相应的 \meta{代码}，其余全部丢弃；若在某一
+位置所有 \meta{正则表达式} 都不匹配，
+则尝试下一个起始位置。若所有
+\meta{正则表达式} 在 \meta{记号列表} 中任何位置都不匹配，
+则输入流中不留任何内容。注意这与
+嵌套的 \cs{regex_if_match:nnTF} 语句不同，因为所有 \meta{正则表达式}
+都在每个位置上尝试，而不是先在每个位置尝试
+\meta{正则表达式_1}、再移到 \meta{正则表达式_2}。
+\end{function}
+
+\section{子匹配提取}
+
+\begin{function}[noTF, added = 2017-05-26]
+{
+\regex_extract_once:nnN, \regex_extract_once:nVN,
+\regex_extract_once:NnN, \regex_extract_once:NVN
+}
+\begin{syntax}
+\cs{regex_extract_once:nnN} \Arg{正则表达式} \Arg{记号列表} \meta{序列变量}
+\cs{regex_extract_once:nnNTF} \Arg{正则表达式} \Arg{记号列表} \meta{序列变量} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+找到 \meta{正则表达式} 在
+\meta{记号列表} 中的第一处匹配。若存在，
+该匹配作为 \meta{序列变量} 的第一项存入，
+其后各项为各捕获组的内容，按其左圆括号顺序排列。
+\meta{序列变量} 为局部赋值。若无匹配，
+则清空 \meta{序列变量}。带检验的版本在
+找到匹配时把 \meta{真代码} 插入输入流，否则插入
+\meta{假代码}。
+
+例如，假设你输入

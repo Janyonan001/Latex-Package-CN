@@ -1,0 +1,619 @@
+###SEG 0164###
+\end{variable}
+
+\begin{variable}{\l_@@_min_thread_int, \l_@@_max_thread_int}
+所有当前活动的线程连同相应的子匹配信息，按优先级顺序
+保存在 \cs{g_@@_thread_info_intarray} 中。
+该 intarray 中的数据按块组织，范围从
+\texttt{min_thread}（含）到 \texttt{max_thread}
+（不含）。每一步开始时，整个数组被
+拆包，从而空间可立即重用，并且
+\texttt{max_thread} 被重置为 \texttt{min_thread}，
+相当于清空该数组。
+###SEG 0165###
+\end{variable}
+
+\begin{variable}{\g_@@_state_active_intarray, \g_@@_thread_info_intarray}
+\cs{g_@@_state_active_intarray} 存下每个 \meta{状态} 最近一次处于
+活动状态的 \meta{步骤}。\cs{g_@@_thread_info_intarray} 存下
+下一步要考虑的线程，更确切地说，是这些线程
+所在的状态。
+###SEG 0166###
+\end{variable}
+
+\begin{variable}{\l_@@_matched_analysis_tl, \l_@@_curr_analysis_tl}
+列表 \cs{l_@@_curr_analysis_tl} 由一个花括号组构成，
+其中包含三个与当前记号对应的花括号组，
+语法与 \cs{tl_analysis_map_inline:nn} 相同。列表
+\cs{l_@@_matched_analysis_tl}（在 \texttt{tl\_build} 机制下
+构建）对给定匹配尝试中迄今已处理过的每个记号
+各有一项：
+每项由三个花括号组构成，语法与
+\cs{tl_analysis_map_inline:nn} 相同。
+###SEG 0167###
+\end{variable}
+
+\begin{variable}{\l_@@_every_match_tl}
+每找到一次匹配，就使用这个记号列表。对于单次
+匹配，该记号列表为空。对于多次匹配，该记号
+列表被设置为：在执行某个取决于用户函数的操作之后，重复该匹配。
+见 \cs{@@_single_match:} 与
+\cs{@@_multi_match:n}。
+###SEG 0168###
+\end{variable}
+
+\begin{variable}{\l_@@_fresh_thread_bool, \l_@@_empty_success_bool}
+\begin{macro}{\@@_if_two_empty_matches:F}
+多次匹配时，我们需要避免每一轮都匹配同一个空记号列表的
+无限循环。当一个空
+记号列表被匹配时，下一次对同一空
+记号列表的成功匹配被抑制。我们这样检测空匹配：
+对直接来自该正则表达式开头或来自 |\K| 命令的线程，
+把 \cs{l_@@_fresh_thread_bool} 设为 \texttt{true}，
+并在每条线程成功时检验该布尔值。函数
+\cs{@@_if_two_empty_matches:F} 在每次匹配
+尝试时被重新定义，取决于上一次匹配是否为空：
+若上一次为空，则当本次所谓成功也是空的、且与上一次匹配位于同一位置时，
+该函数必须取消这次成功；否则，我们
+肯定不会有两次相同的空匹配，因此该函数
+就是 \cs{use:n}。
+###SEG 0169###
+\end{macro}
+\end{variable}
+
+\begin{variable}
+{
+\g_@@_success_bool,
+\l_@@_saved_success_bool,
+\l_@@_match_success_bool
+}
+若当前匹配尝试成功，则布尔值
+\cs{l_@@_match_success_bool} 为真；若至少有一次匹配成功，
+则 \cs{g_@@_success_bool} 为真。这是整个模块中唯一的全局
+变量，但用 |\c{...}| 匹配控制序列时，我们需要它是局部的。
+做法是把该全局变量保存到
+\cs{l_@@_saved_success_bool}（它是局部的），
+从而不受内层正则表达式
+函数所引起的变化影响。
+###SEG 0170###
+\end{variable}
+
+\subsubsection{匹配：框架}
+
+\begin{macro}{\@@_match:n, \@@_match_cs:n}
+\begin{macro}{\@@_match_init:}
+初始化那些应对每个用户函数只设置一次的变量
+（即使是多次匹配时）。即：整体匹配尚未成功；
+任何状态都不应被标记为已访问
+（\cs{g_@@_state_active_intarray}），
+我们从步骤 $0$ 开始；我们假装此前有一次匹配
+结束于查询的开头，且该匹配非空（以避免
+吞没开头处的空匹配）。这一切设置好之后，我们
+就可以开始了。找出第一次匹配。
+###SEG 0171###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_match_once_init:}
+此函数重置寻找一次匹配时使用的若干变量。
+它在逐字符循环之前被调用，且每当我们
+找到一次匹配、在搜索下一次匹配之前也被调用（这由
+\texttt{every_match} 记号列表控制）。
+
+首先初始化一些变量：设置
+检测相同空匹配的条件函数；本次匹配
+尝试从上次的 \texttt{success_pos} 开始，尚未
+成功，也还没有子匹配；清空活动
+线程数组，并把起始状态 $0$ 放入其中。我们随后几乎
+准备好读取查询中的第一个记号了，但实际上我们比起点
+早一个位置开始，因为
+\cs{@@_match_one_token:nnN} 会递增 \cs{l_@@_curr_pos_int} 并
+把 \cs{l_@@_curr_char_int} 存为 \texttt{last_char}，以便
+正确识别单词边界。
+###SEG 0172###
+\end{macro}
+
+\begin{macro}{\@@_single_match:, \@@_multi_match:n}
+对单次匹配，整体成功与否取决于唯一的那次
+匹配尝试是否成功。多次匹配时，
+只要任意一次匹配
+成功，整体匹配即成功。执行动作 |#1|，然后寻找下一次匹配。
+###SEG 0173###
+\end{macro}
+
+\begin{macro}{\@@_match_one_token:nnN}
+\begin{macro}[rEXP]{\@@_match_one_active:n}
+在每个新位置，设置一些变量，并从查询中取得新字符
+与类别。然后拆包活动
+线程数组，并通过重置其长度
+（\texttt{max_thread}）来清空它。这产生一个由
+\cs{@@_use_state_and_submatches:w} \meta{状态}|,|\meta{子匹配-逗号列表}\cs{@@_sep:}
+组成的序列，我们按顺序逐个考虑这些状态。一旦某条线程
+成功，就退出该步骤；若下一个位置还有线程要考虑、
+且我们尚未到达字符串末尾，
+则重复该循环。否则，最后一条成功的线程就是
+该匹配。我们在描述 \cs{@@_action_wildcard:} 时
+解释 \texttt{fresh_thread} 这件事。
+###SEG 0174###
+\end{macro}
+\end{macro}
+
+\subsubsection{使用该 \textsc{nfa} 的状态}
+
+\begin{macro}{\@@_use_state:}
+执行当前 \textsc{nfa} 指令。该状态最初
+被标记为属于当前 \texttt{step}：这允许普通
+自由转移重复，但分组重复的转移
+不会重复。一旦我们探索完它所生出的所有分支，
+该状态被标记为 $\texttt{step}+1$：此后任何撞上它的线程
+都将被终止。
+###SEG 0175###
+\end{macro}
+
+\begin{macro}{\@@_use_state_and_submatches:w}
+在活动线程数组为新一步拆包之后，此函数作为其中一项被调用。
+更新
+\texttt{curr_state} 与 \texttt{curr_submatches}，若该状态
+在此步骤尚未遇到过，则使用它。
+###SEG 0176###
+\end{macro}
+
+\subsubsection{匹配时的动作}
+
+\begin{macro}{\@@_action_start_wildcard:N}
+对于不锚定的匹配，状态 $0$ 有一条到下一个的自由
+转移，以及一条到其自身的消耗转移，以便在下一个位置重复。为捕获
+重复出现的相同空匹配，我们需要知道一条成功
+线程是否对应一次空匹配。重置
+\cs{l_@@_fresh_thread_bool} 的指令可能被某条成功
+线程跳过，因此我们不得不把它也加进 \cs{@@_match_one_token:nnN}。
+###SEG 0177###
+\end{macro}
+
+\begin{macro}{\@@_action_free:n, \@@_action_free_group:n}
+\begin{macro}{\@@_action_free_aux:nn}
+这些函数在检查该 \textsc{nfa} 状态尚未在本位置
+使用过之后，复制一条线程。若没有，
+则把该状态的子匹配存入新状态，并把该
+状态的指令插入输入流。然后恢复
+\cs{l_@@_curr_state_int} 与当前子匹配的旧值。
+两类自由转移的区别在于：它们如何检验该状态
+尚未被遇到过。\texttt{group} 版本
+更严格：若某状态在当前线程中早先已被用过，它就不使用该状态，
+从而强行打破循环；而
+\enquote{普通}版本即使在线程
+内部也会重访某状态。
+###SEG 0178###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_action_cost:n}
+一条消耗当前字符、并把状态平移 |#1| 的
+转移。所得状态存入相应数组，
+供下一个位置使用；同时我们还存下当前
+子匹配。
+###SEG 0179###
+\end{macro}
+
+\begin{macro}{\@@_store_state:n}
+\begin{macro}{\@@_store_submatches:}
+把给定状态与当前子匹配信息放入
+\cs{g_@@_thread_info_intarray}，并把该
+数组的长度加一。
+###SEG 0180###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_disable_submatches:}
+有些用户函数不需要跟踪子匹配。
+我们只需把相关函数定义为：去掉其参数，
+对它什么都不做，
+从而获得性能提升。
+###SEG 0181###
+\end{macro}
+
+\begin{macro}{\@@_action_submatch:nN, \@@_action_submatch_aux:w, \@@_action_submatch_auxii:w, \@@_action_submatch_auxiii:w, \@@_action_submatch_auxiv:w}
+用来自当前位置的信息更新当前
+子匹配。可能是一个瓶颈。
+###SEG 0182###
+\end{macro}
+
+\begin{macro}{\@@_action_success:}
+当一条执行路径到达该 \textsc{nfa} 的最后一个状态时，即有一次成功匹配，
+除非这标志着第二次相同的
+空匹配。然后标记已有一次成功匹配；若它是\enquote{新鲜的}，
+则它为空；我们存下当前位置
+与子匹配。当前步骤随后被
+\cs{prg_break:} 中断，只继续探索优先级更高的路径。
+此处存下的值可能被某条优先级更高的路径
+后来的成功覆盖。
+###SEG 0183###
+\end{macro}
+
+\subsection{替换}
+
+\subsubsection{替换中使用的变量与辅助函数}
+
+\begin{variable}{\l_@@_replacement_csnames_int}
+替换文本内部右花括号的行为取决于
+是否遇到过 |\c{| 或 |\u{| 序列。应当由 |}| 关闭的这类\enquote{未闭合}
+序列的数量存于
+\cs{l_@@_replacement_csnames_int}，并被每个 |}|
+减 $1$。
+###SEG 0184###
+\end{variable}
+
+\begin{variable}{\l_@@_replacement_category_tl, \l_@@_replacement_category_seq}
+这个字母序列用于在嵌套构造（如 |\cL(abc\cD(_)d)|）中
+正确恢复类别。
+###SEG 0185###
+\end{variable}
+
+\begin{variable}{\g_@@_balance_tl}
+这个记号列表在 \cs{@@_replacement_balance_one_match:n}
+的替换文本
+被增量构建时持有它。
+###SEG 0186###
+\end{variable}
+
+\begin{macro}[rEXP]{\@@_replacement_balance_one_match:n}
+它期望一个参数：\cs{g_@@_submatch_begin_intarray}（及相关数组）中
+一组条目的起始下标，这些条目持有
+某次给定匹配的子匹配信息。它
+可用于一个整数表达式内部，以求出对该匹配执行替换所引起的花括号平衡值。
+它综合考虑：
+因移除该匹配而丢失的花括号、替换中出现的所有
+子匹配所添加的花括号、以及替换中显式出现的
+花括号。虽然它在使用前总是被重新定义，
+但我们把它初始化为空替换的情形。一个
+重要性质是：把对该函数的若干次调用拼接起来，必须得到一个合法的整数表达式
+（因此实际定义中有一个前导
+|+|）。
+###SEG 0187###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_replacement_do_one_match:n}
+输入与 \cs{@@_replacement_balance_one_match:n} 相同。
+此函数被重新定义为展开为记号列表中
+从上次匹配末尾到某次给定匹配的那一段，其后紧跟
+替换文本。因此，把此函数取所有可能参数
+（每次匹配调用一次）所得结果拼接起来，再加上
+从最后一次匹配末尾到字符串末尾的那一段范围，
+就得到完全替换后的记号列表。初始化
+无关紧要，但（作为示例）我们把它设为空替换的情形。
+###SEG 0188###
+\end{macro}
+
+\begin{macro}{\@@_replacement_exp_not:N}
+此函数让我们绕过原语 \cs{exp_not:n} 要求一个带花括号
+参数这一事实。据我所知，只有当用户试图在替换文本中
+包含一个被设为宏参数字符的控制序列（如
+\cs{c_parameter_token}）时才需要它。确实，在一个
+\texttt{e}/\texttt{x}-展开
+赋值中，\cs{exp_not:N}~|#| 的行为是单个 |#|，而
+\cs{exp_not:n}~|{#}| 的行为是双写的 |##|。
+###SEG 0189###
+\end{macro}
+
+\begin{macro}{\@@_replacement_exp_not:V}
+它用于~|\u| 的实现，并且会为
+\cs{peek_regex_replace_once:nnTF} 而被重新定义。
+###SEG 0190###
+\end{macro}
+
+\subsubsection{查询与花括号平衡}
+
+\begin{macro}[rEXP]{\@@_query_range:nn}
+\begin{macro}[rEXP]{\@@_query_range_loop:ww}
+到从记号列表中提取子匹配时，
+各种记号存于编号从
+\cs{l_@@_min_pos_int}（含）到 \cs{l_@@_max_pos_int}
+（不含）的 \tn{toks} 寄存器中。函数 \cs{@@_query_range:nn} \Arg{最小值}
+\Arg{最大值} 拆包从位置 \meta{最小值} 到
+位置 $\meta{最大值}-1$（含）的各寄存器。展开它之后，再做第二次
+\texttt{e}-展开，即得到查询的实际记号。
+第二次展开只由用户函数在其操作的
+最后一刻完成，且此前先检查（并修正）
+花括号平衡值。
+###SEG 0191###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_query_submatch:n}
+找出某次给定子匹配（属于某次给定匹配）的起始与结束位置。
+###SEG 0192###
+\end{macro}
+
+\begin{macro}{\@@_submatch_balance:n}
+每个用户函数的结果必须是平衡的记号列表（不平衡的
+记号列表无法由 TeX 存储）。我们拆包查询时
+跟踪了花括号平衡值，因此某一给定
+范围的贡献就是 \meta{最大位置} 与 \meta{最小位置}
+两处花括号平衡值之差。这两个位置在
+相应的\enquote{子匹配}数组中可找到。
+###SEG 0193###
+\end{macro}
+
+\subsubsection{框架}
+
+\begin{macro}{\@@_replacement:n, \@@_replacement:e}
+\begin{macro}{\@@_replacement_apply:Nn, \@@_replacement_set:n}
+替换文本是增量构建的。我们在
+\cs{l_@@_balance_int} 中跟踪显式开始组与
+结束组记号的平衡值，并在 \cs{g_@@_balance_tl} 中存下一些
+从子匹配计算花括号平衡值的代码（见其
+描述）。检测未转义的右花括号与转义字符，
+末尾带 \cs{prg_do_nothing:}，因为后面某些
+函数会向前看。一旦整个替换文本被
+解析完毕，确保没有未闭合的 csname。最后，定义
+\texttt{balance_one_match} 与 \texttt{do_one_match} 函数。
+###SEG 0194###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_case_replacement:n, \@@_case_replacement:e}
+###SEG 0195###
+\end{macro}
+
+\begin{macro}{\@@_replacement_put:n}
+它会为 \cs{peek_regex_replace_once:nnTF} 而被重新定义。
+###SEG 0196###
+\end{macro}
+
+\begin{macro}{\@@_replacement_normal:n, \@@_replacement_normal_aux:N}
+大多数字符只是通过
+\cs{tl_build_put_right:Nn} 送往输出，
+除非请求了某个特定字符类别码：
+此时调用 \cs{@@_replacement_c_A:w} 或类似辅助函数。
+一个例外是右圆括号，它把
+字符类别码恢复到该分组开始之前的位置。注意
+该序列在那里是非空的：它包含一个空项，
+对应 \cs{l_@@_replacement_category_tl} 的初始值。
+参数 |#1| 是单个字符（包括字符类别码为 other 的空格的情形）。
+若未请求特定字符类别码，我们就尽量合理地兼顾
+当前字符类别码体制（执行替换时的体制），
+所有不可能的字符类别码（转义符、
+换行符等）都映射为\enquote{other}。
+###SEG 0197###
+\end{macro}
+
+\begin{macro}{\@@_replacement_escaped:N}
+与解析正则表达式时一样，若由 |#1| 构建的辅助函数已定义，
+就使用它。否则，检查转义数字（代表
+编号 $0$ 到 $9$ 的子匹配）：其他一切都是原始字符。
+###SEG 0198###
+\end{macro}
+
+\subsubsection{子匹配}
+
+\begin{macro}{\@@_replacement_put_submatch:n, \@@_replacement_put_submatch_aux:n}
+在替换文本中插入一个子匹配。若该子匹配编号
+大于捕获分组的数量，则它被丢弃。
+除非该子匹配出现在一个 |\c{...}| 或 |\u{...}|
+构造内部，否则它必须计入花括号平衡值。
+稍后，|##1| 将被替换为指向某次给定匹配
+第 $0$ 个子匹配的指针。
+###SEG 0199###
+\end{macro}
+
+\begin{macro}{\@@_replacement_g:w}
+\begin{macro}[rEXP]{\@@_replacement_g_digits:NN}
+在对整数 \cs{l_@@_tmpa_int} 的原语赋值中，为 |\g| 转义序列
+抓取数字。在该数字串
+的末尾，检查它以一个右花括号结束。
+###SEG 0200###
+\end{macro}
+\end{macro}
+
+\subsubsection{替换中的 csname}
+
+\begin{macro}{\@@_replacement_c:w}
+|\c| 后面只能跟一个未转义字符。若后跟
+左花括号，则通过调用与 |\u| 共用的辅助函数
+开始一个控制序列。否则检查该类别是否已知；若
+未知，则报错。
+###SEG 0201###
+\end{macro}
+
+\begin{macro}{\@@_replacement_cu_aux:Nw}
+用 \cs{cs:w} 开始一个控制序列，由 |#1|（或是
+\cs{@@_replacement_exp_not:N} 或是
+\cs{exp_not:V}）保护其不被展开；若位于另一个 csname 构造
+|\c| 或 |\u| 内部，则由 \cs{tl_to_str:V} 把它转为字符串。
+我们使用 \cs{tl_to_str:V} 而非 \cs{tl_to_str:N}，以便处理整数及其他
+寄存器。
+###SEG 0202###
+\end{macro}
+
+\begin{macro}{\@@_replacement_u:w}
+检查 |\u| 后面是否跟着左花括号。若是，用 \cs{cs:w} 开始一个
+控制序列，随后根据当前上下文用
+\cs{exp_not:V} 或 \cs{tl_to_str:V} 拆包。
+###SEG 0203###
+\end{macro}
+
+\begin{macro}{\@@_replacement_rbrace:N}
+在 |\c{...}| 或 |\u{...}| 构造内部，结束该控制
+序列，并把花括号计数减一。否则，这是一个原始
+右花括号。
+###SEG 0204###
+\end{macro}
+
+\begin{macro}{\@@_replacement_lbrace:N}
+在 |\c{...}| 或 |\u{...}| 构造内部，这是
+禁止的。否则，这是一个原始左花括号。
+###SEG 0205###
+\end{macro}
+
+\subsubsection{替换中的字符}
+
+\begin{macro}{\@@_replacement_cat:NNN}
+这里，|#1| 是 |BEMTPUDSLOA| 中的一个字母，|#2#3| 表示
+下一个字符。若到达替换的末尾，或
+该构造出现在 |\c{|\ldots{}|}| 或
+|\u{|\ldots{}|}| 内部，则报错；并检测圆括号的情形。在这种
+情形下，把当前类别存入一个序列，并切换到一个新
+类别。
+###SEG 0206###
+\end{macro}
+
+我们现在需要多次改变空字符的字符类别码，
+因此在一个组内工作。下面这些按字符类别码区分的宏
+按字母顺序定义；如果你想理解
+这些代码，从字母表末尾开始，因为那些类别
+比 active 或 begin-group 简单。
+###SEG 0207###
+
+\begin{macro}{\@@_replacement_char:nNN}
+产生任意字符--字符类别码对的唯一方法是
+使用 \tn{lowercase} 或 \tn{uppercase} 原语。这是
+一个为我们所用的包装。第一个参数是带各种
+字符类别码的空字符。第二个与第三个参数
+从输入流中抓取：|#3| 是要重现其字符码的那个
+字符。我们本可以使用 \cs{char_generate:nn}，但只对某些
+字符类别码可用（不支持 active 字符与空格）。
+###SEG 0208###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_A:w}
+对 active 字符，必须避免展开，而且要避免两次，因为我们
+后面要做两次 \texttt{e}-展开：一次为查询拆包 \tn{toks}，
+一次把它们的内容展开为查询的记号。
+###SEG 0209###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_B:w}
+一个显式开始组记号使平衡值加一，除非位于
+|\c{...}| 或 |\u{...}| 构造内部。使用标准的 \cs{if_false:} 技巧，
+添加所需的开始组字符。我们最终
+要 \texttt{e}-展开两次。第一次必须得到一个平衡的记号
+列表，第二次给出裸的开始组记号。\cs{exp_after:w}
+并非严格必需，但与 \pkg{l3tl-analysis}
+更一致。
+###SEG 0210###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_C:w}
+这与字符类别码不太相关：当用户请求一个类别为
+\enquote{控制序列} 的字符时，返回
+单字符控制符。与 active 字符一样，
+我们为两次 \texttt{e}-展开做准备。
+###SEG 0211###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_D:w}
+下标也符合这个模式：用正确的类别
+对空字节做 \tn{lowercase}。
+###SEG 0212###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_E:w}
+与开始组的情形类似，第二次 \texttt{e}-展开
+产生裸的结束组记号。
+###SEG 0213###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_L:w}
+只需对字母空字节做 \tn{lowercase}，即可产生任意字母。
+###SEG 0214###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_M:w}
+这里没什么意外，我们对空数学开关做小写化。
+###SEG 0215###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_O:w}
+对 other 空字节做小写化。
+###SEG 0216###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_P:w}
+对宏参数而言，展开是个棘手问题。我们需要
+为两次 \texttt{e}-展开做好准备，并考虑经过各种
+宏定义时的情形。注意，我们不能用把宏参数字符双写的办法
+来代替一个 \cs{exp_not:n}，因为这会在某个爱捣蛋的用户请求
+|\c{\cP\#}| 时出问题：那个宏
+参数字符会被双写。
+###SEG 0217###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_S:w}
+空格在输入时已被 \TeX{} 规范化为字符码
+$32$。事实上，无法得到一个字符码
+为 $0$、类别码为 $10$ 的记号。因此我们用 $32$ 而非 $0$ 作为
+基础字符。
+###SEG 0218###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_T:w}
+对齐制表符这里没什么意外。必要时它们会被
+适当的花括号围住，因此在对齐设置中不会
+引起麻烦。
+###SEG 0219###
+\end{macro}
+
+\begin{macro}{\@@_replacement_c_U:w}
+简单调用 \cs{@@_replacement_char:nNN}，它对
+数学上标 |^^@| 做小写化。
+###SEG 0220###
+\end{macro}
+
+恢复空字节的字符类别码。
+###SEG 0221###
+
+\subsubsection{一个错误}
+
+\begin{macro}{\@@_replacement_error:NNN}
+简单的错误报告：调用消息
+\texttt{replacement-c}、\texttt{replacement-g} 或
+\texttt{replacement-u} 之一。
+###SEG 0222###
+\end{macro}
+
+\subsection{用户函数}
+
+\begin{macro}{\regex_new:N}
+在被赋予一个合理的值之前，正则表达式变量不匹配
+任何内容。
+###SEG 0223###
+\end{macro}
+
+\begin{variable}{\l_tmpa_regex, \l_tmpb_regex, \g_tmpa_regex, \g_tmpb_regex}
+通常的临时空间。
+###SEG 0224###
+\end{variable}
+
+\begin{macro}{\regex_set:Nn, \regex_gset:Nn, \regex_const:Nn}
+编译，然后用适当的赋值函数把结果存入
+该用户变量。
+###SEG 0225###
+\end{macro}
+
+\begin{macro}
+{
+\regex_show:n, \regex_log:n, \@@_show:Nn,
+\regex_show:N, \regex_log:N, \@@_show:NN
+}
+用户函数：\texttt{n} 变体需要先编译。
+然后用适当的文字显示该变量。辅助函数
+\cs{@@_show:N} 在另一节中定义。
+###SEG 0226###
+\end{macro}
+
+\begin{macro}[TF]
+{
+\regex_if_match:nn, \regex_if_match:nV,
+\regex_if_match:Nn, \regex_if_match:NV
+}
+这些条件函数基于稍后定义的一个公共辅助函数。
+其第一个参数构建该正则表达式对应的 \textsc{nfa}，
+第二个参数是查询记号列表。一旦我们
+完成匹配，就把所得布尔值转换为
+\cs{prg_return_true:} 或 \texttt{false}。
+###SEG 0227###
+\end{macro}
+
+\begin{macro}
+{\regex_count:nnN, \regex_count:nVN, \regex_count:NnN, \regex_count:NVN}
+同样，使用一个辅助函数，其第一个参数构建该 \textsc{nfa}。

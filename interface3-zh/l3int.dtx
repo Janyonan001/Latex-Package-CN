@@ -1,0 +1,2657 @@
+% \iffalse meta-comment
+%
+%% File: l3int.dtx
+%
+% Copyright (C) 1990-2026 The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% This file is part of the "l3kernel bundle" (The Work in LPPL)
+% and all files in that bundle must be distributed together.
+%
+% -----------------------------------------------------------------------
+%
+% The development version of the bundle can be found at
+%
+%    https://github.com/latex3/latex3
+%
+% for those people who are interested.
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   The \pkg{l3int} module\\ 整数^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} Project\thanks
+%    {^^A
+%      E-mail:
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{Released 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% 可以使用字面数字、\texttt{int} 寄存器、常量以及存储在标记列表变量中的整数，
+% 来进行整数值的计算与比较。在此类表达式中，可以使用标准运算符
+% \texttt{+}、\texttt{-}、\texttt{/}、\texttt{*} 以及括号来完成算术运算。
+% 本模块对\emph{整数表达式}（\enquote{\meta{int expr}}）执行这些函数。
+%
+% \section{整数表达式}
+%
+% 在本模块中，（几乎）所有 \texttt{n} 型参数都允许使用具有以下语法的
+% \meta{intexpr} 参数。\meta{integer expression} 在展开后应当由
+% \texttt{+}、\texttt{-}、\texttt{*}、\texttt{/}、\texttt{(}、\texttt{)}
+% 以及整数操作数组成。结果按标准数学规则计算，但有以下特殊之处：
+% \begin{itemize}
+% \item \texttt{/} 表示除法，结果四舍五入到最接近的整数，当恰好平分时远离零取整；
+% \item 只要任何中间结果的绝对值超过 $2^{31}-1$，就会出错，整个表达式求值为零；
+%   但对于缩放运算 $a$\texttt{*}$b$\texttt{/}$c$，$a$\texttt{*}$b$ 可以任意大
+%   （不过操作数 $a$、$b$、$c$ 的绝对值仍至多为 $2^{31}-1$）；
+% \item 一元 \texttt{+} 或 \texttt{-} 之后不能出现括号，也就是说，在表达式开头
+%   或在 \texttt{+}、\texttt{-}、\texttt{*}、\texttt{/} 或~\texttt{(} 之后出现
+%   \texttt{+(} 或 \texttt{-(} 会导致错误。
+% \end{itemize}
+% 每个整数操作数既可以是一个整数变量（无需 \cs{int_use:N}），也可以是一个整数表示。
+% 例如，以下两段
+% \begin{verbatim}
+% \int_show:n { 5 +  4 * 3 - ( 3 + 4 * 5 ) }
+% \end{verbatim}
+% 和
+% \begin{verbatim}
+% \tl_new:N  \l_my_tl
+% \tl_set:Nn \l_my_tl { 5 }
+% \int_new:N  \l_my_int
+% \int_set:Nn \l_my_int { 4 }
+% \int_show:n { \l_my_tl +  \l_my_int * 3 - ( 3 + 4 * 5 ) }
+% \end{verbatim}
+% 显示相同的结果 $-6$，因为 \cs[no-index]{l_my_tl} 展开为整数表示~|5|，而整数
+% 变量 \cs[no-index]{l_my_int} 的值为~$4$。由于 \meta{integer expression} 在求值
+% 过程中从左到右完全展开，因此可展开函数和受限可展开函数都可以使用；此时
+% \cs{exp_not:n} 及其变体不起作用，而 \cs{exp_not:N} 可能会错误地打断表达式。
+% 
+% \begin{function}[EXP]{\int_eval:n}
+%   \begin{syntax}
+%     \cs{int_eval:n} \Arg{int expr}
+%   \end{syntax}
+%   对 \meta{int expr} 求值，并把结果以整数表示的形式留在输入流中：正数时为一串
+%   不以~\texttt{0} 开头的十进制数字；负数时为 \texttt{-}~后接这样一串数字；零时
+%   为 \texttt{0}。
+%   \begin{texnote}
+%     对 \cs{int_eval:n} 恰好需要两次展开才能求值。结果\emph{不是}一个
+%     \meta{internal integer}，因此若用在 \TeX{} 风格的整数赋值中，需要有合适的
+%     终止符。
+%
+%     与所有 \TeX{} 整数一样，整数操作数也可以是刚性长度或弹性长度变量，会以
+%     \texttt{sp} 为单位转换为整数；也可以是八进制数，写法为 \texttt{'} 后接除
+%     \texttt{8} 和 \texttt{9} 之外的数字；或者是十六进制数，写法为 |"| 后接数字
+%     或 \texttt{A} 到~\texttt{F} 的大写字母；还可以是某个字符或单字符控制序列的
+%     字符编码，写法为 \texttt{`}\meta{char}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP, added = 2018-03-30]{\int_eval:w}
+%   \begin{syntax}
+%     \cs{int_eval:w} \meta{int expr}
+%   \end{syntax}
+%   按 \cs{int_eval:n} 所述对 \meta{int expr} 求值。表达式的结束是遇到的第一个
+%   不能构成这种表达式一部分的标记。如果该标记是 \cs{scan_stop:}，则把它去掉，
+%   否则不去掉。空格\emph{不}会终止表达式。但是，空格会终止显式整数，而这可能
+%   终止整个表达式：例如，\cs{int_eval:w} \verb*|1 + 1 9|（在代码环境中用 |~|
+%   插入了显式空格标记）展开为 \texttt{29}，因为数字~\texttt{9} 不是该表达式的
+%   一部分。展开细节等与 \cs{int_eval:n} 相同。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2018-11-03]{\int_sign:n}
+%   \begin{syntax}
+%     \cs{int_sign:n} \Arg{int expr}
+%   \end{syntax}
+%   对 \meta{int expr} 求值，然后根据结果的正负号，在输入流中留下 $1$、$0$ 或
+%   $-1$。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2012-09-26]{\int_abs:n}
+%   \begin{syntax}
+%     \cs{int_abs:n} \Arg{int expr}
+%   \end{syntax}
+%   按 \cs{int_eval:n} 所述对 \meta{int expr} 求值，并在两次展开后把结果的绝对值
+%   以 \meta{integer denotation} 的形式留在输入流中。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2012-09-26]{\int_div_round:nn}
+%   \begin{syntax}
+%     \cs{int_div_round:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   按前面所述对两个 \meta{int expr} 求值，然后用第一个值除以第二个值，并把结果
+%   四舍五入到最接近的整数。平分时远离零取整。注意这与在 \meta{int expr} 中直接
+%   使用 |/| 完全相同。两次展开后，结果以 \meta{integer denotation} 的形式留在
+%   输入流中。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2012-02-09]{\int_div_truncate:nn}
+%   \begin{syntax}
+%     \cs{int_div_truncate:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   按前面所述对两个 \meta{int expr} 求值，然后用第一个值除以第二个值，并把结果
+%   向零截断取整。注意，用 |/| 做除法时改为四舍五入到最接近的整数。两次展开后，
+%   结果以 \meta{integer denotation} 的形式留在输入流中。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2012-09-26]{\int_max:nn, \int_min:nn}
+%   \begin{syntax}
+%     \cs{int_max:nn} \Arg{int expr_1} \Arg{int expr_2}
+%     \cs{int_min:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   按 \cs{int_eval:n} 所述对这些 \meta{int expr} 求值，并在两次展开后把较大或
+%   较小的值以 \meta{integer denotation} 的形式留在输入流中。
+% \end{function}
+%
+% \begin{function}[EXP, updated = 2012-09-26]{\int_mod:nn}
+%   \begin{syntax}
+%     \cs{int_mod:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   按前面所述对两个 \meta{int expr} 求值，然后计算第一个表达式除以第二个表达式
+%   的整数余数。它等于从 \meta{int expr_1} 中减去 \cs{int_div_truncate:nn}
+%   \Arg{int expr_1} \Arg{int expr_2} 次 \meta{int expr_2}。因此，结果与
+%   \meta{int expr_1} 同号，且其绝对值严格小于 \meta{int expr_2} 的绝对值。两次
+%   展开后，结果以 \meta{integer denotation} 的形式留在输入流中。
+% \end{function}
+%
+% \section{创建并初始化整数}
+%
+% \begin{function}{\int_new:N, \int_new:c}
+%   \begin{syntax}
+%     \cs{int_new:N} \meta{integer}
+%   \end{syntax}
+%   创建一个新的 \meta{integer}；如果该名称已被占用，则引发错误。此声明是全局的。
+%   该 \meta{integer} 初始等于 $0$。
+% \end{function}
+%
+% \begin{function}[updated = 2011-10-22]{\int_const:Nn, \int_const:cn}
+%   \begin{syntax}
+%     \cs{int_const:Nn} \meta{integer} \Arg{int expr}
+%   \end{syntax}
+%   创建一个新的常量 \meta{integer}；如果该名称已被占用，则引发错误。该
+%   \meta{integer} 的值被全局设置为该 \meta{int expr}。
+% \end{function}
+%
+% \begin{function}{\int_zero:N, \int_zero:c, \int_gzero:N, \int_gzero:c}
+%   \begin{syntax}
+%     \cs{int_zero:N} \meta{integer}
+%   \end{syntax}
+%   将 \meta{integer} 设置为 $0$。
+% \end{function}
+%
+% \begin{function}[added = 2011-12-13]
+%   {\int_zero_new:N, \int_zero_new:c, \int_gzero_new:N, \int_gzero_new:c}
+%   \begin{syntax}
+%     \cs{int_zero_new:N} \meta{integer}
+%   \end{syntax}
+%   如有必要，先通过 \cs{int_new:N} 确保该 \meta{integer} 全局存在，然后调用
+%   \cs[index=int_zero:N]{int_(g)zero:N}，把该 \meta{integer} 置为零。
+% \end{function}
+%
+% \begin{function}
+%   {
+%     \int_set_eq:NN,  \int_set_eq:cN,  \int_set_eq:Nc,  \int_set_eq:cc,
+%     \int_gset_eq:NN, \int_gset_eq:cN, \int_gset_eq:Nc, \int_gset_eq:cc
+%   }
+%   \begin{syntax}
+%     \cs{int_set_eq:NN} \meta{integer_1} \meta{integer_2}
+%   \end{syntax}
+%   将 \meta{integer_1} 的内容设置为与 \meta{integer_2} 相同。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, added=2012-03-03]
+%   {\int_if_exist:N, \int_if_exist:c}
+%   \begin{syntax}
+%     \cs{int_if_exist_p:N} \meta{integer}
+%     \cs{int_if_exist:NTF} \meta{integer} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{integer} 当前是否已定义。它并不检查该 \meta{integer} 是否确实是一个
+%   整数变量。
+% \end{function}
+%
+% \section{设置与增减整数}
+%
+% \begin{function}[updated = 2011-10-22]
+%   {\int_add:Nn, \int_add:cn, \int_gadd:Nn, \int_gadd:cn}
+%   \begin{syntax}
+%     \cs{int_add:Nn} \meta{integer} \Arg{int expr}
+%   \end{syntax}
+%   把 \meta{int expr} 的求值结果加到该 \meta{integer} 的当前内容上。
+% \end{function}
+%
+% \begin{function}{\int_decr:N, \int_decr:c, \int_gdecr:N, \int_gdecr:c}
+%   \begin{syntax}
+%     \cs{int_decr:N} \meta{integer}
+%   \end{syntax}
+%   把存储在 \meta{integer} 中的值减 $1$。
+% \end{function}
+%
+% \begin{function}{\int_incr:N, \int_incr:c, \int_gincr:N, \int_gincr:c}
+%   \begin{syntax}
+%     \cs{int_incr:N} \meta{integer}
+%   \end{syntax}
+%   把存储在 \meta{integer} 中的值加 $1$。
+% \end{function}
+%
+% \begin{function}[updated = 2011-10-22]
+%   {
+%     \int_set:Nn, \int_set:cn, \int_set:NV, \int_set:cV,
+%     \int_gset:Nn, \int_gset:cn, \int_gset:NV, \int_gset:cV
+%   }
+%   \begin{syntax}
+%     \cs{int_set:Nn} \meta{integer} \Arg{int expr}
+%   \end{syntax}
+%   把 \meta{integer} 设置为 \meta{int expr} 的值，该表达式必须求值为一个整数（如
+%   \cs{int_eval:n} 所述）。
+% \end{function}
+%
+% \begin{function}[added = 2024-12-08]
+%   {
+%     \int_set_regex_count:Nnn, \int_set_regex_count:cnn,
+%     \int_set_regex_count:NNn, \int_set_regex_count:cNn,
+%     \int_gset_regex_count:Nnn, \int_gset_regex_count:cnn,
+%     \int_gset_regex_count:NNn, \int_gset_regex_count:cNn,
+%   }
+%   \begin{syntax}
+%     \cs{int_set_regex_count:Nnn} \meta{integer} \Arg{regex} \Arg{token list}
+%     \cs{int_set_regex_count:NNn} \meta{integer} \meta{regex~var} \Arg{token list}
+%   \end{syntax}
+%   把 \meta{integer} 设置为该 \meta{regular expression} 在 \meta{token list} 中出现
+%   的次数。搜索从找到最靠左的最长匹配开始，遵循贪婪和惰性（非贪婪）运算符。然后
+%   从上一次匹配最后一个字符的下一个字符重新开始搜索，直到到达标记列表末尾。如果
+%   正则表达式可以匹配空标记列表，则通过在每对字符之间计一次匹配来防止死循环。
+%   例如，
+%   \begin{verbatim}
+%     \int_set_regex_count:Nnn \l_foo_int { (b+|c) } { abbababcbb }
+%   \end{verbatim}
+%   使 \cs[no-index]{l_foo_int} 的值为 $5$。这些是 \cs{regex_count:nnN} 及其同类
+%   函数的别名，参数顺序为设置 \meta{integer} 而调整；关于 \meta{regex} 格式的
+%   更多细节见 \pkg{l3regex} 一章。
+% \end{function}
+%
+% \begin{function}[updated = 2011-10-22]
+%   {\int_sub:Nn, \int_sub:cn, \int_gsub:Nn, \int_gsub:cn}
+%   \begin{syntax}
+%     \cs{int_sub:Nn} \meta{integer} \Arg{int expr}
+%   \end{syntax}
+%   从该 \meta{integer} 的当前内容中减去 \meta{int expr} 的求值结果。
+% \end{function}
+%
+% \section{使用整数}
+%
+% \begin{function}[updated = 2011-10-22, EXP]{\int_use:N, \int_use:c}
+%   \begin{syntax}
+%     \cs{int_use:N} \meta{integer}
+%   \end{syntax}
+%   取出一个 \meta{integer} 的内容并直接放到输入流中。如果变量不存在或无效，则
+%   引发错误。在需要 \meta{integer} 的地方（例如 \cs{int_compare:nNnTF} 的第一和
+%   第三个参数中）可以省略它。
+%   \begin{texnote}
+%     \cs{int_use:N} 就是 \TeX{} 原语 \tn{the}：这是该原语的若干个 \LaTeX3 名称
+%     之一。
+%   \end{texnote}
+% \end{function}
+%
+% \section{整数表达式条件函数}
+%
+% \begin{function}[EXP,pTF]
+%   {
+%     \int_compare:nNn,
+%     \int_compare:vNn, \int_compare:nNv, \int_compare:vNv
+%   }
+%   \begin{syntax}
+%     \cs{int_compare_p:nNn} \Arg{int expr_1} \meta{relation} \Arg{int expr_2} \\
+%     \cs{int_compare:nNnTF}
+%     ~~\Arg{int expr_1} \meta{relation} \Arg{int expr_2}
+%     ~~\Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   此函数先按 \cs{int_eval:n} 所述对每个 \meta{int expr} 求值。然后用
+%   \meta{relation} 比较这两个结果：
+%   \begin{center}
+%     \begin{tabular}{ll}
+%       等于                 & |=| \\
+%       大于                 & |>| \\
+%       小于                 & |<| \\
+%     \end{tabular}
+%   \end{center}
+%   此函数不如 \cs{int_compare:nTF} 灵活，但大约快 $5$~倍。
+%
+%   这里可以直接在 \meta{int exprs} 中使用变量：因此不需要 |V|-（或 |e|-）型变体。
+%   提供 |v| 型变体只是为了方便。
+% \end{function}
+%
+% \begin{function}[updated = 2013-01-13, EXP, pTF]{\int_compare:n}
+%   \begin{syntax}
+%     \cs{int_compare_p:n} \\
+%     ~~\{ \\
+%     ~~~~\meta{int expr_1} \meta{relation_1} \\
+%     ~~~~\ldots{} \\
+%     ~~~~\meta{int expr_N} \meta{relation_N} \\
+%     ~~~~\meta{int expr_{N+1}} \\
+%     ~~\} \\
+%     \cs{int_compare:nTF}
+%     ~~\{ \\
+%     ~~~~\meta{int expr_1} \meta{relation_1} \\
+%     ~~~~\ldots{} \\
+%     ~~~~\meta{int expr_N} \meta{relation_N} \\
+%     ~~~~\meta{int expr_{N+1}} \\
+%     ~~\} \\
+%     ~~\Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   此函数按 \cs{int_eval:n} 所述对这些 \meta{int expr} 求值，并用相应的
+%   \meta{relation} 依次比较相邻结果，即用 \meta{relation_1} 比较 \meta{int expr_1}
+%   和 \meta{int expr_2}，再用 \meta{relation_2} 比较 \meta{int expr_2} 和
+%   \meta{int expr_3}，如此继续，最后用 \meta{relation_N} 比较 \meta{int expr_N}
+%   和 \meta{int expr_{N+1}}。如果所有比较都为 \texttt{true}，则测试结果为
+%   \texttt{true}。每个 \meta{int expr} 只求值一次，而且求值是惰性的：一旦某个
+%   比较为 \texttt{false}，就不再对其他 \meta{integer expression} 求值，也不再
+%   进行其他比较。\meta{relations} 可以是下列任意一种：
+%   \begin{center}
+%     \begin{tabular}{ll}
+%       等于                    & |=| 或 |==| \\
+%       大于或等于              & |>=|        \\
+%       大于                    & |>|         \\
+%       小于或等于              & |<=|        \\
+%       小于                    & |<|         \\
+%       不等于                  & |!=|        \\
+%     \end{tabular}
+%   \end{center}
+%   此函数比 \cs{int_compare:nNnTF} 更灵活，但大约慢 $5$~倍。
+% \end{function}
+%
+% \begin{function}[added = 2013-07-24, EXP, noTF]{\int_case:nn}
+%   \begin{syntax}
+%     \cs{int_case:nnTF} \Arg{test int expr} \\
+%     ~~|{| \\
+%     ~~~~\Arg{int expr case_1} \Arg{code case_1} \\
+%     ~~~~\Arg{int expr case_2} \Arg{code case_2} \\
+%     ~~~~\ldots \\
+%     ~~~~\Arg{int expr case_n} \Arg{code case_n} \\
+%     ~~|}| \\
+%     ~~\Arg{true code}
+%     ~~\Arg{false code}
+%   \end{syntax}
+%   此函数对 \meta{test int expr} 求值，并依次将其与每个 \meta{int expr case}
+%   比较，直到找到匹配。如果两者相等，则把相应的 \meta{code} 留在输入流中，并丢弃
+%   其他分支。如果匹配到了某个分支，还会把 \meta{true code} 插入输入流（在相应分支
+%   的代码之后）；如果没有任何分支匹配，则插入 \meta{false code}。函数
+%   \cs{int_case:nn} 也可用，它在没有匹配时什么也不做。例如
+%   \begin{verbatim}
+%     \int_case:nnF
+%       { 2 * 5 }
+%       {
+%         { 5 }       { Small }
+%         { 4 + 6 }   { Medium }
+%         { -2 * 10 } { Negative }
+%       }
+%       { No idea! }
+%   \end{verbatim}
+%   在输入流中留下\enquote{\texttt{Medium}}。由于对测试表达式的求值在第一个成功
+%   分支处即停止，因此通常应把最可能匹配的分支放在前面：这样可以减少完成展开所需
+%   的平均步数。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\int_if_even:n, \int_if_odd:n}
+%   \begin{syntax}
+%     \cs{int_if_odd_p:n} \Arg{int expr}
+%     \cs{int_if_odd:nTF} \Arg{int expr}
+%     ~~\Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   此函数先按 \cs{int_eval:n} 所述对 \meta{int expr} 求值，然后判断它是奇数还是
+%   偶数。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, added = 2023-05-17]{\int_if_zero:n}
+%   \begin{syntax}
+%     \cs{int_if_zero_p:n} \Arg{int expr}
+%     \cs{int_if_zero:nTF} \Arg{int expr}
+%     ~~\Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   此函数先按 \cs{int_eval:n} 所述对 \meta{int expr} 求值，然后判断它是否为零。
+% \end{function}
+%
+% \section{整数表达式循环}
+%
+% \begin{function}[rEXP]{\int_do_until:nNnn}
+%   \begin{syntax}
+%      \cs{int_do_until:nNnn} \Arg{int expr_1} \meta{relation} \Arg{int expr_2} \Arg{code}
+%   \end{syntax}
+%   把 \meta{code} 放到输入流中供 \TeX{} 处理，然后按 \cs{int_compare:nNnTF} 所述
+%   对两个 \meta{int expr} 之间的关系求值。如果测试为 \texttt{false}，则再次把
+%   \meta{code} 插入输入流，形成循环，直到 \meta{relation} 为 \texttt{true}。
+% \end{function}
+%
+% \begin{function}[rEXP]{\int_do_while:nNnn}
+%   \begin{syntax}
+%      \cs{int_do_while:nNnn} \Arg{int expr_1} \meta{relation} \Arg{int expr_2} \Arg{code}
+%   \end{syntax}
+%   把 \meta{code} 放到输入流中供 \TeX{} 处理，然后按 \cs{int_compare:nNnTF} 所述
+%   对两个 \meta{int expr} 之间的关系求值。如果测试为 \texttt{true}，则再次把
+%   \meta{code} 插入输入流，形成循环，直到 \meta{relation} 为 \texttt{false}。
+% \end{function}
+%
+% \begin{function}[rEXP]{\int_until_do:nNnn}
+%   \begin{syntax}
+%      \cs{int_until_do:nNnn} \Arg{int expr_1} \meta{relation} \Arg{int expr_2} \Arg{code}
+%   \end{syntax}
+%   按 \cs{int_compare:nNnTF} 所述对两个 \meta{int expr} 之间的关系求值；如果
+%   \meta{relation} 为 \texttt{false}，则把 \meta{code} 放到输入流中。在 \TeX{}
+%   处理完 \meta{code} 之后再次测试，形成循环，直到测试为 \texttt{true}。
+% \end{function}
+%
+% \begin{function}[rEXP]{\int_while_do:nNnn}
+%   \begin{syntax}
+%      \cs{int_while_do:nNnn} \Arg{int expr_1} \meta{relation} \Arg{int expr_2} \Arg{code}
+%   \end{syntax}
+%   按 \cs{int_compare:nNnTF} 所述对两个 \meta{int expr} 之间的关系求值；如果
+%   \meta{relation} 为 \texttt{true}，则把 \meta{code} 放到输入流中。在 \TeX{}
+%   处理完 \meta{code} 之后再次测试，形成循环，直到测试为 \texttt{false}。
+% \end{function}
+%
+% \begin{function}[updated = 2013-01-13, rEXP]{\int_do_until:nn}
+%   \begin{syntax}
+%      \cs{int_do_until:nn} \Arg{integer relation} \Arg{code}
+%   \end{syntax}
+%   把 \meta{code} 放到输入流中供 \TeX{} 处理，然后按 \cs{int_compare:nTF} 所述
+%   对该 \meta{integer relation} 求值。如果测试为 \texttt{false}，则再次把
+%   \meta{code} 插入输入流，形成循环，直到 \meta{relation} 为 \texttt{true}。
+% \end{function}
+%
+% \begin{function}[updated = 2013-01-13, rEXP]{\int_do_while:nn}
+%   \begin{syntax}
+%      \cs{int_do_while:nn} \Arg{integer relation} \Arg{code}
+%   \end{syntax}
+%   把 \meta{code} 放到输入流中供 \TeX{} 处理，然后按 \cs{int_compare:nTF} 所述
+%   对该 \meta{integer relation} 求值。如果测试为 \texttt{true}，则再次把
+%   \meta{code} 插入输入流，形成循环，直到 \meta{relation} 为 \texttt{false}。
+% \end{function}
+%
+% \begin{function}[updated = 2013-01-13, rEXP]{\int_until_do:nn}
+%   \begin{syntax}
+%      \cs{int_until_do:nn} \Arg{integer relation} \Arg{code}
+%   \end{syntax}
+%   按 \cs{int_compare:nTF} 所述对该 \meta{integer relation} 求值；如果
+%   \meta{relation} 为 \texttt{false}，则把 \meta{code} 放到输入流中。在 \TeX{}
+%   处理完 \meta{code} 之后再次测试，形成循环，直到测试为 \texttt{true}。
+% \end{function}
+%
+% \begin{function}[updated = 2013-01-13, rEXP]{\int_while_do:nn}
+%   \begin{syntax}
+%      \cs{int_while_do:nn} \Arg{integer relation} \Arg{code}
+%   \end{syntax}
+%   按 \cs{int_compare:nTF} 所述对该 \meta{integer relation} 求值；如果
+%   \meta{relation} 为 \texttt{true}，则把 \meta{code} 放到输入流中。在 \TeX{}
+%   处理完 \meta{code} 之后再次测试，形成循环，直到测试为 \texttt{false}。
+% \end{function}
+%
+% \section{整数步进函数}
+%
+% \begin{function}[added = 2012-06-04, updated = 2018-04-22, rEXP]
+%   {\int_step_function:nN, \int_step_function:nnN, \int_step_function:nnnN}
+%   \begin{syntax}
+%     \cs{int_step_function:nN} \Arg{final value} \meta{function}
+%     \cs{int_step_function:nnN} \Arg{initial value} \Arg{final value} \meta{function}
+%     \cs{int_step_function:nnnN} \Arg{initial value} \Arg{step} \Arg{final value} \meta{function}
+%   \end{syntax}
+%   此函数先对 \meta{initial value}、\meta{step} 和 \meta{final value} 求值，它们都
+%   应当是整数表达式。然后依次把 \meta{function} 放到从 \meta{initial value} 到
+%   \meta{final value} 的每个 \meta{value} 之前（相邻 \meta{value} 之间使用
+%   \meta{step}）。\meta{step} 不得为零。如果 \meta{step} 为正，则当 \meta{value}
+%   超过 \meta{final value} 时停止循环；如果 \meta{step} 为负，则当 \meta{value}
+%   小于 \meta{final value} 时停止循环。\meta{function} 应当接收一个数值参数。
+%   例如
+%   \begin{verbatim}
+%     \cs_set:Npn \my_func:n #1 { [I~saw~#1] \quad }
+%     \int_step_function:nnnN { 1 } { 1 } { 5 } \my_func:n
+%   \end{verbatim}
+%   会打印
+%   \begin{quote}
+%     [I saw 1] \quad
+%     [I saw 2] \quad
+%     [I saw 3] \quad
+%     [I saw 4] \quad
+%     [I saw 5] \quad
+%   \end{quote}
+%
+%   函数 \cs{int_step_function:nN} 和 \cs{int_step_function:nnN} 都使用固定的
+%   \meta{step} $1$；其中 \cs{int_step_function:nN} 的 \meta{initial value} 也
+%   固定为 $1$。提供这些函数只是为了代码清晰起见的简单快捷方式。
+% \end{function}
+%
+% \begin{function}[added = 2025-01-13, rEXP]
+%   {\int_step_tokens:nn, \int_step_tokens:nnn, \int_step_tokens:nnnn} 
+%   \begin{syntax}
+%     \cs{int_step_tokens:nn} \Arg{final value} \Arg{code}
+%     \cs{int_step_tokens:nnn} \Arg{initial value} \Arg{final value} \Arg{code}
+%     \cs{int_step_tokens:nnnn} \Arg{initial value} \Arg{step} \Arg{final value} \Arg{code}
+%   \end{syntax}
+%   此函数的工作方式与 \cs{int_step_function:nnnN} 类似，但不是把单个函数映射到
+%   \meta{initial value} 与 \meta{final value} 之间的每个步进 \meta{value} 上，而是
+%   把 \meta{code} 中的多个标记映射上去，使它后面跟着一个花括号参数，即当前的
+%   \meta{value}。例如
+%   \begin{verbatim}
+%     \cs_set:Npn \my_product:nn #1#2
+%       { $#1 \times #2 = \int_eval:n { #1 * #2 }$ \quad }
+%     \int_step_tokens:nnnn { 1 } { 1 } { 4 } { \my_product:nn { 2 } }
+%   \end{verbatim}
+%   会打印
+%   \begin{quote}
+%     $2 \times 1 = 2$ \quad
+%     $2 \times 2 = 4$ \quad
+%     $2 \times 3 = 6$ \quad
+%     $2 \times 4 = 8$ \quad
+%   \end{quote}
+% \end{function}
+%
+% \begin{function}[added = 2012-06-04, updated = 2018-04-22]
+%   {\int_step_inline:nn, \int_step_inline:nnn, \int_step_inline:nnnn}
+%   \begin{syntax}
+%     \cs{int_step_inline:nn} \Arg{final value} \Arg{code}
+%     \cs{int_step_inline:nnn} \Arg{initial value} \Arg{final value} \Arg{code}
+%     \cs{int_step_inline:nnnn} \Arg{initial value} \Arg{step} \Arg{final value} \Arg{code}
+%   \end{syntax}
+%   此函数先对 \meta{initial value}、\meta{step} 和 \meta{final value} 求值，它们都
+%   应当是整数表达式。然后依次对从 \meta{initial value} 到 \meta{final value} 的
+%   每个 \meta{value}（相邻 \meta{value} 之间使用 \meta{step}），把 \meta{code} 插入
+%   输入流，并将其中的 |#1| 替换为当前 \meta{value}。因此 \meta{code} 应当定义一个
+%   单参数（|#1|）函数。
+%
+%   函数 \cs{int_step_inline:nn} 和 \cs{int_step_inline:nnn} 都使用固定的
+%   \meta{step} $1$；其中 \cs{int_step_inline:nn} 的 \meta{initial value} 也固定
+%   为 $1$。提供这些函数只是为了代码清晰起见的简单快捷方式。
+% \end{function}
+%
+% \begin{function}[added = 2012-06-04, updated = 2018-04-22]
+%   {\int_step_variable:nNn, \int_step_variable:nnNn, \int_step_variable:nnnNn}
+%   \begin{syntax}
+%     \cs{int_step_variable:nNn} \Arg{final value} \meta{tl~var} \Arg{code}
+%     \cs{int_step_variable:nnNn} \Arg{initial value} \Arg{final value} \meta{tl~var} \Arg{code}
+%     \cs{int_step_variable:nnnNn} \Arg{initial value} \Arg{step} \Arg{final value} \meta{tl~var} \Arg{code}
+%   \end{syntax}
+%   此函数先对 \meta{initial value}、\meta{step} 和 \meta{final value} 求值，它们都
+%   应当是整数表达式。然后依次对从 \meta{initial value} 到 \meta{final value} 的
+%   每个 \meta{value}（相邻 \meta{value} 之间使用 \meta{step}），把 \meta{code} 插入
+%   输入流，并将 \meta{tl~var} 定义为当前 \meta{value}。因此 \meta{code} 应当使用
+%   该 \meta{tl~var}。
+%
+%   函数 \cs{int_step_variable:nNn} 和 \cs{int_step_variable:nnNn} 都使用固定的
+%   \meta{step} $1$；其中 \cs{int_step_variable:nNn} 的 \meta{initial value} 也
+%   固定为 $1$。提供这些函数只是为了代码清晰起见的简单快捷方式。
+% \end{function}
+%
+% \section{格式化整数}
+%
+% 整数可以带格式地放到输出流中。这些转换适用于任何整数表达式。
+%
+% \begin{function}[updated = 2011-10-22, EXP]{\int_to_arabic:n, \int_to_arabic:v}
+%   \begin{syntax}
+%     \cs{int_to_arabic:n} \Arg{int expr}
+%   \end{syntax}
+%   把 \meta{int expr} 的值以数字形式放到输入流中，这些数字的类别代码为 $12$
+%   （other）。
+% \end{function}
+%
+% \begin{function}[updated = 2011-09-17, EXP]{\int_to_alph:n, \int_to_Alph:n}
+%   \begin{syntax}
+%     \cs{int_to_alph:n} \Arg{int expr}
+%   \end{syntax}
+%   对 \meta{int expr} 求值，并把结果转换为一串字母，然后留在输入流中。转换规则
+%   依次使用英文字母表的 $26$ 个字母，必要时增加字母以扩大可表示数字的总范围。
+%   因此
+%   \begin{verbatim}
+%     \int_to_alph:n { 1 }
+%   \end{verbatim}
+%   在输入流中放置 |a|，
+%   \begin{verbatim}
+%     \int_to_alph:n { 26 }
+%   \end{verbatim}
+%   表示为 |z|，而
+%   \begin{verbatim}
+%     \int_to_alph:n { 27 }
+%   \end{verbatim}
+%   转换为 |aa|。若要使用其他字母表进行转换，请用 \cs{int_to_symbols:nnn} 定义一个
+%   特定字母表的函数。基本的 \cs{int_to_alph:n} 和 \cs{int_to_Alph:n} 函数不应被
+%   修改。得到的标记是类别代码为 $12$（other）的数字，以及类别代码为 $11$
+%   （letter）的字母。
+% \end{function}
+%
+% \begin{function}[updated = 2011-09-17, EXP]{\int_to_symbols:nnn}
+%   \begin{syntax}
+%     \cs{int_to_symbols:nnn}
+%     ~~\Arg{int expr} \Arg{total symbols}
+%     ~~\Arg{value to symbol mapping}
+%   \end{syntax}
+%   这是把一个 \meta{int expr} 转换为符号形式（通常是字母）的底层函数。可用的
+%   \meta{total symbols} 数应作为整数表达式给出。具体如何把数值转换为符号，则按照
+%   \meta{value to symbol mapping}。后者应给出 \meta{total symbols} 对条目，每对由
+%   一个数字和相应的符号组成。因此 \cs{int_to_alph:n} 函数定义为
+%   \begin{verbatim}
+%     \cs_new:Npn \int_to_alph:n #1
+%       {
+%         \int_to_symbols:nnn {#1} { 26 }
+%           {
+%             {  1 } { a }
+%             {  2 } { b }
+%             ...
+%             { 26 } { z }
+%           }
+%       }
+%   \end{verbatim}
+% \end{function}
+%
+% \begin{function}[added = 2014-02-11, EXP]{\int_to_bin:n}
+%   \begin{syntax}
+%     \cs{int_to_bin:n} \Arg{int expr}
+%   \end{syntax}
+%   计算 \meta{int expr} 的值，并把结果的二进制表示放到输入流中。
+% \end{function}
+%
+% \begin{function}[added = 2014-02-11, EXP]{\int_to_hex:n, \int_to_Hex:n}
+%   \begin{syntax}
+%     \cs{int_to_hex:n} \Arg{int expr}
+%   \end{syntax}
+%   计算 \meta{int expr} 的值，并把结果的十六进制（基数~$16$）表示放到输入流中。
+%   超过~$9$ 的数字用字母表示：\cs{int_to_hex:n} 用小写字母，\cs{int_to_Hex:n} 用
+%   大写字母。得到的标记是类别代码为 $12$（other）的数字，以及类别代码为 $11$
+%   （letter）的字母。
+% \end{function}
+%
+% \begin{function}[added = 2014-02-11, EXP]{\int_to_oct:n}
+%   \begin{syntax}
+%     \cs{int_to_oct:n} \Arg{int expr}
+%   \end{syntax}
+%   计算 \meta{int expr} 的值，并把结果的八进制（基数~$8$）表示放到输入流中。
+%   得到的标记是类别代码为 $12$（other）的数字，以及类别代码为 $11$（letter）的
+%   字母。
+% \end{function}
+%
+% \begin{function}[updated = 2014-02-11, EXP]
+%   {\int_to_base:nn, \int_to_Base:nn}
+%   \begin{syntax}
+%     \cs{int_to_base:nn} \Arg{int expr} \Arg{base}
+%   \end{syntax}
+%   计算 \meta{int expr} 的值，并把它转换为 \meta{base} 下的相应表示；后者可作为
+%   整数表达式给出。对于大于 $10$ 的基数，较高的\enquote{数字}用英文字母表示：
+%   \cs{int_to_base:n} 用小写字母，\cs{int_to_Base:n} 用大写字母。\meta{base} 的
+%   最大值为 $36$。得到的标记是类别代码为 $12$（other）的数字，以及类别代码为
+%   $11$（letter）的字母。
+%   \begin{texnote}
+%     这是 \cs{int_to_bin:n} 等的通用版本。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[updated = 2011-10-22, rEXP]{\int_to_roman:n, \int_to_Roman:n}
+%   \begin{syntax}
+%     \cs{int_to_roman:n} \Arg{int expr}
+%   \end{syntax}
+%   把 \meta{int expr} 的值以罗马数字形式放到输入流中，\cs{int_to_roman:n} 用小写，
+%   \cs{int_to_Roman:n} 用大写。如果值为负或零，则输出为空。罗马数字是类别代码为
+%   $11$（letter）的字母。所使用的字母为 |mdclxvi|，按需重复：\emph{不}使用带上划线
+%   的记法（例如用 $\bar{\mbox{v}}$ 表示 $5000$）。例如 \cs{int_to_roman:n}
+%   |{| 8249 |}| 展开为 |mmmmmmmmccxlix|。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2025-06-09]{\int_format:nn}
+%   \begin{syntax}
+%     \cs{int_format:nn} \Arg{int expr} \Arg{format specification}
+%   \end{syntax}
+%   对 \meta{int expr} 求值，并按 \meta{format specification} 把结果转换为字符串。
+%   不允许使用 \meta{precision} 参数。\meta{style} 可取：|b| 表示二进制输出，|d|
+%   表示十进制输出（默认），|o| 表示八进制输出，|X| 表示十六进制输出（用大写
+%   字母）。\meta{format specification} 的细节见第~\ref{sec:l3str-format:spec} 节。
+% \end{function}
+%
+% \section{从其他格式转换为整数}
+%
+% \begin{function}[updated = 2014-08-25, EXP]{\int_from_alph:n}
+%   \begin{syntax}
+%     \cs{int_from_alph:n} \Arg{letters}
+%   \end{syntax}
+%   把 \meta{letters} 转换为整数（十进制，基数~$10$）表示，并留在输入流中。
+%   \meta{letters} 先转换为字符串，不做展开。可以使用英文字母表的大小写字母，
+%   \enquote{a} 等于 $1$，直到 \enquote{z} 等于 $26$。此函数还接受一个前导正负号，
+%   由 |+| 和~|-| 组成。它是 \cs{int_to_alph:n} 和 \cs{int_to_Alph:n} 的逆函数。
+% \end{function}
+%
+% \begin{function}[added = 2014-02-11, updated = 2014-08-25, EXP]
+%   {\int_from_bin:n}
+%   \begin{syntax}
+%     \cs{int_from_bin:n} \Arg{binary number}
+%   \end{syntax}
+%   把 \meta{binary number} 转换为整数（十进制，基数~$10$）表示，并留在输入流中。
+%   \meta{binary number} 先转换为字符串，不做展开。此函数接受一个前导正负号，由
+%   |+| 和~|-| 组成，后跟二进制数字。它是 \cs{int_to_bin:n} 的逆函数。
+% \end{function}
+%
+% \begin{function}[added = 2014-02-11, updated = 2014-08-25, EXP]
+%   {\int_from_hex:n}
+%   \begin{syntax}
+%     \cs{int_from_hex:n} \Arg{hexadecimal number}
+%   \end{syntax}
+%   把 \meta{hexadecimal number} 转换为整数（十进制，基数~$10$）表示，并留在输入流中。
+%   \meta{hexadecimal number} 中超过 $9$ 的数字可以用大写或小写字母表示。
+%   \meta{hexadecimal number} 先转换为字符串，不做展开。此函数还接受一个前导正负号，
+%   由 |+| 和~|-| 组成。它是 \cs{int_to_hex:n} 和 \cs{int_to_Hex:n} 的逆函数。
+% \end{function}
+%
+% \begin{function}[added = 2014-02-11, updated = 2014-08-25, EXP]
+%   {\int_from_oct:n}
+%   \begin{syntax}
+%     \cs{int_from_oct:n} \Arg{octal number}
+%   \end{syntax}
+%   把 \meta{octal number} 转换为整数（十进制，基数~$10$）表示，并留在输入流中。
+%   \meta{octal number} 先转换为字符串，不做展开。此函数接受一个前导正负号，由
+%   |+| 和~|-| 组成，后跟八进制数字。它是 \cs{int_to_oct:n} 的逆函数。
+% \end{function}
+%
+% \begin{function}[updated = 2014-08-25, updated = 2014-08-25, EXP]
+%   {\int_from_roman:n}
+%   \begin{syntax}
+%     \cs{int_from_roman:n} \Arg{roman numeral}
+%   \end{syntax}
+%   把 \meta{roman numeral} 转换为整数（十进制，基数~$10$）表示，并留在输入流中。
+%   \meta{roman numeral} 先转换为字符串，不做展开。它可以是大写或小写；如果该数字
+%   包含 |mdclxvi| 或 |MDCLXVI| 之外的字符，则结果值为 $-1$。它是 \cs{int_to_roman:n}
+%   和 \cs{int_to_Roman:n} 的逆函数。
+% \end{function}
+%
+% \begin{function}[updated = 2014-08-25, EXP]{\int_from_base:nn}
+%   \begin{syntax}
+%     \cs{int_from_base:nn} \Arg{number} \Arg{base}
+%   \end{syntax}
+%   把以 \meta{base} 表示的 \meta{number} 转换为十进制（基数 $10$）下的相应值。
+%   \meta{number} 先转换为字符串，不做展开。它应由数字和字母（大小写均可）组成，
+%   并可附带一个前导正负号。\meta{base} 的最大值为 $36$。它是 \cs{int_to_base:nn}
+%   和 \cs{int_to_Base:nn} 的逆函数。
+% \end{function}
+%
+% \section{随机整数}
+%
+% \begin{function}[EXP, added = 2016-12-06, updated = 2018-04-27]{\int_rand:nn}
+%   \begin{syntax}
+%     \cs{int_rand:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   对两个 \meta{int expr} 求值，并产生一个介于两者之间（含边界）的伪随机数。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2018-05-05]{\int_rand:n}
+%   \begin{syntax}
+%     \cs{int_rand:n} \Arg{int expr}
+%   \end{syntax}
+%   对 \meta{int expr} 求值，然后产生一个介于 $1$ 和该 \meta{int expr}（含）之间的
+%   伪随机数。
+% \end{function}
+%
+% \section{查看整数}
+%
+% \begin{function}{\int_show:N, \int_show:c}
+%   \begin{syntax}
+%     \cs{int_show:N} \meta{integer}
+%   \end{syntax}
+%   在终端上显示该 \meta{integer} 的值。
+% \end{function}
+%
+% \begin{function}[added = 2011-11-22, updated = 2015-08-07]{\int_show:n}
+%   \begin{syntax}
+%     \cs{int_show:n} \Arg{int expr}
+%   \end{syntax}
+%   在终端上显示对 \meta{int expr} 求值的结果。
+% \end{function}
+%
+% \begin{function}[added = 2014-08-22, updated = 2015-08-03]{\int_log:N, \int_log:c}
+%   \begin{syntax}
+%     \cs{int_log:N} \meta{integer}
+%   \end{syntax}
+%   把该 \meta{integer} 的值写入日志文件。
+% \end{function}
+%
+% \begin{function}[added = 2014-08-22, updated = 2015-08-07]{\int_log:n}
+%   \begin{syntax}
+%     \cs{int_log:n} \Arg{int expr}
+%   \end{syntax}
+%   把对 \meta{int expr} 求值的结果写入日志文件。
+% \end{function}
+%
+% \section{常量整数}
+%
+% \begin{variable}[added = 2018-05-07]{\c_zero_int, \c_one_int}
+%   用于原语测试和赋值的整数值：它们自带终止性，因此比字面数字更方便、更快。
+% \end{variable}
+%
+% \begin{variable}[module = int]{\c_max_int}
+%   可作为整数存储的最大值。
+% \end{variable}
+%
+% \begin{variable}[module = int]{\c_max_register_int}
+%   寄存器的最大数量。
+% \end{variable}
+%
+% \begin{variable}[module = int]{\c_max_char_int}
+%   引擎完全支持的最大字符编码。
+% \end{variable}
+%
+% \begin{variable}[module = int, added = 2026-04-22]{\c_max_intarray_int}
+%   可存入 \texttt{intarray} 的最大值。
+%   \begin{texnote}
+%     由于实现方式的原因，在 \LuaTeX{} 中，如果程序员不检查值，可能赋入更大的值：
+%     这\emph{不}属于 API 所支持的范围。
+%   \end{texnote}
+% \end{variable}
+%
+% \section{临时整数}
+%
+% \begin{variable}{\l_tmpa_int, \l_tmpb_int}
+%   供局部赋值使用的临时整数。内核代码从不使用它们，因此可以安全地与任何
+%   \LaTeX3 定义的函数配合使用。但是，它们可能会被其他非内核代码覆盖，因此只应
+%   用于短期存储。
+% \end{variable}
+%
+% \begin{variable}{\g_tmpa_int, \g_tmpb_int}
+%   供全局赋值使用的临时整数。内核代码从不使用它们，因此可以安全地与任何
+%   \LaTeX3 定义的函数配合使用。但是，它们可能会被其他非内核代码覆盖，因此只应
+%   用于短期存储。
+% \end{variable}
+%
+% \section{直接数字展开}
+%
+% \begin{function}[EXP, added = 2018-03-27]{\int_value:w}
+%   \begin{syntax}
+%     \cs{int_value:w} \meta{integer}
+%     \cs{int_value:w} \meta{integer denotation} \meta{optional space}
+%   \end{syntax}
+%   展开后面的标记，直到形成一个 \meta{integer}，然后在输入流中留下一个规范化形式
+%   （除负数外无前导正负号；除零外无前导数字~|0|），字符的类别代码为 $12$（other）。
+%   该 \meta{integer} 可以由任意多个正负号（中间可有空格）后接以下内容组成：
+%   \begin{itemize}
+%     \item 一个整数变量（实际上是除 \tn{toks} 外的任何 \TeX{} 寄存器），或
+%     \item 显式数字（或 |'|\meta{octal digits}、|"|\meta{hexadecimal digits} 或
+%       |`|\meta{character}）。
+%   \end{itemize}
+%   在后一种情形下，一旦遇到非数字，展开即停止；如果该字符是空格，则像
+%   \texttt{f} 型展开那样把它去掉，因此可以用 \cs{exp_stop_f:} 作为结束标记。注意，
+%   受保护函数\emph{会}被此过程展开。
+%
+%   此函数只需恰好一次展开即可产生一个值，因此适合用于需要\enquote{直接}得到数字的
+%   场合。一般来说，生成数字应优先使用 \cs{int_eval:n}。
+%   \begin{texnote}
+%     这就是 \TeX{} 原语 \tn{number}。
+%   \end{texnote}
+% \end{function}
+%
+% \section{原语条件函数}
+%
+% \begin{function}[EXP]{\if_int_compare:w}
+%   \begin{syntax}
+%     \cs{if_int_compare:w} \meta{integer_1} \meta{relation} \meta{integer_2}
+%     ~~\meta{true code}
+%     \cs{else:}
+%     ~~\meta{false code}
+%     \cs{fi:}
+%   \end{syntax}
+%   用 \meta{relation} 比较两个整数，该关系必须是 |=|、|<| 或 |>| 之一，且类别代码
+%   为 $12$。\cs{else:} 分支是可选的。
+%   \begin{texnote}
+%     这就是 \TeX{} 原语 \tn{ifnum}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP]{\if_case:w, \or:}
+%   \begin{syntax}
+%     \cs{if_case:w} \meta{integer} \meta{case_0}
+%     ~~\cs{or:} \meta{case_1}
+%     ~~\cs{or:} |...|
+%     ~~\cs{else:} \meta{default}
+%     \cs{fi:}
+%   \end{syntax}
+%   根据 \meta{integer} 的值选择要执行的分支。如果 \meta{integer} 为 $0$，执行第一个
+%   分支（\meta{case_0}）；为 $1$ 时执行第二个（\meta{case_1}），依此类推。
+%   \meta{integer} 可以是字面量、常量或整数表达式（例如使用 \cs{int_eval:n}）。
+%   \begin{texnote}
+%     它们就是 \TeX{} 原语 \tn{ifcase} 和 \tn{or}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP]{\if_int_odd:w}
+%   \begin{syntax}
+%     \cs{if_int_odd:w} \meta{tokens}  \meta{optional space}
+%     ~~\meta{true code}
+%     \cs{else:}
+%     ~~\meta{true code}
+%     \cs{fi:}
+%   \end{syntax}
+%   展开 \meta{tokens}，直到找到一个非数字标记或空格，然后测试所得 \meta{integer}
+%   是否为奇数。若是，则执行 \meta{true code}。\cs{else:} 分支是可选的。
+%   \begin{texnote}
+%     这就是 \TeX{} 原语 \tn{ifodd}。
+%   \end{texnote}
+% \end{function}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3int} implementation}
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=int>
+%    \end{macrocode}
+%
+% \TestFiles{m3int001,m3int002,m3int03}
+%
+% \begin{variable}{\c_max_register_int}
+%   Done in \pkg{l3basics}.
+% \end{variable}
+%
+% \begin{macro}{\@@_to_roman:w}
+% \begin{macro}{\if_int_compare:w}
+%   Done in \pkg{l3basics}.
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\or:}
+%   Done in \pkg{l3basics}.
+% \end{macro}
+%
+% \begin{macro}{\int_value:w}
+% \begin{macro}{\@@_eval:w}
+% \begin{macro}{\@@_eval_end:}
+% \begin{macro}{\if_int_odd:w}
+% \begin{macro}{\if_case:w}
+%   Here are the remaining primitives for number comparisons and
+%   expressions.
+%    \begin{macrocode}
+\cs_new_eq:NN \int_value:w      \tex_number:D
+\cs_new_eq:NN \@@_eval:w       \tex_numexpr:D
+\cs_new_eq:NN \@@_eval_end:    \tex_relax:D
+\cs_new_eq:NN \if_int_odd:w     \tex_ifodd:D
+\cs_new_eq:NN \if_case:w        \tex_ifcase:D
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\s_@@_mark,\s_@@_stop}
+%   Scan marks used throughout the module.
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_use_none_delimit_by_s_stop:w}
+%   Function to gobble until a scan mark.
+%    \begin{macrocode}
+\cs_new:Npn \@@_use_none_delimit_by_s_stop:w #1 \s_@@_stop { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\q_@@_recursion_tail,\q_@@_recursion_stop}
+%   Quarks for recursion.
+%    \begin{macrocode}
+\quark_new:N \q_@@_recursion_tail
+\quark_new:N \q_@@_recursion_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_if_recursion_tail_stop_do:Nn,\@@_if_recursion_tail_stop:N}
+%   Functions to query quarks.
+%    \begin{macrocode}
+\__kernel_quark_new_test:N \@@_if_recursion_tail_stop_do:Nn
+\__kernel_quark_new_test:N \@@_if_recursion_tail_stop:N
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Integer expressions}
+%
+% \begin{macro}{\int_eval:n}
+% \begin{macro}{\int_eval:w}
+%   Wrapper for \cs{@@_eval:w}: can be used in an integer expression or
+%   directly in the input stream.  It is very slightly faster to use
+%   \tn{the} rather than \tn{number} to turn the expression to a number.
+%   When debugging, we introduce parentheses to catch early termination (see \pkg{l3debug}).
+%    \begin{macrocode}
+\cs_new:Npn \int_eval:n #1
+  { \tex_the:D \@@_eval:w #1 \@@_eval_end: }
+\cs_new:Npn \int_eval:w { \tex_the:D \@@_eval:w }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_sep:}
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_sep: \__kernel_int_sep:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\int_sign:n, \@@_sign:Nw}
+%   See \cs{int_abs:n}.  Evaluate the expression once (and when
+%   debugging is enabled, check that the expression is well-formed),
+%   then test the first character to determine the sign.  This is
+%   wrapped in \cs{int_value:w} \ldots{} \cs{exp_stop_f:} to ensure a
+%   fixed number of expansions and to avoid dealing with closing the
+%   conditionals.
+%    \begin{macrocode}
+\cs_new:Npn \int_sign:n #1
+  {
+    \int_value:w \exp_after:w \@@_sign:Nw
+      \int_value:w \@@_eval:w #1 \@@_eval_end: \@@_sep:
+    \exp_stop_f:
+  }
+\cs_new:Npn \@@_sign:Nw #1#2 \@@_sep:
+  {
+    \if_meaning:w 0 #1
+      0
+    \else:
+      \if_meaning:w - #1 - \fi: 1
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\int_abs:n}
+% \begin{macro}[EXP]{\@@_abs:N}
+% \UnitTested
+% \begin{macro}[EXP]{\int_max:nn}
+% \begin{macro}[EXP]{\int_min:nn}
+% \begin{macro}[EXP]{\@@_maxmin:wwN}
+% \UnitTested
+% \UnitTested
+%   Functions for $\min$, $\max$, and absolute value with only one
+%   evaluation.  The absolute value is obtained by removing a leading
+%   sign if any.  All three functions expand in two steps.
+%    \begin{macrocode}
+\cs_new:Npn \int_abs:n #1
+  {
+    \int_value:w \exp_after:w \@@_abs:N
+      \int_value:w \@@_eval:w #1 \@@_eval_end:
+    \exp_stop_f:
+  }
+\cs_new:Npn \@@_abs:N #1
+  { \if_meaning:w - #1 \else: \exp_after:w #1 \fi: }
+\cs_new:Npn \int_max:nn #1#2
+  {
+    \int_value:w \exp_after:w \@@_maxmin:wwN
+      \int_value:w \@@_eval:w #1 \exp_after:w \@@_sep:
+      \int_value:w \@@_eval:w #2 \@@_sep:
+      >
+    \exp_stop_f:
+  }
+\cs_new:Npn \int_min:nn #1#2
+  {
+    \int_value:w \exp_after:w \@@_maxmin:wwN
+      \int_value:w \@@_eval:w #1 \exp_after:w \@@_sep:
+      \int_value:w \@@_eval:w #2 \@@_sep:
+      <
+    \exp_stop_f:
+  }
+\cs_new:Npn \@@_maxmin:wwN #1 \@@_sep: #2 \@@_sep: #3
+  {
+    \if_int_compare:w #1 #3 #2 ~
+      #1
+    \else:
+      #2
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\int_div_truncate:nn}
+% \UnitTested
+% \begin{macro}[EXP]{\int_div_round:nn}
+% \UnitTested
+% \begin{macro}[EXP]{\int_mod:nn}
+% \UnitTested
+% \begin{macro}[EXP]{\@@_div_truncate:NwNw}
+% \begin{macro}[EXP]{\@@_mod:ww}
+%   As \cs{@@_eval:w} rounds the result of a division we also provide a
+%   version that truncates the result. We use an auxiliary to make sure
+%   numerator and denominator are only evaluated once: this comes in
+%   handy when those are more expressions are expensive to evaluate
+%   (e.g., \cs{tl_count:n}). If the numerator |#1#2| is $0$,
+%   then we divide $0$ by the denominator (this ensures that $0/0$ is
+%   correctly reported as an error). Otherwise, shift the numerator
+%   |#1#2| towards $0$ by $(\left\vert\texttt{\#3\#4}\right\vert-1)/2$, which we
+%   round away from zero. It turns out that this quantity exactly
+%   compensates the difference between \eTeX{}'s rounding and the
+%   truncating behavior that we want. The details are thanks to Heiko
+%   Oberdiek: getting things right in all cases is not so easy.
+%    \begin{macrocode}
+\cs_new:Npn \int_div_truncate:nn #1#2
+  {
+    \int_value:w \@@_eval:w
+      \exp_after:w \@@_div_truncate:NwNw
+      \int_value:w \@@_eval:w #1 \exp_after:w \@@_sep:
+      \int_value:w \@@_eval:w #2 \@@_sep:
+    \@@_eval_end:
+  }
+\cs_new:Npn \@@_div_truncate:NwNw #1#2 \@@_sep: #3#4 \@@_sep:
+  {
+    \if_meaning:w 0 #1
+      0
+    \else:
+      (
+        #1#2
+        \if_meaning:w - #1 + \else: - \fi:
+        ( \if_meaning:w - #3 - \fi: #3#4 - 1 ) / 2
+      )
+    \fi:
+    / #3#4
+  }
+%    \end{macrocode}
+%   For the sake of completeness:
+%    \begin{macrocode}
+\cs_new:Npn \int_div_round:nn #1#2
+  { \int_value:w \@@_eval:w ( #1 ) / ( #2 ) \@@_eval_end: }
+%    \end{macrocode}
+%   Finally there's the modulus operation.
+%    \begin{macrocode}
+\cs_new:Npn \int_mod:nn #1#2
+  {
+    \int_value:w \@@_eval:w \exp_after:w \@@_mod:ww
+      \int_value:w \@@_eval:w #1 \exp_after:w \@@_sep:
+      \int_value:w \@@_eval:w #2 \@@_sep:
+    \@@_eval_end:
+  }
+\cs_new:Npn \@@_mod:ww #1 \@@_sep: #2 \@@_sep:
+  { #1 - ( \@@_div_truncate:NwNw #1 \@@_sep: #2 \@@_sep: ) * #2 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\__kernel_int_add:nnn}
+%   Equivalent to \cs{int_eval:n} |{#1+#2+#3}| except that overflow only
+%   occurs if the final result overflows $[-2^{31}+1,2^{31}-1]$.  The
+%   idea is to choose the order in which the three numbers are added
+%   together.  If |#1| and |#2| have opposite signs (one is in
+%   $[-2^{31}+1,-1]$ and the other in $[0,2^{31}-1]$) then |#1+#2|
+%   cannot overflow so we compute the result as |#1+#2+#3|.  If they
+%   have the same sign, then either |#3| has the same sign and the order
+%   does not matter, or |#3| has the opposite sign and any order in
+%   which |#3| is not last will work.  We use |#1+#3+#2|.
+%    \begin{macrocode}
+\cs_new:Npn \__kernel_int_add:nnn #1#2#3
+  {
+    \int_value:w \@@_eval:w #1
+      \if_int_compare:w #2 < \c_zero_int \exp_after:w \reverse_if:N \fi:
+      \if_int_compare:w #1 < \c_zero_int + #2 + #3 \else: + #3 + #2 \fi:
+    \@@_eval_end:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Creating and initializing integers}
+%
+% \begin{macro}{\int_new:N, \int_new:c}
+% \UnitTested
+%   Two ways to do this: one for the format and one for the \LaTeXe{}
+%   package. In plain \TeX{}, \cs{newcount} (and other allocators) are
+%   \cs{outer}: to allow the code here to work in \enquote{generic} mode
+%   this is therefore accessed by name. (The same applies to \cs{newbox},
+%   \cs{newdimen} and so on.)
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_new:N #1
+  {
+    \__kernel_chk_if_free_cs:N #1
+    \cs:w newcount \cs_end: #1
+  }
+\cs_generate_variant:Nn \int_new:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_const:Nn, \int_const:cn}
+% \begin{macro}{\@@_const:nN, \@@_const:eN}
+% \begin{macro}{\@@_constdef:Nw}
+% \begin{variable}{\c_@@_max_constdef_int}
+% \UnitTested
+%   As stated, most constants can be defined as \tn{chardef} or
+%   \tn{mathchardef} but that's engine dependent. As a result, there is some
+%   set up code to determine what can be done. No full engine testing just yet
+%   so everything is a little awkward.
+%   We cannot use \cs{int_gset:Nn} because (when |check-declarations| is
+%   enabled) this runs some checks that constants would fail.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_const:Nn #1#2
+  { \@@_const:eN { \int_eval:n {#2} } #1 }
+\cs_generate_variant:Nn \int_const:Nn { c }
+\cs_new_protected:Npn \@@_const:nN #1#2
+  {
+    \int_compare:nNnTF {#1} < \c_zero_int
+      {
+        \int_new:N #2
+        \tex_global:D
+      }
+      {
+        \int_compare:nNnTF {#1} > \c_@@_max_constdef_int
+          {
+            \int_new:N #2
+            \tex_global:D
+          }
+          {
+            \__kernel_chk_if_free_cs:N #2
+            \tex_global:D \@@_constdef:Nw
+          }
+      }
+    #2 = \@@_eval:w #1 \@@_eval_end:
+  }
+\cs_generate_variant:Nn \@@_const:nN { e }
+\if_int_odd:w 0
+  \cs_if_exist:NT \tex_luatexversion:D { 1 }
+  \cs_if_exist:NT \tex_omathchardef:D  { 1 }
+  \cs_if_exist:NT \tex_XeTeXversion:D  { 1 } ~
+    \cs_if_exist:NTF \tex_omathchardef:D
+      { \cs_new_eq:NN \@@_constdef:Nw \tex_omathchardef:D }
+      { \cs_new_eq:NN \@@_constdef:Nw \tex_chardef:D }
+    \tex_global:D \@@_constdef:Nw \c_@@_max_constdef_int 1114111 ~
+\else:
+  \cs_new_eq:NN \@@_constdef:Nw \tex_mathchardef:D
+  \tex_global:D \@@_constdef:Nw \c_@@_max_constdef_int 32767 ~
+\fi:
+%    \end{macrocode}
+% \end{variable}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_zero:N, \int_zero:c}
+% \UnitTested
+% \begin{macro}{\int_gzero:N, \int_gzero:c}
+% \UnitTested
+%   Functions that reset an \meta{integer} register to zero.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_zero:N  #1 { #1 = \c_zero_int }
+\cs_new_protected:Npn \int_gzero:N #1 { \tex_global:D #1 = \c_zero_int }
+\cs_generate_variant:Nn \int_zero:N  { c }
+\cs_generate_variant:Nn \int_gzero:N { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {\int_zero_new:N, \int_zero_new:c, \int_gzero_new:N, \int_gzero_new:c}
+%   Create a register if needed, otherwise clear it.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_zero_new:N  #1
+  { \int_if_exist:NTF #1 { \int_zero:N #1 } { \int_new:N #1 } }
+\cs_new_protected:Npn \int_gzero_new:N #1
+  { \int_if_exist:NTF #1 { \int_gzero:N #1 } { \int_new:N #1 } }
+\cs_generate_variant:Nn \int_zero_new:N  { c }
+\cs_generate_variant:Nn \int_gzero_new:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_set_eq:NN, \int_set_eq:cN, \int_set_eq:Nc, \int_set_eq:cc}
+% \UnitTested
+% \begin{macro}
+%   {\int_gset_eq:NN, \int_gset_eq:cN, \int_gset_eq:Nc, \int_gset_eq:cc}
+% \UnitTested
+%   Setting equal means using one integer inside the set function of
+%   another.  Check that assigned integer is local/global.  No need to
+%   check that the other one is defined as \TeX{} does it for us.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_set_eq:NN #1#2 { #1 = #2 }
+\cs_generate_variant:Nn \int_set_eq:NN { c , Nc , cc }
+\cs_new_protected:Npn \int_gset_eq:NN #1#2 { \tex_global:D #1 = #2 }
+\cs_generate_variant:Nn \int_gset_eq:NN { c , Nc , cc }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\int_if_exist:N, \int_if_exist:c}
+%   Copies of the \texttt{cs} functions defined in \pkg{l3basics}.
+%    \begin{macrocode}
+\prg_new_eq_conditional:NNn \int_if_exist:N \cs_if_exist:N
+  { TF , T , F , p }
+\prg_new_eq_conditional:NNn \int_if_exist:c \cs_if_exist:c
+  { TF , T , F , p }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Setting and incrementing integers}
+%
+% \begin{macro}{\int_add:Nn, \int_add:cn}
+% \UnitTested
+% \begin{macro}{\int_gadd:Nn, \int_gadd:cn}
+% \UnitTested
+% \begin{macro}{\int_sub:Nn, \int_sub:cn}
+% \UnitTested
+% \begin{macro}{\int_gsub:Nn, \int_gsub:cn}
+% \UnitTested
+%    Adding and subtracting to and from a counter.
+%    Including here the optional |by| would slow down these operations
+%    by a few percent.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_add:Nn #1#2
+  { \tex_advance:D #1 \@@_eval:w #2 \@@_eval_end: }
+\cs_new_protected:Npn \int_sub:Nn #1#2
+  { \tex_advance:D #1 - \@@_eval:w #2 \@@_eval_end: }
+\cs_new_protected:Npn \int_gadd:Nn #1#2
+  { \tex_global:D \tex_advance:D #1 \@@_eval:w #2 \@@_eval_end: }
+\cs_new_protected:Npn \int_gsub:Nn #1#2
+  { \tex_global:D \tex_advance:D #1 - \@@_eval:w #2 \@@_eval_end: }
+\cs_generate_variant:Nn \int_add:Nn  { c }
+\cs_generate_variant:Nn \int_gadd:Nn { c }
+\cs_generate_variant:Nn \int_sub:Nn  { c }
+\cs_generate_variant:Nn \int_gsub:Nn { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_incr:N, \int_incr:c}
+% \UnitTested
+% \begin{macro}{\int_gincr:N, \int_gincr:c}
+% \UnitTested
+% \begin{macro}{\int_decr:N, \int_decr:c}
+% \UnitTested
+% \begin{macro}{\int_gdecr:N, \int_gdecr:c}
+% \UnitTested
+%   Incrementing and decrementing of integer registers is done with
+%   the following functions.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_incr:N #1
+  { \tex_advance:D #1 \c_one_int }
+\cs_new_protected:Npn \int_decr:N #1
+  { \tex_advance:D #1 - \c_one_int }
+\cs_new_protected:Npn \int_gincr:N #1
+  { \tex_global:D \tex_advance:D #1 \c_one_int }
+\cs_new_protected:Npn \int_gdecr:N #1
+  { \tex_global:D \tex_advance:D #1 - \c_one_int }
+\cs_generate_variant:Nn \int_incr:N  { c }
+\cs_generate_variant:Nn \int_decr:N  { c }
+\cs_generate_variant:Nn \int_gincr:N { c }
+\cs_generate_variant:Nn \int_gdecr:N { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_set:Nn, \int_set:cn, \int_set:NV, \int_set:cV}
+% \UnitTested
+% \begin{macro}{\int_gset:Nn, \int_gset:cn, \int_gset:NV, \int_gset:cV}
+% \UnitTested
+%   As integers are register-based \TeX{} issues an error
+%   if they are not defined.  While the |=| sign is optional, this
+%   version with |=| is slightly quicker than without, while adding the
+%   optional space after |=| slows things down minutely.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_set:Nn #1#2
+  { #1 = \@@_eval:w #2 \@@_eval_end: }
+\cs_new_protected:Npn \int_gset:Nn #1#2
+  { \tex_global:D #1 = \@@_eval:w #2 \@@_eval_end: }
+\cs_generate_variant:Nn \int_set:Nn  { NV , c , cV }
+\cs_generate_variant:Nn \int_gset:Nn { NV , c , cV }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \int_set_regex_count:Nnn, \int_set_regex_count:cnn,
+%     \int_gset_regex_count:Nnn, \int_gset_regex_count:cnn
+%   }
+% \begin{macro}
+%   {
+%     \int_set_regex_count:NNn, \int_set_regex_count:cNn,
+%     \int_gset_regex_count:NNn, \int_set_gregex_count:cNn
+%   }
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_set_regex_count:Nnn #1#2#3
+  { \regex_count:nnN {#2} {#3} #1 }
+\cs_generate_variant:Nn \int_set_regex_count:Nnn { c }
+\cs_new_protected:Npn \int_gset_regex_count:Nnn #1#2#3
+  {
+    \group_begin:
+      \int_set_eq:NN \l_@@_tmpa_int #1
+      \regex_count:nnN {#2} {#3} \l_@@_tmpa_int
+      \int_gset_eq:NN #1 \l_@@_tmpa_int
+    \group_end:
+  }
+\cs_generate_variant:Nn \int_gset_regex_count:Nnn { c }
+\cs_new_protected:Npn \int_set_regex_count:NNn #1#2#3
+  { \regex_count:NnN #2 {#3} #1 }
+\cs_generate_variant:Nn \int_set_regex_count:Nnn { c }
+\cs_new_protected:Npn \int_gset_regex_count:NNn #1#2#3
+  {
+    \group_begin:
+      \int_set_eq:NN \l_@@_tmpa_int #1
+      \regex_count:NnN #2 {#3} \l_@@_tmpa_int
+      \int_gset_eq:NN #1 \l_@@_tmpa_int
+    \group_end:
+  }
+\cs_generate_variant:Nn \int_gset_regex_count:NNn { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Using integers}
+%
+% \begin{macro}{\int_use:N, \int_use:c}
+% \UnitTested
+%    Here is how counters are accessed.
+%    We hand-code the |c| variant for some speed gain.
+%    \begin{macrocode}
+\cs_new_eq:NN \int_use:N \tex_the:D
+\cs_new:Npn \int_use:c #1 { \tex_the:D \cs:w #1 \cs_end: }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Integer expression conditionals}
+%
+% \begin{macro}[EXP]{\@@_compare_error:, \@@_compare_error:Nw}
+%   Those functions are used for comparison tests which use a simple
+%   syntax where only one set of braces is required and additional
+%   operators such as |!=| and |>=| are supported.  The tests first
+%   evaluate their left-hand side, with a trailing
+%   \cs{@@_compare_error:}. This marker is normally not expanded,
+%   but if the relation symbol is missing from the test's argument, then
+%   the marker inserts |=| (and itself) after triggering the relevant
+%   \TeX{} error.  If the first token which appears after evaluating and
+%   removing the left-hand side is not a known relation symbol, then a
+%   judiciously placed \cs{@@_compare_error:Nw} gets expanded,
+%   cleaning up the end of the test and telling the user what the
+%   problem was.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_compare_error:
+  {
+    \if_int_compare:w \c_zero_int \c_zero_int \fi:
+    =
+    \@@_compare_error:
+  }
+\cs_new:Npn \@@_compare_error:Nw
+    #1#2 \s_@@_stop
+  {
+    { }
+    \c_zero_int \fi:
+    \msg_expandable_error:nnn
+      { kernel } { unknown-comparison } {#1}
+    \prg_return_false:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF, EXP]{\int_compare:n}
+% \begin{macro}[EXP]
+%   {\@@_compare:w, \@@_compare:Nw, \@@_compare:NNw, \@@_compare:nnN}
+% \begin{macro}[EXP]
+%   {
+%     \@@_compare_end_=:NNw,
+%     \@@_compare_=:NNw,
+%     \@@_compare_<:NNw,
+%     \@@_compare_>:NNw,
+%     \@@_compare_==:NNw,
+%     \@@_compare_!=:NNw,
+%     \@@_compare_<=:NNw,
+%     \@@_compare_>=:NNw
+%   }
+%   Comparison tests using a simple syntax where only one set of braces
+%   is required, additional operators such as |!=| and |>=| are
+%   supported, and multiple comparisons can be performed at once, for
+%   instance |0 < 5 <= 1|.  The idea is to loop through the argument,
+%   finding one operand at a time, and comparing it to the previous one.
+%   The looping auxiliary \cs{@@_compare:Nw} reads one \meta{operand}
+%   and one \meta{comparison} symbol, and leaves roughly
+%   \begin{quote}
+%     \meta{operand} \cs{prg_return_false:} \cs{fi:} \\
+%     \cs{reverse_if:N} \cs{if_int_compare:w} \meta{operand} \meta{comparison} \\
+%     \cs{@@_compare:Nw}
+%   \end{quote}
+%   in the input stream.  Each call to this auxiliary provides the
+%   second operand of the last call's \cs{if_int_compare:w}.  If one of
+%   the \meta{comparisons} is \texttt{false}, the \texttt{true} branch
+%   of the \TeX{} conditional is taken (because of \cs{reverse_if:N}),
+%   immediately returning \texttt{false} as the result of the test.
+%   There is no \TeX{} conditional waiting the first operand, so we add
+%   an \cs{if_false:} and expand by hand with \cs{int_value:w}, thus
+%   skipping \cs{prg_return_false:} on the first iteration.
+%
+%   Before starting the loop, the first step is to make sure that there
+%   is at least one relation symbol.  We first let \TeX{} evaluate this
+%   left hand side of the (in)equality using \cs{@@_eval:w}.  Since the
+%   relation symbols |<|, |>|, |=| and |!| are not allowed in integer
+%   expressions, they would terminate the expression.  If the argument contains no
+%   relation symbol, \cs{@@_compare_error:} is expanded,
+%   inserting~|=| and itself after an error.  In all cases,
+%   \cs{@@_compare:w} receives as its argument an integer, a relation
+%   symbol, and some more tokens.  We then setup the loop, which is
+%   ended by the two odd-looking items |e| and |{=nd_}|, with a trailing
+%   \cs{s_@@_stop} used to grab the entire argument when necessary.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \int_compare:n #1 { p , T , F , TF }
+  {
+    \exp_after:w \@@_compare:w
+    \int_value:w \@@_eval:w #1 \@@_compare_error:
+  }
+\cs_new:Npn \@@_compare:w #1 \@@_compare_error:
+  {
+    \exp_after:w \if_false: \int_value:w
+      \@@_compare:Nw #1 e { = nd_ } \s_@@_stop
+  }
+%    \end{macrocode}
+%   The goal here is to find an \meta{operand} and a \meta{comparison}.
+%   The \meta{operand} is already evaluated, but we cannot yet grab it
+%   as an argument.  To access the following relation symbol, we remove
+%   the number by applying \cs{@@_to_roman:w}, after making sure that
+%   the argument becomes non-positive: its roman numeral representation
+%   is then empty.  Then probe the first two tokens with
+%   \cs{@@_compare:NNw} to determine the relation symbol, building a
+%   control sequence from it (\cs{token_to_str:N} gives better errors if
+%   |#1| is not a character).  All the extended forms have an extra |=|
+%   hence the test for that as a second token.  If the relation symbol
+%   is unknown, then the control sequence is turned by \TeX{} into
+%   \cs{scan_stop:}, ignored thanks to \tn{unexpanded}, and
+%   \cs{@@_compare_error:Nw} raises an error.
+%    \begin{macrocode}
+\cs_new:Npn \@@_compare:Nw #1#2 \s_@@_stop
+  {
+    \exp_after:w \@@_compare:NNw
+      \@@_to_roman:w - 0 #2 \s_@@_mark
+    #1#2 \s_@@_stop
+  }
+\cs_new:Npn \@@_compare:NNw #1#2#3 \s_@@_mark
+  {
+    \__kernel_exp_not:w
+    \use:c
+      {
+        @@_compare_ \token_to_str:N #1
+        \if_meaning:w = #2 =  \fi:
+        :NNw
+      }
+      \@@_compare_error:Nw #1
+  }
+%    \end{macrocode}
+%   When the last \meta{operand} is seen, \cs{@@_compare:NNw} receives
+%   |e| and |=nd_| as arguments, hence calling
+%   \cs{@@_compare_end_=:NNw} to end the loop: return the result of the
+%   last comparison (involving the operand that we just found).  When a
+%   normal relation is found, the appropriate auxiliary calls
+%   \cs{@@_compare:nnN} where |#1| is \cs{if_int_compare:w} or
+%   \cs{reverse_if:N} \cs{if_int_compare:w}, |#2| is the \meta{operand},
+%   and |#3| is one of |<|, |=|, or~|>|.  As announced earlier, we leave
+%   the \meta{operand} for the previous conditional.  If this
+%   conditional is true the result of the test is known, so we remove
+%   all tokens and return \texttt{false}.  Otherwise, we apply the
+%   conditional |#1| to the \meta{operand} |#2| and the comparison |#3|,
+%   and call \cs{@@_compare:Nw} to look for additional operands, after
+%   evaluating the following expression.
+%    \begin{macrocode}
+\cs_new:cpn { @@_compare_end_=:NNw } #1#2#3 e #4 \s_@@_stop
+  {
+    {#3} \exp_stop_f:
+    \prg_return_false: \else: \prg_return_true: \fi:
+  }
+\cs_new:Npn \@@_compare:nnN #1#2#3
+  {
+        {#2} \exp_stop_f:
+      \prg_return_false: \exp_after:w \@@_use_none_delimit_by_s_stop:w
+    \fi:
+    #1 #2 #3 \exp_after:w \@@_compare:Nw \int_value:w \@@_eval:w
+  }
+%    \end{macrocode}
+%   The actual comparisons are then simple function calls, using the
+%   relation as delimiter for a delimited argument and discarding
+%   \cs{@@_compare_error:Nw} \meta{token} responsible for error
+%   detection.
+%    \begin{macrocode}
+\cs_new:cpn { @@_compare_=:NNw } #1#2#3 =
+  { \@@_compare:nnN { \reverse_if:N \if_int_compare:w } {#3} = }
+\cs_new:cpn { @@_compare_<:NNw } #1#2#3 <
+  { \@@_compare:nnN { \reverse_if:N \if_int_compare:w } {#3} < }
+\cs_new:cpn { @@_compare_>:NNw } #1#2#3 >
+  { \@@_compare:nnN { \reverse_if:N \if_int_compare:w } {#3} > }
+\cs_new:cpn { @@_compare_==:NNw } #1#2#3 ==
+  { \@@_compare:nnN { \reverse_if:N \if_int_compare:w } {#3} = }
+\cs_new:cpn { @@_compare_!=:NNw } #1#2#3 !=
+  { \@@_compare:nnN { \if_int_compare:w } {#3} = }
+\cs_new:cpn { @@_compare_<=:NNw } #1#2#3 <=
+  { \@@_compare:nnN { \if_int_compare:w } {#3} > }
+\cs_new:cpn { @@_compare_>=:NNw } #1#2#3 >=
+  { \@@_compare:nnN { \if_int_compare:w } {#3} < }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF]
+%   {
+%     \int_compare:nNn ,
+%     \int_compare:vNn ,
+%     \int_compare:nNv ,
+%     \int_compare:vNv
+%   }
+% \UnitTested
+%   More efficient but less natural in typing; we add hand-tuned variants as
+%   the build-in behavior makes this much more efficient. No mappings yet
+%   so the setup has to be written out in full.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \int_compare:nNn #1#2#3 { p , T , F , TF }
+  {
+    \if_int_compare:w \@@_eval:w #1 #2 \@@_eval:w #3 \@@_eval_end:
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\cs_new:Npn \int_compare_p:vNn #1#2#3
+  { \int_compare_p:nNn { \use:c {#1} } #2 {#3} }
+\cs_new:Npn \int_compare_p:nNv #1#2#3
+  { \int_compare_p:nNn {#1} #2 { \use:c {#3} } }
+\cs_new:Npn \int_compare_p:vNv #1#2#3
+  { \int_compare_p:nNn { \use:c {#1} } #2 { \use:c {#3} } }
+\cs_new:Npn \int_compare:vNnT #1#2#3
+  { \int_compare:nNnT { \use:c {#1} } #2 {#3} }
+\cs_new:Npn \int_compare:nNvT #1#2#3
+  { \int_compare:nNnT {#1} #2 { \use:c {#3} } }
+\cs_new:Npn \int_compare:vNvT #1#2#3
+  { \int_compare:nNnT { \use:c {#1} } #2 { \use:c {#3} } }
+\cs_new:Npn \int_compare:vNnF #1#2#3
+  { \int_compare:nNnF { \use:c {#1} } #2 {#3} }
+\cs_new:Npn \int_compare:nNvF #1#2#3
+  { \int_compare:nNnF {#1} #2 { \use:c {#3} } }
+\cs_new:Npn \int_compare:vNvF #1#2#3
+  { \int_compare:nNnF { \use:c {#1} } #2 { \use:c {#3} } }
+\cs_new:Npn \int_compare:vNnTF #1#2#3
+  { \int_compare:nNnTF { \use:c {#1} } #2 {#3} }
+\cs_new:Npn \int_compare:nNvTF #1#2#3
+  { \int_compare:nNnTF {#1} #2 { \use:c {#3} } }
+\cs_new:Npn \int_compare:vNvTF #1#2#3
+  { \int_compare:nNnTF { \use:c {#1} } #2 { \use:c {#3} } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\int_if_zero:n}
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \int_if_zero:n #1 { p , T , F , TF }
+  {
+    \if_int_compare:w \@@_eval:w #1 = \c_zero_int
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP, noTF]{\int_case:nn}
+% \begin{macro}{\@@_case:nnTF}
+% \begin{macro}{\@@_case:nw, \@@_case_end:nw}
+%   For integer cases, the first task to fully expand the check
+%   condition. The over all idea is then much the same as for
+%   \cs{str_case:nnTF} as described in \pkg{l3str}.
+%    \begin{macrocode}
+\cs_new:Npn \int_case:nnTF #1
+  {
+    \exp:w
+    \exp_args:Nf \@@_case:nnTF { \int_eval:n {#1} }
+  }
+\cs_new:Npn \int_case:nnT #1#2#3
+  {
+    \exp:w
+    \exp_args:Nf \@@_case:nnTF { \int_eval:n {#1} } {#2} {#3} { }
+  }
+\cs_new:Npn \int_case:nnF #1#2
+  {
+    \exp:w
+    \exp_args:Nf \@@_case:nnTF { \int_eval:n {#1} } {#2} { }
+  }
+\cs_new:Npn \int_case:nn #1#2
+  {
+    \exp:w
+    \exp_args:Nf \@@_case:nnTF { \int_eval:n {#1} } {#2} { } { }
+  }
+\cs_new:Npn \@@_case:nnTF #1#2#3#4
+  { \@@_case:nw {#1} #2 {#1} { } \s_@@_mark {#3} \s_@@_mark {#4} \s_@@_stop }
+\cs_new:Npn \@@_case:nw #1#2#3
+  {
+    \int_compare:nNnTF {#1} = {#2}
+      { \@@_case_end:nw {#3} }
+      { \@@_case:nw {#1} }
+  }
+\cs_new:Npn \@@_case_end:nw #1#2#3 \s_@@_mark #4#5 \s_@@_stop
+  { \exp_end: #1 #4 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\int_if_odd:n}
+% \UnitTested
+% \begin{macro}[pTF]{\int_if_even:n}
+% \UnitTested
+%   A predicate function.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \int_if_odd:n #1 { p , T , F , TF}
+  {
+    \if_int_odd:w \@@_eval:w #1 \@@_eval_end:
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\prg_new_conditional:Npnn \int_if_even:n #1 { p , T , F , TF}
+  {
+    \reverse_if:N \if_int_odd:w \@@_eval:w #1 \@@_eval_end:
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Integer expression loops}
+%
+% \begin{macro}{\int_while_do:nn}
+% \UnitTested
+% \TestMissing{Boundary cases}
+% \begin{macro}{\int_until_do:nn}
+% \UnitTested
+% \TestMissing{Boundary cases}
+% \begin{macro}{\int_do_while:nn}
+% \UnitTested
+% \TestMissing{Boundary cases}
+% \begin{macro}{\int_do_until:nn}
+% \UnitTested
+% \TestMissing{Boundary cases}
+%   These are quite easy given the above functions. The |while| versions
+%   test first and then execute the body. The |do_while| does it the
+%   other way round.
+%    \begin{macrocode}
+\cs_new:Npn \int_while_do:nn #1#2
+  {
+    \int_compare:nT {#1}
+      {
+        #2
+        \int_while_do:nn {#1} {#2}
+      }
+  }
+\cs_new:Npn \int_until_do:nn #1#2
+  {
+    \int_compare:nF {#1}
+      {
+        #2
+        \int_until_do:nn {#1} {#2}
+      }
+  }
+\cs_new:Npn \int_do_while:nn #1#2
+  {
+    #2
+    \int_compare:nT {#1}
+      { \int_do_while:nn {#1} {#2} }
+  }
+\cs_new:Npn \int_do_until:nn #1#2
+  {
+    #2
+    \int_compare:nF {#1}
+      { \int_do_until:nn {#1} {#2} }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_while_do:nNnn}
+% \begin{macro}{\int_until_do:nNnn}
+% \begin{macro}{\int_do_while:nNnn}
+% \begin{macro}{\int_do_until:nNnn}
+%    As above but not using the more natural syntax.
+%    \begin{macrocode}
+\cs_new:Npn \int_while_do:nNnn #1#2#3#4
+  {
+    \int_compare:nNnT {#1} #2 {#3}
+      {
+        #4
+        \int_while_do:nNnn {#1} #2 {#3} {#4}
+      }
+  }
+\cs_new:Npn \int_until_do:nNnn #1#2#3#4
+  {
+    \int_compare:nNnF {#1} #2 {#3}
+      {
+        #4
+        \int_until_do:nNnn {#1} #2 {#3} {#4}
+      }
+  }
+\cs_new:Npn \int_do_while:nNnn #1#2#3#4
+  {
+    #4
+    \int_compare:nNnT {#1} #2 {#3}
+      { \int_do_while:nNnn {#1} #2 {#3} {#4} }
+  }
+\cs_new:Npn \int_do_until:nNnn #1#2#3#4
+  {
+    #4
+    \int_compare:nNnF {#1} #2 {#3}
+      { \int_do_until:nNnn {#1} #2 {#3} {#4} }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Integer step functions}
+%
+% \begin{macro}{\int_step_function:nnnN}
+% \begin{macro}{\@@_step:w, \@@_step:Nw}
+% \begin{macro}{\int_step_function:nN}
+% \begin{macro}{\int_step_function:nnN}
+%   Before all else, evaluate the initial value, step, and final value.
+%   Repeating a function by steps first needs a check on the direction
+%   of the steps. After that, do the function for the start value then
+%   step and loop around. It would be more symmetrical to test for a
+%   step size of zero before checking the sign, but we optimize for the
+%   most frequent case (positive step). And since when we're doing the
+%   test the step size is the result of \cs{@@_eval:w} we know that only
+%   the value $0$ has a leading token |0| which we can use for a faster
+%   test than \cs{int_compare:nNnTF}.
+%    \begin{macrocode}
+\cs_new:Npn \int_step_function:nnnN #1#2#3
+  {
+    \exp_after:w \@@_step:w
+    \int_value:w \@@_eval:w #1 \exp_after:w \@@_sep:
+    \int_value:w \@@_eval:w #2 \exp_after:w \@@_sep:
+    \int_value:w \@@_eval:w #3 \@@_sep:
+  }
+\cs_new:Npn \@@_step:w #1 \@@_sep: #2 \@@_sep: #3 \@@_sep: #4
+  {
+    \int_compare:nNnTF {#2} > \c_zero_int
+      { \@@_step:Nw > }
+      {
+        \if_meaning:w 0 #2
+          \exp_after:w \use_ii:nn
+        \fi:
+        \use_none:n
+          {
+            \msg_expandable_error:nnn
+              { kernel } { zero-step } {#4}
+            \prg_break:
+          }
+        \@@_step:Nw <
+      }
+      #1 \@@_sep: {#2} {#3} {#4}
+    \prg_break_point:
+  }
+\cs_new:Npn \@@_step:Nw #1#2 \@@_sep: #3#4#5
+  {
+    \if_int_compare:w #2 #1 #4 \exp_stop_f:
+      \prg_break:n
+    \fi:
+    #5 {#2}
+    \exp_after:w \@@_step:Nw
+    \exp_after:w #1
+    \int_value:w \@@_eval:w #2 + #3 \@@_sep: {#3} {#4} {#5}
+  }
+\cs_new:Npn \int_step_function:nN
+  { \int_step_function:nnnN \c_one_int \c_one_int }
+\cs_new:Npn \int_step_function:nnN #1
+  { \int_step_function:nnnN {#1} \c_one_int }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {\int_step_tokens:nn, \int_step_tokens:nnn, \int_step_tokens:nnnn} 
+%   Because the internals \cs{@@_step:wwwn} and \cs{@@_step:Nwnnn} are
+%   defined in such a way that they work with both a single token or a
+%   braced group of tokens these are really the same as the |function|
+%   variants.
+%    \begin{macrocode}
+\cs_new_eq:NN \int_step_tokens:nn   \int_step_function:nN
+\cs_new_eq:NN \int_step_tokens:nnn  \int_step_function:nnN
+\cs_new_eq:NN \int_step_tokens:nnnn \int_step_function:nnnN
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_step_inline:nn, \int_step_inline:nnn, \int_step_inline:nnnn}
+% \begin{macro}{\int_step_variable:nNn, \int_step_variable:nnNn, \int_step_variable:nnnNn}
+% \UnitTested
+% \begin{macro}{\@@_step:NNnnnn}
+%   The approach here is to build a function, with a global integer
+%   required to make the nesting safe (as seen in other in line
+%   functions), and map that function using \cs{int_step_function:nnnN}.
+%   We put a \cs{prg_break_point:Nn} so that \texttt{map_break}
+%   functions from other modules correctly decrement \cs{g__kernel_prg_map_int}
+%   before looking for their own break point.  The first argument is
+%   \cs{scan_stop:}, so that no breaking function recognizes this break
+%   point as its own.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_step_inline:nn
+  { \int_step_inline:nnnn { 1 } { 1 } }
+\cs_new_protected:Npn \int_step_inline:nnn #1
+  { \int_step_inline:nnnn {#1} { 1 } }
+\cs_new_protected:Npn \int_step_inline:nnnn
+  {
+    \int_gincr:N \g__kernel_prg_map_int
+    \exp_args:NNc \@@_step:NNnnnn
+      \cs_gset_protected:Npn
+      { @@_map_ \int_use:N \g__kernel_prg_map_int :w }
+  }
+\cs_new_protected:Npn \int_step_variable:nNn
+  { \int_step_variable:nnnNn { 1 } { 1 } }
+\cs_new_protected:Npn \int_step_variable:nnNn #1
+  { \int_step_variable:nnnNn {#1} { 1 } }
+\cs_new_protected:Npn \int_step_variable:nnnNn #1#2#3#4#5
+  {
+    \int_gincr:N \g__kernel_prg_map_int
+    \exp_args:NNc \@@_step:NNnnnn
+      \cs_gset_protected:Npe
+      { @@_map_ \int_use:N \g__kernel_prg_map_int :w }
+      {#1}{#2}{#3}
+      {
+        \tl_set:Nn \exp_not:N #4 {##1}
+        \exp_not:n {#5}
+      }
+  }
+\cs_new_protected:Npn \@@_step:NNnnnn #1#2#3#4#5#6
+  {
+    #1 #2 ##1 {#6}
+    \int_step_function:nnnN {#3} {#4} {#5} #2
+    \prg_break_point:Nn \scan_stop: { \int_gdecr:N \g__kernel_prg_map_int }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Formatting integers}
+%
+% \begin{macro}{\int_to_arabic:n, \int_to_arabic:v}
+% \UnitTested
+%   Nothing exciting here.
+%    \begin{macrocode}
+\cs_new_eq:NN \int_to_arabic:n \int_eval:n
+\cs_generate_variant:Nn \int_to_arabic:n { v }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_to_symbols:nnn}
+% \UnitTested
+% \begin{macro}{\@@_to_symbols:nnnn, \@@_to_symbols:ennn}
+%   For conversion of integers to arbitrary symbols the method is in
+%   general as follows. The input number (|#1|) is compared to the total
+%   number of symbols available at each place (|#2|). If the input is larger
+%   than the total number of symbols available then the modulus is needed,
+%   with one added so that the positions don't have to number from
+%   zero. Using an \texttt{f}-type expansion, this is done so that the system
+%   is recursive. The actual conversion function therefore gets a `nice'
+%   number at each stage. Of course, if the initial input was small enough
+%   then there is no problem and everything is easy.
+%    \begin{macrocode}
+\cs_new:Npn \int_to_symbols:nnn #1#2#3
+  {
+    \int_compare:nNnTF {#1} > {#2}
+      {
+        \@@_to_symbols:ennn
+          {
+            \int_case:nn
+              { 1 + \int_mod:nn { #1 - 1 } {#2} }
+              {#3}
+          }
+          {#1} {#2} {#3}
+      }
+      { \int_case:nn {#1} {#3} }
+  }
+\cs_new:Npn \@@_to_symbols:nnnn #1#2#3#4
+  {
+    \exp_args:Nf \int_to_symbols:nnn
+      { \int_div_truncate:nn { #2 - 1 } {#3} } {#3} {#4}
+    #1
+  }
+\cs_generate_variant:Nn \@@_to_symbols:nnnn { e }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_to_alph:n, \int_to_Alph:n}
+% \UnitTested
+%   These both use the above function with input functions that make sense
+%   for the alphabet in English.
+%    \begin{macrocode}
+\cs_new:Npn \int_to_alph:n #1
+  {
+    \int_to_symbols:nnn {#1} { 26 }
+      {
+        {  1 } { a }
+        {  2 } { b }
+        {  3 } { c }
+        {  4 } { d }
+        {  5 } { e }
+        {  6 } { f }
+        {  7 } { g }
+        {  8 } { h }
+        {  9 } { i }
+        { 10 } { j }
+        { 11 } { k }
+        { 12 } { l }
+        { 13 } { m }
+        { 14 } { n }
+        { 15 } { o }
+        { 16 } { p }
+        { 17 } { q }
+        { 18 } { r }
+        { 19 } { s }
+        { 20 } { t }
+        { 21 } { u }
+        { 22 } { v }
+        { 23 } { w }
+        { 24 } { x }
+        { 25 } { y }
+        { 26 } { z }
+      }
+  }
+\cs_new:Npn \int_to_Alph:n #1
+  {
+    \int_to_symbols:nnn {#1} { 26 }
+      {
+        {  1 } { A }
+        {  2 } { B }
+        {  3 } { C }
+        {  4 } { D }
+        {  5 } { E }
+        {  6 } { F }
+        {  7 } { G }
+        {  8 } { H }
+        {  9 } { I }
+        { 10 } { J }
+        { 11 } { K }
+        { 12 } { L }
+        { 13 } { M }
+        { 14 } { N }
+        { 15 } { O }
+        { 16 } { P }
+        { 17 } { Q }
+        { 18 } { R }
+        { 19 } { S }
+        { 20 } { T }
+        { 21 } { U }
+        { 22 } { V }
+        { 23 } { W }
+        { 24 } { X }
+        { 25 } { Y }
+        { 26 } { Z }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_to_base:nn, \int_to_Base:nn}
+% \UnitTested
+% \begin{macro}{\@@_to_base:nn, \@@_to_Base:nn,
+%     \@@_to_base:nnN, \@@_to_Base:nnN, \@@_to_base:nnnN, \@@_to_Base:nnnN}
+% \begin{macro}{\@@_to_letter:n, \@@_to_Letter:n}
+% \UnitTested
+%   Converting from base ten (|#1|) to a second base (|#2|) starts with
+%   computing |#1|: if it is a complicated calculation, we shouldn't
+%   perform it twice. Then check the sign, store it, either \texttt{-}
+%   or \cs{c_empty_tl}, and feed the absolute value to the next auxiliary
+%   function.
+%    \begin{macrocode}
+\cs_new:Npn \int_to_base:nn #1
+  { \exp_args:Nf \@@_to_base:nn { \int_eval:n {#1} } }
+\cs_new:Npn \int_to_Base:nn #1
+  { \exp_args:Nf \@@_to_Base:nn { \int_eval:n {#1} } }
+\cs_new:Npn \@@_to_base:nn #1#2
+  {
+    \int_compare:nNnTF {#1} < 0
+      { \exp_args:No \@@_to_base:nnN { \use_none:n #1 } {#2} - }
+      { \@@_to_base:nnN {#1} {#2} \c_empty_tl }
+  }
+\cs_new:Npn \@@_to_Base:nn #1#2
+  {
+    \int_compare:nNnTF {#1} < 0
+      { \exp_args:No \@@_to_Base:nnN { \use_none:n #1 } {#2} - }
+      { \@@_to_Base:nnN {#1} {#2} \c_empty_tl }
+  }
+%    \end{macrocode}
+%   Here, the idea is to provide a recursive system to deal with the
+%   input. The output is built up after the end of the function.
+%   At each pass, the value in |#1| is checked to see if it is less
+%   than the new base (|#2|). If it is, then it is converted directly,
+%   putting the sign back in front.
+%   On the other hand, if the value to convert is greater than or equal
+%   to the new base then the modulus and remainder values are found. The
+%   modulus is converted to a symbol and put on the right,
+%   and the remainder is carried forward to the next round.
+%    \begin{macrocode}
+\cs_new:Npn \@@_to_base:nnN #1#2#3
+  {
+    \int_compare:nNnTF {#1} < {#2}
+      { \exp_last_unbraced:Nf #3 { \@@_to_letter:n {#1} } }
+      {
+        \exp_args:Nf \@@_to_base:nnnN
+          { \@@_to_letter:n { \int_mod:nn {#1} {#2} } }
+          {#1}
+          {#2}
+          #3
+      }
+  }
+\cs_new:Npn \@@_to_base:nnnN #1#2#3#4
+  {
+    \exp_args:Nf \@@_to_base:nnN
+      { \int_div_truncate:nn {#2} {#3} }
+      {#3}
+      #4
+    #1
+  }
+\cs_new:Npn \@@_to_Base:nnN #1#2#3
+  {
+    \int_compare:nNnTF {#1} < {#2}
+      { \exp_last_unbraced:Nf #3 { \@@_to_Letter:n {#1} } }
+      {
+        \exp_args:Nf \@@_to_Base:nnnN
+          { \@@_to_Letter:n { \int_mod:nn {#1} {#2} } }
+          {#1}
+          {#2}
+          #3
+      }
+  }
+\cs_new:Npn \@@_to_Base:nnnN #1#2#3#4
+  {
+    \exp_args:Nf \@@_to_Base:nnN
+      { \int_div_truncate:nn {#2} {#3} }
+      {#3}
+      #4
+    #1
+  }
+%    \end{macrocode}
+%   Convert to a letter only if necessary, otherwise simply return the
+%   value unchanged. It would be cleaner to use \cs{int_case:nn},
+%   but in our case, the cases are contiguous, so it is forty times faster
+%   to use the \cs{if_case:w} primitive. The first \cs{exp_after:w}
+%   expands the conditional, jumping to the correct case, the second one
+%   expands after the resulting character to close the conditional.
+%   Since |#1| might be an expression, and not directly a single digit,
+%   we need to evaluate it properly, and expand the trailing \cs{fi:}.
+%    \begin{macrocode}
+\cs_new:Npn \@@_to_letter:n #1
+  {
+    \exp_after:w \exp_after:w
+    \if_case:w \@@_eval:w #1 - 10 \@@_eval_end:
+         a
+    \or: b
+    \or: c
+    \or: d
+    \or: e
+    \or: f
+    \or: g
+    \or: h
+    \or: i
+    \or: j
+    \or: k
+    \or: l
+    \or: m
+    \or: n
+    \or: o
+    \or: p
+    \or: q
+    \or: r
+    \or: s
+    \or: t
+    \or: u
+    \or: v
+    \or: w
+    \or: x
+    \or: y
+    \or: z
+    \else: \int_value:w \@@_eval:w #1 \exp_after:w \@@_eval_end:
+    \fi:
+  }
+\cs_new:Npn \@@_to_Letter:n #1
+  {
+    \exp_after:w \exp_after:w
+    \if_case:w \@@_eval:w #1 - 10 \@@_eval_end:
+         A
+    \or: B
+    \or: C
+    \or: D
+    \or: E
+    \or: F
+    \or: G
+    \or: H
+    \or: I
+    \or: J
+    \or: K
+    \or: L
+    \or: M
+    \or: N
+    \or: O
+    \or: P
+    \or: Q
+    \or: R
+    \or: S
+    \or: T
+    \or: U
+    \or: V
+    \or: W
+    \or: X
+    \or: Y
+    \or: Z
+    \else: \int_value:w \@@_eval:w #1 \exp_after:w \@@_eval_end:
+    \fi:
+  }
+%    \end{macrocode}
+%\end{macro}
+%\end{macro}
+%\end{macro}
+%
+% \begin{macro}{\int_to_bin:n, \int_to_hex:n, \int_to_Hex:n, \int_to_oct:n}
+% \UnitTested
+%   Wrappers around the generic function.
+%    \begin{macrocode}
+\cs_new:Npn \int_to_bin:n #1
+  { \int_to_base:nn {#1} { 2 } }
+\cs_new:Npn \int_to_hex:n #1
+  { \int_to_base:nn {#1} { 16 } }
+\cs_new:Npn \int_to_Hex:n #1
+  { \int_to_Base:nn {#1} { 16 } }
+\cs_new:Npn \int_to_oct:n #1
+  { \int_to_base:nn {#1} { 8 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_to_roman:n, \int_to_Roman:n}
+% \UnitTested
+% \begin{macro}{\@@_to_roman:N, \@@_to_roman:N}
+% \begin{macro}
+%   {
+%     \@@_to_roman_i:w, \@@_to_roman_v:w, \@@_to_roman_x:w,
+%     \@@_to_roman_l:w, \@@_to_roman_c:w, \@@_to_roman_d:w,
+%     \@@_to_roman_m:w, \@@_to_roman_Q:w,
+%     \@@_to_Roman_i:w, \@@_to_Roman_v:w, \@@_to_Roman_x:w,
+%     \@@_to_Roman_l:w, \@@_to_Roman_c:w, \@@_to_Roman_d:w,
+%     \@@_to_Roman_m:w, \@@_to_Roman_Q:w,
+%   }
+% The \cs{@@_to_roman:w} primitive creates tokens of category
+% code $12$ (other). Usually, what is actually wanted is letters.
+% The approach here is to convert the output of the primitive into
+% letters using appropriate control sequence names. That keeps
+% everything expandable. The loop is terminated by the conversion
+% of the |Q|.
+%    \begin{macrocode}
+\cs_new:Npn \int_to_roman:n #1
+  {
+    \exp_after:w \@@_to_roman:N
+      \@@_to_roman:w \int_eval:n {#1} Q
+  }
+\cs_new:Npn \@@_to_roman:N #1
+  {
+    \use:c { @@_to_roman_ #1 :w }
+    \@@_to_roman:N
+  }
+\cs_new:Npn \int_to_Roman:n #1
+  {
+    \exp_after:w \@@_to_Roman_aux:N
+      \@@_to_roman:w \int_eval:n {#1} Q
+  }
+\cs_new:Npn \@@_to_Roman_aux:N #1
+  {
+    \use:c { @@_to_Roman_ #1 :w }
+    \@@_to_Roman_aux:N
+  }
+\cs_new:Npn \@@_to_roman_i:w { i }
+\cs_new:Npn \@@_to_roman_v:w { v }
+\cs_new:Npn \@@_to_roman_x:w { x }
+\cs_new:Npn \@@_to_roman_l:w { l }
+\cs_new:Npn \@@_to_roman_c:w { c }
+\cs_new:Npn \@@_to_roman_d:w { d }
+\cs_new:Npn \@@_to_roman_m:w { m }
+\cs_new:Npn \@@_to_roman_Q:w #1 { }
+\cs_new:Npn \@@_to_Roman_i:w { I }
+\cs_new:Npn \@@_to_Roman_v:w { V }
+\cs_new:Npn \@@_to_Roman_x:w { X }
+\cs_new:Npn \@@_to_Roman_l:w { L }
+\cs_new:Npn \@@_to_Roman_c:w { C }
+\cs_new:Npn \@@_to_Roman_d:w { D }
+\cs_new:Npn \@@_to_Roman_m:w { M }
+\cs_new:Npn \@@_to_Roman_Q:w #1 { }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Converting from other formats to integers}
+%
+% \begin{macro}[rEXP]{\@@_pass_signs:wn, \@@_pass_signs_end:wn}
+%   Called as \cs{@@_pass_signs:wn} \meta{signs and digits} \cs{s_@@_stop}
+%   \Arg{code}, this function leaves in the input stream any sign it
+%   finds, then inserts the \meta{code} before the first non-sign token
+%   (and removes \cs{s_@@_stop}).  More precisely, it deletes any~|+| and
+%   passes any~|-| to the input stream, hence should be called in an
+%   integer expression.
+%    \begin{macrocode}
+\cs_new:Npn \@@_pass_signs:wn #1
+  {
+    \if:w + \if:w - \exp_not:N #1 + \fi: \exp_not:N #1
+      \exp_after:w \@@_pass_signs:wn
+    \else:
+      \exp_after:w \@@_pass_signs_end:wn
+      \exp_after:w #1
+    \fi:
+  }
+\cs_new:Npn \@@_pass_signs_end:wn #1 \s_@@_stop #2 { #2 #1 }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_from_alph:n}
+% \UnitTested
+% \begin{macro}{\@@_from_alph:nN, \@@_from_alph:N}
+%   First take care of signs then loop through the input using the
+%   \texttt{recursion} quarks.  The \cs{@@_from_alph:nN} auxiliary
+%   collects in its first argument the value obtained so far, and the
+%   auxiliary \cs{@@_from_alph:N} converts one letter to an expression
+%   which evaluates to the correct number.
+%    \begin{macrocode}
+\cs_new:Npn \int_from_alph:n #1
+  {
+    \int_eval:n
+      {
+        \exp_after:w \@@_pass_signs:wn \tl_to_str:n {#1}
+          \s_@@_stop { \@@_from_alph:nN { 0 } }
+        \q_@@_recursion_tail \q_@@_recursion_stop
+      }
+  }
+\cs_new:Npn \@@_from_alph:nN #1#2
+  {
+    \@@_if_recursion_tail_stop_do:Nn #2 {#1}
+    \exp_args:Nf \@@_from_alph:nN
+      { \int_eval:n { #1 * 26 + \@@_from_alph:N #2 } }
+  }
+\cs_new:Npn \@@_from_alph:N #1
+  { `#1 - \int_compare:nNnTF { `#1 } < { 91 } { 64 } { 96 } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_from_base:nn}
+% \UnitTested
+% \begin{macro}{\@@_from_base:nnN, \@@_from_base:N}
+%   Leave the signs into the integer expression, then loop through
+%   characters, collecting the value found so far in the first argument
+%   of \cs{@@_from_base:nnN}.  To convert a single character,
+%   \cs{@@_from_base:N} checks first for digits, then distinguishes
+%   lower from upper case letters, turning them into the appropriate
+%   number.  Note that this auxiliary does not use \cs{int_eval:n},
+%   hence is not safe for general use.
+%    \begin{macrocode}
+\cs_new:Npn \int_from_base:nn #1#2
+  {
+    \int_eval:n
+      {
+        \exp_after:w \@@_pass_signs:wn \tl_to_str:n {#1}
+          \s_@@_stop { \@@_from_base:nnN { 0 } {#2} }
+        \q_@@_recursion_tail \q_@@_recursion_stop
+      }
+  }
+\cs_new:Npn \@@_from_base:nnN #1#2#3
+  {
+    \@@_if_recursion_tail_stop_do:Nn #3 {#1}
+    \exp_args:Nf \@@_from_base:nnN
+      { \int_eval:n { #1 * #2 + \@@_from_base:N #3 } }
+      {#2}
+  }
+\cs_new:Npn \@@_from_base:N #1
+  {
+    \int_compare:nNnTF { `#1 } < { 58 }
+      {#1}
+      { `#1 - \int_compare:nNnTF { `#1 } < { 91 } { 55 } { 87 } }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_from_bin:n, \int_from_hex:n, \int_from_oct:n}
+% \UnitTested
+%   Wrappers around the generic function.
+%    \begin{macrocode}
+\cs_new:Npn \int_from_bin:n #1
+  { \int_from_base:nn {#1} { 2 } }
+\cs_new:Npn \int_from_hex:n #1
+  { \int_from_base:nn {#1} { 16 } }
+\cs_new:Npn \int_from_oct:n #1
+  { \int_from_base:nn {#1} { 8 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}
+%   {
+%     \c_@@_from_roman_i_int, \c_@@_from_roman_v_int,
+%     \c_@@_from_roman_x_int, \c_@@_from_roman_l_int,
+%     \c_@@_from_roman_c_int, \c_@@_from_roman_d_int,
+%     \c_@@_from_roman_m_int,
+%     \c_@@_from_roman_I_int, \c_@@_from_roman_V_int,
+%     \c_@@_from_roman_X_int, \c_@@_from_roman_L_int,
+%     \c_@@_from_roman_C_int, \c_@@_from_roman_D_int,
+%     \c_@@_from_roman_M_int
+%  }
+% Constants used to convert from Roman numerals to integers.
+%    \begin{macrocode}
+\int_const:cn { c_@@_from_roman_i_int } { 1 }
+\int_const:cn { c_@@_from_roman_v_int } { 5 }
+\int_const:cn { c_@@_from_roman_x_int } { 10 }
+\int_const:cn { c_@@_from_roman_l_int } { 50 }
+\int_const:cn { c_@@_from_roman_c_int } { 100 }
+\int_const:cn { c_@@_from_roman_d_int } { 500 }
+\int_const:cn { c_@@_from_roman_m_int } { 1000 }
+\int_const:cn { c_@@_from_roman_I_int } { 1 }
+\int_const:cn { c_@@_from_roman_V_int } { 5 }
+\int_const:cn { c_@@_from_roman_X_int } { 10 }
+\int_const:cn { c_@@_from_roman_L_int } { 50 }
+\int_const:cn { c_@@_from_roman_C_int } { 100 }
+\int_const:cn { c_@@_from_roman_D_int } { 500 }
+\int_const:cn { c_@@_from_roman_M_int } { 1000 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\int_from_roman:n}
+% \UnitTested
+% \TestMissing{boundary cases / wrong input?}
+% \begin{macro}{\@@_from_roman:NN}
+% \begin{macro}{\@@_from_roman_error:w}
+%   The method here is to iterate through the input, finding the
+%   appropriate value for each letter and building up a sum. This is
+%   then evaluated by \TeX{}.  If any unknown letter is found, skip to
+%   the closing parenthesis and insert |*0-1| afterwards, to replace the
+%   value by $-1$.
+%    \begin{macrocode}
+\cs_new:Npn \int_from_roman:n #1
+  {
+    \int_eval:n
+      {
+        (
+          0
+          \exp_after:w \@@_from_roman:NN \tl_to_str:n {#1}
+          \q_@@_recursion_tail \q_@@_recursion_tail \q_@@_recursion_stop
+        )
+      }
+  }
+\cs_new:Npn \@@_from_roman:NN #1#2
+  {
+    \@@_if_recursion_tail_stop:N #1
+    \int_if_exist:cF { c_@@_from_roman_ #1 _int }
+      { \@@_from_roman_error:w }
+    \@@_if_recursion_tail_stop_do:Nn #2
+      { + \use:c { c_@@_from_roman_ #1 _int } }
+    \int_if_exist:cF { c_@@_from_roman_ #2 _int }
+      { \@@_from_roman_error:w }
+    \int_compare:nNnTF
+      { \use:c { c_@@_from_roman_ #1 _int } }
+      <
+      { \use:c { c_@@_from_roman_ #2 _int } }
+      {
+        + \use:c { c_@@_from_roman_ #2 _int }
+        - \use:c { c_@@_from_roman_ #1 _int }
+        \@@_from_roman:NN
+      }
+      {
+        + \use:c { c_@@_from_roman_ #1 _int }
+        \@@_from_roman:NN #2
+      }
+  }
+\cs_new:Npn \@@_from_roman_error:w #1 \q_@@_recursion_stop #2
+  { #2 * 0 - 1 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Viewing integer}
+%
+% \begin{macro}{\int_show:N, \int_show:c}
+% \UnitTested
+% \begin{macro}{\@@_show:nN}
+%   Diagnostics.
+%    \begin{macrocode}
+\cs_new_eq:NN \int_show:N \__kernel_register_show:N
+\cs_generate_variant:Nn \int_show:N { c }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\int_show:n}
+% \UnitTested
+%   We don't use the \TeX{} primitive \tn{showthe} to show integer
+%   expressions: this gives a more unified output.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_show:n
+  { \__kernel_msg_show_eval:Nn \int_eval:n }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_log:N, \int_log:c}
+%   Diagnostics.
+%    \begin{macrocode}
+\cs_new_eq:NN \int_log:N \__kernel_register_log:N
+\cs_generate_variant:Nn \int_log:N { c }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\int_log:n}
+%   Similar to \cs{int_show:n}.
+%    \begin{macrocode}
+\cs_new_protected:Npn \int_log:n
+  { \__kernel_msg_log_eval:Nn \int_eval:n }
+%    \end{macrocode}
+% \end{macro}
+%
+%\subsection{Random integers}
+%
+% \begin{macro}{\int_rand:nn}
+%   Defined in \pkg{l3fp-random}.
+% \end{macro}
+%
+% \subsection{Constant integers}
+%
+% \begin{variable}{\c_zero_int, \c_one_int}
+%   The zero is defined in \pkg{l3basics}.
+%    \begin{macrocode}
+\int_const:Nn \c_one_int { 1 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_max_int}
+%   The largest number allowed is $2^{31}-1$
+%    \begin{macrocode}
+\int_const:Nn \c_max_int { 2 147 483 647 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_max_char_int}
+%   The largest character code is $1114111$ (hexadecimal |10FFFF|) in
+%   Unicode engines and $255$ in other engines.  In many places
+%   \pTeX{} and \upTeX{} support larger character codes but for instance
+%   the values of \tn{lccode} are restricted to $[0,255]$.
+%    \begin{macrocode}
+\int_const:Nn \c_max_char_int
+  {
+    \if_cs_exist:N \tex_Uchar:D
+      \if_cs_exist:N \tex_kanjiskip:D
+        "FF
+      \else:
+        "10FFFF
+      \fi:
+    \else:
+      "FF
+    \fi:
+  }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_max_intarray_int}
+%   The largest number allowed is $2^{30}-1$.
+%    \begin{macrocode}
+\int_const:Nn \c_max_intarrray_int { 1 073 741 823 }
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{Scratch integers}
+%
+% \begin{variable}{\l_tmpa_int, \l_tmpb_int}
+% \begin{variable}{\g_tmpa_int, \g_tmpb_int}
+%    We provide two local and two global scratch counters, maybe we
+%    need more or less.
+%    \begin{macrocode}
+\int_new:N \l_tmpa_int
+\int_new:N \l_tmpb_int
+\int_new:N \g_tmpa_int
+\int_new:N \g_tmpb_int
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \subsection{Integers for earlier modules}
+%
+%<@@=seq>
+%
+% \begin{variable}{\l_@@_tmpa_int, \l_@@_tmpb_int}
+%    \begin{macrocode}
+\int_new:N \l_@@_tmpa_int
+\int_new:N \l_@@_tmpb_int
+%    \end{macrocode}
+% \end{variable}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

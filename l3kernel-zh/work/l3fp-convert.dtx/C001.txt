@@ -1,0 +1,289 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3fp-convert.dtx
+
+版权所有 (C) 2011-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+该许可证的最新版本位于文件
+之中，具体地址如下：
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3fp-convert} 模块\\ 浮点数转换^^A
+}
+
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\texttt{l3fp-convert} 实现}
+
+###SEG 0002###
+
+###SEG 0003###
+
+\subsection{处理元组}
+
+\begin{macro}[EXP]
+{\@@_tuple_convert:Nw, \@@_tuple_convert_loop:nNw, \@@_tuple_convert_end:w}
+第一个参数例如是 \cs{@@_to_tl_dispatch:w}，它
+把任意浮点数对象转换为相应的
+表示。我们遍历所有元素，在它们之间插入 |,~|，
+并确保去掉开头的 |,~|。
+###SEG 0004###
+\end{macro}
+
+\subsection{去掉末尾零}
+
+\begin{macro}[EXP]{\@@_trim_zeros:w}
+\begin{macro}[EXP]
+{\@@_trim_zeros_loop:w, \@@_trim_zeros_dot:w, \@@_trim_zeros_end:w}
+若 |#1| 以 $0$ 结尾，\texttt{loop} 辅助宏把该零
+作为其第一个参数的结束定界符，第二个参数
+是同一个 \texttt{loop} 辅助宏。到达最后一个末尾零时，
+第二个参数变为 \texttt{dot} 辅助宏，
+它去掉末尾的点（若有）。然后我们用 \texttt{end} 辅助宏清理，
+只保留数字。
+###SEG 0005###
+\end{macro}
+\end{macro}
+
+\subsection{科学计数法}
+
+\begin{macro}[EXP]
+{\fp_to_scientific:N, \fp_to_scientific:c, \fp_to_scientific:n}
+这三个公开函数对其参数求值，然后传给
+\cs{@@_to_scientific_dispatch:w}。
+###SEG 0006###
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_to_scientific_dispatch:w, \@@_to_scientific_recover:w, \@@_tuple_to_scientific:w}
+我们允许元组。
+###SEG 0007###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_to_scientific:w,
+\@@_to_scientific_normal:wnnnnn,
+\@@_to_scientific_normal:wNw
+}
+用科学计数法表示内部浮点数相当简单：
+无需舍入，格式定义得非常明确。
+首先处理符号：负数（$|#2|=2$）以|-|开头；
+然后我们只需处理正数和
+\texttt{nan}。然后筛选特殊情况：$\pm0$ 表示为 |0|；
+无穷大在\enquote{invalid_operation}异常后转换为
+略大于最大值的数；
+\texttt{nan} 在\enquote{invalid_operation}异常后
+表示为 |0|。在正常情况下，
+递减指数并解开 $4$ 个花括号组，然后第二步
+取出第一位数字（之前藏在花括号中），
+以正确排列各部分。
+###SEG 0008###
+\end{macro}
+
+\subsection{十进制表示}
+
+\begin{macro}[EXP]
+{\fp_to_decimal:N, \fp_to_decimal:c, \fp_to_decimal:n}
+这三个公开变体都基于同一个
+\cs{@@_to_decimal_dispatch:w}
+在把其参数求值为内部浮点数之后。
+###SEG 0009###
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_to_decimal_dispatch:w, \@@_to_decimal_recover:w, \@@_tuple_to_decimal:w}
+我们允许元组。
+###SEG 0010###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_to_decimal:w,
+\@@_to_decimal_normal:wnnnnn,
+\@@_to_decimal_large:Nnnw,
+\@@_to_decimal_huge:wnnnn,
+}
+结构与 \cs{@@_to_scientific:w} 类似。
+为负数
+插入|-|。零输出 $0$，$\pm\infty$ 和 \nan{} 会引发
+\enquote{无效操作}异常；注意 $\pm\infty$
+会产生非常大的输出，我们现在不对其展开，因为
+它很可能用不到。指数在 $[1,15]$ 范围内的正常数
+在小数点前有相应位数：
+对它们进行\enquote{十进制化}，并用 \cs{int_value:w} 去掉
+前导零，然后去掉末尾零和点。指数为 $16$ 或更大的
+正常数没有小数点，
+我们只需添加末尾零。当指数为
+非正数时，结果应为 $0.\meta{零}\meta{数字}$，
+并去掉末尾零。
+###SEG 0011###
+\end{macro}
+
+\subsection{记号列表表示}
+
+\begin{macro}[EXP]{\fp_to_tl:N, \fp_to_tl:c, \fp_to_tl:n}
+这三个公开函数对其参数求值，然后传给
+\cs{@@_to_tl_dispatch:w}。
+###SEG 0012###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_to_tl_dispatch:w, \@@_to_tl_recover:w, \@@_tuple_to_tl:w}
+我们允许元组。
+###SEG 0013###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_to_tl:w, \@@_to_tl_normal:nnnnn,
+\@@_to_tl_scientific:wnnnnn, \@@_to_tl_scientific:wNw
+}
+结构与 \cs{@@_to_scientific_dispatch:w} 和
+\cs{@@_to_decimal_dispatch:w} 类似，但没有
+\enquote{无效操作}异常。首先筛选特殊情况。
+若指数在 $[-2,16]$ 范围内，我们用十进制表示正常数，
+否则用科学计数法。
+###SEG 0014###
+\end{macro}
+
+\subsection{格式化}
+
+这尚未实现，因为我们还不清楚对于这种从
+浮点数（或其他类型变量）到字符串的结构化转换，
+正确的接口应该是什么样。
+欢迎提供思路。
+
+\subsection{转换为维度或整数}
+
+\begin{macro}[EXP]{\fp_to_dim:N, \fp_to_dim:c, \fp_to_dim:n}
+\begin{macro}[EXP]{\@@_to_dim_dispatch:w, \@@_to_dim_recover:w, \@@_to_dim:w}
+这三个公开变体都基于同一个
+\cs{@@_to_dim_dispatch:w}，在把其参数求值为
+内部浮点数之后。
+我们只允许浮点数，不允许元组。
+###SEG 0015###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\fp_to_int:N, \fp_to_int:c, \fp_to_int:n}
+\begin{macro}[EXP]{\@@_to_int_dispatch:w, \@@_to_int_recover:w}
+大体与 \cs{fp_to_dim:N} 相同，但没有 |pt|，且
+\cs{@@_to_int:w} 做更多工作。
+转换为整数时，先舍入到 $0$ 位（即舍入到最近
+整数），然后把结果表示为十进制数：
+\cs{@@_to_decimal_dispatch:w} 的定义保证
+没有末尾点或末尾零。
+###SEG 0016###
+\end{macro}
+\end{macro}
+
+\subsection{从维度转换}
+
+\begin{macro}[EXP]{\dim_to_fp:n}
+\begin{macro}[EXP]
+{
+\@@_from_dim_test:ww,
+\@@_from_dim:wNw,
+\@@_from_dim:wNNnnnnnn,
+\@@_from_dim:wnnnnwNw,
+}
+维度表达式（实际上也可以是弹性长度表达式）被求值，
+转换为数字（即以缩放点表示），然后乘以
+$2^{-16} = 0.0000152587890625$，得到以点表示的值。
+辅助宏 \cs{@@_mul_npos_o:Nww} 期望
+所需的 \meta{最终符号} 和两个浮点数操作数
+（形如 \cs{s_@@} \ldots{} \cs{@@_sep:}）作为参数。
+这组函数还用于在解析表达式时把维度寄存器转换为浮点数：
+在这种情况下有一个额外的指数，它是
+\cs{@@_from_dim_test:ww} 的第一个参数，
+并与 $2^{-16}$ 的指数 $-4$ 合并。
+还需要在之后展开：这由
+\cs{@@_mul_npos_o:Nww} 执行，
+并在这里由 \cs{prg_do_nothing:} 取消。
+###SEG 0017###
+\end{macro}
+\end{macro}
+
+\subsection{使用与求值}
+
+\begin{macro}[EXP]{\fp_use:N, \fp_use:c, \fp_eval:n}
+这些公开函数只是十进制转换的简单副本。
+###SEG 0018###
+\end{macro}
+
+\begin{macro}{\fp_sign:n}
+简单但有用。关于为何使用 \cs{@@_parse:n}，
+即为了更好的错误报告，参见
+\cs{fp_add:Nn} 的实现。
+###SEG 0019###
+\end{macro}
+
+\begin{macro}[EXP]{\fp_abs:n}
+简单但有用。关于为何使用 \cs{@@_parse:n}，
+即为了更好的错误报告，参见
+\cs{fp_add:Nn} 的实现。
+###SEG 0020###
+\end{macro}
+
+\begin{macro}[EXP]{\fp_max:nn, \fp_min:nn}
+与 \cs{fp_abs:n} 类似，为与 \cs{int_max:nn} 等保持一致。
+###SEG 0021###
+\end{macro}
+
+\subsection{把浮点数数组转换为逗号列表}
+
+\begin{macro}[EXP]{\@@_array_to_clist:n}
+\begin{macro}[EXP]{\@@_array_to_clist_loop:Nw}
+把浮点数数组转换为逗号列表。
+如果这里的速度最终无关紧要，
+我们可以把辅助宏的代码简化为
+###SEG 0022###
+\cs{use_ii:nn} 函数在 \cs{@@_expand:n} 完成后展开，
+它去掉表示开头的 |,~|。
+###SEG 0023###
+\end{macro}
+\end{macro}
+
+###SEG 0024###
+
+\end{implementation}
+
+\PrintChanges
+
+\PrintIndex

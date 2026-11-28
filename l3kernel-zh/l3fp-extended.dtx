@@ -1,0 +1,1286 @@
+% \iffalse meta-comment
+%
+%% 文件：l3fp-extended.dtx
+%
+% 版权所有 (C) 2011-2026 LaTeX 项目组
+%
+% 本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+% 无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+% 该许可证的最新版本位于
+% 如下文件中：
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% 本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+% 该宏包集中的所有文件必须一起分发。
+%
+% -----------------------------------------------------------------------
+%
+% 该宏包集的开发版本可以在
+%
+%    https://github.com/latex3/latex3
+%
+% 找到，供感兴趣的人士使用。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3fp-extended} 模块\\
+%   以扩展精度操作数字，供内部使用^^A
+% }
+% \author{^^A
+%  \LaTeX{} 项目组\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3fp-extended} 实现}
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=fp>
+%    \end{macrocode}
+%
+% \subsection{定点数描述}
+%
+% 本模块提供一些函数来操作正浮点数
+% 的扩展精度（$24$ 位），但主要
+% 提供此精度（$24$
+% 位）的定点数函数。这些用于
+% 对数、指数和三角函数的
+% 泰勒级数计算。由于我们最终只关心
+% 最终结果的前 $16$ 位，某些计算不以
+% 完整的 $24$ 位精度执行。换句话说，每个
+% 定点数的最后两块可能是错的，只要误差足够小
+% 以便在转换回浮点
+% 数时被舍入掉。定点数表示为
+% \begin{quote}
+%   \Arg{a_1} \Arg{a_2} \Arg{a_3} \Arg{a_4} \Arg{a_5} \Arg{a_6} \cs{@@_sep:}
+% \end{quote}
+% 其中每个 \meta{a_i} 恰好是 $4$ 位（从 |0000| 到
+% |9999|），除了 \meta{a_1}，它可以是任何\enquote{不太大}的
+% 非负整数，有或没有前导零。这里，
+% \enquote{不太大}取决于具体函数（详见
+% 相应注释）。检查溢出是
+% 调用这些函数的代码的责任。对应于上述表示的定点
+% 数 $a$ 为 $a =
+% \sum_{i=1}^{6} \meta{a_i} \cdot 10^{-4i}$。
+%
+% 我们在此定义的大多数函数具有
+% 如下形式
+%   \begin{syntax}
+%   \cs{@@_fixed_\meta{calculation}:wwn} \meta{operand_1} \cs{@@_sep:}
+% ~~\meta{operand_2} \cs{@@_sep:} \Arg{continuation}
+% \end{syntax}
+% 它们对两个 \meta{操作数} 执行 \meta{calculation}，然后
+% 将结果（$6$ 个花括号组后跟 \cs{@@_sep:}）送入
+% \meta{continuation}，后者负责计算的下一步。
+% 有些函数只接受 \texttt{N} 类型的 \meta{continuation}。
+% 这允许如下构造
+%   \begin{quote}
+%   \cs{@@_fixed_add:wwn} \meta{X_1} \cs{@@_sep:} \meta{X_2} \cs{@@_sep:} \\
+%   \cs{@@_fixed_mul:wwn} \meta{X_3} \cs{@@_sep:} \\
+% \cs{@@_fixed_add:wwn} \meta{X_4} \cs{@@_sep:} \\
+% \end{quote}
+% 来计算 $(X_1+X_2)\cdot X_3 + X_4$。这非常
+%适合计算连分数和泰勒级数。
+% 
+% 在计算结束时，结果通过 \cs{@@_fixed_to_float_o:wN} 转换回浮点
+% 数。该函数必须
+% 改变浮点数的指数：必须在为结果的总体指数启动整数
+% 表达式之后使用。
+%
+% \subsection{扩展精度数字的辅助函数}
+%
+% \begin{variable}{\c_@@_one_fixed_tl}
+%   定点数 $1$，用于 \pkg{l3fp-expo}。
+%    \begin{macrocode}
+\tl_const:Nn \c_@@_one_fixed_tl
+  { {10000} {0000} {0000} {0000} {0000} {0000} \@@_sep: }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_fixed_continue:wn}
+%   本函数简单地调用下一个函数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_continue:wn #1\@@_sep: #2 { #2 #1\@@_sep: }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_fixed_add_one:wN}
+%   \begin{syntax}
+%     \cs{@@_fixed_add_one:wN} \meta{a} \cs{@@_sep:} \meta{continuation}
+%   \end{syntax}
+%   本函数通过将 $a_1$ 变为 $10000+a_1$，
+%   给定点数 \meta{a} 加 $1$，然后调用 \meta{continuation}。
+%   这要求 $a_1 + 10000 < 2^{31}$。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_add_one:wN #1#2\@@_sep: #3
+  {
+    \exp_after:w #3 \exp_after:w
+      { \int_value:w \@@_int_eval:w \c_@@_myriad_int + #1 } #2 \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_fixed_div_myriad:wn}
+%   将定点数除以 $10000$。这比简单地
+%   去掉最后一组并添加一个前导零组
+%   要微妙一些：第一组 |#1| 可以有任意位数，我们
+%   必须将 |#1| 拆分为新的第一组和恰好 $4$ 位的
+%   第二组。位移的选择允许 |#1| 在
+%   范围 $[0, 5\cdot 10^{8}-1]$ 内。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_div_myriad:wn #1#2#3#4#5#6\@@_sep:
+  {
+    \exp_after:w \@@_fixed_mul_after:wwn
+    \int_value:w \@@_int_eval:w \c_@@_leading_shift_int
+      \exp_after:w \@@_pack:NNNNNw
+      \int_value:w \@@_int_eval:w \c_@@_trailing_shift_int
+        + #1 \@@_sep: {#2}{#3}{#4}{#5}\@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_fixed_mul_after:wwn}
+%   涉及乘法的定点操作以
+%   调用此辅助函数结束。它将最后一块数字用花括号括起来，并
+%   将 \meta{continuation} |#3| 放在前面。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_mul_after:wwn #1\@@_sep: #2\@@_sep: #3
+  { #3 {#1} #2\@@_sep: }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{将定点数乘以一个短数}
+%
+% \begin{macro}[EXP]{\@@_fixed_mul_short:wwn}
+%   \begin{syntax}\parskip=0pt\obeylines
+%     \cs{@@_fixed_mul_short:wwn}
+%     |  |\Arg{a_1} \Arg{a_2} \Arg{a_3} \Arg{a_4} \Arg{a_5} \Arg{a_6} \cs{@@_sep:}
+%     |  |\Arg{b_0} \Arg{b_1} \Arg{b_2} \cs{@@_sep:} \Arg{continuation}
+%   \end{syntax}
+%   计算 $a=\sum_i \meta{a_i} 10^{-4i}$ 和
+%   $b=\sum_i \meta{b_i} 10^{-4i}$ 的乘积 $c=ab$，将其舍入到最接近的
+%   $10^{-24}$ 的倍数，并将 \meta{continuation} \Arg{c_1} \ldots{}
+%   \Arg{c_6} \cs{@@_sep:} 留在输入流中，其中每个 \meta{c_i} 是
+%   $4$ 位块，除了 \meta{c_1}，它可以是任何 \TeX{}
+%   整数。注意 \meta{b} 的下标从 $0$ 开始：例如
+%   第二个操作数 |{0001}{0000}{0000}| 使第一个操作数
+%   保持不变（而不是将其除以 $10^{4}$，如
+%   \cs{@@_fixed_mul:wwn} 那样）。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_mul_short:wwn #1#2#3#4#5#6\@@_sep: #7#8#9\@@_sep:
+  {
+    \exp_after:w \@@_fixed_mul_after:wwn
+    \int_value:w \@@_int_eval:w \c_@@_leading_shift_int
+      + #1*#7
+      \exp_after:w \@@_pack:NNNNNw
+      \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+        + #1*#8 + #2*#7
+        \exp_after:w \@@_pack:NNNNNw
+        \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+          + #1*#9 + #2*#8 + #3*#7
+          \exp_after:w \@@_pack:NNNNNw
+          \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+            + #2*#9 + #3*#8 + #4*#7
+            \exp_after:w \@@_pack:NNNNNw
+            \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+              + #3*#9 + #4*#8 + #5*#7
+              \exp_after:w \@@_pack:NNNNNw
+              \int_value:w \@@_int_eval:w \c_@@_trailing_shift_int
+                + #4*#9 + #5*#8 + #6*#7
+                + ( #5*#9 + #6*#8 + #6*#9 / \c_@@_myriad_int )
+                / \c_@@_myriad_int \@@_sep: \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{将定点数除以小整数}
+%
+% \begin{macro}[EXP]{\@@_fixed_div_int:wwN}
+% \begin{macro}[EXP]
+%   {
+%     \@@_fixed_div_int:wnN, \@@_fixed_div_int_auxi:wnn,
+%     \@@_fixed_div_int_auxii:wnn, \@@_fixed_div_int_pack:Nw,
+%     \@@_fixed_div_int_after:Nw
+%   }
+%   \begin{syntax}
+%     \cs{@@_fixed_div_int:wwN} \meta{a} \cs{@@_sep:} \meta{n} \cs{@@_sep:} \meta{continuation}
+%   \end{syntax}
+%   将定点数 \meta{a} 除以（小）整数
+%   $0<\meta{n}<10^4$，并将结果送入 \meta{continuation}。
+%   $a_1$ 没有限制。
+%
+%   \texttt{i} 辅助函数的参数为：1：$a_{i}$ 之一，
+%   2：$n$，3：\texttt{ii} 或 \texttt{iii} 辅助函数。它
+%   计算比值
+%   $a_{i}/n$ 的（相当紧的）下界 $Q_{i}$。
+%
+%   \texttt{ii} 辅助函数接收 $Q_{i}$、$n$ 和 $a_{i}$ 作为
+%   参数。它将 $Q_{i}$ 加到周围的整数表达式中，并
+%   以初始值 $9999$ 启动一个新的整数表达式，这确保
+%   该表达式的结果有 $5$ 位。该辅助函数
+%   还计算 $a_{i}-n\cdot Q_{i}$，将结果放在
+%   $a_{i+1}$ 的 $4$ 位前面。得到的 $a'_{i+1} = 10^{4}
+%   (a_{i} - n \cdot Q_{i}) + a_{i+1}$ 作为
+%   新调用 \texttt{i} 辅助函数的第一个参数。
+%
+%   当调用 \texttt{iii} 辅助函数时，情况
+%   如下：
+%   \begin{quote}
+%     \cs{@@_fixed_div_int_after:Nw} \meta{continuation} \\
+%     $-1 + Q_{1}$ \\
+%     \cs{@@_fixed_div_int_pack:Nw} $9999 + Q_{2}$ \\
+%     \cs{@@_fixed_div_int_pack:Nw} $9999 + Q_{3}$ \\
+%     \cs{@@_fixed_div_int_pack:Nw} $9999 + Q_{4}$ \\
+%     \cs{@@_fixed_div_int_pack:Nw} $9999 + Q_{5}$ \\
+%     \cs{@@_fixed_div_int_pack:Nw} $9999$ \\
+%     \cs{@@_fixed_div_int_auxii:wnn} $Q_{6}$ \cs{@@_sep:} \Arg{n} \Arg{a_{6}}
+%   \end{quote}
+%   其中展开从最后一行向上进行。
+%   \texttt{iii} 辅助函数将 $Q_{6} + 2 \simeq a_{6}/n + 1$ 加到
+%   最后一个 $9999$，得到最接近 $10000 + a_{6}/n$ 的整数。
+%
+%   每个 \texttt{pack} 辅助函数接收 $5$ 位后跟
+%   \cs{@@_sep:}。第一位作为进位加到上面的整数
+%   表达式中，其余 $4$ 位用花括号括起来。每次调用
+%   \texttt{pack} 辅助函数因此产生一个花括号组。最后一个
+%   花括号组由 \texttt{after} 辅助函数产生，它
+%   适当地放置 \meta{continuation}。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_div_int:wwN #1#2#3#4#5#6 \@@_sep: #7 \@@_sep: #8
+  {
+    \exp_after:w \@@_fixed_div_int_after:Nw
+    \exp_after:w #8
+    \int_value:w \@@_int_eval:w - 1
+      \@@_fixed_div_int:wnN
+      #1\@@_sep: {#7} \@@_fixed_div_int_auxi:wnn
+      #2\@@_sep: {#7} \@@_fixed_div_int_auxi:wnn
+      #3\@@_sep: {#7} \@@_fixed_div_int_auxi:wnn
+      #4\@@_sep: {#7} \@@_fixed_div_int_auxi:wnn
+      #5\@@_sep: {#7} \@@_fixed_div_int_auxi:wnn
+      #6\@@_sep: {#7} \@@_fixed_div_int_auxii:wnn \@@_sep:
+  }
+\cs_new:Npn \@@_fixed_div_int:wnN #1\@@_sep: #2 #3
+  {
+    \exp_after:w #3
+    \int_value:w \@@_int_eval:w #1 / #2 - 1 \@@_sep:
+    {#2}
+    {#1}
+  }
+\cs_new:Npn \@@_fixed_div_int_auxi:wnn #1\@@_sep: #2 #3
+  {
+    + #1
+    \exp_after:w \@@_fixed_div_int_pack:Nw
+    \int_value:w \@@_int_eval:w 9999
+      \exp_after:w \@@_fixed_div_int:wnN
+      \int_value:w \@@_int_eval:w #3 - #1*#2 \@@_int_eval_end:
+  }
+\cs_new:Npn \@@_fixed_div_int_auxii:wnn #1\@@_sep: #2 #3 { + #1 + 2 \@@_sep: }
+\cs_new:Npn \@@_fixed_div_int_pack:Nw #1 #2\@@_sep: { + #1\@@_sep: {#2} }
+\cs_new:Npn \@@_fixed_div_int_after:Nw #1 #2\@@_sep: { #1 {#2} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{定点数的加减法}
+%
+% \begin{macro}[EXP]{\@@_fixed_add:wwn, \@@_fixed_sub:wwn}
+% \begin{macro}[EXP]
+%   {
+%     \@@_fixed_add:Nnnnnwnn,
+%     \@@_fixed_add:nnNnnnwn,
+%     \@@_fixed_add_pack:NNNNNwn,
+%     \@@_fixed_add_after:NNNNNwn
+%   }
+%   \begin{syntax}
+%     \cs{@@_fixed_add:wwn} \meta{a} \cs{@@_sep:} \meta{b} \cs{@@_sep:} \Arg{continuation}
+%   \end{syntax}
+%   计算 $a+b$（或 $a-b$）并将结果送入
+%   \meta{continuation}。本函数要求 $0\leq a_{1},b_{1}\leq
+%   114748$，其结果必须为正（加法时自动满足），
+%   且其第一组至多有 $5$ 位：$(a\pm
+%   b)_{1}<100000$。这两个函数仅差
+%   一个符号，因此使用共同的辅助函数。最好能
+%   一次抓取 $12$ 个花括号组；但只允许 $9$ 个参数。
+%   首先抓取符号、$a_{1}, \ldots, a_{4}$、$a$ 的其余部分，
+%   以及 $b_{1}$ 和 $b_{2}$。第二个辅助函数接收 $a$ 的其余部分、
+%   乘以 $b$ 的符号、$b$ 的其余部分，以及
+%   \meta{continuation} 作为参数。向下穿过
+%   各个层级后，我们向上返回，打包数字并将
+%   \meta{continuation}（|#8|，然后 |#7|）从参数列表的末尾
+%   移到开头。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_add:wwn { \@@_fixed_add:Nnnnnwnn + }
+\cs_new:Npn \@@_fixed_sub:wwn { \@@_fixed_add:Nnnnnwnn - }
+\cs_new:Npn \@@_fixed_add:Nnnnnwnn #1 #2#3#4#5 #6\@@_sep: #7#8
+  {
+    \exp_after:w \@@_fixed_add_after:NNNNNwn
+    \int_value:w \@@_int_eval:w 9 9999 9998 + #2#3 #1 #7#8
+      \exp_after:w \@@_fixed_add_pack:NNNNNwn
+      \int_value:w \@@_int_eval:w 1 9999 9998 + #4#5
+        \@@_fixed_add:nnNnnnwn #6 #1
+  }
+\cs_new:Npn \@@_fixed_add:nnNnnnwn #1#2 #3 #4#5 #6#7 \@@_sep: #8
+  {
+    #3 #4#5
+    \exp_after:w \@@_fixed_add_pack:NNNNNwn
+    \int_value:w \@@_int_eval:w
+      2 0000 0000 #3 #6#7 + #1#2 \@@_sep: {#8} \@@_sep:
+  }
+\cs_new:Npn \@@_fixed_add_pack:NNNNNwn #1 #2#3#4#5 #6\@@_sep: #7
+  { + #1 \@@_sep: {#7} {#2#3#4#5} {#6} }
+\cs_new:Npn \@@_fixed_add_after:NNNNNwn 1 #1 #2#3#4#5 #6\@@_sep: #7
+  { #7 {#1#2#3#4#5} {#6} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{定点数的乘法}
+%
+% ^^A todo: may a_1 or b_1 be = 10000?  Used in ediv_epsi later.
+% \begin{macro}[EXP]{\@@_fixed_mul:wwn}
+% \begin{macro}[EXP]{\@@_fixed_mul:nnnnnnnw}
+%   \begin{syntax}
+%     \cs{@@_fixed_mul:wwn} \meta{a} \cs{@@_sep:} \meta{b} \cs{@@_sep:} \Arg{continuation}
+%   \end{syntax}
+%   计算 $a\times b$ 并将结果送入 \meta{continuation}。
+%   本函数要求 $0\leq a_{1}, b_{1} < 10000$。再一次，我们
+%   需要在 \TeX{} 宏的 $9$ 个参数限制附近周旋。
+%   注意我们不需要获得精确舍入，与
+%   |*| 运算符不同，所以事情可能更难。我们希望执行
+%   进位
+%   \begin{align*}
+%     a \times b =
+%     & a_{1} \cdot b_{1} \cdot 10^{-8} \\
+%     & + (a_{1} \cdot b_{2} + a_{2} \cdot b_{1}) \cdot 10^{-12} \\
+%     & + (a_{1} \cdot b_{3} + a_{2} \cdot b_{2}
+%           + a_{3} \cdot b_{1}) \cdot 10^{-16} \\
+%     & + (a_{1} \cdot b_{4} + a_{2} \cdot b_{3}
+%           + a_{3} \cdot b_{2} + a_{4} \cdot b_{1}) \cdot 10^{-20} \\
+%     & + \Bigl(a_{2} \cdot b_{4} + a_{3} \cdot b_{3} + a_{4} \cdot b_{2}
+%     \\ & \qquad
+%           + \frac{a_{3} \cdot b_{4} + a_{4} \cdot b_{3}
+%             + a_{1} \cdot b_{6} + a_{2} \cdot b_{5}
+%             + a_{5} \cdot b_{2} + a_{6} \cdot b_{1}}{10^{4}}
+%     \\ & \qquad
+%           + a_{1} \cdot b_{5} + a_{5} \cdot b_{1}\Bigr) \cdot 10^{-24}
+%     + O(10^{-24}),
+%   \end{align*}
+%   其中 $O(10^{-24})$ 表示至多 $5\cdot
+%   10^{-24}$ 的项；忽略这些导致至多
+%   $5$ 个 \texttt{ulp} 的误差。注意前 $15$ 项
+%   仅依赖于 $a_{1},\ldots{},a_{4}$ 和 $b_{1},\ldots,b_{4}$，而最后
+%   $6$ 项仅依赖于 $a_{1},a_{2},a_{5},a_{6}$，以及
+%   $b$ 的相应部分。因此，第一个函数抓取
+%   $a_{1},\ldots,a_{4}$、$a$ 的其余部分和 $b_{1},\ldots,b_{4}$，并
+%   写出表达式的前 $15$ 项，包括分数的左
+%   括号。\texttt{i} 辅助函数接收
+%   $a_{5}$、$a_{6}$、$b_{1}$、$b_{2}$、$a_{1}$、$a_{2}$、$b_{5}$、
+%   $b_{6}$，最后是 \meta{continuation} 作为参数。
+%   它写出
+%   表达式的结尾，包括右括号和
+%   分数的分母。\meta{continuation}
+%   最终由 \cs{@@_fixed_mul_after:wwn} 放在 $6$ 个花括号组前面。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_mul:wwn #1#2#3#4 #5\@@_sep: #6#7#8#9
+  {
+    \exp_after:w \@@_fixed_mul_after:wwn
+    \int_value:w \@@_int_eval:w \c_@@_leading_shift_int
+      \exp_after:w \@@_pack:NNNNNw
+      \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+        + #1*#6
+        \exp_after:w \@@_pack:NNNNNw
+        \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+          + #1*#7 + #2*#6
+          \exp_after:w \@@_pack:NNNNNw
+          \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+            + #1*#8 + #2*#7 + #3*#6
+            \exp_after:w \@@_pack:NNNNNw
+            \int_value:w \@@_int_eval:w \c_@@_middle_shift_int
+              + #1*#9 + #2*#8 + #3*#7 + #4*#6
+              \exp_after:w \@@_pack:NNNNNw
+              \int_value:w \@@_int_eval:w \c_@@_trailing_shift_int
+                + #2*#9 + #3*#8 + #4*#7
+                + ( #3*#9 + #4*#8
+                  + \@@_fixed_mul:nnnnnnnw #5 {#6}{#7}  {#1}{#2}
+  }
+\cs_new:Npn \@@_fixed_mul:nnnnnnnw #1#2 #3#4 #5#6 #7#8 \@@_sep:
+  {
+    #1*#4 + #2*#3 + #5*#8 + #6*#7 ) / \c_@@_myriad_int
+    + #1*#3 + #5*#7 \@@_sep: \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{定点数的乘加组合}
+%
+% \begin{macro}[EXP]
+%   {
+%     \@@_fixed_mul_add:wwwn,
+%     \@@_fixed_mul_sub_back:wwwn,
+%     \@@_fixed_mul_one_minus_mul:wwn,
+%   }
+%   \begin{syntax}
+%     \cs{@@_fixed_mul_add:wwwn} \meta{a} \cs{@@_sep:} \meta{b} \cs{@@_sep:} \meta{c} \cs{@@_sep:} \Arg{continuation}
+%     \cs{@@_fixed_mul_sub_back:wwwn} \meta{a} \cs{@@_sep:} \meta{b} \cs{@@_sep:} \meta{c} \cs{@@_sep:} \Arg{continuation}
+%     \cs{@@_fixed_one_minus_mul:wwn} \meta{a} \cs{@@_sep:} \meta{b} \cs{@@_sep:} \Arg{continuation}
+%   \end{syntax}
+%   这些函数有时称为 |FMA|（融合乘加），计算
+%   $a\times b + c$、$c - a\times b$ 和 $1 - a\times b$，并
+%   将结果送入 \meta{continuation}。这些函数要求
+%   $0\leq a_{1}, b_{1}, c_{1} \leq 10000$。由于这些函数是
+%   泰勒展开计算的核心，我们
+%   对它们过度优化了一些，特别是我们没有提取
+%   三个函数的公共部分。
+%
+%   具体地，考虑计算 $a\times b + c$ 的任务。
+%   我们在
+%   \begin{align*}
+%     a \times b + c =
+%     & (a_{1} \cdot b_{1} + c_{1} c_{2})\cdot 10^{-8} \\
+%     & + (a_{1} \cdot b_{2} + a_{2} \cdot b_{1}) \cdot 10^{-12} \\
+%     & + (a_{1} \cdot b_{3} + a_{2} \cdot b_{2} + a_{3} \cdot b_{1}
+%           + c_{3} c_{4}) \cdot 10^{-16} \\
+%     & + (a_{1} \cdot b_{4} + a_{2} \cdot b_{3} + a_{3} \cdot b_{2}
+%           + a_{4} \cdot b_{1}) \cdot 10^{-20} \\
+%     & + \Big(a_{2} \cdot b_{4} + a_{3} \cdot b_{3} + a_{4} \cdot b_{2}
+%     \\ & \qquad
+%           + \frac{a_{3} \cdot b_{4} + a_{4} \cdot b_{3}
+%             + a_{1} \cdot b_{6} + a_{2} \cdot b_{5}
+%             + a_{5} \cdot b_{2} + a_{6} \cdot b_{1}}{10^{4}}
+%     \\ & \qquad
+%           + a_{1} \cdot b_{5} + a_{5} \cdot b_{1}
+%           + c_{5} c_{6} \Big) \cdot 10^{-24}
+%     + O(10^{-24}),
+%   \end{align*}
+%   其中 $c_{1} c_{2}$、$c_{3} c_{4}$、$c_{5} c_{6}$ 表示
+%   将 $c$ 的两个数字块并置得到的 $8$ 位
+%   数，$\cdot$ 表示乘法。这个任务显然
+%   很棘手，因为我们面前有 $18$ 个花括号组。
+%
+%   三个函数中的每一个都启动前两个层级（第一个
+%   对应 $10^{-4}$，为空），在
+%   第一级放入 $c_{1} c_{2}$，用稍后描述的参数调用 \texttt{i} 辅助函数，
+%   并添加一个尾部 ${} + c_{5}c_{6}$ \cs{@@_sep:}
+%   \Arg{continuation}~\cs{@@_sep:}。${} + c_{5}c_{6}$ 部分
+%   （对于 \cs{@@_fixed_one_minus_mul:wwn} 省略）被纳入
+%   $10^{-24}$ 级的整数表达式中。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_mul_add:wwwn #1\@@_sep: #2\@@_sep: #3#4#5#6#7#8\@@_sep:
+  {
+    \exp_after:w \@@_fixed_mul_after:wwn
+    \int_value:w \@@_int_eval:w \c_@@_big_leading_shift_int
+      \exp_after:w \@@_pack_big:NNNNNNw
+      \int_value:w \@@_int_eval:w \c_@@_big_middle_shift_int + #3 #4
+        \@@_fixed_mul_add:Nwnnnwnnn +
+          + #5 #6 \@@_sep: #2 \@@_sep: #1 \@@_sep: #2 \@@_sep: +
+          + #7 #8 \@@_sep: \@@_sep:
+  }
+\cs_new:Npn \@@_fixed_mul_sub_back:wwwn
+    #1\@@_sep: #2\@@_sep: #3#4#5#6#7#8\@@_sep:
+  {
+    \exp_after:w \@@_fixed_mul_after:wwn
+    \int_value:w \@@_int_eval:w \c_@@_big_leading_shift_int
+      \exp_after:w \@@_pack_big:NNNNNNw
+      \int_value:w \@@_int_eval:w \c_@@_big_middle_shift_int + #3 #4
+        \@@_fixed_mul_add:Nwnnnwnnn -
+          + #5 #6 \@@_sep: #2 \@@_sep: #1 \@@_sep: #2 \@@_sep: -
+          + #7 #8 \@@_sep: \@@_sep:
+  }
+\cs_new:Npn \@@_fixed_one_minus_mul:wwn #1\@@_sep: #2\@@_sep:
+  {
+    \exp_after:w \@@_fixed_mul_after:wwn
+    \int_value:w \@@_int_eval:w \c_@@_big_leading_shift_int
+      \exp_after:w \@@_pack_big:NNNNNNw
+      \int_value:w \@@_int_eval:w \c_@@_big_middle_shift_int +
+        1 0000 0000
+        \@@_fixed_mul_add:Nwnnnwnnn -
+          \@@_sep: #2 \@@_sep: #1 \@@_sep: #2 \@@_sep: -
+          \@@_sep: \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_fixed_mul_add:Nwnnnwnnn}
+%   \begin{syntax}
+%     \cs{@@_fixed_mul_add:Nwnnnwnnn} \meta{op} |+| \meta{c_3} \meta{c_4} \cs{@@_sep:}
+%     ~~\meta{b} \cs{@@_sep:} \meta{a} \cs{@@_sep:} \meta{b} \cs{@@_sep:} \meta{op}
+%     ~~|+| \meta{c_5} \meta{c_6} \cs{@@_sep:}
+%   \end{syntax}
+%   这里，\meta{op} 是 |+| 或 |-|。参数 |#3|、|#4|、|#5|
+%   是 \meta{b_1}、\meta{b_2}、\meta{b_3}；参数 |#7|、|#8|、|#9|
+%   是 \meta{a_1}、\meta{a_2}、\meta{a_3}。我们可以建立三个层级：
+%   $10^{-8}$ 级为 $a_{1} \cdot b_{1}$，$10^{-12}$ 级为 $(a_{1} \cdot b_{2} + a_{2} \cdot
+%   b_{1})$，$10^{-16}$ 级为 $(a_{1} \cdot b_{3} + a_{2} \cdot b_{2}
+%   + a_{3} \cdot b_{1} + c_{3} c_{4})$。$a$--$b$
+%   乘积使用符号 |#1|。注意对于
+%   \cs{@@_fixed_one_minus_mul:wwn}，|#2| 为空。我们为 $10^{-20}$ 和
+%   $10^{-24}$ 级调用 \texttt{ii} 辅助函数，保留 \meta{a} 的
+%   我们已读取的部分，但不保留 \meta{b}，因为
+%   输入流后面还有另一个副本。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_mul_add:Nwnnnwnnn #1 #2\@@_sep: #3#4#5#6\@@_sep: #7#8#9
+  {
+    #1 #7*#3
+    \exp_after:w \@@_pack_big:NNNNNNw
+    \int_value:w \@@_int_eval:w \c_@@_big_middle_shift_int
+      #1 #7*#4 #1 #8*#3
+      \exp_after:w \@@_pack_big:NNNNNNw
+      \int_value:w \@@_int_eval:w \c_@@_big_middle_shift_int
+        #1 #7*#5 #1 #8*#4 #1 #9*#3 #2
+        \exp_after:w \@@_pack_big:NNNNNNw
+        \int_value:w \@@_int_eval:w \c_@@_big_middle_shift_int
+          #1 \@@_fixed_mul_add:nnnnwnnnn {#7}{#8}{#9}
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_fixed_mul_add:nnnnwnnnn}
+%   \begin{syntax}
+%     \cs{@@_fixed_mul_add:nnnnwnnnn} \meta{a} \cs{@@_sep:} \meta{b} \cs{@@_sep:} \meta{op}
+%     ~~|+| \meta{c_5} \meta{c_6} \cs{@@_sep:}
+%   \end{syntax}
+%   $10^{-20}$ 级为 $(a_{1} \cdot b_{4} + a_{2} \cdot b_{3} + a_{3}
+%   \cdot b_{2} + a_{4} \cdot b_{1})$，乘以符号，该符号由
+%   \texttt{i} 辅助函数插入。然后我们准备
+%   $10^{-24}$ 级。我们无法访问 \meta{a} 和
+%   \meta{b} 的所有部分来做所有乘积。相反，我们准备
+%   部分表达式
+%   \begin{align*}
+%     & b_{1} + a_{4} \cdot b_{2} + a_{3} \cdot b_{3} + a_{2} \cdot b_{4} + a_{1} \\
+%     & b_{2} + a_{4} \cdot b_{3} + a_{3} \cdot b_{4} + a_{2} .
+%   \end{align*}
+%   显然，这些表达式在数学上没有意义：我们
+%   用 $a_{5} \cdot {}$ 和 ${} \cdot b_{5}$ 来补全，
+%   以及 $a_{6} \cdot b_{1} + a_{5} \cdot {}$ 和 ${} \cdot b_{5} + a_{1}
+%   \cdot b_{6}$，当然还有尾部的 ${} + c_{5} c_{6}$。
+%   为此，我们保留 $a_{1}$、$a_{5}$、$a_{6}$，以及
+%   \meta{b} 的相应部分。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_mul_add:nnnnwnnnn #1#2#3#4#5\@@_sep: #6#7#8#9
+  {
+    ( #1*#9 + #2*#8 + #3*#7 + #4*#6 )
+    \exp_after:w \@@_pack_big:NNNNNNw
+    \int_value:w \@@_int_eval:w \c_@@_big_trailing_shift_int
+      \@@_fixed_mul_add:nnnnwnnwN
+        { #6 + #4*#7 + #3*#8 + #2*#9 + #1 }
+        { #7 + #4*#8 + #3*#9 + #2 }
+        {#1} #5\@@_sep:
+        {#6}
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_fixed_mul_add:nnnnwnnwN}
+%   \begin{syntax}
+%     \cs{@@_fixed_mul_add:nnnnwnnwN} \Arg{partial_1} \Arg{partial_2}
+%     ~~\Arg{a_1} \Arg{a_5} \Arg{a_6} \cs{@@_sep:} \Arg{b_1} \Arg{b_5} \Arg{b_6} \cs{@@_sep:}
+%     ~~\meta{op} |+| \meta{c_5} \meta{c_6} \cs{@@_sep:}
+%   \end{syntax}
+%   如 \texttt{ii} 辅助函数所述，补全
+%   \meta{partial_1} 和 \meta{partial_2} 表达式。第二个除以
+%   $10000$：这是来自 $10^{-28}$ 级的进位。尾部
+%   ${} + c_{5} c_{6}$ 被纳入 $10^{-24}$ 级的表达式中。
+%   注意 $10^{-24}$ 级的总和在
+%   区间 $[-5\cdot 10^{8}, 6\cdot 10^{8}]$（上下浮动几个
+%   $10000$），因此将其加到位移上得到一个 $10$ 位数，如
+%   打包辅助函数所期望。有关位移和打包辅助函数的定义，
+%   见 \pkg{l3fp-aux}。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_mul_add:nnnnwnnwN #1#2 #3#4#5\@@_sep: #6#7#8\@@_sep: #9
+  {
+    #9 (#4* #1 *#7)
+    #9 (#5*#6+#4* #2 *#7+#3*#8) / \c_@@_myriad_int
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{扩展精度浮点数}
+%
+% 在本节中，我们操作具有约 $24$
+% 位有效数字的浮点数（简称\enquote{扩展精度}数，
+% \enquote{ep}），其形式为一个整数指数，后跟一个
+% 逗号，然后是六组数字，以 \cs{@@_sep:} 结尾。第一组
+% 数字可以是任何非负整数，而其他数字组有
+% $4$ 位。换句话说，扩展精度数
+% 是以逗号结尾的指数，后跟一个定点数。
+% 对应的值为 $0.\meta{digits}\cdot 10^{\meta{指数}}$。
+% 此约定与浮点数不同。
+%
+% \begin{macro}[EXP]{\@@_ep_to_fixed:wwn}
+% \begin{macro}[EXP]
+%   {\@@_ep_to_fixed_auxi:www, \@@_ep_to_fixed_auxii:nnnnnnnwn}
+%   将一个指数至多为 $4$ 且第一块小于 $10^{8}$ 的
+%   扩展精度数转换为一个第一块有 $12$ 位的定点数，
+%   希望以许多零开头。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_to_fixed:wwn #1,#2
+  {
+    \exp_after:w \@@_ep_to_fixed_auxi:www
+    \int_value:w \@@_int_eval:w 1 0000 0000 + #2 \exp_after:w \@@_sep:
+    \exp:w \exp_end_continue_f:w
+    \prg_replicate:nn { 4 - \int_max:nn {#1} { -32 } } { 0 } \@@_sep:
+  }
+\cs_new:Npn \@@_ep_to_fixed_auxi:www
+    1#1\@@_sep: #2\@@_sep: #3#4#5#6#7\@@_sep:
+  {
+    \@@_pack_eight:wNNNNNNNN
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_ep_to_fixed_auxii:nnnnnnnwn \@@_sep:
+    #2 #1#3#4#5#6#7 0000 !
+  }
+\cs_new:Npn \@@_ep_to_fixed_auxii:nnnnnnnwn #1#2#3#4#5#6#7\@@_sep: #8! #9
+  { #9 {#1#2}{#3}{#4}{#5}{#6}{#7}\@@_sep: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% ^^A todo: make it work when the arg is zero.
+% \begin{macro}[EXP]{\@@_ep_to_ep:wwN}
+% \begin{macro}[rEXP]{\@@_ep_to_ep_loop:N, \@@_ep_to_ep_end:www}
+% \begin{macro}[EXP]{\@@_ep_to_ep_zero:ww}
+%   将一个扩展精度数归一化。更准确地说，从
+%   参数的尾数中去掉前导零，适当地
+%   减小其指数。然后将数字打包成 $6$ 组
+%   $4$ 位（丢弃任何剩余数字，不做舍入）。最后，
+%   continuation |#8| 被放在结果指数--尾数
+%   对之前。输入指数实际上可以以整数
+%   表达式给出。\texttt{loop} 辅助函数抓取一位数字：
+%   如果是 $0$，递减指数并继续循环，否则
+%   调用 \texttt{end} 辅助函数，它将所有数字按正确
+%   顺序放置（非 $0$ 的那位数字，以及任何剩余数字），
+%   后跟一些 $0$，然后将它们整齐地打包成 $3\times2=6$
+%   个四位块。最后，用 \cs{@@_use_i:ww} 去掉
+%   任何未进入最终尾数的数字（通常只有
+%   零，除非原始第一块有超过 $4$ 位）。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_to_ep:wwN #1,#2#3#4#5#6#7\@@_sep: #8
+  {
+    \exp_after:w #8
+    \int_value:w \@@_int_eval:w #1 + 4
+      \exp_after:w \use_i:nn
+      \exp_after:w \@@_ep_to_ep_loop:N
+      \int_value:w \@@_int_eval:w 1 0000 0000 + #2 \@@_int_eval_end:
+      #3#4#5#6#7 \@@_sep: \@@_sep: !
+  }
+\cs_new:Npn \@@_ep_to_ep_loop:N #1
+  {
+    \if_meaning:w 0 #1
+      - 1
+    \else:
+      \@@_ep_to_ep_end:www #1
+    \fi:
+    \@@_ep_to_ep_loop:N
+  }
+\cs_new:Npn \@@_ep_to_ep_end:www
+    #1 \fi: \@@_ep_to_ep_loop:N #2\@@_sep: #3!
+  {
+    \fi:
+    \if_meaning:w \@@_sep: #1
+      - 2 * \c_@@_max_exponent_int
+      \@@_ep_to_ep_zero:ww
+    \fi:
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_pack_twice_four:wNNNNNNNN
+    \@@_use_i:ww , \@@_sep:
+    #1 #2 0000 0000 0000 0000 0000 0000 \@@_sep:
+  }
+\cs_new:Npn \@@_ep_to_ep_zero:ww \fi: #1\@@_sep: #2\@@_sep: #3\@@_sep:
+  { \fi: , {1000}{0000}{0000}{0000}{0000}{0000} \@@_sep: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_ep_compare:wwww}
+% \begin{macro}[EXP]{\@@_ep_compare_aux:wwww}
+%   在 \pkg{l3fp-trig} 中，我们需要比较两个扩展精度
+%   数。这基于正浮点数的相同函数，
+%   并额外测试仅比较 $16$ 位小数是否
+%   不足以区分这些数。注意本函数仅
+%   在这些数已归一化使其第一块在
+%   $[1000,9999]$ 内时才有效。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_compare:wwww #1,#2#3#4#5#6#7\@@_sep:
+  { \@@_ep_compare_aux:wwww {#1}{#2}{#3}{#4}{#5}\@@_sep: #6#7\@@_sep: }
+\cs_new:Npn \@@_ep_compare_aux:wwww
+    #1\@@_sep:#2\@@_sep:#3,#4#5#6#7#8#9\@@_sep:
+  {
+    \if_case:w
+      \@@_compare_npos:nwnw
+        #1\@@_sep: {#3}{#4}{#5}{#6}{#7}\@@_sep: \exp_stop_f:
+            \if_int_compare:w #2 = #8#9 \exp_stop_f:
+              0
+            \else:
+              \if_int_compare:w #2 < #8#9 - \fi: 1
+            \fi:
+    \or:    1
+    \else: -1
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% ^^A todo: doc that neither operand may be zero (or fix ep_to_ep above)
+% \begin{macro}[EXP]{\@@_ep_mul:wwwwn, \@@_ep_mul_raw:wwwwN}
+%   将两个扩展精度数相乘：首先归一化它们
+%   以避免损失太多精度，然后将尾数 |#2|
+%   和 |#4| 作为定点数相乘，并将指数 |#1|
+%   和 |#3| 相加。结果的第一块在 $[100,9999]$ 内。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_mul:wwwwn #1,#2\@@_sep: #3,#4\@@_sep:
+  {
+    \@@_ep_to_ep:wwN #3,#4\@@_sep:
+    \@@_fixed_continue:wn
+    {
+      \@@_ep_to_ep:wwN #1,#2\@@_sep:
+      \@@_ep_mul_raw:wwwwN
+    }
+    \@@_fixed_continue:wn
+  }
+\cs_new:Npn \@@_ep_mul_raw:wwwwN #1,#2\@@_sep: #3,#4\@@_sep: #5
+  {
+    \@@_fixed_mul:wwn #2\@@_sep: #4\@@_sep:
+    { \exp_after:w #5 \int_value:w \@@_int_eval:w #1 + #3 , }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{扩展精度数的除法}
+%
+% \newcommand{\eTeXfrac}[2]{\left[\frac{#1}{#2}\right]}
+%
+% 扩展精度数的除法很难用
+% 精确舍入来执行：\pkg{l3fp-basics} 中用于 $16$ 位
+% 浮点数的技术不容易推广到 $24$ 位
+% 数。幸好，不需要精确舍入。
+%
+% 我们称分子为 \meta{n}，分母为 \meta{d}。
+% 经过简单的归一化步骤，我们可以假设
+% $\meta{n}\in[0.1,1)$ 且 $\meta{d}\in[0.1,1)$，并计算
+% $\meta{n}/(10\meta{d})\in(0.01,1)$。就 $6$ 块
+% 数字 $\meta{n_1}\cdots\meta{n_6}$ 和 $6$ 块
+% $\meta{d_1}\cdots\meta{d_6}$ 而言，该条件转化为
+% $\meta{n_1},\meta{d_1}\in[1000,9999]$。
+%
+% 我们首先找到整数估计 $a \simeq 10^{8} / \meta{d}$，通过
+% 计算
+% \begin{align*}
+%   \alpha &= \eTeXfrac{10^{9}}{\meta{d_1}+1} \\
+%   \beta  &= \eTeXfrac{10^{9}}{\meta{d_1}} \\
+%   a &= 10^{3} \alpha + (\beta-\alpha) \cdot
+%   \left(10^{3}-\eTeXfrac{\meta{d_2}}{10}\right) - 1250,
+% \end{align*}
+% 其中 $\eTeXfrac{\bullet}{\bullet}$ 表示 \eTeX{} 的舍入
+% 除法，它将半值远离零舍入。其思想是
+% 在 $10^{3}\alpha$ 和 $10^{3}\beta$ 之间用参数
+% $\meta{d_2}/10^{4}$ 插值，使得当 $\meta{d_2}=0$ 时得到 $a =
+% 10^{3}\beta-1250 \simeq 10^{12} / \meta{d_1} \simeq 10^{8} /
+% \meta{d}$，而当 $\meta{d_2}=9999$ 时得到 $a =
+% 10^{3}\alpha-1250 \simeq 10^{12} / (\meta{d_1} + 1) \simeq 10^{8} /
+% \meta{d}$。位移 $1250$ 有助于确保 $a$ 是
+% 正确值的低估。我们将证明
+% \[
+% 1 - 1.755\cdot 10^{-5} < \frac{\meta{d}a}{10^{8}} < 1 .
+% \]
+% 然后我们可以用关系 $1/(1-\epsilon) \simeq (1+\epsilon)(1+\epsilon^{2})
+% + \epsilon^{4}$ 计算 $\meta{d}a/10^{8} = 1 - \epsilon$ 的
+% 逆，其相对误差正确到
+% $\epsilon^5 < 1.6\cdot 10^{-24}$。这使我们能够找到期望的
+% 比值
+% \[
+% \frac{\meta{n}}{\meta{d}}
+% = \frac{\meta{n}a}{10^{8}}
+% \bigl( (1+\epsilon)(1+\epsilon^{2}) + \epsilon^{4}\bigr) .
+% \]
+%
+% 我们先证明上界（乘以 $10^{15}$）。注意
+% $10^{7} \meta{d} < 10^{3} \meta{d_1} + 10^{-1} (\meta{d_2} + 1)$，
+% 且 \eTeX{} 的除法 $\eTeXfrac{\meta{d_2}}{10}$ 低估
+% $10^{-1}(\meta{d_2} + 1)$ 至多 $0.5$，这可以
+% 对 \meta{d_2} 的每个可能末位进行验证。然后，
+% \begin{align}
+%   10^{7} \meta{d}a
+%   & <
+%   \left(10^{3}\meta{d_1}
+%     + \eTeXfrac{\meta{d_2}}{10} + \frac{1}{2}\right)
+%   \left(\left(10^{3}-\eTeXfrac{\meta{d_2}}{10}\right) \beta
+%     + \eTeXfrac{\meta{d_2}}{10} \alpha - 1250\right)
+%   \\
+%   & <
+%   \left(10^{3}\meta{d_1}
+%     + \eTeXfrac{\meta{d_2}}{10} + \frac{1}{2}\right)
+%   \\ & \qquad
+%   \left(
+%     \left(10^{3}-\eTeXfrac{\meta{d_2}}{10}\right)
+%     \left(\frac{10^{9}}{\meta{d_1}} + \frac{1}{2} \right)
+%     + \eTeXfrac{\meta{d_2}}{10}
+%     \left(\frac{10^{9}}{\meta{d_1}+1} + \frac{1}{2} \right)
+%     - 1250
+%   \right)
+%   \\
+%   & <
+%   \left(10^{3} \meta{d_1}
+%     + \eTeXfrac{\meta{d_2}}{10} + \frac{1}{2}\right)
+%   \left(\frac{10^{12}}{\meta{d_1}}
+%     - \eTeXfrac{\meta{d_2}}{10}
+%     \frac{10^{9}}{\meta{d_1}(\meta{d_1}+1)}
+%     - 750\right)
+% \end{align}
+% 我们认出这是 $[\meta{d_2}/10]$ 的二次多项式，
+% 首项系数为负：该多项式有上界，
+% 根据 $([\meta{d_2}/10]+a)(b-c[\meta{d_2}/10]) \leq
+% (b+ca)^2/(4c)$。因此，
+% \[
+% 10^{7} \meta{d}a
+% < \frac{10^{15}}{\meta{d_1}(\meta{d_1}+1)} \left(
+%   \meta{d_1} + \frac{1}{2} + \frac{1}{4} 10^{-3}
+%   - \frac{3}{8} \cdot 10^{-9} \meta{d_1}(\meta{d_1}+1) \right)^2
+% \]
+% 由于 \meta{d_1} 在 $[1000,9999]$ 内取整数值，
+% 只需简单编程即可验证平方表达式
+% 始终小于 $\meta{d_1}(\meta{d_1}+1)$，因此 $10^{7} \meta{d} a
+% < 10^{15}$。上界得证。我们还发现
+% $\frac{3}{8}$ 可以用稍小的数代替，但不能小于
+% $0.374563\ldots$，回顾上界的推导，
+% 我们发现 $1250$ 是我们能在不破坏上界的情况下得到的
+% 最小位移。
+%
+% 现在证明下界。与上界相同的计算
+% 意味着
+% \[
+% 10^{7} \meta{d}a
+% > \left(10^{3} \meta{d_1} + \eTeXfrac{\meta{d_2}}{10}
+%   - \frac{1}{2}\right)
+% \left(\frac{10^{12}}{\meta{d_1}}
+%   - \eTeXfrac{\meta{d_2}}{10} \frac{10^{9}}{\meta{d_1}(\meta{d_1}+1)}
+%   - 1750\right)
+% \]
+% 这一次，我们要找这个二次多项式的最小值。
+% 由于首项系数仍为负，最小值
+% 在极端值 $[y/10]=0$ 或 $[y/10]=100$ 处达到，
+% 我们容易验证这些值的上界。
+%
+% 我们已经证明该算法给出足够精确的
+% 答案。顺便说一下，我们推导的上界告诉我们
+% $a < 10^{8}/\meta{d} \leq 10^{9}$，因此我们可以安全地将 $a$ 计算为
+% \TeX{} 整数，甚至可以给它加 $10^{9}$ 以便抓取所有
+% 数字。下界意味着 $10^{8} - 1755 < a$，我们
+% 不关心这个。
+%
+% ^^A todo: provide ep_inv, not ep_div?
+% ^^A todo: make extra sure that the result's first block cannot be 99
+% ^^A todo: doc that neither operand may be zero (or fix ep_to_ep)
+% \begin{macro}[EXP]{\@@_ep_div:wwwwn}
+%   计算两个扩展精度数的比值。结果是
+%   一个扩展精度数，其第一块在
+%   $[100,9999]$ 范围内，并在完成后放在 \meta{continuation} 之后。
+%   首先归一化输入使两个第一块都在
+%   $[1000,9999]$ 内，然后调用 \cs{@@_ep_div_esti:wwwwn}
+%   \meta{denominator} \meta{numerator}，负责估计
+%   分母的逆。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_div:wwwwn #1,#2\@@_sep: #3,#4\@@_sep:
+  {
+    \@@_ep_to_ep:wwN #1,#2\@@_sep:
+    \@@_fixed_continue:wn
+    {
+      \@@_ep_to_ep:wwN #3,#4\@@_sep:
+      \@@_ep_div_esti:wwwwn
+    }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \@@_ep_div_esti:wwwwn,
+%     \@@_ep_div_estii:wwnnwwn,
+%     \@@_ep_div_estiii:NNNNNwwwn
+%   }
+%   \texttt{esti} 函数计算 $\alpha=10^{9} / (\meta{d_1} +
+%   1)$，它在 $a$ 的表达式中使用两次，并组合
+%   指数 |#1| 和 |#4|（位移 $1$，因为我们稍后计算
+%   $\meta{n}/(10\meta{d})$）。然后 \texttt{estii} 函数计算
+%   $10^{9} + a$，并将指数 |#2| 放在
+%   continuation |#7| 之后：从这里开始我们可以忘记指数，专注于
+%   尾数。\texttt{estiii} 函数将
+%   分母 |#7| 乘以 $10^{-8}a$（将 $a$ 拆分为
+%   单位数 |#1| 和两个 $4$ 位块 |#2#3#4#5|
+%   和 |#6| 得到）。结果 $10^{-8}a\meta{d}=(1-\epsilon)$，以及
+%   部分打包的 $10^{-9}a$（作为一个四位块和五个
+%   单独数字，因这里缺少可用的宏参数而未打包）
+%   被传递给 \cs{@@_ep_div_epsi:wnNNNNn}，它计算
+%   $10^{-9}a/(1-\epsilon)$，即 $1/(10\meta{d})$，我们最终
+%   将其乘以分子 |#8|。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_div_esti:wwwwn #1,#2#3\@@_sep: #4,
+  {
+    \exp_after:w \@@_ep_div_estii:wwnnwwn
+    \int_value:w \@@_int_eval:w 10 0000 0000 / ( #2 + 1 )
+      \exp_after:w \@@_sep:
+    \int_value:w \@@_int_eval:w #4 - #1 + 1 ,
+    {#2} #3\@@_sep:
+  }
+\cs_new:Npn \@@_ep_div_estii:wwnnwwn
+    #1\@@_sep: #2,#3#4#5\@@_sep: #6\@@_sep: #7
+  {
+    \exp_after:w \@@_ep_div_estiii:NNNNNwwwn
+    \int_value:w \@@_int_eval:w 10 0000 0000 - 1750
+      + #1 000 + (10 0000 0000 / #3 - #1) * (1000 - #4 / 10) \@@_sep:
+    {#3}{#4}#5\@@_sep: #6\@@_sep: { #7 #2, }
+  }
+\cs_new:Npn \@@_ep_div_estiii:NNNNNwwwn 1#1#2#3#4#5#6\@@_sep: #7\@@_sep:
+  {
+    \@@_fixed_mul_short:wwn #7\@@_sep: {#1}{#2#3#4#5}{#6}\@@_sep:
+    \@@_ep_div_epsi:wnNNNNNn {#1#2#3#4}#5#6
+    \@@_fixed_mul:wwn
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \@@_ep_div_epsi:wnNNNNNn,
+%     \@@_ep_div_eps_pack:NNNNNw,
+%     \@@_ep_div_epsii:wwnNNNNNn,
+%   }
+%   上面所示的界意味着 \texttt{epsi} 函数的第一
+%   操作数是 $(1-\epsilon)$，其中 $\epsilon\in[0,1.755\cdot 10^{-5}]$。
+%   \texttt{epsi} 函数将 $\epsilon$ 计算为 $1-(1-\epsilon)$。
+%   由于 $\epsilon<10^{-4}$，其第一块消失，无需
+%   显式使用 |#1|（它是 $9999$）。然后 \texttt{epsii}
+%   将 $10^{-9}a/(1-\epsilon)$ 计算为
+%   $(1+\epsilon^2)(1+\epsilon)(10^{-9}a \epsilon) + 10^{-9}a$。
+%   重要的是，我们先计算 $10^{-9}a \epsilon$，然后再与其余部分相乘，
+%   而不是先乘以 $\epsilon$ 再乘以
+%   $10^{-9}a$，因为第二种方法损失更多精度。此外，
+%   \texttt{short_mul} 和 \texttt{div_myriad} 的组合比简单的
+%   \texttt{mul} 更快且更精确。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_div_epsi:wnNNNNNn #1#2#3#4#5#6\@@_sep:
+  {
+    \exp_after:w \@@_ep_div_epsii:wwnNNNNNn
+    \int_value:w \@@_int_eval:w 1 9998 - #2
+      \exp_after:w \@@_ep_div_eps_pack:NNNNNw
+      \int_value:w \@@_int_eval:w 1 9999 9998 - #3#4
+        \exp_after:w \@@_ep_div_eps_pack:NNNNNw
+        \int_value:w \@@_int_eval:w 2 0000 0000 - #5#6 \@@_sep: \@@_sep:
+  }
+\cs_new:Npn \@@_ep_div_eps_pack:NNNNNw #1#2#3#4#5#6\@@_sep:
+  { + #1 \@@_sep: {#2#3#4#5} {#6} }
+\cs_new:Npn \@@_ep_div_epsii:wwnNNNNNn 1#1\@@_sep: #2\@@_sep: #3#4#5#6#7#8
+  {
+    \@@_fixed_mul:wwn {0000}{#1}#2\@@_sep: {0000}{#1}#2\@@_sep:
+    \@@_fixed_add_one:wN
+    \@@_fixed_mul:wwn {10000} {#1} #2 \@@_sep:
+    {
+      \@@_fixed_mul_short:wwn
+        {0000}{#1}#2\@@_sep: {#3}{#4#5#6#7}{#8000}\@@_sep:
+      \@@_fixed_div_myriad:wn
+      \@@_fixed_mul:wwn
+    }
+    \@@_fixed_add:wwn {#3}{#4#5#6#7}{#8000}{0000}{0000}{0000}\@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{扩展精度数的逆平方根}
+%
+% 这里的思想与除法类似。归一化输入，
+% 乘以 $100$ 的幂直到 $x\in[0.01,1)$。然后
+% 找到 $10^{2}/\sqrt{x}$ 的整数近似 $r \in [101, 1003]$，
+% 作为牛顿法迭代的不动点：
+% 本质上 $r \mapsto (r + 10^{8} / (x_{1} r)) / 2$，
+% 从一个优化收敛前步数的猜测开始。
+% 实际上，正如在计算除法时有一个轻微位移
+% 以确保某些不等式成立，我们将 $10^{8}$ 替换为一个
+% 稍大的数，确保 $r^2 x \geq 10^{4}$。
+% 这也导致 $r \in [101, 1003]$。上述的另一个
+% 修正是输入实际上归一化为 $[0.1,1)$，我们在牛顿法中使用
+% $10^{8}$ 或 $10^{9}$，取决于
+% 指数的奇偶性。跳过这些技术障碍，一旦我们
+% 有了近似 $r$，我们设 $y = 10^{-4} r^{2} x$（或者更确切地说，
+% 用正确的 $10$ 的幂使 $y\simeq 1$），并通过再次应用牛顿法
+% 计算 $y^{-1/2}$。这一次，
+% 起始值为 $z=1$，每步映射 $z \mapsto z(1.5-0.5yz^2)$，
+% 我们执行固定步数。我们的最终结果将 $r$
+% 与 $y^{-1/2}$ 组合为 $x^{-1/2} = 10^{-2} r y^{-1/2}$。
+%
+% ^^A todo: doc that the operand may not be zero (or fix ep_to_ep above)
+% \begin{macro}[EXP]{\@@_ep_isqrt:wwn}
+% \begin{macro}[EXP]
+%   {\@@_ep_isqrt_aux:wwn, \@@_ep_isqrt_auxii:wwnnnwn}
+%   首先归一化输入，然后检查
+%   指数 |#1| 的奇偶性。如果是偶数，结果的指数将是
+%   $-|#1|/2$，否则将是 $(|#1|-1)/2$（除了
+%   输入恰好是 $100$ 的幂的情况）。\texttt{auxii}
+%   函数作为 |#1| 接收刚计算的结果指数，作为
+%   |#2| 接收给出 $r$ 的迭代的起始值（
+%   值 $168$ 和 $535$ 导致平均收敛前
+%   迭代次数最少），作为 |#3| 和 |#4| 接收一个空参数和
+%   一个 |0|，取决于原始指数的奇偶性，作为 |#5|
+%   和 |#6| 接收归一化尾数（$|#5|\in[1000,9999]$），作为 |#7|
+%   接收 continuation。它设置给出 $r$ 的迭代：
+%   \texttt{esti} 函数因此接收初始两个猜测 |#2|
+%   和 $0$、$10^{4}x$ 的近似 |#5|（其第一块
+%   数字），以及空/零参数 |#3| 和 |#4|，后跟
+%   尾数和一个修改后的 continuation，其中我们存储了
+%   结果的指数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_isqrt:wwn #1,#2\@@_sep:
+  {
+    \@@_ep_to_ep:wwN #1,#2\@@_sep:
+    \@@_ep_isqrt_auxi:wwn
+  }
+\cs_new:Npn \@@_ep_isqrt_auxi:wwn #1,
+  {
+    \exp_after:w \@@_ep_isqrt_auxii:wwnnnwn
+    \int_value:w \@@_int_eval:w
+      \int_if_odd:nTF {#1}
+        { (1 - #1) / 2 , 535 , { 0 } { } }
+        { 1 - #1 / 2 , 168 , { } { 0 } }
+  }
+\cs_new:Npn \@@_ep_isqrt_auxii:wwnnnwn #1, #2, #3#4 #5#6\@@_sep: #7
+  {
+    \@@_ep_isqrt_esti:wwwnnwn #2, 0, #5, {#3} {#4}
+      {#5} #6 \@@_sep: { #7 #1 , }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \@@_ep_isqrt_esti:wwwnnwn,
+%     \@@_ep_isqrt_estii:wwwnnwn,
+%     \@@_ep_isqrt_estiii:NNNNNwwwn
+%   }
+%   如果最后两个近似给出相同的结果，我们就完成了：
+%   调用 \texttt{estii} 函数进行清理。否则，计算
+%   $(\meta{prev} + 1.005 \cdot 10^{\text{$8$ or $9$}} / (\meta{prev}
+%   \cdot x)) / 2$ 作为下一个近似：省略 $1.005$
+%   因子，这就是牛顿法。我们可以通过暴力检查
+%   如果 |#4| 为空（原始指数为偶数），过程
+%   计算一个略大于 $100 / \sqrt{x}$ 的整数，而如果
+%   |#4| 为 $0$（原始指数为奇数），结果是一个
+%   略大于 $100 / \sqrt{x/10}$ 的整数。完成后，
+%   我们计算 $100 r^2 / 2$ 或 $10 r^2 / 2$（当指数为偶数
+%   或奇数时），并将其送入 \texttt{estiii}。这第三个
+%   辅助函数找到 $y_{\text{even}} / 2 = 10^{-4} r^2 x / 2$ 或
+%   $y_{\text{odd}} / 2 = 10^{-5} r^2 x / 2$（同样取决于
+%   之前的奇偶性）。一个简单程序表明 $y\in [1, 1.0201]$。
+%   数 $y/2$ 被送入 \cs{@@_ep_isqrt_epsi:wN}，它计算
+%   $1/\sqrt{y}$，我们最终将结果乘以 $r$。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_isqrt_esti:wwwnnwn #1, #2, #3, #4
+  {
+    \if_int_compare:w #1 = #2 \exp_stop_f:
+      \exp_after:w \@@_ep_isqrt_estii:wwwnnwn
+    \fi:
+    \exp_after:w \@@_ep_isqrt_esti:wwwnnwn
+    \int_value:w \@@_int_eval:w
+      (#1 + 1 0050 0000 #4 / (#1 * #3)) / 2 ,
+    #1, #3, {#4}
+  }
+\cs_new:Npn \@@_ep_isqrt_estii:wwwnnwn #1, #2, #3, #4#5
+  {
+    \exp_after:w \@@_ep_isqrt_estiii:NNNNNwwwn
+    \int_value:w \@@_int_eval:w 1000 0000 + #2 * #2 #5 * 5
+      \exp_after:w , \int_value:w \@@_int_eval:w 10000 + #2 \@@_sep:
+  }
+\cs_new:Npn \@@_ep_isqrt_estiii:NNNNNwwwn
+    1#1#2#3#4#5#6, 1#7#8\@@_sep: #9\@@_sep:
+  {
+    \@@_fixed_mul_short:wwn #9\@@_sep: {#1} {#2#3#4#5} {#600} \@@_sep:
+    \@@_ep_isqrt_epsi:wN
+    \@@_fixed_mul_short:wwn {#7} {#80} {0000} \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_ep_isqrt_epsi:wN, \@@_ep_isqrt_epsii:wwN}
+%   这里，我们接收一个定点数 $y/2$，其中 $y\in[1,1.0201]$。
+%   从 $z = 1$ 开始，我们迭代 $z \mapsto z(3/2 - z^2 y/2)$。
+%   实际上，我们从第一次迭代 $z=3/2-y/2$ 开始以避免无用的
+%   乘法。\texttt{epsii} 辅助函数接收 $z$ 作为 |#1|
+%   和 $y$ 作为 |#2|。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_isqrt_epsi:wN #1\@@_sep:
+  {
+    \@@_fixed_sub:wwn {15000}{0000}{0000}{0000}{0000}{0000}\@@_sep: #1\@@_sep:
+    \@@_ep_isqrt_epsii:wwN #1\@@_sep:
+    \@@_ep_isqrt_epsii:wwN #1\@@_sep:
+    \@@_ep_isqrt_epsii:wwN #1\@@_sep:
+  }
+\cs_new:Npn \@@_ep_isqrt_epsii:wwN #1\@@_sep: #2\@@_sep:
+  {
+    \@@_fixed_mul:wwn #1\@@_sep: #1\@@_sep:
+    \@@_fixed_mul_sub_back:wwwn #2\@@_sep:
+      {15000}{0000}{0000}{0000}{0000}{0000}\@@_sep:
+    \@@_fixed_mul:wwn #1\@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{从定点数转换为浮点数}
+% ^^A todo: doc
+%
+% 计算完泰勒级数后，我们希望将结果从
+% 扩展精度（有或没有指数）转换为公共
+% 浮点格式。这里的函数应在浮点数的总体
+% 指数的整数表达式中调用。
+%
+% \begin{macro}[rEXP]{\@@_ep_to_float_o:wwN, \@@_ep_inv_to_float_o:wwN}
+%   扩展精度数只是一个逗号分隔的指数
+%   后跟一个定点数。将指数留在当前
+%   整数表达式中，然后转换定点数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_ep_to_float_o:wwN #1,
+  { + \@@_int_eval:w #1 \@@_fixed_to_float_o:wN }
+\cs_new:Npn \@@_ep_inv_to_float_o:wwN #1,#2\@@_sep:
+  {
+    \@@_ep_div:wwwwn
+      1,{1000}{0000}{0000}{0000}{0000}{0000}\@@_sep: #1,#2\@@_sep:
+    \@@_ep_to_float_o:wwN
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_fixed_inv_to_float_o:wN}
+%   另一个函数，简化为将扩展精度
+%   数转换为浮点数。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_inv_to_float_o:wN
+  { \@@_ep_inv_to_float_o:wwN 0, }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\@@_fixed_to_float_rad_o:wN}
+%   将定点数 |#1| 从度转换为弧度，然后转换为
+%   浮点数。这也许可以保留在
+%   \pkg{l3fp-trig} 中。
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_to_float_rad_o:wN #1\@@_sep:
+  {
+    \@@_fixed_mul:wwn #1\@@_sep: {5729}{5779}{5130}{8232}{0876}{7981}\@@_sep:
+    { \@@_ep_to_float_o:wwN 2, }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% ^^A todo: make exponents end in ',' consistently throughout l3fp
+% \begin{macro}[rEXP]
+%   {\@@_fixed_to_float_o:wN, \@@_fixed_to_float_o:Nw}
+%   \begin{syntax}
+%     \ldots{} \cs{@@_int_eval:w} \meta{指数} \cs{@@_fixed_to_float_o:wN} \Arg{a_1} \Arg{a_2} \Arg{a_3} \Arg{a_4} \Arg{a_5} \Arg{a_6} \cs{@@_sep:} \meta{符号}
+%   \end{syntax}
+%   产生
+%   \begin{quote}
+%     \meta{exponent'} \cs{@@_sep:} \Arg{a'_1} \Arg{a'_2} \Arg{a'_3} \Arg{a'_4} \cs{@@_sep:}
+%   \end{quote}
+%   而 \texttt{to_fixed} 版本给出六个花括号组而不是
+%   $4$ 个，确保 $1000\leq\meta{a'_1}\leq 9999$。在这个阶段，我们
+%   知道 \meta{a_1} 是正的（否则，它是之前错误的
+%   标志），我们假设它小于 $10^8$。\footnote{Bruno:
+%     我必须再次检查这个假设。}
+%
+%^^A todo: round properly when rounding to infinity: I need the sign.
+%    \begin{macrocode}
+\cs_new:Npn \@@_fixed_to_float_o:Nw #1#2\@@_sep:
+  { \@@_fixed_to_float_o:wN #2\@@_sep: #1 }
+\cs_new:Npn \@@_fixed_to_float_o:wN #1#2#3#4#5#6\@@_sep: #7
+  { % for the 8-digit-at-the-start thing
+    + \@@_int_eval:w \c_@@_block_int
+    \exp_after:w \exp_after:w
+    \exp_after:w \@@_fixed_to_loop:N
+    \exp_after:w \use_none:n
+    \int_value:w \@@_int_eval:w
+      1 0000 0000 + #1   \exp_after:w \@@_use_none_stop_f:n
+      \int_value:w   1#2 \exp_after:w \@@_use_none_stop_f:n
+      \int_value:w 1#3#4 \exp_after:w \@@_use_none_stop_f:n
+      \int_value:w 1#5#6
+    \exp_after:w \@@_sep:
+    \exp_after:w \@@_sep:
+  }
+\cs_new:Npn \@@_fixed_to_loop:N #1
+  {
+    \if_meaning:w 0 #1
+      - 1
+      \exp_after:w \@@_fixed_to_loop:N
+    \else:
+      \exp_after:w \@@_fixed_to_loop_end:w
+      \exp_after:w #1
+    \fi:
+  }
+\cs_new:Npn \@@_fixed_to_loop_end:w #1 #2 \@@_sep:
+  {
+    \if_meaning:w \@@_sep: #1
+      \exp_after:w \@@_fixed_to_float_zero:w
+    \else:
+      \exp_after:w \@@_pack_twice_four:wNNNNNNNN
+      \exp_after:w \@@_pack_twice_four:wNNNNNNNN
+      \exp_after:w \@@_fixed_to_float_pack:ww
+      \exp_after:w \@@_sep:
+    \fi:
+    #1 #2 0000 0000 0000 0000 \@@_sep:
+  }
+\cs_new:Npn \@@_fixed_to_float_zero:w \@@_sep: 0000 0000 0000 0000 \@@_sep:
+  {
+    - 2 * \c_@@_max_exponent_int \@@_sep:
+    {0000} {0000} {0000} {0000} \@@_sep:
+  }
+\cs_new:Npn \@@_fixed_to_float_pack:ww #1 \@@_sep: #2#3 \@@_sep: \@@_sep:
+  {
+    \if_int_compare:w #2 > 4 \exp_stop_f:
+      \exp_after:w \@@_fixed_to_float_round_up:wnnnnw
+    \fi:
+    \@@_sep: #1 \@@_sep:
+  }
+\cs_new:Npn \@@_fixed_to_float_round_up:wnnnnw \@@_sep: #1#2#3#4 \@@_sep:
+  {
+    \exp_after:w \@@_basics_pack_high:NNNNNw
+    \int_value:w \@@_int_eval:w 1 #1#2
+      \exp_after:w \@@_basics_pack_low:NNNNNw
+      \int_value:w \@@_int_eval:w 1 #3#4 + 1 \@@_sep:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintChanges
+%
+% \PrintIndex

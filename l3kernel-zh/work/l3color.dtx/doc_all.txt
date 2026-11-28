@@ -1,0 +1,1479 @@
+===== L3ZH DOC SEGMENT 0000  (24 lines) =====
+\iffalse meta-comment
+
+File: l3color.dtx
+
+Copyright (C) 2017-2026 The LaTeX Project
+
+It may be distributed and/or modified under the conditions of the
+LaTeX Project Public License (LPPL), either version 1.3c of this
+license or (at your option) any later version.  The latest version
+of this license is in the file
+
+http://www.latex-project.org/lppl.txt
+
+This file is part of the "l3kernel bundle" (The Work in LPPL)
+and all files in that bundle must be distributed together.
+
+-----------------------------------------------------------------------
+
+The development version of the bundle can be found at
+
+https://github.com/latex3/latex3
+
+for those people who are interested.
+
+===== L3ZH DOC SEGMENT 0001  (143 lines) =====
+\fi
+
+\title{^^A
+The \pkg{l3color} module\\ Color support^^A
+}
+
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\section{Color in boxes}
+
+Controlling the color of text in boxes requires a small number of control
+functions, so that the boxed material uses the color at the point where
+it is set, rather than where it is used.
+
+\begin{function}[added = 2011-09-03]{\color_group_begin:, \color_group_end:}
+\begin{syntax}
+\cs{color_group_begin:}
+\ldots
+\cs{color_group_end:}
+\end{syntax}
+Creates a color group: one used to \enquote{trap} color settings.
+This grouping is built in to for example \cs{hbox_set:Nn}.
+\end{function}
+
+\begin{function}[added = 2011-09-03]{\color_ensure_current:}
+\begin{syntax}
+\cs{color_ensure_current:}
+\end{syntax}
+Ensures that material inside a box uses the foreground color
+at the point where the box is set, rather than that in force when the
+box is used. This function should usually be used within a
+\cs{color_group_begin:} \ldots \cs{color_group_end:} group.
+\end{function}
+
+\section{Color models}
+
+A color \emph{model} is a way to represent sets of colors. Different models
+are particularly suitable for different output methods, e.g., screen
+or print. Parameter-based models can describe a very large number of unique
+colors, and have a varying number of \emph{axes} which define a color
+space. In contrast, various proprietary models are available which define
+\emph{spot} colors (more formally separations).
+
+Core models are used to pass color information to output; these are
+\enquote{native} to \pkg{l3color}. Core models use real numbers in the range
+$[0,1]$ to represent values. The core models supported here are
+\begin{itemize}
+\item \texttt{gray} Grayscale color, with a single axis running from
+$0$ (fully black) to $1$ (fully white)
+\item \texttt{rgb} Red-green-blue color, with three axes, one for each of
+the components
+\item \texttt{cmyk} Cyan-magenta-yellow-black color, with four axes, one for
+each of the components
+\end{itemize}
+
+There are also interface models: these are convenient for users but have
+to be manipulated before storing/passing to the backend. Interface models
+are primarily integer-based: see below for more detail. The supported
+interface models are
+\begin{itemize}
+\item \texttt{Gray} Grayscale color, with a single axis running from
+$0$ (fully black) to $15$ (fully white)
+\item \texttt{hsb} Hue-saturation-brightness color, with three axes, all
+real values in the range $[0,1]$ for hue saturation and brightness
+\item \texttt{Hsb} Hue-saturation-brightness color, with three axes, integer
+in the range $[0,360]$ for hue, real values in the range $[0,1]$ for
+saturation and brightness
+\item \texttt{HSB} Hue-saturation-brightness color, with three axes, integers
+in the range $[0,240]$ for hue, saturation and brightness
+\item \texttt{HTML} HTML format representation of RGB color given as a
+single six-digit hexadecimal number
+\item \texttt{RGB} Red-green-blue color, with three axes, one for each of
+the components, values as integers from $0$ to $255$
+\item \texttt{oklch} Lightness-chromacity-hue color in the Oklab color space
+(\url{https://bottosson.github.io/posts/oklab}), which models human
+perception, with three axes, real values in the range $[0,1]$ for
+lightness, real values in the range $[0, 0.4]$ for chromacity and real
+values in the range $[0, 360]$ for hue\footnote{Be aware, that for now,
+this is an input model only. Color blending will not benefit from Oklab
+color space. It is advised to only input colors inside the sRGB gamut,
+i.e., mapping to $[0,1]^{3}$ in the core \texttt{rgb} model. Other colors
+will be crudely clipped to fit inside. Thus, for most hues and
+lightnesses, the chroma should actually remain below $0.2$.}
+\item \texttt{oklab} Oklab color, with three axes, real values in the range
+$[0,1]$ for lightness and real values in the range $[-0.4, 0.4]$ for the
+position on the green/red- and yellow/blue-axes^^A
+\addtocounter{footnote}{-1}\addtocounter{Hfootnote}{-1}\footnotemark
+\item \texttt{wave} Light wavelength, a real number in the range
+$380$ to $780$ (nanometres)
+\end{itemize}
+All interface models are internally stored as |rgb|.
+
+Finally, there are a small number of models which are parsed to allow
+data transfer from \pkg{xcolor} but which should not be used by end-users.
+These are
+\begin{itemize}
+\item \texttt{cmy} Cyan-magenta-yellow color with three axes, one for
+each of the components; converted to |cmyk|
+\item \texttt{tHsb} \enquote{Tuned} hue-saturation-brightness color with three
+axes, integer in the range $[0,360]$ for hue, real values in the range
+$[0,1]$ for saturation and brightness; converted to |rgb| using the
+standard tuning map defined by \pkg{xcolor}
+\item \texttt{\&spot} Spot color tint with one value; treated as a gray
+tint as spot color data is not available for extraction
+\end{itemize}
+
+To allow parsing of data from \pkg{xcolor}, any leading model up the first
+\texttt{:} will be discarded; the approach of selecting an internal form
+for data is \emph{not} used in \pkg{l3color}.
+
+Additional models may be created to allow mixing of separation colors
+with each other or with those from other models. See
+Section~\ref{l3color:sec:new-models} for more detail of color support
+for additional models.
+
+When color is selected by model, the \meta{value(s)} given are specified as
+a comma-separated list. The length of the list will therefore be determined
+by the detail of the model involved.
+
+Color models (and interconversion) are complex, and more details are given
+in the manual to the \LaTeXe{} \pkg{xcolor} package and in the
+\emph{PostScript Language Reference Manual}, published by Addison--Wesley.
+
+\section{Color expressions}
+
+In addition to allowing specification of color by model and values,
+\pkg{l3color} also supports color expressions. These are created
+by combining one or more color names, with the amount of each specified
+as a value in the range $0$--$100$. The value should be given between
+|!| symbols in the expression. Thus for example
+===== L3ZH DOC SEGMENT 0002  (2 lines) =====
+is a mixture of $50\,\%$ red and $50\,\%$ green. A trailing value is
+interpreted as implicitly followed by |!white|, and so
+===== L3ZH DOC SEGMENT 0003  (4 lines) =====
+specifies $25\,\%$ red mixed with $75\,\%$ white.
+
+Where the models for the mixed colors are different, the model of the first
+color is used. Thus
+===== L3ZH DOC SEGMENT 0004  (7 lines) =====
+will result in a color specification using the |rgb| model, made up of
+$50\,\%$ red and  $50\,\%$ of cyan \emph{expressed in \texttt{rgb}}.
+This may be important as color model interconversion is not exact.
+
+The one exception to the above is where the first model in an expression is
+|gray|. In this case, the order of mixing is \enquote{swapped} internally, so
+that for example
+===== L3ZH DOC SEGMENT 0005  (1 lines) =====
+has the same result as
+===== L3ZH DOC SEGMENT 0006  (4 lines) =====
+(the predefined colors |black| and |white| use the |gray| model).
+
+Where more than two colors are mixed in an expression, evaluation takes place
+in a stepwise fashion. Thus in
+===== L3ZH DOC SEGMENT 0007  (1 lines) =====
+the sub-expression
+===== L3ZH DOC SEGMENT 0008  (2 lines) =====
+is first evaluated to give an intermediate color specification, before
+the second step
+===== L3ZH DOC SEGMENT 0009  (4 lines) =====
+where |<intermediate>| represents this transitory calculated value.
+
+Within a color expression, |.| may be used to represent the color active
+for typesetting (the current color). This allows for example
+===== L3ZH DOC SEGMENT 0010  (159 lines) =====
+to mean a mixture of $50\,\%$ of current color with white.
+
+(Color expressions supported here are a subset of those provided by
+the \LaTeXe{} \pkg{xcolor} package. At present, only such features as are
+clearly useful have been added here.)
+
+\section{Named colors}
+
+Color names are stored in a single namespace, which makes them accessible
+as part of color expressions. Whilst they are not reserved in a technical
+sense, the names |black|, |white|, |red|, |green|, |blue|, |cyan|, |magenta|
+and |yellow| have special meaning and should not be redefined. Color names
+should be made up of letters, numbers and spaces only: other characters are
+reserved for use in color expressions. In particular, |.| represents the
+current color at the start of a color expression.
+
+\begin{function}{\color_set:nn}
+\begin{syntax}
+\cs{color_set:nn} \Arg{name} \Arg{color expression}
+\end{syntax}
+Evaluates the \meta{color expression} and stores the resulting
+color specification as the \meta{name}.
+\end{function}
+
+\begin{function}[updated = 2024-12-24]{\color_set:nnn}
+\begin{syntax}
+\cs{color_set:nnn} \Arg{name} \Arg{model(s)} \Arg{value(s)}
+\end{syntax}
+Stores the color specification equivalent to the \meta{model(s)} and
+\meta{value(s)} as the \meta{name}. The \meta{value(s)} are expanded before
+parsing.
+\end{function}
+
+\begin{function}{\color_set_eq:nn}
+\begin{syntax}
+\cs{color_set_eq:nn} \Arg{name_1} \Arg{name_2}
+\end{syntax}
+Copies the color specification in \meta{name_2} to \meta{name_1}. The
+special name |.| may be used to represent the current color, allowing
+it to be saved to a name.
+\end{function}
+
+\begin{function}[EXP, pTF, added = 2022-08-12]{\color_if_exist:n}
+\begin{syntax}
+\cs{color_if_exist_p:n} \Arg{name}
+\cs{color_if_exist:nTF} \Arg{name} \Arg{true code} \Arg{false code}
+\end{syntax}
+Tests whether \meta{name} is currently defined to provide a color
+specification.
+\end{function}
+
+\begin{function}[added = 2021-05-11]{\color_show:n, \color_log:n}
+\begin{syntax}
+\cs{color_show:n} \Arg{name}
+\cs{color_log:n} \Arg{name}
+\end{syntax}
+Displays the color specification stored in the \meta{name} on the
+terminal or log file.
+\end{function}
+
+\section{Selecting colors}
+
+General selection of color is safe when split across pages: a stack is
+used to ensure that the correct color is re-selected on the new page.
+
+These commands set the current color (|.|): other more specialized functions
+such as fill and stroke selectors do \emph{not} adjust this value.
+
+\begin{function}[updated = 2024-12-24]{\color_select:n, \color_select:V}
+\begin{syntax}
+\cs{color_select:n} \Arg{color expression}
+\end{syntax}
+Parses the \meta{color expression} and then activates the resulting
+color specification for typeset material.
+\end{function}
+
+\begin{function}
+{\color_select:nn, \color_select:nV, \color_select:Vn, \color_select:VV}
+\begin{syntax}
+\cs{color_select:nn} \Arg{model(s)} \Arg{value(s)}
+\end{syntax}
+Activates the color specification equivalent to the \meta{model(s)} and
+\meta{value(s)} for typeset material. The \meta{value(s)} are fully
+expanded before parsing.
+\end{function}
+
+\begin{variable}{\l_color_fixed_model_tl}
+When this is set to a non-empty value, colors will be converted to
+the specified model when they are selected. Note that included images
+and similar are not influenced by this setting.
+\end{variable}
+
+\section{Colors for fills and strokes}
+
+Colors for drawing operations and so forth are split into strokes and fills
+(the latter may also be referred to as non-stroke color). The fill color is
+used for text under normal circumstances. Depending on the backend, stroke
+color may use a \emph{stack}, in which case it exhibits the same page breaking
+behavior as general color. However, \texttt{dvips}/\texttt{dvisvgm} do not
+support this, and so color will need to be contained within a scope, such
+as \cs{draw_begin:}/\cs{draw_end:}.
+
+\begin{function}{\color_fill:n, \color_stroke:n}
+\begin{syntax}
+\cs{color_fill:n} \Arg{color expression}
+\end{syntax}
+Parses the \meta{color expression} and then activates the resulting
+color specification for filling or stroking.
+\end{function}
+
+\begin{function}[updated = 2024-12-24]{\color_fill:nn, \color_stroke:nn}
+\begin{syntax}
+\cs{color_fill:nn} \Arg{model(s)} \Arg{value(s)}
+\end{syntax}
+Activates the color specification equivalent to the \meta{model(s)} and
+\meta{value(s)} for filling or stroking. The \meta{value(s)} are fully
+expanded before parsing.
+\end{function}
+
+\begin{variable}[module = color]{color.sc}
+When using \texttt{dvips}, this PostScript variable holds the stroke color.
+\end{variable}
+
+\subsection{Coloring math mode material}
+
+Coloring math mode material using \cs[no-index]{color_select:nn(n)} has some restrictions
+and often leads to spacing issues and/or poor input syntax. Avoiding generating
+\tn{mathord} atoms whilst coloring only those parts of the input which are
+required needs careful handling. The functionality here covers this important
+use case.
+
+\begin{function}[added = 2022-01-26, updated = 2024-12-24]
+{\color_math:nn, \color_math:nnn}
+\begin{syntax}
+\cs{color_math:nn} \Arg{color expression} \Arg{content}
+\cs{color_math:nnn} \Arg{model(s)} \Arg{value(s)} \Arg{content}
+\end{syntax}
+Works as for \cs[no-index]{color_select:n(n)} but applies color only to the math mode
+\meta{content}. The \meta{value(s)} are fully expanded before parsing.
+The function does not generate a group and the \meta{content}
+therefore retains its math atom states. Sub/superscripts are also properly
+handled.
+\end{function}
+
+\begin{variable}[added = 2022-01-26]{\l_color_math_active_tl}
+This list controls which tokens are considered as math active and
+should therefore be replaced by their definition during searching for
+sub/superscripts.
+\end{variable}
+
+\section{Multiple color models}
+
+When selecting or setting a color with an explicit model, it is possible
+to give values for more than one model at one time. This is particularly
+useful where automated conversion between models does not give the desired
+outcome. To do this, the list of models and list of values are both subdivided
+using |/| characters (as for the similar function in \pkg{xcolor}). For
+example, to save a color with explicit |cmyk| and |rgb| values, one could
+use
+===== L3ZH DOC SEGMENT 0011  (5 lines) =====
+The manually-specified conversion will be used in preference to automated
+calculation whenever the model(s) listed are used: both in expressions and
+when a fixed model is active.
+
+Similarly, the same syntax can be applied to directly selecting a color.
+===== L3ZH DOC SEGMENT 0012  (144 lines) =====
+Again, this list is used when a fixed model is active: the first entry is used
+unless there is a fixed model matching one of the other entries.
+
+\section{Exporting color specifications}
+
+The major use of color expressions is in setting typesetting output, but there
+are other places in which some form of color information is required. These
+may need data in a different format or using a different model to the internal
+representation. Thus a set of functions are available to export colors in
+different formats.
+
+Valid export targets are
+\begin{itemize}
+\item \texttt{backend} Two brace groups: the first containing the
+model, the second containing space-separated values appropriate
+for the model; this is the format required by backend functions
+of \pkg{expl3}
+\item \texttt{comma-sep-cmyk} Comma-separated cyan-magenta-yellow-black
+values
+\item \texttt{comma-sep-rgb} Comma-separated red-green-blue values
+suitable for use as a PDF annotation color
+\item \texttt{HTML} Uppercase two-digit hexadecimal values, expressing
+a red-green-blue color; the digits are \emph{not} separated
+\item \texttt{raw} Suitable for use directly in the output stream,
+in PDF, PostScript or SVG format; the exact details depend on the
+backend in use, and unlike the other formats, this export form
+is not sitable for re-parsing
+\item \texttt{space-sep-cmyk} Space-separated cyan-magenta-yellow-black
+values
+\item \texttt{space-sep-rgb} Space-separated red-green-blue values
+suitable for use as a PDF annotation color
+\end{itemize}
+
+\begin{function}{\color_export:nnN}
+\begin{syntax}
+\cs{color_export:nnN} \Arg{color expression} \Arg{format} \meta{tl var}
+\end{syntax}
+Parses the \meta{color expression} as described earlier,
+then converts to the \meta{format} specified and assigns the data to the
+\meta{tl var}.
+\end{function}
+
+\begin{function}[updated = 2024-12-24]{\color_export:nnnN}
+\begin{syntax}
+\cs{color_export:nnnN} \Arg{model} \Arg{value(s)} \Arg{format} \meta{tl var}
+\end{syntax}
+Expresses the combination of \meta{model} and \meta{value(s)} in an
+internal representation, then converts to the \meta{format} specified and
+assigns the data to the \meta{tl var}. The \meta{value(s)} are fully
+expanded before parsing.
+\end{function}
+
+\section{Creating new color models}
+\label{l3color:sec:new-models}
+
+Additional color models are required to support specialist workflows, for
+example those involving separations (see
+\url{https://helpx.adobe.com/indesign/using/spot-process-colors.html}
+for details of the use of separations in print). Color models may be split
+into families; for the standard device-based color models (\texttt{DeviceCMYK},
+\texttt{DeviceRGB}, \texttt{DeviceGray}), these are synonymous. This
+is not generally the case: see the PDF reference for more details. (Note that
+\pkg{l3color} uses the shorter names \texttt{cmyk}, etc.)
+
+\begin{function}{\color_model_new:nnn}
+\begin{syntax}
+\cs{color_model_new:nnn} \Arg{model} \Arg{family} \Arg{params}
+\end{syntax}
+Creates a new \meta{model} which is derived from the color model \meta{family}.
+The latter should be one of
+\begin{itemize}
+\item \texttt{DeviceN}
+\item \texttt{ICCBased}
+\item \texttt{Separation}
+\end{itemize}
+(The \meta{family} may be given in mixed case as-in the PDF reference:
+internally, case of these strings is folded.)
+Depending on the \meta{family}, one or more \meta{params} are mandatory or
+optional.
+\end{function}
+
+For a \texttt{Separation} space, there are three \emph{compulsory} keys.
+\begin{itemize}
+\item \texttt{name} The name of the Separation, for example the formal
+name of a spot color ink. Such a \meta{name} may contain spaces, etc.,
+which are not permitted in the \meta{model}.
+\item \texttt{alternative-model} An alternative device colorspace, one of
+\texttt{cmyk}, \texttt{rgb}, \texttt{gray} or \texttt{CIELAB}. The three
+parameter-based models work as described above; see below for
+details of CIELAB colors.
+\item \texttt{alternative-values} A comma-separated list of values
+appropriate to the \texttt{alternative-model}. This information is used by
+the PDF application if the \texttt{Separation} is not available.
+\end{itemize}
+
+CIELAB color separations are created using the
+\texttt{alternative-model = CIELAB} setting. These colors must also have an
+\texttt{illuminant} key, one of \texttt{a}, \texttt{c}, \texttt{e},
+\texttt{d50}, \texttt{d55}, \texttt{d65} or \texttt{d75}. The
+\texttt{alternative-values} in this case are the three parameters $L*$, $a*$
+and $b*$ of the CIELAB model. Full details of this device-independent color
+approach are given in the documentation to the \pkg{colorspace} package.
+
+CIELAB colors \emph{cannot} be converted into other device-dependent color
+spaces, and as such, mixing can only occur if colors set up using the CIELAB
+model are also given with an alternative parameter-based model. If that is
+not the case, \pkg{l3color} will fallback to using black as the colorant in
+any mixing.
+
+For a \texttt{DeviceN} space, there is one \emph{compulsory} key.
+\begin{itemize}
+\item \texttt{names} The names of the components of the \texttt{DeviceN}
+space. Each should be either the \meta{name} of a \texttt{Separation} model,
+a process color name (\texttt{cyan}, etc.) or the special name \texttt{none}.
+\end{itemize}
+
+For a \texttt{ICCBased} space, there is one \emph{compulsory} key.
+\begin{itemize}
+\item \texttt{file} The name of the file containing the profile.
+\end{itemize}
+
+\subsection{Color profiles}
+
+Color profiles are used to ensure color accuracy by linking to collaboration.
+Applying a profile can be used to standardize color which is otherwise
+device-dependent.
+
+\begin{function}[added = 2021-02-23]{\color_profile_apply:nn}
+\begin{syntax}
+\cs{color_profile_apply:nn} \Arg{profile} \Arg{model}
+\end{syntax}
+This function applies a \meta{profile} to one of the device \meta{models}.
+The profile will then apply to all color of the selected \meta{model}. The
+\meta{profile} should specify an ICC profile file. The \meta{model} has to
+be one the standard device models: \texttt{cmyk}, \texttt{gray} or
+\texttt{rgb}.
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3color} implementation}
+
+===== L3ZH DOC SEGMENT 0013  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0014  (37 lines) =====
+
+\subsection{Basics}
+
+\begin{variable}
+{\l_@@_current_tl}
+The color currently active for foreground (text, etc.) material.
+This is stored in the form of a color model followed by one or more
+values. There are four pre-defined models, three of which take numerical
+values in the range $[0,1]$:
+\begin{itemize}
+\item \texttt{gray \meta{gray}} Grayscale color with the \meta{gray}
+value running from $0$ (fully black) to $1$ (fully white)
+\item \texttt{cmyk \meta{cyan} \meta{magenta} \meta{yellow} \meta{black}}
+\item \texttt{rgb \meta{red} \meta{green} \meta{blue}}
+\end{itemize}
+Notice that the value are separated by spaces. There is a fourth pre-defined
+model using a string value and a numerical one:
+\begin{itemize}
+\item \texttt{spot \meta{name} \meta{tint}} A pre-defined spot color,
+where the \meta{name} should be a pre-defined string color name and the
+\meta{tint} should be in the range $[0,1]$.
+\end{itemize}
+
+Additional models may be created to allow mixing of spot colors. The
+number of data entries these require will depend on the number of
+colors to be mixed.
+\begin{texnote}
+The content of \cs{l_@@_current_tl} comprises two brace groups, the
+first containing the color model and the second containing the value(s)
+applicable in that model.
+\end{texnote}
+\end{variable}
+
+\begin{macro}{\color_group_begin:, \color_group_end:}
+Grouping for color is the same as using the basic \cs{group_begin:}
+and \cs{group_end:} functions.  However, for semantic reasons, they
+are renamed here.
+===== L3ZH DOC SEGMENT 0015  (5 lines) =====
+\end{macro}
+
+\begin{macro}{\color_ensure_current:}
+A driver-independent wrapper for setting the foreground color to the
+current color \enquote{now}.
+===== L3ZH DOC SEGMENT 0016  (3 lines) =====
+\end{macro}
+
+\begin{variable}{\current@color}
+===== L3ZH DOC SEGMENT 0017  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\s_@@_stop}
+Internal scan marks.
+===== L3ZH DOC SEGMENT 0018  (9 lines) =====
+\end{variable}
+
+\begin{macro}{\@@_select:N, \@@_select_math:N}
+\begin{macro}{\@@_select_auxi:nn, \@@_select_auxii:nn}
+Take an internal color specification and pass it to the driver. This code
+is needed to ensure the current color but will also be used by the
+higher-level material. For overall color selection, we set the classical
+\tn{current@color} either to a special case or the generic \enquote{raw}
+value: this is set up in the backend code.
+===== L3ZH DOC SEGMENT 0019  (5 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{variable}{\l_@@_current_tl}
+The current color, with the model and
+===== L3ZH DOC SEGMENT 0020  (25 lines) =====
+\end{variable}
+
+\subsection{Predefined color names}
+
+The ability to predefine colors with a name is a key part of this module and
+means there has to be a method for storing the results. At first sight, it
+seems natural to follow the usual \pkg{expl3} model and create a
+\texttt{color} variable type for the process. That would then allow both
+local and global colors, constant colors and the like. However, these names
+need to be accessible in some form at the user level, for selection of colors
+either simply by name or as part of a more complex expression. This does not
+require that the full name is exposed but does require that they can be
+looked up in a predictable way. As such, it is more useful to expose just the
+color names as part of the interface, with the result that only local color
+names can be created. (This is also seen for example in key creation in
+\pkg{l3keys}.) As a result, color names are declarative (no \texttt{new}
+functions).
+
+Since there is no need to manipulate colors \emph{en masse}, each is stored
+in a two-part structure: a \texttt{prop} for the colors themselves, and a
+\texttt{tl} for the default model for each color.
+
+\subsection{Setup}
+
+\begin{variable}{\l_@@_tmp_int, \l_@@_tmp_tl}
+===== L3ZH DOC SEGMENT 0021  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\s_@@_mark}
+Internal scan marks. \cs{s_@@_stop} is already defined in \pkg{l3color-base}.
+===== L3ZH DOC SEGMENT 0022  (5 lines) =====
+\end{variable}
+
+\begin{variable}{\l_@@_ignore_error_bool}
+Used to avoid issuing multiple errors if there is a change-of-model with
+input container an error.
+===== L3ZH DOC SEGMENT 0023  (8 lines) =====
+\end{variable}
+
+\subsection{Utility functions}
+
+\begin{macro}[pTF, EXP]{\color_if_exist:n}
+A simple wrapper to avoid needing to have the lookup repeated in too many
+places.To guard against a color created in a group, we need to test for
+entries in the |prop|.
+===== L3ZH DOC SEGMENT 0024  (4 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_model:N, \@@_values:N}
+Simple abstractions.
+===== L3ZH DOC SEGMENT 0025  (4 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_extract:nNN, \@@_extract:VNN}
+Recover the values for the standard model for a color.
+===== L3ZH DOC SEGMENT 0026  (24 lines) =====
+\end{macro}
+
+\subsection{Model conversion}
+
+\begin{macro}{\@@_convert:nnN, \@@_convert:VVN}
+\begin{macro}{\@@_convert:nnnN, \@@_convert:nVnN, \@@_convert:nnVN}
+\begin{macro}[EXP]
+{
+\@@_convert_gray_gray:w,
+\@@_convert_gray_rgb:w,
+\@@_convert_gray_cmyk:w,
+\@@_convert_cmyk_gray:w,
+\@@_convert_cmyk_rgb:w,
+\@@_convert_cmyk_cmyk:w,
+\@@_convert_rgb_gray:w,
+\@@_convert_rgb_rgb:w,
+\@@_convert_rgb_cmyk:w
+}
+\begin{macro}[EXP]{\@@_convert_rgb_cmyk:nnn}
+\begin{macro}[EXP]{\@@_convert_rgb_cmyk:nnnn}
+Model conversion is carried out using standard formulae for base models,
+as described in the manual for \pkg{xcolor} (see also the \emph{PostScript
+Language Reference Manual}). For other models direct conversion might not
+be defined, so we go through the fallback models if necessary.
+===== L3ZH DOC SEGMENT 0027  (2 lines) =====
+These rather odd values are based on \textsc{ntsc} television: the set are
+used for the |cmyk| conversion.
+===== L3ZH DOC SEGMENT 0028  (9 lines) =====
+The conversion from |rgb| to |cmyk| is the most complex: a two-step
+procedure which requires \emph{black generation} and \emph{undercolor
+removal} functions. The PostScript reference describes them as
+device-dependent, but following \pkg{xcolor} we assume they are linear.
+Moreover, as the likelihood of anyone using a non-unitary matrix here is
+tiny, we simplify and treat those two concepts as no-ops. To allow code
+sharing with parsing of |cmy| values, we have an intermediate function
+here (\cs{@@_convert_rgb_cmyk:nnn}) which actually takes |cmy| values
+as input.
+===== L3ZH DOC SEGMENT 0029  (12 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{Color expressions}
+
+\begin{variable}
+{\l_@@_model_tl, \l_@@_value_tl, \l_@@_next_model_tl, \l_@@_next_value_tl}
+Working space to store the color data whilst doing calculations: keeping
+it on the stack is attractive but gets tricky (return is non-trivial).
+===== L3ZH DOC SEGMENT 0030  (25 lines) =====
+\end{variable}
+
+\begin{macro}{\@@_parse:nN}
+\begin{macro}{\@@_parse_aux:nN}
+\begin{macro}{\@@_parse_eq:Nn}
+\begin{macro}{\@@_parse_eq:nNn}
+\begin{macro}{\@@_parse:Nw}
+\begin{macro}{\@@_parse_loop_init:Nnn}
+\begin{macro}{\@@_parse_loop:w}
+\begin{macro}{\@@_parse_loop_check:nn}
+\begin{macro}{\@@_parse_loop:nn}
+\begin{macro}{\@@_parse_gray:n, \@@_parse_std:n}
+\begin{macro}{\@@_parse_break:w}
+\begin{macro}{\@@_parse_end:}
+\begin{macro}[EXP]{\@@_parse_mix:Nnnn, \@@_parse_mix:NVVn}
+\begin{macro}[EXP]{\@@_parse_mix:nNnn}
+\begin{macro}[EXP]
+{
+\@@_parse_mix_gray:nw ,
+\@@_parse_mix_rgb:nw  ,
+\@@_parse_mix_cmyk:nw
+}
+The main function for parsing color expressions removes actives but
+otherwise expands, then starts working through the expression itself.
+At the end, we apply the payload.
+===== L3ZH DOC SEGMENT 0031  (3 lines) =====
+Before going to all of the effort of parsing an expression, these two
+precursor functions look for a pre-defined name, either on its own or
+with a trailing |!| (which is the same thing).
+===== L3ZH DOC SEGMENT 0032  (3 lines) =====
+Here, we have to allow for the case where there is a fixed model:
+that can't be swept up by generic conversion as we are dealing with a
+named color.
+===== L3ZH DOC SEGMENT 0033  (3 lines) =====
+Once we establish that a full parse is needed, the next job is to get the
+detail of the first color. That will determine the model we use for the
+calculation: splitting here makes checking that a bit easier.
+===== L3ZH DOC SEGMENT 0034  (10 lines) =====
+This is the loop proper: there can be an open-ended set of colors to parse,
+separated by |!| tokens. There are a few cases to look out for. At the end
+of the expression and with we find a mix of $100$ then we simply skip the
+next color entirely (we can't stop the loop as there might be a further
+valid color to mix in). On the other hand, if we get a mix of $0$ then
+drop everything so far and start again. There is also a trailing
+|white| to \enquote{read in} if the final explicit data is a mix.
+Those conditions are separate from actually looping, which is therefore
+sorted out by checking if we have further data to process: in contrast
+to \pkg{xcolor}, we don't allow |!!| so the test can be simplified.
+===== L3ZH DOC SEGMENT 0035  (3 lines) =====
+As these are unusual cases, we accept slower performance here for clearer
+code: check for the error conditions, handle the boundary cases after
+that.
+===== L3ZH DOC SEGMENT 0036  (6 lines) =====
+The \enquote{payload} of calculation in the loop first. If the model for
+the upcoming color is different from that of the existing (partial) color,
+convert the model. For |gray| the two are flipped round so that the outcome
+is something with \enquote{real} color. We are then in a position to do the
+actual calculation itself. The two auxiliaries here give us a way to break
+the loop should an invalid name be found.
+===== L3ZH DOC SEGMENT 0037  (2 lines) =====
+The \texttt{gray} model needs special handling: the models need to be
+swapped: we do that using a dedicated function.
+===== L3ZH DOC SEGMENT 0038  (2 lines) =====
+Do the vector arithmetic: mainly a question of shuffling input, along
+with one pre-calculation to keep down the use of division.
+===== L3ZH DOC SEGMENT 0039  (24 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_model_gray:w, \@@_parse_model_rgb:w,
+\@@_parse_model_cmyk:w
+}
+\begin{macro}[EXP]{\@@_parse_number:n}
+\begin{macro}[EXP]{\@@_parse_number:w}
+Turn the input into internal form, also tidying up the number quickly.
+===== L3ZH DOC SEGMENT 0040  (26 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_model_Gray:w, \@@_parse_model_hsb:w,
+\@@_parse_model_Hsb:w, \@@_parse_model_HSB:w,
+\@@_parse_model_HTML:w, \@@_parse_model_RGB:w
+}
+\begin{macro}[EXP]{\@@_parse_model_hsb:nnn, \@@_parse_model_hsb_aux:nnn}
+\begin{macro}[EXP]{\@@_parse_model_hsb:nnnn}
+\begin{macro}[EXP]{\@@_parse_model_hsb:nnnnn}
+\begin{macro}[EXP]
+{
+\@@_parse_model_hsb_0:nnnn ,
+\@@_parse_model_hsb_1:nnnn ,
+\@@_parse_model_hsb_2:nnnn ,
+\@@_parse_model_hsb_3:nnnn ,
+\@@_parse_model_hsb_4:nnnn ,
+\@@_parse_model_hsb_5:nnnn
+}
+\begin{macro}[EXP]{\@@_parse_model_wave:w}
+\begin{macro}[EXP]
+{\@@_parse_model_wave_auxi:nn, \@@_parse_model_wave_auxii:nn}
+\begin{macro}[EXP]{\@@_parse_model_wave_rho:n}
+===== L3ZH DOC SEGMENT 0041  (5 lines) =====
+The conversion here is non-trivial but is described at length
+in the \pkg{xcolor} manual. For ease, we calculate the integer
+and fractional parts of the hue first, then use them to work out the
+possible values for $r$, $g$ and $b$ before putting them in the correct
+places.
+===== L3ZH DOC SEGMENT 0042  (3 lines) =====
+Following the description in the \pkg{xcolor} manual. As we always use |rgb|,
+there is no need to find the sixth, we just pas the information straight
+to the |hsb| auxiliary defined earlier.
+===== L3ZH DOC SEGMENT 0043  (11 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_parse_model_cmy:w}
+Simply pass data to the conversion functions.
+===== L3ZH DOC SEGMENT 0044  (12 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_parse_model_tHsb:w}
+\begin{macro}{\@@_parse_model_tHsb:n}
+\begin{macro}{\@@_parse_model_tHsb:nw}
+There are three stages to the process here: bring the |tH| argument into
+the normal range, divide through to get to |hsb| and finally convert that
+to |rgb|. The final stage can be delegated to the parsing function for
+|hsb|, and the conversion from |Hsb| to |hsb| is trivial, so the main focus
+here is the first stage. We use a simple expandable loop to do the work,
+and we implement the equation given in the \pkg{xcolor} manual
+(number~85 there) as a simple expression.
+===== L3ZH DOC SEGMENT 0045  (7 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_parse_model_&spot:w}
+We cannot extract data here from that passed by \pkg{xcolor}, so
+we fall back on a black tint. 
+===== L3ZH DOC SEGMENT 0046  (16 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_model_linearrgb:nnn}
+\begin{macro}[EXP]{\@@_parse_model_linearrgb_aux:n}
+Encode the tristimulus values of the sRGB primaries according to sRGB.
+That is, take the actual physical light intensities of the primaries
+defined by the default RGB color space sRGB
+(\href{https://webstore.iec.ch/en/publication/6168}{IEC 61966-2-1}) and
+transform them with the gamma function defined in the same
+standard\footnote{For background information see
+\url{https://www.w3.org/Graphics/Color/sRGB}.}:
+\[ x_{\mathrm{standard}} = \left\{\begin{array}{ll}
+12.92 \cdot x & x<0.0031308 \\
+1.055 \cdot x^{1/2.4} - 0.055 & x\ge0.0031308
+\end{array}\right. \]
+Additionally clip values to the range $[0,1]$.
+===== L3ZH DOC SEGMENT 0047  (26 lines) =====
+\end{macro}
+\end{macro}
+\begin{macro}[EXP]
+{
+\@@_parse_model_lms:nnn     ,
+\@@_parse_model_cbrtlms:nnn ,
+\@@_parse_model_oklab:nnn
+}
+\begin{macro}[EXP]{\@@_parse_model_oklab:w}
+The \href{https://bottosson.github.io/posts/oklab}{Oklab color space} is
+defined by first transforming the physical light intensity to the
+biophysical responses of the L, M and S cones in a typical human eye, then
+taking those responses to the power of $\frac{1}{3}$ (which approximately
+fits human lightness perception), and finally applying one more matrix
+transformation $M_{2}$ to obtain handy $L$, $a$, and $b$ values. Here, we
+just go the other way round:
+
+First, transform $L$, $a$ and $b$ into the cube roots of $l$, $m$ and $s$
+cone response intensities using the inverse of Oklab's defining matrix
+$M_{2}$:
+\[ \left(\begin{array}{c} l' \\ m' \\ s' \end{array}\right)
+= \left(\begin{array}{ccc}
+1 &   0.3963377774 &   0.2158037573 \\
+1 & - 0.1055613458 & - 0.0638541728 \\
+1 & - 0.0894841775 & - 1.2914855480
+\end{array}\right) \left(\begin{array}{c} L \\ a \\ b \end{array}\right) \]
+===== L3ZH DOC SEGMENT 0048  (3 lines) =====
+Next, take those cube roots to the power of $3$ to obtain the actual cone
+responses:
+\[ l = l'^{3}, \quad m = m'^{3}, \quad s = s'^{3} \]
+===== L3ZH DOC SEGMENT 0049  (8 lines) =====
+Finally, transform $l$, $m$ and $s$ cone responses to linear sRGB
+intensity.
+\[ \left(\begin{array}{c} r \\ g \\ b \end{array}\right)
+= \left(\begin{array}{ccc}
+4.0767416621 & - 3.3077115913 &   0.2309699292 \\
+-1.2684380046 &   2.6097574011 & - 0.3413193965 \\
+-0.0041960863 & - 0.7034186147 &   1.7076147010
+\end{array}\right) \left(\begin{array}{c} l \\ m \\ s \end{array}\right) \]
+===== L3ZH DOC SEGMENT 0050  (1 lines) =====
+The actual parse macro with \emph{weird} signature.
+===== L3ZH DOC SEGMENT 0051  (7 lines) =====
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_model_oklch:w}
+Oklch is Oklab in cylinder coordinates with lightness
+$L\in\left[0,1\right]$, chroma $c$ giving the color intensity in values up
+to around $0.35$ and hue $h$ given in degrees (typically given as value
+from $0$ to $360$):
+\[ L = L, \quad a = h \cdot \cos(c), \quad b = h \cdot \sin(c) \]
+===== L3ZH DOC SEGMENT 0052  (7 lines) =====
+\end{macro}
+\end{macro}
+
+\subsection{Selecting colors (and color models)}
+
+\begin{variable}{\l_color_fixed_model_tl}
+For selecting a single fixed model.
+===== L3ZH DOC SEGMENT 0053  (5 lines) =====
+\end{variable}
+
+\begin{macro}{\@@_check_model:N}
+\begin{macro}{\@@_check_model:nn}
+Check that the model in use is the one required.
+===== L3ZH DOC SEGMENT 0054  (8 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_finalize_current:}
+A backend-neutral location for \enquote{last minute} manipulations before
+handing off to the backend code.  We set the special |.| syntax here: this
+will therefore always be available. The finalization is separate from the
+main function so it can also be applied to e.g., page color.
+===== L3ZH DOC SEGMENT 0055  (13 lines) =====
+\end{macro}
+
+\begin{macro}{\color_select:n, \color_select:V}
+\begin{macro}
+{\color_select:nn, \color_select:nV, \color_select:Vn, \color_select:VV}
+\begin{macro}{\@@_select_main:Nnn}
+\begin{macro}{\@@_select_main:Nw, \@@_select_loop:Nw}
+\begin{macro}{\@@_select:nnN}
+\begin{macro}{\@@_select_swap:Nnn}
+Parse the input expressions then get the backend to actually activate
+them. The main complexity here is the need to check through multiple models.
+That is done \enquote{locally} here as the approach is subtly different to
+when different models are being stored.
+===== L3ZH DOC SEGMENT 0056  (3 lines) =====
+If the first color model is the fixed one, or if there is no fixed
+model, we don't need most of the data: just set up and apply the backend
+function.
+===== L3ZH DOC SEGMENT 0057  (3 lines) =====
+If a fixed model applies, we need to check each possible value in order.
+If there is no hit at all, fall back on the generic formula-based
+interchange.
+===== L3ZH DOC SEGMENT 0058  (15 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{Math color}
+
+The approach here is the same as for the \LaTeXe{} \cs{mathcolor} command,
+but as we are working at the \pkg{expl3} level we can make some minor
+changes.
+
+\begin{macro}{\l_color_math_active_tl}
+Tokens representing active sub/superscripts.
+===== L3ZH DOC SEGMENT 0059  (6 lines) =====
+\end{macro}
+
+\begin{macro}{\g_@@_math_seq}
+Not all engines have multiple color stacks, and at the same time we are
+not expecting breaking within a colored math fragment. So we track the
+color stack ourselves.
+===== L3ZH DOC SEGMENT 0060  (9 lines) =====
+\end{macro}
+
+\begin{macro}{\color_math:nn}
+\begin{macro}{\color_math:nnn}
+\begin{macro}{\@@_math:nn}
+The basic set up here is relatively simple: store the current color,
+parse the new color as-normal, then switch color before inserting the
+tokens we are asked to change. The tricky part is right at the end,
+handling the reset.
+===== L3ZH DOC SEGMENT 0061  (21 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\@@_math_scan:w      ,
+\@@_math_scan_auxi:  ,
+\@@_math_scan_auxii: ,
+\@@_math_scan_end:
+}
+The complication when changing the color back is due to the fact
+that the \cs{color_math:nn(n)} may be followed by \verb=^= or \verb=_=
+or the hidden superscript (for example \texttt{'}) and its argument may
+end in a \tn{mathop} in which case the sub- and superscripts may be
+attached as \cs{limits} instead of after the material. All cases
+need separate treatment. To avoid repeatedly collecting the same
+token, we first check for an alignment tab: assuming we don't have
+one of those, we can \enquote{recycle} \cs{l_peek_token} safely.
+As we have an explicit \cs{c_alignment_token}, there needs to be
+an align-safe group present.
+===== L3ZH DOC SEGMENT 0062  (4 lines) =====
+Dealing with literal |_| and |^| is easy, and as we have exactly two cases,
+we can hard-code this. We use a hard-coded list for limits: these are all
+primitives. The \cs{use_none:n} here also removes the test token so it is
+left just in the right place.
+===== L3ZH DOC SEGMENT 0063  (2 lines) =====
+The one final case to handle is math-active tokens, most obviously
+\texttt{'}, as these won't be covered earlier.
+===== L3ZH DOC SEGMENT 0064  (7 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_math_scripts:Nw}
+\begin{macro}{\@@_math_script_aux:N}
+The tricky part of handling sub and superscripts is that we have
+to reset color to the one that is on the stack but reset it back
+to what it was before to allow for cases like
+===== L3ZH DOC SEGMENT 0065  (15 lines) =====
+Here, \TeX{} constructs a \cs{vbox} stacking subscript, summation
+sign, and superscript. So technically the superscript comes first
+and the \cs{sum} that should get colored red is the middle.
+
+The approach here is to set up a brace group immediately after the 
+script token, then to set the color appropriately in that argument.
+We need an extra group to keep the color contained, and as we
+need to allow for an explicit closing brace in the source, the
+inner group also is a brace one rather than \cs{group_begin:}-based.
+At the end of the outer group we need to insert \cs{@@_math_scan:w}
+to continue the search for a second script token.
+
+Notice that here we \emph{don't} need to use the math-specific
+color selector as we can allow the
+|\group_insert_after:N \@@_backend_reset:| to operate normally.
+===== L3ZH DOC SEGMENT 0066  (2 lines) =====
+Deal with the case where we do not have an explicit brace pair in the
+source.
+===== L3ZH DOC SEGMENT 0067  (8 lines) =====
+\end{macro}
+\end{macro}
+
+\subsection{Fill and stroke color}
+
+\begin{macro}{\color_fill:n, \color_stroke:n}
+\begin{macro}{\color_fill:nn, \color_stroke:nn}
+\begin{macro}{\@@_draw:nnn}
+===== L3ZH DOC SEGMENT 0068  (8 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{Defining named colors}
+
+\begin{variable}{\l_@@_named_tl}
+Space to store the detail of the named color.
+===== L3ZH DOC SEGMENT 0069  (16 lines) =====
+\end{variable}
+
+\begin{macro}{\color_set:nn}
+\begin{macro}{\@@_set:nnn}
+\begin{macro}{\@@_set:nn}
+\begin{macro}{\@@_set:nnw}
+\begin{macro}{\color_set:nnn, \@@_set_aux:nnn}
+\begin{macro}{\@@_set_colon:nnw}
+\begin{macro}{\@@_set_loop:nw}
+\begin{macro}{\color_set_eq:nn}
+Defining named colors means working through the model list and saving
+both the \enquote{main} color and any equivalents in other models. Even
+if there is only one model, we store a |prop| as well as a |tl|, as there
+could be grouping weirdness, etc. When setting using an expression,
+we need to avoid any fixed model issues, which is done without a group as
+in \pkg{l3keys}.
+===== L3ZH DOC SEGMENT 0070  (6 lines) =====
+When setting an expression-based color, there could be multiple model
+data available for one or more of the input colors. Where that is true for
+the \emph{first} named color in an expression, we re-parse the expression
+when they are also parameter-based: only |cmyk|, |gray| and |rgb| make
+any sense here. There is a bit of a performance hit but this should be
+rare and taking place during set-up.
+===== L3ZH DOC SEGMENT 0071  (10 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+A small set of colors are always defined.
+===== L3ZH DOC SEGMENT 0072  (4 lines) =====
+
+\begin{variable}{\l_@@_named_._prop, \l_@@_named_._tl}
+A special named color: this is always defined though not fixed in
+definition.
+===== L3ZH DOC SEGMENT 0073  (8 lines) =====
+\end{variable}
+
+\subsection{Exporting colors}
+
+\begin{macro}{\color_export:nnN}
+\begin{macro}{\color_export:nnnN}
+\begin{macro}{\@@_export:nN}
+\begin{macro}{\@@_export:nnnN}
+===== L3ZH DOC SEGMENT 0074  (7 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_export_format_backend:nnN}
+Simple.
+===== L3ZH DOC SEGMENT 0075  (4 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_export_format_raw:nnN}
+Pass along to get the raw value.
+===== L3ZH DOC SEGMENT 0076  (4 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_export:nnnNN}
+A generic auxiliary for cases where only one model is appropriate.
+===== L3ZH DOC SEGMENT 0077  (10 lines) =====
+\end{macro}
+
+\begin{variable}
+{
+\c_@@_export_comma-sep-cmyk_tl ,
+\c_@@_export_comma-sep-rgb_tl  ,
+\c_@@_export_HTML_tl           ,
+\c_@@_export_space-sep-cmyk_tl ,
+\c_@@_export_space-sep-rgb_tl
+}
+===== L3ZH DOC SEGMENT 0078  (9 lines) =====
+\end{variable}
+
+\begin{macro}
+{
+\@@_export_format_comma-sep-cmyk:nnN ,
+\@@_export_format_comma-sep-rgb:nnN  ,
+\@@_export_format_space-sep-cmyk:nnN ,
+\@@_export_format_space-sep-rgb:nnN
+}
+===== L3ZH DOC SEGMENT 0079  (3 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_export_space-sep-cmyk:Nw, \@@_export_comma-sep-cmyk:Nw}
+===== L3ZH DOC SEGMENT 0080  (11 lines) =====
+\end{macro}
+
+\begin{macro}
+{
+\@@_export_comma-sep-rgb:Nw ,
+\@@_export_HTML:Nw          ,
+\@@_export_space-sep-rgb:Nw
+}
+\begin{macro}[EXP]{\@@_export_HTML:n}
+\textsc{html} values must be given in |rgb|: we force conversion if
+required, then do some simple maths.
+===== L3ZH DOC SEGMENT 0081  (6 lines) =====
+\end{macro}
+\end{macro}
+
+\subsection{Additional color models}
+
+\begin{variable}{\l_@@_tmp_prop}
+===== L3ZH DOC SEGMENT 0082  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\g_@@_model_int}
+A tracker for the total number of new models.
+===== L3ZH DOC SEGMENT 0083  (6 lines) =====
+\end{variable}
+
+\begin{variable}
+{\c_@@_fallback_cmyk_tl, \c_@@_fallback_gray_tl, \c_@@_fallback_rgb_tl}
+For every colorspace, we define one of the base colorspaces as a fallback.
+The base colorspaces themselves are their own fallback.
+===== L3ZH DOC SEGMENT 0084  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\g_@@_colorants_prop}
+Mapping from names to colorants.
+===== L3ZH DOC SEGMENT 0085  (13 lines) =====
+\end{variable}
+
+\begin{variable}
+{
+\c_@@_model_whitepoint_CIELAB_a_tl   ,
+\c_@@_model_whitepoint_CIELAB_b_tl   ,
+\c_@@_model_whitepoint_CIELAB_e_tl   ,
+\c_@@_model_whitepoint_CIELAB_d50_tl ,
+\c_@@_model_whitepoint_CIELAB_d55_tl ,
+\c_@@_model_whitepoint_CIELAB_d65_tl ,
+\c_@@_model_whitepoint_CIELAB_d75_tl
+}
+Whitepoint data for the CIELAB profiles.
+===== L3ZH DOC SEGMENT 0086  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\c_@@_model_range_CIELAB_tl}
+The range for CIELAB color spaces.
+===== L3ZH DOC SEGMENT 0087  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\g_@@_alternative_model_prop}
+For tracking the alternative model set up for separations, etc.
+===== L3ZH DOC SEGMENT 0088  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\g_@@_alternative_values_prop}
+Same for the values: a bit more involved.
+===== L3ZH DOC SEGMENT 0089  (8 lines) =====
+\end{variable}
+
+\begin{macro}{\color_model_new:nnn, \@@_model_new:nnn}
+Set up a new model: in general this has to be handled by a family-dependent
+function. To avoid some \enquote{interesting} questions with casing, we
+fold the case of the family name. The key--value list should always be
+present, so we convert it up-front to a |prop|, then deal with the detail
+on a per-family basis.
+===== L3ZH DOC SEGMENT 0090  (5 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_model_init:nnn, \@@_model_init:nne}
+A shared auxiliary to do the basics of setting up a new model: reserve a
+number, create a white-equivalent, set up links to the backend.
+===== L3ZH DOC SEGMENT 0091  (16 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_model_separation:n}
+\begin{macro}{\@@_model_separation:nn}
+\begin{macro}{\@@_model_separation:nnn}
+\begin{macro}{\@@_model_separation:w}
+\begin{macro}
+{
+\@@_model_separation_cmyk:nnnnnn ,
+\@@_model_separation_gray:nnnnnn ,
+\@@_model_separation_rgb:nnnnnn
+}
+\begin{macro}{\@@_model_convert:nnn}
+\begin{macro}{\@@_model_separation_CIELAB:nnnnnn}
+\begin{macro}{\@@_model_separation_CIELAB:nnnnnnn}
+Separations must have a \enquote{real} name, which is pretty easy to find.
+===== L3ZH DOC SEGMENT 0092  (2 lines) =====
+We have two keys to find at this stage: the alternative space model
+and linked values.
+===== L3ZH DOC SEGMENT 0093  (9 lines) =====
+As each alternative space leads to a different requirement for conversion,
+and as there are only a small number of choices, we manually split the data
+and then set up. Notice that mixing tints is really just the same
+as mixing \texttt{gray}. The \texttt{white} color is special, as it allows
+tints to be adjusted without an additional color space. To make sure the
+data is set for that at all group levels, we need to work on a per-level
+basis. Within the output, only the set-up needs the \enquote{real} name
+of the colorspace: we use a simple tracking number for general usage
+as this is a clear namespace without issues of escaping chars.
+===== L3ZH DOC SEGMENT 0094  (1 lines) =====
+Generic model conversion \emph{via} an alternative intermediate.
+===== L3ZH DOC SEGMENT 0095  (2 lines) =====
+Setting up for CIELAB needs a bit more work: there is the illuminant and
+the need for an appropriate object.
+===== L3ZH DOC SEGMENT 0096  (5 lines) =====
+If a CIELAB space is being set up, we need the illuminant, then create
+the appropriate set up. At present, this doesn't include \texttt{BlackPoint}
+or \texttt{Range} data, but that may be added later. As CIELAB colors
+cannot be converted to anything else, we fallback to producing black in the
+gray colorspace: the user should set up a second model for colors set up this way.
+===== L3ZH DOC SEGMENT 0097  (56 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_model_devicen:n}
+\begin{macro}{\@@_model_devicen:nn}
+\begin{macro}{\@@_model_devicen:nnn}
+\begin{macro}{\@@_model_devicen:nnnn}
+\begin{macro}
+{
+\@@_model_devicen_parse_1:nn ,
+\@@_model_devicen_parse_2:nn ,
+\@@_model_devicen_parse_3:nn ,
+\@@_model_devicen_parse_4:nn ,
+\@@_model_devicen_parse_generic:nn
+}
+\begin{macro}[EXP]{\@@_model_devicen_parse:nw}
+\begin{macro}[EXP]{\@@_model_devicen_mix:nw}
+\begin{macro}{\@@_model_devicen_init:nnn}
+\begin{macro}{\@@_model_devicen_init:nnnn}
+\begin{macro}{\@@_model_devicen_transform:w}
+\begin{macro}
+{
+\@@_model_devicen_transform_1:nnnnn ,
+\@@_model_devicen_transform_3:nnnnn ,
+\@@_model_devicen_transform_4:nnnnn ,
+}
+\begin{macro}{\@@_model_devicen_transform:nnn}
+\begin{macro}[EXP]{\@@_model_devicen_colorant:n}
+\begin{macro}{\@@_model_devicen_convert:nnn}
+\begin{macro}
+{
+\@@_model_devicen_convert_cmyk:n ,
+\@@_model_devicen_convert_gray:n ,
+\@@_model_devicen_convert_rgb:n
+}
+\begin{macro}{\@@_model_devicen_convert:nnnn}
+\begin{macro}[EXP]{\@@_model_devicen_convert:n, \@@_model_devicen_convert_aux:n}
+\begin{macro}[EXP]{\@@_model_devicen_convert:w}
+\begin{macro}[EXP]{\@@_convert_devicen_cmyk:nnnnw}
+\begin{macro}[EXP]{\@@_convert_devicen_cmyk:nnnnnnnnn}
+\begin{macro}[EXP]{\@@_convert_devicen_cmyk_aux:nnnnw}
+\begin{macro}[EXP]{\@@_convert_devicen_gray:nw}
+\begin{macro}[EXP]{\@@_convert_devicen_gray:nnn}
+\begin{macro}[EXP]{\@@_convert_devicen_gray_aux:nw}
+\begin{macro}[EXP]{\@@_convert_devicen_rgb:nnnw}
+\begin{macro}[EXP]{\@@_convert_devicen_rgb:nnnnnnn}
+\begin{macro}[EXP]{\@@_convert_devicen_rgb_aux:nnnw}
+We require a list of component names here: one might call them colorants,
+but it's convenient to use \TeX{} names instead so we slightly adjust the
+terminology.
+===== L3ZH DOC SEGMENT 0098  (2 lines) =====
+All valid models will have an alternative listed, either hard-coded for
+the core device ones, or dynamically added for Separations, etc.
+===== L3ZH DOC SEGMENT 0099  (3 lines) =====
+We now complete the data we require by first finding out how many
+colorants there are, then moving on to begin constructing the function
+required to map to the alternative color space.
+===== L3ZH DOC SEGMENT 0100  (4 lines) =====
+At this stage, we have checked everything is in place, so we can set up
+the \TeX{} and backend data structures. As for separations, it's not really
+possible in general to have a fallback, so we simply provide
+\enquote{black} for each element.
+===== L3ZH DOC SEGMENT 0101  (4 lines) =====
+For short lists of DeviceN colors, we can use hand-tuned parsing. This
+lines up with other models, where we allow for up to four components. For
+larger spaces, rather than limit artificially, we use a somewhat slow
+approach based on open-ended commas-lists.
+===== L3ZH DOC SEGMENT 0102  (19 lines) =====
+To construct the tint transformation, we have to use PostScript. The
+aim is to have the final tint for each device colorant as
+\[
+1 - \prod_{n} (1 - X_{n} D_{X_{n}})
+\]
+where $X$ is a DeviceN colorant and $D$ is the amount of device colorant
+that the DeviceN colorant maps to. At the start of the process, the
+PostScript stack will contain the $X_{n}$ values, whilst we have the
+$D$ values on a per-DeviceN colorant basis. The more convenient approach
+for us is therefore to take each DeviceN colorant in turn and find the
+value $1 - X_{n} D_{X_{n}}$, multiplying as we go, and finalize with the
+subtraction. That contrasts to \pkg{colorspace}: it splits the process
+up by process color, which works better when you have a fixed list
+of colorants. (\pkg{colorspace} only supports up to $4$ DeviceN colors,
+and only \texttt{cmyk} as the alternative space.) To set this up,
+we first need to know the number of values in the target color space:
+this is easily handled as there are a very small range of possibles.
+Once we have that information, it's relatively easy to build the required
+PostScript using some generic code.
+===== L3ZH DOC SEGMENT 0103  (9 lines) =====
+As we always need to split the alternative values into parts, we use a
+shared auxiliary and only use a minimal difference between code paths.
+Construction of the tint transformation is as far as possible done using
+loops, which means there are some inefficiencies for device colors in
+the \texttt{DeviceN} space: we roll the stack one-at-a-time even if there
+is a potential shortcut. However, that way there is nothing to special-case.
+Once this is sorted, we can write the tint transform object, which will
+remain as the last object until we sort out the final step: the colorant
+list.
+===== L3ZH DOC SEGMENT 0104  (4 lines) =====
+Here we need to set up conversion from the DeviceN space to the alternative
+at the \TeX{} level. This also means supplying methods for inter-converting
+to other parameter-based spaces. Essentially the approach is exactly the same
+as the PostScript, just expressed in \TeX{} terms.
+===== L3ZH DOC SEGMENT 0105  (32 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{variable}{\c_@@_icc_colorspace_signatures_prop}
+The signatures in the ICC file header indicating the underlying
+colorspace.  We map it to three values: The number of components,
+the values corresponding to white, and the range.
+===== L3ZH DOC SEGMENT 0106  (6 lines) =====
+\end{variable}
+\begin{macro}{\@@_model_iccbased:n}
+\begin{macro}{\@@_model_iccbased:nn}
+\begin{macro}{\@@_model_iccbased:nnn, \@@_model_iccbased_aux:nnn}
+For an ICC profile, we need a file name and a number of components. The
+file name is processed here so the backend can treat it as a string.
+===== L3ZH DOC SEGMENT 0107  (3 lines) =====
+Here, we can use the same internals as for DeviceN approach as we know the
+number of components. No conversion is possible, so there is no need
+to worry about that at all.
+===== L3ZH DOC SEGMENT 0108  (15 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{Applying profiles}
+
+\begin{macro}{\color_profile_apply:nn, \@@_profile_apply:nn}
+\begin{macro}
+{
+\@@_profile_apply_gray:n ,
+\@@_profile_apply_rgb:n  ,
+\@@_profile_apply_cmyk:n
+}
+With a limited range of outcomes, this is largely about getting data to the
+backend.
+===== L3ZH DOC SEGMENT 0109  (9 lines) =====
+\end{macro}
+\end{macro}
+
+\subsection{Diagnostics}
+
+\begin{macro}{\color_show:n, \color_log:n, \@@_show:Nn}
+\begin{macro}[EXP]{\@@_show:n}
+Extract the information about a color and format for the user: the approach
+is similar to the keys module here.
+===== L3ZH DOC SEGMENT 0110  (5 lines) =====
+\end{macro}
+\end{macro}
+
+\subsection{Messages}
+
+===== L3ZH DOC SEGMENT 0111  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0112  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0113  (4 lines) =====
+
+\end{implementation}
+
+\PrintIndex

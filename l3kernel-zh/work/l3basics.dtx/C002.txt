@@ -1,0 +1,735 @@
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3basics} 模块\\ 基本定义^^A
+}
+
+\author{^^A
+The \LaTeX{} 项目\thanks
+{^^A
+电子邮件：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+顾名思义，本模块存放本套内核中大多数或全部其他模块
+都需要使用的一些基本定义。
+
+这里描述那些在各处大量使用的函数。
+我们指的是与控制序列的构造和测试
+相关的函数。此外还涵盖条件处理的
+基本部分；与具体数据类型相关的条件处理，
+在各数据类型对应的专门模块中
+描述。
+
+\section{空操作函数}
+
+\begin{function}[EXP]{\prg_do_nothing:}
+\begin{syntax}
+\cs{prg_do_nothing:}
+\end{syntax}
+一个完全不做任何事的可展开函数：
+一次展开后在输入流中不留任何内容。
+\end{function}
+
+\begin{function}{\scan_stop:}
+\begin{syntax}
+\cs{scan_stop:}
+\end{syntax}
+一个不做任何事的不可展开函数。展开时不会消失，
+但不产生任何排版输出。
+\end{function}
+
+\section{成组处理}
+
+\begin{function}{\group_begin:, \group_end:}
+\begin{syntax}
+\cs{group_begin:}
+\cs{group_end:}
+\end{syntax}
+这两个函数为定义目的开始和结束一个组。
+除非以全局方式进行，赋值都在组内局部有效。
+（本规则的少数例外将在本文档其他处必要时说明。）
+每个 \cs{group_begin:}
+必须与一个 \cs{group_end:} 配对，
+尽管二者不必出现在同一个函数内。事实上，
+常常需要在一个函数内开始组、在另一个函数内结束组，
+例如在需要使用非标准字符类别码时。
+\begin{texnote}
+它们就是 \TeX{} 原语 \tn{begingroup} 与 \tn{endgroup}。
+\end{texnote}
+\end{function}
+
+\begin{function}{\group_insert_after:N}
+\begin{syntax}
+\cs{group_insert_after:N} \meta{记号}
+\end{syntax}
+把 \meta{记号} 添加到待插入 \meta{记号} 列表中，
+该列表将在当前组层级结束时被插入。
+待插入的 \meta{记号} 列表在组开始时为空：
+可以多次调用 \cs{group_insert_after:N} 来构建
+插入列表，每次添加一个 \meta{记号}。当前组
+层级可以由 \cs{group_end:} 函数关闭，也可以由一个记号关闭，
+该记号的字符类别码为 $2$（close-group），即 ^^A{
+在标准字符类别码下为 |}|。
+\begin{texnote}
+这是 \TeX{} 原语 \tn{aftergroup}。
+\end{texnote}
+\end{function}
+
+\begin{function}[added = 2021-05-11]{\group_show_list:, \group_log_list:}
+\begin{syntax}
+\cs{group_show_list:}
+\cs{group_log_list:}
+\end{syntax}
+向终端（或日志文件）显示当前已打开的
+各组的列表。这用于追踪问题所在。
+\begin{texnote}
+这是对 \eTeX{} 原语 \tn{showgroups} 的包装。
+\end{texnote}
+\end{function}
+
+\section{控制序列与函数}
+
+由于 \TeX{} 是宏语言，创建新函数就是创建宏。
+在使用点，一个函数会被其替换文本（\enquote{代码}）
+替换，其中代码里的每个参数（|#1|、|#2| 等）
+都会被该函数所吸收的相应参数替换。因此在下文，
+\meta{代码}
+用作 \enquote{替换文本} 的简写。
+
+不具备 \enquote{受保护} 性质的函数，
+在 \texttt{e}-型或 \texttt{x}-型展开中会被完全展开。
+相反，\enquote{受保护} 函数在 \texttt{e} 与
+\texttt{x} 型展开中不展开。
+
+\subsection{定义函数}
+
+函数的创建不要求先声明
+（这与变量不同，变量必须总是先声明）。
+在设置代码之前先声明函数，意味着会对所选
+名称进行检查：若名称已被占用则报错。
+函数的名称也可以在定义时使用
+\cs[no-index]{cs_new\ldots} 系列函数进行检查：
+建议所有首次定义的函数都这样做。
+
+定义新函数有三种方式。
+各类函数都定义为展开为替换文本。
+在替换文本中，实在参数会替换形式参数
+（|#1|、|#2|、\ldots）。
+\begin{description}
+\item[\texttt{new}]
+以 \texttt{new} 作用域创建新函数，
+例如 \cs{cs_new:Npn}。定义是全局的，
+若函数已定义则报错。
+\item[\texttt{set}]
+以 \texttt{set} 作用域创建新函数，
+例如 \cs{cs_set:Npn}。定义局限于当前
+\TeX{} 组，若函数已定义
+也不报错。
+\item[\texttt{gset}]
+以 \texttt{gset} 作用域创建新函数，
+例如 \cs{cs_gset:Npn}。定义是全局的，
+若函数已定义也不报错。
+\end{description}
+
+在每种作用域内，定义函数又有不同方式。
+差异取决于对实在参数的限制，
+以及所得函数的可展开性。
+\begin{description}
+\item[\texttt{nopar}]
+以 \texttt{nopar} 限制创建新函数，
+例如 \cs{cs_set_nopar:Npn}。参数中不得含有
+\cs{par} 记号。
+\item[\texttt{protected}]
+以 \texttt{protected} 限制创建新函数，
+例如 \cs{cs_set_protected:Npn}。参数中可以含有
+\cs{par} 记号，但该函数不会在
+\texttt{e}-型或 \texttt{x}-型展开中展开。
+\end{description}
+
+最后，
+Subsection~\ref{sec:l3basics:defining-new-function-1} 与
+\ref{sec:l3basics:defining-new-function-2} 中的函数主要只用于定义
+\emph{基础函数}。基础函数只能使用以下
+参数说明符：
+\begin{description}
+\item[|N| and |n|] 不做任何处理。
+\item[|T| and |F|] 功能上等价于 |n|（实际上更鼓励使用
+|\prg_new_conditional:| 系列函数，见
+Section~\ref{sec:l3prg:new-conditional-functions}）。
+\item[|p| and |w|] 这两个是特殊情形。
+\end{description}
+
+下面的 |\cs_new:| 系列函数（及其同类）并不阻止你在
+函数名中使用其他参数说明符，但它们也不会替你处理
+展开。你应当先定义基础函数，然后使用
+\cs{cs_generate_variant:Nn} 生成自定义变体，详见
+Section~\ref{sec:l3expan:variants-method}。
+
+\subsection{使用参数文本定义新函数}
+\label{sec:l3basics:defining-new-function-1}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_new:Npn, \cs_new:cpn,
+\cs_new:Npe, \cs_new:cpe,
+\cs_new:Npx, \cs_new:cpx
+}
+\begin{syntax}
+\cs{cs_new:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+定义是全局的；若
+\meta{函数} 已定义则报错。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_new_nopar:Npn, \cs_new_nopar:cpn,
+\cs_new_nopar:Npe, \cs_new_nopar:cpe,
+\cs_new_nopar:Npx, \cs_new_nopar:cpx
+}
+\begin{syntax}
+\cs{cs_new_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。定义是全局的，
+若 \meta{函数} 已定义则报错。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_new_protected:Npn, \cs_new_protected:cpn,
+\cs_new_protected:Npe, \cs_new_protected:cpe,
+\cs_new_protected:Npx, \cs_new_protected:cpx
+}
+\begin{syntax}
+\cs{cs_new_protected:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+\meta{函数} 不会在 \texttt{e}-型
+或 \texttt{x}-型
+参数中展开。定义是全局的；若
+\meta{函数} 已定义则报错。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_new_protected_nopar:Npn, \cs_new_protected_nopar:cpn ,
+\cs_new_protected_nopar:Npe, \cs_new_protected_nopar:cpe ,
+\cs_new_protected_nopar:Npx, \cs_new_protected_nopar:cpx
+}
+\begin{syntax}
+\cs{cs_new_protected_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。\meta{函数} 不会
+在 \texttt{e}-型或 \texttt{x}-型参数中展开。定义是全局的，
+若 \meta{函数} 已定义则报错。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_set:Npn, \cs_set:cpn,
+\cs_set:Npe, \cs_set:cpe,
+\cs_set:Npx, \cs_set:cpx
+}
+\begin{syntax}
+\cs{cs_set:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+对 \meta{函数} 赋予含义的操作局限于
+当前 \TeX{} 组层级。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_set_nopar:Npn, \cs_set_nopar:cpn,
+\cs_set_nopar:Npe, \cs_set_nopar:cpe,
+\cs_set_nopar:Npx, \cs_set_nopar:cpx
+}
+\begin{syntax}
+\cs{cs_set_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。对 \meta{函数}
+赋予含义的操作局限于当前 \TeX{} 组
+层级。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_set_protected:Npn, \cs_set_protected:cpn,
+\cs_set_protected:Npe, \cs_set_protected:cpe,
+\cs_set_protected:Npx, \cs_set_protected:cpx
+}
+\begin{syntax}
+\cs{cs_set_protected:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+对 \meta{函数} 赋予含义的操作局限于
+当前 \TeX{} 组层级。\meta{函数} 不会
+在 \texttt{e}-型或 \texttt{x}-型参数中展开。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_set_protected_nopar:Npn, \cs_set_protected_nopar:cpn ,
+\cs_set_protected_nopar:Npe, \cs_set_protected_nopar:cpe ,
+\cs_set_protected_nopar:Npx, \cs_set_protected_nopar:cpx ,
+}
+\begin{syntax}
+\cs{cs_set_protected_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。对 \meta{函数}
+赋予含义的操作局限于当前 \TeX{} 组
+层级。\meta{函数} 不会在
+\texttt{e}-型或 \texttt{x}-型参数中展开。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_gset:Npn, \cs_gset:cpn,
+\cs_gset:Npe, \cs_gset:cpe,
+\cs_gset:Npx, \cs_gset:cpx
+}
+\begin{syntax}
+\cs{cs_gset:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+全局设置 \meta{函数}，使其展开为作为替换文本的
+\meta{代码}。在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+对 \meta{函数} 赋予含义的操作\emph{不}
+局限于当前 \TeX{} 组层级：该赋值是
+全局的。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_gset_nopar:Npn, \cs_gset_nopar:cpn,
+\cs_gset_nopar:Npe, \cs_gset_nopar:cpe,
+\cs_gset_nopar:Npx, \cs_gset_nopar:cpx
+}
+\begin{syntax}
+\cs{cs_gset_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+全局设置 \meta{函数}，使其展开为作为替换文本的
+\meta{代码}。在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。对 \meta{函数}
+赋予含义的操作\emph{不}局限于当前 \TeX{}
+组层级：该赋值是全局的。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_gset_protected:Npn, \cs_gset_protected:cpn,
+\cs_gset_protected:Npe, \cs_gset_protected:cpe,
+\cs_gset_protected:Npx, \cs_gset_protected:cpx
+}
+\begin{syntax}
+\cs{cs_gset_protected:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+全局设置 \meta{函数}，使其展开为作为替换文本的
+\meta{代码}。在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+对 \meta{函数} 赋予含义的操作\emph{不}
+局限于当前 \TeX{} 组层级：该赋值是
+全局的。\meta{函数} 不会在
+\texttt{e}-型或 \texttt{x}-型参数中展开。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_gset_protected_nopar:Npn, \cs_gset_protected_nopar:cpn,
+\cs_gset_protected_nopar:Npe, \cs_gset_protected_nopar:cpe,
+\cs_gset_protected_nopar:Npx, \cs_gset_protected_nopar:cpx
+}
+\begin{syntax}
+\cs{cs_gset_protected_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+\end{syntax}
+全局设置 \meta{函数}，使其展开为作为替换文本的
+\meta{代码}。在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+等）会被该函数所吸收的参数替换。
+使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。对 \meta{函数}
+赋予含义的操作\emph{不}局限于当前 \TeX{}
+组层级：该赋值是全局的。\meta{函数} 不会
+在 \texttt{e}-型或 \texttt{x}-型参数中展开。
+\end{function}
+
+\subsection{使用签名定义新函数}
+\label{sec:l3basics:defining-new-function-2}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_new:Nn, \cs_new:cn,
+\cs_new:Ne, \cs_new:ce
+}
+\begin{syntax}
+\cs{cs_new:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。定义是全局的，
+若 \meta{函数} 已定义则报错。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_new_nopar:Nn, \cs_new_nopar:cn,
+\cs_new_nopar:Ne, \cs_new_nopar:ce
+}
+\begin{syntax}
+\cs{cs_new_nopar:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。定义是全局的，
+若 \meta{函数} 已定义则报错。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_new_protected:Nn, \cs_new_protected:cn,
+\cs_new_protected:Ne, \cs_new_protected:ce
+}
+\begin{syntax}
+\cs{cs_new_protected:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。\meta{函数} 不会在 \texttt{e}-型
+或 \texttt{x}-型参数中展开。定义是全局的，
+若 \meta{函数} 已定义则报错。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_new_protected_nopar:Nn, \cs_new_protected_nopar:cn,
+\cs_new_protected_nopar:Ne, \cs_new_protected_nopar:ce
+}
+\begin{syntax}
+\cs{cs_new_protected_nopar:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。\meta{函数} 不会
+在 \texttt{e}-型或 \texttt{x}-型参数中展开。定义是全局的，
+若 \meta{函数} 已定义则报错。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_set:Nn, \cs_set:cn,
+\cs_set:Ne, \cs_set:ce
+}
+\begin{syntax}
+\cs{cs_set:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。
+对 \meta{函数} 赋予含义的操作局限于
+当前 \TeX{} 组层级。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_set_nopar:Nn, \cs_set_nopar:cn,
+\cs_set_nopar:Ne, \cs_set_nopar:ce
+}
+\begin{syntax}
+\cs{cs_set_nopar:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。
+对 \meta{函数} 赋予含义的操作局限于
+当前 \TeX{} 组层级。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_set_protected:Nn, \cs_set_protected:cn,
+\cs_set_protected:Ne, \cs_set_protected:ce
+}
+\begin{syntax}
+\cs{cs_set_protected:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。\meta{函数} 不会在 \texttt{e}-型
+或 \texttt{x}-型参数中展开。
+对 \meta{函数} 赋予含义的操作局限于
+当前 \TeX{} 组层级。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_set_protected_nopar:Nn, \cs_set_protected_nopar:cn,
+\cs_set_protected_nopar:Ne, \cs_set_protected_nopar:ce
+}
+\begin{syntax}
+\cs{cs_set_protected_nopar:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。\meta{函数} 不会
+在 \texttt{e}-型或 \texttt{x}-型参数中展开。
+对 \meta{函数} 赋予含义的操作局限于
+当前 \TeX{} 组层级。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_gset:Nn, \cs_gset:cn,
+\cs_gset:Ne, \cs_gset:ce
+}
+\begin{syntax}
+\cs{cs_gset:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。
+对 \meta{函数} 赋予含义的操作是全局的。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_gset_nopar:Nn, \cs_gset_nopar:cn,
+\cs_gset_nopar:Ne, \cs_gset_nopar:ce
+}
+\begin{syntax}
+\cs{cs_gset_nopar:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。
+对 \meta{函数} 赋予含义的操作是全局的。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_gset_protected:Nn, \cs_gset_protected:cn,
+\cs_gset_protected:Ne, \cs_gset_protected:ce
+}
+\begin{syntax}
+\cs{cs_gset_protected:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。\meta{函数} 不会在 \texttt{e}-型
+或 \texttt{x}-型参数中展开。
+对 \meta{函数} 赋予含义的操作是全局的。
+\end{function}
+
+\begin{function}[updated = 2023-09-27]
+{
+\cs_gset_protected_nopar:Nn, \cs_gset_protected_nopar:cn,
+\cs_gset_protected_nopar:Ne, \cs_gset_protected_nopar:ce
+}
+\begin{syntax}
+\cs{cs_gset_protected_nopar:Nn} \meta{函数} \Arg{代码}
+\end{syntax}
+设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+在 \meta{代码} 中，\meta{参数} 的个数会从
+函数签名自动检测。这些 \meta{参数}
+（|#1|、|#2| 等）会被该
+函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+中不得含有 \cs{par} 记号。\meta{函数} 不会
+在 \texttt{e}-型或 \texttt{x}-型参数中展开。
+对 \meta{函数} 赋予含义的操作是全局的。
+\end{function}
+
+\begin{function}[updated = 2012-01-14]
+{
+\cs_generate_from_arg_count:NNnn,
+\cs_generate_from_arg_count:NNno,
+\cs_generate_from_arg_count:cNnn,
+\cs_generate_from_arg_count:Ncnn
+}
+\begin{syntax}
+\cs{cs_generate_from_arg_count:NNnn} \meta{函数} \meta{创建器} \Arg{数目} \Arg{代码}
+\end{syntax}
+使用 \meta{创建器} 函数（它应具有签名
+|Npn|，例如 \cs{cs_new:Npn}）来定义一个 \meta{函数}，
+该函数接受 \meta{数目} 个参数，并以 \meta{代码} 作为
+替换文本。参数的 \meta{数目} 是一个整数表达式，
+其求值方式同 \cs{int_eval:n} 所述。
+\end{function}
+
+\subsection{复制控制序列}
+
+控制序列（不只是上文定义的函数）可以
+使用本文描述的函数设置为具有相同的含义。
+使两个控制序列等价，意味着第二个控制序列是
+第一个的\emph{副本}（而非指向它的指针）。
+因此新旧控制序列之间没有绑定关系：对其中一个的改动
+不会反映到另一个上。
+
+在下文中，\enquote{cs} 用作
+\enquote{控制序列} 的缩写。
+
+\begin{function}
+{\cs_new_eq:NN, \cs_new_eq:Nc, \cs_new_eq:cN, \cs_new_eq:cc}
+\begin{syntax}
+\cs{cs_new_eq:NN} \meta{控制序列_1} \meta{控制序列_2}
+\cs{cs_new_eq:NN} \meta{控制序列_1} \meta{记号}
+\end{syntax}
+全局创建 \meta{控制序列_1}，并将其设置为与
+\meta{控制序列_2} 或 <记号> 具有相同含义。
+第二个控制序列此后
+可以被改动，而不会影响副本。
+\end{function}
+
+\begin{function}
+{\cs_set_eq:NN, \cs_set_eq:Nc, \cs_set_eq:cN, \cs_set_eq:cc}
+\begin{syntax}
+\cs{cs_set_eq:NN} \meta{控制序列_1} \meta{控制序列_2}
+\cs{cs_set_eq:NN} \meta{控制序列_1} \meta{记号}
+\end{syntax}
+将 \meta{控制序列_1} 设置为与
+\meta{控制序列_2}（或 <记号>）具有相同含义。
+第二个控制序列此后
+可以被改动，而不会影响副本。对 \meta{控制序列_1}
+赋予含义的操作局限于当前
+\TeX{} 组层级。
+\end{function}
+
+\begin{function}
+{\cs_gset_eq:NN, \cs_gset_eq:Nc, \cs_gset_eq:cN, \cs_gset_eq:cc}
+\begin{syntax}
+\cs{cs_gset_eq:NN} \meta{控制序列_1} \meta{控制序列_2}
+\cs{cs_gset_eq:NN} \meta{控制序列_1} \meta{记号}
+\end{syntax}
+全局将 \meta{控制序列_1} 设置为与
+\meta{控制序列_2}（或 <记号>）具有相同含义。
+第二个控制序列此后
+可以被改动，而不会影响副本。对 \meta{控制序列_1}
+赋予含义的操作\emph{不}局限于当前
+\TeX{} 组层级：该赋值是全局的。
+\end{function}
+
+\subsection{删除控制序列}
+
+有时需要删除控制序列。
+这以非常简单的方式处理。
+
+\begin{function}[updated = 2011-09-15]{\cs_undefine:N, \cs_undefine:c}
+\begin{syntax}
+\cs{cs_undefine:N} \meta{控制序列}
+\end{syntax}
+将 \meta{控制序列} 设置为全局未定义。
+\end{function}
+
+\subsection{显示控制序列}
+
+\begin{function}[EXP, updated = 2011-12-22]{\cs_meaning:N, \cs_meaning:c}
+\begin{syntax}
+\cs{cs_meaning:N} \meta{控制序列}
+\end{syntax}
+本函数展开为该 \meta{控制序列}
+的\emph{含义}。对于宏，这其中包含 \meta{替换文本}。
+\begin{texnote}
+这是 \TeX{} 原语 \tn{meaning}。
+对于不是控制序列的记号，更合理的做法是
+使用 \cs{token_to_meaning:N}。
+\texttt{c} 变体能正确报告未定义的参数。
+\end{texnote}
+\end{function}
+
+\begin{function}[updated = 2017-02-14]{\cs_show:N, \cs_show:c}
+\begin{syntax}
+\cs{cs_show:N} \meta{控制序列}
+\end{syntax}
+在终端上显示该 \meta{控制序列} 的
+定义。
+\begin{texnote}
+这类似于 \TeX{} 原语 \tn{show}，但按每行
+固定字符数折行包装。
+\end{texnote}
+\end{function}
+
+\begin{function}[added = 2014-08-22, updated = 2017-02-14]{\cs_log:N, \cs_log:c}
+\begin{syntax}
+\cs{cs_log:N} \meta{控制序列}
+\end{syntax}
+把该 \meta{控制序列} 的定义写入日志
+文件。另见 \cs{cs_show:N}，它在终端上显示
+结果。
+\end{function}
+
+\subsection{与控制序列之间的相互转换}
+
+\begin{function}[EXP]{\use:c}
+\begin{syntax}
+\cs{use:c} \Arg{控制序列名称}
+\end{syntax}
+展开 \meta{控制序列名称}，直到只剩字符，
+然后把这些字符转换为一个控制序列。此过程
+需要两次展开。与其他 \texttt{c}-型参数一样，
+\meta{控制序列名称} 在完全展开后必须由
+字符记号构成，通常是字符类别码 $10$（空格）、
+$11$（字母）和 $12$（其他）的混合。
+\end{function}
+
+作为 \cs{use:c} 函数的示例，以下二者

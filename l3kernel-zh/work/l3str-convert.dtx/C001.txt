@@ -1,0 +1,1331 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3str-convert.dtx
+
+版权（C）2013-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改；
+可以是该许可证的 1.3c 版，
+或（由你选择）任何更高版本。
+该许可证的最新版本位于文件
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+
+\title{^^A
+\pkg{l3str-convert} 模块\\ 字符串编码转换^^A
+}
+
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\section{编码与转义方案}
+
+传统上，字符串编码只规定字符串应如何
+存储为字节。然而，所得的字节串
+常要用于只允许字节受限子集的场合
+（例如 \textsc{pdf} 字符串对象、
+\textsc{url}）。因此，字符串的存储分两步
+完成。
+\begin{itemize}
+\item 码位（即\enquote{字符码}）按照给定的
+\enquote{编码} 表示为字节。这可以是
+\textsc{utf-16}、\textsc{iso 8859-1} 等。支持的
+编码列表见表~\ref{tab:encodings}。\footnote{编码与转义
+将在被请求时添加。}
+\item 字节通过给定的
+\enquote{转义} 翻译为 \TeX{} 记号。这些大多由
+\texttt{pdf} 文件格式定义。支持的转义方法列表见表~\ref{tab:escapings}。
+\footnotemark[\csname c@footnote\endcsname]
+\end{itemize}
+
+\begin{table}\centering
+\caption{\label{tab:encodings}支持的编码。
+非字母数字字符被忽略，
+大写字母先转为小写，
+然后再在本表中查找编码。}
+\begin{tabular}{cc}
+\toprule
+\meta{编码}   & 描述 \\
+\midrule
+\texttt{utf8}     & \textsc{utf-8} \\
+\texttt{utf16}    & \textsc{utf-16}，带字节序标记 \\
+\texttt{utf16be}  & \textsc{utf-16}，大端 \\
+\texttt{utf16le}  & \textsc{utf-16}，小端 \\
+\texttt{utf32}    & \textsc{utf-32}，带字节序标记 \\
+\texttt{utf32be}  & \textsc{utf-32}，大端 \\
+\texttt{utf32le}  & \textsc{utf-32}，小端 \\
+\midrule
+\texttt{iso88591},  \texttt{latin1}  & \textsc{iso 8859-1} \\
+\texttt{iso88592},  \texttt{latin2}  & \textsc{iso 8859-2} \\
+\texttt{iso88593},  \texttt{latin3}  & \textsc{iso 8859-3} \\
+\texttt{iso88594},  \texttt{latin4}  & \textsc{iso 8859-4} \\
+\texttt{iso88595}                    & \textsc{iso 8859-5} \\
+\texttt{iso88596}                    & \textsc{iso 8859-6} \\
+\texttt{iso88597}                    & \textsc{iso 8859-7} \\
+\texttt{iso88598}                    & \textsc{iso 8859-8} \\
+\texttt{iso88599},  \texttt{latin5}  & \textsc{iso 8859-9} \\
+\texttt{iso885910}, \texttt{latin6}  & \textsc{iso 8859-10} \\
+\texttt{iso885911}                   & \textsc{iso 8859-11} \\
+\texttt{iso885913}, \texttt{latin7}  & \textsc{iso 8859-13} \\
+\texttt{iso885914}, \texttt{latin8}  & \textsc{iso 8859-14} \\
+\texttt{iso885915}, \texttt{latin9}  & \textsc{iso 8859-15} \\
+\texttt{iso885916}, \texttt{latin10} & \textsc{iso 8859-16} \\
+\midrule
+\texttt{clist}                       & 整数的逗号列表 \\
+\meta{空}                         & 原生（Unicode）字符串 \\
+\texttt{default}                        & 对 $8$ 位引擎同 \texttt{utf8}，
+对 Unicode 引擎同原生 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}\centering
+\caption{\label{tab:escapings}支持的转义。
+非字母数字字符被忽略，
+大写字母先转为小写，
+然后再在本表中查找转义。}
+\begin{tabular}{cc}
+\toprule
+\meta{转义} & 描述 \\
+\midrule
+\texttt{bytes}，或空
+& 任意字节 \\
+\texttt{hex}，\texttt{hexadecimal}
+& 字节 $=$ 两个十六进制数字 \\
+\texttt{name}
+& 见 \tn{pdfescapename} \\
+\texttt{string}
+& 见 \tn{pdfescapestring} \\
+\texttt{url}
+& \textsc{url} 中使用的编码 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{转换函数}
+
+\begin{function}{\str_set_convert:Nnnn, \str_gset_convert:Nnnn}
+\begin{syntax}
+\cs{str_set_convert:Nnnn} \meta{字符串变量} \Arg{字符串} \Arg{名称_1} \Arg{名称_2}
+\end{syntax}
+本函数把 \meta{字符串} 从
+\meta{名称_1} 给定的编码转换为
+\meta{名称_2} 给定的编码，并将
+结果存入 \meta{字符串变量}。每个 \meta{名称} 可以是
+\meta{编码} 或 \meta{编码}\texttt{/}\meta{转义} 的形式，其中
+\meta{编码} 和 \meta{转义} 的可选值分别见表~\ref{tab:encodings}
+和~\ref{tab:escapings}。
+默认转义是直接输入和输出字节。
+空 \meta{名称} 这一特殊情形表示使用
+\enquote{原生} 字符串：对 \pdfTeX{} 为 $8$ 位，
+对另两个引擎为 Unicode 字符串。
+
+例如，
+###SEG 0002###
+使变量 \cs[no-index]{l_foo_str} 持有字符串
+\texttt{FEFF00480065006C006C006F0021}。这是通过
+把（原生）字符串 \texttt{Hello!} 中的每个字符转换为
+\textsc{utf-16} 编码，并把每个字节表示为一对
+十六进制数字得到的。注意存在一个（大端）字节序标记
+\hexnum{FEFF}，可通过指定编码
+\texttt{utf16be/hex} 来避免。
+
+若 \meta{字符串} 按
+\meta{转义_1} 和 \meta{编码_1} 无效，或无法以
+\meta{编码_2} 和 \meta{转义_2} 重新编码（例如
+某字符在 \meta{编码_2} 中不存在），则报错。
+错误输入被替换为 Unicode 替换字符
+\hexnum{FFFD}；无法重新编码的字符被替换为
+替换字符 \hexnum{FFFD}（若它在
+\meta{编码_2} 中存在），或某个编码相关的替换
+字符，或问号字符。
+\end{function}
+
+\begin{function}[TF]{\str_set_convert:Nnnn, \str_gset_convert:Nnnn}
+\begin{syntax}
+\cs{str_set_convert:NnnnTF} 
+\meta{字符串变量} 
+\Arg{字符串} \Arg{名称_1} \Arg{名称_2} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+与 \cs{str_set_convert:Nnnn} 一样，把 \meta{字符串} 从
+\meta{名称_1} 给定的编码转换为
+\meta{名称_2} 给定的编码，并把结果赋给 \meta{字符串变量}。与
+\cs{str_set_convert:Nnnn} 不同，条件变体在
+\meta{字符串} 按
+\meta{名称_1} 编码无效、或无法以 \meta{名称_2}
+编码表示时不报错，而是执行 \meta{假代码}。
+\end{function}
+
+\subsection{引擎考量}
+
+pdf\TeX{}、\XeTeX{} 和 Lua\TeX{} 对字节的处理是统一的：
+输入要么被记号化为字节，要么被记号化为码位。然而日文
+引擎 p\TeX{} 和 up\TeX{} 更为复杂。\pkg{expl3} 对 p\TeX{}
+的支持仅限于 \textsc{ascii} 范围。对 up\TeX{}，
+\texttt{utf8} 转换被修改以更好地支持该引擎
+行为。这意味着输入被当作字节处理，\emph{除非}
+该输入被引擎记号化为日文字符（其
+\tn{kcatcode} 大于 15）：这些被保留为单个记号。
+
+\section{按展开转换（用于 PDF 上下文）}
+
+少量可展开函数供 PDF 字符串/名称
+上下文使用。它们 \emph{假定输入为 UTF-8} 且 \emph{无转义}。
+
+\begin{function}[EXP]{\str_convert_pdfname:n}
+\begin{syntax}
+\cs{str_convert_pdfname:n} \Arg{字符串}
+\end{syntax}
+与 \cs{str_set_convert:Nnnn} 一样，逐字节转换 \meta{字符串}，
+非 ASCII 码位用井号转义。
+\end{function}
+
+\section{可能性与待办}
+
+与编码/转义相关的任务。
+\begin{itemize}
+\item 在 \XeTeX{}/\LuaTeX{} 中，是否最好用
+|^^^^....| 方法由给定字符码列表
+构造字符串？即在一个组内，把 |0-9a-f| 和所有
+我们想要的字符设为类别`other'，然后把~|^| 设为
+上标类别，并用 \tn{scantokens}。
+\item 改 \cs{str_set_convert:Nnnn} 使其展开最后两个
+参数。
+\item 在代码注释中描述内部格式。拒绝码点
+$[\hexnum{D800}, \hexnum{DFFF}]$ 进入内部
+表示？
+\item 为每种编码和转义方法补充文档，
+并添加示例。
+\item \texttt{hex} 去转义应在奇数记号个数的字符串上报错。
+\item 决定 \texttt{url} 转义中应转义哪些字节。
+也许字符 |!'()*-./0123456789_| 是安全的，
+所有其他字符都应转义？
+\item 自动化 $8$ 位映射文件的生成。
+\item 改 $8$ 位编码的框架：从
+$8$ 位解码到 Unicode 时用 $256$ 个整数寄存器；编码时用
+树盒。
+\item 更多编码（见 Heiko 的 \pkg{stringenc}）。CESU？
+\item 更多转义：\textsc{ascii85}、shell 转义、lua 转义
+等？
+\end{itemize}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3str-convert} 实现}
+###SEG 0003###
+
+###SEG 0004###
+
+\subsection{辅助}
+
+\subsubsection{变量与常量}
+
+\begin{macro}{\@@_tmp:w}
+\begin{variable}{\l_@@_tmp_tl}
+某些函数的内部临时空间。
+###SEG 0005###
+\end{variable}
+\end{macro}
+
+\begin{variable}{\g_@@_result_tl}
+\cs{g_@@_result_tl} 变量用于保存各种
+内部字符串操作（主要是转换）的结果，这些操作
+通常在一个组内执行。该变量是全局的，以便它
+在组外仍有定义，从而可赋给用户提供的
+变量。
+###SEG 0006###
+\end{variable}
+
+\begin{variable}{\c_@@_replacement_char_int}
+转换时，无效字节被替换为 Unicode
+替换字符 \hexnum{FFFD}。
+###SEG 0007###
+\end{variable}
+
+\begin{variable}{\c_@@_max_byte_int}
+最大的字节编号。
+###SEG 0008###
+\end{variable}
+
+\begin{variable}{\s_@@}
+内部扫描标记。
+###SEG 0009###
+\end{variable}
+
+\begin{variable}{\q_@@_nil}
+内部夸克常数。
+###SEG 0010###
+\end{variable}
+
+\begin{variable}{\g_@@_alias_prop}
+为避免每种编码/转义别名一个文件，我们把这些
+记录在一个属性列表中。
+###SEG 0011###
+\end{variable}
+
+\begin{variable}{\g_@@_error_bool}
+在带内建条件的转换函数中，错误不直接
+报告给用户，而是把信息收集在
+这个布尔量中，最后用来决定走条件的哪个
+分支。
+###SEG 0012###
+\end{variable}
+
+\begin{variable}{\l_@@_byte_flag, \l_@@_error_flag}
+从一个 \meta{编码}/\meta{转义} 对到另一个的转换
+在 \texttt{e} 展开赋值中完成。错误通过
+置位相应标志来发出。
+###SEG 0013###
+\end{variable}
+
+\subsection{字符串条件}
+
+\begin{macro}[EXP]{\@@_if_contains_char:NnT, \@@_if_contains_char:NnTF}
+\begin{macro}[EXP]{\@@_if_contains_char:nnTF}
+\begin{macro}[EXP]{\@@_if_contains_char_aux:nn,\@@_if_contains_char_auxi:nN}
+\begin{macro}[EXP]{\@@_if_contains_char_true:}
+\begin{syntax}
+\cs{@@_if_contains_char:nnTF} \Arg{记号列表} \meta{字符}
+\end{syntax}
+期望 \meta{记号列表} 是一个 \meta{其他字符串}：
+调用者负责确保没有（过于）特殊的字符类别码
+残留。
+遍历字符串的字符，比较字符码。
+字符码匹配时中断循环。否则返回
+\enquote{假}。
+###SEG 0014###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_octal_use:NTF}
+\begin{syntax}
+\cs{@@_octal_use:NTF} \meta{记号} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+若 \meta{记号} 是八进制数字，则把它留在输入
+流中，\emph{后接} \meta{真代码}。否则把
+\meta{假代码} 留在输入流中。
+\begin{texnote}
+若转义字符是八进制数字，本函数会失败。
+因此我们在使用前小心地把转义字符设为已知
+值。
+\end{texnote}
+\TeX{} 会自动为我们检测八进制数字：若 |#1| 是八进制
+数字，则比较的右边是 |'1#1|，大于
+$1$。否则右边停在 |'1|，条件走
+\texttt{假} 分支。
+###SEG 0015###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_hexadecimal_use:NTF}
+\TeX{} 会为我们检测大写十六进制数字（见
+\cs{@@_octal_use:NTF}），但不检测小写字母，
+我们需要检测小写字母并把它们替换为大写对应物。
+###SEG 0016###
+\end{macro}
+
+\subsection{转换}
+
+\subsubsection{产生一个字节或字符}
+
+\begin{variable}{\c_@@_byte_0_tl, \c_@@_byte_1_tl, \c_@@_byte_255_tl}
+\begin{variable}{\c_@@_byte_-1_tl}
+对范围 $[0,255]$ 中的每个整数 $N$，我们创建一个常量
+记号列表，它持有三个字符类别码为
+其他的字符记号：字符码为 $N$ 的字符，后接
+$N$ 的两位十六进制数字表示。值 $-1$ 被
+赋予一个默认记号列表，以确保后续函数对
+输入 $-1$ 给出空结果。
+###SEG 0017###
+\end{variable}
+\end{variable}
+
+\begin{macro}[EXP]{\@@_output_byte:n}
+\begin{macro}[EXP]{\@@_output_byte:w}
+\begin{macro}[EXP]{\@@_output_hexadecimal:n}
+\begin{macro}[EXP]{\@@_output_end:}
+这些函数必须小心使用：给它们一个在
+$[-1,255]$ 范围之外的值会尝试使用未定义的记号列表
+变量 \cs{c_@@_byte_\meta{数字}_tl}。假设
+参数在正确范围内，我们展开相应的记号
+列表，并取字节（第一个记号）或十六进制
+表示（第二个和第三个记号）。值 $-1$ 在两种情形下都
+产生空结果。
+###SEG 0018###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_output_byte_pair_be:n}
+\begin{macro}[rEXP]{\@@_output_byte_pair_le:n}
+\begin{macro}[rEXP]{\@@_output_byte_pair:nnN}
+把范围 $[0,65535]$ 中的数字转换为一对字节，
+大端或小端。
+###SEG 0019###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsubsection{转换用映射函数}
+
+\begin{macro}{\@@_convert_gmap:N}
+\begin{macro}[rEXP]{\@@_convert_gmap_loop:NN}
+它把函数 |#1| 映射到
+\cs{g_@@_result_tl} 中的所有字符上，
+后者在大多数情形下应是字节串，有时是原生字符串。
+###SEG 0020###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_gmap_internal:N}
+\begin{macro}[rEXP]{\@@_convert_gmap_internal_loop:Nw}
+它把函数 |#1| 映射到 \cs{g_@@_result_tl} 中的所有字符码上，
+后者必须是内部表示。
+###SEG 0021###
+\end{macro}
+\end{macro}
+
+\subsubsection{转换期间的错误报告}
+
+\begin{macro}{\@@_if_flag_error:Nne}
+\begin{macro}{\@@_if_flag_no_error:Nne}
+用函数 \cs{str_set_convert:Nnnn} 转换时，错误
+应在转换的每一步之后报告给用户。错误通过置位某个标志（通常是
+\texttt{@@_error}）来发出，因此这里我们测试该标志：若已置位，
+则给用户报错，否则去掉参数。另一方面，在条件函数
+\cs{str_set_convert:NnnnTF} 
+中，错误应被抑制。这通过局部把
+\cs{@@_if_flag_error:Nne} 
+改为 \cs{@@_if_flag_no_error:Nne}
+来完成。
+###SEG 0022###
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_if_flag_times:NT}
+在每个转换步骤的末尾，我们把所有相关错误作为
+一条即时构造的错误信息一起抛出。每个标志的
+高度表明某给定错误遇到了多少次。本函数打印 |#2|，
+后接某错误出现的次数（若该错误发生）
+，否则什么也不打印。
+###SEG 0023###
+\end{macro}
+
+\subsubsection{转换框架}
+
+本模块中大多数函数期望处理的是
+\enquote{原生} 字符串。字符串也可以字节形式存储，使用
+众多编码之一，例如 \textsc{utf8}。字节本身
+可以用各种方式表示为 \TeX{} 记号，例如
+两位十六进制数字对。从任意 Unicode 码位到字节、
+以及从字节到记号这两个问题
+大体上是独立的。
+
+转换分四步完成：
+\begin{itemize}
+\item \enquote{去转义} 产生字节串；
+\item \enquote{解码} 接收字节串，并把它
+转换为内部表示的 Unicode 字符列表，
+条目形式为
+\begin{quote}
+\meta{字节} 
+\cs{s_@@} \meta{Unicode 码位} \cs{s_@@}
+\end{quote}
+其中我们收集了组合成
+这个特定 Unicode 字符的 \meta{字节}，且 \meta{Unicode 码
+位} 在范围 $[0,\hexnum{10FFFF}]$ 内。
+\item \enquote{编码} 把内部码位列表编码为
+新编码下的字节串；
+\item \enquote{转义} 按要求转义字节。
+\end{itemize}
+若其中一个编码为空（或转换函数因未找到而
+被设为等于空编码），则修改该过程：此时去转义或转义步骤被忽略，
+解码或编码步骤作用于记号而非字节。否则，
+每一步必须确保把正确的字节串或内部
+字符串传给下一步。
+
+\begin{macro}{\str_set_convert:Nnnn, \str_gset_convert:Nnnn}
+\begin{macro}[TF]{\str_set_convert:Nnnn, \str_gset_convert:Nnnn}
+\begin{macro}{\@@_convert:nNNnnn}
+输入字符串存入 \cs{g_@@_result_tl}，然后我们：
+去转义并解码；编码并转义；退出组并把结果
+存入用户变量。各转换函数都
+作用于 \cs{g_@@_result_tl}。条件函数通过局部重定义
+\cs{@@_if_flag_error:Nne} 来抑制错误。
+###SEG 0024###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert:wwwnn}
+\begin{macro}{\@@_convert:NNnNN}
+\cs{@@_convert:wwwnn} 的任务是把
+\meta{编码}/\meta{转义} 对拆成其组成部分 |#1|
+和 |#2|。对 \cs{@@_convert:nnn} 的调用确保
+相应的转换函数已定义。第三个辅助函数
+做主要工作。
+\begin{itemize}
+\item |#1| 是编码转换函数；
+\item |#2| 是转义函数；
+\item |#3| 是错误信息中使用的转义名称；
+\item |#4| 对去转义/解码是 \cs{prg_do_nothing:}，
+对编码/转义是 \cs{use_ii_i:nn}；
+\item |#5| 是默认编码函数（要么是
+\enquote{解码} 要么是 \enquote{编码}），对它不应有
+转义。
+\end{itemize}
+我们先暂时忽略原生编码。在
+去转义/解码阶段，我们想按此顺序做 |#2#1|，而
+在编码/转义阶段，顺序应反过来：
+|#4#2#1| 正好做到这一点。若其中一个编码是默认
+（原生），则应忽略转义（若给了任何转义则报错），
+只执行编码 |#1|。
+###SEG 0025###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert:nnn}
+\begin{macro}{\@@_convert:nnnn}
+\cs{@@_convert:nnn} 
+的参数是：\texttt{enc} 或
+\texttt{esc}（用于构造文件名）、转换类型
+（去转义、解码、编码、转义）、以及编码或转义
+名称。若函数已定义，则无需做任何事。
+否则，滤除名称中所有非字母数字字符，并
+转为小写。把它连同同样三个参数传给
+\cs{@@_convert:nnnn}。任务是确保
+与类型 |#3| 和过滤后名称 |#1| 对应的
+转换函数 |#3_#1| 已定义，然后把我们的初始转换
+函数 |#3_#4| 设为等于它。
+
+若 |#3_#1| 转换尚未定义，我们如何让它被定义？
+两种主要情形。
+
+首先，若 |#1| 是 \cs{g_@@_alias_prop} 中的键，则值
+\cs{l_@@_tmp_tl} 告诉我们加载哪个文件。若文件已被读取（即基于
+\cs{l_@@_tmp_tl} 的转换命令已存在），则跳过加载。否则，
+尝试加载文件；若失败，则报错，改用
+默认空名称。
+
+其次，|#1| 可能不在属性列表中。
+\cs{cs_if_exist:cF} 测试自动为假，我们搜索定义编码或转义
+|#1| 
+的文件（这应允许第三方 \texttt{.def} 文件）。若文件未找到，
+则报错，改用默认空名称。
+
+在所有情形下，基于 \cs{l_@@_tmp_tl} 的转换都
+已定义，因此我们可以把 |#3_#1| 函数设为等于它。在某些
+情形下（例如 \texttt{utf16be}），|#3_#1| 函数
+实际上在我们刚加载的文件内定义，且它与
+基于 \cs{l_@@_tmp_tl} 的函数不同：我们绝不能覆盖
+那个不同的定义。
+###SEG 0026###
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_convert_lowercase_alphanum:n}
+\begin{macro}[rEXP]{\@@_convert_lowercase_alphanum_loop:N}
+本函数只保留字母和数字，大写字母
+转为小写。
+###SEG 0027###
+\end{macro}
+\end{macro}
+
+\subsubsection{字节去转义与转义}
+
+字节串可能需要以安全的
+\enquote{转义} 格式存储在辅助文件中。每种这样的转义只在
+需要时才加载。默认地，输入时任何非字节被滤除，而
+输出只是让字节通过。
+
+\begin{macro}[rEXP]{\@@_filter_bytes:n}
+\begin{macro}[rEXP]{\@@_filter_bytes_aux:N}
+对 $8$ 位引擎，每个字符都是一个字节。对
+Unicode 感知引擎，测试字符码；非字节导致我们
+置位标志 \cs{l_@@_byte_flag}。空格在本函数被调用时
+已被赋予正确的字符类别码。
+###SEG 0028###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_unescape_:}
+\begin{macro}{\@@_convert_unescape_bytes:}
+最简单的去转义方法从
+\cs{g_@@_result_tl} 中去掉非字节。
+###SEG 0029###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_escape_:}
+\begin{macro}{\@@_convert_escape_bytes:}
+最简单的转义形式让前一步的字节
+保持不变。
+###SEG 0030###
+\end{macro}
+\end{macro}
+
+\subsubsection{原生字符串}
+
+\begin{macro}{\@@_convert_decode_:}
+\begin{macro}[rEXP]{\@@_decode_native_char:N}
+把每个字符逐个转换为其字符码。
+###SEG 0031###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_encode_:}
+\begin{macro}[EXP]{\@@_encode_native_char:n}
+从内部字符串到原生抽号记号的转换基本上是把 \cs{char_generate:nn} 映射到各码位上，但在
+非 Unicode 感知引擎中，当给定的字符码在 $[0,255]$ 之外时，
+我们用一个回退字符 |?| 而非
+空。我们用一个标志检测坏字符的存在，
+并只在 \texttt{e} 展开赋值后产生
+一条错误。
+###SEG 0032###
+\end{macro}
+\end{macro}
+
+\subsubsection{\texttt{clist}}
+
+\begin{macro}{\@@_convert_decode_clist:}
+\begin{macro}[rEXP]{\@@_decode_clist_char:n}
+把每个整数转换为内部形式。我们先把
+\cs{g_@@_result_tl} 变为逗号列表变量，因为这避免了
+前导或尾随逗号的问题。
+###SEG 0033###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_encode_clist:}
+\begin{macro}[rEXP]{\@@_encode_clist_char:n}
+把内部字符码列表转换为字符码的
+逗号列表。第一行产生一个带前导逗号的逗号列表，
+下一步去掉它（这在
+空情形下也有效，因为 \cs{tl_tail:N} 在此
+情形下不报错）。
+###SEG 0034###
+\end{macro}
+\end{macro}
+
+\subsubsection{$8$ 位编码}
+
+尚不清楚 $8$ 位编码在什么情形下使用，因此也
+不清楚应优化什么。当前方法
+转换长字符串相当高效，且在
+使用许多不同编码时扩展性好。
+
+支持给定 $8$ 位编码所需的数据存放在一个文件中，
+该文件由一次函数调用组成
+\begin{quote}\ttfamily
+\cs{@@_declare_eight_bit_encoding:nnnn} 
+\Arg{名称} \Arg{模}
+\Arg{映射} \Arg{缺失}
+\end{quote}
+它声明编码 \meta{名称} 按 \meta{映射} 把字节映射到 Unicode
+字符，并把 \meta{映射} 中未提及的字节
+映射为替换字符（若它们出现在 \meta{缺失} 中），或
+映射为自身。\meta{映射} 参数是一对 \Arg{字节}
+\Arg{Unicode} 的记号列表，用大写十六进制表示。
+\meta{缺失} 参数是 \Arg{字节} 的记号列表。每个
+既不出现在 \meta{映射} 中也不出现在
+\meta{缺失} 列表中的 \meta{字节} 在 Unicode 中映射为自身，
+因此例如 
+\texttt{latin1} 编码的 \meta{映射} 和 \meta{缺失}
+列表为空。\meta{模} 是 $256$ 到
+$558$（含）之间的（十进制）整数，受支持的所有 Unicode 码位
+对该模必须两两不同。
+
+每种编码我们用两个整数数组。解码时我们只用
+\texttt{decode} 整数数组，其第 $n+1$ 项（需要偏移是因为
+整数数组下标从~$1$ 开始）等于所讨论编码中
+第 $n$ 个字节对应的 Unicode 码位；若给定字节在该编码中
+无效则为 $-1$。编码时我们用两个数组：看到码位~$n$ 时，
+我们在 
+\texttt{encode} 数组中查第（$1$ 加）$n$ 模某数 $M$ 项，
+它告诉我们可能编码该 Unicode 码位的字节，
+然后我们在 \texttt{decode} 数组中检查该字节确实
+编码了我们想要的 Unicode 码位。这里，
+$M$ 是与编码相关的整数，在 $256$ 到 $558$ 之间（结果表明），
+其选择使在该编码中可有效表示的 Unicode 码位中，
+没有任何一对码位对~$M$ 同余。
+
+\begin{macro}
+{
+\@@_declare_eight_bit_encoding:nnnn,
+\@@_declare_eight_bit_aux:NNnnn,
+\@@_declare_eight_bit_loop:Nnn,
+\@@_declare_eight_bit_loop:Nn
+}
+遍历两个字节列表以填充 \texttt{decode}
+整数数组，然后相应填充 \texttt{encode} 数组。
+对给定编码中无效的字节，在
+\texttt{decode} 数组中存 $-1$。
+###SEG 0035###
+\end{macro}
+
+\begin{macro}{\@@_convert_decode_eight_bit:n}
+\begin{macro}[rEXP]{\@@_decode_eight_bit_aux:n, \@@_decode_eight_bit_aux:Nn}
+从字节到 Unicode 码位的映射在
+给定编码对应的 
+\texttt{decode} 数组中。定义 \cs{@@_tmp:w} 并
+依次把字符串中的所有字节传给它。它产生一个插入了适当
+\cs{s_@@} 的内部表示，相应码位通过在整数
+数组中查得。若该项为 $-1$，则发出替换字符并
+置位标志表示发生了错误。
+###SEG 0036###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_encode_eight_bit:n}
+\begin{macro}[rEXP]{\@@_encode_eight_bit_aux:nnN, \@@_encode_eight_bit_aux:NNn}
+建立一个下标覆盖整个 Unicode 范围的整数数组
+不现实，因此我们对某数取模，该数就是给定
+编码的 
+\texttt{encode} 整数数组的大小。这给我们一个表示给定
+Unicode 码位的候选字节。当然取模会导致冲突，
+因此我们在 \texttt{decode} 数组中检查所得字节
+确实正确。否则我们起始的 Unicode 码位
+根本无法在给定编码中表示。
+###SEG 0037###
+\end{macro}
+\end{macro}
+
+\subsection{信息}
+
+一般信息，以及默认加载的编码和转义
+（\enquote{原生} 和 \enquote{字节}）的信息。
+###SEG 0038###
+
+当 \enquote{字节} 去转义失败时使用的信息，原因是
+传给 \cs{str_set_convert:Nnnn} 的字符串含非字节。
+对 $8$ 位引擎这不会发生。
+其他转义和
+编码的信息在各自定义文件中定义。
+###SEG 0039###
+
+在与 $8$ 位编码之间转换时使用这些信息。
+###SEG 0040###
+
+\subsection{转义定义}
+
+其中一些编码由 pdf 文件格式定义。以下字节存储方法已定义：
+\begin{itemize}
+\item \texttt{bytes}（默认），非字节被滤除，字节
+保持不动（这是默认定义的）；
+\item \texttt{hex} 
+或 \texttt{hexadecimal}，按 \pdfTeX{}
+原语 \tn{pdfescapehex}
+\item \texttt{name}，按 \pdfTeX{} 原语
+\tn{pdfescapename}
+\item \texttt{string}，按 \pdfTeX{} 原语
+\tn{pdfescapestring}
+\item \texttt{url}，按 url 的百分号编码。
+\end{itemize}
+
+\subsubsection{去转义方法}
+
+\begin{macro}{\@@_convert_unescape_hex:}
+\begin{macro}[rEXP]{\@@_unescape_hex_auxi:N}
+\begin{macro}[rEXP]{\@@_unescape_hex_auxii:N}
+逐两个字符取，把每对解释为一个字节的
+十六进制码。非十六进制数字一律忽略，
+并置位标志。含奇数个
+十六进制数字的字符串被追加 |0|：这等价于
+在所有情形下追加一个 |0|，若它单独出现则丢弃。
+###SEG 0041###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_unescape_name:}
+\begin{macro}[rEXP]{\@@_unescape_name_loop:wNN}
+\begin{macro}{\@@_convert_unescape_url:}
+\begin{macro}[rEXP]{\@@_unescape_url_loop:wNN}
+\cs{@@_convert_unescape_name:} 函数把
+\cs{g_@@_result_tl} 中每个 |#| 后接两位十六进制数字的出现
+替换为相应字节。\texttt{url}
+函数相同，只是转义字符为 |%| 而非 |#|。
+因此我们一起定义这两个。\cs{@@_tmp:w} 的参数是
+|#| 或 |%| 的十六进制字符码、要定义的主函数名、
+以及执行循环的辅助函数名。
+
+循环辅助函数 |#3| 找到下一个转义字符，读取
+随后两个字符并测试它们。测试
+\cs{@@_hexadecimal_use:NTF} 把大写数字留在
+输入流中，因此我们用
+\cs{@@_output_byte:w}~|"| 
+和 \cs{@@_output_end:} 包围该测试。若两个
+字符都是十六进制数字，则应在循环前去掉它们：这由
+\cs{use_i:nnn} 完成。若其中一个字符
+不是十六进制数字，则把 |"#1| 传给
+\cs{@@_output_byte:w} 以产生转义字符，置位
+标志，并调用循环函数，后接那两个字符
+（去掉 \cs{use_i:nnn}）。
+###SEG 0042###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_unescape_string:}
+\begin{macro}[rEXP]{\@@_unescape_string_newlines:wN}
+\begin{macro}[rEXP]{\@@_unescape_string_loop:wNNN}
+\begin{macro}[rEXP]{\@@_unescape_string_repeat:NNNNNN}
+\texttt{string} 转义与
+\texttt{name} 和 \texttt{url} 转义有些类似，转义字符为 |\|。
+第一步是把三种行尾 |^^J|、|^^M|、
+和 |^^M^^J| 都转换为通用的 |^^J|，按 \textsc{pdf}
+规范。此步不能置位标志。
+
+然后解码以下转义序列。
+\begin{itemize}\def\makelabel#1{\hss\llap{\ttfamily\string#1}}
+\item[\n] 换行（$10$）
+\item[\r] 回车（$13$）
+\item[\t] 水平制表（$9$）
+\item[\b] 退格（$8$）
+\item[\f] 换页（$12$）
+\item[\(] 左括号
+\item[\)] 右括号
+\item[\\] 反斜杠
+\item[\ddd]（反斜杠后接 $1$ 到 $3$ 个八进制数字）字节
+\texttt{ddd}（八进制），溢出时减去 $256$。
+\end{itemize}
+若后接行尾字符，则反斜杠和该
+行尾被忽略。若后接任何其他字符，则反斜杠
+被忽略，并置位错误标志。
+###SEG 0043###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsubsection{转义方法}
+
+目前，假设转义方法的输入由字节构成，
+它们都不会导致错误。
+
+\begin{macro}{\@@_convert_escape_hex:}
+\begin{macro}[rEXP]{\@@_escape_hex_char:N}
+遍历并把每个字节转换为十六进制。
+###SEG 0044###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_escape_name:}
+\begin{macro}[rEXP]{\@@_escape_name_char:n}
+\begin{macro}[rEXP]{\@@_if_escape_name:nTF}
+\begin{variable}{\c_@@_escape_name_str}
+\begin{variable}{\c_@@_escape_name_not_str}
+对每个字节，测试它应原样输出还是应
+\enquote{井号编码}。粗略地，范围
+$[\hexnum{2A},\hexnum{7E}]$ 之外的字节作井号编码。我们保留两个
+例外列表：\cs{c_@@_escape_name_not_str} 中的字符不作
+井号编码，\cs{c_@@_escape_name_str} 中的字符
+作编码。
+###SEG 0045###
+\end{variable}
+\end{variable}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_escape_string:}
+\begin{macro}[rEXP]{\@@_escape_string_char:N}
+\begin{macro}[rEXP]{\@@_if_escape_string:NTF}
+\begin{variable}{\c_@@_escape_string_str}
+空格及以下任何字符，以及 \texttt{del}
+及以上任何字符，都转换为八进制。每个括号和反斜杠前
+加一个反斜杠。
+###SEG 0046###
+\end{variable}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_convert_escape_url:}
+\begin{macro}[rEXP]{\@@_escape_url_char:n}
+\begin{macro}[rEXP]{\@@_if_escape_url:nTF}
+本函数与 \cs{@@_convert_escape_name:} 类似，只是转义
+不同字符。
+###SEG 0047###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{编码定义}
+
+\texttt{native} 编码自动定义。其他编码
+按需加载。支持以下编码：
+\begin{itemize}
+\item \textsc{utf-8}；
+\item \textsc{utf-16}，大端、小端或带字节序标记；
+\item \textsc{utf-32}，大端、小端或带字节序标记；
+\item 
+\textsc{iso 8859} 代码页，编号从 $1$ 到 $16$，
+跳过不存在的 \textsc{iso 8859-12}。
+\end{itemize}
+
+\subsubsection{\textsc{utf-8} 支持}
+
+\begin{macro}{\@@_convert_encode_utf8:}
+\begin{macro}[rEXP]{\@@_encode_utf_viii_char:n}
+\begin{macro}[rEXP]{\@@_encode_utf_viii_loop:wwnnw}
+遍历内部字符串，把每个字符转换为其
+\textsc{utf-8} 表示。表示从
+最右（最低有效）字节向最左（最高有效）字节构造。
+续接字节在范围 $[128,191]$ 内，
+取 $64$ 个不同值，因此我们大致想以 $64$ 为基表示
+字符码，按续接
+字节的个数把表示的第一个数字平移某个量。
+在范围 $[0,127]$ 内，直接输出
+相应字节。在范围 $[128,2047]$ 内，输出余数
+模 $64$，加 $128$ 作为续接字节，然后输出
+商（在范围 $[0,31]$ 内），平移 $192$。在下一个范围
+$[2048,65535]$ 内，把字符码拆成余数
+和商模 $64$，把余数输出为第一个续接
+字节，然后重复；这留给我们一个在范围
+$[0,15]$ 内的商，我们把它平移 $224$ 后输出。最后一个范围
+$[65536,1114111]$ 遵循同样模式：一旦我们意识到
+两次除以 $64$ 后留下的数大于 $15$，我们
+重复，产生最后一个续接字节，并把首字节
+的商偏移 $240$。
+
+这是如何实现的？\cs{@@_encode
+_utf_vii_loop:wwnnw} 取
+逐次的商作为其第一个参数、上一步的商作为其第二个参数（步骤~$1$ 除外）、
+决定是否再走一步的商的上界、以及最后
+若本步应产生首字节则用的偏移。首字节可在范围
+$[0,127]$、$[192,223]$、$[224,239]$ 和
+$[240,247]$（实际上最后一个上界应为 $244$，因为 Unicode
+停在码位 $1114111$）。每一步，若商
+|#1| 小于该范围的上界 |#3|，则输出首字节
+（|#1| 平移 |#4|）并停止。否则我们需要再走一步：
+用 |#1| 除以 $64$ 的商和 |#1| 作为循环辅助函数的参数，
+并输出对应于余数 $|#2|-64|#1|+128$ 的续接字节。
+奇怪的构造 |- 1 + 0 *| 去掉多余的初始
+续接字节（欢迎更好的方法）。
+###SEG 0048###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{variable}
+{
+@@_missing  ,
+@@_extra    ,
+@@_overlong ,
+@@_overflow ,
+}
+解码据称是 \textsc{utf-8}
+编码的字符串时，可能发生四种不同错误，每种由一个特定
+标志发出（我们用 \cs{flag_clear_new:N}
+而非 \cs{flag_new:N} 定义这些标志，因为它们与其他
+编码定义文件共享）。
+\begin{itemize}
+\item \enquote{缺续接字节}：首字节后
+未接正确个数的续接字节。
+\item \enquote{多余续接字节}：续接字节
+出现在不该出现的地方，即不在适当的
+首字节之后。
+\item \enquote{过长}：某 Unicode 字符用了
+超过必要的字节表示，
+例如用 \hexnum{C0}\hexnum{80}
+表示码位 $0$，而非单个空字节。
+\item \enquote{溢出}：当解码产生的
+Unicode 码位大于 $1114111$ 时发生。
+\end{itemize}
+我们只抛出一条 \LaTeX3 错误信息，合并
+所有发生的错误。在短信息中，必须去掉开头的逗号以得到
+语法正确的句子。在长文本中，先提醒用户正确的
+\textsc{utf-8} 字符串应是什么样子，然后加上错误相关信息。
+###SEG 0049###
+\end{variable}
+
+\begin{macro}{\@@_convert_decode_utf8:}
+\begin{macro}[rEXP]
+{
+\@@_decode_utf_viii_start:N,
+\@@_decode_utf_viii_loop:N,
+\@@_decode_utf_viii_continuation:wwN,
+\@@_decode_utf_viii_aux:wNnnwN
+}
+\begin{macro}[rEXP]
+{\@@_decode_utf_viii_overflow:w, 
+\@@_decode_utf_viii_end:}
+解码比编码难得多。和之前一样，放下
+一些标志，它们在最后被测试（批量，以最多触发
+一条 \LaTeX3 错误，如上所述）。我们期望连续的
+多字节序列，形式为 \meta{起始字节}
+\meta{续接字节}。\texttt{_start} 辅助函数测试
+第一个字节：
+\begin{itemize}
+\item $[0,\hexnum{7F}]$：该字节独立存在，被转换
+为它自己的字符码；
+\item $[\hexnum{80}, \hexnum{BF}]$：意外的续接字节，
+置位相应标志，并把该字节转换为
+替换字符 \hexnum{FFFD}；
+\item $[\hexnum{C0}, \hexnum{FF}]$：该字节后应
+接某个续接字节。
+\end{itemize}
+在前两种情形中，
+\cs{use_none_delimit_by_q_stop:w} 去掉
+只有第三种情形才需要的数据，即可用 $1$、$2$、$3$ 或
+$4$ 字节表示的 Unicode 字符范围的上界。
+
+现在我们可以专注于多字节情形和
+\texttt{_continuation} 辅助函数。我们期望 |#3| 在范围
+$[\hexnum{80}, \hexnum{BF}]$ 内。对此的测试如下：若
+字符码小于 \hexnum{80}，我们把它与
+$-\hexnum{C0}$ 
+比较，得到 \texttt{假}；否则与 \hexnum{C0} 比较，
+在范围 $[\hexnum{80}, 
+\hexnum{BF}]$ 内得到 \texttt{真}，
+否则得到 \texttt{假}。若我们发现该字节不在
+续接范围内，则停止当前这一串字节，输出
+替换字符，并从刚测试的字节开始用 \texttt{_start}
+辅助函数继续解析。一旦我们知道该字节是续接字节，
+就把它留在输入流中，计算到目前为止读到的字节会产生什么码位，
+并把该数字传给 \texttt{_aux} 函数。
+
+\texttt{_aux} 函数测试我们是否应寻找更多
+续接字节。若它作为 |#1| 收到的数字
+小于当前范围的最大值 |#4|，则我们完成：通过把 |#1| 与前一
+范围的最大值 |#3| 比较来检查是否过长表示。否则我们再次调用
+\texttt{_continuation} 辅助函数，在把
+\enquote{当前码位} 平移 |#4| 之后（我们刚检查的范围的最大值）。
+
+还需要两个额外测试：若我们到达范围最大值列表的末尾
+而仍未完成，则我们面临
+溢出。
+清理，并再次为替换字符插入码位 \hexnum{FFFD}。此外，每次读一个字节，
+我们需要检查是否到达字符串末尾。在正确的
+\textsc{utf-8} 字符串中，这在
+\texttt{_start} 辅助函数把其第一个参数留在输入
+流中时自动发生：结束标记以 \cs{prg_break:} 开头，它结束
+循环。另一方面，若在寻找
+续接字节时到达末尾，则 \cs{use_none:n} |#3| 构造去掉
+结束标记的第一个记号，并留下 \texttt{_end}
+辅助函数，它在结束
+映射前置位相应错误标志。
+###SEG 0050###
+\end{macro}
+\end{macro}
+\end{macro}
+\begin{macro}
+{
+\@@_decode_utf_viii_start:N ,
+\@@_decode_utf_viii_start_auxi:N
+\@@_decode_utf_viii_start_auxii:N
+}
+对 up\TeX{}，输入处理更复杂，因为日文范围内的字符
+不是字节，但其他字符是。为覆盖这一点，我们
+可以滤除有问题的情形，使内部或多或少
+能工作。
+###SEG 0051###
+\end{macro}
+
+\subsubsection{\textsc{utf-16} 支持}
+
+定义在一个字符类别码体制下完成，其中字节序标记
+所用的字节 $254$ 和 $255$ 的字符类别码为~$12$。
+###SEG 0052###
+
+\begin{macro}
+{
+\@@_convert_encode_utf16:   ,
+\@@_convert_encode_utf16be: ,
+\@@_convert_encode_utf16le: ,
+}
+\begin{macro}[rEXP]
+{
+\@@_encode_utf_xvi_aux:N  ,
+\@@_encode_utf_xvi_char:n ,
+}
+未指定字节序时默认为大端，
+并加一个字节序标记。在循环中逐个转换字符，
+根据字符码有不同行为。
+\begin{itemize}
+\item $[0, \hexnum{D7FF}]$：转换为两个字节；
+\item $[\hexnum{D800}, \hexnum{DFFF}]$ 用作代理对：
+它们不能转换，被替换为替换
+字符；
+\item $[\hexnum{E000}, \hexnum{FFFF}]$：转换为两个字节；
+\item $[\hexnum{10000}, \hexnum{10FFFF}]$：转换为一对
+代理对，每个两个字节。魔数 \hexnum{D7C0} 为
+$\hexnum{D800}-\hexnum{10000}/\hexnum{400}$。
+\end{itemize}
+在本操作期间，\cs{@@_tmp:w} 被定义为一个函数，
+把范围 $[0, \hexnum{FFFF}]$ 中的数字转换为
+一对字节（大端或小端），方法是把 |#1| 除以 \hexnum{100} 的商
+连同 |#1| 传给 
+\cs{@@_encode_utf_xvi_be:nn} 或其 \texttt{le} 对应物：它们
+计算余数，并为商和
+余数输出两个字节。
+###SEG 0053###
+\end{macro}
+\end{macro}
+
+\begin{variable}
+{
+@@_missing ,
+@@_extra   ,
+@@_end     ,
+}
+把 Unicode 字符串编码为 \textsc{utf-16} 时，只可能发生一种
+错误：范围 $[\hexnum{D800},
+\hexnum{DFFF}]$ 内的码位对应代理对，不能编码。我们
+用通用标志 \texttt{@@_error} 发出该错误。
+
+解码据称是 \textsc{utf-16}
+的 Unicode 字符串时，可能发生三种错误：缺少尾代理、
+意外的尾代理、以及字符串含奇数个
+字节。
+###SEG 0054###
+\end{variable}
+
+\begin{macro}
+{
+\@@_convert_decode_utf16:   ,
+\@@_convert_decode_utf16be: ,
+\@@_convert_decode_utf16le: ,
+}
+\begin{macro}{\@@_decode_utf_xvi_bom:NN, \@@_decode_utf_xvi:Nw}
+与 \textsc{utf-8} 一样，解码 \textsc{utf-16} 比
+编码难。若字节序未知，检查前两个
+字节：若它们按任一顺序为 \hexnum{FE} 和 \hexnum{FF}，
+去掉它们并使用相应字节序，否则假定
+大端。三种字节序情形基于一个公共
+辅助函数，其第一个参数对大端为 $1$、对
+小端为 $2$，其第二个参数由扫描标记
+\cs{s_@@_stop} 分隔，被展开一次（字符串可能很长；展开前把
+\cs{g_@@_result_tl} 作为参数传入更省）。
+
+\cs{@@_decode_utf_xvi:Nw} 
+函数定义 \cs{@@_tmp:w} 为
+取两个参数，若字符串为大端则返回第一个的字符码，
+若字符串为小端则返回第二个的字符码，然后用
+下文所述的 \cs{@@_decode_utf_xvi_pair:NN} 遍历字符串。
+###SEG 0055###
+\end{macro}
+\end{macro}
+
+\begin{macro}[rEXP]
+{
+\@@_decode_utf_xvi_pair:NN     ,
+\@@_decode_utf_xvi_quad:NNwNN  ,
+\@@_decode_utf_xvi_pair_end:Nw ,
+}
+\begin{macro}[rEXP]
+{
+\@@_decode_utf_xvi_error:nNN ,
+\@@_decode_utf_xvi_extra:NNw ,
+}
+每次读两个字节。在此阶段，|\@@_tmp:w #1#2|
+展开为最高有效字节的字符码，我们根据它落在哪个
+范围区分情形：
+\begin{itemize}
+\item $[\hexnum{D8}, \hexnum{DB}]$ 表示前代理，
+整数表达式得 $1$（\eTeX{} 对半值远离零舍入）；
+\item $[\hexnum{DC}, \hexnum{DF}]$ 表示尾代理，
+此处意外，整数表达式得 $2$；
+\item 任何其他值表示基本
+多文种平面中的码位，它自身代表自己，
+\cs{if_case:w} 构造展开为空（$1$ 或 $2$ 之外的情形），
+把相关材料留在输入流中，
+后接对 \texttt{_pair} 辅助函数的另一次调用。
+\end{itemize}
+前代理的情形由 \texttt{_quad}
+辅助函数处理，其参数 |#1|、|#2|、|#4| 和 |#5| 是四个
+字节。我们期望 |#4#5| 的最高有效字节在
+范围 $[\hexnum{DC}, \hexnum{DF}]$（尾代理）内。该测试
+与 \textsc{utf-8} 解码函数中用于续接字节的测试类似。在 |#4#5|
+确实是尾代理的情形下，留下 |#1#2#4#5| \cs{s_@@}
+\meta{码位} \cs{s_@@}，并在用
+\cs{@@_decode_utf_xvi_pair:NN} 
+循环前去掉对 |#4#5|。否则当然
+抱怨缺少代理对。
+
+魔数 \hexnum{D7F7} 满足
+$\hexnum{D7F7}*\hexnum{400} 
+= \hexnum{D800}*\hexnum{400} +
+\hexnum{DC00} - \hexnum{10000}$。
+
+每次读一对字节时，我们测试结束标记
+\cs{q_@@_nil}。到达末尾时，我们额外检查
+字符串长度为偶数。此外，若在
+期望尾代理时到达末尾，我们把它当作缺少代理对处理。
+###SEG 0056###
+\end{macro}
+\end{macro}
+
+恢复字节 $254$ 和 $255$ 的原始字符类别码。
+###SEG 0057###
+
+\subsubsection{\textsc{utf-32} 支持}
+
+定义在一个字符类别码体制下完成，其中字节序标记
+所用的字节 $0$、$254$ 和 $255$ 的字符类别码为
+\enquote{其他}。
+###SEG 0058###
+
+\begin{macro}
+{
+\@@_convert_encode_utf32:   ,
+\@@_convert_encode_utf32be: ,
+\@@_convert_encode_utf32le: ,
+}
+\begin{macro}[rEXP]
+{
+\@@_encode_utf_xxxii_be:n      ,
+\@@_encode_utf_xxxii_be_aux:nn ,
+\@@_encode_utf_xxxii_le:n      ,
+\@@_encode_utf_xxxii_le_aux:nn ,
+}
+把逗号列表 \cs{g_@@_result_tl} 中的每个整数转换为
+四个字节的序列。大端和
+小端编码的函数非常相似，只是
+\cs{@@_output_byte:n} 指令顺序相反。
+###SEG 0059###
+\end{macro}
+\end{macro}
+
+\begin{variable}{@@_overflow, @@_end}
+编码为 \textsc{utf-32} 时不会有错误。
+解码时，字符串长度可能不是 $4n$，或可能含
+大于 \hexnum{10FFFF} 的码位。后一种情形常
+发生在编码实际上不是 \textsc{utf-32} 时，因为
+大多数任意字符串在 \textsc{utf-32} 中无效。
+###SEG 0060###
+\end{variable}
+
+\begin{macro}
+{
+\@@_convert_decode_utf32:   ,
+\@@_convert_decode_utf32be: ,
+\@@_convert_decode_utf32le: ,
+}
+\begin{macro}
+{\@@_decode_utf_xxxii_bom:NNNN, \@@_decode_utf_xxxii:Nw}
+\begin{macro}[rEXP]
+{\@@_decode_utf_xxxii_loop:NNNN, \@@_decode_utf_xxxii_end:w}
+
+结构与 \textsc{utf-16} 解码函数类似。若
+未给字节序，测试字符串的前 $4$ 个字节
+（若字符串太短则可能是 \cs{s_@@_stop}）是否存在
+字节序标记。若有字节序标记，使用该
+字节序，并去掉这 $4$ 个字节，否则默认
+大端，并保留这 $4$ 个字节。
+\cs{@@_decode_utf_xxxii:Nw} 辅助函数接收 $1$ 或 $2$ 作为其
+第一个参数表示字节序，要转换的字符串作为
+其第二个参数（展开或不展开）。它把 \cs{@@_tmp:w} 设为
+根据字节序展开为其两个参数之一的字符码，
+然后在对 \cs{g_@@_result_tl} 的 \texttt{e} 展开赋值内触发
+\texttt{_loop} 辅助函数。
+
+\texttt{_loop} 辅助函数首先检查字符串末尾
+标记 \cs{s_@@_stop}，适当时调用 \texttt{_end} 辅助函数。
+否则留下 \meta{4~字节} \cs{s_@@}，
+然后检查码位未溢出：首字节
+必须为 $0$，后一字节至多为 $16$。
+
+在结束代码中，我们检查没有字节残留：在第一个
+\cs{s_@@_stop} 之前不应有任何东西。中断映射。
+###SEG 0061###
+\end{macro}
+\end{macro}
+\end{macro}
+
+恢复字节 $0$、$254$ 和 $255$ 的原始字符类别码。
+###SEG 0062###
+
+\subsection{按展开生成 PDF 名称和字符串}
+
+\begin{macro}[EXP]{\str_convert_pdfname:n}
+\begin{macro}[EXP]{\@@_convert_pdfname:n}
+\begin{macro}[EXP]
+{\@@_convert_pdfname_bytes:n, \@@_convert_pdfname_bytes_aux:n}
+\begin{macro}[EXP]{\@@_convert_pdfname_bytes_aux:nnn}
+要按展开转换为 PDF 名称，我们纯在 UTF-8 输入上工作。
+第一步是用 \enquote{其他} 空格构造一个字符串，
+之后我们用简单的逐记号方法。在 Unicode
+引擎中，我们在一字节码位之前拆分一切，但对
+$8$ 位引擎无需担心。实际转义由
+与不可展开路径中相同的代码覆盖。
+###SEG 0063###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+###SEG 0064###
+
+\subsubsection{\textsc{iso 8859} 支持}
+
+\textsc{iso-8859-1} 编码与前 $256$ 个 Unicode 字符完全匹配。对 \textsc{iso-8859}
+族的其他 $8$ 位编码，我们只记录差异，
+以及未赋值字节。
+###SEG 0065###
+
+###SEG 0066###
+
+###SEG 0067###
+
+###SEG 0068###
+
+###SEG 0069###
+
+###SEG 0070###
+
+###SEG 0071###
+
+###SEG 0072###
+
+###SEG 0073###
+
+###SEG 0074###
+
+###SEG 0075###
+
+###SEG 0076###
+
+###SEG 0077###
+
+###SEG 0078###
+
+###SEG 0079###
+
+\end{implementation}
+
+\PrintIndex

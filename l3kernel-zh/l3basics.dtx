@@ -1,0 +1,3618 @@
+% \iffalse meta-comment
+%
+%% 文件：l3basics.dtx
+%
+% 版权（C）1990-2026 LaTeX 项目组
+%
+% 它可以在 LaTeX 项目公共许可证（LPPL）的条件下分发和/或修改，
+% 该许可证可以采用其 1.3c 版
+% 或（由你选择）任何更高的后续版本。其最新版本
+% 位于文件
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% 本文件属于 "l3kernel bundle"（LPPL 中的 The Work），
+% 该 bundle 中的所有文件必须一同分发。
+%
+% -----------------------------------------------------------------------
+%
+% 该 bundle 的开发版本可在
+%
+%    https://github.com/latex3/latex3
+%
+% 获取，供有兴趣的读者参阅。
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3basics} 模块\\ 基本定义^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} 项目\thanks
+%    {^^A
+%      电子邮件：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% 顾名思义，本模块存放本套内核中大多数或全部其他模块
+% 都需要使用的一些基本定义。
+%
+% 这里描述那些在各处大量使用的函数。
+% 我们指的是与控制序列的构造和测试
+% 相关的函数。此外还涵盖条件处理的
+% 基本部分；与具体数据类型相关的条件处理，
+% 在各数据类型对应的专门模块中
+% 描述。
+%
+% \section{空操作函数}
+%
+% \begin{function}[EXP]{\prg_do_nothing:}
+%   \begin{syntax}
+%     \cs{prg_do_nothing:}
+%   \end{syntax}
+%   一个完全不做任何事的可展开函数：
+%   一次展开后在输入流中不留任何内容。
+% \end{function}
+%
+% \begin{function}{\scan_stop:}
+%   \begin{syntax}
+%     \cs{scan_stop:}
+%   \end{syntax}
+%   一个不做任何事的不可展开函数。展开时不会消失，
+%   但不产生任何排版输出。
+% \end{function}
+%
+% \section{成组处理}
+%
+% \begin{function}{\group_begin:, \group_end:}
+%   \begin{syntax}
+%     \cs{group_begin:}
+%     \cs{group_end:}
+%   \end{syntax}
+%   这两个函数为定义目的开始和结束一个组。
+%   除非以全局方式进行，赋值都在组内局部有效。
+%   （本规则的少数例外将在本文档其他处必要时说明。）
+%   每个 \cs{group_begin:}
+%   必须与一个 \cs{group_end:} 配对，
+%   尽管二者不必出现在同一个函数内。事实上，
+%   常常需要在一个函数内开始组、在另一个函数内结束组，
+%   例如在需要使用非标准字符类别码时。
+%   \begin{texnote}
+%     它们就是 \TeX{} 原语 \tn{begingroup} 与 \tn{endgroup}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}{\group_insert_after:N}
+%   \begin{syntax}
+%     \cs{group_insert_after:N} \meta{记号}
+%   \end{syntax}
+%   把 \meta{记号} 添加到待插入 \meta{记号} 列表中，
+%   该列表将在当前组层级结束时被插入。
+%   待插入的 \meta{记号} 列表在组开始时为空：
+%   可以多次调用 \cs{group_insert_after:N} 来构建
+%   插入列表，每次添加一个 \meta{记号}。当前组
+%   层级可以由 \cs{group_end:} 函数关闭，也可以由一个记号关闭，
+%   该记号的字符类别码为 $2$（close-group），即 ^^A{
+%   在标准字符类别码下为 |}|。
+%   \begin{texnote}
+%     这是 \TeX{} 原语 \tn{aftergroup}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2021-05-11]{\group_show_list:, \group_log_list:}
+%   \begin{syntax}
+%     \cs{group_show_list:}
+%     \cs{group_log_list:}
+%   \end{syntax}
+%   向终端（或日志文件）显示当前已打开的
+%   各组的列表。这用于追踪问题所在。
+%   \begin{texnote}
+%     这是对 \eTeX{} 原语 \tn{showgroups} 的包装。
+%   \end{texnote}
+% \end{function}
+%
+% \section{控制序列与函数}
+%
+% 由于 \TeX{} 是宏语言，创建新函数就是创建宏。
+% 在使用点，一个函数会被其替换文本（\enquote{代码}）
+% 替换，其中代码里的每个参数（|#1|、|#2| 等）
+% 都会被该函数所吸收的相应参数替换。因此在下文，
+% \meta{代码}
+% 用作 \enquote{替换文本} 的简写。
+%
+% 不具备 \enquote{受保护} 性质的函数，
+% 在 \texttt{e}-型或 \texttt{x}-型展开中会被完全展开。
+% 相反，\enquote{受保护} 函数在 \texttt{e} 与
+% \texttt{x} 型展开中不展开。
+%
+% \subsection{定义函数}
+%
+% 函数的创建不要求先声明
+% （这与变量不同，变量必须总是先声明）。
+% 在设置代码之前先声明函数，意味着会对所选
+% 名称进行检查：若名称已被占用则报错。
+% 函数的名称也可以在定义时使用
+% \cs[no-index]{cs_new\ldots} 系列函数进行检查：
+% 建议所有首次定义的函数都这样做。
+%
+% 定义新函数有三种方式。
+% 各类函数都定义为展开为替换文本。
+% 在替换文本中，实在参数会替换形式参数
+% （|#1|、|#2|、\ldots）。
+% \begin{description}
+%   \item[\texttt{new}]
+%     以 \texttt{new} 作用域创建新函数，
+%     例如 \cs{cs_new:Npn}。定义是全局的，
+%     若函数已定义则报错。
+%   \item[\texttt{set}]
+%     以 \texttt{set} 作用域创建新函数，
+%     例如 \cs{cs_set:Npn}。定义局限于当前
+%     \TeX{} 组，若函数已定义
+%     也不报错。
+%   \item[\texttt{gset}]
+%     以 \texttt{gset} 作用域创建新函数，
+%     例如 \cs{cs_gset:Npn}。定义是全局的，
+%     若函数已定义也不报错。
+% \end{description}
+%
+% 在每种作用域内，定义函数又有不同方式。
+% 差异取决于对实在参数的限制，
+% 以及所得函数的可展开性。
+% \begin{description}
+%   \item[\texttt{nopar}]
+%      以 \texttt{nopar} 限制创建新函数，
+%      例如 \cs{cs_set_nopar:Npn}。参数中不得含有
+%      \cs{par} 记号。
+%   \item[\texttt{protected}]
+%      以 \texttt{protected} 限制创建新函数，
+%      例如 \cs{cs_set_protected:Npn}。参数中可以含有
+%      \cs{par} 记号，但该函数不会在
+%      \texttt{e}-型或 \texttt{x}-型展开中展开。
+% \end{description}
+%
+% 最后，
+% Subsection~\ref{sec:l3basics:defining-new-function-1} 与
+% \ref{sec:l3basics:defining-new-function-2} 中的函数主要只用于定义
+% \emph{基础函数}。基础函数只能使用以下
+% 参数说明符：
+% \begin{description}
+%   \item[|N| and |n|] 不做任何处理。
+%   \item[|T| and |F|] 功能上等价于 |n|（实际上更鼓励使用
+%     |\prg_new_conditional:| 系列函数，见
+%     Section~\ref{sec:l3prg:new-conditional-functions}）。
+%   \item[|p| and |w|] 这两个是特殊情形。
+% \end{description}
+%
+% 下面的 |\cs_new:| 系列函数（及其同类）并不阻止你在
+% 函数名中使用其他参数说明符，但它们也不会替你处理
+% 展开。你应当先定义基础函数，然后使用
+% \cs{cs_generate_variant:Nn} 生成自定义变体，详见
+% Section~\ref{sec:l3expan:variants-method}。
+%
+% \subsection{使用参数文本定义新函数}
+% \label{sec:l3basics:defining-new-function-1}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_new:Npn, \cs_new:cpn,
+%     \cs_new:Npe, \cs_new:cpe,
+%     \cs_new:Npx, \cs_new:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_new:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   定义是全局的；若
+%   \meta{函数} 已定义则报错。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_new_nopar:Npn, \cs_new_nopar:cpn,
+%     \cs_new_nopar:Npe, \cs_new_nopar:cpe,
+%     \cs_new_nopar:Npx, \cs_new_nopar:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_new_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。定义是全局的，
+%   若 \meta{函数} 已定义则报错。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_new_protected:Npn, \cs_new_protected:cpn,
+%     \cs_new_protected:Npe, \cs_new_protected:cpe,
+%     \cs_new_protected:Npx, \cs_new_protected:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_new_protected:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   \meta{函数} 不会在 \texttt{e}-型
+%   或 \texttt{x}-型
+%   参数中展开。定义是全局的；若
+%   \meta{函数} 已定义则报错。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_new_protected_nopar:Npn, \cs_new_protected_nopar:cpn ,
+%     \cs_new_protected_nopar:Npe, \cs_new_protected_nopar:cpe ,
+%     \cs_new_protected_nopar:Npx, \cs_new_protected_nopar:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_new_protected_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。\meta{函数} 不会
+%   在 \texttt{e}-型或 \texttt{x}-型参数中展开。定义是全局的，
+%   若 \meta{函数} 已定义则报错。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_set:Npn, \cs_set:cpn,
+%     \cs_set:Npe, \cs_set:cpe,
+%     \cs_set:Npx, \cs_set:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_set:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   对 \meta{函数} 赋予含义的操作局限于
+%   当前 \TeX{} 组层级。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_set_nopar:Npn, \cs_set_nopar:cpn,
+%     \cs_set_nopar:Npe, \cs_set_nopar:cpe,
+%     \cs_set_nopar:Npx, \cs_set_nopar:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_set_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。对 \meta{函数}
+%   赋予含义的操作局限于当前 \TeX{} 组
+%   层级。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_set_protected:Npn, \cs_set_protected:cpn,
+%     \cs_set_protected:Npe, \cs_set_protected:cpe,
+%     \cs_set_protected:Npx, \cs_set_protected:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_set_protected:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   对 \meta{函数} 赋予含义的操作局限于
+%   当前 \TeX{} 组层级。\meta{函数} 不会
+%   在 \texttt{e}-型或 \texttt{x}-型参数中展开。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_set_protected_nopar:Npn, \cs_set_protected_nopar:cpn ,
+%     \cs_set_protected_nopar:Npe, \cs_set_protected_nopar:cpe ,
+%     \cs_set_protected_nopar:Npx, \cs_set_protected_nopar:cpx ,
+%   }
+%   \begin{syntax}
+%     \cs{cs_set_protected_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。对 \meta{函数}
+%   赋予含义的操作局限于当前 \TeX{} 组
+%   层级。\meta{函数} 不会在
+%   \texttt{e}-型或 \texttt{x}-型参数中展开。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_gset:Npn, \cs_gset:cpn,
+%     \cs_gset:Npe, \cs_gset:cpe,
+%     \cs_gset:Npx, \cs_gset:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_gset:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   全局设置 \meta{函数}，使其展开为作为替换文本的
+%   \meta{代码}。在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   对 \meta{函数} 赋予含义的操作\emph{不}
+%   局限于当前 \TeX{} 组层级：该赋值是
+%   全局的。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_gset_nopar:Npn, \cs_gset_nopar:cpn,
+%     \cs_gset_nopar:Npe, \cs_gset_nopar:cpe,
+%     \cs_gset_nopar:Npx, \cs_gset_nopar:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_gset_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   全局设置 \meta{函数}，使其展开为作为替换文本的
+%   \meta{代码}。在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。对 \meta{函数}
+%   赋予含义的操作\emph{不}局限于当前 \TeX{}
+%   组层级：该赋值是全局的。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_gset_protected:Npn, \cs_gset_protected:cpn,
+%     \cs_gset_protected:Npe, \cs_gset_protected:cpe,
+%     \cs_gset_protected:Npx, \cs_gset_protected:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_gset_protected:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   全局设置 \meta{函数}，使其展开为作为替换文本的
+%   \meta{代码}。在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   对 \meta{函数} 赋予含义的操作\emph{不}
+%   局限于当前 \TeX{} 组层级：该赋值是
+%   全局的。\meta{函数} 不会在
+%   \texttt{e}-型或 \texttt{x}-型参数中展开。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_gset_protected_nopar:Npn, \cs_gset_protected_nopar:cpn,
+%     \cs_gset_protected_nopar:Npe, \cs_gset_protected_nopar:cpe,
+%     \cs_gset_protected_nopar:Npx, \cs_gset_protected_nopar:cpx
+%   }
+%   \begin{syntax}
+%     \cs{cs_gset_protected_nopar:Npn} \meta{函数} \meta{参数} \Arg{代码}
+%   \end{syntax}
+%   全局设置 \meta{函数}，使其展开为作为替换文本的
+%   \meta{代码}。在 \meta{代码} 中，\meta{参数}（|#1|、|#2|、
+%   等）会被该函数所吸收的参数替换。
+%   使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。对 \meta{函数}
+%   赋予含义的操作\emph{不}局限于当前 \TeX{}
+%   组层级：该赋值是全局的。\meta{函数} 不会
+%   在 \texttt{e}-型或 \texttt{x}-型参数中展开。
+% \end{function}
+%
+% \subsection{使用签名定义新函数}
+% \label{sec:l3basics:defining-new-function-2}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_new:Nn, \cs_new:cn,
+%     \cs_new:Ne, \cs_new:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_new:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。定义是全局的，
+%   若 \meta{函数} 已定义则报错。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_new_nopar:Nn, \cs_new_nopar:cn,
+%     \cs_new_nopar:Ne, \cs_new_nopar:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_new_nopar:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。定义是全局的，
+%   若 \meta{函数} 已定义则报错。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_new_protected:Nn, \cs_new_protected:cn,
+%     \cs_new_protected:Ne, \cs_new_protected:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_new_protected:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。\meta{函数} 不会在 \texttt{e}-型
+%   或 \texttt{x}-型参数中展开。定义是全局的，
+%   若 \meta{函数} 已定义则报错。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_new_protected_nopar:Nn, \cs_new_protected_nopar:cn,
+%     \cs_new_protected_nopar:Ne, \cs_new_protected_nopar:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_new_protected_nopar:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   创建 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。\meta{函数} 不会
+%   在 \texttt{e}-型或 \texttt{x}-型参数中展开。定义是全局的，
+%   若 \meta{函数} 已定义则报错。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_set:Nn, \cs_set:cn,
+%     \cs_set:Ne, \cs_set:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_set:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。
+%   对 \meta{函数} 赋予含义的操作局限于
+%   当前 \TeX{} 组层级。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_set_nopar:Nn, \cs_set_nopar:cn,
+%     \cs_set_nopar:Ne, \cs_set_nopar:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_set_nopar:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。
+%   对 \meta{函数} 赋予含义的操作局限于
+%   当前 \TeX{} 组层级。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_set_protected:Nn, \cs_set_protected:cn,
+%     \cs_set_protected:Ne, \cs_set_protected:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_set_protected:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。\meta{函数} 不会在 \texttt{e}-型
+%   或 \texttt{x}-型参数中展开。
+%   对 \meta{函数} 赋予含义的操作局限于
+%   当前 \TeX{} 组层级。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_set_protected_nopar:Nn, \cs_set_protected_nopar:cn,
+%     \cs_set_protected_nopar:Ne, \cs_set_protected_nopar:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_set_protected_nopar:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。\meta{函数} 不会
+%   在 \texttt{e}-型或 \texttt{x}-型参数中展开。
+%   对 \meta{函数} 赋予含义的操作局限于
+%   当前 \TeX{} 组层级。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_gset:Nn, \cs_gset:cn,
+%     \cs_gset:Ne, \cs_gset:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_gset:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。
+%   对 \meta{函数} 赋予含义的操作是全局的。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_gset_nopar:Nn, \cs_gset_nopar:cn,
+%     \cs_gset_nopar:Ne, \cs_gset_nopar:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_gset_nopar:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。
+%   对 \meta{函数} 赋予含义的操作是全局的。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_gset_protected:Nn, \cs_gset_protected:cn,
+%     \cs_gset_protected:Ne, \cs_gset_protected:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_gset_protected:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。\meta{函数} 不会在 \texttt{e}-型
+%   或 \texttt{x}-型参数中展开。
+%   对 \meta{函数} 赋予含义的操作是全局的。
+% \end{function}
+%
+% \begin{function}[updated = 2023-09-27]
+%   {
+%     \cs_gset_protected_nopar:Nn, \cs_gset_protected_nopar:cn,
+%     \cs_gset_protected_nopar:Ne, \cs_gset_protected_nopar:ce
+%   }
+%   \begin{syntax}
+%     \cs{cs_gset_protected_nopar:Nn} \meta{函数} \Arg{代码}
+%   \end{syntax}
+%   设置 \meta{函数}，使其展开为作为替换文本的 \meta{代码}。
+%   在 \meta{代码} 中，\meta{参数} 的个数会从
+%   函数签名自动检测。这些 \meta{参数}
+%   （|#1|、|#2| 等）会被该
+%   函数所吸收的参数替换。使用 \meta{函数} 时，所吸收的 \meta{参数}
+%   中不得含有 \cs{par} 记号。\meta{函数} 不会
+%   在 \texttt{e}-型或 \texttt{x}-型参数中展开。
+%   对 \meta{函数} 赋予含义的操作是全局的。
+% \end{function}
+%
+% \begin{function}[updated = 2012-01-14]
+%   {
+%     \cs_generate_from_arg_count:NNnn,
+%     \cs_generate_from_arg_count:NNno,
+%     \cs_generate_from_arg_count:cNnn,
+%     \cs_generate_from_arg_count:Ncnn
+%   }
+%   \begin{syntax}
+%     \cs{cs_generate_from_arg_count:NNnn} \meta{函数} \meta{创建器} \Arg{数目} \Arg{代码}
+%   \end{syntax}
+%   使用 \meta{创建器} 函数（它应具有签名
+%   |Npn|，例如 \cs{cs_new:Npn}）来定义一个 \meta{函数}，
+%   该函数接受 \meta{数目} 个参数，并以 \meta{代码} 作为
+%   替换文本。参数的 \meta{数目} 是一个整数表达式，
+%   其求值方式同 \cs{int_eval:n} 所述。
+% \end{function}
+%
+% \subsection{复制控制序列}
+%
+% 控制序列（不只是上文定义的函数）可以
+% 使用本文描述的函数设置为具有相同的含义。
+% 使两个控制序列等价，意味着第二个控制序列是
+% 第一个的\emph{副本}（而非指向它的指针）。
+% 因此新旧控制序列之间没有绑定关系：对其中一个的改动
+% 不会反映到另一个上。
+%
+% 在下文中，\enquote{cs} 用作
+% \enquote{控制序列} 的缩写。
+%
+% \begin{function}
+%   {\cs_new_eq:NN, \cs_new_eq:Nc, \cs_new_eq:cN, \cs_new_eq:cc}
+%   \begin{syntax}
+%     \cs{cs_new_eq:NN} \meta{控制序列_1} \meta{控制序列_2}
+%     \cs{cs_new_eq:NN} \meta{控制序列_1} \meta{记号}
+%   \end{syntax}
+%   全局创建 \meta{控制序列_1}，并将其设置为与
+%   \meta{控制序列_2} 或 <记号> 具有相同含义。
+%   第二个控制序列此后
+%   可以被改动，而不会影响副本。
+% \end{function}
+%
+% \begin{function}
+%   {\cs_set_eq:NN, \cs_set_eq:Nc, \cs_set_eq:cN, \cs_set_eq:cc}
+%   \begin{syntax}
+%     \cs{cs_set_eq:NN} \meta{控制序列_1} \meta{控制序列_2}
+%     \cs{cs_set_eq:NN} \meta{控制序列_1} \meta{记号}
+%   \end{syntax}
+%   将 \meta{控制序列_1} 设置为与
+%   \meta{控制序列_2}（或 <记号>）具有相同含义。
+%   第二个控制序列此后
+%   可以被改动，而不会影响副本。对 \meta{控制序列_1}
+%   赋予含义的操作局限于当前
+%   \TeX{} 组层级。
+% \end{function}
+%
+% \begin{function}
+%   {\cs_gset_eq:NN, \cs_gset_eq:Nc, \cs_gset_eq:cN, \cs_gset_eq:cc}
+%   \begin{syntax}
+%     \cs{cs_gset_eq:NN} \meta{控制序列_1} \meta{控制序列_2}
+%     \cs{cs_gset_eq:NN} \meta{控制序列_1} \meta{记号}
+%   \end{syntax}
+%   全局将 \meta{控制序列_1} 设置为与
+%   \meta{控制序列_2}（或 <记号>）具有相同含义。
+%   第二个控制序列此后
+%   可以被改动，而不会影响副本。对 \meta{控制序列_1}
+%   赋予含义的操作\emph{不}局限于当前
+%   \TeX{} 组层级：该赋值是全局的。
+% \end{function}
+%
+% \subsection{删除控制序列}
+%
+% 有时需要删除控制序列。
+% 这以非常简单的方式处理。
+%
+% \begin{function}[updated = 2011-09-15]{\cs_undefine:N, \cs_undefine:c}
+%   \begin{syntax}
+%     \cs{cs_undefine:N} \meta{控制序列}
+%   \end{syntax}
+%   将 \meta{控制序列} 设置为全局未定义。
+% \end{function}
+%
+% \subsection{显示控制序列}
+%
+% \begin{function}[EXP, updated = 2011-12-22]{\cs_meaning:N, \cs_meaning:c}
+%   \begin{syntax}
+%     \cs{cs_meaning:N} \meta{控制序列}
+%   \end{syntax}
+%   本函数展开为该 \meta{控制序列}
+%   的\emph{含义}。对于宏，这其中包含 \meta{替换文本}。
+%   \begin{texnote}
+%     这是 \TeX{} 原语 \tn{meaning}。
+%     对于不是控制序列的记号，更合理的做法是
+%     使用 \cs{token_to_meaning:N}。
+%     \texttt{c} 变体能正确报告未定义的参数。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[updated = 2017-02-14]{\cs_show:N, \cs_show:c}
+%   \begin{syntax}
+%     \cs{cs_show:N} \meta{控制序列}
+%   \end{syntax}
+%   在终端上显示该 \meta{控制序列} 的
+%   定义。
+%   \begin{texnote}
+%     这类似于 \TeX{} 原语 \tn{show}，但按每行
+%     固定字符数折行包装。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2014-08-22, updated = 2017-02-14]{\cs_log:N, \cs_log:c}
+%   \begin{syntax}
+%     \cs{cs_log:N} \meta{控制序列}
+%   \end{syntax}
+%   把该 \meta{控制序列} 的定义写入日志
+%   文件。另见 \cs{cs_show:N}，它在终端上显示
+%   结果。
+% \end{function}
+%
+% \subsection{与控制序列之间的相互转换}
+%
+% \begin{function}[EXP]{\use:c}
+%   \begin{syntax}
+%     \cs{use:c} \Arg{控制序列名称}
+%   \end{syntax}
+%   展开 \meta{控制序列名称}，直到只剩字符，
+%   然后把这些字符转换为一个控制序列。此过程
+%   需要两次展开。与其他 \texttt{c}-型参数一样，
+%   \meta{控制序列名称} 在完全展开后必须由
+%   字符记号构成，通常是字符类别码 $10$（空格）、
+%   $11$（字母）和 $12$（其他）的混合。
+% \end{function}
+%
+% 作为 \cs{use:c} 函数的示例，以下二者
+%   \begin{verbatim}
+%     \use:c { a b c }
+%   \end{verbatim}
+%   和
+%   \begin{verbatim}
+%     \tl_new:N  \l_my_tl
+%     \tl_set:Nn \l_my_tl { a b c }
+%     \use:c { \tl_use:N \l_my_tl }
+%   \end{verbatim}
+%   将等价于
+%   \begin{verbatim}
+%     \abc
+%   \end{verbatim}
+%   \cs{use:c} 展开两次之后。
+%
+% \begin{function}[noTF, EXP, added = 2011-10-10]
+%   {\cs_if_exist_use:N, \cs_if_exist_use:c}
+%   \begin{syntax}
+%     \cs{cs_if_exist_use:N} \meta{控制序列}
+%     \cs{cs_if_exist_use:NTF} \meta{控制序列} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   按照条件函数 \cs{cs_if_exist:NTF} 测试该 \meta{控制序列}
+%   当前是否已定义
+%   （无论作为函数还是其他控制序列类型）；若已定义，则把
+%   该 \meta{控制序列} 插入输入流，其后紧跟
+%   \meta{真代码}。否则使用 \meta{假代码}。
+% \end{function}
+%
+% \begin{function}[EXP]{\cs:w, \cs_end:}
+%   \begin{syntax}
+%     \cs{cs:w} \meta{控制序列名称} \cs{cs_end:}
+%   \end{syntax}
+%   把给定的 \meta{控制序列名称} 转换为
+%   单个控制序列记号。此过程需要一次展开。
+%   \meta{控制序列名称} 的内容可以是字面
+%   材料，也可以来自其他可展开函数。
+%   \meta{控制序列名称} 在完全展开后必须由
+%   非活跃的字符记号构成：通常是
+%   字符类别码 $10$（空格）、$11$（字母）
+%   或 $12$（其他），或它们的混合。
+%   \begin{texnote}
+%     它们就是 \TeX{} 原语 \tn{csname} 与 \tn{endcsname}。
+%   \end{texnote}
+% \end{function}
+%
+% 作为 \cs{cs:w} 与 \cs{cs_end:} 函数的示例，以下二者
+%   \begin{verbatim}
+%     \cs:w a b c \cs_end:
+%   \end{verbatim}
+%   和
+%   \begin{verbatim}
+%     \tl_new:N  \l_my_tl
+%     \tl_set:Nn \l_my_tl { a b c }
+%     \cs:w \tl_use:N \l_my_tl \cs_end:
+%   \end{verbatim}
+%   将等价于
+%   \begin{verbatim}
+%     \abc
+%   \end{verbatim}
+%   \cs{cs:w} 展开一次之后。
+%
+% \begin{function}[EXP]{\cs_to_str:N}
+%   \begin{syntax}
+%     \cs{cs_to_str:N} \meta{控制序列}
+%   \end{syntax}
+%   把给定的 \meta{控制序列} 转换为一列
+%   字符类别码为 $12$（其他）的字符，
+%   空格则为类别码 $10$。结果\emph{不}包含
+%   当前转义记号，这与 \cs{token_to_str:N} 相反。
+%   本函数的完全展开恰好需要 $2$ 个展开
+%   步骤，因此需要 \texttt{e}-型或 \texttt{x}-型展开，或两次
+%   \texttt{o}-型展开，才能把
+%   \meta{控制序列} 转换为输入流中的一列字符。
+%   在多数情况下，\texttt{f}-型展开
+%   也是正确的，但这会丢失结果开头的
+%   一个空格。
+% \end{function}
+%
+% \section{分析控制序列}
+%
+% \begin{function}[EXP, added = 2018-04-06]{\cs_split_function:N}
+%   \begin{syntax}
+%     \cs{cs_split_function:N} \meta{函数}
+%   \end{syntax}
+%   把 \meta{函数} 拆分为 \meta{名称}（即冒号
+%   之前的部分）和 \meta{签名}（即冒号之后的部分）。
+%   这些信息随后以三部分放入输入流：
+%   \meta{名称}、
+%   \meta{签名}，以及一个逻辑记号，表明是否找到了冒号
+%   （用于区分变量与函数名）。\meta{名称}
+%   不包含转义字符，且 \meta{名称} 与
+%   \meta{签名} 都由字符类别码为 $12$
+%   （其他）的记号构成。
+% \end{function}
+%
+% 接下来三个函数把 \TeX{} 宏分解为
+% 其组成部分：若传入的 \meta{记号} 不是宏，则无法
+% 分解。在后一情形下，这三个函数都会把
+% \cs{scan_stop:} 留在输入流中。
+%
+% \begin{function}[EXP, added = 2019-02-27]{\cs_prefix_spec:N}
+%   \begin{syntax}
+%     \cs{cs_prefix_spec:N} \meta{记号}
+%   \end{syntax}
+%   若 \meta{记号} 是宏，本函数把适用的
+%   \TeX{} 前缀以一列字符类别码为 $12$
+%   （空格的类别码为 $10$）的记号形式留在输入流中。例如
+%   \begin{verbatim}
+%     \cs_set:Npn \next:nn #1#2 { x #1~y #2 }
+%     \cs_prefix_spec:N \next:nn
+%   \end{verbatim}
+%   会把 |\long| 留在输入流中。若 \meta{记号}
+%   不是宏，则把 \cs{scan_stop:} 留在输入流中。
+%   \begin{texnote}
+%     前缀可以为空、|\long|、|\protected| 或
+%     |\protected\long|，其中反斜杠替换为当前转义
+%     字符。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP, added = 2022-06-24]{\cs_parameter_spec:N}
+%   \begin{syntax}
+%     \cs{cs_parameter_spec:N} \meta{记号}
+%   \end{syntax}
+%   若 \meta{记号} 是宏，本函数把原语
+%   \TeX{} 参数说明符作为字符记号串留在输入流中，
+%   这些字符记号的类别码为 $12$（空格的类别码为
+%   $10$）。例如
+%   \begin{verbatim}
+%     \cs_set:Npn \next:nn #1#2 { x #1 y #2 }
+%     \cs_parameter_spec:N \next:nn
+%   \end{verbatim}
+%   会把 |#1#2| 留在输入流中。若 \meta{记号}
+%   不是宏，则把 \cs{scan_stop:} 留在输入流中。
+%   \begin{texnote}
+%     若参数说明符含有字符串 |->|，则本函数
+%     会产生不正确的结果。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP, added = 2019-02-27]{\cs_replacement_spec:N, \cs_replacement_spec:c}
+%   \begin{syntax}
+%     \cs{cs_replacement_spec:N} \meta{记号}
+%   \end{syntax}
+%   若 \meta{记号} 是宏，本函数把替换
+%   文本以一列字符类别码为 $12$
+%   （空格的类别码为 $10$）的字符记号形式留在输入流中。例如
+%   \begin{verbatim}
+%     \cs_set:Npn \next:nn #1#2 { x #1~y #2 }
+%     \cs_replacement_spec:N \next:nn
+%   \end{verbatim}
+%   会把 \verb*|x#1 y#2| 留在输入流中。若 \meta{记号}
+%   不是宏，则把 \cs{scan_stop:} 留在输入流中。
+%   \begin{texnote}
+%     若参数说明符含有字符串 |->|，则本函数
+%     会产生不正确的结果。
+%   \end{texnote}
+% \end{function}
+%
+% \section{使用或移除记号与参数}
+%
+% 输入中的记号可以被读取并使用，也可以被读取并丢弃。
+% 若一个或多个记号被花括号包裹，则在吸收它们时
+% 外层的花括号会被移除。同时，每个记号的字符类别码
+% 在该记号被函数读取时即被设定（若同一记号被多次读取，
+% 其字符类别码由第一个吸收它的函数
+% 生效时的情形决定）。
+%
+% \begin{function}[EXP]{\use:n, \use:nn, \use:nnn, \use:nnnn}
+%   \begin{syntax}
+%     \cs{use:n}    \Arg{group_1}
+%     \cs{use:nn}   \Arg{group_1} \Arg{group_2}
+%     \cs{use:nnn}  \Arg{group_1} \Arg{group_2} \Arg{group_3}
+%     \cs{use:nnnn} \Arg{group_1} \Arg{group_2} \Arg{group_3} \Arg{group_4}
+%   \end{syntax}
+%   如图所示，这些函数吸收一到四个
+%   参数，个数由参数说明符指示。每个参数
+%   外围的花括号被移除，剩余记号
+%   留在输入流中。这些记号的字符类别码
+%   也在此过程中被固定（若尚未被其他
+%   吸收过程固定）。所有这些函数只需一次
+%   展开即可执行，因此对
+%   \begin{verbatim}
+%     \use:nn { abc } { { def } }
+%   \end{verbatim}
+%   使输入流中含有
+%   \begin{verbatim}
+%     abc { def }
+%   \end{verbatim}
+%   即仅移除外层花括号。
+%   \begin{texnote}
+%     \cs{use:n} 函数等价于 \LaTeXe{} 的 \tn{@firstofone}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP]
+%   {
+%     \use_i:nn, \use_ii:nn ,
+%     \use_i:nnn , \use_ii:nnn , \use_iii:nnn ,
+%     \use_i:nnnn, \use_ii:nnnn, \use_iii:nnnn, \use_iv:nnnn  ,
+%     \use_i:nnnnn, \use_ii:nnnnn, \use_iii:nnnnn, \use_iv:nnnnn ,
+%       \use_v:nnnnn ,
+%     \use_i:nnnnnn, \use_ii:nnnnnn, \use_iii:nnnnnn, \use_iv:nnnnnn ,
+%       \use_v:nnnnnn , \use_vi:nnnnnn ,
+%     \use_i:nnnnnnn, \use_ii:nnnnnnn, \use_iii:nnnnnnn, \use_iv:nnnnnnn ,
+%       \use_v:nnnnnnn , \use_vi:nnnnnnn , \use_vii:nnnnnnn ,
+%     \use_i:nnnnnnnn, \use_ii:nnnnnnnn, \use_iii:nnnnnnnn, \use_iv:nnnnnnnn ,
+%       \use_v:nnnnnnnn , \use_vi:nnnnnnnn , \use_vii:nnnnnnnn , \use_viii:nnnnnnnn ,
+%     \use_i:nnnnnnnnn, \use_ii:nnnnnnnnn, \use_iii:nnnnnnnnn, \use_iv:nnnnnnnnn ,
+%       \use_v:nnnnnnnnn , \use_vi:nnnnnnnnn , \use_vii:nnnnnnnnn , \use_viii:nnnnnnnnn ,
+%       \use_ix:nnnnnnnnn
+%   }
+%    \begin{syntax}
+%     \cs{use_i:nn} \Arg{arg_1} \Arg{arg_2}
+%     \cs{use_i:nnn} \Arg{arg_1} \Arg{arg_2} \Arg{arg_3}
+%     \cs{use_i:nnnn} \Arg{arg_1} \Arg{arg_2} \Arg{arg_3} \Arg{arg_4}
+%     \cs{use_i:nnnnn} \Arg{arg_1} \Arg{arg_2} \Arg{arg_3} \Arg{arg_4} \Arg{arg_5}
+%     \cs{use_i:nnnnnn} \Arg{arg_1} \Arg{arg_2} \Arg{arg_3} \Arg{arg_4} \Arg{arg_5} \Arg{arg_6}
+%     \cs{use_i:nnnnnnn} \Arg{arg_1} \Arg{arg_2} \Arg{arg_3} \Arg{arg_4} \Arg{arg_5} \Arg{arg_6} \Arg{arg_7}
+%     \cs{use_i:nnnnnnnn} \Arg{arg_1} \Arg{arg_2} \Arg{arg_3} \Arg{arg_4} \Arg{arg_5} \Arg{arg_6} \Arg{arg_7} \Arg{arg_8}
+%     \cs{use_i:nnnnnnnnn} \Arg{arg_1} \Arg{arg_2} \Arg{arg_3} \Arg{arg_4} \Arg{arg_5} \Arg{arg_6} \Arg{arg_7} \Arg{arg_8} \Arg{arg_9}
+%   \end{syntax}
+%   这些函数从输入流吸收若干（$n$ 个）参数。
+%   然后丢弃除罗马数字所指示之外的所有参数，
+%   该参数留在输入流中。例如，\cs{use_i:nn}
+%   丢弃第二个参数，把第一个参数的
+%   内容留在输入流中。
+%   这些记号的字符类别码
+%   也在此被固定（若尚未被其他
+%   吸收过程固定）。这些函数生效只需一次
+%   展开。
+% \end{function}
+%
+% \begin{function}[EXP]{\use_i_ii:nnn}
+%   \begin{syntax}
+%     \cs{use_i_ii:nnn} \Arg{arg_1} \Arg{arg_2} \Arg{arg_3}
+%   \end{syntax}
+%   本函数吸收三个参数，把第一个和第二个参数的内容
+%   留在输入流中。这些记号的字符类别码
+%   也在此被固定（若尚未被其他
+%   吸收过程固定）。本函数生效只需一次
+%   展开。例如：
+%   \begin{verbatim}
+%     \use_i_ii:nnn { abc } { { def } } { ghi }
+%   \end{verbatim}
+%   使输入流中含有
+%   \begin{verbatim}
+%     abc { def }
+%   \end{verbatim}
+%   即移除外层花括号，
+%   并把第三组移除。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2019-06-02]{\use_ii_i:nn}
+%   \begin{syntax}
+%     \cs{use_ii_i:nn} \Arg{arg_1} \Arg{arg_2}
+%   \end{syntax}
+%   本函数吸收两个参数，把第二个和第一个参数的内容
+%   留在输入流中。这些记号的字符类别码
+%   也在此被固定（若尚未被其他
+%   吸收过程固定）。本函数生效只需一次
+%   展开。
+% \end{function}
+%
+% \begin{function}[EXP]
+%   {
+%     \use_none:n         ,
+%     \use_none:nn        ,
+%     \use_none:nnn       ,
+%     \use_none:nnnn      ,
+%     \use_none:nnnnn     ,
+%     \use_none:nnnnnn    ,
+%     \use_none:nnnnnnn   ,
+%     \use_none:nnnnnnnn  ,
+%     \use_none:nnnnnnnnn
+%   }
+%   \begin{syntax}
+%     \cs{use_none:n} \Arg{group_1}
+%   \end{syntax}
+%   这些函数从输入流吸收一到九个组，
+%   结果在输入流中不留任何内容。
+%   这些函数在一次展开后即生效。其中一个或多个
+%   \texttt{n} 参数可以是不带花括号的单个记号
+%   （即一个 \texttt{N} 参数）。
+%   \begin{texnote}
+%     它们等价于 \LaTeXe{} 的 \tn{@gobble}、\tn{@gobbletwo}
+%     等。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP, added = 2018-06-18, updated = 2023-07-05]{\use:e}
+%   \begin{syntax}
+%     \cs{use:e} \Arg{可展开记号}
+%   \end{syntax}
+%   以 \texttt{e}-型方式完全展开 \meta{记号列表}，
+%   其中参数字符（通常是~|#|）无需 doubled（加倍书写），\emph{并且}
+%   该函数本身保持完全可展开。
+%   \begin{texnote}
+%     \cs{use:e} 是对原语 \tn{expanded} 的包装。
+%     它需要两次展开才能完成动作。
+%   \end{texnote}
+% \end{function}
+%
+% \subsection{从定界参数中选取记号}
+%
+% 另一类从记号流中选取记号的函数，
+% 是那些使用定界参数的函数。
+%
+% \begin{function}[EXP]
+%   {
+%     \use_none_delimit_by_q_nil:w,
+%     \use_none_delimit_by_q_stop:w,
+%     \use_none_delimit_by_q_recursion_stop:w
+%   }
+%   \begin{syntax}
+%    \cs{use_none_delimit_by_q_nil:w} \meta{平衡文本} \cs{q_nil}
+%    \cs{use_none_delimit_by_q_stop:w} \meta{平衡文本} \cs{q_stop}
+%    \cs{use_none_delimit_by_q_recursion_stop:w} \meta{平衡文本} \cs{q_recursion_stop}
+%   \end{syntax}
+%   从输入流吸收以函数名中给出的标记定界的
+%   \meta{平衡文本}，结果在输入流中不留
+%   任何内容。
+% \end{function}
+%
+% \begin{function}[EXP]
+%   {
+%     \use_i_delimit_by_q_nil:nw,
+%     \use_i_delimit_by_q_stop:nw,
+%     \use_i_delimit_by_q_recursion_stop:nw
+%   }
+%   \begin{syntax}
+%    \cs{use_i_delimit_by_q_nil:nw} \Arg{插入记号} \meta{平衡文本} \cs{q_nil}
+%    \cs{use_i_delimit_by_q_stop:nw} \Arg{插入记号} \meta{平衡文本} \cs{q_stop}
+%    \cs{use_i_delimit_by_q_recursion_stop:nw} \Arg{插入记号} \meta{平衡文本} \cs{q_recursion_stop}
+%   \end{syntax}
+%   从输入流吸收以函数名中给出的标记定界的
+%   \meta{平衡文本}，把 \meta{插入记号}
+%   留在输入流中以供进一步处理。
+% \end{function}
+%
+% \section{谓词与条件函数}
+%
+% \LaTeX3 对条件流程处理有三种概念：
+% \begin{description}
+%   \item[分支条件函数]
+%     执行某个测试，然后根据其
+%     结果，执行作为 \meta{真代码} 提供的代码，或执行
+%     \meta{假代码}。
+%     这两个参数分别用 |T| 和 |F| 表示。
+%     例如
+%     \begin{quote}
+%      |\cs_if_free:cTF {abc}| \Arg{真代码} \Arg{假代码}
+%     \end{quote}
+%     这个函数把第一个参数转换为控制序列
+%     （因其标记为 |c|），然后检查该控制序列
+%     是否仍可用，并根据结果执行
+%     第二个参数中的代码（真情形）或第三个参数中的代码（假
+%     情形）。
+%
+%     这类函数称为 \enquote{条件函数}；
+%     每当定义一个 |TF| 函数时，通常也会同时提供
+%     |T| 和 |F| 函数。当分支只需要走一个方向时，
+%     提供它们是为了方便。宏包作者可以自由选择定义哪些类型，
+%     但内核定义总是
+%     提供全部三个版本。
+%
+%     需要注意的是，这些带有 \meta{真代码}
+%     和/或 \meta{假代码} 的分支条件函数，其定义方式总是保证
+%     所选分支的代码可以对输入流中
+%     后续的记号进行操作。
+%
+%     这些条件函数可以是完全可展开的，也可以不是；
+%     若它们可展开，则还会配有一个
+%     下文所述的、用于同一测试的 \enquote{谓词}。
+%
+%   \item[谓词]
+%     \enquote{谓词} 是一类返回特殊布尔值类型的函数，
+%     该布尔值可以被布尔表达式解析器测试。
+%     这类函数
+%     全部可展开，且在描述部分
+%     以 |_p| 结尾。例如，
+%     \begin{quote}
+%       \cs{cs_if_free_p:N}
+%     \end{quote}
+%     就是用于上述条件函数同类测试的谓词函数。若其
+%     参数（由 |N| 表示的单个记号）仍可用于定义，
+%     它会返回 \enquote{true}。
+%     它可以用于如下构造：
+%     \begin{quote}
+%       "\bool_if:nTF" \\
+%       "  { \cs_if_free_p:N \l_tmpz_tl || \cs_if_free_p:N \g_tmpz_tl }" \\
+%       "  "\Arg{真代码} \Arg{假代码}
+%     \end{quote}
+%
+%     对于每个已定义的谓词，还存在一个
+%     \enquote{分支条件函数}，其行为与上述条件函数相同。
+%
+%   \item[原语条件函数]
+%      还有第三类条件函数，即 plain \TeX{} 与
+%      \LaTeXe{} 中最初使用的概念。不鼓励在 \pkg{expl3} 中使用它们
+%      （尽管底层定义中仍在使用），
+%      因为它们更脆弱，且在许多情况下比上述两类
+%      条件函数需要更多的
+%      展开控制（因此代码也更多）。
+% \end{description}
+%
+% \subsection{对控制序列的测试}
+%
+% \begin{function}[EXP,pTF]{\cs_if_eq:NN, \cs_if_eq:Nc, \cs_if_eq:cN, \cs_if_eq:cc}
+%   \begin{syntax}
+%     \cs{cs_if_eq_p:NN} \meta{cs_1} \meta{cs_2}
+%     \cs{cs_if_eq:NNTF} \meta{cs_1} \meta{cs_2} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   比较两个 \meta{控制序列} 的定义，
+%   若二者相同则逻辑值为 \texttt{true}，即用 \cs{cs_show:N}
+%   检查时二者定义完全一致。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\cs_if_exist:N, \cs_if_exist:c}
+%   \begin{syntax}
+%     \cs{cs_if_exist_p:N} \meta{控制序列}
+%     \cs{cs_if_exist:NTF} \meta{控制序列} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   测试该 \meta{控制序列} 当前是否已定义
+%   （无论作为函数还是其他控制序列类型），
+%   且其含义不是原语 \tn{relax} 记号。
+%   这与 \cs{if_cs_exist:N} 不同，后者若传入
+%   记号 \tn{relax} 作为参数则求值为 \texttt{true}。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\cs_if_free:N, \cs_if_free:c}
+%   \begin{syntax}
+%     \cs{cs_if_free_p:N} \meta{控制序列}
+%     \cs{cs_if_free:NTF} \meta{控制序列} \Arg{真代码} \Arg{假代码}
+%   \end{syntax}
+%   本测试是上述 \cs{cs_if_exist:NTF} 的否定。
+% \end{function}
+%
+% \subsection{原语条件函数}
+%
+% \eTeX{} 引擎本身提供许多不同的条件函数。其中一些
+% 会展开其后的内容，另一些则不会。因此这些底层函数的
+% 名称常含有 |:w| 部分，但
+% 通常也有更高层的函数可用。例如
+% \cs{int_compare_p:nNn} 就是对 \cs{if_int_compare:w} 的包装。
+%
+% 某些条件函数处理盒子、字体等特定数据类型，
+% 在相应模块中描述。下文描述的要么是
+% 通用条件函数，要么是处理控制序列的。我们
+% 给原语条件函数加 |\if_| 前缀，\cs{if:w} 除外。
+%
+% \begin{function}[EXP]
+%   {\if_true:, \if_false:, \else:, \fi:, \reverse_if:N}
+%   \begin{syntax}
+%     "\if_true:" <true code> "\else:" <false code> "\fi:" \\
+%     "\if_false:" <true code> "\else:" <false code> "\fi:" \\
+%     "\reverse_if:N" <primitive conditional>
+%   \end{syntax}
+%   "\if_true:" 总是执行 <true code>，"\if_false:" 总是
+%   执行 <false code>。"\reverse_if:N" 反转任一双向
+%   原语条件函数。"\else:" 与 "\fi:" 划定条件函数的
+%   分支。函数 "\or:" 记载于 \pkg{l3int}，
+%   用于分支选择。
+%   \begin{texnote}
+%     \cs{if_true:} 与 \cs{if_false:} 等价于对应的
+%     \TeX{} 原语条件函数 \tn{iftrue} 与 \tn{iffalse}；
+%     \cs{else:} 与 \cs{fi:} 是 \TeX{} 原语 \tn{else} 与 \tn{fi}；
+%     \cs{reverse_if:N} 是 \eTeX{} 原语 \tn{unless}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP]{\if_meaning:w}
+%   \begin{syntax}
+%     "\if_meaning:w" <arg_1> <arg_2> <true code> "\else:" <false code> "\fi:"
+%   \end{syntax}
+%   当 <arg_1> 与 <arg_2> 相同时，"\if_meaning:w" 执行 <true code>，
+%   否则执行 <false code>。
+%   <arg_1> 与 <arg_2> 可以是函数、变量、记号；无论哪种情形，
+%   比较的都是\emph{未展开}的定义。
+%   \begin{texnote}
+%     这是 \TeX{} 原语 \tn{ifx}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP]{\if:w, \if_charcode:w, \if_catcode:w}
+%   \begin{syntax}
+%     "\if:w" <token(s)> <true code> "\else:" <false code> "\fi:" \\
+%     "\if_catcode:w" <token(s)> <true code> "\else:" <false code> "\fi:"
+%   \end{syntax}
+%   "\if_charcode:w" 是 "\if:w" 的另一个名称。
+%   这些条件函数展开 \meta{记号(s)}，直到找到两个
+%   不可展开的记号 \meta{记号_1} 与 \meta{记号_2}；
+%   其后到下一个不平衡的 "\else:" 之间的记号构成真分支，
+%   以 \meta{真代码} 结尾。条件满足时执行该分支，
+%   否则执行 \meta{假代码}。
+%   当 "\else:" 紧接在 "\fi:" 之前时可以省略它，
+%   并且可以在真分支或
+%   \meta{假代码} 内嵌套 "\if...\else:...\fi:" 结构。
+%   使用 "\exp_not:N" 可以阻止记号展开。
+%
+%   "\if_catcode:w"
+%   测试 \meta{记号_1} 与 \meta{记号_2} 的字符类别码是否相同，
+%   而 "\if:w" 与 \cs{if_charcode:w} 测试二者的字符编码是否相同。
+%   \begin{texnote}
+%     \cs{if:w} 与 \cs{if_charcode:w} 都是 \TeX{} 原语 \tn{if}。
+%     \cs{if_catcode:w} 是 \TeX{} 原语 \tn{ifcat}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP]{\if_cs_exist:N, \if_cs_exist:w}
+%   \begin{syntax}
+%     "\if_cs_exist:N" <cs> <true code> "\else:" <false code> "\fi:" \\
+%     "\if_cs_exist:w" <tokens> "\cs_end:" <true code> "\else:" <false code> "\fi:"
+%   \end{syntax}
+%   检查 <cs> 是否出现在哈希表中，或由 <tokens>
+%   可构成的控制序列是否出现在哈希表中。后一个函数
+%   不会把所讨论的控制序列转换为
+%   原语 \tn{relax} 记号。在处理无法以单个记号输入的控制
+%   序列时，这会很有用。
+%   \begin{texnote}
+%     它们是 \TeX{} 原语 \tn{ifdefined} 与 \tn{ifcsname}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP]
+%   {
+%     \if_mode_horizontal:, \if_mode_vertical:,
+%     \if_mode_math:, \if_mode_inner:
+%   }
+%   \begin{syntax}
+%     "\if_mode_horizontal:" <true code> "\else:" <false code> "\fi:"
+%   \end{syntax}
+%   若当前处于水平模式，则执行 <true code>，否则
+%   执行 <false code>。其他函数类似。
+%   \begin{texnote}
+%     它们是 \TeX{} 原语 \tn{ifhmode}、\tn{ifvmode}、\tn{ifmmode}
+%     与~\tn{ifinner}。
+%   \end{texnote}
+% \end{function}
+%
+% \section{开始一个段落}
+%
+% \begin{function}[added = 2017-07-04]{\mode_leave_vertical:}
+%   \begin{syntax}
+%     \cs{mode_leave_vertical:}
+%   \end{syntax}
+%   确保 \TeX{} 不处于垂直（段间）模式。在
+%   水平模式或数学模式下本命令无效；在垂直模式下它
+%   切换到水平模式，并插入一个宽度为
+%   \tn{parindent} 的盒子，其后紧跟 \tn{everypar} 记号列表。
+%   \begin{texnote}
+%     这会导致 \tn{everypar} 记号寄存器的内容
+%     在 \cs{mode_leave_vertical:} 完成后被插入。注意
+%     与 \LaTeXe{} 的 \tn{leavevmode} 方式不同，此处
+%     实现的方法不使用盒子。
+%   \end{texnote}
+% \end{function}
+%
+% \section{调试支持}
+%
+% \begin{function}[added = 2017-07-16, updated = 2023-05-23]{\debug_on:n, \debug_off:n}
+%   \begin{syntax}
+%     \cs{debug_on:n} \Arg{逗号列表}
+%     \cs{debug_off:n} \Arg{逗号列表}
+%   \end{syntax}
+%   在组内开启和关闭各种调试代码，其中部分
+%   也可作为 \pkg{expl3} 加载时选项使用。可在
+%   \meta{列表} 中使用的项有
+%   \begin{itemize}
+%     \item \texttt{check-assertions}：检查 \cs{debug_assert:nn}
+%       及其同类所声明的不变量；
+%     \item \texttt{check-declarations}：检查所用的全部 \pkg{expl3}
+%       变量此前是否已声明，且局部/全局
+%       变量（按其名称或首次赋值判断）
+%       只进行局部/全局赋值；
+%     \item \texttt{check-expressions}：检查整数、维度、
+%       弹性长度与数学弹性长度表达式未被提前终止；
+%     \item \texttt{deprecation}：使已废弃命令产生错误；
+%     \item \texttt{log-functions}：记录函数定义与
+%       变量声明；
+%     \item \texttt{all}：执行上述全部检查。
+%   \end{itemize}
+%   将这些项作为开关而非选项提供，使得即使被测代码
+%   依赖其他宏包也可测试：先加载所有其他宏包，调用
+%   \cs{debug_on:n}，再加载感兴趣的
+%   被测代码。
+% \end{function}
+%
+% \begin{function}[added = 2017-11-28]{\debug_suspend:, \debug_resume:}
+%   \begin{syntax}
+%     \cs{debug_suspend:} \ldots{} \cs{debug_resume:}
+%   \end{syntax}
+%   （局部地）抑制 \texttt{debug} 命令的错误与日志输出，
+%   \texttt{deprecation} 错误除外。这对
+%   命令可以嵌套。若某些代码段已知会检查失败、
+%   而这类失败应被忽略，即可在其前后使用本对命令。
+%   例如见 \pkg{l3cctab} 与 \pkg{l3coffins}。
+% \end{function}
+%
+% \begin{function}[added = 2026-03-06, EXP]
+%   {
+%     \debug_assert:nN,
+%     \debug_assert:nn,
+%     \debug_assert:nNn, \debug_assert:nNe,
+%     \debug_assert:nnn, \debug_assert:nne
+%   }
+%   \begin{syntax}
+%     \cs{debug_assert:nN} \Arg{模块} \meta{布尔值}
+%     \cs{debug_assert:nn} \Arg{模块} \Arg{布尔表达式}
+%     \cs{debug_assert:nNn} \Arg{模块} \meta{布尔值} \Arg{消息文本}
+%     \cs{debug_assert:nnn} \Arg{模块} \Arg{布尔表达式} \Arg{消息文本}
+%   \end{syntax}
+%   断言 \meta{布尔值} 或 \meta{布尔
+%   表达式} 所指定的不变量在此代码点为 |true|。
+%
+%   当已通过 \cs{debug_on:n}
+%   |{check-assertions}| 启用断言检查时，违反该不变量将产生错误，
+%   错误消息由 \meta{模块} 与可选的
+%   \meta{消息文本} 构成。
+%
+%   该不变量\emph{仅}在断言检查启用时
+%   才会被求值。因此，断言可以在代码中大量使用，
+%   在调试之外不会带来明显的性能开销。
+% \end{function}
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3basics} 的实现}
+%
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+% \subsection{重命名一些 \TeX{} 原语（再次）}
+%
+% 在给所有 \TeX{} 原语起了一致的名字之后，我们还需要
+% 给实际要使用的那些原语起合理的名字。
+% 它们将在相应模块中按需定义，但我们
+% 现在先定义几个，以作起步。\footnote{这种重命名在 csname
+% 用量上开销不小；一种替代方案是，在没有好替代名时直接使用
+% \cs[no-index]{tex_\ldots:D} 名称。}
+%
+% \begin{macro}[EXP]
+%   {
+%     \if_true:, \if_false:, \or:, \else:, \fi:, \reverse_if:N,
+%     \if:w, \if_charcode:w, \if_catcode:w, \if_meaning:w
+%   }
+%   先来一些条件函数。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \if_true:           \tex_iftrue:D
+\tex_global:D \tex_let:D \if_false:          \tex_iffalse:D
+\tex_global:D \tex_let:D \or:                \tex_or:D
+\tex_global:D \tex_let:D \else:              \tex_else:D
+\tex_global:D \tex_let:D \fi:                \tex_fi:D
+\tex_global:D \tex_let:D \reverse_if:N       \tex_unless:D
+\tex_global:D \tex_let:D \if:w               \tex_if:D
+\tex_global:D \tex_let:D \if_charcode:w      \tex_if:D
+\tex_global:D \tex_let:D \if_catcode:w       \tex_ifcat:D
+\tex_global:D \tex_let:D \if_meaning:w       \tex_ifx:D
+\tex_global:D \tex_let:D \if_bool:N          \tex_ifodd:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \if_mode_math:,
+%     \if_mode_horizontal:,
+%     \if_mode_vertical:,
+%     \if_mode_inner:
+%   }
+%   \TeX{} 让我们可以检测它的某些模式。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \if_mode_math:       \tex_ifmmode:D
+\tex_global:D \tex_let:D \if_mode_horizontal: \tex_ifhmode:D
+\tex_global:D \tex_let:D \if_mode_vertical:   \tex_ifvmode:D
+\tex_global:D \tex_let:D \if_mode_inner:      \tex_ifinner:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\if_cs_exist:N, \if_cs_exist:w, \cs:w, \cs_end:}
+%   构造 csname 并测试控制序列是否存在。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \if_cs_exist:N      \tex_ifdefined:D
+\tex_global:D \tex_let:D \if_cs_exist:w      \tex_ifcsname:D
+\tex_global:D \tex_let:D \cs:w               \tex_csname:D
+\tex_global:D \tex_let:D \cs_end:            \tex_endcsname:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\exp_after:w, \exp_not:N, \exp_not:n}
+%    这五个 |\exp_| 函数在 \pkg{l3expan} 模块中
+%    使用并在那里描述。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \exp_after:w        \tex_expandafter:D
+\tex_global:D \tex_let:D \exp_not:N          \tex_noexpand:D
+\tex_global:D \tex_let:D \exp_not:n          \tex_unexpanded:D
+\tex_global:D \tex_let:D \exp:w              \tex_romannumeral:D
+\tex_global:D \tex_chardef:D \exp_end:  = 0 ~
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\token_to_meaning:N, \cs_meaning:N}
+%   检查控制序列或记号。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \token_to_meaning:N \tex_meaning:D
+\tex_global:D \tex_let:D \cs_meaning:N       \tex_meaning:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\tl_to_str:n, \token_to_str:N, \__kernel_tl_to_str:w}
+%   构造字符串。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \tl_to_str:n          \tex_detokenize:D
+\tex_global:D \tex_let:D \token_to_str:N       \tex_string:D
+\tex_global:D \tex_let:D \__kernel_tl_to_str:w \tex_detokenize:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\scan_stop:, \group_begin:, \group_end:}
+%    接下来三个是基本函数，它们另有
+%    在 alignment 内部安全使用的版本。这些安全版本
+%    定义于 \pkg{l3prg} 模块。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \scan_stop:         \tex_relax:D
+\tex_global:D \tex_let:D \group_begin:       \tex_begingroup:D
+\tex_global:D \tex_let:D \group_end:         \tex_endgroup:D
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%<@@=int>
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]{\if_int_compare:w, \@@_to_roman:w}
+%   用于整数。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \if_int_compare:w   \tex_ifnum:D
+\tex_global:D \tex_let:D \@@_to_roman:w     \tex_romannumeral:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\group_insert_after:N}
+%   在组结束之后添加材料。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \group_insert_after:N \tex_aftergroup:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\exp_args:Nc, \exp_args:cc}
+%   在 \pkg{l3expan} 中讨论，但早得多就需要使用。
+%    \begin{macrocode}
+\tex_long:D \tex_gdef:D \exp_args:Nc #1#2
+  { \exp_after:w #1 \cs:w #2 \cs_end: }
+\tex_long:D \tex_gdef:D \exp_args:cc #1#2
+  { \cs:w #1 \exp_after:w \cs_end: \cs:w #2 \cs_end: }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP, documented-as=\token_to_meaning:N]
+%   {\token_to_meaning:c, \token_to_str:c, \cs_meaning:c}
+%   少量手工定义的变体。
+%   某些必要的函数
+%   （\cs{use_i:nn}、\cs{use_ii:nn} 与 \cs{exp_args:NNc}）此时
+%   尚未定义，但会在这些变体被使用之前
+%   定义好。\cs{cs_meaning:c} 命令必须检查未定义的
+%   控制序列，以避免误把它定义出来。
+%    \begin{macrocode}
+\tex_gdef:D \token_to_str:c { \exp_args:Nc \token_to_str:N }
+\tex_long:D \tex_gdef:D \cs_meaning:c #1
+  {
+    \if_cs_exist:w #1 \cs_end:
+      \exp_after:w \use_i:nn
+    \else:
+      \exp_after:w \use_ii:nn
+    \fi:
+    { \exp_args:Nc \cs_meaning:N {#1} }
+    { \tl_to_str:n {undefined} }
+  }
+\tex_global:D \tex_let:D \token_to_meaning:c = \cs_meaning:c
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{定义一些常量}
+%
+% \begin{variable}{\c_zero_int}
+%   我们需要常量 \cs{c_zero_int}，
+%   当前模块中的一些函数会用到它。其余
+%   常量定义在 \pkg{l3int} 模块中——至少那些可以用
+%   \cs{tex_chardef:D} 或
+%   \cs{tex_mathchardef:D} 定义的常量是如此。其他常量需要
+%   \pkg{l3int} 模块，但在分配机制尚未
+%   正确建立之前无法使用它！
+%    \begin{macrocode}
+\tex_global:D \tex_chardef:D \c_zero_int    = 0 ~
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\c_max_register_int}
+%   把这个整数放在这里，是因为在 \pkg{l3int} 之前加载的模块
+%   需要它，它记载于 \pkg{l3int}。
+%   \LuaTeX{} 以及含有 Omega 扩展部分的引擎，
+%   比 \eTeX{} 有更多可用寄存器。
+%    \begin{macrocode}
+\tex_ifdefined:D \tex_luatexversion:D
+  \tex_global:D \tex_chardef:D \c_max_register_int = 65 535 ~
+\tex_else:D
+  \tex_ifdefined:D \tex_omathchardef:D
+    \tex_global:D \tex_omathchardef:D \c_max_register_int = 65535 ~
+  \tex_else:D
+    \tex_global:D \tex_mathchardef:D \c_max_register_int = 32767 ~
+  \tex_fi:D
+\tex_fi:D
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{定义函数}
+%
+% 我们先为典型的定义
+% 函数提供支持。先是全局的。
+%
+% \begin{macro}
+%   {
+%     \cs_gset_nopar:Npn           , \cs_gset_nopar:Npe           , \cs_gset_nopar:Npx           ,
+%     \cs_gset:Npn                 , \cs_gset:Npe                 , \cs_gset:Npx                 ,
+%     \cs_gset_protected_nopar:Npn , \cs_gset_protected_nopar:Npe , \cs_gset_protected_nopar:Npx ,
+%     \cs_gset_protected:Npn       , \cs_gset_protected:Npe       , \cs_gset_protected:Npx
+%   }
+%   \LaTeX3 中所有赋值函数都理应是受保护的；
+%   毕竟赋值类 \TeX{} 原语本身就是受保护的，
+%   若其他赋值函数不是，就可能出问题。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \cs_gset_nopar:Npn           \tex_gdef:D
+\tex_global:D \tex_let:D \cs_gset_nopar:Npe           \tex_xdef:D
+\tex_global:D \tex_let:D \cs_gset_nopar:Npx           \tex_xdef:D
+\tex_protected:D \tex_long:D \tex_gdef:D \cs_gset:Npn
+  { \tex_long:D \tex_gdef:D }
+\tex_protected:D \tex_long:D \tex_gdef:D \cs_gset:Npe
+  { \tex_long:D \tex_xdef:D }
+\tex_global:D \tex_let:D \cs_gset:Npx \cs_gset:Npe
+\tex_protected:D \tex_long:D \tex_gdef:D \cs_gset_protected_nopar:Npn
+  { \tex_protected:D \tex_gdef:D }
+\tex_protected:D \tex_long:D \tex_gdef:D \cs_gset_protected_nopar:Npe
+  { \tex_protected:D \tex_xdef:D }
+\tex_global:D \tex_let:D \cs_gset_protected_nopar:Npx \cs_gset_protected_nopar:Npe
+\tex_protected:D \tex_long:D \tex_gdef:D \cs_gset_protected:Npn
+  { \tex_protected:D \tex_long:D \tex_gdef:D }
+\tex_protected:D \tex_long:D \tex_gdef:D \cs_gset_protected:Npe
+  { \tex_protected:D \tex_long:D \tex_xdef:D }
+\tex_global:D \tex_let:D \cs_gset_protected:Npx \cs_gset_protected:Npe
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \cs_set_nopar:Npn           , \cs_set_nopar:Npe           , \cs_set_nopar:Npx           ,
+%     \cs_set:Npn                 , \cs_set:Npe                 , \cs_set:Npx                 ,
+%     \cs_set_protected_nopar:Npn , \cs_set_protected_nopar:Npe , \cs_set_protected_nopar:Npx ,
+%     \cs_set_protected:Npn       , \cs_set_protected:Npe       , \cs_set_protected:Npx
+%   }
+%   上述函数的局部版本。
+%    \begin{macrocode}
+\tex_global:D \tex_let:D \cs_set_nopar:Npn           \tex_def:D
+\tex_global:D \tex_let:D \cs_set_nopar:Npe           \tex_edef:D
+\tex_global:D \tex_let:D \cs_set_nopar:Npx           \tex_edef:D
+\cs_gset_protected:Npn \cs_set:Npn
+  { \tex_long:D \tex_def:D }
+\cs_gset_protected:Npn \cs_set:Npe
+  { \tex_long:D \tex_edef:D }
+\tex_global:D \tex_let:D \cs_set:Npx \cs_set:Npe
+\cs_gset_protected:Npn \cs_set_protected_nopar:Npn
+  { \tex_protected:D \tex_def:D }
+\cs_gset_protected:Npn \cs_set_protected_nopar:Npe
+  { \tex_protected:D \tex_edef:D }
+\tex_global:D \tex_let:D \cs_set_protected_nopar:Npx \cs_set_protected_nopar:Npe
+\cs_gset_protected:Npn \cs_set_protected:Npn
+  { \tex_protected:D \tex_long:D \tex_def:D }
+\cs_gset_protected:Npn \cs_set_protected:Npe
+  { \tex_protected:D \tex_long:D \tex_edef:D }
+\tex_global:D \tex_let:D \cs_set_protected:Npx \cs_set_protected:Npe
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{选取记号}
+%
+%    \begin{macrocode}
+%<@@=exp>
+%    \end{macrocode}
+%
+% \begin{variable}{\l_@@_tmp_tl}
+%   供 \pkg{l3expan} 使用的临时记号列表变量，由 \cs{use:x}
+%   使用，用于定义条件函数。我们不使用 |tl| 方法，
+%   因为 \pkg{l3basics} 加载得更早。
+%    \begin{macrocode}
+\cs_gset_nopar:Npn \l_@@_tmp_tl { }
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\use:c}
+%    本宏获取其参数并由它返回一个 csname。
+%    \begin{macrocode}
+\cs_gset:Npn \use:c #1 { \cs:w #1 \cs_end: }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[deprecated]{\use:x}
+%   完全展开其参数并送入输入流。使用
+%   上文预留的 \cs{l_@@_tmp_tl}。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \use:x #1
+  {
+    \cs_set_nopar:Npx \l_@@_tmp_tl {#1}
+    \l_@@_tmp_tl
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%<@@=use>
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]{\use:e}
+%    \begin{macrocode}
+\cs_gset:Npn \use:e #1 { \tex_expanded:D {#1} }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%<@@=exp>
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]{\use:n, \use:nn, \use:nnn, \use:nnnn}
+%    这些宏获取其参数并把它们返回输入流
+%    （移除外层花括号）。
+%    \begin{macrocode}
+\cs_gset:Npn \use:n    #1       {#1}
+\cs_gset:Npn \use:nn   #1#2     {#1#2}
+\cs_gset:Npn \use:nnn  #1#2#3   {#1#2#3}
+\cs_gset:Npn \use:nnnn #1#2#3#4 {#1#2#3#4}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\use_i:nn, \use_ii:nn}
+%    等价于 \LaTeXe{} 的 \tn{@firstoftwo} 与 \tn{@secondoftwo}。
+%    \begin{macrocode}
+\cs_gset:Npn \use_i:nn  #1#2 {#1}
+\cs_gset:Npn \use_ii:nn #1#2 {#2}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \use_i:nnn , \use_ii:nnn , \use_iii:nnn ,
+%     \use_i:nnnn, \use_ii:nnnn, \use_iii:nnnn, \use_iv:nnnn  ,
+%     \use_i:nnnnn, \use_ii:nnnnn, \use_iii:nnnnn, \use_iv:nnnnn ,
+%       \use_v:nnnnn ,
+%     \use_i:nnnnnn, \use_ii:nnnnnn, \use_iii:nnnnnn, \use_iv:nnnnnn ,
+%       \use_v:nnnnnn , \use_vi:nnnnnn ,
+%     \use_i:nnnnnnn, \use_ii:nnnnnnn, \use_iii:nnnnnnn, \use_iv:nnnnnnn ,
+%       \use_v:nnnnnnn , \use_vi:nnnnnnn , \use_vii:nnnnnnn ,
+%     \use_i:nnnnnnnn, \use_ii:nnnnnnnn, \use_iii:nnnnnnnn, \use_iv:nnnnnnnn ,
+%       \use_v:nnnnnnnn , \use_vi:nnnnnnnn , \use_vii:nnnnnnnn , \use_viii:nnnnnnnn ,
+%     \use_i:nnnnnnnnn, \use_ii:nnnnnnnnn, \use_iii:nnnnnnnnn, \use_iv:nnnnnnnnn ,
+%       \use_v:nnnnnnnnn , \use_vi:nnnnnnnnn , \use_vii:nnnnnnnnn , \use_viii:nnnnnnnnn ,
+%       \use_ix:nnnnnnnnn
+%   }
+%   我们还需要从更长的列表中选取参数的函数。
+%    \begin{macrocode}
+\cs_gset:Npn \use_i:nnn    #1#2#3 {#1}
+\cs_gset:Npn \use_ii:nnn   #1#2#3 {#2}
+\cs_gset:Npn \use_iii:nnn  #1#2#3 {#3}
+\cs_gset:Npn \use_i:nnnn   #1#2#3#4 {#1}
+\cs_gset:Npn \use_ii:nnnn  #1#2#3#4 {#2}
+\cs_gset:Npn \use_iii:nnnn #1#2#3#4 {#3}
+\cs_gset:Npn \use_iv:nnnn  #1#2#3#4 {#4}
+\cs_gset:Npn \use_i:nnnnn   #1#2#3#4#5 {#1}
+\cs_gset:Npn \use_ii:nnnnn  #1#2#3#4#5 {#2}
+\cs_gset:Npn \use_iii:nnnnn #1#2#3#4#5 {#3}
+\cs_gset:Npn \use_iv:nnnnn  #1#2#3#4#5 {#4}
+\cs_gset:Npn \use_v:nnnnn   #1#2#3#4#5 {#5}
+\cs_gset:Npn \use_i:nnnnnn   #1#2#3#4#5#6 {#1}
+\cs_gset:Npn \use_ii:nnnnnn  #1#2#3#4#5#6 {#2}
+\cs_gset:Npn \use_iii:nnnnnn #1#2#3#4#5#6 {#3}
+\cs_gset:Npn \use_iv:nnnnnn  #1#2#3#4#5#6 {#4}
+\cs_gset:Npn \use_v:nnnnnn   #1#2#3#4#5#6 {#5}
+\cs_gset:Npn \use_vi:nnnnnn  #1#2#3#4#5#6 {#6}
+\cs_gset:Npn \use_i:nnnnnnn   #1#2#3#4#5#6#7 {#1}
+\cs_gset:Npn \use_ii:nnnnnnn  #1#2#3#4#5#6#7 {#2}
+\cs_gset:Npn \use_iii:nnnnnnn #1#2#3#4#5#6#7 {#3}
+\cs_gset:Npn \use_iv:nnnnnnn  #1#2#3#4#5#6#7 {#4}
+\cs_gset:Npn \use_v:nnnnnnn   #1#2#3#4#5#6#7 {#5}
+\cs_gset:Npn \use_vi:nnnnnnn  #1#2#3#4#5#6#7 {#6}
+\cs_gset:Npn \use_vii:nnnnnnn #1#2#3#4#5#6#7 {#7}
+\cs_gset:Npn \use_i:nnnnnnnn    #1#2#3#4#5#6#7#8 {#1}
+\cs_gset:Npn \use_ii:nnnnnnnn   #1#2#3#4#5#6#7#8 {#2}
+\cs_gset:Npn \use_iii:nnnnnnnn  #1#2#3#4#5#6#7#8 {#3}
+\cs_gset:Npn \use_iv:nnnnnnnn   #1#2#3#4#5#6#7#8 {#4}
+\cs_gset:Npn \use_v:nnnnnnnn    #1#2#3#4#5#6#7#8 {#5}
+\cs_gset:Npn \use_vi:nnnnnnnn   #1#2#3#4#5#6#7#8 {#6}
+\cs_gset:Npn \use_vii:nnnnnnnn  #1#2#3#4#5#6#7#8 {#7}
+\cs_gset:Npn \use_viii:nnnnnnnn #1#2#3#4#5#6#7#8 {#8}
+\cs_gset:Npn \use_i:nnnnnnnnn    #1#2#3#4#5#6#7#8#9 {#1}
+\cs_gset:Npn \use_ii:nnnnnnnnn   #1#2#3#4#5#6#7#8#9 {#2}
+\cs_gset:Npn \use_iii:nnnnnnnnn  #1#2#3#4#5#6#7#8#9 {#3}
+\cs_gset:Npn \use_iv:nnnnnnnnn   #1#2#3#4#5#6#7#8#9 {#4}
+\cs_gset:Npn \use_v:nnnnnnnnn    #1#2#3#4#5#6#7#8#9 {#5}
+\cs_gset:Npn \use_vi:nnnnnnnnn   #1#2#3#4#5#6#7#8#9 {#6}
+\cs_gset:Npn \use_vii:nnnnnnnnn  #1#2#3#4#5#6#7#8#9 {#7}
+\cs_gset:Npn \use_viii:nnnnnnnnn #1#2#3#4#5#6#7#8#9 {#8}
+\cs_gset:Npn \use_ix:nnnnnnnnn   #1#2#3#4#5#6#7#8#9 {#9}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\use_i_ii:nnn}
+%    \begin{macrocode}
+\cs_gset:Npn \use_i_ii:nnn #1#2#3 {#1#2}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\use_ii_i:nn}
+%    \begin{macrocode}
+\cs_gset:Npn \use_ii_i:nn #1#2 { #2 #1 }
+%    \end{macrocode}
+% \end{macro}
+%
+%
+% \begin{macro}[EXP]
+%   {
+%     \use_none_delimit_by_q_nil:w  ,
+%     \use_none_delimit_by_q_stop:w ,
+%     \use_none_delimit_by_q_recursion_stop:w
+%   }
+%   这些函数吞掉全部内容，直到分别遇到
+%   \cs{q_nil}、\cs{q_stop} 或 \cs{q_recursion_stop}。
+%    \begin{macrocode}
+\cs_gset:Npn \use_none_delimit_by_q_nil:w  #1 \q_nil  { }
+\cs_gset:Npn \use_none_delimit_by_q_stop:w #1 \q_stop { }
+\cs_gset:Npn \use_none_delimit_by_q_recursion_stop:w #1 \q_recursion_stop { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \use_i_delimit_by_q_nil:nw  ,
+%     \use_i_delimit_by_q_stop:nw ,
+%     \use_i_delimit_by_q_recursion_stop:nw
+%   }
+%   同上，但吞掉之后执行第一个参数。当你需要跳过映射
+%   序列的剩余部分、同时又想方便地控制下一个应展开的
+%   内容时，这非常有用。
+%    \begin{macrocode}
+\cs_gset:Npn \use_i_delimit_by_q_nil:nw  #1#2 \q_nil  {#1}
+\cs_gset:Npn \use_i_delimit_by_q_stop:nw #1#2 \q_stop {#1}
+\cs_gset:Npn \use_i_delimit_by_q_recursion_stop:nw
+  #1#2 \q_recursion_stop {#1}
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{从输入中吞掉记号}
+%
+% \begin{macro}[EXP]
+%   {
+%     \use_none:n,
+%     \use_none:nn,
+%     \use_none:nnn,
+%     \use_none:nnnn,
+%     \use_none:nnnnn,
+%     \use_none:nnnnnn,
+%     \use_none:nnnnnnn,
+%     \use_none:nnnnnnnn,
+%     \use_none:nnnnnnnnn
+%   }
+%   从输入中吞掉记号时，我们使用标准命名约定：
+%   吞掉的记号个数由名称中
+%   |:| 之后跟随的 |n| 的个数给出。
+%   虽然我们也可以定义用 \cs{use_none:nnnnn} 的多次调用来
+%   移除十个或更多参数的函数，但这对程序员来说
+%   很不直观，他们会假定把这样的函数展开一次
+%   就能一口气吞掉所有记号。
+%    \begin{macrocode}
+\cs_gset:Npn \use_none:n         #1                 { }
+\cs_gset:Npn \use_none:nn        #1#2               { }
+\cs_gset:Npn \use_none:nnn       #1#2#3             { }
+\cs_gset:Npn \use_none:nnnn      #1#2#3#4           { }
+\cs_gset:Npn \use_none:nnnnn     #1#2#3#4#5         { }
+\cs_gset:Npn \use_none:nnnnnn    #1#2#3#4#5#6       { }
+\cs_gset:Npn \use_none:nnnnnnn   #1#2#3#4#5#6#7     { }
+\cs_gset:Npn \use_none:nnnnnnnn  #1#2#3#4#5#6#7#8   { }
+\cs_gset:Npn \use_none:nnnnnnnnn #1#2#3#4#5#6#7#8#9 { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{调试与修补后续定义}
+%
+%    \begin{macrocode}
+%<@@=debug>
+%    \end{macrocode}
+%
+% \begin{macro}{\__kernel_if_debug:TF}
+%   比起动用防护宏，这是一个更有意义的
+%   调试是否启用的测试。我们也可以更方便地把逻辑集中
+%   在一处修改。这主要供废弃（deprecation）机制使用。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \__kernel_if_debug:TF #1#2 {#2}
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\debug_on:n, \debug_off:n}
+%   占位函数。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \debug_on:n #1
+  {
+    \sys_load_debug:
+    \cs_if_exist:NT \@@_all_on:
+      { \debug_on:n {#1} }
+  }
+\cs_gset_protected:Npn \debug_off:n #1
+  {
+    \sys_load_debug:
+    \cs_if_exist:NT \@@_all_on:
+      { \debug_off:n {#1} }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\debug_suspend:, \debug_resume:}
+%    \begin{macrocode}
+\cs_gset_protected:Npn \debug_suspend: { }
+\cs_gset_protected:Npn \debug_resume: { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]
+%   {
+%     \debug_assert:nN,
+%     \debug_assert:nn,
+%     \debug_assert:nNn,
+%     \debug_assert:nnn
+%   }
+%    \begin{macrocode}
+\cs_gset:Npn \debug_assert:nN  #1#2   { }
+\cs_gset:Npn \debug_assert:nn  #1#2   { }
+\cs_gset:Npn \debug_assert:nNn #1#2#3 { }
+\cs_gset:Npn \debug_assert:nnn #1#2#3 { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\__kernel_deprecation_code:nn}
+% \begin{variable}{\g_@@_deprecation_on_tl, \g_@@_deprecation_off_tl}
+%   若用户要求，使已废弃命令抛出错误。
+%   这依赖两个记号列表，它们在 \pkg{l3deprecation} 中填充。
+%    \begin{macrocode}
+\cs_gset_nopar:Npn \g_@@_deprecation_on_tl { }
+\cs_gset_nopar:Npn \g_@@_deprecation_off_tl { }
+\cs_gset_protected:Npn \__kernel_deprecation_code:nn #1#2
+  {
+    \tl_gput_right:Nn \g_@@_deprecation_on_tl {#1}
+    \tl_gput_right:Nn \g_@@_deprecation_off_tl {#2}
+  }
+%    \end{macrocode}
+% \end{variable}
+% \end{macro}
+%
+% \subsection{条件处理与定义}
+%
+%    \begin{macrocode}
+%<@@=prg>
+%    \end{macrocode}
+%
+% 在任何谓词函数（|_p|）或其他条件形式
+% （|TF| 等）的底层，都有一套内置逻辑：在所有
+% 测试与处理完成之后，必须返回它使
+% \TeX{} 所处的 \meta{状态}。因此，一个简单的用户接口可以是如下形式
+% \begin{verbatim}
+%   \if_meaning:w #1#2
+%     \prg_return_true:
+%   \else:
+%     \if_meaning:w #1#3
+%       \prg_return_true:
+%     \else:
+%       \prg_return_false:
+%     \fi:
+%   \fi:
+% \end{verbatim}
+% 通常，\TeX{} 程序员必须插入若干个
+% \cs{exp_after:w}，才能确保状态值恰好在
+% 最后一个条件函数结束的那一点返回。然而那样
+% 会使代码晦涩难懂，并迫使 \TeX{} 程序员证明
+% 他懂得 $2^{n}-1$ 张表。因此我们提供更简单的
+% 接口。
+%
+% \begin{macro}[EXP]{\prg_return_true:, \prg_return_false:}
+%   其思路是：\cs{exp:w} 会把等待被丢弃的
+%   \cs{else:} 与 \cs{fi:} 完全展开，
+%   然后才到达留下空展开的 \cs{exp_end:}。
+%   随后代码可以把第一个或第二个参数留在
+%   输入流中。这意味着所有分支代码都必须含有
+%   至少两个记号：观察逻辑测试的实际实现
+%   即可明白这一点。
+%    \begin{macrocode}
+\cs_gset:Npn \prg_return_true:
+  { \exp_after:w \use_i:nn  \exp:w }
+\cs_gset:Npn \prg_return_false:
+  { \exp_after:w \use_ii:nn \exp:w}
+%    \end{macrocode}
+%   可以用一个更精巧的函数代替 \cs{use_i:nn}/\cs{use_ii:nn}
+%   来实现扩展的状态空间。只要
+%   吸收两个参数，代码即可正常工作。
+% \end{macro}
+%
+% \begin{macro}[EXP]{\@@_use_none_delimit_by_q_recursion_stop:w}
+%   \cs{use_none_delimit_by_q_recursion_stop:w} 的私有版本。
+%    \begin{macrocode}
+\cs_gset:Npn \@@_use_none_delimit_by_q_recursion_stop:w
+  #1 \q_@@_recursion_stop { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \prg_set_conditional:Npnn           ,
+%     \prg_gset_conditional:Npnn          ,
+%     \prg_new_conditional:Npnn           ,
+%     \prg_set_protected_conditional:Npnn ,
+%     \prg_gset_protected_conditional:Npnn,
+%     \prg_new_protected_conditional:Npnn
+%   }
+% \begin{macro}{\@@_generate_conditional_parm:NNNpnn}
+%   面向使用程序员提供的参数文本的类型的用户函数。
+%   各函数的区别仅在于
+%   赋值时使用哪个函数。对于这些 |Npnn| 类型函数，我们必须
+%   抓取参数文本，即读取到左花括号为止的全部内容，
+%   再继续。然后把基础函数拆分为名称和
+%   签名，并把 \Arg{名称} \Arg{签名} \meta{布尔值}
+%   \Arg{set~or~new} \Arg{maybe~protected} \Arg{参数} |{TF,...}|
+%   \Arg{代码} 交给负责定义全部
+%   条件函数的辅助函数。
+%   注意 |e| 表示可展开，|p| 表示受保护。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \prg_set_conditional:Npnn
+  { \@@_generate_conditional_parm:NNNpnn \cs_set:Npn e }
+\cs_gset_protected:Npn \prg_gset_conditional:Npnn
+  { \@@_generate_conditional_parm:NNNpnn \cs_gset:Npn e }
+\cs_gset_protected:Npn \prg_new_conditional:Npnn
+  { \@@_generate_conditional_parm:NNNpnn \cs_new:Npn e }
+\cs_gset_protected:Npn \prg_set_protected_conditional:Npnn
+  { \@@_generate_conditional_parm:NNNpnn \cs_set_protected:Npn p }
+\cs_gset_protected:Npn \prg_gset_protected_conditional:Npnn
+  { \@@_generate_conditional_parm:NNNpnn \cs_gset_protected:Npn p }
+\cs_gset_protected:Npn \prg_new_protected_conditional:Npnn
+  { \@@_generate_conditional_parm:NNNpnn \cs_new_protected:Npn p }
+\cs_gset_protected:Npn \@@_generate_conditional_parm:NNNpnn #1#2#3#4#
+  {
+    \use:e
+      {
+        \@@_generate_conditional:nnNNNnnn
+          \cs_split_function:N #3
+      }
+      #1 #2 {#4}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \prg_set_conditional:Nnn           ,
+%     \prg_gset_conditional:Nnn          ,
+%     \prg_new_conditional:Nnn           ,
+%     \prg_set_protected_conditional:Nnn ,
+%     \prg_gset_protected_conditional:Nnn,
+%     \prg_new_protected_conditional:Nnn
+%   }
+% \begin{macro}
+%   {
+%     \@@_generate_conditional_count:NNNnn ,
+%     \@@_generate_conditional_count:nnNNNnn
+%   }
+%   面向按签名自动插入正确
+%   参数文本的类型的用户函数。各函数的区别仅在于
+%   赋值时使用哪个函数。把基础
+%   函数拆分为名称与签名。
+%   第二个辅助函数根据签名中字母的
+%   个数生成参数文本。
+%   然后把 \Arg{名称} \Arg{签名} \meta{布尔值} \Arg{set~or~new}
+%   \Arg{maybe~protected} \Arg{参数} |{TF,...}| \Arg{代码} 交给
+%   负责定义全部条件函数的辅助函数。若
+%   \meta{签名} 含超过 $9$ 个字母，则放弃定义，因为
+%   \TeX{} 宏最多有 $9$ 个参数。函数名不含冒号的错误情形
+%   在之后捕获。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \prg_set_conditional:Nnn
+  { \@@_generate_conditional_count:NNNnn \cs_set:Npn e }
+\cs_gset_protected:Npn \prg_gset_conditional:Nnn
+  { \@@_generate_conditional_count:NNNnn \cs_gset:Npn e }
+\cs_gset_protected:Npn \prg_new_conditional:Nnn
+  { \@@_generate_conditional_count:NNNnn \cs_new:Npn e }
+\cs_gset_protected:Npn \prg_set_protected_conditional:Nnn
+  { \@@_generate_conditional_count:NNNnn \cs_set_protected:Npn p }
+\cs_gset_protected:Npn \prg_gset_protected_conditional:Nnn
+  { \@@_generate_conditional_count:NNNnn \cs_gset_protected:Npn p }
+\cs_gset_protected:Npn \prg_new_protected_conditional:Nnn
+  { \@@_generate_conditional_count:NNNnn \cs_new_protected:Npn p }
+\cs_gset_protected:Npn \@@_generate_conditional_count:NNNnn #1#2#3
+  {
+    \use:e
+      {
+        \@@_generate_conditional_count:nnNNNnn
+        \cs_split_function:N #3
+      }
+      #1 #2
+  }
+\cs_gset_protected:Npn \@@_generate_conditional_count:nnNNNnn #1#2#3#4#5
+  {
+    \__kernel_cs_parm_from_arg_count:nnF
+      { \@@_generate_conditional:nnNNNnnn {#1} {#2} #3 #4 #5 }
+      { \tl_count:n {#2} }
+      {
+        \msg_error:nnee { kernel } { bad-number-of-arguments }
+          { \token_to_str:c { #1 : #2 } }
+          { \tl_count:n {#2} }
+        \use_none:nn
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \@@_generate_conditional:nnNNNnnn,
+%     \@@_generate_conditional:NNnnnnNw,
+%     \@@_generate_conditional_test:w,
+%     \@@_generate_conditional_fast:nw,
+%   }
+%   这里的主力函数遍历所需形式的列表，即
+%   |p|、|TF|、|T| 与 |F|。前三个参数来自拆分
+%   条件函数的基础形式，分别给出名称、签名
+%   以及一个布尔值，用于表示名称中是否有冒号。
+%   没有冒号时，我们抛出错误且不定义
+%   任何条件函数。第四与第五个参数用于构建
+%   定义函数。第六个参数是要使用的参数（可以
+%   为空），第七个是待定义形式的列表，第八个是
+%   替换文本，定义各形式时我们会扩充它。
+%   使用 \cs{tl_to_str:n} 使后续循环更健壮。
+%
+%   我们的大量底层条件函数形如 \meta{代码}
+%   \cs{prg_return_true:} \cs{else:} \cs{prg_return_false:} \cs{fi:}，因此
+%   我们通过调用
+%   \cs{@@_generate_conditional_fast:nw} \Arg{代码} 来优化这一特殊情形。这会把
+%   \cs{use_i:nn} 而非 \cs{use_i_ii:nnn} 传给诸如
+%   \cs{@@_generate_p_form:wNNnnnnN} 的函数。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \@@_generate_conditional:nnNNNnnn #1#2#3#4#5#6#7#8
+  {
+    \if_meaning:w \c_false_bool #3
+      \msg_error:nne { kernel } { missing-colon }
+        { \token_to_str:c {#1} }
+      \exp_after:w \use_none:nn
+    \fi:
+    \use:e
+      {
+        \exp_not:N \@@_generate_conditional:NNnnnnNw
+        \exp_not:n { #4 #5 {#1} {#2} {#6} }
+        \@@_generate_conditional_test:w
+          #8 \s_@@_mark
+            \@@_generate_conditional_fast:nw
+          \prg_return_true: \else: \prg_return_false: \fi: \s_@@_mark
+            \use_none:n
+        \exp_not:n { {#8} \use_i_ii:nnn }
+        \tl_to_str:n {#7}
+        \exp_not:n { , \q_@@_recursion_tail , \q_@@_recursion_stop }
+      }
+  }
+\cs_gset:Npn \@@_generate_conditional_test:w
+    #1 \prg_return_true: \else: \prg_return_false: \fi: \s_@@_mark #2
+  { #2 {#1} }
+\cs_gset:Npn \@@_generate_conditional_fast:nw #1#2 \exp_not:n #3
+  { \exp_not:n { {#1} \use_i:nn } }
+%    \end{macrocode}
+%   遍历所需形式的列表。前六个参数之后
+%   第七个参数是形式。根据该形式调用
+%   正确的类型。若该形式不存在，则 \cs{use:c}
+%   构造结果为 \tn{relax}，并显示错误消息
+%   （形式为空时除外，以允许 |{T, , F}|），
+%   随后 \cs{use_none:nnnnnnnn} 清理现场。否则，该
+%   错误消息被变体形式移除。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \@@_generate_conditional:NNnnnnNw #1#2#3#4#5#6#7#8 ,
+  {
+    \if_meaning:w \q_@@_recursion_tail #8
+      \exp_after:w \@@_use_none_delimit_by_q_recursion_stop:w
+    \fi:
+    \use:c { @@_generate_ #8 _form:wNNnnnnN }
+        \tl_if_empty:nF {#8}
+          {
+            \msg_error:nnee
+              { kernel } { conditional-form-unknown }
+              {#8} { \token_to_str:c { #3 : #4 } }
+          }
+        \use_none:nnnnnnnn
+      \s_@@_stop
+      #1 #2 {#3} {#4} {#5} {#6} #7
+    \@@_generate_conditional:NNnnnnNw #1 #2 {#3} {#4} {#5} {#6} #7
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \@@_generate_p_form:wNNnnnnN,
+%     \@@_generate_TF_form:wNNnnnnN,
+%     \@@_generate_T_form:wNNnnnnN,
+%     \@@_generate_F_form:wNNnnnnN
+%   }
+% \begin{macro}[EXP]{\@@_p_true:w, \@@_T_true:w, \@@_F_true:w, \@@_TF_true:w}
+%   如何生成各种形式。这些函数接受以下
+%   参数：1: 垃圾内容，2: \cs{cs_set:Npn} 或类似物，3: |p|
+%   （用于受保护条件函数）或 |e|，4: 函数名，5: 签名，
+%   6: 参数文本，7: 替换文本（可能已被
+%   \cs{@@_generate_conditional_fast:nw} 裁剪），8: \cs{use_i_ii:nnn} 或
+%   \cs{use_i:nn}（用于 \enquote{fast} 条件函数）。请记住，
+%   返回逻辑值的函数要求在
+%   \cs{exp_end:} 之后存在两个参数：注意不同变体的构造
+%   正依赖于此，且 |TF| 与 |F| 变体比 |T| 版本略
+%   快。|p| 形式仅对
+%   可展开测试有效，我们通过确保第二个
+%   参数为空来检查这一点。对于 \enquote{fast} 条件函数，|#7| 含有
+%   一个额外的 \cs[no-index]{if_\ldots{}}。为了再做一点优化，我们
+%   不使用 \cs{exp_after:w} \cs{use_ii:nnn} 之类的写法，而是改用
+%   \cs{@@_TF_true:w} 之类来替换 \cs{fi:} 之后的宏。如果能在那里直接抓取 |T| 与 |F| 参数，
+%   速度会快一丁点儿；
+%   但如果这两个参数实际缺失，失控参数
+%   的恢复过程不会把 \cs{fi:} 插回，从而打乱条件函数的嵌套。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \@@_generate_p_form:wNNnnnnN
+    #1 \s_@@_stop #2#3#4#5#6#7#8
+  {
+    \if_meaning:w e #3
+      \exp_after:w \use_i:nn
+    \else:
+      \exp_after:w \use_ii:nn
+    \fi:
+      {
+        #8
+          { \exp_args:Nc #2 { #4 _p: #5 } #6 }
+          { { #7 \exp_end: \c_true_bool \c_false_bool } }
+          { #7 \@@_p_true:w \fi: \c_false_bool }
+      }
+      {
+        \msg_error:nne { kernel } { protected-predicate }
+          { \token_to_str:c { #4 _p: #5 } }
+      }
+  }
+\cs_gset_protected:Npn \@@_generate_T_form:wNNnnnnN
+    #1 \s_@@_stop #2#3#4#5#6#7#8
+  {
+    #8
+      { \exp_args:Nc #2 { #4 : #5 T } #6 }
+      { { #7 \exp_end: \use:n \use_none:n } }
+      { #7 \@@_T_true:w \fi: \use_none:n }
+  }
+\cs_gset_protected:Npn \@@_generate_F_form:wNNnnnnN
+    #1 \s_@@_stop #2#3#4#5#6#7#8
+  {
+    #8
+      { \exp_args:Nc #2 { #4 : #5 F } #6 }
+      { { #7 \exp_end: { } } }
+      { #7 \@@_F_true:w \fi: \use:n }
+  }
+\cs_gset_protected:Npn \@@_generate_TF_form:wNNnnnnN
+    #1 \s_@@_stop #2#3#4#5#6#7#8
+  {
+    #8
+      { \exp_args:Nc #2 { #4 : #5 TF } #6 }
+      { { #7 \exp_end: } }
+      { #7 \@@_TF_true:w \fi: \use_ii:nn }
+  }
+\cs_gset:Npn \@@_p_true:w  \fi: \c_false_bool { \fi: \c_true_bool }
+\cs_gset:Npn \@@_T_true:w  \fi: \use_none:n   { \fi: \use:n }
+\cs_gset:Npn \@@_F_true:w  \fi: \use:n        { \fi: \use_none:n }
+\cs_gset:Npn \@@_TF_true:w \fi: \use_ii:nn    { \fi: \use_i:nn }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \prg_set_eq_conditional:NNn ,
+%     \prg_gset_eq_conditional:NNn,
+%     \prg_new_eq_conditional:NNn
+%   }
+% \begin{macro}{\@@_set_eq_conditional:NNNn}
+%   等值设置函数。拆分两个函数，并把
+%   \Arg{name_1} \Arg{signature_1} \meta{boolean_1}
+%   \Arg{name_2} \Arg{signature_2} \meta{boolean_2}
+%   \meta{copying~function} \meta{conditions} |,| \cs{q_@@_recursion_tail}
+%   |,| \cs{q_@@_recursion_stop}
+%   交给第一个辅助函数。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \prg_set_eq_conditional:NNn
+  { \@@_set_eq_conditional:NNNn \cs_set_eq:cc }
+\cs_gset_protected:Npn \prg_gset_eq_conditional:NNn
+  { \@@_set_eq_conditional:NNNn \cs_gset_eq:cc }
+\cs_gset_protected:Npn \prg_new_eq_conditional:NNn
+  { \@@_set_eq_conditional:NNNn \cs_new_eq:cc }
+\cs_gset_protected:Npn \@@_set_eq_conditional:NNNn #1#2#3#4
+  {
+    \use:e
+      {
+        \exp_not:N \@@_set_eq_conditional:nnNnnNNw
+          \cs_split_function:N #2
+          \cs_split_function:N #3
+          \exp_not:N #1
+          \tl_to_str:n {#4}
+          \exp_not:n { , \q_@@_recursion_tail , \q_@@_recursion_stop }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \@@_set_eq_conditional:nnNnnNNw ,
+%     \@@_set_eq_conditional_loop:nnnnNw
+%   }
+% \begin{macro}[EXP]
+%   {
+%     \@@_set_eq_conditional_p_form:nnn  ,
+%     \@@_set_eq_conditional_TF_form:nnn ,
+%     \@@_set_eq_conditional_T_form:nnn  ,
+%     \@@_set_eq_conditional_F_form:nnn  ,
+%   }
+%   拆分待定义函数，并对第一个辅助函数的
+%   参数 |#6| 建立手工 clist 循环。第二个辅助函数接收
+%   来自拆分的两组各三个参数，分别对应
+%   待定义函数与被复制的函数。确保两个函数
+%   都含有冒号，否则我们不知道如何构建
+%   条件函数，因而中止。调用循环宏，参数为
+%   \Arg{name_1} \Arg{signature_1} \Arg{name_2} \Arg{signature_2}
+%   \meta{copying~function}，其后跟随逗号列表。在循环的每一步，
+%   确保我们要复制的条件形式已定义，
+%   并复制之；否则中止。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \@@_set_eq_conditional:nnNnnNNw #1#2#3#4#5#6
+  {
+    \if_meaning:w \c_false_bool #3
+      \msg_error:nne { kernel } { missing-colon }
+        { \token_to_str:c {#1} }
+      \exp_after:w \@@_use_none_delimit_by_q_recursion_stop:w
+    \fi:
+    \if_meaning:w \c_false_bool #6
+      \msg_error:nne { kernel } { missing-colon }
+        { \token_to_str:c {#4} }
+      \exp_after:w \@@_use_none_delimit_by_q_recursion_stop:w
+    \fi:
+    \@@_set_eq_conditional_loop:nnnnNw {#1} {#2} {#4} {#5}
+  }
+\cs_gset_protected:Npn \@@_set_eq_conditional_loop:nnnnNw #1#2#3#4#5#6 ,
+  {
+    \if_meaning:w \q_@@_recursion_tail #6
+      \exp_after:w \@@_use_none_delimit_by_q_recursion_stop:w
+    \fi:
+    \use:c { @@_set_eq_conditional_ #6 _form:wNnnnn }
+        \tl_if_empty:nF {#6}
+          {
+            \msg_error:nnee
+              { kernel } { conditional-form-unknown }
+              {#6} { \token_to_str:c { #1 : #2 } }
+          }
+        \use_none:nnnnnn
+      \s_@@_stop
+      #5 {#1} {#2} {#3} {#4}
+    \@@_set_eq_conditional_loop:nnnnNw {#1} {#2} {#3} {#4} #5
+  }
+\cs_gset:Npn \@@_set_eq_conditional_p_form:wNnnnn #1 \s_@@_stop #2#3#4#5#6
+  { #2 { #3 _p : #4    }    { #5 _p : #6    } }
+\cs_gset:Npn \@@_set_eq_conditional_TF_form:wNnnnn #1 \s_@@_stop #2#3#4#5#6
+  { #2 { #3    : #4 TF }    { #5    : #6 TF } }
+\cs_gset:Npn \@@_set_eq_conditional_T_form:wNnnnn #1 \s_@@_stop #2#3#4#5#6
+  { #2 { #3    : #4 T  }    { #5    : #6 T  } }
+\cs_gset:Npn \@@_set_eq_conditional_F_form:wNnnnn #1 \s_@@_stop #2#3#4#5#6
+  { #2 { #3    : #4  F }    { #5    : #6  F } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% 剩下要做的就是定义规范的布尔真值与假值。
+% 可展开布尔测试的想法，我认为是 Michael 最先提出的。
+% 最初它们打算展开为 \texttt{TT} 或
+% \texttt{TF}，以便用 \cs{if:w} 测试；后来改为
+% |00| 与 |01|，以便用于逻辑
+% 运算。再后来又改为数值
+% 常量：真值为 $1$，假值为 $0$。我们从一开始就需要
+% 这个。
+%
+% \begin{variable}{\c_true_bool, \c_false_bool}
+%    以下是规范的布尔值。
+%    \begin{macrocode}
+\tex_global:D \tex_chardef:D \c_true_bool  = 1 ~
+\tex_global:D \tex_chardef:D \c_false_bool = 0 ~
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{解剖一个控制序列}
+%
+%    \begin{macrocode}
+%<@@=cs>
+%    \end{macrocode}
+%
+% \begin{function}[EXP]{\@@_count_signature:N}
+%   \begin{syntax}
+%     \cs{@@_count_signature:N} \meta{函数}
+%   \end{syntax}
+%   把 \meta{函数} 拆分为 \meta{名称}（即冒号之前的部分）
+%   与 \meta{签名}（即冒号之后的部分）。
+%   随后 \meta{签名} 中记号的 \meta{个数} 留在
+%   输入流中。若没有 \meta{签名}，结果为
+%   标记值 $-1$。
+% \end{function}
+%
+% \begin{function}{\@@_tmp:w}
+%   供各种短期用途使用的函数，例如定义
+%   其定义中含有难以正常插入的记号
+%   （空格、其他类别码的字符）的函数。
+% \end{function}
+%
+% \begin{macro}[EXP]{\cs_to_str:N}
+% \begin{macro}[EXP]{\@@_to_str:N, \@@_to_str:w}
+%   本函数把控制序列转换为其
+%   名称的字符串，并去掉开头的转义字符。事实证明这
+%   并非易事，因为存在不同的情形：
+%   \begin{itemize}
+%     \item 转义字符可打印的常见情形；
+%     \item 转义字符不可打印的情形，例如
+%     \tn{escapechar} 的值为负数时；
+%     \item 转义字符本身是空格的情形。
+%   \end{itemize}
+%   解决办法之一是测试
+%   |\token_to_str:N \a| 产生多少个记号。若为两个记号，
+%   则转义字符可打印；若不可打印，则
+%   只有一个记号。
+%
+%   然而还有一个额外的复杂情况：控制
+%   序列本身可能以空格开头。显然在转换为字符串的
+%   过程中，该空格不应\emph{丢失}。因此采用的方法
+%   还要再精巧一些。当转义字符可打印时，
+%   \verb*|\token_to_str:N \ | 产生转义字符本身和一个空格。
+%   二者字符编码不同，因此 \cs{if:w} 测试为假，
+%   \TeX{} 在把接下来的
+%   控制序列转换为字符串之后读取 \cs{@@_to_str:N}；该辅助函数移除转义
+%   字符，并停止最初的 \cs{tex_romannumeral:D} 的展开。
+%   第二种情形是转义字符不可打印。此时
+%   \cs{if:w} 测试在从
+%   \verb*|\token_to_str:N \ | 读入空格之后尚未结束，
+%   辅助函数 \cs{@@_to_str:w} 被展开，把 |-| 作为测试的第二个字符送入；
+%   测试为假，\TeX{} 跳到 \cs{fi:}，随后执行
+%   \cs{token_to_str:N}，并用 \cs{c_zero_int} 停止 \cs{tex_romannumeral:D}。
+%   最后一种情形是转义字符本身就是空格。此时
+%   \cs{if:w} 测试为真，辅助函数 \cs{@@_to_str:w}
+%   开始工作，插入 |-\int_value:w|，它把 \cs{c_zero_int}
+%   展开为字符 |0|。最初的 \cs{tex_romannumeral:D} 随后看到
+%   |0|（一个未终止的数），其后是转义字符——
+%   一个空格，它被移除，从而终止
+%   \cs{tex_romannumeral:D} 的展开。
+%   在全部三种情形中，\cs{cs_to_str:N} 都需要两个展开步骤
+%   才能完全展开。
+%    \begin{macrocode}
+\cs_gset:Npn \cs_to_str:N
+  {
+%    \end{macrocode}
+%    我们使用 \cs{tex_romannumeral:D} 实现展开方案，
+%    并用 \cs{c_zero_int} 终止它，而不是像通常那样使用 \cs{exp:w} 与
+%    \cs{exp_end:}。原因是代码
+%    严重依赖用 \cs{c_zero_int} 终止展开，因此
+%    我们把这一依赖关系显式写出。
+%    \begin{macrocode}
+    \tex_romannumeral:D
+      \if:w \token_to_str:N \ \@@_to_str:w \fi:
+      \exp_after:w \@@_to_str:N \token_to_str:N
+  }
+\cs_gset:Npn \@@_to_str:N #1 { \c_zero_int }
+\cs_gset:Npn \@@_to_str:w #1 \@@_to_str:N
+  { - \int_value:w \fi: \exp_after:w \c_zero_int }
+%    \end{macrocode}
+%   若速度是考量因素，我们可以在 \LuaTeX{} 中使用 \tn{csstring}。对于
+%   空 csname，该原语给出空结果，而当前
+%   \cs{cs_to_str:N} 在所有引擎中都给出错误结果
+%   （在不付出巨大性能损失的前提下无法修复）。
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\cs_split_function:N}
+% \begin{macro}[EXP]
+%   {\@@_split_function_auxi:w, \@@_split_function_auxii:w}
+%   本函数接收一个函数名，把它拆分为去掉
+%   转义字符的名称与参数说明符。除此之外，
+%   还返回第三个参数，即布尔值 \meta{true} 或 \meta{false}：
+%   函数中含有冒号时返回 \meta{true}，
+%   没有冒号时返回 \meta{false}。
+%
+%   首先通过两次展开 \cs{cs_to_str:N}，确保我们确实得到
+%   一个正确求值的字符串。若函数含有
+%   冒号，则辅助函数以 |#1| 接收函数名（以
+%   第一个冒号定界），然后以 |#2| 接收签名（以 \cs{s_@@_mark} 定界），
+%   再以 |#3| 接收 \cs{c_true_bool}，而 |#4| 负责清理到 \cs{s_@@_stop}。
+%   否则，|#1| 含有函数名与 \cs{s_@@_mark}
+%   \cs{c_true_bool}，|#2| 为空，|#3| 为 \cs{c_false_bool}，|#4|
+%   负责清理。第二个
+%   辅助函数从函数名尾部去掉 \cs{s_@@_mark}（若存在）
+%   （即原函数没有冒号的情形）。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \@@_tmp:w #1
+  {
+    \cs_gset:Npn \cs_split_function:N ##1
+      {
+        \exp_after:w \exp_after:w \exp_after:w
+        \@@_split_function_auxi:w
+          \cs_to_str:N ##1 \s_@@_mark \c_true_bool
+          #1 \s_@@_mark \c_false_bool \s_@@_stop
+      }
+    \cs_gset:Npn \@@_split_function_auxi:w
+        ##1 #1 ##2 \s_@@_mark ##3##4 \s_@@_stop
+      { \@@_split_function_auxii:w ##1 \s_@@_mark \s_@@_stop {##2} ##3 }
+    \cs_gset:Npn \@@_split_function_auxii:w ##1 \s_@@_mark ##2 \s_@@_stop
+      { {##1} }
+  }
+\exp_after:w \@@_tmp:w \token_to_str:N :
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{存在还是可用}
+%
+% 若控制序列在哈希表中有条目、且其含义不同于原语
+% \tn{relax} 记号，则称该控制序列\emph{存在}（可供使用）。
+% 若控制序列尚不存在，则称它\emph{可用}
+% （可供定义）。
+%
+% \begin{macro}[pTF, EXP]{\cs_if_exist:N, \cs_if_exist:c}
+% \begin{macro}{\@@_if_exist_c_aux:,\@@_if_exist_c_aux:w}
+%   检查存在性有两个版本。对于 |N| 形式，我们首先
+%   检查是否为 \cs{scan_stop:}，然后检查它是否在哈希
+%   表中。输入诸如 \cs{else:}
+%   或 \cs{fi:} 的内容没有问题，因为只有当被测记号
+%   是 \cs{scan_stop:} 时 \TeX{} 才会跳过输入。
+%
+%   在 |N| 与 |c| 两种形式中，我们都利用 \cs{prg_set_conditional:Npnn}
+%   优化条件函数的方式，用 \cs{else:} 否定测试（顶层
+%   函数中的 \cs{else:} 会被优化移除，
+%   而此处对 \cs{else:} 的使用是没有问题的）。
+%    \begin{macrocode}
+\prg_gset_conditional:Npnn \cs_if_exist:N #1 { p , T , F , TF }
+  {
+    \if_meaning:w #1 \scan_stop:
+      \use_i:nnnn
+    \else:
+    \fi:
+    \if_cs_exist:N #1
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+%    \end{macrocode}
+%   对于 |c| 形式，我们首先检查它是否在哈希表中，
+%   然后才检查是否为 \cs{scan_stop:}，以便在它原本不在表中时
+%   不把它加入哈希表。这里我们必须小心，因为
+%   若第一个测试为假，要跳过的文本可能含有
+%   干扰扫描器的记号。因此我们确保第二个测试
+%   在第一个测试完全结束之后才执行。
+%    \begin{macrocode}
+\cs_if_exist:NTF \tex_lastnamedcs:D
+  {
+    \prg_gset_conditional:Npnn \cs_if_exist:c #1 { p , T , F , TF }
+      {
+        \if_cs_exist:w #1 \cs_end:
+          \@@_if_exist_c_aux:
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+    \cs_gset:Npn \@@_if_exist_c_aux:
+      { \fi: \exp_after:w \if_meaning:w \tex_lastnamedcs:D \scan_stop: \else: }
+  }
+  {
+    \prg_gset_conditional:Npnn \cs_if_exist:c #1 { p , T , F , TF }
+      {
+        \if_cs_exist:w #1 \cs_end:
+          \@@_if_exist_c_aux:w
+        \fi:
+        \use_none:n {#1}
+        \if_false:
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+    \cs_gset:Npn \@@_if_exist_c_aux:w \fi: \use_none:n #1 \if_false:
+      { \fi: \exp_after:w \if_meaning:w \cs:w #1 \cs_end: \scan_stop: \else: }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF, EXP]{\cs_if_free:N, \cs_if_free:c}
+%   上述测试的逻辑反转。
+%    \begin{macrocode}
+\prg_gset_conditional:Npnn \cs_if_free:N #1 { p , T , F , TF }
+  {
+    \if_cs_exist:N #1
+    \else:
+      \use_none:nnnn
+    \fi:
+    \if_meaning:w #1 \scan_stop:
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\cs_if_exist:NTF \tex_lastnamedcs:D
+  {
+    \prg_gset_conditional:Npnn \cs_if_free:c #1 { p , T , F , TF }
+      {
+        \if_cs_exist:w #1 \cs_end:
+          \@@_if_free_c_aux:w
+        \fi:
+        \if_true:
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+    \cs_gset:Npn \@@_if_free_c_aux:w \fi: \if_true:
+      { \fi: \exp_after:w \if_meaning:w \tex_lastnamedcs:D \scan_stop: }
+  }
+  {
+    \prg_gset_conditional:Npnn \cs_if_free:c #1 { p , T , F , TF }
+      {
+        \if_cs_exist:w #1 \cs_end:
+          \@@_if_free_c_aux:w
+        \fi:
+        \use_none:n {#1}
+        \if_true:
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+    \cs_gset:Npn \@@_if_free_c_aux:w \fi: \use_none:n #1 \if_true:
+      { \fi: \exp_after:w \if_meaning:w \cs:w #1 \cs_end: \scan_stop: }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP,noTF]
+%   {\cs_if_exist_use:N, \cs_if_exist_use:c}
+% \begin{macro}{\@@_if_exist_use_aux:w, \@@_if_exist_use_aux:Nnn}
+%   \cs[index=cs_if_exist_use:N]{cs_if_exist_use:\ldots{}}
+%   函数不能实现为
+%   条件函数，因为真分支必须在输入流中同时留下控制
+%   序列本身与真代码。
+%   对于 \texttt{c} 变体，我们小心不在控制序列不存在时
+%   把它加入哈希表。
+%   若 \tn{lastnamedcs} 原语可用，我们就使用它。
+%    \begin{macrocode}
+\cs_gset:Npn \cs_if_exist_use:NTF #1#2
+  { \cs_if_exist:NTF #1 { #1 #2 } }
+\cs_gset:Npn \cs_if_exist_use:NF #1
+  { \cs_if_exist:NTF #1 #1 }
+\cs_gset:Npn \cs_if_exist_use:NT #1 #2
+  { \cs_if_exist:NT #1 { #1 #2 } }
+\cs_gset:Npn \cs_if_exist_use:N #1
+  { \cs_if_exist:NT #1 #1 }
+\cs_if_exist:NTF \tex_lastnamedcs:D
+  {
+    \cs_gset:Npn \cs_if_exist_use:cTF #1
+      {
+        \if_cs_exist:w #1 \cs_end:
+          \@@_if_exist_use_aux:w
+        \fi:
+        \use_ii:nn
+      }
+    \cs_gset:Npn \@@_if_exist_use_aux:w \fi: \use_ii:nn
+      { \fi: \exp_after:w \@@_if_exist_use_aux:Nnn \tex_lastnamedcs:D }
+  }
+  {
+    \cs_gset:Npn \cs_if_exist_use:cTF #1
+      {
+        \if_cs_exist:w #1 \cs_end:
+          \@@_if_exist_use_aux:w
+        \fi:
+        \use_iii:nnn {#1}
+      }
+    \cs_gset:Npn \@@_if_exist_use_aux:w \fi: \use_iii:nnn #1
+      { \fi: \exp_after:w \@@_if_exist_use_aux:Nnn \cs:w #1 \cs_end: }
+  }
+\cs_gset:Npn \@@_if_exist_use_aux:Nnn #1#2
+  {
+    \if_meaning:w #1 \scan_stop:
+      \exp_after:w \use_iii:nnn
+    \fi:
+    \use_i:nn { #1 #2 }
+  }
+\cs_gset:Npn \cs_if_exist_use:cF #1
+  { \cs_if_exist_use:cTF {#1} {} }
+\cs_gset:Npn \cs_if_exist_use:cT #1#2
+  { \cs_if_exist_use:cTF {#1} {#2} {} }
+\cs_gset:Npn \cs_if_exist_use:c #1
+  { \cs_if_exist_use:cTF {#1} {} {} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{新函数的预备工作}
+%
+%    我们提供两类可用于定义
+%    控制序列的函数。一类函数检查
+%    其参数是否尚不存在，它们称为
+%    |\..._new|。第二类定义函数不检查
+%    参数是否已定义。
+%
+%    在定义它们之前，我们需要一些辅助宏来生成
+%    错误消息。这里接下来的几个定义
+%    只是临时的，稍后会被重新定义。
+%
+% \begin{macro}[documented-as = \msg_error:nnnn]
+%   {\msg_error:nnee, \msg_error:nne, \msg_error:nn}
+%   若在 \LaTeX3 加载 \pkg{l3msg} 之前发生内部错误，则
+%   代码应给出一条可用（虽简短）的错误消息并停机。
+%   这只可能在团队成员编码出错时发生，因此这是
+%   合理的应对。需要设置 \tn{newlinechar}，以便
+%   在 plain \TeX{} 中把 |^^J| 变成真正的换行。
+%    \begin{macrocode}
+\cs_gset_protected:Npn \msg_error:nnee #1#2#3#4
+  {
+    \tex_newlinechar:D = `\^^J \scan_stop:
+    \tex_errmessage:D
+      {
+        !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!~! ^^J
+        Argh,~internal~LaTeX3~error! ^^J ^^J
+        Module ~ #1 , ~ message~name~"#2": ^^J
+        Arguments~'#3'~and~'#4' ^^J ^^J
+        This~is~one~for~The~LaTeX3~Project:~bailing~out
+      }
+    \tex_end:D
+  }
+\cs_gset_protected:Npn \msg_error:nne #1#2#3
+  { \msg_error:nnee {#1} {#2} {#3} { } }
+\cs_gset_protected:Npn \msg_error:nn #1#2
+  { \msg_error:nnee {#1} {#2} { } { } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[rEXP]{\msg_line_context:}
+%   另一个来自 \pkg{l3msg}、稍后会被改写的函数。
+%    \begin{macrocode}
+\cs_gset:Npn \msg_line_context:
+  { on~line~ \tex_the:D \tex_inputlineno:D }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\__kernel_chk_if_free_cs:N, \__kernel_chk_if_free_cs:c}
+%   本命令由 \cs{cs_new_nopar:Npn} 与 \cs{cs_new_eq:NN}
+%   等\ 调用，
+%   以确保参数序列尚未被使用。若
+%   已被使用，则报错。它检查 \meta{csname} 是否
+%   未定义或为 \cs{scan_stop:}。否则发出
+%   错误消息。我们必须确保不把该参数放入
+%   条件处理过程，因为它可能是 |\if...| 类型的函数！
+%    \begin{macrocode}
+\cs_gset_protected:Npn \__kernel_chk_if_free_cs:N #1
+  {
+    \cs_if_free:NF #1
+      {
+        \msg_error:nnee { kernel } { command-already-defined }
+          { \token_to_str:N #1 } { \token_to_meaning:N #1 }
+      }
+  }
+\cs_gset_protected:Npn \__kernel_chk_if_free_cs:c
+  { \exp_args:Nc \__kernel_chk_if_free_cs:N }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{定义新函数}
+%
+%    \begin{macrocode}
+%<@@=cs>
+%    \end{macrocode}
+%
+% \begin{macro}
+%   {
+%     \cs_new_nopar:Npn           , \cs_new_nopar:Npe           , \cs_new_nopar:Npx           ,
+%     \cs_new:Npn                 , \cs_new:Npe                 , \cs_new:Npx                 ,
+%     \cs_new_protected_nopar:Npn , \cs_new_protected_nopar:Npe , \cs_new_protected_nopar:Npx ,
+%     \cs_new_protected:Npn       , \cs_new_protected:Npe       , \cs_new_protected:Npx
+%   }
+% \begin{macro}{\@@_tmp:w}
+%   在定义控制序列之前检查它是否
+%   可用的函数。
+%     \begin{macrocode}
+\cs_set:Npn \@@_tmp:w #1#2
+  {
+    \cs_gset_protected:Npn #1 ##1
+      {
+        \__kernel_chk_if_free_cs:N ##1
+        #2 ##1
+      }
+  }
+\@@_tmp:w \cs_new_nopar:Npn           \cs_gset_nopar:Npn
+\@@_tmp:w \cs_new_nopar:Npe           \cs_gset_nopar:Npe
+\@@_tmp:w \cs_new_nopar:Npx           \cs_gset_nopar:Npx
+\@@_tmp:w \cs_new:Npn                 \cs_gset:Npn
+\@@_tmp:w \cs_new:Npe                 \cs_gset:Npe
+\@@_tmp:w \cs_new:Npx                 \cs_gset:Npx
+\@@_tmp:w \cs_new_protected_nopar:Npn \cs_gset_protected_nopar:Npn
+\@@_tmp:w \cs_new_protected_nopar:Npe \cs_gset_protected_nopar:Npe
+\@@_tmp:w \cs_new_protected_nopar:Npx \cs_gset_protected_nopar:Npx
+\@@_tmp:w \cs_new_protected:Npn       \cs_gset_protected:Npn
+\@@_tmp:w \cs_new_protected:Npe       \cs_gset_protected:Npe
+\@@_tmp:w \cs_new_protected:Npx       \cs_gset_protected:Npx
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[documented-as=\cs_set_nopar:Npn]
+%   {
+%     \cs_set_nopar:cpn  , \cs_set_nopar:cpe  , \cs_set_nopar:cpx  ,
+%     \cs_gset_nopar:cpn , \cs_gset_nopar:cpe , \cs_gset_nopar:cpx ,
+%     \cs_new_nopar:cpn  , \cs_new_nopar:cpe  , \cs_new_nopar:cpx
+%   }
+%   与 \cs{cs_set_nopar:Npn} 和 \cs{cs_new_nopar:Npn} 相同，区别仅在于
+%   第一个参数是用于构成所需控制序列名称的
+%   字符序列（|c|
+%   表示 csname 参数，见展开模块）。也提供全局
+%   版本。
+%
+%   \cs{cs_set_nopar:cpn}\meta{字符串}\meta{rep-text} 把 \meta{字符串}
+%   转换为 csname，然后通过
+%   \cs{cs_set_nopar:Npn} 把 \meta{rep-text} 赋给它。这意味着
+%   两个参数之间可以有参数串。
+%    \begin{macrocode}
+\cs_set:Npn \@@_tmp:w #1#2
+  { \cs_new_protected_nopar:Npn #1 { \exp_args:Nc #2 } }
+\@@_tmp:w \cs_set_nopar:cpn  \cs_set_nopar:Npn
+\@@_tmp:w \cs_set_nopar:cpe  \cs_set_nopar:Npe
+\@@_tmp:w \cs_set_nopar:cpx  \cs_set_nopar:Npx
+\@@_tmp:w \cs_gset_nopar:cpn \cs_gset_nopar:Npn
+\@@_tmp:w \cs_gset_nopar:cpe \cs_gset_nopar:Npe
+\@@_tmp:w \cs_gset_nopar:cpx \cs_gset_nopar:Npx
+\@@_tmp:w \cs_new_nopar:cpn  \cs_new_nopar:Npn
+\@@_tmp:w \cs_new_nopar:cpe  \cs_new_nopar:Npe
+\@@_tmp:w \cs_new_nopar:cpx  \cs_new_nopar:Npx
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[documented-as=\cs_set:Npn]
+%   {
+%     \cs_set:cpn  , \cs_set:cpe  , \cs_set:cpx  ,
+%     \cs_gset:cpn , \cs_gset:cpe , \cs_gset:cpx ,
+%     \cs_new:cpn  , \cs_new:cpe  , \cs_new:cpx
+%   }
+%   \cs{cs_set:Npn} 系列函数的变体，把
+%   第一个参数构成 csname。也可以全局进行。
+%    \begin{macrocode}
+\@@_tmp:w \cs_set:cpn  \cs_set:Npn
+\@@_tmp:w \cs_set:cpe  \cs_set:Npe
+\@@_tmp:w \cs_set:cpx  \cs_set:Npx
+\@@_tmp:w \cs_gset:cpn \cs_gset:Npn
+\@@_tmp:w \cs_gset:cpe \cs_gset:Npe
+\@@_tmp:w \cs_gset:cpx \cs_gset:Npx
+\@@_tmp:w \cs_new:cpn  \cs_new:Npn
+\@@_tmp:w \cs_new:cpe  \cs_new:Npe
+\@@_tmp:w \cs_new:cpx  \cs_new:Npx
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[documented-as=\cs_set_protected_nopar:Npn]
+%   {
+%     \cs_set_protected_nopar:cpn  , \cs_set_protected_nopar:cpe  , \cs_set_protected_nopar:cpx  ,
+%     \cs_gset_protected_nopar:cpn , \cs_gset_protected_nopar:cpe , \cs_gset_protected_nopar:cpx ,
+%     \cs_new_protected_nopar:cpn  , \cs_new_protected_nopar:cpe  , \cs_new_protected_nopar:cpx
+%   }
+%   \cs{cs_set_protected_nopar:Npn} 系列函数的变体，把
+%   第一个参数构成 csname。也可以全局进行。
+%    \begin{macrocode}
+\@@_tmp:w \cs_set_protected_nopar:cpn  \cs_set_protected_nopar:Npn
+\@@_tmp:w \cs_set_protected_nopar:cpe  \cs_set_protected_nopar:Npe
+\@@_tmp:w \cs_set_protected_nopar:cpx  \cs_set_protected_nopar:Npx
+\@@_tmp:w \cs_gset_protected_nopar:cpn \cs_gset_protected_nopar:Npn
+\@@_tmp:w \cs_gset_protected_nopar:cpe \cs_gset_protected_nopar:Npe
+\@@_tmp:w \cs_gset_protected_nopar:cpx \cs_gset_protected_nopar:Npx
+\@@_tmp:w \cs_new_protected_nopar:cpn  \cs_new_protected_nopar:Npn
+\@@_tmp:w \cs_new_protected_nopar:cpe  \cs_new_protected_nopar:Npe
+\@@_tmp:w \cs_new_protected_nopar:cpx  \cs_new_protected_nopar:Npx
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[documented-as=\cs_set_protected:Npn]
+%   {
+%     \cs_set_protected:cpn  , \cs_set_protected:cpe  , \cs_set_protected:cpx  ,
+%     \cs_gset_protected:cpn , \cs_gset_protected:cpe , \cs_gset_protected:cpx ,
+%     \cs_new_protected:cpn  , \cs_new_protected:cpe  , \cs_new_protected:cpx
+%   }
+%   \cs{cs_set_protected:Npn} 系列函数的变体，把
+%   第一个参数构成 csname。也可以全局进行。
+%    \begin{macrocode}
+\@@_tmp:w \cs_set_protected:cpn  \cs_set_protected:Npn
+\@@_tmp:w \cs_set_protected:cpe  \cs_set_protected:Npe
+\@@_tmp:w \cs_set_protected:cpx  \cs_set_protected:Npx
+\@@_tmp:w \cs_gset_protected:cpn \cs_gset_protected:Npn
+\@@_tmp:w \cs_gset_protected:cpe \cs_gset_protected:Npe
+\@@_tmp:w \cs_gset_protected:cpx \cs_gset_protected:Npx
+\@@_tmp:w \cs_new_protected:cpn  \cs_new_protected:Npn
+\@@_tmp:w \cs_new_protected:cpe  \cs_new_protected:Npe
+\@@_tmp:w \cs_new_protected:cpx  \cs_new_protected:Npx
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{复制定义}
+%
+% \begin{macro}
+%   {
+%     \cs_set_eq:NN  , \cs_set_eq:cN  , \cs_set_eq:Nc  , \cs_set_eq:cc  ,
+%     \cs_gset_eq:NN , \cs_gset_eq:cN , \cs_gset_eq:Nc , \cs_gset_eq:cc ,
+%     \cs_new_eq:NN  , \cs_new_eq:cN  , \cs_new_eq:Nc  , \cs_new_eq:cc
+%   }
+%   这些宏允许我们把一个控制序列的定义
+%   复制到另一个控制序列。
+%
+%   使用 |=| 号可以借助本函数定义诸如 |=| 本身
+%   或 \verb*| | 之类的特殊字符记号。为了让
+%   |\c_space_char{~}| 的定义正常工作，我们需要 |=| 之后的 |~|。
+%
+%   \cs{cs_set_eq:NN} 被定义为长宏，以避免参数就是
+%   \cs{par} 字面量时的问题。\cs{cs_new_eq:NN} 的第一个参数若为
+%   \cs{par} 大概永远不会正确，但仍把它定义为长宏，以便抛出
+%   \enquote{already defined} 错误，而不是
+%   \enquote{runaway argument}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \cs_set_eq:NN #1 { \tex_let:D #1 =~ }
+\cs_new_protected:Npn \cs_set_eq:cN { \exp_args:Nc  \cs_set_eq:NN }
+\cs_new_protected:Npn \cs_set_eq:Nc { \exp_args:NNc \cs_set_eq:NN }
+\cs_new_protected:Npn \cs_set_eq:cc { \exp_args:Ncc \cs_set_eq:NN }
+\cs_new_protected:Npn \cs_gset_eq:NN { \tex_global:D  \cs_set_eq:NN }
+\cs_new_protected:Npn \cs_gset_eq:Nc { \exp_args:NNc  \cs_gset_eq:NN }
+\cs_new_protected:Npn \cs_gset_eq:cN { \exp_args:Nc   \cs_gset_eq:NN }
+\cs_new_protected:Npn \cs_gset_eq:cc { \exp_args:Ncc  \cs_gset_eq:NN }
+\cs_new_protected:Npn \cs_new_eq:NN #1
+  {
+    \__kernel_chk_if_free_cs:N #1
+    \tex_global:D \cs_set_eq:NN #1
+  }
+\cs_new_protected:Npn \cs_new_eq:cN { \exp_args:Nc  \cs_new_eq:NN }
+\cs_new_protected:Npn \cs_new_eq:Nc { \exp_args:NNc \cs_new_eq:NN }
+\cs_new_protected:Npn \cs_new_eq:cc { \exp_args:Ncc \cs_new_eq:NN }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{取消函数定义}
+%
+% \begin{macro}{\cs_undefine:N, \cs_undefine:c}
+%   下面的函数用于把不再使用的某个函数的定义
+%   从主内存中释放。
+%   \texttt{c} 变体小心不在控制序列尚未入表时
+%   把它加入哈希表；并且当 |#1| 在这方面不平衡时，
+%   它还避免嵌套 \TeX{} 条件函数。
+%   我们通过尽量减少条件函数中的记号，
+%   来优化命令已存在的情形。
+%    \begin{macrocode}
+\cs_new_protected:Npn \cs_undefine:N #1
+  { \cs_gset_eq:NN #1 \tex_undefined:D }
+\cs_new_protected:Npn \cs_undefine:c #1
+  {
+    \if_cs_exist:w #1 \cs_end:
+    \else:
+      \use_i:nnnn
+    \fi:
+    \exp_args:Nc \cs_undefine:N {#1}
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{由参数个数生成参数文本}
+%
+%    \begin{macrocode}
+%<@@=cs>
+%    \end{macrocode}
+%
+% \begin{macro}{\__kernel_cs_parm_from_arg_count:nnF}
+% \begin{macro}{\@@_parm_from_arg_count_test:nnF}
+%   \LaTeX3 提供了一些简写，用于以简单的参数文本
+%   定义控制序列与条件函数；该参数文本直接由签名导出，
+%   更一般地，由已知的参数个数导出，
+%   参数个数在~$0$ 到~$9$ 之间。本函数展开为其第一个参数（
+%   原样不动），其后跟随一个花括号组，其中含有参数文本
+%   |{#|$1$\ldots{}|#|$n$|}|，其中 $n$ 是对第二个参数求值的结果
+%   （方法见 \cs{int_eval:n}）。若第二个
+%   参数给出的结果超出范围 $[0,9]$，则改为返回第三个
+%   参数，通常是一条错误消息。这里
+%   使用的某些函数尚未定义，但会在
+%   调用本函数之前定义好。
+%    \begin{macrocode}
+\cs_new_protected:Npn \__kernel_cs_parm_from_arg_count:nnF #1#2
+  {
+    \exp_args:Ne \@@_parm_from_arg_count_test:nnF
+      {
+        \exp_after:w \exp_not:n
+        \if_case:w \int_eval:n {#2}
+             { }
+        \or: { ##1 }
+        \or: { ##1##2 }
+        \or: { ##1##2##3 }
+        \or: { ##1##2##3##4 }
+        \or: { ##1##2##3##4##5 }
+        \or: { ##1##2##3##4##5##6 }
+        \or: { ##1##2##3##4##5##6##7 }
+        \or: { ##1##2##3##4##5##6##7##8 }
+        \or: { ##1##2##3##4##5##6##7##8##9 }
+        \else: { \c_false_bool }
+        \fi:
+      }
+      {#1}
+  }
+\cs_new_protected:Npn \@@_parm_from_arg_count_test:nnF #1#2
+  {
+    \if_meaning:w \c_false_bool #1
+      \exp_after:w \use_ii:nn
+    \else:
+      \exp_after:w \use_i:nn
+    \fi:
+    { #2 {#1} }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{按给定参数个数定义函数}
+%
+%    \begin{macrocode}
+%<@@=cs>
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]{\@@_count_signature:N, \@@_count_signature:c}
+% \begin{macro}[EXP]{\@@_count_signature:n}
+% \begin{macro}[EXP]{\@@_count_signature:nnN}
+%   统计签名中的记号个数，即
+%   该函数应接收的参数个数。由于它不
+%   用于任何时间敏感的函数，若
+%   有签名，我们直接使用 \cs{tl_count:n}，否则用 $-1$ 个参数
+%   来表示出错。我们还需要一个变体形式。
+%    \begin{macrocode}
+\cs_new:Npn \@@_count_signature:N #1
+  { \exp_args:Nf \@@_count_signature:n { \cs_split_function:N #1 } }
+\cs_new:Npn \@@_count_signature:n #1
+  { \int_eval:n { \@@_count_signature:nnN #1 } }
+\cs_new:Npn \@@_count_signature:nnN #1#2#3
+  {
+    \if_meaning:w \c_true_bool #3
+      \tl_count:n {#2}
+    \else:
+      -1
+    \fi:
+  }
+\cs_new:Npn \@@_count_signature:c
+  { \exp_args:Nc \@@_count_signature:N }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \cs_generate_from_arg_count:NNnn,
+%     \cs_generate_from_arg_count:cNnn,
+%     \cs_generate_from_arg_count:Ncnn
+%   }
+%   我们提供一个构造函数，用于定义具有
+%   给定参数个数的函数。为此需要选择正确的
+%   参数文本，然后在定义时使用。由于 \TeX{}
+%   支持零到九个参数，我们用一个简单的开关
+%   选择正确的参数文本，并确保结果在
+%   条件函数结束之后返回。若不在零到
+%   九之间，则抛出错误。
+%
+%   1: 待定义的函数，2: 用什么来定义它，3: 它需要的
+%   参数个数，4: 替换文本
+%    \begin{macrocode}
+\cs_new_protected:Npn \cs_generate_from_arg_count:NNnn #1#2#3#4
+  {
+    \__kernel_cs_parm_from_arg_count:nnF { \use:nnn #2 #1 } {#3}
+      {
+        \msg_error:nnee { kernel } { bad-number-of-arguments }
+          { \token_to_str:N #1 } { \int_eval:n {#3} }
+        \use_none:n
+      }
+      {#4}
+  }
+%    \end{macrocode}
+%   一个我们立刻需要的变体形式，外加另一个在别处使用、但从逻辑上讲
+%   最适合在这里创建的变体。
+%    \begin{macrocode}
+\cs_new_protected:Npn \cs_generate_from_arg_count:cNnn
+  { \exp_args:Nc \cs_generate_from_arg_count:NNnn }
+\cs_new_protected:Npn \cs_generate_from_arg_count:Ncnn
+  { \exp_args:NNc \cs_generate_from_arg_count:NNnn }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{利用签名定义函数}
+%
+%    \begin{macrocode}
+%<@@=cs>
+%    \end{macrocode}
+%
+% 现在我们可以把已有工具组合起来，提供一个简单的
+% 函数定义接口，其中参数个数
+% 从签名中读取。例如
+% |\cs_set:Nn \foo_bar:nn {#1,#2}|。
+%
+% \begin{macro}
+%   {
+%     \cs_set:Nn                  , \cs_set:Ne                  , \cs_set:Nx                  ,
+%     \cs_set_nopar:Nn            , \cs_set_nopar:Ne            , \cs_set_nopar:Nx            ,
+%     \cs_set_protected:Nn        , \cs_set_protected:Ne        , \cs_set_protected:Nx        ,
+%     \cs_set_protected_nopar:Nn  , \cs_set_protected_nopar:Ne  , \cs_set_protected_nopar:Nx  ,
+%     \cs_gset:Nn                 , \cs_gset:Ne                 , \cs_gset:Nx                 ,
+%     \cs_gset_nopar:Nn           , \cs_gset_nopar:Ne           , \cs_gset_nopar:Nx           ,
+%     \cs_gset_protected:Nn       , \cs_gset_protected:Ne       , \cs_gset_protected:Nx       ,
+%     \cs_gset_protected_nopar:Nn , \cs_gset_protected_nopar:Ne , \cs_gset_protected_nopar:Nx ,
+%     \cs_new:Nn                  , \cs_new:Ne                  , \cs_new:Nx                  ,
+%     \cs_new_nopar:Nn            , \cs_new_nopar:Ne            , \cs_new_nopar:Nx            ,
+%     \cs_new_protected:Nn        , \cs_new_protected:Ne        , \cs_new_protected:Nx        ,
+%     \cs_new_protected_nopar:Nn  , \cs_new_protected_nopar:Ne  , \cs_new_protected_nopar:Nx  ,
+%   }
+%   我们打算把 \cs{cs_set:Nn} 定义为
+%   \begin{verbatim}
+%     \cs_set_protected:Npn \cs_set:Nn #1#2
+%       {
+%         \cs_generate_from_arg_count:NNnn #1 \cs_set:Npn
+%           { \@@_count_signature:N #1 } {#2}
+%       }
+%   \end{verbatim}
+%   简而言之，要定义 \cs{cs_set:Nn}，我们只需使用 \cs{cs_set:Npn}，
+%   其余部分对每个变体都相同。因此，我们可以
+%   临时定义一个函数替我们完成这件事，
+%   从而简化过程。
+%    \begin{macrocode}
+\cs_set:Npn \@@_tmp:w #1#2#3
+  {
+    \cs_new_protected:cpx { cs_ #1 : #2 }
+      {
+        \exp_not:N \@@_generate_from_signature:NNn
+        \exp_after:w \exp_not:N \cs:w cs_ #1 : #3 \cs_end:
+      }
+  }
+\cs_new_protected:Npn \@@_generate_from_signature:NNn #1#2
+  {
+    \use:e
+      {
+        \@@_generate_from_signature:nnNNNn
+        \cs_split_function:N #2
+      }
+      #1 #2
+  }
+\cs_new_protected:Npn \@@_generate_from_signature:nnNNNn #1#2#3#4#5#6
+  {
+    \bool_if:NTF #3
+      {
+        \cs_set_nopar:Npx \@@_tmp:w
+          { \tl_map_function:nN {#2} \@@_generate_from_signature:n }
+        \tl_if_empty:oF \@@_tmp:w
+          {
+            \msg_error:nneee { kernel } { non-base-function }
+              { \token_to_str:N #5 } {#2} { \@@_tmp:w }
+          }
+        \cs_generate_from_arg_count:NNnn
+          #5 #4 { \tl_count:n {#2} } {#6}
+      }
+      {
+        \msg_error:nne { kernel } { missing-colon }
+          { \token_to_str:N #5 }
+      }
+  }
+\cs_new:Npn \@@_generate_from_signature:n #1
+  {
+    \if:w n #1 \else: \if:w N #1 \else:
+    \if:w T #1 \else: \if:w F #1 \else: #1 \fi: \fi: \fi: \fi:
+  }
+%    \end{macrocode}
+%   然后我们定义以 |N| 开头的 24 个变体。
+%    \begin{macrocode}
+\@@_tmp:w { set }                  { Nn } { Npn }
+\@@_tmp:w { set }                  { Ne } { Npe }
+\@@_tmp:w { set }                  { Nx } { Npx }
+\@@_tmp:w { set_nopar }            { Nn } { Npn }
+\@@_tmp:w { set_nopar }            { Ne } { Npe }
+\@@_tmp:w { set_nopar }            { Nx } { Npx }
+\@@_tmp:w { set_protected }        { Nn } { Npn }
+\@@_tmp:w { set_protected }        { Ne } { Npe }
+\@@_tmp:w { set_protected }        { Nx } { Npx }
+\@@_tmp:w { set_protected_nopar }  { Nn } { Npn }
+\@@_tmp:w { set_protected_nopar }  { Ne } { Npe }
+\@@_tmp:w { set_protected_nopar }  { Nx } { Npx }
+\@@_tmp:w { gset }                 { Nn } { Npn }
+\@@_tmp:w { gset }                 { Ne } { Npe }
+\@@_tmp:w { gset }                 { Nx } { Npx }
+\@@_tmp:w { gset_nopar }           { Nn } { Npn }
+\@@_tmp:w { gset_nopar }           { Ne } { Npe }
+\@@_tmp:w { gset_nopar }           { Nx } { Npx }
+\@@_tmp:w { gset_protected }       { Nn } { Npn }
+\@@_tmp:w { gset_protected }       { Ne } { Npe }
+\@@_tmp:w { gset_protected }       { Nx } { Npx }
+\@@_tmp:w { gset_protected_nopar } { Nn } { Npn }
+\@@_tmp:w { gset_protected_nopar } { Ne } { Npe }
+\@@_tmp:w { gset_protected_nopar } { Nx } { Npx }
+\@@_tmp:w { new }                  { Nn } { Npn }
+\@@_tmp:w { new }                  { Ne } { Npe }
+\@@_tmp:w { new }                  { Nx } { Npx }
+\@@_tmp:w { new_nopar }            { Nn } { Npn }
+\@@_tmp:w { new_nopar }            { Ne } { Npe }
+\@@_tmp:w { new_nopar }            { Nx } { Npx }
+\@@_tmp:w { new_protected }        { Nn } { Npn }
+\@@_tmp:w { new_protected }        { Ne } { Npe }
+\@@_tmp:w { new_protected }        { Nx } { Npx }
+\@@_tmp:w { new_protected_nopar }  { Nn } { Npn }
+\@@_tmp:w { new_protected_nopar }  { Ne } { Npe }
+\@@_tmp:w { new_protected_nopar }  { Nx } { Npx }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[documented-as=\cs_set:Nn]
+%   {
+%     \cs_set:cn                  , \cs_set:ce                  , \cs_set:cx                  ,
+%     \cs_set_nopar:cn            , \cs_set_nopar:ce            , \cs_set_nopar:cx            ,
+%     \cs_set_protected:cn        , \cs_set_protected:ce        , \cs_set_protected:cx        ,
+%     \cs_set_protected_nopar:cn  , \cs_set_protected_nopar:ce  , \cs_set_protected_nopar:cx  ,
+%     \cs_gset:cn                 , \cs_gset:ce                 , \cs_gset:cx                 ,
+%     \cs_gset_nopar:cn           , \cs_gset_nopar:ce           , \cs_gset_nopar:cx           ,
+%     \cs_gset_protected:cn       , \cs_gset_protected:ce       , \cs_gset_protected:cx       ,
+%     \cs_gset_protected_nopar:cn , \cs_gset_protected_nopar:ce , \cs_gset_protected_nopar:cx ,
+%     \cs_new:cn                  , \cs_new:ce                  , \cs_new:cx                  ,
+%     \cs_new_nopar:cn            , \cs_new_nopar:ce            , \cs_new_nopar:cx            ,
+%     \cs_new_protected:cn        , \cs_new_protected:ce        , \cs_new_protected:cx        ,
+%     \cs_new_protected_nopar:cn  , \cs_new_protected_nopar:ce  , \cs_new_protected_nopar:cx  ,
+%   }
+%   24 个 |c| 变体只是简单地使用 \cs{exp_args:Nc}。
+%    \begin{macrocode}
+\cs_set:Npn \@@_tmp:w #1#2
+  {
+    \cs_new_protected:cpx { cs_ #1 : c #2 }
+      {
+        \exp_not:N \exp_args:Nc
+        \exp_after:w \exp_not:N \cs:w cs_ #1 : N #2 \cs_end:
+      }
+  }
+\@@_tmp:w { set }                  { n }
+\@@_tmp:w { set }                  { e }
+\@@_tmp:w { set }                  { x }
+\@@_tmp:w { set_nopar }            { n }
+\@@_tmp:w { set_nopar }            { e }
+\@@_tmp:w { set_nopar }            { x }
+\@@_tmp:w { set_protected }        { n }
+\@@_tmp:w { set_protected }        { e }
+\@@_tmp:w { set_protected }        { x }
+\@@_tmp:w { set_protected_nopar }  { n }
+\@@_tmp:w { set_protected_nopar }  { e }
+\@@_tmp:w { set_protected_nopar }  { x }
+\@@_tmp:w { gset }                 { n }
+\@@_tmp:w { gset }                 { e }
+\@@_tmp:w { gset }                 { x }
+\@@_tmp:w { gset_nopar }           { n }
+\@@_tmp:w { gset_nopar }           { e }
+\@@_tmp:w { gset_nopar }           { x }
+\@@_tmp:w { gset_protected }       { n }
+\@@_tmp:w { gset_protected }       { e }
+\@@_tmp:w { gset_protected }       { x }
+\@@_tmp:w { gset_protected_nopar } { n }
+\@@_tmp:w { gset_protected_nopar } { e }
+\@@_tmp:w { gset_protected_nopar } { x }
+\@@_tmp:w { new }                  { n }
+\@@_tmp:w { new }                  { e }
+\@@_tmp:w { new }                  { x }
+\@@_tmp:w { new_nopar }            { n }
+\@@_tmp:w { new_nopar }            { e }
+\@@_tmp:w { new_nopar }            { x }
+\@@_tmp:w { new_protected }        { n }
+\@@_tmp:w { new_protected }        { e }
+\@@_tmp:w { new_protected }        { x }
+\@@_tmp:w { new_protected_nopar }  { n }
+\@@_tmp:w { new_protected_nopar }  { e }
+\@@_tmp:w { new_protected_nopar }  { x }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{检查控制序列相等}
+%
+% \begin{macro}[pTF, EXP]
+%   {\cs_if_eq:NN, \cs_if_eq:cN, \cs_if_eq:Nc, \cs_if_eq:cc}
+%   检查两个控制序列是否完全相同。
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \cs_if_eq:NN #1#2 { p , T , F , TF }
+  {
+    \if_meaning:w #1#2
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+\cs_new:Npn \cs_if_eq_p:cN { \exp_args:Nc  \cs_if_eq_p:NN }
+\cs_new:Npn \cs_if_eq:cNTF { \exp_args:Nc  \cs_if_eq:NNTF }
+\cs_new:Npn \cs_if_eq:cNT  { \exp_args:Nc  \cs_if_eq:NNT }
+\cs_new:Npn \cs_if_eq:cNF  { \exp_args:Nc  \cs_if_eq:NNF }
+\cs_new:Npn \cs_if_eq_p:Nc { \exp_args:NNc \cs_if_eq_p:NN }
+\cs_new:Npn \cs_if_eq:NcTF { \exp_args:NNc \cs_if_eq:NNTF }
+\cs_new:Npn \cs_if_eq:NcT  { \exp_args:NNc \cs_if_eq:NNT }
+\cs_new:Npn \cs_if_eq:NcF  { \exp_args:NNc \cs_if_eq:NNF }
+\cs_new:Npn \cs_if_eq_p:cc { \exp_args:Ncc \cs_if_eq_p:NN }
+\cs_new:Npn \cs_if_eq:ccTF { \exp_args:Ncc \cs_if_eq:NNTF }
+\cs_new:Npn \cs_if_eq:ccT  { \exp_args:Ncc \cs_if_eq:NNT }
+\cs_new:Npn \cs_if_eq:ccF  { \exp_args:Ncc \cs_if_eq:NNF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{诊断函数}
+%
+%    \begin{macrocode}
+%<@@=kernel>
+%    \end{macrocode}
+%
+% \begin{macro}{\@@_chk_defined:NT}
+%   若变量 |#1| 未定义则报错。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_chk_defined:NT #1#2
+  {
+    \cs_if_exist:NTF #1
+      {#2}
+      {
+        \msg_error:nne { kernel } { variable-not-defined }
+          { \token_to_str:N #1 }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {\@@_register_show:N, \@@_register_show:c, \@@_register_log:N, \@@_register_log:c}
+% \begin{macro}{\@@_register_show_aux:NN, \@@_register_show_aux:nNN}
+%   直接使用 \tn{showthe} 原语不允许
+%   换行，因此改用 \cs{tl_show:n} 与 \cs{tl_log:n}（定义于
+%   \pkg{l3tl}，由它执行换行）。它显示
+%   |>~|\meta{变量}|=|\meta{值}。我们预先展开值，
+%   否则某些整数（例如 \tn{currentgrouplevel} 或
+%   \tn{currentgrouptype}）在被换行代码改动后会显示
+%   错误的值。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_register_show:N
+  { \@@_register_show_aux:NN \tl_show:n }
+\cs_new_protected:Npn \@@_register_show:c
+  { \exp_args:Nc \@@_register_show:N }
+\cs_new_protected:Npn \@@_register_log:N
+  { \@@_register_show_aux:NN \tl_log:n }
+\cs_new_protected:Npn \@@_register_log:c
+  { \exp_args:Nc \@@_register_log:N }
+\cs_new_protected:Npn \@@_register_show_aux:NN #1#2
+  {
+    \@@_chk_defined:NT #2
+      {
+        \exp_args:No \@@_register_show_aux:nNN
+          { \tex_the:D #2 } #2 #1
+      }
+  }
+\cs_new_protected:Npn \@@_register_show_aux:nNN #1#2#3
+  { \exp_args:No #3 { \token_to_str:N #2 = #1 } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\cs_show:N, \cs_show:c, \cs_log:N, \cs_log:c, \@@_show:NN}
+%   有些控制序列的名称或含义非常长。因此
+%   直接使用 \TeX{} 的原语 \tn{show} 可能导致
+%   行过长。我们在一定程度上模仿该原语的输出，
+%   然后把重新构造的字符串交给 \cs{tl_show:n} 或 \cs{tl_log:n} 进行
+%   换行。我们必须先展开含义，再交给换行
+%   代码，否则会错误地看到当时
+%   所在位置的定义。为得到正确的转义字符，在组内设置
+%   \tn{escapechar}；这同时也把 \texttt{e}-展开执行的赋值
+%   局部化。\cs{cs_show:c} 与 \cs{cs_log:c} 命令
+%   在组内把它们的参数转换为控制序列，以避免
+%   对未定义控制序列显示 \tn{relax}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \cs_show:N { \@@_show:NN \tl_show:n }
+\cs_new_protected:Npn \cs_show:c
+  { \group_begin: \exp_args:NNc \group_end: \cs_show:N }
+\cs_new_protected:Npn \cs_log:N { \@@_show:NN \tl_log:n }
+\cs_new_protected:Npn \cs_log:c
+  { \group_begin: \exp_args:NNc \group_end: \cs_log:N }
+\cs_new_protected:Npn \@@_show:NN #1#2
+  {
+    \group_begin:
+      \int_set:Nn \tex_escapechar:D { `\\ }
+      \exp_args:NNe
+    \group_end:
+    #1 { \token_to_str:N #2 = \cs_meaning:N #2 }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\group_show_list:, \group_log_list:, \@@_group_show:NN}
+%   \tn{showgroups} 的包装。让 \TeX{} 在不中断
+%   运行的情况下写入日志，是通过改变交互
+%   模式完成的。
+%    \begin{macrocode}
+\cs_new_protected:Npn \group_show_list:
+  { \@@_group_show:NN \use_none:n 1 }
+\cs_new_protected:Npn \group_log_list:
+  { \@@_group_show:NN \int_gzero:N 0 }
+\cs_new_protected:Npn \@@_group_show:NN #1#2
+  {
+    \use:e
+      {
+        #1 \tex_interactionmode:D
+        \int_set:Nn \tex_tracingonline:D  {#2}
+        \int_set:Nn \tex_errorcontextlines:D { -1 }
+        \exp_not:N \exp_after:w \scan_stop:
+        \tex_showgroups:D
+        \int_gset:Nn \tex_interactionmode:D
+          { \int_use:N \tex_interactionmode:D }
+        \int_set:Nn \tex_tracingonline:D
+          { \int_use:N \tex_tracingonline:D }
+        \int_set:Nn \tex_errorcontextlines:D
+          { \int_use:N \tex_errorcontextlines:D }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{解剖一个宏定义}
+%
+%    \begin{macrocode}
+%<@@=cs>
+%    \end{macrocode}
+%
+% \begin{macro}{\cs_prefix_spec:N}
+% \begin{macro}{\cs_parameter_spec:N}
+% \begin{macro}{\cs_replacement_spec:N}
+% \begin{macro}{\@@_prefix_arg_replacement:wN}
+% \begin{macro}{\@@_macro_prefix_spec:N}
+% \begin{macro}{\@@_macro_parameter_spec:N}
+% \begin{macro}{\@@_macro_replacement_spec:N}
+%   有时我们想测试某个控制序列能否展开，
+%   以揭示一个隐藏的值。然而我们不能盲目地直接展开该宏，
+%   因为它可能带有参数，而参数可能
+%   一个都不存在。因此我们定义这些函数，以便从
+%   宏中取出前缀、参数说明符或替换文本。
+%   所有这些信息都以字符形式返回，
+%   其类别码为~$12$。若所讨论的记号不是宏，则改为返回记号
+%   \cs{scan_stop:}。
+%
+%   由于 LuaMeta\TeX{} 版的 \tn{meaning} 给出的输出
+%   与经典版本不同，我们改用 Lua 实现这些
+%   宏的核心。
+%    \begin{macrocode}
+\use:e
+  {
+    \exp_not:n { \cs_new:Npn \@@_prefix_arg_replacement:wN #1 }
+    \tl_to_str:n { macro : } \exp_not:n { #2 -> #3 \s_@@_stop #4 }
+  }
+  { #4 {#1} {#2} {#3} }
+
+\cs_if_exist:NTF \@@_macro_prefix_spec:N
+  {
+    \cs_new:Npn \cs_prefix_spec:N #1
+      {
+        \token_if_macro:NTF #1
+          { \@@_macro_prefix_spec:N #1 }
+          { \scan_stop: }
+      }
+  }
+  {
+    \cs_new:Npn \cs_prefix_spec:N #1
+      {
+        \token_if_macro:NTF #1
+          {
+            \exp_after:w \@@_prefix_arg_replacement:wN
+              \token_to_meaning:N #1 \s_@@_stop \use_i:nnn
+          }
+          { \scan_stop: }
+      }
+  }
+  \cs_if_exist:NTF \@@_macro_parameter_spec:N
+  {
+    \cs_new:Npn \cs_parameter_spec:N #1
+      {
+        \token_if_macro:NTF #1
+        { \@@_macro_parameter_spec:N #1 }
+          { \scan_stop: }
+      }
+  }
+  {
+    \cs_new:Npn \cs_parameter_spec:N #1
+      {
+        \token_if_macro:NTF #1
+          {
+            \exp_after:w \@@_prefix_arg_replacement:wN
+              \token_to_meaning:N #1 \s_@@_stop \use_ii:nnn
+          }
+          { \scan_stop: }
+      }
+  }
+\cs_if_exist:NTF \@@_macro_replacement_spec:N
+  {
+    \cs_new:Npn \cs_replacement_spec:N #1
+      {
+        \token_if_macro:NTF #1
+          { \@@_macro_replacement_spec:N #1 }
+          { \scan_stop: }
+      }
+  }
+  {
+    \cs_new:Npn \cs_replacement_spec:N #1
+      {
+        \token_if_macro:NTF #1
+          {
+            \exp_after:w \@@_prefix_arg_replacement:wN
+              \token_to_meaning:N #1 \s_@@_stop \use_iii:nnn
+          }
+          { \scan_stop: }
+      }
+  }
+%</code>
+%    \end{macrocode}
+%   这是对 Max Chernoff 建议的代码的修改版本
+%   (\url{https://chat.stackexchange.com/transcript/message/67947633#67947633})。
+%   我们的目标是提供经典 \TeX{}82 的外观，同时覆盖 \eTeX{}：
+%   由于引擎的变化，目前这里唯一有用的前缀是 |\protected|。
+%   （等引擎更稳定后，这一点可能需要重新审视。）
+%   它不覆盖控制序列以外的记号，因此我们只把它
+%   用于此处内部所需之处。
+%    \begin{macrocode}
+%<*lua>
+if status.luatex_engine == 'luametatex' then
+  local function scan_full_csname()
+    local t = get_next()
+    local csname = get_csname(t)
+    return t.active and active_prefix .. csname or csname, t
+  end
+  luacmd('@@_macro_prefix_spec:N', function()
+    local token = get_next()
+    if get_protected(token) then
+      sprint(-2, "\\protected ")
+    end
+  end, 'global')
+  luacmd('@@_macro_parameter_spec:N', function()
+    local csname, token = scan_full_csname(true)
+    if token.parameters == 0 then return end
+    sprint(-2, get_macro(csname, false, true))
+  end, 'global')
+  luacmd('@@_macro_replacement_spec:N', function()
+    local csname = scan_full_csname(true)
+    sprint(-2, get_macro(csname, false, false))
+  end, 'global')
+end
+%</lua>
+%<*code>
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{什么都不做的函数}
+%
+% \begin{macro}[EXP]{\prg_do_nothing:}
+%   它在别的地方都不合适！
+%    \begin{macrocode}
+\cs_new:Npn \prg_do_nothing: { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{从映射函数中跳出}
+%
+%    \begin{macrocode}
+%<@@=prg>
+%    \end{macrocode}
+%
+% \begin{macro}[EXP]{\prg_break_point:Nn, \prg_map_break:Nn}
+%   在 inline 映射中，即使用户决定
+%   跳出，嵌套层级也必须在映射结束时被重置。
+%   这是通过把
+%   必须执行的代码作为 \cs{@@_break_point:Nn} 的参数来完成的。
+%   跳出函数随后被定义为跳到
+%   该点、执行 \cs{@@_break_point:Nn} 的参数，
+%   且先于用户代码（若有）执行。我们还会检查关闭的是否为
+%   正确的循环，否则继续跳出。
+%    \begin{macrocode}
+\cs_new_eq:NN \prg_break_point:Nn \use_ii:nn
+\cs_new:Npn \prg_map_break:Nn #1#2#3 \prg_break_point:Nn #4#5
+  {
+    #5
+    \if_meaning:w #1 #4
+      \exp_after:w \use_iii:nnn
+    \fi:
+    \prg_map_break:Nn #1 {#2}
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\prg_break_point:}
+% \begin{macro}{\prg_break:, \prg_break:n}
+%   \cs{prg_break_point:Nn} 与
+%   \cs{prg_map_break:Nn} 的非常简单的对应物，
+%   用于快速的短期递归：它们不是映射，
+%   不需要支持嵌套，且在循环结束时不需要做任何事。
+%    \begin{macrocode}
+\cs_new_eq:NN \prg_break_point: \prg_do_nothing:
+\cs_new:Npn \prg_break: #1 \prg_break_point: { }
+\cs_new:Npn \prg_break:n #1#2 \prg_break_point: {#1}
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{开始一个段落}
+%
+% \begin{macro}{\mode_leave_vertical:}
+%   这里采用的方法不同于 \LaTeXe{} 或 plain \TeX{}，
+%   它们通过拆包一个空盒子来强制进入水平模式。那会在
+%   重新插入的拆包记号\emph{之前}插入 \tn{everypar} 记号。这里的
+%   方法使用一个受保护宏，等价于 \tn{quitvmode}
+%   原语。在垂直模式下，插入 \tn{indent} 原语：
+%   它将切换到水平模式并插入 \tn{everypar} 记号，
+%   除此之外别无其他。与 \LaTeXe{} 版本不同，\eTeX{} 的
+%   存在意味着可以在例如 \tn{halign}
+%   的开头进行模式测试。
+%    \begin{macrocode}
+\cs_new_protected:Npn \mode_leave_vertical:
+  {
+    \if_mode_vertical:
+      \exp_after:w \tex_indent:D
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

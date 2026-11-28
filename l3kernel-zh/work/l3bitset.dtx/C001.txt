@@ -1,0 +1,388 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3bitset.dtx
+
+版权所有 (C) 2020-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+该许可证的最新版本位于文件
+之中，具体地址如下：
+
+http://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+\title{^^A
+\pkg{l3bitset} 模块\\ 位集^^A
+}
+
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+本模块定义并实现 \texttt{bitset} 数据类型，即
+位向量。向量大小可动态增长。
+单个位可通过指向索引位置的名称来置位或清零。
+名称 |1|、|2|、|3|、\ldots\ 是预声明的，指向
+索引位置 $1$、$2$、$3$、\ldots。可添加更多名称，现有名称也可
+更改。
+与 \pkg{expl3} 模块中的所有其他索引一样，索引\emph{从 1 开始}。
+\texttt{bitset} 可输出为二进制数，或——例如在 PDF 字典中
+——输出为十进制（阿拉伯）数。
+目前这里只实现了 \pkg{bitset} 宏包所提供函数的一小部分，
+主要是在 PDF 字典中使用位集所需的
+函数。
+
+位集以字符串形式存储（但不应依赖内部表示），
+因此向量大小在理论上
+无限制，仅受 \TeX{} 内存限制。但置位和清零位的函数
+对索引使用整数函数，因此位集长度不能超过
+$2^{31} - 1$。
+导出函数
+\cs{bitset_to_arabic:N} 仅当用于该位集的最大索引小于 $32$ 时才能使用 \texttt{int} 模块的函数；
+对于更长的位集，使用 \texttt{fp}，
+这较慢。
+
+\section{创建位集}
+
+\begin{function}[added = 2023-11-15]
+{\bitset_new:N,\bitset_new:c,\bitset_new:Nn, \bitset_new:cn}
+\begin{syntax}
+\cs{bitset_new:N}  \meta{位集变量} \\
+\cs{bitset_new:Nn} \meta{位集变量}
+~~\{
+~~~~\meta{名称_1} |=| \meta{索引_1} |,|
+~~~~\meta{名称_2} |=| \meta{索引_2} |,| \ldots{}
+~~\}
+\end{syntax}
+创建一个新的 \meta{位集变量}，若名称已被占用则报错。
+声明是全局的。\meta{位集变量} 初始为 $0$。
+
+位集实现为由
+\texttt{1} 和 \texttt{0} 组成的字符串变量。
+最右边的数字是索引位置 $1$，因此
+该字符串变量可直接视为二进制数。
+但不应依赖内部表示，而应使用
+专门的 \cs{bitset_to_bin:N} 来获取二进制数。
+
+\cs{bitset_new:Nn} 的第二个参数中给出的
+名称--索引对为某些索引声明名称，
+这些名称可用于置位和清零位。
+名称 |1|、|2|、|3|、\ldots\ 是预声明的，指向
+索引位置 $1$、$2$、$3$、\ldots。
+
+\meta{索引\ldots} 应为正数或
+求值为正数的 \meta{整数表达式}。
+表达式在使用索引时求值，而非在声明时。
+名称 \meta{名称\ldots} 应唯一。
+允许使用数字作为名称，例如 |10=1|，它
+会覆盖预声明的名称 |10|，
+但索引位置 $10$ 只有在存在其他指向它的名称时才能访问，
+例如 |ten=10|。
+不必为每个索引
+都指定名称，一个索引可以有多个名称。命名索引
+可通过下一个函数扩展或更改。
+\end{function}
+
+\begin{function}[added = 2023-11-15]
+{\bitset_addto_named_index:Nn}
+\begin{syntax}
+\cs{bitset_addto_named_index:Nn} \meta{位集变量}
+~~\{
+~~~~\meta{名称_1} |=| \meta{索引_1} |,|
+~~~~\meta{名称_2} |=| \meta{索引_2} |,| \ldots{}
+~~\}
+\end{syntax}
+它全局地扩展或更改 \meta{位集变量} 的名称--索引对，
+如 \cs{bitset_new:Nn} 中所述。
+\end{function}
+
+例如，在如下设置之后
+###SEG 0002###
+可以通过以下任一方式置位 $3$：
+###SEG 0003###
+
+\begin{function}[EXP, pTF,added = 2023-11-15]
+{\bitset_if_exist:N, \bitset_if_exist:c}
+\begin{syntax}
+\cs{bitset_if_exist_p:N} \meta{位集变量}
+\cs{bitset_if_exist:NTF} \meta{位集变量} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+测试 \meta{位集变量} 是否存在。
+\end{function}
+
+\section{置位与清零位}
+
+\begin{function}[added = 2023-11-15]
+{
+\bitset_set_true:Nn, \bitset_set_true:cn,
+\bitset_gset_true:Nn, \bitset_gset_true:cn
+}
+\begin{syntax}
+\cs{bitset_set_true:Nn} \meta{位集变量} \Arg{名称}
+\end{syntax}
+这把 \Arg{名称} 所表示的索引位置的位设为 $1$。
+\meta{名称} 应为预声明名称
+|1|、|2|、|3|、\ldots\ 之一，或手动添加的名称之一。
+索引位置从 1 开始。
+必要时扩长位向量。
+\end{function}
+
+\begin{function}[added = 2023-11-15]
+{
+\bitset_set_false:Nn, \bitset_set_false:cn,
+\bitset_gset_false:Nn, \bitset_gset_false:cn
+}
+\begin{syntax}
+\cs{bitset_set_false:Nn} \meta{位集变量} \Arg{名称}
+\end{syntax}
+这清零 \Arg{名称} 所表示的索引位置的位（设为
+$0$）。
+\meta{名称} 应为预声明名称
+|1|、|2|、|3|、\ldots\ 之一，或手动添加的名称之一。
+索引从 $1$ 开始。若索引位置大于
+位向量当前长度，
+则什么也不做。若前导（最左边）位被清零，
+零不会被修剪，而是保留在位向量中，
+并仍由 \cs{bitset_show:N} 显示。
+\end{function}
+
+\begin{function}[added = 2023-11-15]
+{\bitset_clear:N,\bitset_clear:c,\bitset_gclear:N,\bitset_gclear:c}
+\begin{syntax}
+\cs{bitset_clear:N} \meta{位集变量}
+\end{syntax}
+这把位集重置为初始状态。声明的名称不改变。
+\end{function}
+
+\section{使用位集}
+
+\begin{function}[EXP,added = 2023-11-15]
+{\bitset_item:Nn, \bitset_item:cn}
+\begin{syntax}
+\cs{bitset_item:Nn} \meta{位集变量} \Arg{名称}
+\end{syntax}
+若 \meta{名称} 所表示的索引编号对应的位置位，\cs{bitset_item:Nn} 输出 \texttt{1}，
+否则输出 \texttt{0}。
+\meta{名称} 应为预声明名称
+|1|、|2|、|3|、\ldots\ 之一，或手动添加的名称之一。
+\end{function}
+
+\begin{function}[EXP,added = 2023-11-15]
+{\bitset_to_bin:N, \bitset_to_bin:c}
+\begin{syntax}
+\cs{bitset_to_bin:N} \meta{位集变量}
+\end{syntax}
+这把位集的当前值以
+二进制（字符串）形式留在输入流中。
+若尚未置位任何位，输出为零。
+\end{function}
+
+\begin{function}[EXP,added = 2023-11-15]
+{\bitset_to_arabic:N, \bitset_to_arabic:c}
+\begin{syntax}
+\cs{bitset_to_arabic:N} \meta{位集变量}
+\end{syntax}
+这把位集的当前值以
+十进制数形式留在输入流中。若尚未置位任何位，
+输出为零。若已置位或清零的最大索引小于 $32$，
+本函数使用 \cs{int_from_bin:n}，否则使用
+基于 \cs{fp_eval:n} 的较慢实现。
+\end{function}
+
+\begin{function}[EXP, added = 2024-11-12]{\bitset_use:N, \bitset_use:c}
+\begin{syntax}
+\cs{bitset_use:N} \meta{位集变量}
+\end{syntax}
+这把位集的当前值以
+二进制（字符串）形式留在输入流中。
+若尚未置位任何位，输出为零。
+它在功能上等同于 \cs{bitset_to_bin:N}。
+\end{function}
+
+\begin{function}[added = 2023-11-15]
+{\bitset_show:N, \bitset_show:c}
+\begin{syntax}
+\cs{bitset_show:N} \meta{位集变量}
+\end{syntax}
+在终端上显示 \meta{位集变量} 的
+二进制和十进制值。
+\end{function}
+
+\begin{function}[added = 2023-11-15]
+{\bitset_log:N, \bitset_log:c}
+\begin{syntax}
+\cs{bitset_log:N} \meta{位集变量}
+\end{syntax}
+把 \meta{位集变量} 的
+二进制和十进制值写入日志文件。
+\end{function}
+
+\begin{function}[added = 2023-11-15]
+{
+\bitset_show_named_index:N, \bitset_show_named_index:c
+}
+\begin{syntax}
+\cs{bitset_show_named_index:N} \meta{位集变量}
+\end{syntax}
+在终端上显示 \meta{位集变量} 声明的
+名称--索引对。
+\end{function}
+
+\begin{function}[added = 2023-12-11]
+{
+\bitset_log_named_index:N, \bitset_log_named_index:c
+}
+\begin{syntax}
+\cs{bitset_log_named_index:N} \meta{位集变量}
+\end{syntax}
+把 \meta{位集变量} 声明的
+名称--索引对写入日志文件。
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3bitset} 实现}
+
+###SEG 0004###
+
+###SEG 0005###
+
+位集是一个字符串变量。
+\begin{macro}{\bitset_new:N, \bitset_new:c}
+\begin{macro}{\bitset_new:Nn, \bitset_new:cn}
+###SEG 0006###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\bitset_addto_named_index:Nn}
+###SEG 0007###
+\end{macro}
+\begin{macro}[EXP,pTF]
+{
+\bitset_if_exist:N, \bitset_if_exist:c
+}
+存在性测试。
+###SEG 0008###
+\end{macro}
+
+\begin{macro}{\@@_set_true:Nn, \@@_gset_true:Nn, \@@_set_false:Nn, \@@_gset_false:Nn}
+\begin{macro}{\@@_set:NNnN}
+内部命令对位置只使用数字
+（整数表达式）。
+置位通过扩长字符串或拆分字符串后
+插入 $1$ 来完成。不检查该值是否已经为 $1$。
+###SEG 0009###
+\end{macro}
+\end{macro}
+
+\begin{variable}{\l_@@_tmp_int}
+###SEG 0010###
+\end{variable}
+
+\begin{macro}[TF]{\@@_test_digits:n}
+\begin{macro}{\@@_test_digits_end:n}
+\begin{macro}{\@@_test_digits:w}
+\url{https://chat.stackexchange.com/transcript/message/56878159#56878159}
+###SEG 0011###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\bitset_set_true:Nn, \bitset_set_true:cn,
+\bitset_gset_true:Nn, \bitset_gset_true:cn,
+\bitset_set_false:Nn, \bitset_set_false:cn,
+\bitset_gset_false:Nn, \bitset_gset_false:cn
+}
+\begin{macro}{\@@_set_aux:NNn}
+用户命令必须先把参数转换为索引编号。
+###SEG 0012###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\bitset_clear:N,  \bitset_clear:c,
+\bitset_gclear:N, \bitset_gclear:c
+}
+###SEG 0013###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\bitset_to_arabic:N, \bitset_to_arabic:c,
+\bitset_to_bin:N,    \bitset_to_bin:c,
+}
+\begin{macro}[EXP]{\@@_to_int:nN}
+命令的命名遵循 \texttt{int} 模块中的名称。
+若字符串短于 $32$，\cs{bitset_to_arabic:N} 使用 \cs{int_from_bin:n}；
+对于更大的位集，使用较慢的 \cs{fp_eval:n}。
+###SEG 0014###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\bitset_use:N, \bitset_use:c}
+###SEG 0015###
+\end{macro}
+
+\begin{macro}
+{
+\bitset_item:Nn, \bitset_item:cn
+}
+任何时候被置位过的位在属性列表中都有一个条目，
+因此其他都视为 $0$。
+###SEG 0016###
+\end{macro}
+
+\begin{macro}
+{
+\bitset_show:N, \bitset_show:c,
+\bitset_log:N,  \bitset_log:c
+}
+###SEG 0017###
+\end{macro}
+
+\begin{macro}
+{
+\bitset_show_named_index:N, \bitset_show_named_index:c,
+\bitset_log_named_index:N,  \bitset_log_named_index:c
+}
+###SEG 0018###
+\end{macro}
+
+\subsection{消息}
+###SEG 0019###
+
+###SEG 0020###
+
+\end{implementation}
+
+\PrintIndex

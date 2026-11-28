@@ -1,0 +1,2856 @@
+% \iffalse meta-comment
+%
+%% File: l3token.dtx
+%
+% Copyright (C) 2005-2026 The LaTeX Project
+%
+% It may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License (LPPL), either version 1.3c of this
+% license or (at your option) any later version.  The latest version
+% of this license is in the file
+%
+%    https://www.latex-project.org/lppl.txt
+%
+% This file is part of the "l3kernel bundle" (The Work in LPPL)
+% and all files in that bundle must be distributed together.
+%
+% -----------------------------------------------------------------------
+%
+% The development version of the bundle can be found at
+%
+%    https://github.com/latex3/latex3
+%
+% for those people who are interested.
+%
+%<*driver>
+\documentclass[full,kernel]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3token} 模块\\ 标记操作^^A
+% }
+%
+% \author{^^A
+%  The \LaTeX{} Project\thanks
+%    {^^A
+%      电子邮件：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{发布于 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% 本模块处理标记。这也许不是最精确的描述，让我们换一个更好的：
+% 在 \TeX{} 中编程时，常常需要知道某个标记究竟是什么：是控制序列
+% 还是别的什么。类似地，常常需要知道一个控制序列是否可展开、
+% 是宏还是原语、取多少个参数等。另一件非常重要的事
+% （尤其是在文档命令中）是在标记流中向前查看是否存在某个字符，
+% 甚至在扫描时把它去掉或忽略其他标记。本模块为这两类需求都提供
+% 函数，因而有两大类主要函数：|\token_| 处理一切与标记有关的事，
+% |\peek_| 在标记流中向前查看。
+%
+% 我们在此描述的大多数函数也可用于控制序列，因为它们也是标记。
+%
+% 重要的是区分一个标记的两个方面：其\enquote{形状}（暂用此词），
+% 它影响定界参数的匹配以及含此标记的标记列表的比较；
+% 以及其\enquote{含义}，它影响该标记是否展开或执行什么操作。
+% 形状不同的标记可以有相同的含义，但反之不然。
+%
+% 例如，\cs{if:w}、\cs{if_charcode:w} 与 \cs[no-index]{tex_if:D}
+% 是 \TeX{} 同一内部操作的三个名字，即测试接下来两个字符的字符码
+% 是否相等的原语。它们含义相同，因此在许多情况下行为一致。
+% 但 \TeX{} 在查找定界参数时会区分它们。即下面定义的示例函数
+% |\show_until_if:w| 取直到 \cs{if:w} 之前的一切作为参数，
+% 即使其他以不同名字出现的 \cs{if:w} 副本也在附近。
+% \begin{verbatim}
+% \cs_new:Npn \show_until_if:w #1 \if:w { \tl_show:n {#1} }
+% \show_until_if:w \tex_if:D \if_charcode:w \if:w
+% \end{verbatim}
+% 所有可能形状与所有可能含义的列表见 section~\ref{sec:l3token:all-tokens}。
+%
+% \section{创建字符标记}
+%
+% \begin{function}[updated = 2015-11-12]
+%   {
+%     \char_set_active_eq:NN,  \char_set_active_eq:Nc,
+%     \char_gset_active_eq:NN, \char_gset_active_eq:Nc
+%   }
+%   \begin{syntax}
+%      \cs{char_set_active_eq:NN} \meta{char} \meta{function}
+%   \end{syntax}
+%   设置 \meta{char} 在其为活动（类别码 $13$）时的行为，
+%   使其等价于使用 \cs{char_set_active_eq:NN} 时 \meta{function} 的定义。
+%   此过程\emph{不改变} \meta{char} 的类别码。
+%   \meta{function} 本身可以是活动字符。
+% \end{function}
+%
+% \begin{function}[added = 2015-11-12]
+%   {
+%     \char_set_active_eq:nN,  \char_set_active_eq:nc,
+%     \char_gset_active_eq:nN, \char_gset_active_eq:nc
+%   }
+%   \begin{syntax}
+%      \cs{char_set_active_eq:nN} \Arg{integer expression} \meta{function}
+%   \end{syntax}
+%   设置字符码由 \meta{integer expression} 给出的 \meta{char}
+%   在其为活动（类别码 $13$）时的行为，使其等价于使用
+%   \cs{char_set_active_eq:nN} 时 \meta{function} 的定义。
+%   此过程\emph{不改变} \meta{char} 的类别码。
+%   \meta{function} 本身可以是活动字符。
+% \end{function}
+%
+% \begin{function}[EXP, added = 2015-09-09, updated = 2019-01-16]
+%   {\char_generate:nn}
+%   \begin{syntax}
+%      \cs{char_generate:nn} \Arg{charcode} \Arg{catcode}
+%   \end{syntax}
+%   生成具有给定 \meta{charcode} 与 \meta{catcode} 的字符标记
+%   （两者都可以是整数表达式）。\meta{catcode} 可取
+%   \begin{itemize}
+%     \item $1$（开始组）
+%     \item $2$（结束组）
+%     \item $3$（数学切换）
+%     \item $4$（对齐）
+%     \item $6$（参数）
+%     \item $7$（数学上标）
+%     \item $8$（数学下标）
+%     \item $10$（空格）
+%     \item $11$（字母）
+%     \item $12$（其他）
+%     \item $13$（活动）
+%   \end{itemize}
+%   其他值报错。\meta{charcode} 可取所用引擎允许的任意值，
+%   但当 \meta{catcode} 为 $10$ 时不允许 \meta{charcode} 为 $0$。
+%   在旧版 \XeTeX{} 中无法生成活动字符。
+%   另一种构造具有非常用类别码的标记列表的方法是
+%   \cs{regex_replace_all:nnN} |{.*}| \Arg{replacement} \meta{tl~var}。
+%   \begin{texnote}
+%     恰好需要两次展开才能产生该字符。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{variable}[added = 2017-08-07]{\c_catcode_active_space_tl}
+%   包含一个字符的标记列表，该字符类别码为 $13$（\enquote{活动}），
+%   字符码为 $32$（空格）。
+% \end{variable}
+%
+% \begin{variable}[added = 2011-09-05]{\c_catcode_other_space_tl}
+%   包含一个字符的标记列表，该字符类别码为 $12$（\enquote{其他}），
+%   字符码为 $32$（空格）。
+% \end{variable}
+%
+% \section{操作与查询字符标记}
+%
+% \begin{function}[updated = 2015-11-11]
+%   {
+%     \char_set_catcode_escape:N           ,
+%     \char_set_catcode_group_begin:N      ,
+%     \char_set_catcode_group_end:N        ,
+%     \char_set_catcode_math_toggle:N      ,
+%     \char_set_catcode_alignment:N        ,
+%     \char_set_catcode_end_line:N         ,
+%     \char_set_catcode_parameter:N        ,
+%     \char_set_catcode_math_superscript:N ,
+%     \char_set_catcode_math_subscript:N   ,
+%     \char_set_catcode_ignore:N           ,
+%     \char_set_catcode_space:N            ,
+%     \char_set_catcode_letter:N           ,
+%     \char_set_catcode_other:N            ,
+%     \char_set_catcode_active:N           ,
+%     \char_set_catcode_comment:N          ,
+%     \char_set_catcode_invalid:N
+%   }
+%   \begin{syntax}
+%     \cs{char_set_catcode_letter:N} \meta{character}
+%   \end{syntax}
+%   将 \meta{character} 的类别码设为函数名所指示的值。
+%   视 \meta{token} 当前类别码而定，可能还需要转义标记：
+%   \begin{verbatim}
+%     \char_set_catcode_other:N \%
+%   \end{verbatim}
+%   赋值是局部的。
+% \end{function}
+%
+% \begin{function}[updated = 2015-11-11]
+%   {
+%     \char_set_catcode_escape:n           ,
+%     \char_set_catcode_group_begin:n      ,
+%     \char_set_catcode_group_end:n        ,
+%     \char_set_catcode_math_toggle:n       ,
+%     \char_set_catcode_alignment:n        ,
+%     \char_set_catcode_end_line:n         ,
+%     \char_set_catcode_parameter:n        ,
+%     \char_set_catcode_math_superscript:n ,
+%     \char_set_catcode_math_subscript:n   ,
+%     \char_set_catcode_ignore:n           ,
+%     \char_set_catcode_space:n            ,
+%     \char_set_catcode_letter:n           ,
+%     \char_set_catcode_other:n            ,
+%     \char_set_catcode_active:n           ,
+%     \char_set_catcode_comment:n          ,
+%     \char_set_catcode_invalid:n
+%   }
+%   \begin{syntax}
+%     \cs{char_set_catcode_letter:n} \Arg{integer expression}
+%   \end{syntax}
+%   设置字符码由 \meta{integer expression} 给出的 \meta{character} 的
+%   类别码。此版本可用于设置其他方式无法给出的字符
+%   （\emph{参见} \texttt{N}-类型变体）。赋值是局部的。
+% \end{function}
+%
+% \begin{function}[updated = 2015-11-11]{\char_set_catcode:nn}
+%   \begin{syntax}
+%     \cs{char_set_catcode:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   这些函数设置字符码由 \meta{integer expression} 给出的
+%   \meta{character} 的类别码。第一个 \meta{integer expression}
+%   是字符码，第二个是要应用的类别码。设置在当前 \TeX{} 组内有效。
+% 一般应优先使用符号化函数 \cs[no-index]{char_set_catcode_\meta{type}}，
+% 但在某些情况下这些底层函数也有用。
+% \end{function}
+%
+% \begin{function}[EXP]{\char_value_catcode:n}
+%   \begin{syntax}
+%     \cs{char_value_catcode:n} \Arg{integer expression}
+%   \end{syntax}
+%   展开为字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的类别码。
+% \end{function}
+%
+% \begin{function}{\char_show_value_catcode:n}
+%   \begin{syntax}
+%     \cs{char_show_value_catcode:n} \Arg{integer expression}
+%   \end{syntax}
+%   在终端上显示字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的类别码。
+% \end{function}
+%
+% \begin{function}[updated = 2015-08-06]{\char_set_lccode:nn}
+%   \begin{syntax}
+%     \cs{char_set_lccode:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   设置 \meta{character} 在 \cs{text_lowercase:n} 中出现时的行为，
+%   使 \meta{character_1} 被转换为 \meta{character_2}。两个 \meta{characters}
+%   都可以用相关字符码的 \meta{integer expression} 指定。其中可使用
+%   \TeX{} 的 |`|\meta{character} 方法把单个字符转换为其字符码：
+%   \begin{verbatim}
+%     \char_set_lccode:nn { `\A } { `\a } % Standard behavior
+%     \char_set_lccode:nn { `\A } { `\A + 32 }
+%     \char_set_lccode:nn { 50 } { 60 }
+%   \end{verbatim}
+%   设置在当前 \TeX{} 组内有效。
+% \end{function}
+%
+% \begin{function}[EXP]{\char_value_lccode:n}
+%   \begin{syntax}
+%     \cs{char_value_lccode:n} \Arg{integer expression}
+%   \end{syntax}
+%   展开为字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的小写码。
+% \end{function}
+%
+% \begin{function}{\char_show_value_lccode:n}
+%   \begin{syntax}
+%     \cs{char_show_value_lccode:n} \Arg{integer expression}
+%   \end{syntax}
+%   在终端上显示字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的小写码。
+% \end{function}
+%
+% \begin{function}[updated = 2015-08-06]{\char_set_uccode:nn}
+%   \begin{syntax}
+%     \cs{char_set_uccode:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   设置 \meta{character} 在 \cs{text_uppercase:n} 中出现时的行为，
+%   使 \meta{character_1} 被转换为 \meta{character_2}。两个 \meta{characters}
+%   都可以用相关字符码的 \meta{integer expression} 指定。其中可使用
+%   \TeX{} 的 |`|\meta{character} 方法把单个字符转换为其字符码：
+%   \begin{verbatim}
+%     \char_set_uccode:nn { `\a } { `\A } % Standard behavior
+%     \char_set_uccode:nn { `\A } { `\A - 32 }
+%     \char_set_uccode:nn { 60 } { 50 }
+%   \end{verbatim}
+%   设置在当前 \TeX{} 组内有效。
+% \end{function}
+%
+% \begin{function}[EXP]{\char_value_uccode:n}
+%   \begin{syntax}
+%     \cs{char_value_uccode:n} \Arg{integer expression}
+%   \end{syntax}
+%   展开为字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的大写码。
+% \end{function}
+%
+% \begin{function}{\char_show_value_uccode:n}
+%   \begin{syntax}
+%     \cs{char_show_value_uccode:n} \Arg{integer expression}
+%   \end{syntax}
+%   在终端上显示字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的大写码。
+% \end{function}
+%
+% \begin{function}[updated = 2015-08-06]{\char_set_mathcode:nn}
+%   \begin{syntax}
+%     \cs{char_set_mathcode:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   本函数设置 \meta{character} 的数学码。
+%   \meta{character} 以 \meta{integer expression} 指定，用作相关字符的
+%   字符码。设置在当前 \TeX{} 组内有效。
+% \end{function}
+%
+% \begin{function}[EXP]{\char_value_mathcode:n}
+%   \begin{syntax}
+%     \cs{char_value_mathcode:n} \Arg{integer expression}
+%   \end{syntax}
+%   展开为字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的数学码。
+% \end{function}
+%
+% \begin{function}{\char_show_value_mathcode:n}
+%   \begin{syntax}
+%     \cs{char_show_value_mathcode:n} \Arg{integer expression}
+%   \end{syntax}
+%   在终端上显示字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的数学码。
+% \end{function}
+%
+% \begin{function}[updated = 2015-08-06]{\char_set_sfcode:nn}
+%   \begin{syntax}
+%     \cs{char_set_sfcode:nn} \Arg{int expr_1} \Arg{int expr_2}
+%   \end{syntax}
+%   本函数设置 \meta{character} 的空格因子。
+%   \meta{character} 以 \meta{integer expression} 指定，用作相关字符的
+%   字符码。设置在当前 \TeX{} 组内有效。
+% \end{function}
+%
+% \begin{function}[EXP]{\char_value_sfcode:n}
+%   \begin{syntax}
+%     \cs{char_value_sfcode:n} \Arg{integer expression}
+%   \end{syntax}
+%   展开为字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的空格因子。
+% \end{function}
+%
+% \begin{function}{\char_show_value_sfcode:n}
+%   \begin{syntax}
+%     \cs{char_show_value_sfcode:n} \Arg{integer expression}
+%   \end{syntax}
+%   在终端上显示字符码由 \meta{integer expression} 给出的
+%   \meta{character} 当前的空格因子。
+% \end{function}
+%
+% \begin{variable}[added = 2012-01-23, updated = 2015-11-11]{\l_char_active_seq}
+%   用于跟踪哪些标记在文档层可能需要特殊处理，因为它们（或曾经在
+%   某时）属于 \meta{active} 类别（catcode~$13$）。序列中每个条目由
+%   单个转义标记组成，例如 |\~|。当活动标记被定义为一般文档使用时，
+%   应加入此序列。
+% \end{variable}
+%
+% \begin{variable}[added = 2012-01-23, updated = 2015-11-11]{\l_char_special_seq}
+%   用于跟踪在文档层处理类 verbatim 材料时哪些标记需要特殊处理，
+%   因为它们不属于 \meta{letter}（catcode~$11$）或
+%   \meta{other}（catcode~$12$）类别。序列中每个条目由单个转义标记
+%   组成，例如反斜杠对应 |\\|，开花括号对应 |\{|。 ^^A \}
+%   当转义标记被定义为一般文档使用时，应加入此序列。
+% \end{variable}
+%
+% \section{通用标记}
+%
+% \begin{variable}[module = token]
+%   {
+%     \c_group_begin_token,
+%     \c_group_end_token,
+%     \c_math_toggle_token,
+%     \c_alignment_token,
+%     \c_parameter_token,
+%     \c_math_superscript_token,
+%     \c_math_subscript_token,
+%     \c_space_token
+%   }
+%   这些是隐式标记，其类别码由名字描述。它们内部用于测试目的，
+%   程序员也可用于其他用途。
+%   \begin{texnote}
+%     标记 \cs{c_group_begin_token}、\cs{c_group_end_token} 与
+%     \cs{c_space_token} 是 \LaTeXe{} 的 \tn{bgroup}、\tn{egroup} 与
+%     \cs{@sptoken} 在 \pkg{expl3} 中的对应物。
+%   \end{texnote}
+% \end{variable}
+%
+% \begin{variable}
+%   {
+%     \c_catcode_letter_token,
+%     \c_catcode_other_token
+%   }
+%   这些是隐式标记，其类别码由名字描述。它们内部用于测试目的，
+%   除类别码测试外不应作他用。
+% \end{variable}
+%
+% \section{转换标记}
+%
+% \begin{function}[EXP]{\token_to_meaning:N, \token_to_meaning:c}
+%   \begin{syntax}
+%     \cs{token_to_meaning:N} \meta{token}
+%   \end{syntax}
+%   将 \meta{token} 的当前含义作为一系列类别码为 $12$（其他）的字符
+%   插入输入流。这是 \meta{token} 的 \TeX{} 原语描述，
+%   因此例如由 \cs{cs_set_nopar:Npn} 定义的函数与用 \cs{tl_new:N}
+%   定义的标记列表变量都被描述为 |macro|。
+%   \begin{texnote}
+%     这是 \TeX{} 原语 \tn{meaning}。因此 \meta{token} 可以是显式空格
+%     标记或显式开始组/结束组字符标记（当 \TeX{} 类别码正常时为
+%     |{|~或~|}|），即使它们不是合法的 \texttt{N}-类型参数。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP]{\token_to_str:N, \token_to_str:c}
+%   \begin{syntax}
+%     \cs{token_to_str:N} \meta{token}
+%   \end{syntax}
+%   将给定 \meta{token} 转换为一系列类别码为 $12$（其他）的字符。
+%   若 \meta{token} 是控制序列，则以当前转义字符（类别码 $12$）
+%   开头（转义字符是 \meta{token} 的一部分）。本函数只需一次展开。
+%   \begin{texnote}
+%     \cs{token_to_str:N} 是 \TeX{} 原语 \tn{string}。
+%     因此 \meta{token} 可以是显式空格标记或显式开始组/结束组字符标记
+%     （当 \TeX{} 类别码正常时为 |{|~或~|}|），即使它们不是合法的
+%     \texttt{N}-类型参数。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP,added = 2023-10-15]{\token_to_catcode:N}
+%   \begin{syntax}
+%     \cs{token_to_catcode:N} \meta{token}
+%   \end{syntax}
+%   将给定 \meta{token} 转换为描述其类别码的数字。
+%   若 \meta{token} 是控制序列则展开为 $16$。无法检测类别 $0$
+%   （转义字符）、$5$（行尾）、$9$（忽略字符）、$14$（注释字符）
+%   或 $15$（无效字符）。控制序列或活动字符若被 let 到一个可检测
+%   类别码的标记，则返回该类别码。
+% \end{function}
+%
+% \section{标记条件函数}
+%
+% \begin{function}[EXP,pTF]{\token_if_group_begin:N}
+%   \begin{syntax}
+%     \cs{token_if_group_begin_p:N} \meta{token} \\
+%     \cs{token_if_group_begin:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有开始组标记的类别码
+%   （\TeX{} 类别码正常时为 |{|）。 ^^A }
+%   注意显式开始组标记无法以这种方式测试，因为它不是合法的
+%   \texttt{N}-类型参数。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_group_end:N}
+%   \begin{syntax}
+%     \cs{token_if_group_end_p:N} \meta{token} \\
+%     \cs{token_if_group_end:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%    \end{syntax}
+%   测试 \meta{token} 是否具有结束组标记的类别码
+%   （^^A {
+%   \TeX{} 类别码正常时为 |}|）。
+%   注意显式结束组标记无法以这种方式测试，因为它不是合法的
+%   \texttt{N}-类型参数。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_math_toggle:N}
+%   \begin{syntax}
+%     \cs{token_if_math_toggle_p:N} \meta{token} \\
+%     \cs{token_if_math_toggle:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有数学切换标记的类别码
+%   （\TeX{} 类别码正常时为 |$|）。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_alignment:N}
+%   \begin{syntax}
+%     \cs{token_if_alignment_p:N} \meta{token} \\
+%     \cs{token_if_alignment:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有对齐标记的类别码
+%   （\TeX{} 类别码正常时为 |&|）。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_parameter:N}
+%   \begin{syntax}
+%     \cs{token_if_parameter_p:N} \meta{token} \\
+%     \cs{token_if_parameter:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有宏参数标记的类别码
+%   （\TeX{} 类别码正常时为 |#|）。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_math_superscript:N}
+%   \begin{syntax}
+%     \cs{token_if_math_superscript_p:N} \meta{token} \\
+%     \cs{token_if_math_superscript:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有上标标记的类别码
+%   （\TeX{} 类别码正常时为 |^|）。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_math_subscript:N}
+%   \begin{syntax}
+%     \cs{token_if_math_subscript_p:N} \meta{token} \\
+%     \cs{token_if_math_subscript:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有下标记的类别码
+%   （\TeX{} 类别码正常时为 |_|）。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_space:N}
+%   \begin{syntax}
+%     \cs{token_if_space_p:N} \meta{token} \\
+%     \cs{token_if_space:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有空格标记的类别码。
+%   注意字符码为 $32$ 的显式空格标记无法以这种方式测试，
+%   因为它不是合法的 \texttt{N}-类型参数。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_letter:N}
+%   \begin{syntax}
+%     \cs{token_if_letter_p:N} \meta{token} \\
+%     \cs{token_if_letter:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有字母标记的类别码。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_other:N}
+%   \begin{syntax}
+%     \cs{token_if_other_p:N} \meta{token} \\
+%     \cs{token_if_other:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有\enquote{其他}标记的类别码。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_active:N}
+%   \begin{syntax}
+%     \cs{token_if_active_p:N} \meta{token} \\
+%     \cs{token_if_active:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否具有活动字符的类别码。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_eq_catcode:NN}
+%   \begin{syntax}
+%     \cs{token_if_eq_catcode_p:NN} \meta{token_1} \meta{token_2} \\
+%     \cs{token_if_eq_catcode:NNTF} \meta{token_1} \meta{token_2} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试两个 \meta{tokens} 是否具有相同的类别码。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_eq_charcode:NN}
+%   \begin{syntax}
+%     \cs{token_if_eq_charcode_p:NN} \meta{token_1} \meta{token_2} \\
+%     \cs{token_if_eq_charcode:NNTF} \meta{token_1} \meta{token_2} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试两个 \meta{tokens} 是否具有相同的字符码。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_eq_meaning:NN}
+%   \begin{syntax}
+%     \cs{token_if_eq_meaning_p:NN} \meta{token_1} \meta{token_2} \\
+%     \cs{token_if_eq_meaning:NNTF} \meta{token_1} \meta{token_2} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试两个 \meta{tokens} 展开后是否具有相同含义。
+% \end{function}
+%
+% \begin{function}[updated = 2011-05-23, EXP,pTF]{\token_if_macro:N}
+%   \begin{syntax}
+%     \cs{token_if_macro_p:N} \meta{token} \\
+%     \cs{token_if_macro:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否是 \TeX{} 宏。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_cs:N}
+%   \begin{syntax}
+%     \cs{token_if_cs_p:N} \meta{token} \\
+%     \cs{token_if_cs:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否是控制序列。
+% \end{function}
+%
+% \begin{function}[EXP,pTF]{\token_if_expandable:N}
+%   \begin{syntax}
+%     \cs{token_if_expandable_p:N} \meta{token} \\
+%     \cs{token_if_expandable:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否可展开。对未定义标记，本测试返回 \meta{false}。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, added = 2025-05-12]{\token_if_control_symbol:N}
+%   \begin{syntax}
+%     \cs{token_if_control_symbol_p:N} \meta{token}
+%     \cs{token_if_control_symbol:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否是一个名字恰好由一个非字母字符组成的控制序列
+%   （称为\enquote{控制符号}）。具体地，只有以下标记留下 \meta{false code}：
+%   \begin{itemize}
+%     \item 显式字符，例如 |a| 或 |"|
+%     \item 转义字符后接一个或多个类别码 11（字母）的字符，例如 |\foo|
+%   \end{itemize}
+%   任何其他标记都留下 \meta{true code}。适用的类别码是使用测试时
+%   的类别码，而非定义 \meta{token} 时的类别码。
+% \end{function}
+%
+% \begin{function}[EXP, pTF, added = 2025-05-12]{\token_if_control_word:N}
+%   \begin{syntax}
+%     \cs{token_if_control_word_p:N} \meta{token}
+%     \cs{token_if_control_word:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否是一个名字由一个或多个字母组成的控制序列
+%   （称为\enquote{控制词}）。具体地，只有以下标记留下 \meta{false code}：
+%   \begin{itemize}
+%     \item 显式字符，例如 |a| 或 |"|
+%     \item 转义字符后接恰好一个使用时类别码不是 11（字母）的字符
+%       （标记化时不考虑），例如 |\ |、|\&|
+%   \end{itemize}
+%   任何其他标记都留下 \meta{true code}。适用的类别码是使用测试时
+%   的类别码，而非定义 \meta{token} 时的类别码。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_long_macro:N}
+%   \begin{syntax}
+%     \cs{token_if_long_macro_p:N} \meta{token} \\
+%     \cs{token_if_long_macro:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否是没有其他前缀的 long 宏；要测试既 long 又
+%   protected 的宏，请使用
+%   \cs[index = token_if_protected_long_macro:NTF]^^A
+%   {token_if_protected_long_macro:N(TF)}。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_protected_macro:N}
+%   \begin{syntax}
+%     \cs{token_if_protected_macro_p:N} \meta{token} \\
+%     \cs{token_if_protected_macro:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否是没有其他前缀的受保护宏；要测试既受保护又
+%   long 的宏，请使用
+%   \cs[index = token_if_protected_long_macro:NTF]^^A
+%   {token_if_protected_long_macro:N(TF)}。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_protected_long_macro:N}
+%   \begin{syntax}
+%     \cs{token_if_protected_long_macro_p:N} \meta{token} \\
+%     \cs{token_if_protected_long_macro:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否是受保护的 long 宏。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_chardef:N}
+%   \begin{syntax}
+%     \cs{token_if_chardef_p:N} \meta{token} \\
+%     \cs{token_if_chardef:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否被定义为 chardef。
+%   \begin{texnote}
+%     布尔、盒子与小整数常量以 \tn{chardef} 实现。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_mathchardef:N}
+%   \begin{syntax}
+%     \cs{token_if_mathchardef_p:N} \meta{token} \\
+%     \cs{token_if_mathchardef:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否被定义为 mathchardef。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, added=2020-10-27]{\token_if_font_selection:N}
+%   \begin{syntax}
+%     \cs{token_if_font_selection_p:N} \meta{token} \\
+%     \cs{token_if_font_selection:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否被定义为字体选择命令。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_dim_register:N}
+%   \begin{syntax}
+%     \cs{token_if_dim_register_p:N} \meta{token} \\
+%     \cs{token_if_dim_register:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否被定义为刚性长度寄存器。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_int_register:N}
+%   \begin{syntax}
+%     \cs{token_if_int_register_p:N} \meta{token} \\
+%     \cs{token_if_int_register:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否被定义为整数寄存器。
+%   \begin{texnote}
+%     常量整数根据其值可以实现为整数寄存器、\tn{chardef} 或
+%     \tn{mathchardef}。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[EXP,pTF, added=2012-02-15]{\token_if_muskip_register:N}
+%   \begin{syntax}
+%     \cs{token_if_muskip_register_p:N} \meta{token} \\
+%     \cs{token_if_muskip_register:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否被定义为 muskip 寄存器。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_skip_register:N}
+%   \begin{syntax}
+%     \cs{token_if_skip_register_p:N} \meta{token} \\
+%     \cs{token_if_skip_register:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否被定义为弹性长度寄存器。
+% \end{function}
+%
+% \begin{function}[EXP,pTF, updated=2012-01-20]{\token_if_toks_register:N}
+%   \begin{syntax}
+%     \cs{token_if_toks_register_p:N} \meta{token} \\
+%     \cs{token_if_toks_register:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否被定义为 toks 寄存器（\LaTeX3 不使用）。
+% \end{function}
+%
+% \begin{function}[updated = 2020-09-11, EXP,pTF]{\token_if_primitive:N}
+%   \begin{syntax}
+%     \cs{token_if_primitive_p:N} \meta{token} \\
+%     \cs{token_if_primitive:NTF} \meta{token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试 \meta{token} 是否是引擎原语。在 \LuaTeX{} 中，这包括用
+%   |token.set_lua| 定义的类原语命令。
+% \end{function}
+%
+% \begin{function}[added = 2020-12-03, EXP, noTF]
+%   {\token_case_catcode:Nn, \token_case_charcode:Nn, \token_case_meaning:Nn}
+%   \begin{syntax}
+%     \cs{token_case_meaning:NnTF} \meta{test token} \\
+%     ~~"{" \\
+%     ~~~~\meta{token case_1} \Arg{code case_1} \\
+%     ~~~~\meta{token case_2} \Arg{code case_2} \\
+%     ~~~~\ldots \\
+%     ~~~~\meta{token case_n} \Arg{code case_n} \\
+%     ~~"}" \\
+%     ~~\Arg{true code}
+%     ~~\Arg{false code}
+%   \end{syntax}
+%   本函数将 \meta{test token} 依次与每个 \meta{token case} 比较。
+%   若两者相等（分别按 \cs{token_if_eq_catcode:NNTF}、
+%   \cs{token_if_eq_charcode:NNTF} 与 \cs{token_if_eq_meaning:NNTF} 所述），
+%   则把相应的 \meta{code} 留在输入流中，其他 case 被丢弃。
+%   若任一 case 匹配，\meta{true code} 也被插入输入流（在相应 case 的
+%   代码之后）；若都不匹配则插入 \meta{false code}。
+%   另外还有 \cs{token_case_catcode:Nn}、\cs{token_case_charcode:Nn} 与
+%   \cs{token_case_meaning:Nn}，它们在无匹配时什么也不做。
+% \end{function}
+%
+% \section{向前查看下一个标记}
+%
+% 常常需要在输入流中向前查看下一个标记而不移动它。这由
+% \enquote{peek} 函数处理。除通用的 \cs{peek_after:Nw} 外，
+% 还提供一组针对常见情况的预定义测试。向前查看\emph{不}跳过空格：
+% 应改用 \cs{peek_remove_spaces:n}。此外，使用
+% \cs{peek_analysis_map_inline:n} 可以遍历输入流中接下来的标记，
+% 反复执行某些测试。
+%
+% \begin{function}{\peek_after:Nw}
+%   \begin{syntax}
+%     \cs{peek_after:Nw} \meta{function} \meta{token}
+%   \end{syntax}
+%   局部将测试变量 \cs{l_peek_token} 设为等于 \meta{token}
+%   （作为隐式标记，\emph{不}作为标记列表），然后展开 \meta{function}。
+%   \meta{token} 作为 \meta{function} 之后的下一项留在输入流中。
+%   此处的 \meta{token} 可以是 \verb*| |、|{| 或 |}|（假定
+%   \TeX{} 类别码正常），即它不一定是普通函数会抓取的下一个参数。
+% \end{function}
+%
+% \begin{function}{\peek_gafter:Nw}
+%   \begin{syntax}
+%     \cs{peek_gafter:Nw} \meta{function} \meta{token}
+%   \end{syntax}
+%   全局将测试变量 \cs{g_peek_token} 设为等于 \meta{token}
+%   （作为隐式标记，\emph{不}作为标记列表），然后展开 \meta{function}。
+%   \meta{token} 作为 \meta{function} 之后的下一项留在输入流中。
+%   此处的 \meta{token} 可以是 \verb*| |、|{| 或 |}|（假定
+%   \TeX{} 类别码正常），即它不一定是普通函数会抓取的下一个参数。
+% \end{function}
+%
+% \begin{variable}{\l_peek_token}
+%  由 \cs{peek_after:Nw} 设置的标记，可如上所述用于测试。
+% \end{variable}
+%
+% \begin{variable}{\g_peek_token}
+%  由 \cs{peek_gafter:Nw} 设置的标记，可如上所述用于测试。
+% \end{variable}
+%
+% \begin{function}[updated = 2012-12-20, TF]{\peek_catcode:N}
+%   \begin{syntax}
+%     \cs{peek_catcode:NTF} \meta{test token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{token} 是否与 \meta{test token} 具有
+%   相同类别码（按测试 \cs{token_if_eq_catcode:NNTF} 定义）。
+%   测试会跳过空格，\meta{token} 留在输入流中 \meta{true code} 或
+%   \meta{false code} 之后（视测试结果而定）。
+% \end{function}
+%
+% \begin{function}[updated = 2012-12-20, TF]{\peek_catcode_remove:N}
+%   \begin{syntax}
+%     \cs{peek_catcode_remove:NTF} \meta{test token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{token} 是否与 \meta{test token} 具有
+%   相同类别码（按测试 \cs{token_if_eq_catcode:NNTF} 定义）。
+%   测试会跳过空格；若测试为真，\meta{token} 从输入流中移除。
+%   然后函数把 \meta{true code} 或 \meta{false code} 之一放入输入流
+%   （视测试结果而定）。
+% \end{function}
+%
+% \begin{function}[updated = 2012-12-20, TF]{\peek_charcode:N}
+%   \begin{syntax}
+%     \cs{peek_charcode:NTF} \meta{test token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{token} 是否与 \meta{test token} 具有
+%   相同字符码（按测试 \cs{token_if_eq_charcode:NNTF} 定义）。
+%   测试会跳过空格，\meta{token} 留在输入流中 \meta{true code} 或
+%   \meta{false code} 之后（视测试结果而定）。
+% \end{function}
+%
+% \begin{function}[updated = 2012-12-20, TF]{\peek_charcode_remove:N}
+%   \begin{syntax}
+%     \cs{peek_charcode_remove:NTF} \meta{test token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{token} 是否与 \meta{test token} 具有
+%   相同字符码（按测试 \cs{token_if_eq_charcode:NNTF} 定义）。
+%   测试会跳过空格；若测试为真，\meta{token} 从输入流中移除。
+%   然后函数把 \meta{true code} 或 \meta{false code} 之一放入输入流
+%   （视测试结果而定）。
+% \end{function}
+%
+% \begin{function}[updated = 2011-07-02, TF]{\peek_meaning:N}
+%   \begin{syntax}
+%     \cs{peek_meaning:NTF} \meta{test token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{token} 是否与 \meta{test token} 具有
+%   相同含义（按测试 \cs{token_if_eq_meaning:NNTF} 定义）。
+%   测试会跳过空格，\meta{token} 留在输入流中 \meta{true code} 或
+%   \meta{false code} 之后（视测试结果而定）。
+% \end{function}
+%
+% \begin{function}[updated = 2011-07-02, TF]{\peek_meaning_remove:N}
+%   \begin{syntax}
+%     \cs{peek_meaning_remove:NTF} \meta{test token} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{token} 是否与 \meta{test token} 具有
+%   相同含义（按测试 \cs{token_if_eq_meaning:NNTF} 定义）。
+%   测试会跳过空格；若测试为真，\meta{token} 从输入流中移除。
+%   然后函数把 \meta{true code} 或 \meta{false code} 之一放入输入流
+%   （视测试结果而定）。
+% \end{function}
+%
+% \begin{function}[added = 2018-10-01]{\peek_remove_spaces:n}
+%   \begin{syntax}
+%     \cs{peek_remove_spaces:n} \Arg{code}
+%   \end{syntax}
+%   向前查看并检测接下来的标记是否是空格（类别码 $10$、字符码 $32$）。
+%   若是，移除该标记并检查下一个标记。一旦找到非空格标记，
+%   \meta{code} 被插入输入流。通常其中会包含一个 \texttt{peek}
+%   操作，但这不是必需的。
+% \end{function}
+%
+% \begin{function}[added = 2022-01-10]{\peek_remove_filler:n}
+%   \begin{syntax}
+%     \cs{peek_remove_filler:n} \Arg{code}
+%   \end{syntax}
+%   向前查看并检测接下来的标记是否是空格（类别码 $10$）或含义等于
+%   \cs{scan_stop:}。若是，移除该标记并检查下一个标记。若这两种情况
+%   都不适用，用 \texttt{f}-类型展开展开下一个标记，再以同样方式检查
+%   所得的前导标记。若展开后下一个标记仍不属于这两种测试情况，
+%   \meta{code} 被插入输入流。通常其中会包含一个 \texttt{peek}
+%   操作，但这不是必需的。
+%   \begin{texnote}
+%     这本质上是用宏实现 \TeX{} 在例如 \tn{everypar} 之后查找左花括号
+%     的方式，区别在于任何不可展开标记都会干净地结束 \meta{filler}
+%     （即不会导致 \TeX{} 错误）。
+%
+%     与 \TeX{} 的 filler 移除不同，构造
+%     \verb|\exp_not:N \foo| 与 \verb|\foo| 被同等对待。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[TF, updated = 2012-12-20]{\peek_N_type:}
+%   \begin{syntax}
+%     \cs{peek_N_type:TF} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中下一个 \meta{token} 是否可安全地作为 \texttt{N}-类型
+%   参数抓取。若下一个 \meta{token} 是显式或隐式的开始组/结束组标记
+%   （任意字符码）、或显式或隐式空格字符（字符码 $32$、类别码 $10$）、
+%   或 outer 标记（\LaTeX3 从不使用），则测试为 \meta{false}；
+%   其他情况为 \meta{true}。注意 \meta{true} 结果保证下一个
+%   \meta{token} 是合法的 \texttt{N}-类型参数。但如果下一个
+%   \meta{token} 例如是 \cs{c_space_token}，即使它实际上是合法的
+%   \texttt{N}-类型参数，测试也走 \meta{false} 分支。
+%   \meta{token} 留在输入流中 \meta{true code} 或 \meta{false code} 之后
+%   （视测试结果而定）。
+% \end{function}
+%
+% \begin{function}[added = 2020-12-03, updated = 2024-02-07]
+%   {\peek_analysis_map_inline:n}
+%   \begin{syntax}
+%     \cs{peek_analysis_map_inline:n} \Arg{inline function}
+%   \end{syntax}
+%   反复从输入流中取出一个 \meta{token}，并将 \meta{inline function}
+%   作用于它，直到调用 \cs{peek_analysis_map_break:}。
+%   对输入流中每个 \meta{token}，\meta{inline function} 接收三个参数：
+%   \begin{itemize}
+%   \item \meta{tokens}，它既可 \texttt{o}-展开也可
+%     \texttt{e}/\texttt{x}-展开为该 \meta{token}。\meta{tokens} 的具体形式
+%     在后续版本中可能改变。
+%   \item \meta{char code}，该 \meta{token} 字符码的十进制表示；
+%     若是控制序列则为 $-1$。
+%   \item \meta{catcode}，一个大写十六进制数字，表示该 \meta{token} 的
+%     类别码（0:~控制序列，1:~开始组，2:~结束组，3:~数学切换，
+%     4:~对齐位，6:~参数，7:~上标，8:~下标，A:~空格，B:~字母，
+%     C:~其他，D:~活动）。可通过写 |"|\meta{catcode} 将其转换为整数。
+%   \end{itemize}
+%   这些参数与 \pkg{l3tl-analysis} 中定义的
+%   \cs{tl_analysis_map_inline:nn} 相同。\meta{char code} 与
+%   \meta{catcode} 不考虑控制序列或活动字符的含义：例如，在输入流中
+%   遇到标记 \cs{c_group_begin_token} 时，\cs{peek_analysis_map_inline:n}
+%   调用 \meta{inline function}，其中 |#1| 为
+%   \cs{exp_not:n} |{| \cs{c_group_begin_token} |}|（按当前实现），
+%   |#2|~为~$-1$，|#3|~为~$0$，与其他控制序列一样。
+%   相反，遇到显式开始组标记~|{| 时， % ^^A |}|
+%   以参数 \cs{exp_after:w} |{| \cs{if_false:} |}| \cs{fi:}、$123$ 与~$1$
+%   调用 \meta{inline function}。
+%
+%   映射在当前组级完成，即 \meta{inline function} 做的任何局部赋值
+%   在循环后仍生效。代码内部，\cs{l_peek_token} 被设为等于（作为标记，
+%   而非标记列表）当前所考虑的标记。
+%
+%   本映射函数内不能使用 peek 函数（也不能使用其他映射函数），
+%   因为输入流含有循环正常运行所需的尾部材料。
+%   \begin{texnote}
+%     若输入流尚未标记化（从字符转换为标记），字符按当前类别码体制
+%     由 \cs{peek_analysis_map_inline:n} 逐个标记化。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2020-12-03]
+%   {\peek_analysis_map_break:, \peek_analysis_map_break:n}
+%   \begin{syntax}
+%     \cs{peek_analysis_map_inline:n}
+%       |{| \dots{} \cs{peek_analysis_map_break:n} \Arg{code} |}|
+%   \end{syntax}
+%   停止 \cs{peek_analysis_map_inline:n} 循环继续查找标记，
+%   并把 \meta{code} 插入输入流（\cs{peek_analysis_map_break:} 为空）。
+% \end{function}
+%
+% \begin{function}[added = 2020-12-03, TF]{\peek_regex:n, \peek_regex:N}
+%   \begin{syntax}
+%     \cs{peek_regex:nTF} \Arg{regex} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中接下来的 \meta{tokens} 是否匹配 \meta{regular expression}。
+%   已读取的 \meta{tokens} 留在输入流中 \meta{true code} 或
+%   \meta{false code} 之后（视测试结果而定）。正则表达式语法的文档见
+%   \pkg{l3regex}。\meta{regular expression} 隐式锚定在开头，
+%   因此例如 \cs{peek_regex:nTF}~|{|~|a|~|}| 本质上等价于
+%   \cs{peek_charcode:NTF}~|a|。
+%   \begin{texnote}
+%     隐式字符标记被 \cs{peek_regex:nTF} 正确视为控制序列，
+%     而检查单个标记的函数（例如 \cs{peek_charcode:NTF}）只考虑其含义。
+%
+%     \cs{peek_regex:nTF} 只检查确定正则是否匹配所需的最少标记。
+%     例如 \cs{peek_regex:nTF} \verb"{ abc | [a-z] }" |{ } { }|
+%     |abc| 只检查第一个标记~|a|，即使在
+%     \cs{peek_regex_remove_once:nTF} 等函数中分支 |abc| 优先于
+%     另一个分支。若输入流尚未标记化且类别码发生改变，这可能影响
+%     标记化。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2020-12-03, TF]
+%   {\peek_regex_remove_once:n, \peek_regex_remove_once:N}
+%   \begin{syntax}
+%     \cs{peek_regex_remove_once:nTF} \Arg{regex} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   测试输入流中接下来的 \meta{tokens} 是否匹配 \meta{regex}。
+%   若测试为真，从输入流中移除这些 \meta{tokens} 并插入 \meta{true code}；
+%   若测试为假，插入 \meta{false code}，其后跟随原本在输入流中的
+%   \meta{tokens}。正则表达式语法的文档见 \pkg{l3regex}。
+%   \meta{regular expression} 隐式锚定在开头，因此例如
+%   \cs{peek_regex_remove_once:nTF}~|{|~|a|~|}| 本质上等价于
+%   \cs{peek_charcode_remove:NTF}~|a|。
+%   \begin{texnote}
+%     隐式字符标记被 \cs{peek_regex_remove_once:nTF} 正确视为控制序列，
+%     而检查单个标记的函数（例如 \cs{peek_charcode:NTF}）只考虑其含义。
+%   \end{texnote}
+% \end{function}
+%
+% \begin{function}[added = 2020-12-03, noTF]
+%   {\peek_regex_replace_once:nn, \peek_regex_replace_once:Nn}
+%   \begin{syntax}
+%     \cs{peek_regex_replace_once:nnTF} \Arg{regex} \Arg{replacement} \Arg{true code} \Arg{false code}
+%   \end{syntax}
+%   若输入流中接下来的 \meta{tokens} 匹配 \meta{regex}，
+%   则按 \meta{replacement} 替换它们（同 \cs{regex_replace_once:nnN}），
+%   并把结果留在输入流中 \meta{true code} 之后。否则，在 \meta{false
+%   code} 后跟随原本在输入流中的 \meta{tokens}，不做任何修改。
+%   正则表达式语法及 \meta{replacement} 的文档见 \pkg{l3regex}：
+%   例如 \meta{replacement} 中的 |\0| 被输入流中匹配到的标记替换。
+%   \meta{regular expression} 隐式锚定在开头。与 \cs{regex_replace_once:nnN}
+%   不同，若 \meta{replacement} 导致标记列表不平衡，不报错：
+%   标记照常插入输入流。
+%   \begin{texnote}
+%     隐式字符标记被 \cs{peek_regex_replace_once:nnTF} 正确视为控制序列，
+%     而检查单个标记的函数（例如 \cs{peek_charcode:NTF}）只考虑其含义。
+%   \end{texnote}
+% \end{function}
+%
+% \section{所有可能标记的描述}
+% \label{sec:l3token:all-tokens}
+%
+% 最后我们回顾一个给定标记可能落入的每一种情况。本节技术性较强，
+% 某些细节仅为完整性而写。我们区分标记的含义（控制标记的展开及其对
+% \TeX{} 状态的影响）与其形状（在比较标记列表时使用，例如定界参数）。
+% 形状相同的两个标记必须含义相同，但反之不然。
+%
+% 标记具有以下形状之一。
+% \begin{itemize}
+%   \item 控制序列，由构成其名字的字符序列刻画：例如 \cs{use:n} 是
+%     一个五字母控制序列。
+%   \item 活动字符标记，由其字符码（对 \LuaTeX{} 与 \XeTeX{} 介于 $0$ 到
+%     $1114111$ 之间，其他引擎更小）与类别码~$13$ 刻画。
+%   \item 字符标记，由其字符码与类别码刻画（$1$、$2$、$3$、$4$、$6$、
+%     $7$、$8$、$10$、$11$ 或~$12$ 之一，其含义见下）。
+% \end{itemize}
+% 还有一些内部标记。在某些引擎中以下列表可能不完整。
+% \begin{itemize}
+%   \item 展开 \tn{the}\tn{font} 得到一个标记，它看起来与用于选择当前字体
+%     的命令（例如 \tn{tenrm}）完全相同，但形状不同。
+%   \item 一个\enquote{冻结}的 |\relax|，形状与原语不同（但含义相同），
+%     在条件求值之前遇到条件的结尾 \tn{fi} 时插入。
+%   \item 展开 \tn{noexpand} \meta{token}（当 \meta{token} 可展开时）
+%     得到一个内部标记，（临时）显示为
+%     \cs[module = {}]{notexpanded: \meta{token}}，其形状与
+%     \meta{token} 相同，含义与 \tn{relax} 不同。
+%   \item 向前查看下一个标记时可能遇到 |\outer endtemplate:|；
+%     它展开为另一个内部标记 |end of alignment template|。
+%   \item 巧妙的编程可能访问冻结的 |\endwrite|。
+%   \item 某些冻结标记只能在交互式会话中访问：|\cr|、|\right|、
+%     |\endgroup|、|\fi|、|\inaccessible|。
+%   \item 在 \LuaTeX{} 中，还有奇怪的\enquote{字节}情形
+%     |^^^^^^1100|$xy$，其中 $x,y$ 是任意两个小写十六进制数字，
+%     因此十六进制数范围从 |"|$11\,0000=1\,114\,112$ 到
+%     |"|$110\,0\mathrm{ff}=1\,114\,367$。它们用于向文件输出单个字节，
+%     而非 UTF-8。就标记比较而言，它们表现得像不可展开的原语控制序列
+%     （\emph{不是字符}），其 \tn{meaning} 是 \verb*|the character |
+%     后接给定字节。若该字节在 |80|--|ff| 范围内，会给出
+%     \enquote{无效 utf-8 序列}错误：对这些标记施加
+%     \cs{token_to_str:N} 或 \cs{token_to_meaning:N} 是不安全的。
+%     不幸的是，除了或许用 Lua 代码外，似乎无法安全地检测它们。
+% \end{itemize}
+%
+% （非活动）字符标记的含义由其类别码（与字符码）固定，不可改变。
+% 我们称这些标记为\emph{显式}字符标记。字符标记可具有的类别码列在下面，
+% 同时给出 \TeX{} 原语 \tn{meaning} 的样例输出、其 \LaTeX3 名字及最常见示例：
+% \begin{itemize}
+%   \item[1] 开始组字符（|group_begin|，常为 |{|），
+%   \item[2] 结束组字符（|group_end|，常为 |}|），
+%   \item[3] 数学切换字符（|math_toggle|，常为 |$|），%^^A $
+%   \item[4] 对齐位字符（|alignment|，常为 |&|），
+%   \item[6] 宏参数字符（|parameter|，常为 |#|），
+%   \item[7] 上标字符（|math_superscript|，常为 |^|），
+%   \item[8] 下标字符（|math_subscript|，常为 |_|），
+%   \item[10] 空白（|space|，常为字符码~$32$），
+%   \item[11] 字母（|letter|，例如 |A|），
+%   \item[12] 其他字符（|other|，例如 |0|）。
+% \end{itemize}
+% 类别码~$13$（|active|）在下面讨论。输入字符还可能有其他类别码，
+% 它们不会产生供后续处理的字符标记：$0$~(|escape|)、
+% $5$~(|end_line|)、$9$~(|ignore|)、$14$~(|comment|) 与
+% $15$~(|invalid|)。
+%
+% 控制序列或活动字符的含义可以与上面列出的任何字符标记相同
+% （任意字符码），我们称这类标记为\emph{隐式}字符标记。此外含义在以下列表中：
+% \begin{itemize}
+%   \item 宏，在 \LaTeX3 中用于大多数函数与某些变量
+%     （|tl|、|fp|、|seq|、\ldots{}），
+%   \item 原语，如 \tn{def} 或 \tn{topmark}，在 \LaTeX3 中用于某些函数，
+%   \item 寄存器，如 \tn{count}|123|，在 \LaTeX3{} 中用于某些变量
+%     （|int|、|dim|、\ldots{}）的实现，
+%   \item 常量整数，如 \tn{char}|"56| 或 \tn{mathchar}|"121|，
+%   \item 字体选择命令，
+%   \item 未定义。
+% \end{itemize}
+% 宏可以是 \tn{protected} 或不是、\tn{long} 或不是（与 \LaTeX3 所称
+% |nopar| 相反）、以及 \tn{outer} 或不是（\LaTeX3 不使用）。
+% 其 \tn{meaning} 形式为
+% \begin{quote}
+%   \meta{prefix} |macro:|\meta{argument}|->|\meta{replacement}
+% \end{quote}
+% 其中 \meta{prefix} 属于 \tn{protected}\tn{long}\tn{outer}，
+% \meta{argument} 描述宏期望的参数，如 |#1#2#3|，
+% \meta{replacement} 描述参数如何被处理，如~|\int_eval:n{#2+#1*#3}|。
+%
+% 现在也许该提到与类别码 $10$（空格）标记相关的一些微妙之处。
+% 任何具有此类别码的输入字符（通常为空格与制表符）都变为普通空格，
+% 字符码~$32$、类别码~$10$。
+%
+% 当宏取一个不定界参数时，显式空格字符（字符码 $32$、类别码 $10$）
+% 被忽略。若接下来的标记是类别码 $1$（开始组）、任意字符码的显式字符
+% 标记，则 \TeX{} 向前扫描，以获得等量的类别码 $1$（开始组）与
+% $2$（结束组）的显式字符标记，所得标记列表（去掉外层花括号）即参数。
+% 否则，单个标记作为宏的参数：我们称这样的单个标记为\enquote{N-type}，
+% 因为它们适合作为签名为~\texttt{:N} 的函数的参数。
+%
+% 当宏取一个定界参数时，\TeX{} 向前扫描直到找到定界符
+% （在成对的开始组/结束组显式字符之外），所得标记列表（去掉外层花括号）
+% 即参数。注意这种情况下参数开头的显式空格字符\emph{不}被忽略
+% （它们会阻止剥去花括号）。
+%
+% \end{documentation}
+%
+% \begin{implementation}
+%
+% \section{\pkg{l3token} implementation}
+%
+%    \begin{macrocode}
+%<@@=char>
+%    \end{macrocode}
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+% \subsection{Internal auxiliaries}
+%
+% \begin{variable}{\s_@@_stop}
+%   Internal scan mark.
+%    \begin{macrocode}
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\q_@@_no_value}
+%   Internal recursion quarks.
+%    \begin{macrocode}
+\quark_new:N \q_@@_no_value
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[pTF]{\@@_quark_if_no_value:N}
+%   Functions to query recursion quarks.
+%    \begin{macrocode}
+\__kernel_quark_new_conditional:Nn \@@_quark_if_no_value:N { TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Manipulating and interrogating character tokens}
+%
+% \begin{macro}{\char_set_catcode:nn}
+% \begin{macro}{\char_value_catcode:n}
+% \begin{macro}{\char_show_value_catcode:n}
+%   Simple wrappers around the primitives.
+%    \begin{macrocode}
+\cs_new_protected:Npn \char_set_catcode:nn #1#2
+  { \tex_catcode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_catcode:n #1
+  { \tex_the:D \tex_catcode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_catcode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_catcode:n {#1} } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \char_set_catcode_escape:N           ,
+%     \char_set_catcode_group_begin:N      ,
+%     \char_set_catcode_group_end:N        ,
+%     \char_set_catcode_math_toggle:N      ,
+%     \char_set_catcode_alignment:N        ,
+%     \char_set_catcode_end_line:N         ,
+%     \char_set_catcode_parameter:N        ,
+%     \char_set_catcode_math_superscript:N ,
+%     \char_set_catcode_math_subscript:N   ,
+%     \char_set_catcode_ignore:N           ,
+%     \char_set_catcode_space:N            ,
+%     \char_set_catcode_letter:N           ,
+%     \char_set_catcode_other:N            ,
+%     \char_set_catcode_active:N           ,
+%     \char_set_catcode_comment:N          ,
+%     \char_set_catcode_invalid:N
+%   }
+%    \begin{macrocode}
+\cs_new_protected:Npn \char_set_catcode_escape:N #1
+  { \char_set_catcode:nn { `#1 } { 0 } }
+\cs_new_protected:Npn \char_set_catcode_group_begin:N #1
+  { \char_set_catcode:nn { `#1 } { 1 } }
+\cs_new_protected:Npn \char_set_catcode_group_end:N #1
+  { \char_set_catcode:nn { `#1 } { 2 } }
+\cs_new_protected:Npn \char_set_catcode_math_toggle:N #1
+  { \char_set_catcode:nn { `#1 } { 3 } }
+\cs_new_protected:Npn \char_set_catcode_alignment:N #1
+  { \char_set_catcode:nn { `#1 } { 4 } }
+\cs_new_protected:Npn \char_set_catcode_end_line:N #1
+  { \char_set_catcode:nn { `#1 } { 5 } }
+\cs_new_protected:Npn \char_set_catcode_parameter:N #1
+  { \char_set_catcode:nn { `#1 } { 6 } }
+\cs_new_protected:Npn \char_set_catcode_math_superscript:N #1
+  { \char_set_catcode:nn { `#1 } { 7 } }
+\cs_new_protected:Npn \char_set_catcode_math_subscript:N #1
+  { \char_set_catcode:nn { `#1 } { 8 } }
+\cs_new_protected:Npn \char_set_catcode_ignore:N #1
+  { \char_set_catcode:nn { `#1 } { 9 } }
+\cs_new_protected:Npn \char_set_catcode_space:N #1
+  { \char_set_catcode:nn { `#1 } { 10 } }
+\cs_new_protected:Npn \char_set_catcode_letter:N #1
+  { \char_set_catcode:nn { `#1 } { 11 } }
+\cs_new_protected:Npn \char_set_catcode_other:N #1
+  { \char_set_catcode:nn { `#1 } { 12 } }
+\cs_new_protected:Npn \char_set_catcode_active:N #1
+  { \char_set_catcode:nn { `#1 } { 13 } }
+\cs_new_protected:Npn \char_set_catcode_comment:N #1
+  { \char_set_catcode:nn { `#1 } { 14 } }
+\cs_new_protected:Npn \char_set_catcode_invalid:N #1
+  { \char_set_catcode:nn { `#1 } { 15 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \char_set_catcode_escape:n           ,
+%     \char_set_catcode_group_begin:n      ,
+%     \char_set_catcode_group_end:n        ,
+%     \char_set_catcode_math_toggle:n      ,
+%     \char_set_catcode_alignment:n        ,
+%     \char_set_catcode_end_line:n         ,
+%     \char_set_catcode_parameter:n        ,
+%     \char_set_catcode_math_superscript:n ,
+%     \char_set_catcode_math_subscript:n   ,
+%     \char_set_catcode_ignore:n           ,
+%     \char_set_catcode_space:n            ,
+%     \char_set_catcode_letter:n           ,
+%     \char_set_catcode_other:n            ,
+%     \char_set_catcode_active:n           ,
+%     \char_set_catcode_comment:n          ,
+%     \char_set_catcode_invalid:n
+%   }
+%    \begin{macrocode}
+\cs_new_protected:Npn \char_set_catcode_escape:n #1
+  { \char_set_catcode:nn {#1} { 0 } }
+\cs_new_protected:Npn \char_set_catcode_group_begin:n #1
+  { \char_set_catcode:nn {#1} { 1 } }
+\cs_new_protected:Npn \char_set_catcode_group_end:n #1
+  { \char_set_catcode:nn {#1} { 2 } }
+\cs_new_protected:Npn \char_set_catcode_math_toggle:n #1
+  { \char_set_catcode:nn {#1} { 3 } }
+\cs_new_protected:Npn \char_set_catcode_alignment:n #1
+  { \char_set_catcode:nn {#1} { 4 } }
+\cs_new_protected:Npn \char_set_catcode_end_line:n #1
+  { \char_set_catcode:nn {#1} { 5 } }
+\cs_new_protected:Npn \char_set_catcode_parameter:n #1
+  { \char_set_catcode:nn {#1} { 6 } }
+\cs_new_protected:Npn \char_set_catcode_math_superscript:n #1
+  { \char_set_catcode:nn {#1} { 7 } }
+\cs_new_protected:Npn \char_set_catcode_math_subscript:n #1
+  { \char_set_catcode:nn {#1} { 8 } }
+\cs_new_protected:Npn \char_set_catcode_ignore:n #1
+  { \char_set_catcode:nn {#1} { 9 } }
+\cs_new_protected:Npn \char_set_catcode_space:n #1
+  { \char_set_catcode:nn {#1} { 10 } }
+\cs_new_protected:Npn \char_set_catcode_letter:n #1
+  { \char_set_catcode:nn {#1} { 11 } }
+\cs_new_protected:Npn \char_set_catcode_other:n #1
+  { \char_set_catcode:nn {#1} { 12 } }
+\cs_new_protected:Npn \char_set_catcode_active:n #1
+  { \char_set_catcode:nn {#1} { 13 } }
+\cs_new_protected:Npn \char_set_catcode_comment:n #1
+  { \char_set_catcode:nn {#1} { 14 } }
+\cs_new_protected:Npn \char_set_catcode_invalid:n #1
+  { \char_set_catcode:nn {#1} { 15 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\char_set_mathcode:nn}
+% \begin{macro}{\char_value_mathcode:n}
+% \begin{macro}{\char_show_value_mathcode:n}
+% \begin{macro}{\char_set_lccode:nn}
+% \begin{macro}{\char_value_lccode:n}
+% \begin{macro}{\char_show_value_lccode:n}
+% \begin{macro}{\char_set_uccode:nn}
+% \begin{macro}{\char_value_uccode:n}
+% \begin{macro}{\char_show_value_uccode:n}
+% \begin{macro}{\char_set_sfcode:nn}
+% \begin{macro}{\char_value_sfcode:n}
+% \begin{macro}{\char_show_value_sfcode:n}
+%   Pretty repetitive, but necessary!
+%    \begin{macrocode}
+\cs_new_protected:Npn \char_set_mathcode:nn #1#2
+  { \tex_mathcode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_mathcode:n #1
+  { \tex_the:D \tex_mathcode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_mathcode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_mathcode:n {#1} } }
+\cs_new_protected:Npn \char_set_lccode:nn #1#2
+  { \tex_lccode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_lccode:n #1
+  { \tex_the:D \tex_lccode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_lccode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_lccode:n {#1} } }
+\cs_new_protected:Npn \char_set_uccode:nn #1#2
+  { \tex_uccode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_uccode:n #1
+  { \tex_the:D \tex_uccode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_uccode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_uccode:n {#1} } }
+\cs_new_protected:Npn \char_set_sfcode:nn #1#2
+  { \tex_sfcode:D \int_eval:n {#1} = \int_eval:n {#2} \exp_stop_f: }
+\cs_new:Npn \char_value_sfcode:n #1
+  { \tex_the:D \tex_sfcode:D \int_eval:n {#1} \exp_stop_f: }
+\cs_new_protected:Npn \char_show_value_sfcode:n #1
+  { \exp_args:Nf \tl_show:n { \char_value_sfcode:n {#1} } }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\l_char_active_seq, \l_char_special_seq}
+%   Two sequences for dealing with special characters. The first is characters
+%   which may be active, the second longer list is for \enquote{special}
+%   characters more generally. Both lists are escaped so that for example
+%   bulk code assignments can be carried out. In both cases, the order is
+%   by \textsc{ascii} character code (as is done in for example
+%   \cs{ExplSyntaxOn}).
+%    \begin{macrocode}
+\seq_new:N \l_char_special_seq
+\seq_set_split:Nnn \l_char_special_seq { }
+  { \  \" \# \$ \% \& \\ \^ \_ \{ \} \~ }
+\seq_new:N \l_char_active_seq
+\seq_set_split:Nnn \l_char_active_seq { }
+  { \" \$ \& \^ \_ \~ }
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{Creating character tokens}
+%
+% \begin{macro}
+%   {
+%     \char_set_active_eq:NN, \char_gset_active_eq:NN,
+%     \char_set_active_eq:Nc, \char_gset_active_eq:Nc,
+%     \char_set_active_eq:nN, \char_gset_active_eq:nN,
+%     \char_set_active_eq:nc, \char_gset_active_eq:nc
+%   }
+%   Four simple functions with very similar definitions, so set up using
+%   an auxiliary.
+%   These are similar to \LuaTeX{}'s \tn{letcharcode} primitive.
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N \^^@
+  \cs_set_protected:Npn \@@_tmp:nN #1#2
+    {
+      \cs_new_protected:cpn { #1 :nN } ##1
+        {
+          \group_begin:
+            \char_set_lccode:nn { `\^^@ } { ##1 }
+          \tex_lowercase:D { \group_end: #2 ^^@ }
+        }
+      \cs_new_protected:cpe { #1 :NN } ##1
+        { \exp_not:c { #1 : nN } { `##1 } }
+    }
+  \@@_tmp:nN { char_set_active_eq }  \cs_set_eq:NN
+  \@@_tmp:nN { char_gset_active_eq } \cs_gset_eq:NN
+\group_end:
+\cs_generate_variant:Nn \char_set_active_eq:NN  { Nc }
+\cs_generate_variant:Nn \char_gset_active_eq:NN { Nc }
+\cs_generate_variant:Nn \char_set_active_eq:nN  { nc }
+\cs_generate_variant:Nn \char_gset_active_eq:nN { nc }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_int_to_roman:w}
+%   For efficiency in 8-bit engines, we use the faster primitive approach
+%   to making roman numerals.
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_int_to_roman:w \tex_romannumeral:D
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_sep:}
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_sep: \__kernel_int_sep:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[EXP]{\char_generate:nn}
+% \begin{macro}[EXP]{\@@_generate_aux:nn}
+% \begin{macro}[EXP]{\@@_generate_aux:nnw, \@@_generate_auxii:nnw}
+% \begin{variable}{\l_@@_tmp_tl}
+% \begin{macro}[EXP]{\@@_generate_invalid_catcode:}
+%   The aim here is to generate characters of (broadly) arbitrary category
+%   code. Where possible, that is done using engine support (\XeTeX{},
+%   \LuaTeX{}). There are though various issues which are covered below. At
+%   the interface layer, turn the two arguments into integers up-front so
+%   this is only done once.
+%    \begin{macrocode}
+\cs_new:Npn \char_generate:nn #1#2
+  {
+    \exp:w \exp_after:w \@@_generate_aux:w
+      \int_value:w \int_eval:n {#1} \exp_after:w \@@_sep:
+      \int_value:w \int_eval:n {#2} \@@_sep:
+  }
+%    \end{macrocode}
+%   Before doing any actual conversion, first some special case filtering.
+%   Spaces are out here as \LuaTeX{} emulation only makes normal (charcode
+%   $32$ spaces). However, |^^@| is filtered out separately as that can't be
+%   done with macro emulation either, so is treated separately. That
+%   done, hand off to the engine-dependent part.
+%    \begin{macrocode}
+\cs_new:Npn \@@_generate_aux:w #1 \@@_sep: #2 \@@_sep:
+  {
+    \if_int_odd:w 0
+        \if_int_compare:w #2 < 1  \exp_stop_f: 1 \fi:
+        \if_int_compare:w #2 = 5  \exp_stop_f: 1 \fi:
+        \if_int_compare:w #2 = 9  \exp_stop_f: 1 \fi:
+        \if_int_compare:w #2 > 13 \exp_stop_f: 1 \fi: \exp_stop_f:
+      \msg_expandable_error:nn { char }
+        { invalid-catcode }
+    \else:
+      \if_int_odd:w 0
+        \if_int_compare:w #1 < \c_zero_int 1 \fi:
+        \if_int_compare:w #1 > \c_max_char_int 1 \fi: \exp_stop_f:
+        \msg_expandable_error:nn { char }
+          { out-of-range }
+      \else:
+        \if_int_compare:w #2#1 = 100 \exp_stop_f:
+          \msg_expandable_error:nn { char } { null-space }
+        \else:
+          \@@_generate_aux:nnw {#1} {#2}
+        \fi:
+      \fi:
+    \fi:
+    \exp_end:
+  }
+\tl_new:N \l_@@_tmp_tl
+%    \end{macrocode}
+%   Engine-dependent definitions are now needed for the implementation. Recent
+%   (u)p\TeX{} and the Unicode engines have engine-level
+%   support for expandable character creation; \pdfTeX{} does not.
+%   The branching here if low-level to avoid fixing
+%   the category code of the null character used in the false branch.
+%   The final level is the basic definition at the engine level: the arguments
+%   here are integers so there is no need to worry about them too much.
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N \^^L
+  \cs_set:Npn ^^L { }
+  \if_cs_exist:N \tex_Ucharcat:D
+      \cs_new:Npn \@@_generate_aux:nnw #1#2#3 \exp_end:
+        {
+          #3
+          \exp_after:w \exp_end:
+          \tex_Ucharcat:D #1 \exp_stop_f: #2 \exp_stop_f:
+        }
+  \else:
+%    \end{macrocode}
+%   For engines where \tn{Ucharcat} isn't available or emulated, we have
+%   to work in macros, and cover only the $8$-bit range. The first stage is
+%   to build up a |tl| containing |^^@| with each category code that can
+%   be accessed in this way, with an error set up for the other cases. This
+%   is all done such that it can be quickly accessed using a |\if_case:w|
+%   low-level conditional. The list is done in reverse as this puts the case
+%   of an active token \emph{first}: that's needed to cover the possibility
+%   that it is \tn{outer}. Getting the braces into the list is done using
+%   some standard \cs{if_false:} manipulation, while all of the \cs{exp_not:N}
+%   are required as there is an expansion in the setup.
+%    \begin{macrocode}
+    \char_set_catcode_active:n { 0 }
+    \tl_set:Nn \l_@@_tmp_tl { \exp_not:N ^^@ \exp_not:N \or: }
+    \char_set_catcode_other:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_letter:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+%    \end{macrocode}
+%   For making spaces, there needs to be an |o|-type expansion of a |\use:n|
+%   (or some other tokenization) to avoid dropping the space.
+%    \begin{macrocode}
+    \tl_put_right:Nn \l_@@_tmp_tl { \use:n { ~ } \exp_not:N \or: }
+    \tl_put_right:Nn \l_@@_tmp_tl { \exp_not:N \or: }
+    \char_set_catcode_math_subscript:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_math_superscript:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_parameter:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \tl_put_right:Nn \l_@@_tmp_tl { { \if_false: } \fi: \exp_not:N \or: }
+    \char_set_catcode_alignment:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_math_toggle:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: }
+    \char_set_catcode_group_end:n { 0 }
+    \tl_put_right:Nn \l_@@_tmp_tl { \if_false: { \fi: ^^@ \exp_not:N \or: } % }
+    \char_set_catcode_group_begin:n { 0 } % {
+    \tl_put_right:Nn \l_@@_tmp_tl { ^^@ \exp_not:N \or: } }
+%    \end{macrocode}
+%   Convert the above temporary list into a series of constant token
+%   lists, one for each character code, using \cs{tex_lowercase:D} to
+%   convert |^^@| in each case. The \texttt{e}-type expansion ensures
+%   that \cs{tex_lowercase:D} receives the contents of the token list.
+%    \begin{macrocode}
+      \cs_set_protected:Npn \@@_tmp:n #1
+        {
+          \char_set_lccode:nn { 0 } {#1}
+          \char_set_lccode:nn { 32 } {#1}
+          \exp_args:Ne \tex_lowercase:D
+            {
+              \tl_const:Ne
+                \exp_not:c { c_@@_ \@@_int_to_roman:w #1 _tl }
+                { \exp_not:o \l_@@_tmp_tl }
+            }
+        }
+      \int_step_function:nnN { 0 } { 255 }  \@@_tmp:n
+%    \end{macrocode}
+%   As \TeX{} is very unhappy if it finds an alignment character inside
+%   a primitive \tn{halign} even when skipping false branches, some
+%   precautions are required. \TeX{} is happy if the token is hidden
+%   between braces within \cs{if_false:} \dots{} \cs{fi:}. The
+%   rather low-level approach here expands in one step to the
+%   \meta{target token} (\cs{or:} \dots{}), then \cs{exp_after:w}
+%   \meta{target token} (\cs{or:} \dots{}) expands in one step to
+%   \meta{target token}. This means that \cs{exp_not:N} is applied to
+%   a potentially-problematic active token.
+%    \begin{macrocode}
+      \cs_new:Npn \@@_generate_aux:nnw #1#2#3 \exp_end:
+        {
+          #3
+          \if_false: { \fi:
+          \exp_after:w \exp_after:w \exp_after:w \exp_end:
+          \exp_after:w \exp_after:w
+          \if_case:w \tex_numexpr:D 13 - #2
+            \exp_after:w \exp_after:w \exp_after:w \exp_after:w
+            \exp_after:w \exp_after:w \exp_after:w \scan_stop:
+            \exp_after:w \exp_after:w \exp_after:w \exp_not:N
+              \cs:w c_@@_ \@@_int_to_roman:w #1 _tl \cs_end:
+          }
+          \fi:
+        }
+  \fi:
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+% \end{variable}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{variable}{\c_catcode_active_space_tl}
+%   It would be possible to simply change
+%   the catcode of space but then the code would need to avoid all
+%   spaces, making it quite unreadable.  Instead we use the primitive
+%   \cs{tex_lowercase:D} trick.
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N *
+  \char_set_lccode:nn { `* } { `\ }
+  \tex_lowercase:D { \tl_const:Nn \c_catcode_active_space_tl { * } }
+\group_end:
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\c_catcode_other_space_tl}
+%   Create a space with category code $12$: an \enquote{other} space.
+%    \begin{macrocode}
+\tl_const:Ne \c_catcode_other_space_tl { \char_generate:nn { `\  } { 12 } }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Generic tokens}
+%
+%    \begin{macrocode}
+%<@@=token>
+%    \end{macrocode}
+%
+% \begin{variable}{\s_@@_mark, \s_@@_stop}
+%   Internal scan marks.
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\token_to_meaning:N, \token_to_meaning:c}
+% \begin{macro}{\token_to_str:N, \token_to_str:c}
+%   These are all defined in \pkg{l3basics}, as they are needed
+%   \enquote{early}. This is just a reminder!
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\token_to_catcode:N}
+% \begin{macro}{\@@_to_catcode:N}
+%   The macro works by comparing the input token with \cs{if_catcode:w} with all
+%   valid category codes. Since the most common tokens in an average argument
+%   list are of category $11$ or $12$ those are tested first. And since a space
+%   and braces are no ordinary |N|-type arguments, and only control sequences
+%   let to those categories can match them they are tested last.
+%    \begin{macrocode}
+\cs_new:Npn \token_to_catcode:N
+  { \int_value:w \group_align_safe_begin: \@@_to_catcode:N }
+\cs_new:Npn \@@_to_catcode:N #1
+  {
+    \if_catcode:w \exp_not:N #1 \c_catcode_letter_token
+      11
+    \else:
+      \if_catcode:w \exp_not:N #1 \c_catcode_other_token
+        12
+      \else:
+        \if_catcode:w \exp_not:N #1 \c_math_toggle_token
+          3
+        \else:
+          \if_catcode:w \exp_not:N #1 \c_alignment_token
+            4
+          \else:
+            \if_catcode:w \exp_not:N #1 ##
+              6
+            \else:
+              \if_catcode:w \exp_not:N #1 \c_math_superscript_token
+                7
+              \else:
+                \if_catcode:w \exp_not:N #1 \c_math_subscript_token
+                  8
+                \else:
+                  \if_catcode:w \exp_not:N #1 \c_group_begin_token
+                    1
+                  \else:
+                    \if_catcode:w \exp_not:N #1 \c_group_end_token
+                      2
+                    \else:
+                      \if_catcode:w \exp_not:N #1 \c_space_token
+                        10
+                      \else:
+                        \token_if_cs:NTF #1 { 16 } { 13 }
+                      \fi:
+                    \fi:
+                  \fi:
+                \fi:
+              \fi:
+            \fi:
+          \fi:
+        \fi:
+      \fi:
+    \fi:
+    \group_align_safe_end:
+    \exp_stop_f:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \c_group_begin_token,
+%     \c_group_end_token,
+%     \c_math_toggle_token,
+%     \c_alignment_token,
+%     \c_parameter_token,
+%     \c_math_superscript_token,
+%     \c_math_subscript_token,
+%     \c_space_token,
+%     \c_catcode_letter_token,
+%     \c_catcode_other_token
+%   }
+%   We define these useful tokens. For the brace and space tokens things have
+%   to be done by hand: the formal argument spec.~for \cs{cs_new_eq:NN} does
+%   not cover them so we do things by hand. (As currently coded it would
+%   \emph{work} with \cs{cs_new_eq:NN} but that's not really a great idea to
+%   show off: we want people to stick to the defined interfaces and that
+%   includes us.) So that these few odd names go into the log when appropriate
+%   there is a need to hand-apply the \cs{__kernel_chk_if_free_cs:N} check.
+%    \begin{macrocode}
+\group_begin:
+  \__kernel_chk_if_free_cs:N \c_group_begin_token
+  \tex_global:D \tex_let:D \c_group_begin_token {
+  \__kernel_chk_if_free_cs:N \c_group_end_token
+  \tex_global:D \tex_let:D \c_group_end_token }
+  \char_set_catcode_math_toggle:N \*
+  \cs_new_eq:NN \c_math_toggle_token *
+  \char_set_catcode_alignment:N \*
+  \cs_new_eq:NN \c_alignment_token *
+  \cs_new_eq:NN \c_parameter_token #
+  \cs_new_eq:NN \c_math_superscript_token ^
+  \char_set_catcode_math_subscript:N \*
+  \cs_new_eq:NN \c_math_subscript_token *
+  \__kernel_chk_if_free_cs:N \c_space_token
+  \use:n { \tex_global:D \tex_let:D \c_space_token = ~ } ~
+  \cs_new_eq:NN \c_catcode_letter_token a
+  \cs_new_eq:NN \c_catcode_other_token 1
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\c_@@_active_tl}
+%   Not an implicit token!
+%    \begin{macrocode}
+\group_begin:
+  \char_set_catcode_active:N \*
+  \tl_const:Nn \c_@@_active_tl { \exp_not:N * }
+\group_end:
+%    \end{macrocode}
+% \end{variable}
+%
+% \subsection{Token conditionals}
+%
+% \begin{macro}[pTF]{\token_if_group_begin:N}
+%   Check if token is a begin group token. We use the constant
+%   \cs{c_group_begin_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_group_begin:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_group_begin_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_group_end:N}
+%   Check if token is a end group token. We use the constant
+%   \cs{c_group_end_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_group_end:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_group_end_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_math_toggle:N}
+%   Check if token is a math shift token. We use the constant
+%   \cs{c_math_toggle_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_math_toggle:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_math_toggle_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_alignment:N}
+%   Check if token is an alignment tab token. We use the constant
+%   \cs{c_alignment_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_alignment:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_alignment_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_parameter:N}
+%   Check if token is a parameter token. We use the constant
+%   \cs{c_parameter_token} for this. We have to trick \TeX{} a bit to
+%   avoid an error message: within a group we prevent
+%   \cs{c_parameter_token} from behaving like a macro parameter character.
+%   The definitions of \cs{prg_new_conditional:Npnn} are global, so they
+%   remain after the group.
+%    \begin{macrocode}
+\group_begin:
+\cs_set_eq:NN \c_parameter_token \scan_stop:
+\prg_new_conditional:Npnn \token_if_parameter:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_parameter_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_math_superscript:N}
+%   Check if token is a math superscript token. We use the constant
+%   \cs{c_math_superscript_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_math_superscript:N #1
+  { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_math_superscript_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_math_subscript:N}
+%   Check if token is a math subscript token. We use the constant
+%   \cs{c_math_subscript_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_math_subscript:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_math_subscript_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_space:N}
+%   Check if token is a space token. We use the constant
+%   \cs{c_space_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_space:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_space_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_letter:N}
+%   Check if token is a letter token. We use the constant
+%   \cs{c_catcode_letter_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_letter:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_catcode_letter_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_other:N}
+%   Check if token is an other char token. We use the constant
+%   \cs{c_catcode_other_token} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_other:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_catcode_other_token
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_active:N}
+%   Check if token is an active char token. We use the constant
+%   \cs{c_@@_active_tl} for this. A technical point is that
+%   \cs{c_@@_active_tl} is in fact a macro expanding to
+%   |\exp_not:N *|, where |*| is active.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_active:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \c_@@_active_tl
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_eq_meaning:NN}
+%   Check if the tokens |#1| and |#2| have same meaning.
+%    \begin{macrocode}
+\prg_new_eq_conditional:NNn \token_if_eq_meaning:NN \cs_if_eq:NN
+  { p , T , F , TF }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_eq_catcode:NN}
+%  Check if the tokens |#1| and |#2| have same category code.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_eq_catcode:NN #1#2 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \exp_not:N #2
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_eq_charcode:NN}
+%  Check if the tokens |#1| and |#2| have same character code.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_eq_charcode:NN #1#2 { p , T ,  F , TF }
+  {
+    \if_charcode:w \exp_not:N #1 \exp_not:N #2
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_macro:N}
+% \begin{macro}{\@@_if_macro_p:w}
+%   When a token is a macro, \cs{token_to_meaning:N} always outputs
+%   something like |\long macro:#1->#1| so we could naively check to
+%   see if the meaning contains |->|. However, this can fail the five
+%   \tn[no-index]{...mark} primitives, whose meaning has the form
+%   |...mark:|\meta{user material}. The problem is that the
+%   \meta{user material} can contain |->|.
+%
+%   However, only characters, macros, and marks can contain the colon
+%   character. The idea is thus to grab until the first |:|, and analyze
+%   what is left. However, macros can have any combination of |\long|,
+%   |\protected| or |\outer| (not used in \LaTeX3) before the string
+%   |macro:|. We thus only select the part of the meaning between
+%   the first |ma| and the first following |:|. If this string is
+%   |cro|, then we have a macro. If the string is |rk|, then we have
+%   a mark. The string can also be |cro parameter character | for a
+%   colon with a weird category code (namely the usual category code
+%   of |#|). Otherwise, it is empty.
+%
+%   This relies on the fact that |\long|, |\protected|, |\outer|
+%   cannot contain |ma|, regardless of the escape character, even if
+%   the escape character is |m|\ldots{}
+%
+%   Both |ma| and |:| must be of category code $12$ (other), so are
+%   detokenized.
+%
+%    \begin{macrocode}
+\use:e
+  {
+    \prg_new_conditional:Npnn \exp_not:N \token_if_macro:N #1
+      { p , T ,  F , TF }
+      {
+        \exp_not:N \exp_after:w \exp_not:N \@@_if_macro_p:w
+        \exp_not:N \token_to_meaning:N #1 \tl_to_str:n { ma : }
+          \s_@@_stop
+      }
+    \cs_new:Npn \exp_not:N  \@@_if_macro_p:w
+      #1 \tl_to_str:n { ma } #2 \c_colon_str #3 \s_@@_stop
+  }
+      {
+        \str_if_eq:nnTF { #2 } { cro }
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+%    \end{macrocode}
+%  \end{macro}
+%  \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_cs:N}
+%   Check if token has same catcode as a control sequence. This
+%   follows the same pattern as for \cs{token_if_letter:N} etc.
+%   We use \cs{scan_stop:} for this.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_cs:N #1 { p , T ,  F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \scan_stop:
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_expandable:N}
+%   Check if token is expandable. We use the fact that \TeX{}
+%   temporarily converts \cs{exp_not:N} \meta{token} into \cs{scan_stop:}
+%   if \meta{token} is expandable.  An \texttt{undefined} token is not
+%   considered as expandable.  No problem nesting the conditionals,
+%   since the third |#1| is only skipped if it is non-expandable (hence
+%   not part of \TeX{}'s conditional apparatus).
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_expandable:N #1 { p , T ,  F , TF }
+  {
+    \exp_after:w \if_meaning:w \exp_not:N #1 #1
+      \prg_return_false:
+    \else:
+      \if_cs_exist:N #1
+        \prg_return_true:
+      \else:
+        \prg_return_false:
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}
+%   {
+%     \@@_delimit_by_char":w,
+%     \@@_delimit_by_count:w,
+%     \@@_delimit_by_dimen:w,
+%     \@@_delimit_by_ font:w,
+%     \@@_delimit_by_macro:w,
+%     \@@_delimit_by_muskip:w,
+%     \@@_delimit_by_skip:w,
+%     \@@_delimit_by_toks:w,
+%   }
+%   These auxiliary functions are used below to define some
+%   conditionals which detect whether the \tn{meaning} of their
+%   argument begins with a particular string.  Each auxiliary takes an
+%   argument delimited by a string, a second one delimited by
+%   \cs{s_@@_stop}, and returns the first one and its delimiter.
+%   This result is eventually compared to another string.
+%   Note that the ``font'' auxiliary is delimited by a space followed by
+%   ``\texttt{font}''.  This avoids an unnecessary check for the
+%   \tn{font} primitive below.
+%    \begin{macrocode}
+\group_begin:
+\cs_set_protected:Npn \@@_tmp:w #1
+  {
+    \use:e
+      {
+        \cs_new:Npn \exp_not:c { @@_delimit_by_ #1 :w }
+            ##1 \tl_to_str:n {#1} ##2 \s_@@_stop
+          { ##1 \tl_to_str:n {#1} }
+      }
+  }
+\@@_tmp:w { char" }
+\@@_tmp:w { count }
+\@@_tmp:w { dimen }
+\@@_tmp:w { ~ font }
+\@@_tmp:w { macro }
+\@@_tmp:w { muskip }
+\@@_tmp:w { skip }
+\@@_tmp:w { toks }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]
+%   {
+%     \token_if_chardef:N,               \token_if_mathchardef:N,
+%                                        \token_if_long_macro:N,
+%     \token_if_protected_macro:N,       \token_if_protected_long_macro:N,
+%     \token_if_font_selection:N,
+%     \token_if_dim_register:N,          \token_if_int_register:N,
+%     \token_if_muskip_register:N,
+%     \token_if_skip_register:N,         \token_if_toks_register:N,
+%   }
+%   Each of these conditionals tests whether its argument's
+%   \tn{meaning} starts with a given string.  This is essentially done
+%   by having an auxiliary grab an argument delimited by the string and
+%   testing whether the argument was empty.  Of course, a copy of this
+%   string must first be added to the end of the \tn{meaning} to avoid
+%   a runaway argument in case it does not contain the string.  Two
+%   complications arise.  First, the escape character is not fixed, and
+%   cannot be included in the delimiter of the auxiliary function (this
+%   function cannot be defined on the fly because tests must remain
+%   expandable): instead the first argument of the auxiliary (plus the
+%   delimiter to avoid complications with trailing spaces) is compared
+%   using \cs{str_if_eq:eeTF} to the result of applying
+%   \cs{token_to_str:N} to a control sequence.  Second, the
+%   \tn{meaning} of primitives such as \tn{dimen} or \tn{dimendef}
+%   starts in the same way as registers such as
+%   \tn{dimen}\texttt{123}, so they must be tested for.
+%
+%   Characters used as delimiters must have catcode~$12$
+%   and are obtained through \cs{tl_to_str:n}.  This requires doing all
+%   definitions within \texttt{e}-expansion.  The temporary function
+%   \cs{@@_tmp:w} used to define each conditional receives three
+%   arguments: the name of the conditional, the auxiliary's delimiter
+%   (also used to name the auxiliary), and the string to which one
+%   compares the auxiliary's result.  Note that the \tn{meaning} of a
+%   protected long macro starts with |\protected\long macro|, with no
+%   space after |\protected| but a space after |\long|, hence the
+%   mixture of \cs{token_to_str:N} and \cs{tl_to_str:n}.
+%
+%   For the first six conditionals, \cs{cs_if_exist:cT} turns out to
+%   be \texttt{false} (thanks to the leading space for \texttt{font}),
+%   and the code boils down to a string comparison
+%   between the result of the auxiliary on the \tn{meaning} of the
+%   conditional's argument~|####1|, and~|#3|.  Both are evaluated at
+%   run-time, as this is important to get the correct escape character.
+%
+%   The other five conditionals have additional code that compares the
+%   argument~|####1| to two \TeX{} primitives which would wrongly be
+%   recognized as registers otherwise.  Despite using \TeX{}'s
+%   primitive conditional construction, this does not break
+%   when~|####1| is itself a conditional, because branches of the
+%   conditionals are only skipped if |####1|~is one of the two
+%   primitives that are tested for (which are not \TeX{} conditionals).
+%    \begin{macrocode}
+\group_begin:
+\cs_set_protected:Npn \@@_tmp:w #1#2#3
+  {
+    \use:e
+      {
+        \prg_new_conditional:Npnn \exp_not:c { token_if_ #1 :N } ##1
+          { p , T ,  F , TF }
+          {
+            \cs_if_exist:cT { tex_ #2 :D }
+              {
+                \exp_not:N \if_meaning:w ##1 \exp_not:c { tex_ #2 :D }
+                \exp_not:N \prg_return_false:
+                \exp_not:N \else:
+                \exp_not:N \if_meaning:w ##1 \exp_not:c { tex_ #2 def:D }
+                \exp_not:N \prg_return_false:
+                \exp_not:N \else:
+              }
+            \exp_not:N \str_if_eq:eeTF
+              {
+                \exp_not:N \exp_after:w
+                \exp_not:c { @@_delimit_by_ #2 :w }
+                \exp_not:N \token_to_meaning:N ##1
+                ? \tl_to_str:n {#2} \s_@@_stop
+              }
+              { \exp_not:n {#3} }
+              { \exp_not:N \prg_return_true: }
+              { \exp_not:N \prg_return_false: }
+            \cs_if_exist:cT { tex_ #2 :D }
+              {
+                \exp_not:N \fi:
+                \exp_not:N \fi:
+              }
+          }
+      }
+  }
+\@@_tmp:w { chardef } { char" } { \token_to_str:N \char" }
+\@@_tmp:w { mathchardef } { char" } { \token_to_str:N \mathchar" }
+\@@_tmp:w { long_macro } { macro } { \tl_to_str:n { \long } macro }
+\@@_tmp:w { protected_macro } { macro }
+  { \tl_to_str:n { \protected } macro }
+\@@_tmp:w { protected_long_macro } { macro }
+  { \token_to_str:N \protected \tl_to_str:n { \long } macro }
+\@@_tmp:w { font_selection } { ~ font } { select ~ font }
+\@@_tmp:w { dim_register } { dimen } { \token_to_str:N \dimen }
+\@@_tmp:w { int_register } { count } { \token_to_str:N \count }
+\@@_tmp:w { muskip_register } { muskip } { \token_to_str:N \muskip }
+\@@_tmp:w { skip_register } { skip } { \token_to_str:N \skip }
+\@@_tmp:w { toks_register } { toks } { \token_to_str:N \toks }
+\group_end:
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_control_word:N}
+% \begin{macro}[EXP]{\@@_if_control_word_aux:w}
+%   This checks that the token consists of the escape character followed by
+%   one or more letters. As |#1| could be a control symbol let to
+%   \cs{else:} or \cs{fi:}, etc., so we use an auxiliary function
+%   to grab the second \cs{if:w}.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_control_word:N #1 { p , T , F , TF }
+  {
+    \if:w \exp_not:N #1 \token_to_str:N #1
+      \@@_if_control_word_false:w
+    \fi:
+    \if:w 0 \tex_strcmp:D { \exp_not:N #1 } { \token_to_str:N #1 }
+      \@@_if_control_word_false:w
+    \fi:
+    \if_true:
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\cs_new:Npn \@@_if_control_word_false:w \fi: #1 \if_true: { \fi: \if_false: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \begin{macro}[pTF]{\token_if_control_symbol:N}
+% \begin{macro}[EXP]{\@@_if_control_symbol_false:w}
+%   A similar plan but we need to test for the space behavior, and then whether we
+%   are dealing with a control sequence. In this case there is no worry about
+%   a dangling token.
+%    \begin{macrocode}
+\prg_new_conditional:Npnn \token_if_control_symbol:N #1 { p , T , F , TF }
+  {
+    \if_catcode:w \exp_not:N #1 \scan_stop:
+    \else:
+      \@@_if_control_symbol_false:w
+    \fi:
+    \if:w 0 \tex_strcmp:D { \exp_not:N #1 } { \token_to_str:N #1 }
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+\cs_new:Npn \@@_if_control_symbol_false:w \fi: \if:w 0 \tex_strcmp:D #1#2
+  { \fi: \if_false: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[pTF]{\token_if_primitive:N}
+% \begin{macro}{\@@_if_primitive:NNw,
+%     \@@_if_primitive_space:w,
+%     \@@_if_primitive_nullfont:N,
+%     \@@_if_primitive_loop:N,
+%     \@@_if_primitive:Nw,
+%     \@@_if_primitive_undefined:N,
+%     \@@_if_primitive_lua:N}
+%^^A See http://groups.google.com/group/comp.text.tex/browse_thread/thread/0a72666873f8753d#
+%
+%   We filter out macros first, because they cause endless trouble later
+%   otherwise.
+%
+%   Primitives are almost distinguished by the fact that the result
+%   of \cs{token_to_meaning:N} is formed from letters only. Every other
+%   token has either a space (e.g., |the letter A|), a digit
+%   (e.g., |\count123|) or a double quote (e.g., |\char"A|).
+%
+%   Ten exceptions: on the one hand, \cs{tex_undefined:D} is not a
+%   primitive, but its meaning is |undefined|, only letters;
+%   on the other hand, \tn{space}, \tn{italiccorr},
+%   \tn{hyphen}, \tn{firstmark}, \tn{topmark},
+%   \tn{botmark}, \tn{splitfirstmark}, \tn{splitbotmark},
+%   and \tn{nullfont} are primitives, but have non-letters
+%   in their meaning.
+%
+%   We start by removing the two first (non-space) characters from
+%   the meaning. This removes the escape character (which may be
+%   nonexistent depending on \tn{endlinechar}), and takes care
+%   of three of the exceptions: \tn{space}, \tn{italiccorr}
+%   and \tn{hyphen}, whose meaning is at most two characters.
+%   This leaves a string terminated by some |:|, and \cs{s_@@_stop}.
+%
+%   The meaning of each one of the five \tn[no-index]{...mark} primitives
+%   has the form \meta{letters}|:|\meta{user material}. In other words,
+%   the first non-letter is a colon. We remove everything after the first
+%   colon.
+%
+%   We are now left with a string, which we must analyze. For primitives,
+%   it contains only letters. For non-primitives, it contains either
+%   |"|, or a space, or a digit. Two exceptions remain: \cs{tex_undefined:D},
+%   which is not a primitive, and \tn{nullfont}, which is a primitive.
+%
+%   Spaces cannot be grabbed in an undelimited way, so we check them
+%   separately. If there is a space, we test for \tn{nullfont}.
+%   Otherwise, we go through characters one by one, and stop at the
+%   first character less than |`A| (this is not quite a test for
+%   \enquote{only letters}, but is close enough to work in this context).
+%   If this first character is |:| then we have a primitive, or
+%   \cs{tex_undefined:D}, and if it is |"| or a digit, then the token
+%   is not a primitive.
+%
+%   For \LuaTeX{} we use a different implementation which just looks at the
+%   command code for the token and compares it to a list of non-primitives.
+%   Again, \tn{nullfont} is a special case because it is the only primitive
+%   with the normally non-primitive |set_font| command code.
+%
+%   In LuaMeta\TeX{} some of the command names are different, so we check for
+%   both versions. The first one is always the \LuaTeX{} version.
+%
+%    \begin{macrocode}
+\sys_if_engine_luatex:TF
+  {
+%</code>
+%<*lua>
+do
+  local get_command = token.get_command
+  local get_index = token.get_index
+  local get_mode = token.get_mode or token.get_index
+  local cmd = command_id
+  local set_font = cmd'get_font'
+  local biggest_char = token.biggest_char and token.biggest_char()
+                    or status.getconstants().max_character_code
+
+  local mode_below_biggest_char = {}
+  local index_not_nil = {}
+  local mode_not_null = {}
+  local non_primitive = {
+    [cmd'left_brace'] = true,
+    [cmd'right_brace'] = true,
+    [cmd'math_shift'] = true,
+    [cmd'mac_param' or cmd'parameter'] = mode_below_biggest_char,
+    [cmd'sup_mark' or cmd'superscript'] = true,
+    [cmd'sub_mark' or cmd'subscript'] = true,
+    [cmd'endv' or cmd'ignore'] = true,
+    [cmd'spacer'] = true,
+    [cmd'letter'] = true,
+    [cmd'other_char'] = true,
+    [cmd'tab_mark' or cmd'alignment_tab'] = mode_below_biggest_char,
+    [cmd'char_given'] = true,
+    [cmd'math_given' or 'math_char_given'] = true,
+    [cmd'xmath_given' or 'math_char_xgiven'] = true,
+    [cmd'set_font'] = mode_not_null,
+    [cmd'undefined_cs'] = true,
+    [cmd'call'] = true,
+    [cmd'long_call' or cmd'protected_call'] = true,
+    [cmd'outer_call' or cmd'tolerant_call'] = true,
+    [cmd'long_outer_call' or cmd'tolerant_protected_call'] = true,
+    [cmd'assign_glue' or cmd'register_glue'] = index_not_nil,
+    [cmd'assign_mu_glue' or cmd'register_mu_glue' or cmd'register_muglue'] = index_not_nil,
+    [cmd'assign_toks' or cmd'register_toks'] = index_not_nil,
+    [cmd'assign_int' or cmd'register_int' or cmd'register_integer'] = index_not_nil,
+    [cmd'assign_attr' or cmd'register_attribute'] = true,
+    [cmd'assign_dimen' or cmd'register_dimen' or cmd'register_dimension'] = index_not_nil,
+  }
+
+  luacmd("@@_if_primitive_lua:N", function()
+    local tok = get_next()
+    local is_non_primitive = non_primitive[get_command(tok)]
+    return put_next(
+           is_non_primitive == true
+             and false_tok
+        or is_non_primitive == nil
+             and true_tok
+        or is_non_primitive == mode_not_null
+             and (get_mode(tok) == 0 and true_tok or false_tok)
+        or is_non_primitive == index_not_nil
+             and (get_index(tok) and false_tok or true_tok)
+        or is_non_primitive == mode_below_biggest_char
+             and (get_mode(tok) > biggest_char and true_tok or false_tok))
+  end, "global")
+end
+%</lua>
+%<*code>
+    \prg_new_conditional:Npnn \token_if_primitive:N #1 { p , T , F , TF }
+      {
+        \@@_if_primitive_lua:N #1
+      }
+  }
+  {
+    \tex_global:D \tex_chardef:D \c_@@_A_int = `A ~ %
+    \use:e
+      {
+        \prg_new_conditional:Npnn \exp_not:N \token_if_primitive:N #1
+          { p , T , F , TF }
+          {
+            \exp_not:N \token_if_macro:NTF #1
+              \exp_not:N \prg_return_false:
+              {
+                \exp_not:N \exp_after:w \exp_not:N \@@_if_primitive:NNw
+                \exp_not:N \token_to_meaning:N #1
+                  \tl_to_str:n { : : : } \s_@@_stop #1
+              }
+          }
+        \cs_new:Npn \exp_not:N \@@_if_primitive:NNw
+          #1#2 #3 \c_colon_str #4 \s_@@_stop
+          {
+            \exp_not:N \tl_if_empty:oTF
+              { \exp_not:N \@@_if_primitive_space:w #3 ~ }
+              {
+                \exp_not:N \@@_if_primitive_loop:N #3
+                  \c_colon_str \s_@@_stop
+              }
+              { \exp_not:N \@@_if_primitive_nullfont:N }
+          }
+      }
+    \cs_new:Npn \@@_if_primitive_space:w #1 ~ { }
+    \cs_new:Npn \@@_if_primitive_nullfont:N #1
+      {
+        \if_meaning:w \tex_nullfont:D #1
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+    \cs_new:Npn \@@_if_primitive_loop:N #1
+      {
+        \if_int_compare:w `#1 < \c_@@_A_int %
+          \exp_after:w \@@_if_primitive:Nw
+          \exp_after:w #1
+        \else:
+          \exp_after:w \@@_if_primitive_loop:N
+        \fi:
+      }
+    \cs_new:Npn \@@_if_primitive:Nw #1 #2 \s_@@_stop
+      {
+        \if:w : #1
+          \exp_after:w \@@_if_primitive_undefined:N
+        \else:
+          \prg_return_false:
+          \exp_after:w \use_none:n
+        \fi:
+      }
+    \cs_new:Npn \@@_if_primitive_undefined:N #1
+      {
+        \if_cs_exist:N #1
+          \prg_return_true:
+        \else:
+          \prg_return_false:
+        \fi:
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[EXP, noTF]
+%   {\token_case_catcode:Nn, \token_case_charcode:Nn, \token_case_meaning:Nn}
+% \begin{macro}[EXP]{\@@_case:NNnTF, \@@_case:NNw, \@@_case_end:nw}
+%   The aim here is to allow the case statement to be evaluated
+%   using a known number of expansion steps (two), and without
+%   needing to use an explicit \enquote{end of recursion} marker.
+%   That is achieved by using the test input as the final case,
+%   as this is always true. The trick is then to tidy up
+%   the output such that the appropriate case code plus either
+%   the \texttt{true} or \texttt{false} branch code is inserted.
+%    \begin{macrocode}
+\cs_new:Npn \token_case_catcode:Nn #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_catcode:NNTF #1 {#2} { } { } }
+\cs_new:Npn \token_case_catcode:NnT #1#2#3
+  { \exp:w \@@_case:NNnTF \token_if_eq_catcode:NNTF #1 {#2} {#3} { } }
+\cs_new:Npn \token_case_catcode:NnF #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_catcode:NNTF #1 {#2} { } }
+\cs_new:Npn \token_case_catcode:NnTF
+  { \exp:w \@@_case:NNnTF \token_if_eq_catcode:NNTF }
+\cs_new:Npn \token_case_charcode:Nn #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_charcode:NNTF #1 {#2} { } { } }
+\cs_new:Npn \token_case_charcode:NnT #1#2#3
+  { \exp:w \@@_case:NNnTF \token_if_eq_charcode:NNTF #1 {#2} {#3} { } }
+\cs_new:Npn \token_case_charcode:NnF #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_charcode:NNTF #1 {#2} { } }
+\cs_new:Npn \token_case_charcode:NnTF
+  { \exp:w \@@_case:NNnTF \token_if_eq_charcode:NNTF }
+\cs_new:Npn \token_case_meaning:Nn #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_meaning:NNTF #1 {#2} { } { } }
+\cs_new:Npn \token_case_meaning:NnT #1#2#3
+  { \exp:w \@@_case:NNnTF \token_if_eq_meaning:NNTF #1 {#2} {#3} { } }
+\cs_new:Npn \token_case_meaning:NnF #1#2
+  { \exp:w \@@_case:NNnTF \token_if_eq_meaning:NNTF #1 {#2} { } }
+\cs_new:Npn \token_case_meaning:NnTF
+  { \exp:w \@@_case:NNnTF \token_if_eq_meaning:NNTF }
+\cs_new:Npn \@@_case:NNnTF #1#2#3#4#5
+  {
+    \@@_case:NNw #1 #2 #3 #2 { }
+    \s_@@_mark {#4}
+    \s_@@_mark {#5}
+    \s_@@_stop
+  }
+\cs_new:Npn \@@_case:NNw #1#2#3#4
+  {
+    #1 #2 #3
+      { \@@_case_end:nw {#4} }
+      { \@@_case:NNw #1 #2 }
+  }
+%    \end{macrocode}
+%   To tidy up the recursion, there are two outcomes. If there was a hit to
+%   one of the cases searched for, then |#1| is the code to insert,
+%   |#2| is the \emph{next} case to check on and |#3| is all of
+%   the rest of the cases code. That means that |#4| is the \texttt{true}
+%   branch code, and |#5| tidies up the spare \cs{s_@@_mark} and the
+%   \texttt{false} branch. On the other hand, if none of the cases matched
+%   then we arrive here using the \enquote{termination} case of comparing
+%   the search with itself. That means that |#1| is empty, |#2| is
+%   the first \cs{s_@@_mark} and so |#4| is the \texttt{false} code (the
+%   \texttt{true} code is mopped up by |#3|).
+%    \begin{macrocode}
+\cs_new:Npn \@@_case_end:nw #1#2#3 \s_@@_mark #4#5 \s_@@_stop
+  { \exp_end: #1 #4 }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Peeking ahead at the next token}
+%
+%    \begin{macrocode}
+%<@@=peek>
+%    \end{macrocode}
+%
+% Peeking ahead is implemented using a two part mechanism. The
+% outer level provides a defined interface to the lower level material.
+% This allows a large amount of code to be shared. There are four
+% cases:
+% \begin{enumerate}
+%   \item peek at the next token;
+%   \item peek at the next non-space token;
+%   \item peek at the next token and remove it;
+%   \item peek at the next non-space token and remove it.
+% \end{enumerate}
+%
+% \begin{variable}{\l_peek_token}
+% \begin{variable}{\g_peek_token}
+%   Storage tokens which are publicly documented: the token peeked.
+%    \begin{macrocode}
+\cs_new_eq:NN \l_peek_token ?
+\cs_new_eq:NN \g_peek_token ?
+%    \end{macrocode}
+% \end{variable}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_search_token}
+%   The token to search for as an implicit token:
+%   \emph{cf.}~\cs{l_@@_search_tl}.
+%    \begin{macrocode}
+\cs_new_eq:NN \l_@@_search_token ?
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{variable}{\l_@@_search_tl}
+%   The token to search for as an explicit token:
+%   \emph{cf.}~\cs{l_@@_search_token}.
+%    \begin{macrocode}
+\tl_new:N \l_@@_search_tl
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}
+%   {\@@_true:w, \@@_true_aux:w, \@@_false:w, \@@_tmp:w}
+%   Functions used by the branching and space-stripping code.
+%    \begin{macrocode}
+\cs_new:Npn \@@_true:w  { }
+\cs_new:Npn \@@_true_aux:w  { }
+\cs_new:Npn \@@_false:w { }
+\cs_new:Npn \@@_tmp:w { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{variable}{\s_@@_mark,\s_@@_stop}
+%   Internal scan marks.
+%    \begin{macrocode}
+\scan_new:N \s_@@_mark
+\scan_new:N \s_@@_stop
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}[EXP]{\@@_use_none_delimit_by_s_stop:w}
+%   Functions to gobble up to a scan mark.
+%    \begin{macrocode}
+\cs_new:Npn \@@_use_none_delimit_by_s_stop:w #1 \s_@@_stop { }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\peek_after:Nw}
+% \begin{macro}{\peek_gafter:Nw}
+%   Simple wrappers for \tn{futurelet}: no arguments absorbed
+%   here.
+%    \begin{macrocode}
+\cs_new_protected:Npn \peek_after:Nw
+  { \tex_futurelet:D \l_peek_token }
+\cs_new_protected:Npn \peek_gafter:Nw
+  { \tex_global:D \tex_futurelet:D \g_peek_token }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_true_remove:w}
+%   A function to remove the next token and then regain control.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_true_remove:w
+  {
+    \tex_afterassignment:D \@@_true_aux:w
+    \cs_set_eq:NN \@@_tmp:w
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\peek_remove_spaces:n, \@@_remove_spaces:}
+%   Repeatedly use \cs{@@_true_remove:w} to remove a space and call
+%   \cs{@@_true_aux:w}.
+%    \begin{macrocode}
+\cs_new_protected:Npn \peek_remove_spaces:n #1
+  {
+    \cs_set:Npe \@@_false:w { \exp_not:n {#1} }
+    \group_align_safe_begin:
+    \cs_set:Npn \@@_true_aux:w { \peek_after:Nw \@@_remove_spaces: }
+    \@@_true_aux:w
+  }
+\cs_new_protected:Npn \@@_remove_spaces:
+  {
+    \if_meaning:w \l_peek_token \c_space_token
+      \exp_after:w \@@_true_remove:w
+    \else:
+      \group_align_safe_end:
+      \exp_after:w \@@_false:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\peek_remove_filler:n}
+% \begin{macro}{\@@_remove_filler:w}
+% \begin{macro}{\@@_remove_filler:}
+% \begin{macro}{\@@_remove_filler_expand:w}
+%   Here we expand the input, removing spaces and \cs{scan_stop:} tokens until
+%   we reach a non-expandable token. At that stage we re-insert the payload.
+%   To deal with the problem of |&| tokens, we have to put the align-safe
+%   group in the correct place.
+%    \begin{macrocode}
+\cs_new_protected:Npn \peek_remove_filler:n #1
+  {
+    \cs_set:Npn \@@_true_aux:w { \@@_remove_filler:w }
+    \cs_set:Npe \@@_false:w
+      {
+        \exp_not:N \group_align_safe_end:
+        \exp_not:n {#1}
+      }
+    \group_align_safe_begin:
+    \@@_remove_filler:w
+  }
+\cs_new_protected:Npn \@@_remove_filler:w
+  {
+    \exp_after:w \peek_after:Nw \exp_after:w \@@_remove_filler:
+    \exp:w \exp_end_continue_f:w
+  }
+%    \end{macrocode}
+%   Here we can nest conditionals as \cs{l_peek_token} is only skipped over in
+%   the nested one if it's a space: no problems with conditionals or outer
+%   tokens.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_remove_filler:
+  {
+    \if_catcode:w \exp_not:N \l_peek_token \c_space_token
+      \exp_after:w \@@_true_remove:w
+    \else:
+      \if_meaning:w \l_peek_token \scan_stop:
+        \exp_after:w \exp_after:w \exp_after:w
+          \@@_true_remove:w
+      \else:
+        \exp_after:w \exp_after:w \exp_after:w
+          \@@_remove_filler_expand:w
+      \fi:
+    \fi:
+  }
+%    \end{macrocode}
+%   To deal with undefined control sequences in the same way \TeX{} does,
+%   we need to check for expansion manually.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_remove_filler_expand:w
+  {
+    \exp_after:w \if_meaning:w \exp_not:N \l_peek_token \l_peek_token
+      \exp_after:w \@@_false:w
+    \else:
+      \exp_after:w \@@_remove_filler:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\@@_token_generic_aux:NNNTF}
+%   The generic functions store the test token in both implicit and
+%   explicit modes, and the \texttt{true} and \texttt{false} code as
+%   token lists, more or less. The two branches have to be absorbed here
+%   as the input stream needs to be cleared for the peek function itself.
+%   Here, |#1| is \cs{@@_true_remove:w} when removing the token and
+%   \cs{@@_true_aux:w} otherwise.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_token_generic_aux:NNNTF #1#2#3#4#5
+  {
+    \group_align_safe_begin:
+    \cs_set_eq:NN \l_@@_search_token #3
+    \tl_set:Nn \l_@@_search_tl {#3}
+    \cs_set:Npe \@@_true_aux:w
+      {
+        \exp_not:N \group_align_safe_end:
+        \exp_not:n {#4}
+      }
+    \cs_set_eq:NN \@@_true:w #1
+    \cs_set:Npe \@@_false:w
+      {
+        \exp_not:N \group_align_safe_end:
+        \exp_not:n {#5}
+      }
+    \peek_after:Nw #2
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[TF]{\@@_token_generic:NN, \@@_token_remove_generic:NN}
+%   For token removal there needs to be a call to the auxiliary
+%   function which does the work.
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_token_generic:NNTF
+  { \@@_token_generic_aux:NNNTF \@@_true_aux:w }
+\cs_new_protected:Npn \@@_token_generic:NNT #1#2#3
+  { \@@_token_generic:NNTF #1 #2 {#3} { } }
+\cs_new_protected:Npn \@@_token_generic:NNF #1#2#3
+  { \@@_token_generic:NNTF #1 #2 { } {#3} }
+\cs_new_protected:Npn \@@_token_remove_generic:NNTF
+  { \@@_token_generic_aux:NNNTF \@@_true_remove:w }
+\cs_new_protected:Npn \@@_token_remove_generic:NNT #1#2#3
+  { \@@_token_remove_generic:NNTF #1 #2 {#3} { } }
+\cs_new_protected:Npn \@@_token_remove_generic:NNF #1#2#3
+  { \@@_token_remove_generic:NNTF #1 #2 { } {#3} }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_execute_branches_meaning:}
+%   The meaning test is straight forward.
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_branches_meaning:
+  {
+    \if_meaning:w \l_peek_token \l_@@_search_token
+      \exp_after:w \@@_true:w
+    \else:
+      \exp_after:w \@@_false:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\@@_execute_branches_catcode:, \@@_execute_branches_charcode:}
+% \begin{macro}
+%   {
+%     \@@_execute_branches_catcode_aux:    ,
+%     \@@_execute_branches_catcode_auxii:N ,
+%     \@@_execute_branches_catcode_auxiii:
+%   }
+%   The catcode and charcode tests are very similar, and in order to use
+%   the same auxiliaries we do something a little bit odd, firing
+%   \cs{if_catcode:w} and \cs{if_charcode:w} before finding the operands
+%   for those tests, which are only given in the |auxii:N| and
+%   |auxiii:| auxiliaries.  For our purposes, three kinds of tokens may
+%   follow the peeking function:
+%   \begin{itemize}
+%     \item control sequences which are not equal to a non-active
+%       character token (e.g., macro, primitive);
+%     \item active characters which are not equal to a non-active
+%       character token (e.g., macro, primitive);
+%     \item explicit non-active character tokens, or control sequences
+%       or active characters set equal to a non-active character token.
+%   \end{itemize}
+%   The first two cases are not distinguishable simply using \TeX{}'s
+%   \tn{futurelet}, because we can only access the \tn{meaning} of
+%   tokens in that way.  In those cases, detected thanks to a
+%   comparison with \cs{scan_stop:}, we grab the following token, and
+%   compare it explicitly with the explicit search token stored in
+%   \cs{l_@@_search_tl}.  The \cs{exp_not:N} prevents outer macros
+%   (coming from non-\LaTeX3 code) from blowing up.  In the third case,
+%   \cs{l_peek_token} is good enough for the test, and we compare it
+%   again with the explicit search token.  Just like the peek token, the
+%   search token may be of any of the three types above, hence the need
+%   to use the explicit token that was given to the peek function.
+%    \begin{macrocode}
+\cs_new:Npn \@@_execute_branches_catcode:
+  { \if_catcode:w \@@_execute_branches_catcode_aux: }
+\cs_new:Npn \@@_execute_branches_charcode:
+  { \if_charcode:w \@@_execute_branches_catcode_aux: }
+\cs_new:Npn \@@_execute_branches_catcode_aux:
+  {
+        \if_catcode:w \exp_not:N \l_peek_token \scan_stop:
+          \exp_after:w \exp_after:w
+          \exp_after:w \@@_execute_branches_catcode_auxii:N
+          \exp_after:w \exp_not:N
+        \else:
+          \exp_after:w \@@_execute_branches_catcode_auxiii:
+        \fi:
+  }
+\cs_new:Npn \@@_execute_branches_catcode_auxii:N #1
+  {
+        \exp_not:N #1
+        \exp_after:w \exp_not:N \l_@@_search_tl
+      \exp_after:w \@@_true:w
+    \else:
+      \exp_after:w \@@_false:w
+    \fi:
+    #1
+  }
+\cs_new:Npn \@@_execute_branches_catcode_auxiii:
+  {
+        \exp_not:N \l_peek_token
+        \exp_after:w \exp_not:N \l_@@_search_tl
+      \exp_after:w \@@_true:w
+    \else:
+      \exp_after:w \@@_false:w
+    \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}[TF]
+%   {
+%     \peek_catcode:N,
+%     \peek_catcode_remove:N,
+%     \peek_charcode:N,
+%     \peek_charcode_remove:N,
+%     \peek_meaning:N,
+%     \peek_meaning_remove:N,
+%   }
+%   The public functions themselves cannot be defined using
+%   \cs{prg_new_protected_conditional:Npnn}.  Instead, the |TF|, |T|, |F| variants
+%   are defined in terms of corresponding variants of
+%   \cs{@@_token_generic:NNTF} or \cs{@@_token_remove_generic:NNTF},
+%   with first argument one of \cs{@@_execute_branches_catcode:},
+%   \cs{@@_execute_branches_charcode:}, or
+%   \cs{@@_execute_branches_meaning:}.
+%    \begin{macrocode}
+\tl_map_inline:nn { { catcode } { charcode } { meaning } }
+  {
+    \tl_map_inline:nn { { } { _remove } }
+      {
+        \tl_map_inline:nn { { TF } { T } { F } }
+          {
+            \cs_new_protected:cpe { peek_ #1 ##1 :N ####1 }
+              {
+                \exp_not:c { @@_token ##1 _generic:NN ####1 }
+                \exp_not:c { @@_execute_branches_ #1 : }
+              }
+          }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[TF]{\peek_N_type:}
+% \begin{macro}
+%   {\@@_execute_branches_N_type:, \@@_N_type:w, \@@_N_type_aux:nnw}
+%   All tokens are \texttt{N}-type tokens, except in four cases:
+%   begin-group tokens, end-group tokens, space tokens with character
+%   code~$32$, and outer tokens.  Since \cs{l_peek_token} might be
+%   outer, we cannot use the convenient \cs{bool_if:nTF} function, and
+%   must resort to the old trick of using \tn{ifodd} to expand a set of
+%   tests.  The \texttt{false} branch of this test is taken if the token
+%   is one of the first three kinds of non-\texttt{N}-type tokens
+%   (explicit or implicit), thus we call \cs{@@_false:w}.  In the
+%   \texttt{true} branch, we must detect outer tokens, without impacting
+%   performance too much for non-outer tokens.  The first filter is to
+%   search for \texttt{outer} in the \tn{meaning} of \cs{l_peek_token}.
+%   If that is absent, \cs{@@_use_none_delimit_by_s_stop:w} cleans up, and
+%   we call \cs{@@_true:w}.  Otherwise, the token can be a non-outer
+%   macro or a primitive mark whose parameter or replacement text
+%   contains \texttt{outer}, it can be the primitive \tn{outer}, or it
+%   can be an outer token.  Macros and marks would have \texttt{ma} in
+%   the part before the first occurrence of \texttt{outer}; the meaning
+%   of \tn{outer} has nothing after \texttt{outer}, contrarily to outer
+%   macros; and that covers all cases, calling \cs{@@_true:w} or
+%   \cs{@@_false:w} as appropriate.  Here, there is no \meta{search
+%     token}, so we feed a dummy \cs{scan_stop:} to the
+%   \cs{@@_token_generic:NNTF} function.
+%    \begin{macrocode}
+\group_begin:
+  \cs_set_protected:Npn \@@_tmp:w #1 \s_@@_stop
+    {
+      \cs_new_protected:Npn \@@_execute_branches_N_type:
+        {
+          \if_int_odd:w
+              \if_catcode:w \exp_not:N \l_peek_token {   \c_zero_int \fi:
+              \if_catcode:w \exp_not:N \l_peek_token }   \c_zero_int \fi:
+              \if_meaning:w \l_peek_token \c_space_token \c_zero_int \fi:
+              \c_one_int
+            \exp_after:w \@@_N_type:w
+              \token_to_meaning:N \l_peek_token
+              \s_@@_mark \@@_N_type_aux:nnw
+              #1 \s_@@_mark \@@_use_none_delimit_by_s_stop:w
+              \s_@@_stop
+            \exp_after:w \@@_true:w
+          \else:
+            \exp_after:w \@@_false:w
+          \fi:
+        }
+      \cs_new_protected:Npn \@@_N_type:w ##1 #1 ##2 \s_@@_mark ##3
+        { ##3 {##1} {##2} }
+    }
+  \exp_after:w \@@_tmp:w \tl_to_str:n { outer } \s_@@_stop
+\group_end:
+\cs_new_protected:Npn \@@_N_type_aux:nnw #1 #2 #3 \fi:
+  {
+    \fi:
+    \tl_if_in:noTF {#1} { \tl_to_str:n {ma} }
+      { \@@_true:w }
+      { \tl_if_empty:nTF {#2} { \@@_true:w } { \@@_false:w } }
+  }
+\cs_new_protected:Npn \peek_N_type:TF
+  {
+    \@@_token_generic:NNTF
+      \@@_execute_branches_N_type: \scan_stop:
+  }
+\cs_new_protected:Npn \peek_N_type:T
+  { \@@_token_generic:NNT \@@_execute_branches_N_type: \scan_stop: }
+\cs_new_protected:Npn \peek_N_type:F
+  { \@@_token_generic:NNF \@@_execute_branches_N_type: \scan_stop: }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

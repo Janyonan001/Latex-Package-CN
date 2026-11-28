@@ -1,0 +1,593 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3fp-expo.dtx
+
+版权所有 (C) 2011-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+该许可证的最新版本位于
+如下文件中：
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3fp-expo} 模块\\
+浮点数指数相关函数^^A
+}
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3fp-expo} 实现}
+
+###SEG 0002###
+
+###SEG 0003###
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_exp:N   ,
+\@@_parse_word_ln:N    ,
+\@@_parse_word_fact:N,
+}
+一元函数。
+###SEG 0004###
+\end{macro}
+
+\subsection{对数}
+
+\subsubsection{工作计划}
+
+与许多其他函数一样，我们在
+\cs{@@_ln_o:w} 中过滤特殊情况。然后 \cs{@@_ln_npos_o:w} 接收一个正正规
+数，我们将其写为 $a\cdot 10^{b}$ 的形式，其中 $a\in[0.1,1)$。
+
+\emph{本节其余部分实际上与代码不同步。
+或者说代码与本节不同步？在当前代码中，
+$c\in [1,10]$ 满足 $0.7\leq ac < 1.4$。}
+
+给定一个正正规数，形式为 $a\cdot 10^{b}$，
+其中 $a\in[0.1,1)$。为计算其对数，我们找一个小整数
+$5\leq c < 50$ 使得 $0.91 \leq a c / 5 < 1.1$，并使用
+关系
+\begin{equation*}
+\ln (a \cdot 10^b) = b \cdot \ln (10) - \ln (c/5) + \ln (ac/5).
+\end{equation*}
+对数 $\ln(10)$ 和 $\ln(c/5)$ 查表得到。
+最后一项用 $\ln$ 在
+$1$ 附近的如下泰勒级数计算：
+\begin{equation*}
+\ln\left(\frac{ac}{5}\right)
+= \ln\left(\frac{1+t}{1-t}\right)
+= 2t\left(1 + t^2 \left(\frac{1}{3} + t^2 \left(\frac{1}{5}
++ t^2 \left(\frac{1}{7} + t^2 \left( \frac{1}{9} + \cdots
+\right)\right)\right)\right)\right)
+\end{equation*}
+其中 $t=1-10/(ac+5)$。现在可以看出选择
+$ac\sim 5$ 的一个原因：此时 $ac+5=10(1-\epsilon)$，其中 $-0.05<\epsilon\leq
+0.045$，因此
+\begin{equation*}
+t = \frac{\epsilon}{1-\epsilon}
+= \epsilon (1+\epsilon)(1+\epsilon^2)(1+\epsilon^4)\ldots,
+\end{equation*}
+计算起来并不太难。
+
+\subsubsection{一些常量}
+
+\begin{variable}
+{
+\c_@@_ln_i_fixed_tl ,
+\c_@@_ln_ii_fixed_tl ,
+\c_@@_ln_iii_fixed_tl ,
+\c_@@_ln_iv_fixed_tl ,
+\c_@@_ln_vi_fixed_tl ,
+\c_@@_ln_vii_fixed_tl ,
+\c_@@_ln_viii_fixed_tl ,
+\c_@@_ln_ix_fixed_tl ,
+\c_@@_ln_x_fixed_tl,
+}
+对数的若干值，以扩展定点数表示。
+这些在实现中需要。实际上我们不
+需要 $\ln(5)$ 的值。
+###SEG 0005###
+\end{variable}
+
+\subsubsection{符号、指数和特殊数}
+
+\begin{macro}[EXP]{\@@_ln_o:w}
+负数（包括 $-\infty$ 和 $-0$）的
+对数抛出\enquote{无效}异常。$+0$ 的对数是
+$-\infty$，抛出除以零异常。
+$+\infty$ 或 \texttt{nan} 的对数是其自身。正正规数调用
+\cs{@@_ln_npos_o:w}。
+###SEG 0006###
+\end{macro}
+
+\subsubsection{绝对 ln}
+
+\begin{macro}[EXP]{\@@_ln_npos_o:w}
+我们捕获尾数非常接近 $0.1$ 或 $1$ 的情况。
+在所有其他情况下，最终结果至少为 $10^{-4}$，
+此时 $0.5\cdot 10^{-20}$ 的误差是可接受的。
+###SEG 0007###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_ln_significand:NNNNnnnN}
+\begin{syntax}
+\cs{@@_ln_significand:NNNNnnnN} \meta{X_1} \Arg{X_2} \Arg{X_3} \Arg{X_4} \meta{continuation}
+\end{syntax}
+本函数展开为
+\begin{syntax}
+\meta{continuation} \Arg{Y_1} \Arg{Y_2} \Arg{Y_3} \Arg{Y_4} \Arg{Y_5} \Arg{Y_6} \cs{@@_sep:}
+\end{syntax}
+其中 $Y = - \ln(X)$，为扩展定点数。
+###SEG 0008###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_ln_x_ii:wnnnn}
+我们 thus 找到 $c \in [1,10]$ 使得在所有情况下 $0.7\leq ac < 1.4$。
+计算 $ 1 + x = 1 + ac \in [1.7,2.4)$。
+###SEG 0009###
+所用的泰勒级数以
+$t = (x-1)/(x+1) = 1 - 2/(x+1)$ 表示。我们现在计算
+商，以扩展精度，复用一些代码
+来自 \cs{@@_/_o:ww}。注意 $1+x$ 是已知精确的。
+
+为复用 \pkg{l3fp-basics} 中的记号，我们想
+计算 $ A / Z $，其中 $ A = 2 $ 且 $ Z = x + 1 $。
+在 \pkg{l3fp-basics} 中，我们考虑了
+$A$ 和 $Z$ 都在 $[0.1,1)$ 范围内任意取值的情况，
+并必须监视余数序列的增长
+$A$、$B$、$C$ 等，以确保不会发生溢出
+在计算下一个商时。
+主要风险来源是我们选择将
+商定义为约 $10^9 \cdot A / 10^5 \cdot Z$：此时
+$A$ 必然小于 $2.147\cdots$，而这个
+极限从未远离。
+
+在我们的情况中，可以简单地用 $10^8 \cdot A$ 和
+$10^4 \cdot Z$ 计算，因为我们使用更高
+次幂的理由已经不存在了：我们需要整数 $y \simeq 10^5 \cdot Z$
+至少为 $10^4$，而现在，定义
+$y \simeq 10^4 \cdot Z$ 就足够了。
+
+因此我们定义 $y = \left\lfloor 10^4 \cdot Z \right\rfloor + 1
+\in ( 1.7 \cdot 10^4, 2.4 \cdot 10^4 ] $，且
+\[
+Q_{1}
+=
+\left\lfloor
+\frac {\left\lfloor 10^8 \cdot A\right\rfloor} {y} - \frac{1}{2}
+\right\rfloor.
+\]
+（$1/2$ 来自 \eTeX{} 的舍入方式。）与除法一样，容易看出 $Q_{1} \leq 10^4 A / Z$，
+即 $Q_{1}$
+是一个低估。
+
+与除法完全一样，我们设 $B = 10^4 A - Q_{1}Z$。则
+\begin{align*}
+10^4 B
+& \leq
+A_{1}A_{2}.A_{3}A_{4}
+- \left( \frac{A_{1}A_{2}}{y} - \frac{3}{2} \right) 10^4 Z
+\\
+& \leq
+A_{1}A_{2} \left( 1 - \frac{10^4 Z}{y} \right) + 1 + \frac{3}{2} y
+\\
+& \leq
+10^8 \frac{A}{y} + 1 + \frac{3}{2} y
+\end{align*}
+同样地，利用 $1.7\cdot 10^4\leq y\leq 2.4\cdot 10^4$，
+和凸性，我们得到
+\begin{align*}
+10^4 A &= 2\cdot 10^4 \\
+10^4 B &\leq 10^8 \frac{A}{y} + 1.6 y \leq 4.7\cdot 10^4\\
+10^4 C &\leq 10^8 \frac{B}{y} + 1.6 y \leq 5.8\cdot 10^4\\
+10^4 D &\leq 10^8 \frac{C}{y} + 1.6 y \leq 6.3\cdot 10^4\\
+10^4 E &\leq 10^8 \frac{D}{y} + 1.6 y \leq 6.5\cdot 10^4\\
+10^4 F &\leq 10^8 \frac{E}{y} + 1.6 y \leq 6.6\cdot 10^4\\
+\end{align*}
+注意我们比除法计算了更多步骤：由于 $t$ 不是
+最终结果，我们需要更精确地知道它
+（另一方面，结尾要简单得多，因为我们不
+需要对超越函数做精确舍入，只需要
+忠实舍入）。
+^^A todo: doc
+
+\begin{syntax}
+\cs{@@_ln_x_iv:wnnnnnnnn} \meta{1 or 2} \meta{8d} \cs{@@_sep:} \Arg{4d} \Arg{4d} \meta{fixed-tl}
+\end{syntax}
+该数字是 $x$。通过给前五位加 $1$ 计算 $y$。
+###SEG 0010###
+我们现在本质上有
+^^A todo: determine error on $Q_{6}$ (probably $6.7$),
+^^A todo: conclude the final result is off by $<10^{-23}$
+\begin{syntax}
+\cs{@@_ln_div_after:Nw} \meta{fixed tl}
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{1}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{2}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{3}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{4}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{5}$
+\cs{@@_div_significand_pack:NNN} $10^6 + Q_{6}$ \cs{@@_sep:}
+\meta{指数} \cs{@@_sep:} \meta{continuation}
+\end{syntax}
+其中 \meta{fixed tl} 保存 $[1,10]$ 中某个数的
+对数，且 \meta{指数} 是
+指数。另外，展开是反向进行的。然后
+\cs{@@_div_significand_pack:NNN} 把各部分按正确
+顺序排列，将 $Q_{i}$ 加在一起，并在每部分之间放 \cs{@@_sep:}s
+。一旦这些展开后，我们得到
+\begin{syntax}
+\cs{@@_ln_div_after:Nw} \meta{fixed-tl} \meta{1d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:}
+~~\meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:} \meta{4d} \cs{@@_sep:}
+~~\meta{4d} \cs{@@_sep:} \meta{指数} \cs{@@_sep:}
+\end{syntax}
+^^A todo: redoc.
+与除法一样，我们知道前两位
+是 |1| 和 |0|，这是因为除法 $2/(x+1)$ 最终结果的范围
+约为 $0.8$ 到 $1.2$。
+然后我们计算 $1-2/(x+1)$，先测试 $2/(x+1)$
+大于还是小于 $1$。
+###SEG 0011###
+
+\begin{syntax}
+\cs{@@_ln_t_large:NNw} \meta{符号} \meta{fixed tl}
+~~\meta{t_1}\cs{@@_sep:} \meta{t_2} \cs{@@_sep:} \meta{t_3}\cs{@@_sep:} \meta{t_4}
+~~\cs{@@_sep:} \meta{t_5} \cs{@@_sep:} \meta{t_6}\cs{@@_sep:}
+~~\meta{指数} \cs{@@_sep:} \meta{continuation}
+\end{syntax}
+计算平方 $|t|^2$，最后保留 $|t|$ 及其
+符号。我们知道 $|t|<0.1765$，所以每部分至多 $4$
+位。但由于我们在 \cs{@@_ln_t_small:w} 中不够小心，
+它们可能少于 $4$ 位。
+###SEG 0012###
+\end{macro}
+
+\begin{macro}{\@@_ln_Taylor:wwNw}
+记 $T=t^2$，我们得到
+\begin{syntax}
+\cs{@@_ln_Taylor:wwNw}
+~~\Arg{T_1} \Arg{T_2} \Arg{T_3} \Arg{T_4} \Arg{T_5} \Arg{T_6} \cs{@@_sep:} \cs{@@_sep:}
+~~\Arg{(2t)_1} \Arg{(2t)_2} \Arg{(2t)_3} \Arg{(2t)_4} \Arg{(2t)_5} \Arg{(2t)_6} \cs{@@_sep:}
+~~|{| \cs{@@_ln_c:NwNw} \meta{符号} |}|
+~~\meta{fixed tl} \meta{指数} \cs{@@_sep:} \meta{continuation}
+\end{syntax}
+我们要计算
+\[
+\ln\left(\frac{1+t}{1-t}\right)
+= 2t\left(1 + T \left(\frac{1}{3} + T \left(\frac{1}{5}
++ T \left(\frac{1}{7} + T \left( \frac{1}{9} + \cdots
+\right)\right)\right)\right)\right)
+\]
+过程如下（\cs{@@_sep:} 用 |;| 表示）
+###SEG 0013###
+^^A todo: doc
+
+这使用除以小整数
+（$<10^4$）的例程。
+###SEG 0014###
+\end{macro}
+
+\begin{macro}{\@@_ln_c:NwNw}
+\begin{syntax}
+\cs{@@_ln_c:NwNw} \meta{符号}
+~~\Arg{r_1} \Arg{r_2} \Arg{r_3} \Arg{r_4} \Arg{r_5} \Arg{r_6} \cs{@@_sep:}
+~~\meta{fixed tl} \meta{指数} \cs{@@_sep:} \meta{continuation}
+\end{syntax}
+我们现在只需在表中查 $\ln(c)$ 和 \meta{指数}$\ln(10)$，
+并把它加入混合。第一步是
+得到 $\ln(c) - \ln(x) = - \ln(a)$，然后得到 $|b|\ln(10)$ 并加
+上或减去。
+
+目前，$\ln(x)$ 以 $\cdot 10^0$ 为单位给出。除非指数
+为 $1$ 且 $c=1$，我们切换到以 $\cdot 10^4$ 为单位，
+因为最终结果至少为 $\ln(10/7) \simeq 0.35$。
+###SEG 0015###
+\end{macro}
+
+\begin{macro}{\@@_ln_exponent:wn}
+\begin{syntax}
+\cs{@@_ln_exponent:wn}
+~~\Arg{s_1} \Arg{s_2} \Arg{s_3} \Arg{s_4} \Arg{s_5} \Arg{s_6} \cs{@@_sep:}
+~~\Arg{exponent}
+\end{syntax}
+计算 \meta{指数} 乘以 $\ln(10)$。除
+\meta{指数} 为 $0$ 或 $1$ 的情况外，结果的大小必然
+至少为 $\ln(10) \simeq 2.3$。因此我们可以丢弃最
+不重要的 $4$ 位。对于非常大（正或负）的
+指数，我们可以（也需要）再丢弃 $4$
+位，因为结果的量级为 $10^4$。天真地想，人们会
+以为在两种情况下我们都可以比实际再多丢弃 $4$ 位，
+但那样对于正确舍入来说太紧了。
+此外，我们已经有 $24$ 位
+定点数的加减法。
+###SEG 0016###
+现在我们费力地写出所有情况。\footnote{Bruno: do rounding.}
+除了计算 \texttt{ln(1)} 时，不会发生溢出或下溢。
+###SEG 0017###
+对于小指数，我们只丢弃一块数字，并把
+对数的指数设为 $4$（减去从定点转换为浮点时
+前导零带来的任何偏移）。注意这里
+指数已被设为正数。
+###SEG 0018###
+\end{macro}
+
+\subsection{指数函数}
+
+\subsubsection{符号、指数和特殊数}
+
+\begin{macro}[EXP]{\@@_exp_o:w}
+###SEG 0019###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_exp_normal_o:w, \@@_exp_pos_o:Nnwnw, \@@_exp_overflow:NN}
+###SEG 0020###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_exp_Taylor:Nnnwn}
+\begin{macro}[EXP]{\@@_exp_Taylor_loop:www, \@@_exp_Taylor_break:Nww}
+本函数用于 $[10^{-9},
+10^{-1})$ 范围内的数字。我们计算泰勒级数的 $10$
+项。第一个参数无关紧要（某些其他
+函数使用的舍入位）。接下来三个参数，至少 $16$
+位，由 \cs{@@_sep:} 分隔，构成一个定点数，因此我们将其
+打包为 $4$ 位一块。
+###SEG 0021###
+\end{macro}
+\end{macro}
+
+\begin{variable}{\c_@@_exp_intarray}
+该整数数组有 $6\times 9\times 4=216$ 个条目，
+编码 $\exp(j\times 10^i)$ 的值，其中 $j=1,\dots,9$，$i=-1,\dots,4$。
+每个值表示为 $\simeq 10^p \times 0.m_1m_2m_3$，
+其中三个 $8$ 位块 $m_1$、$m_2$、$m_3$ 和整数
+指数 $p$（比科学计数法指数大 $1$），这些
+作为四个条目存储在整数数组中：$p$、$10^8+m_1$、
+$10^8+m_2$、$10^8+m_3$。各个指数按
+$j\times 10^i$ 的递增顺序存储。
+
+将这些数据存储在整数数组中使其访问稍难
+（也更慢），但每个存储的指数占用 $16$
+字节内存，而存储为记号约用 $40$ 个记号；
+在支持 Unicode 的引擎中，记号的占用空间特别大。
+###SEG 0022###
+\end{variable}
+
+\begin{macro}[rEXP]
+{
+\@@_exp_pos_large:NnnNwn ,
+\@@_exp_large_after:wwn ,
+\@@_exp_large:NwN ,
+\@@_exp_intarray:w ,
+\@@_exp_intarray_aux:w ,
+}
+前两个参数无关紧要（一个舍入位，和一个
+含 $8$ 个零的花括号组）。第三个参数是我们数字的整数部分
+，然后是以 \cs{@@_sep:} 分隔的小数部分，
+最后是指数，范围在 $[0,5]$。从
+整数部分去掉前导零：把 |#4| 也放在那里
+确保整数部分为 $0$ 时也被去掉。然后逐位
+读取，在表中查 $\exp(\meta{数字}\cdot
+10^{\meta{指数}})$，并将其乘到当前
+总数上。循环由 \cs{@@_exp_large:NwN} 完成，
+其 |#1| 是 \meta{指数}，|#2| 是当前尾数，|#3|
+是 \meta{数字}。最后，\cs{@@_exp_large_after:wwn} 转到
+泰勒级数，最终与我们刚计算的
+尾数相乘。
+###SEG 0023###
+\end{macro}
+
+\subsection{幂运算}
+
+将数 $a$ 升到幂 $b$ 会导致许多不同情况。
+\begin{center}\def\abs#1{\lvert #1\rvert}
+\begin{tabular}{>{$}c<{$}|*8{>{$}l<{$}}}
+a^b          &-\infty &(-\infty,-0)  &-\text{integer}     &\pm 0 &+\text{integer}   &(0,\infty)      &+\infty &\nan \\ \hline
++\infty      &+0      &\multicolumn{2}{c}{$+0$}           &+1    &\multicolumn{2}{c}{$+\infty$}      &+\infty &\nan \\
+(1,\infty)   &+0      &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+1    &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+\infty &\nan \\
++1           &+1      &\multicolumn{2}{c}{$+1$}           &+1    &\multicolumn{2}{c}{$+1$}           &+1      &+1   \\
+(0,1)        &+\infty &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+1    &\multicolumn{2}{c}{$+\abs{a}^{b}$} &+0      &\nan \\
++0           &+\infty &\multicolumn{2}{c}{$+\infty$}      &+1    &\multicolumn{2}{c}{$+0$}           &+0      &\nan \\
+-0           &+\infty &\nan          &(-1)^b\infty        &+1    &(-1)^b 0          &+0              &+0      &\nan \\
+(-1,0)       &+\infty &\nan          &(-1)^b\abs{a}^{b}   &+1    &(-1)^b\abs{a}^{b} &\nan            &+0      &\nan \\
+-1           &+1      &\nan          &(-1)^b              &+1    &(-1)^b            &\nan            &+1      &\nan \\
+(-\infty,-1) &+0      &\nan          &(-1)^b\abs{a}^{b}   &+1    &(-1)^b\abs{a}^{b} &\nan            &+\infty &\nan \\
+-\infty      &+0      &+0            &(-1)^b 0            &+1    &(-1)^b\infty      &\nan            &+\infty &\nan \\
+\nan         &\nan    &\nan          &\nan                &+1    &\nan              &\nan            &\nan    &\nan \\
+\end{tabular}
+\end{center}
+在这个表中我们区分了有限（正或负）
+整数指数的情况，因为 $(-1)^b$ 在这种情况下有定义。
+本运算的一个特点是 $\nan^0 = 1^\nan = 1$，
+因为这个关系对任何数都成立，即使是 $\pm\infty$。
+
+\begin{macro}[EXP]+\@@_^_o:ww+
+我们把大部分测试塞进一个函数以节省控制序列名。
+首先处理 $b=0$ 的情况：对任何 $a$，$a^0=1$，即使是 \texttt{nan}。
+然后测试 $a$ 的符号。
+\begin{itemize}
+\item 若为正且 $a$ 是正规数，调用
+\cs{@@_pow_normal_o:ww}，后跟两个 \texttt{fp} $a$ 和 $b$。
+对于 $a=+0$ 或 $+\inf$，调用 \cs{@@_pow_zero_or_inf:ww} 代替，
+以适当返回 $+0$ 或 $+\infty$。
+\item 若 $a$ 是 \texttt{nan}，则跳到下一个 \cs{@@_sep:}
+（恰好是 $b$ 的末尾，方便地）并返回
+\texttt{nan}。
+\item 最后，若 $a$ 为负，计算 $|a|^b$
+（\cs{@@_pow_normal_o:ww} 忽略其第一个操作数的符号），
+并保留 $a$ 和 $b$ 的额外副本（第二个花括号组，
+包含 \{~$b$~$a$~\}，插入在 $a$ 和 $b$ 之间）。
+然后做一些测试来确定结果的最终符号
+（如果存在）。
+\end{itemize}
+###SEG 0024###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_pow_zero_or_inf:ww}
+将 $-0$ 或 $-\infty$ 升到 \texttt{nan} 得到 \texttt{nan}。
+对于其他幂，若 $0$ 升到正幂或 $\infty$
+升到负幂，结果为 $+0$，否则为 $+\infty$。
+因此，若 $a$ 的类型和 $b$ 的符号重合，
+结果为 $0$，因为它们方便地取相同的
+可能值 $0$ 和 $2$。否则，要么 $a=\pm\infty$ 且 $b>0$，
+结果为 $+\infty$，要么 $a=\pm 0$ 且 $b<0$，此时是除以零，
+除非 $b=-\infty$。
+###SEG 0025###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_pow_normal_o:ww}
+我们面前有 $a$，且 $b\neq 0$，我们知道 $a$ 是
+正规数，我们希望计算 $\lvert a\rvert^{b}$。若
+$\lvert a\rvert=1$，我们返回 $1$，除非 $a=-1$ 且 $b$
+是 \texttt{nan}。实际上，在此时返回 $1$ 会
+在考虑符号时错误地抛出\enquote{无效}。若 $\lvert
+a\rvert\neq 1$，测试 $b$ 的类型：
+\begin{itemize}
+\item[0] 不可能，我们已经过滤了 $b=\pm 0$。
+\item[1] 调用 \cs{@@_pow_npos_o:Nww}。
+\item[2] 根据 $b$ 的符号和
+$a$ 的指数是否为正，返回 $+\infty$ 或 $+0$。
+\item[3] 返回 $b$。
+\end{itemize}
+###SEG 0026###
+\end{macro}
+
+^^A todo: check that we compute ln to 21 digits!
+\begin{macro}[EXP]{\@@_pow_npos_o:Nww}
+我们现在知道 $a\neq\pm 1$ 是正规数，且 $b$ 也是
+正规数。我们想计算 $\lvert a\rvert^{b} = (\lvert
+x\rvert\cdot 10^{n})^{y\cdot 10^{p}} = \exp((\ln\lvert x\rvert + n
+\ln(10))\cdot y \cdot 10^{p}) = \exp(z)$。为精确
+计算指数，我们需要知道 $z$ 到第
+$16$ 位的数字。由于 $10^{5}$ 的指数是无穷大，我们
+至多需要 $21$ 位，因此 \cs{@@_ln_o:w} 的定点结果
+对我们的需求足够精确。启动一个整数
+表达式来计算 $e^{\lvert z\rvert}$ 的十进制指数。若 $z$
+为负，取反该十进制指数，并准备
+在从定点转换为浮点结果时取逆。
+###SEG 0027###
+\end{macro}
+
+^^A begin[todo]
+\begin{macro}[EXP]{\@@_pow_npos_aux:NNnww}
+第一个参数是从定点到浮点的
+转换函数。然后是一个指数和 $x$ 的 $4$ 个花括号组，
+后跟 $b$。计算 $-\ln(x)$。
+###SEG 0028###
+\end{macro}
+^^A end[todo]
+
+\begin{macro}[EXP]{\@@_pow_neg:www, \@@_pow_neg_aux:wNN}
+本函数后跟三个浮点数：$|a|^b$、
+$a\in[-\infty,-0]$ 和 $b$。若 $b$ 是偶数（情况 $-1$），
+$a^b=|a|^b$。若 $b$ 是奇数（情况 $0$），$a^b=-|a|^b$，
+通过调用 \cs{@@_pow_neg_aux:wNN} 得到。否则，符号
+未定义。这是无效的，除非 $|a|^b$ 结果为 $+0$ 或
+\texttt{nan}，此时我们将其作为 $a^b$ 返回。特别地，
+由于下溢检测发生在 \cs{@@_pow_neg:www} 被
+调用之前，|(-0.1)**(12345.67)| 给出 $+0$，
+而不是抱怨符号未定义。
+###SEG 0029###
+^^A todo: is this \@@_exp_after_o:w necessary?  Appropriate?
+\end{macro}
+
+\begin{macro}[rEXP]
+{
+\@@_pow_neg_case:w, \@@_pow_neg_case_aux:nnnnn,
+\@@_pow_neg_case_aux:Nnnw
+}
+本函数期望一个浮点数，并确定其
+\enquote{奇偶性}。应在 \cs{if_case:w} 之后或在
+整数表达式中使用。若该数是偶数，给出
+$-1$；若是奇数，给出 $0$；否则给出 $1$。
+零和 $\pm\infty$ 是偶数（因为非常大的有限浮点数是
+偶数），而 \texttt{nan} 是非整数。正规
+数的符号与奇偶性无关。在 \cs{@@_decimate:nNnnnn} 之后，
+\cs{@@_pow_neg_case_aux:Nnnw} 的参数 |#1| 是一个舍入位，
+当且仅当该数是整数时为 |0|，|#3| 是该整数的 $8$
+个最不重要的位。
+###SEG 0030###
+\end{macro}
+
+\subsection{阶乘}
+
+\begin{variable}{\c_@@_fact_max_arg_int}
+阶乘适合指数范围的最大整数是
+$3248$，因为 $3249!\sim 10^{10000.8}$
+###SEG 0031###
+\end{variable}
+
+\begin{macro}[EXP]{\@@_fact_o:w}
+首先检测 $\pm 0$、$+\infty$ 和 \texttt{nan}。然后注意
+任何带负号的数（除 $-0$ 外）的阶乘
+未定义。然后调用 \cs{@@_small_int:wTF} 得到一个整数作为
+参数，并启动循环。这不是计算阶乘最高效的
+方法，但它工作正常。当然我们用 $24$ 位而不是 $16$ 位。
+容易验证
+以这种精度计算阶乘足够了。
+###SEG 0032###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_fact_pos_o:w, \@@_fact_int_o:w}
+然后检查输入是否为整数，并
+以该 \texttt{int} 为参数调用
+\cs{@@_facorial_int_o:n}。若太大，阶乘溢出。
+否则以正号标记 |0| 和一个整数表达式调用 \cs{@@_sanitize:Nw}，
+该整数表达式将清理计算中的任何指数。
+###SEG 0033###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_fact_loop_o:w}
+循环接收一个整数 |#1|，我们要
+计算其阶乘，我们逐次递减它，以及目前结果作为
+扩展精度数 |#2|，形式为
+\meta{指数}|,|\meta{mantissa}\cs{@@_sep:}。循环以两步为步长进行，
+因为我们将 |#1*#1-1| 作为整数表达式计算（它必然适合，
+因为 |#1| 至多为 $3248$），然后与目前结果相乘。
+我们不需要用零填充大部分尾数，因为
+\cs{@@_ep_mul:wwwwn} 首先将扩展精度数归一化
+以避免精度损失。当达到足够小的数
+时，直接使用小于 $10^8$ 的阶乘表。选择这个限制是因为
+归一化步骤无法处理更大的
+整数。
+###SEG 0034###
+\end{macro}
+
+###SEG 0035###
+
+\end{implementation}
+
+\PrintChanges
+
+\PrintIndex

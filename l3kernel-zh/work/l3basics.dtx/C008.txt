@@ -1,0 +1,189 @@
+###SEG 0055###
+可以用一个更精巧的函数代替 \cs{use_i:nn}/\cs{use_ii:nn}
+来实现扩展的状态空间。只要
+吸收两个参数，代码即可正常工作。
+\end{macro}
+
+\begin{macro}[EXP]{\@@_use_none_delimit_by_q_recursion_stop:w}
+\cs{use_none_delimit_by_q_recursion_stop:w} 的私有版本。
+###SEG 0056###
+\end{macro}
+
+\begin{macro}
+{
+\prg_set_conditional:Npnn           ,
+\prg_gset_conditional:Npnn          ,
+\prg_new_conditional:Npnn           ,
+\prg_set_protected_conditional:Npnn ,
+\prg_gset_protected_conditional:Npnn,
+\prg_new_protected_conditional:Npnn
+}
+\begin{macro}{\@@_generate_conditional_parm:NNNpnn}
+面向使用程序员提供的参数文本的类型的用户函数。
+各函数的区别仅在于
+赋值时使用哪个函数。对于这些 |Npnn| 类型函数，我们必须
+抓取参数文本，即读取到左花括号为止的全部内容，
+再继续。然后把基础函数拆分为名称和
+签名，并把 \Arg{名称} \Arg{签名} \meta{布尔值}
+\Arg{set~or~new} \Arg{maybe~protected} \Arg{参数} |{TF,...}|
+\Arg{代码} 交给负责定义全部
+条件函数的辅助函数。
+注意 |e| 表示可展开，|p| 表示受保护。
+###SEG 0057###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\prg_set_conditional:Nnn           ,
+\prg_gset_conditional:Nnn          ,
+\prg_new_conditional:Nnn           ,
+\prg_set_protected_conditional:Nnn ,
+\prg_gset_protected_conditional:Nnn,
+\prg_new_protected_conditional:Nnn
+}
+\begin{macro}
+{
+\@@_generate_conditional_count:NNNnn ,
+\@@_generate_conditional_count:nnNNNnn
+}
+面向按签名自动插入正确
+参数文本的类型的用户函数。各函数的区别仅在于
+赋值时使用哪个函数。把基础
+函数拆分为名称与签名。
+第二个辅助函数根据签名中字母的
+个数生成参数文本。
+然后把 \Arg{名称} \Arg{签名} \meta{布尔值} \Arg{set~or~new}
+\Arg{maybe~protected} \Arg{参数} |{TF,...}| \Arg{代码} 交给
+负责定义全部条件函数的辅助函数。若
+\meta{签名} 含超过 $9$ 个字母，则放弃定义，因为
+\TeX{} 宏最多有 $9$ 个参数。函数名不含冒号的错误情形
+在之后捕获。
+###SEG 0058###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\@@_generate_conditional:nnNNNnnn,
+\@@_generate_conditional:NNnnnnNw,
+\@@_generate_conditional_test:w,
+\@@_generate_conditional_fast:nw,
+}
+这里的主力函数遍历所需形式的列表，即
+|p|、|TF|、|T| 与 |F|。前三个参数来自拆分
+条件函数的基础形式，分别给出名称、签名
+以及一个布尔值，用于表示名称中是否有冒号。
+没有冒号时，我们抛出错误且不定义
+任何条件函数。第四与第五个参数用于构建
+定义函数。第六个参数是要使用的参数（可以
+为空），第七个是待定义形式的列表，第八个是
+替换文本，定义各形式时我们会扩充它。
+使用 \cs{tl_to_str:n} 使后续循环更健壮。
+
+我们的大量底层条件函数形如 \meta{代码}
+\cs{prg_return_true:} \cs{else:} \cs{prg_return_false:} \cs{fi:}，因此
+我们通过调用
+\cs{@@_generate_conditional_fast:nw} \Arg{代码} 来优化这一特殊情形。这会把
+\cs{use_i:nn} 而非 \cs{use_i_ii:nnn} 传给诸如
+\cs{@@_generate_p_form:wNNnnnnN} 的函数。
+###SEG 0059###
+遍历所需形式的列表。前六个参数之后
+第七个参数是形式。根据该形式调用
+正确的类型。若该形式不存在，则 \cs{use:c}
+构造结果为 \tn{relax}，并显示错误消息
+（形式为空时除外，以允许 |{T, , F}|），
+随后 \cs{use_none:nnnnnnnn} 清理现场。否则，该
+错误消息被变体形式移除。
+###SEG 0060###
+\end{macro}
+
+\begin{macro}
+{
+\@@_generate_p_form:wNNnnnnN,
+\@@_generate_TF_form:wNNnnnnN,
+\@@_generate_T_form:wNNnnnnN,
+\@@_generate_F_form:wNNnnnnN
+}
+\begin{macro}[EXP]{\@@_p_true:w, \@@_T_true:w, \@@_F_true:w, \@@_TF_true:w}
+如何生成各种形式。这些函数接受以下
+参数：1: 垃圾内容，2: \cs{cs_set:Npn} 或类似物，3: |p|
+（用于受保护条件函数）或 |e|，4: 函数名，5: 签名，
+6: 参数文本，7: 替换文本（可能已被
+\cs{@@_generate_conditional_fast:nw} 裁剪），8: \cs{use_i_ii:nnn} 或
+\cs{use_i:nn}（用于 \enquote{fast} 条件函数）。请记住，
+返回逻辑值的函数要求在
+\cs{exp_end:} 之后存在两个参数：注意不同变体的构造
+正依赖于此，且 |TF| 与 |F| 变体比 |T| 版本略
+快。|p| 形式仅对
+可展开测试有效，我们通过确保第二个
+参数为空来检查这一点。对于 \enquote{fast} 条件函数，|#7| 含有
+一个额外的 \cs[no-index]{if_\ldots{}}。为了再做一点优化，我们
+不使用 \cs{exp_after:w} \cs{use_ii:nnn} 之类的写法，而是改用
+\cs{@@_TF_true:w} 之类来替换 \cs{fi:} 之后的宏。如果能在那里直接抓取 |T| 与 |F| 参数，
+速度会快一丁点儿；
+但如果这两个参数实际缺失，失控参数
+的恢复过程不会把 \cs{fi:} 插回，从而打乱条件函数的嵌套。
+###SEG 0061###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\prg_set_eq_conditional:NNn ,
+\prg_gset_eq_conditional:NNn,
+\prg_new_eq_conditional:NNn
+}
+\begin{macro}{\@@_set_eq_conditional:NNNn}
+等值设置函数。拆分两个函数，并把
+\Arg{name_1} \Arg{signature_1} \meta{boolean_1}
+\Arg{name_2} \Arg{signature_2} \meta{boolean_2}
+\meta{copying~function} \meta{conditions} |,| \cs{q_@@_recursion_tail}
+|,| \cs{q_@@_recursion_stop}
+交给第一个辅助函数。
+###SEG 0062###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\@@_set_eq_conditional:nnNnnNNw ,
+\@@_set_eq_conditional_loop:nnnnNw
+}
+\begin{macro}[EXP]
+{
+\@@_set_eq_conditional_p_form:nnn  ,
+\@@_set_eq_conditional_TF_form:nnn ,
+\@@_set_eq_conditional_T_form:nnn  ,
+\@@_set_eq_conditional_F_form:nnn  ,
+}
+拆分待定义函数，并对第一个辅助函数的
+参数 |#6| 建立手工 clist 循环。第二个辅助函数接收
+来自拆分的两组各三个参数，分别对应
+待定义函数与被复制的函数。确保两个函数
+都含有冒号，否则我们不知道如何构建
+条件函数，因而中止。调用循环宏，参数为
+\Arg{name_1} \Arg{signature_1} \Arg{name_2} \Arg{signature_2}
+\meta{copying~function}，其后跟随逗号列表。在循环的每一步，
+确保我们要复制的条件形式已定义，
+并复制之；否则中止。
+###SEG 0063###
+\end{macro}
+\end{macro}
+
+剩下要做的就是定义规范的布尔真值与假值。
+可展开布尔测试的想法，我认为是 Michael 最先提出的。
+最初它们打算展开为 \texttt{TT} 或
+\texttt{TF}，以便用 \cs{if:w} 测试；后来改为
+|00| 与 |01|，以便用于逻辑
+运算。再后来又改为数值
+常量：真值为 $1$，假值为 $0$。我们从一开始就需要
+这个。
+
+\begin{variable}{\c_true_bool, \c_false_bool}
+以下是规范的布尔值。
+###SEG 0064###
+\end{variable}
+
+\subsection{解剖一个控制序列}
+

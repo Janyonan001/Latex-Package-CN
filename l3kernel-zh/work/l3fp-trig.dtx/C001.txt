@@ -1,0 +1,781 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3fp-trig.dtx
+
+版权所有 (C) 2011-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+该许可证的最新版本位于
+如下文件中：
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3fp-trig} 模块\\
+浮点数三角函数^^A
+}
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3fp-trig} 实现}
+
+###SEG 0002###
+
+###SEG 0003###
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_acos:N  ,
+\@@_parse_word_acosd:N ,
+\@@_parse_word_acsc:N  ,
+\@@_parse_word_acscd:N ,
+\@@_parse_word_asec:N  ,
+\@@_parse_word_asecd:N ,
+\@@_parse_word_asin:N  ,
+\@@_parse_word_asind:N ,
+\@@_parse_word_cos:N   ,
+\@@_parse_word_cosd:N  ,
+\@@_parse_word_cot:N   ,
+\@@_parse_word_cotd:N  ,
+\@@_parse_word_csc:N   ,
+\@@_parse_word_cscd:N  ,
+\@@_parse_word_sec:N   ,
+\@@_parse_word_secd:N  ,
+\@@_parse_word_sin:N   ,
+\@@_parse_word_sind:N  ,
+\@@_parse_word_tan:N   ,
+\@@_parse_word_tand:N  ,
+}
+一元函数。
+###SEG 0004###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_acot:N , \@@_parse_word_acotd:N,
+\@@_parse_word_atan:N , \@@_parse_word_atand:N,
+}
+这些函数可以接收可变数量的参数。
+###SEG 0005###
+\end{macro}
+
+\subsection{直接三角函数}
+
+所有三角函数（正弦、余弦、正切、
+余切、余割和正割）的处理方法，无论是以弧度还是
+角度为参数，都是相同的。
+\begin{itemize}
+\item 过滤特殊情况（$\pm 0$、$\pm\inf$ 和 \nan{}）。
+\item 保留符号供后续使用，并对参数的
+绝对值 $\lvert x\rvert$ 进行运算。
+\item 小数（弧度制下 $\lvert x\rvert<1$，角度
+制下 $\lvert x\rvert<10$）被转换为定点数（若 $\lvert x\rvert$
+以角度为单位则转换为弧度）。
+\item 对于较大的数，需要进行参数约化。减去
+$\pi/2$ 的倍数（角度制下为 $90$），将数约化到
+范围 $[0, \pi/2)$（角度制下为 $[0,90)$）。
+\item 进一步约化到 $[0, \pi/4]$（角度制下为 $[0,45]$），利用
+$\sin x = \cos (\pi/2-x)$，当以角度为单位时，转换为
+弧度。
+\item 根据卦限选择合适的幂级数
+$\lfloor\frac{|x|}{\pi/4}\rfloor \mod 8$（角度制下相同
+公式，将 $\pi/4$ 替换为 $45$）、符号，以及要
+计算的函数。
+\end{itemize}
+
+\subsubsection{过滤特殊情况}
+
+\begin{macro}[EXP]{\@@_sin_o:w}
+本函数及其在 \texttt{cos}、\texttt{csc}、
+\texttt{sec}、\texttt{tan} 和 \texttt{cot}（代替
+\texttt{sin}）中的对应函数，后跟 \cs{use_i:nn} 和弧度浮点数，
+或后跟 \cs{use_ii:nn} 和角度浮点数。$\pm 0$ 或 \nan{} 的正弦
+是相同的浮点数。$\pm\infty$ 的正弦抛出
+无效操作异常，并附带相应的函数名。
+否则，调用 \texttt{trig} 函数执行参数
+约化，并在必要时将约化后的参数转换为弧度。
+然后调用 \cs{@@_sin_series_o:NNwwww} 计算
+泰勒级数：本函数接收一个符号 |#3|、一个初始卦限
+$0$，以及函数 \cs{@@_ep_to_float_o:wwN}，它将级数结果直接
+转换为浮点数，而不是取
+逆，因为 $\sin(x) = \#3 \sin\lvert x\rvert$。
+###SEG 0006###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_cos_o:w}
+$\pm 0$ 的余弦是 $1$。$\pm\infty$ 的余弦抛出
+无效操作异常。\nan{} 的余弦是其自身。
+否则，\texttt{trig} 函数将参数约化到
+至多半个直角，并在必要时转换为弧度。我们
+然后调用与正弦相同的级数，但使用正
+号 |0|，无论 $x$ 的符号如何，并使用初始卦限
+$2$，因为 $\cos(x) = + \sin(\pi/2 + \lvert x\rvert)$。
+###SEG 0007###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_csc_o:w}
+$\pm 0$ 的余割是 $\pm \infty$，符号相同，并附带
+除以零异常（见下面定义的 \cs{@@_cot_zero_o:Nfw}），
+它需要函数名。$\pm\infty$ 的余割
+抛出无效操作异常。\nan{} 的余割是其自身。
+否则，\texttt{trig} 函数执行
+参数约化，并在调用与正弦相同的级数之前必要时转换为弧度，
+使用符号 |#3|、起始卦限 $0$，并在
+从定点正弦转换为浮点结果时取逆，因为
+$\csc(x) = \#3
+\big( \sin\lvert x\rvert\big)^{-1}$。
+###SEG 0008###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_sec_o:w}
+$\pm 0$ 的正割是 $1$。$\pm \infty$ 的正割抛出
+无效操作异常。\nan{} 的正割是其自身。
+否则，\texttt{trig} 函数约化参数并将
+其转换为弧度，然后调用与正弦相同的级数，使用
+正号 $0$、起始卦限 $2$，并在
+转换时取逆，因为 $\sec(x) = + 1 / \sin(\pi/2 + \lvert x\rvert)$。
+###SEG 0009###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_tan_o:w}
+$\pm 0$ 或 \nan{} 的正切是相同的浮点数。
+$\pm\infty$ 的正切抛出无效操作异常。
+再一次，\texttt{trig} 函数执行参数约化
+步骤并转换为弧度，然后调用
+\cs{@@_tan_series_o:NNwwww}，带符号 |#3| 和初始卦限
+$1$（这个位移有点随意）。关于 $0$ 参数的解释，
+见 \cs{@@_cot_o:w}。
+###SEG 0010###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_cot_o:w}
+\begin{macro}[EXP]{\@@_cot_zero_o:Nfw}
+$\pm 0$ 的余切是 $\pm \infty$，符号相同，并附带
+除以零异常（见 \cs{@@_cot_zero_o:Nfw}。
+$\pm\infty$ 的余切抛出无效操作异常。
+\nan{} 的余切是其自身。我们使用 $\cot x = - \tan (\pi/2 +
+x)$，正切的初始卦限选为 $1$，因此
+这里的卦限从 $3$ 开始。符号的改变通过
+给 \cs{@@_tan_series_o:NNwwww} 传入两个符号而不仅仅是
+参数的符号来获得：第一个符号指示我们
+计算正切还是余切。这些符号最终会被组合。
+###SEG 0011###
+\end{macro}
+\end{macro}
+
+\subsubsection{区分小参数和大参数}
+
+\begin{macro}[EXP]{\@@_trig:NNNNNwn}
+第一个参数是 \cs{use_i:nn}（若操作数以弧度为单位）和
+\cs{use_ii:nn}（若以角度为单位）。参数 |#2| 到 |#5| 控制
+我们计算哪个三角函数，|#6| 到 |#8| 是
+正规浮点数的各部分。调用 \texttt{_series}
+函数 |#2|，参数为 |#3|（要么是转换函数
+\cs{@@_ep_to_float_o:wN} 或 \cs{@@_ep_inv_to_float_o:wN}，要么是计算
+正切或余切时的符号 $0$ 或 $2$）；|#4|，符号 $0$ 或 $2$；
+卦限，在以 |#5| 开头、以句点结尾的整数表达式中计算；
+以及一个通过参数约化（如有必要）和
+转换为弧度（如有必要）从浮点数得到的定点数。
+任何参数约化都通过在其整数表达式中
+留下一个（正）位移来相应地
+调整卦限。我们来解释整数比较。
+四个 \cs{exp_after:w} 中的两个被展开，展开命中
+测试，该测试在以弧度为单位且浮点数至少为 $1$ 时为真，
+在以角度为单位且至少为 $10$ 时为真。
+然后剩余的 \cs{exp_after:w} 中的一个命中 |#1|，它在条件
+分支中选择 \texttt{trig} 或 \texttt{trigd} 函数。
+最后一个 \cs{exp_after:w} 关闭条件。
+最终，一个数若以弧度为单位时 $\geq 1$ 或以角度为单位时 $\geq 10$，
+则为 \texttt{large}，否则为 \texttt{small}。所有
+四个 \texttt{trig}/\texttt{trigd} 辅助函数接收操作数作为
+扩展精度数。
+###SEG 0012###
+\end{macro}
+
+\subsubsection{小参数}
+
+\begin{macro}[EXP]{\@@_trig_small:ww}
+本函数接收一个弧度制的小扩展精度数，并
+将其转换为定点数。转换中可能丢失一些
+末尾数字，因此我们保留原始浮点数
+在附近：当计算正弦或正切（或其反函数）时，
+最后一步是乘以浮点数（作为
+扩展精度数）而不是定点数。
+句点用于结束卦限的整数表达式。
+###SEG 0013###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_trigd_small:ww}
+将扩展精度数转换为弧度，然后调用
+\cs{@@_trig_small:ww} 以适合
+\texttt{_series} 辅助函数的形式处理它。
+###SEG 0014###
+\end{macro}
+
+\subsubsection{角度制的参数约化}
+
+\begin{macro}[rEXP]
+{
+\@@_trigd_large:ww, \@@_trigd_large_auxi:nnnnwNNNN,
+\@@_trigd_large_auxii:wNw, \@@_trigd_large_auxiii:www
+}
+注意 $25\times 360 = 9000$，所以 $10^{k+1} \equiv 10^{k}
+\pmod{360}$（对于 $k\geq 3$）。当指数 |#1| 非常大时，
+我们可以安全地将其替换为 $22$（甚至 $19$）。我们将
+浮点数转换为定点数，有两个块
+$8$ 位后跟五个 $4$ 位块。
+原始浮点数为 $100\times\meta{block_1}\cdots\meta{block_3}.
+\meta{block_4}\cdots\meta{block_7}$，或者当指数 |#1| 非常大时
+模 $360$ 等于它。第一个辅助函数求
+$\meta{block_1} + \meta{block_2} \pmod{9}$（个位数），并
+将其前置于 \meta{block_3} 的 $4$ 位。它还拆包
+\meta{block_4} 并抓取 \meta{block_7} 的 $4$ 位。第二个
+辅助函数抓取 \meta{block_3} 加上前两个块的贡献作为 |#1|，
+\meta{block_4} 的第一位（小数点后以百度为单位）作为 |#2|，
+其余三位作为 |#3|。它求 |#1#2| 模 $9$ 的商和余数，
+将商的两倍加到卦限的整数表达式中，并将余数（在 $0$
+到 $8$ 之间）放在 |#3| 前面以形成新的 \meta{block_4}。得到的
+定点数为 $x\in [0, 0.9]$。若 $x\geq 0.45$，
+我们将卦限加 $1$
+并以指数 $2$ 将 $0.9-x$ 送入（以
+补偿我们以百度而不是度为单位）
+\cs{@@_trigd_small:ww}。否则，
+我们以指数 $2$ 将 $x$ 送入。第三个辅助函数还
+丢弃未打包到各个
+\meta{block} 中的数字。由于原始指数 |#1| 至少为 $2$，
+这些全为 $0$，不损失精度
+（|#6| 和 |#7| 各为
+四个 $0$）。
+###SEG 0015###
+\end{macro}
+
+\subsubsection{弧度制的参数约化}
+
+大于或等于 $1$ 的参数需要约化到一个范围，在该
+范围内我们只需要泰勒级数的少数几项。我们通过减去 $2\pi$ 的倍数
+约化到范围 $[0,2\pi]$，然后减去 $\pi/2$ 的倍数
+约化到更小的范围 $[0,\pi/2]$（记录
+减去 $\pi/2$ 的次数），然后通过在适当时
+映射 $x\to \pi/2 - x$ 约化到 $[0,\pi/4]$。当参数非常
+大时，比如 $10^{100}$，必须减去同样大的 $2\pi$ 的倍数，
+因此我们必须使用 $2\pi$ 的非常好的近似
+值，才能得到合理的模 $2\pi$ 余数。
+
+具体地，我们将参数乘以 $1/(2\pi)$ 的近似值，
+有 $\ExplSyntaxOn\int_eval:n { \c__fp_max_exponent_int
++ 48 }\ExplSyntaxOff$ 位，然后丢弃结果的整数部分，
+保留小数部分的 $52$ 位。从 $x/(2\pi)$ 的
+小数部分我们推导出卦限（前三位除以 $125$ 的商）。
+然后我们乘以 $8$ 或 $-8$（当卦限为奇数时
+用后者），忽略任何整数部分（与
+卦限相关），并将小数部分转换为扩展精度
+数，然后乘以 $\pi/4$ 转换回
+弧度制下 $[0,\pi/4]$ 范围内的值。
+
+可以证明，给定浮点数的精度
+及其指数范围，$52$ 位最多以
+$24$ 个零开头。最后 $5$ 位受未执行的
+计算中的进位影响，因此我们至少有 $52 -
+24 - 5 = 23$ 位有效数字，足以在所有情况下正确舍入到
+$0.6\cdot\text{ulp}$。
+
+\begin{variable}[EXP]{\c_@@_trig_intarray}
+该整数数组存储 $10^{-16}/(2\pi)$ 的
+$8$ 位小数块。每个条目为 $10^8$ 加上一个 $8$ 位数，
+存储 $8$ 位小数。我们总共存储
+$10112$ 位 $10^{-16}/(2\pi)$ 的小数。我们真正需要的小数位数是
+最大指数加上我们稍后需要的位数 $52$，
+加上 $12$（$4-1$ 个 $4$ 位组）。内存占用（每位
+$1/2$ 字节）与早期将数据存储为控制序列名的方法
+相同，但主要优势是我们可以
+拆包特定的数字子集，而无需拆包 $10112$
+位小数。
+###SEG 0016###
+\end{variable}
+
+\begin{macro}[rEXP]
+{
+\@@_trig_large:ww,
+\@@_trig_large_auxi:w,
+\@@_trig_large_auxii:w,
+\@@_trig_large_auxiii:w,
+}
+指数 |#1| 在 $1$ 和 $\ExplSyntaxOn \int_use:N
+\c__fp_max_exponent_int$ 之间。我们希望查找小数
+$10^{\text{\texttt{\#1}}-16}/(2\pi)$，从数字
+$|#1|+1$ 开始。由于它们以 $8$ 个为一批存储，计算
+$\lfloor|#1|/8\rfloor$ 并从那里开始抓取 $8$ 位块。
+\cs{c_@@_trig_intarray} 中条目的编号从
+$1$ 开始，所以块 $\lfloor|#1|/8\rfloor+1$ 包含我们想要的数字，
+在八个位置之一。每次调用 \cs{int_value:w}
+\cs{__kernel_intarray_item:Nn} 展开下一个，直到被
+\cs{@@_trig_large_auxiii:w} 用 \cs{exp_stop_f:} 停止。一旦所有
+这些块被拆包，\cs{exp_stop_f:} 和 $0$ 到 $7$
+位数字被 \cs[no-index]{use_none:n\ldots{}n} 移除。
+最后，\cs{@@_trig_large_auxii:w} 将 $64$ 位（此时有
+$65$ 到 $72$ 位）打包成 $4$ 位一组，并调用
+\texttt{auxv} 辅助函数。
+###SEG 0017###
+\end{macro}
+
+\begin{macro}[rEXP]
+{
+\@@_trig_large_auxv:www,
+\@@_trig_large_auxvi:wnnnnnnnn,
+\@@_trig_large_pack:NNNNNw
+}
+首先是小数部分的前 $64$ 位
+$10^{\text{\texttt{\#1}}-16}/(2\pi)$，排列成 $16$ 个 $4$ 位
+块，以 \cs{@@_sep:} 结尾。然后是同一
+小数部分的更多几位，以 \cs{@@_sep:} 结尾，然后是 $4$ 个 $4$ 位
+块，保存原始参数的尾数。
+将 $16$ 位尾数与 $64$ 位小数
+部分相乘：\texttt{auxvi} 辅助函数接收尾数
+作为 |#2#3#4#5| 和小数部分的 $16$ 位作为 |#6#7#8#9|，
+并计算我们用于乘法的通常 \texttt{pack} 函数梯的一步
+（见\emph{例如} \cs{@@_fixed_mul:wwn}），
+然后丢弃小数部分的一个块，为
+梯的下一步做准备。我们执行 $13$ 个这样的步骤，将
+最后一个 \texttt{middle} 位移替换为适当的 \texttt{trailing}
+位移，然后丢弃尾数和小数部分剩余的 $3$ 个块，因为
+没有足够的数字来计算梯中的任何
+更多步骤。最后一个 \cs{@@_sep:} 关闭梯，
+我们将控制权返回给 \texttt{auxvii} 辅助函数。
+###SEG 0018###
+\end{macro}
+
+\begin{macro}[rEXP]
+{
+\@@_trig_large_auxvii:w,
+\@@_trig_large_auxviii:w,
+}
+\begin{macro}[EXP]
+{
+\@@_trig_large_auxix:Nw,
+\@@_trig_large_auxx:wNNNNN,
+\@@_trig_large_auxxi:w
+}
+\texttt{auxvii} 辅助函数后跟 $52$ 位数字和一个
+\cs{@@_sep:}。我们将卦限求为后面数字的 $8$ 倍的整数部分，
+或等价地求为 $|#1#2#3|/125$ 的整数部分，并
+将其加到周围的卦限整数表达式中。我们
+然后计算 $52$ 位数的 $8$ 倍，若
+卦限为奇数则带负号。再一次，最后一个 \texttt{middle} 位移被
+转换为 \texttt{trailing} 位移。任何整数部分（包括
+卦限为奇数时出现的负值）被
+\cs{@@_use_i_until_s:nw} 丢弃。得到的小数部分应
+然后乘以 $2\pi/8$ 转换为弧度，但首先，
+通过滥用
+\cs{@@_ep_to_ep_loop:N} 及适当的尾随标记来构建扩展精度数。
+最后，\cs{@@_trig_small:ww} 为
+计算泰勒级数的函数设置参数。
+###SEG 0019###
+\end{macro}
+\end{macro}
+
+\subsubsection{计算幂级数}
+
+\begin{macro}[EXP]
+{\@@_sin_series_o:NNwwww, \@@_sin_series_aux_o:NNnwww}
+这里我们接收一个转换函数 \cs{@@_ep_to_float_o:wwN} 或
+\cs{@@_ep_inv_to_float_o:wwN}、一个 \meta{sign}（$0$ 或 $2$）、一个
+（非负）\meta{octant}（以句点分隔）、一个 \meta{fixed
+point} 数（以 \cs{@@_sep:} 分隔），以及一个扩展精度
+数。辅助函数接收：
+\begin{itemize}
+\item 转换函数 |#1|；
+\item 最终符号，取决于卦限 |#3| 和
+符号 |#2|；
+\item 卦限 |#3|，控制我们使用的级数；
+\item 参数的平方 |#4 * #4|，作为定点数，
+用 \cs{@@_fixed_mul:wwn} 计算；
+\item 数本身作为扩展精度数。
+\end{itemize}
+若卦限在 $\{1,2,5,6,\ldots{}\}$ 中，我们靠近函数的极值，
+我们使用级数
+\[
+\cos(x) = 1 - x^2 \bigg( \frac{1}{2!} - x^2 \bigg( \frac{1}{4!}
+- x^2 \bigg( \cdots \bigg) \bigg) \bigg) .
+\]
+否则，级数
+\[
+\sin(x) = x \bigg( 1 - x^2 \bigg( \frac{1}{3!} - x^2 \bigg(
+\frac{1}{5!} - x^2 \bigg( \cdots \bigg) \bigg) \bigg) \bigg)
+\]
+被使用。最后，扩展精度数以给定符号转换为
+浮点数，\cs{@@_sanitize:Nw}
+检查溢出和下溢。
+###SEG 0020###
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_tan_series_o:NNwwww, \@@_tan_series_aux_o:Nnwww}
+与接收转换辅助函数作为 |#1| 的
+\cs{@@_sin_series_o:NNwwww} 不同，这里 |#1| 对于正切为 $0$，
+对于余切为 $2$。
+首先考虑正切的情况。卦限 |#3|
+从 $1$ 开始，这意味着对于 $\lvert
+x\rvert\in[0,\pi/2]$ 它是 $1$ 或 $2$，对于 $\lvert
+x\rvert\in[\pi/2,\pi]$ 它是 $3$ 或 $4$，依此类推：区间
+$\tan\lvert x\rvert\geq 0$ 与那些 $\lfloor
+(|#3| + 1) / 2\rfloor$ 为奇数的区间重合。我们还必须考虑
+$x$ 的原始符号以得到最终结果的符号；容易
+验证第一个 \cs{int_value:w} 展开
+对于正的最终结果产生 $0$，否则产生 $2$。
+$\cot(x)$ 的情况类似。
+
+辅助函数接收符号、卦限、
+（约化后）输入的平方，以及（约化后）输入（一个扩展精度
+数）作为参数。然后它
+计算
+\[
+\tan(x) \simeq
+\frac{x (1 - x^2 (a_1 - x^2 (a_2 - x^2 (a_3 - x^2 (a_4 - x^2 a_5)))))}
+{1 - x^2 (b_1 - x^2 (b_2 - x^2 (b_3 - x^2 (b_4 - x^2 b_5))))} .
+\]
+该比值由 \cs{@@_ep_div:wwwwn} 计算，然后转换为
+浮点数。对于卦限 |#3|（实际上是象限），
+靠近函数的极点，
+定点分子和分母在计算比值之前被交换。
+注意这个 \cs{if_int_odd:w} 测试
+依赖于卦限至少为 $1$ 的事实。
+###SEG 0021###
+\end{macro}
+
+\subsection{反三角函数}
+
+所有反三角函数（反正弦、反余弦、反正切、
+反余切、反余割和反正割）都基于一个
+通常记为 \texttt{atan2} 的函数。该函数通过
+给反正切传入两个参数来直接访问，定义为 \(\operatorname{atan}(y, x) =
+\operatorname{atan}(y/x)\)，对于一般的 \(y\) 和 \(x\)。
+它相对于传统反正切的优势是取值在 $[-\pi,\pi]$ 而不是
+$[-\pi/2,\pi/2]$ 中，并且在边界
+情况下表现更好。其他反三角函数
+用 \(\operatorname{atan}\) 表示为
+\begin{align}
+\operatorname{acos} x & = \operatorname{atan}(\sqrt{1-x^2}, x) \\
+\operatorname{asin} x & = \operatorname{atan}(x, \sqrt{1-x^2}) \\
+\operatorname{asec} x & = \operatorname{atan}(\sqrt{x^2-1}, 1) \\
+\operatorname{acsc} x & = \operatorname{atan}(1, \sqrt{x^2-1}) \\
+\operatorname{atan} x & = \operatorname{atan}(x, 1) \\
+\operatorname{acot} x & = \operatorname{atan}(1, x) .
+\end{align}
+不是引入新函数 \texttt{atan2}，反正切
+函数 \texttt{atan} 被重载：它可以接收一个或两个
+参数。在下面的注释中，跟随许多文献，我们称
+第一个参数为 $y$，第二个为 $x$，因为 $\operatorname{atan}(y, x) = \operatorname{atan}(y
+/ x)$ 是点 $(x, y)$ 的角坐标。
+
+与直接三角函数一样，计算
+$\operatorname{atan}(y, x)$ 的第一步是参数约化。$y$ 的符号给出
+结果的符号。我们区分点 $(x,
+\lvert y\rvert)$ 可能所在的八个区域，角大小约为 $\pi/8$，
+以其\enquote{卦限}为特征，在 $0$ 到 $7$ 之间（含）。在
+每个区域中，我们计算反正切作为泰勒级数，然后将
+该反正切偏移适当的 $\pi/4$ 倍数和符号以得到
+结果。以下是卦限列表，以及我们如何计算
+反正切（我们假设 $y>0$：否则在下面将 $y$ 替换为 $-y$）：
+\begin{itemize}
+\item[0] $0 < \lvert y\rvert < 0.41421 x$，则
+$\operatorname{atan}\frac{\lvert y\rvert}{x}$
+由收敛良好的泰勒级数给出；
+\item[1] $0 < 0.41421 x < \lvert y\rvert < x$，则
+$\operatorname{atan}\frac{\lvert y\rvert}{x}
+= \frac{\pi}{4}-\operatorname{atan}\frac{x-\lvert y\rvert}{x+\lvert y\rvert}$；
+\item[2] $0 < 0.41421 \lvert y\rvert < x < \lvert y\rvert$，则
+$\operatorname{atan}\frac{\lvert y\rvert}{x}
+= \frac{\pi}{4}+\operatorname{atan}\frac{-x+\lvert y\rvert}{x+\lvert y\rvert}$；
+\item[3] $0 < x < 0.41421 \lvert y\rvert$，则
+$\operatorname{atan}\frac{\lvert y\rvert}{x}
+= \frac{\pi}{2}-\operatorname{atan}\frac{x}{\lvert y\rvert}$；
+\item[4] $0 < -x < 0.41421 \lvert y\rvert$，则
+$\operatorname{atan}\frac{\lvert y\rvert}{x}
+= \frac{\pi}{2}+\operatorname{atan}\frac{-x}{\lvert y\rvert}$；
+\item[5] $0 < 0.41421 \lvert y\rvert < -x < \lvert y\rvert$，则
+$\operatorname{atan}\frac{\lvert y\rvert}{x}
+=\frac{3\pi}{4}-\operatorname{atan}\frac{x+\lvert y\rvert}{-x+\lvert y\rvert}$；
+\item[6] $0 < -0.41421 x < \lvert y\rvert < -x$，则
+$\operatorname{atan}\frac{\lvert y\rvert}{x}
+=\frac{3\pi}{4}+\operatorname{atan}\frac{-x-\lvert y\rvert}{-x+\lvert y\rvert}$；
+\item[7] $0 < \lvert y\rvert < -0.41421 x$，则
+$\operatorname{atan}\frac{\lvert y\rvert}{x}
+= \pi-\operatorname{atan}\frac{\lvert y\rvert}{-x}$。
+\end{itemize}
+在下文中，我们用 $z$ 表示
+$\lvert\frac{y}{x}\rvert$、$\lvert\frac{x}{y}\rvert$、
+$\lvert\frac{x+y}{x-y}\rvert$、$\lvert\frac{x-y}{x+y}\rvert$ 中
+出现在上面右侧的那个比值。
+
+\subsubsection{反正切和反余切}
+
+\begin{macro}[EXP]{\@@_atan_o:Nw, \@@_acot_o:Nw, \@@_atan_default:w}
+解析步骤操作 \texttt{atan} 和 \texttt{acot} 就像
+\texttt{min} 和 \texttt{max} 一样，读取操作数数组，但
+还留下 \cs{use_i:nn} 或 \cs{use_ii:nn}，取决于结果应以弧度
+还是角度为单位给出。辅助函数
+\cs{@@_parse_function_one_two:nnw} 检查操作数是一个或两个
+浮点数（不是元组），并相应地留下其第二个
+参数或其后的部分（其第一个参数用于
+错误消息）。更准确地说，如果我们给定单个浮点
+数，\cs{@@_atan_default:w} 在它之后放置 \cs{c_one_fp}（展开的）；
+否则 \cs{@@_atan_default:w} 被
+\cs{@@_parse_function_one_two:nnw} 省略。
+###SEG 0022###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_atanii_o:Nww, \@@_acotii_o:Nww}
+若任一操作数是 \texttt{nan}，我们返回它。若两者都是
+正规数，我们调用 \cs{@@_atan_normal_o:NNnwNnw}。若两者都为零或
+都为无穷大，我们以参数 $2$ 调用 \cs{@@_atan_inf_o:NNNw}，
+得到 $\{\pm\pi/4, \pm 3\pi/4\}$ 中的结果（角度制下
+$\{\pm 45, \pm 135\}$）。否则，一个比另一个
+大得多，我们以参数 $4$ 调用 \cs{@@_atan_inf_o:NNNw}，
+得到 $\pm\pi/2$（角度制下 $\pm 90$），
+或以参数 $0$ 调用，得到 $\{\pm 0, \pm\pi\}$（角度制下
+$\{\pm 0,\pm 180\}$）。由于 $\operatorname{acot}(x, y) = \operatorname{atan}(y, x)$，
+\cs{@@_acotii_o:ww} 简单地交换其两个参数。
+###SEG 0023###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_atan_inf_o:NNNw}
+每当一个数为 $\pm 0$ 或 $\pm\infty$（且都不是 \nan{}）时，调用本辅助函数。
+然后结果仅取决于
+符号，其值为 $\pi/4$ 的倍数。我们使用
+与正规数相同的辅助函数
+\cs{@@_atan_combine_o:NwwwwwN}，参数为最终符号 |#2|；
+卦限 |#3|；$\operatorname{atan} z/z=1$ 作为定点数；$z=0$ 作为
+定点数；以及 $z=0$ 作为扩展精度数。
+给定我们提供的值，$\operatorname{atan} z$ 被计算为 $0$，
+结果为 $[|#3|/2]\cdot\pi/4$（若 $x$ 的符号 |#5|
+为正），以及 $[(7-|#3|)/2]\cdot\pi/4$（若 $x$ 为负），其中
+除法向上取整。
+###SEG 0024###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_atan_normal_o:NNnwNnw}
+这里我们简单地将浮点数据重新排列为一对带符号的
+扩展精度数，即一个符号、一个以
+逗号结尾的指数，以及一个以 \cs{@@_sep:} 结尾的六块尾数。这种
+扩展精度是其他反三角函数所需要的，
+用于计算 $\operatorname{atan}(x,\sqrt{1-x^2})$ 之类的值而没有
+中间舍入误差。
+###SEG 0025###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_atan_test_o:NwwNwwN}
+本函数接收：$y$ 的符号 |#1|、其指数 |#2|、其 $24$
+位 |#3|（$4$ 位一组），$x$ 类似。我们准备
+调用 \cs{@@_atan_combine_o:NwwwwwN}，它期望符号 |#1|、
+卦限、比值 $(\operatorname{atan} z)/z = 1 - \cdots$，以及 $z$ 的值，
+既作为定点数又作为扩展精度浮点
+数，尾数在 $[0.01,1)$ 中。现在，我们放置 |#1|
+作为第一个参数，并为卦限启动一个整数表达式。
+$x$ 的符号不影响 $z$，所以我们简单地留下
+对卦限的贡献：对于负 $x$，$\meta{octant} \to 7 - \meta{octant}$。
+然后我们将 $\lvert y\rvert$ 和 $\lvert
+x\rvert$ 按非递减顺序排列：若 $\lvert y\rvert > \lvert
+x\rvert$，在卦限表达式中插入 $3-$，并交换
+两个数。用 $0.41421$ 的更精细测试由
+\cs{@@_atan_div:wnwwnw} 在操作数排序之后完成。
+###SEG 0026###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_atan_div:wnwwnw, \@@_atan_near:wwwn}
+\begin{macro}[EXP]{\@@_atan_near_aux:wwn}
+本函数接收两个正数 $a$ 和 $b$（按某种顺序等于 $\lvert
+x\rvert$ 和 $\lvert y\rvert$），每个作为指数
+和 $6$ 个 $4$ 位块，满足 $0<a<b$。若 $0.41421b<a$，
+两个数\enquote{接近}，因此我们
+开始的点 $(y,x)$ 更靠近对角线 $\{\lvert y\rvert = \lvert
+x\rvert\}$ 而不是轴 $\{xy = 0\}$。在这种情况下，卦限
+为 $1$（可能与之前插入的 $7-$ 和 $3-$ 组合），
+我们希望计算 $\operatorname{atan}\frac{b-a}{a+b}$。否则，
+卦限为 $0$（同样与之前的项组合），我们希望
+计算 $\operatorname{atan}\frac{a}{b}$。无论如何，调用 \cs{@@_atan_auxi:ww}
+后跟 $z$，作为逗号分隔的指数和定点
+数。
+###SEG 0027###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_atan_auxi:ww, \@@_atan_auxii:w}
+将 $z$ 从指数和 $[0.01,1)$ 中定点
+数的表示转换为仅定点数，然后设置对
+\cs{@@_atan_Taylor_loop:www} 的调用，后跟 $z$ 的定点
+表示和旧表示。
+###SEG 0028###
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_atan_Taylor_loop:www, \@@_atan_Taylor_break:w}
+我们计算 $(\operatorname{atan} z)/z$ 的级数。典型的中间
+阶段有 $|#1|=2k-1$，$|#2| =
+\frac{1}{2k+1}-z^2(\frac{1}{2k+3}-z^2(\cdots-z^2\frac{1}{39}))$，以及
+$|#3|=z^2$。为进入下一步 $k\to k-1$，我们计算
+$\frac{1}{2k-1}$，然后从中减去 $z^2$ 乘以 |#2|。循环
+在 $k=0$ 时停止：此时 |#2| 是 $(\operatorname{atan} z)/z$，需要
+清理所有不必要的数据，以 \cs{@@_sep:} 结束
+计算卦限的整数表达式，并留下结果 |#2|
+在后面。
+###SEG 0029###
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_atan_combine_o:NwwwwwN, \@@_atan_combine_aux:ww}
+本函数接收一个 \meta{sign}、一个 \meta{octant}、$(\operatorname{atan} z)/z$ 的定点值、
+定点数 $z$，以及 $z$ 的另一种
+表示，作为 \meta{exponent} 和定点
+数 $10^{-\meta{exponent}} z$，后跟 \cs{use_i:nn}
+（以弧度为单位时）或 \cs{use_ii:nn}（以
+角度为单位时）。该函数计算浮点结果
+\begin{equation}
+\meta{sign} \left(
+\left\lceil\frac{\meta{octant}}{2}\right\rceil
+\frac{\pi}{4}
++ (-1)^{\meta{octant}} \frac{\operatorname{atan} z}{z} \cdot z\right) \,,
+\end{equation}
+若以角度为单位则乘以 $180/\pi$，并在任何情况下
+使用 $z$ 的最合适表示。浮点
+结果被传递给 \cs{@@_sanitize:Nw}，它检查溢出
+或下溢。若卦限为 $0$，为
+\cs{@@_sanitize:Nw} 留下指数 |#5|，并将 $|#3|=\frac{\operatorname{atan} z}{z}$
+乘以 |#6|，即调整后的 $z$。否则，将 $|#3|=\frac{\operatorname{atan}
+z}{z}$ 乘以 $|#4|=z$，然后计算适当的 $\frac{\pi}{4}$ 倍数并
+加或减乘积 $|#3|\cdot|#4|$。在
+两种情况下，用
+\cs{@@_fixed_to_float_o:wN} 转换为浮点数。
+###SEG 0030###
+\end{macro}
+
+\subsubsection{反正弦和反余弦}
+
+\begin{macro}[EXP]{\@@_asin_o:w}
+再一次，\pkg{l3fp-parse} 提供的第一个参数是
+\cs{use_i:nn}（若以弧度为单位）和 \cs{use_ii:nn}（若以
+角度为单位）。然后是一个浮点数。$\pm
+0$ 或 \nan{} 的反正弦是相同的浮点数。
+$\pm\infty$ 的反正弦抛出无效操作异常。否则，调用
+与 \cs{@@_acos_o:w} 共用的辅助函数，向其馈送
+关于正在执行什么函数的信息（用于\enquote{无效操作}
+异常）。
+###SEG 0031###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_acos_o:w}
+$\pm 0$ 的反余弦是 $\pi / 2$（角度制下 $90$）。
+$\pm\infty$ 的反余弦抛出无效操作异常。
+\nan{} 的反余弦是其自身。否则，调用与
+\cs{@@_sin_o:w} 共用的辅助函数，告知它是由
+\texttt{acos} 或 \texttt{acosd} 调用的，并准备在后续
+交换一些参数。
+###SEG 0032###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_asin_normal_o:NfwNnnnnw}
+若指数 |#5| 至多为 $0$，操作数在
+$(-1,1)$ 内，操作是允许的：以适当参数
+调用 \cs{@@_asin_auxi_o:NnNww}。若
+数恰好为 $\pm 1$（测试有效是因为我们知道
+$|#5|\geq 1$，$|#6#7|\geq 10000000$，$|#8#9|\geq 0$，等式
+仅对 $\pm 1$ 成立），我们也调用 \cs{@@_asin_auxi_o:NnNww}。
+否则，\cs{@@_use_i:ww} 去掉 \texttt{asin} 辅助函数，
+改为抛出无效操作，因为操作数在
+反正弦或反余弦的定义域之外。
+###SEG 0033###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_asin_auxi_o:NnNww, \@@_asin_isqrt:wn}
+我们计算 $x/\sqrt{1-x^2}$。本函数被 \texttt{asin}
+和 \texttt{acos} 使用，也被 \texttt{acsc} 和 \texttt{asec} 在
+取操作数的逆之后使用，因此它必须操作扩展精度
+数。首先将 $1-x^2$ 计算为 $(1+x)(1-x)$：这在 $x=1$
+附近表现更好。我们用定点
+数做加减法（它们没有为扩展精度浮点数实现），
+但回到扩展精度浮点数来相乘并计算
+逆平方根 $1/\sqrt{1-x^2}$。最后，乘以
+（正）扩展精度浮点数 $\lvert x\rvert$，并将
+（带符号）结果和数 $+1$ 作为参数馈送给反正切
+函数。计算反余弦时，参数
+$x/\sqrt{1-x^2}$ 和 $+1$ 被 |#2| 交换
+（这种情况下是 \cs{@@_reverse_args:Nww}），在
+\cs{@@_atan_test_o:NwwNwwN} 被求值之前。注意反正切
+函数要求归一化参数，因此需要
+在 \texttt{ep_mul} 之后使用 \texttt{ep_to_ep} 和 \texttt{continue}。
+###SEG 0034###
+\end{macro}
+
+\subsubsection{反余割和反正割}
+
+\begin{macro}[EXP]{\@@_acsc_o:w}
+情况主要由 |#2| 标记，除了当 |#2| 为 $2$ 时：此时我们
+使用 |#3#2|，当数为 $+\infty$ 时它是 $02=2$，
+当数为 $-\infty$ 时它是 $22$。$\pm 0$ 的反余割
+抛出无效操作异常。
+$\pm\infty$ 的反余割是 $\pm 0$，符号相同。
+\nan{} 的反余割是其自身。否则，\cs{@@_acsc_normal_o:NfwNnw} 做更多
+测试，保留函数名（\texttt{acsc} 或 \texttt{acscd}）
+作为无效操作异常的参数。
+###SEG 0035###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_asec_o:w}
+$\pm 0$ 的反正割抛出无效操作异常。
+$\pm\infty$ 的反正割是 $\pi / 2$（角度制下 $90$）。
+\nan{} 的反正割是其自身。否则，做更多测试，
+保留函数名 \texttt{asec}（或 \texttt{asecd}）作为
+无效操作异常的参数，以及一个
+\cs{@@_reverse_args:Nww}，紧跟在
+\cs{@@_acos_o:w} 中出现的那个之后。
+###SEG 0036###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_acsc_normal_o:NfwNnw}
+若指数为非正，操作数的绝对值小于 $1$，
+这始终是无效操作：报错。
+否则，计算操作数的逆，并将其馈送给
+\cs{@@_asin_auxi_o:NnNww}（带所有适当参数）。这
+借助以下公式计算我们想要的
+$\operatorname{acsc}(x)=\operatorname{asin}(1/x)$ 和
+$\operatorname{asec}(x)=\operatorname{acos}(1/x)$。
+###SEG 0037###
+\end{macro}
+
+###SEG 0038###
+
+\end{implementation}
+
+\PrintChanges
+
+\PrintIndex

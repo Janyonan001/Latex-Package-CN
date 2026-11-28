@@ -1,0 +1,200 @@
+###SEG 0135###
+\end{variable}
+
+\subsubsection{框架}
+
+这个阶段是把已编译的正则表达式转换为 \textsc{nfa}。
+该 \textsc{nfa} 的每个状态存于一个 \tn{toks} 中。
+可能出现在该 \tn{toks} 中的操作有：
+\begin{itemize}
+\item \cs{@@_action_start_wildcard:N} \meta{布尔值}，插入在
+正则表达式的开头；取 \texttt{true} 的
+\meta{布尔值} 使其不锚定。
+\item \cs{@@_action_success:} 标记该 \textsc{nfa} 的
+出口状态。
+\item \cs{@@_action_cost:n} \Arg{位移}，是从当前
+\meta{状态} 到 $\meta{状态}+\meta{位移}$ 的转移，它
+消耗当前字符：目标状态被保存，在
+下一个位置匹配时会再次被考虑。
+\item \cs{@@_action_free:n} \Arg{位移} 与
+\cs{@@_action_free_group:n} \Arg{位移} 是自由转移，
+它们立即执行该 \textsc{nfa} 中状态
+$\meta{状态}+\meta{位移}$ 的动作。它们的区别在于
+检测与避免无限循环的方式。眼下我们只需
+知道：转移回分组开头时必须使用
+\texttt{group} 变体。
+\item \cs{@@_action_submatch:nN} \Arg{分组} \meta{键}，其中
+\meta{键} 为 |<| 或 |>|，表示编号为 \meta{分组} 的
+分组的开始或结束。这会把查询中的当前位置
+存为 \meta{键} 子匹配边界。
+\item 上述某个动作，置于一个条件内部。
+\end{itemize}
+
+我们在构建时努力保持以下性质。
+\begin{itemize}
+\item 当前捕获分组为
+$\text{\texttt{capturing_group}}-1$；若现在开一个分组，
+它将被标记为 \texttt{capturing_group}。
+\item 最后分配的状态为 $\text{\texttt{max_state}}-1$，因此
+\texttt{max_state} 是一个空闲状态。
+\item \texttt{left_state} 指向当前分组或最后一个字符类
+左侧的某个状态。
+\item \texttt{right_state} 指向一个新建的
+空状态，有若干转移通向它。
+\item \texttt{left/right} 序列持有嵌套分组相应端点
+的列表。
+\end{itemize}
+
+\begin{macro}{\@@_build:n, \@@_build_aux:Nn, \@@_build:N, \@@_build_aux:NN}
+\texttt{n} 型函数首先编译其参数。重置一些
+变量。分配两个状态，并在状态 $0$ 中
+放入一个通配符（转移到状态 $1$ 与状态 $0$）。然后在一个
+编号为 $0$ 的（捕获）分组内构建该正则表达式（即
+\texttt{capturing_group} 的当前值）。最后，若匹配到达
+最后一个状态，则成功。辅助函数的参数
+|#1| 取 \texttt{false} 时会抑制该通配符并使
+匹配锚定：用于 \cs{peek_regex:nTF} 及类似情形。
+###SEG 0136###
+\end{macro}
+
+\begin{variable}{\g_@@_case_int}
+在 \cs{regex_match_case:nn} 及相关函数中
+成功匹配的情形编号。
+###SEG 0137###
+\end{variable}
+
+\begin{variable}{\l_@@_case_max_group_int}
+在 \cs{regex_match_case:nn} 及相关函数的参数中，
+任意 \meta{正则表达式} 所出现的最大分组编号。
+###SEG 0138###
+\end{variable}
+
+\begin{macro}{\@@_case_build:n, \@@_case_build:e, \@@_case_build_aux:Nn, \@@_case_build_loop:n}
+见 \cs{@@_build:n}，但带一个循环。
+###SEG 0139###
+\end{macro}
+
+\begin{macro}{\@@_build_for_cs:n}
+匹配代码依赖一些全局 intarray 变量，但只
+使用其条目的一个范围。具体地，
+\begin{itemize}
+\item \cs{g_@@_state_active_intarray}，从 \cs{l_@@_min_state_int}
+到 $\cs{l_@@_max_state_int}-1$；
+\end{itemize}
+在这次对匹配代码的嵌套调用中，我们需要该范围的
+新版本涉及 intarray 变量的全新条目，
+因此我们
+先把（新的）\cs{l_@@_min_state_int} 设为（旧的）
+\cs{l_@@_max_state_int}，以使用更高的条目。
+
+用正则表达式匹配一个控制序列时，我们不插入通配符，
+我们在末尾锚定；并且由于忽略子匹配，
+无需用一个分组把该表达式围起来。然而，为了让分支
+在外层正常工作，我们需要把相应的
+\texttt{left} 与 \texttt{right} 状态放进它们的序列。
+###SEG 0140###
+\end{macro}
+
+\subsubsection{构建 \textsc{nfa} 的辅助函数}
+
+\begin{macro}{\@@_push_lr_states:, \@@_pop_lr_states:}
+构建正则表达式时，我们不靠 \TeX{} 分组的帮助，
+自行跟踪指向每个分组
+左端与右端的指针。
+###SEG 0141###
+\end{macro}
+
+\begin{macro}
+{
+\@@_build_transition_left:NNN,
+\@@_build_transition_right:nNn
+}
+使用函数 |#1| 添加一条从 |#2| 到 |#3| 的转移。
+\texttt{left} 函数用于较高优先级的转移，
+\texttt{right} 函数用于较低优先级的转移（这些
+转移稍后执行）。签名不同是为了反映
+之后用法的不同。这两个函数都还可以优化。
+###SEG 0142###
+\end{macro}
+
+\begin{macro}{\@@_build_new_state:}
+向该 \textsc{nfa} 添加一个新的空状态。然后更新
+\texttt{left}、\texttt{right} 与 \texttt{max} 状态，使
+\texttt{right} 状态成为新的空状态，而 \texttt{left}
+状态指向先前那个\enquote{当前}状态。
+###SEG 0143###
+\end{macro}
+
+\begin{macro}{\@@_build_transitions_laziness:NNNNN}
+此函数创建一个新状态，并放置两条从
+旧的当前状态出发的转移。转移的顺序
+由 |#1| 控制：懒惰量词为真，贪婪
+量词为假。
+###SEG 0144###
+\end{macro}
+
+\subsubsection{构建字符类}
+
+\begin{macro}{\@@_class:NnnnN}
+\begin{macro}[rEXP]{\@@_tests_action_cost:n}
+参数为：\meta{布尔值} \Arg{检验} \Arg{最少次数} \Arg{额外次数}
+\meta{懒惰性}。首先把各检验连同末尾的
+\cs{@@_action_cost:n} 一起存入：肯定字符类放入
+\cs{@@_break_point:TF} 的 true 分支，否定字符类放入
+false 分支。整数 \meta{额外次数} 对固定
+重复为 $0$，对无界重复为 $-1$，对重复范围为
+$\meta{最大值}-\meta{最小值}$。
+###SEG 0145###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_class_repeat:n}
+这用于固定次数的重复。为
+每次重复构建一个状态，各带一条由我们已收集的
+检验控制的转移。|#1|${}=0$ 次重复时也完全正常：
+什么都不构建。
+###SEG 0146###
+\end{macro}
+
+\begin{macro}{\@@_class_repeat:nN}
+这实现单个字符类的无界重复（例如
+量词 |*| 与 |+|）。若重复的最少数 |#1|
+为 $0$，则构建一条由这些检验控制、从当前状态
+到其自身的转移，以及一条到新状态的
+自由转移（因此跳过这些检验）。否则，调用
+\cs{@@_class_repeat:n} 生成匹配 |#1| 次重复的代码，
+并添加从最后一个状态到前一个状态、
+以及到一个新状态的自由转移。两种情形下，转移顺序
+都由懒惰布尔值 |#2| 控制。
+###SEG 0147###
+\end{macro}
+
+\begin{macro}{\@@_class_repeat:nnN}
+我们要构建匹配从 |#1| 到 $|#1|+|#2|$
+次重复的代码。先匹配 |#1| 次重复（可以为 $0$）。
+把下一个构造的最终状态计算为 \texttt{a}。构建 $|#2|>0$ 个状态，
+每个都带一条由检验控制、指向下一个状态的转移，以及
+一条指向最终状态 \texttt{a} 的转移。计算
+\texttt{a} 是安全的，因为状态是从 \texttt{max_state} 起按顺序
+分配的。
+###SEG 0148###
+\end{macro}
+
+\subsubsection{构建分组}
+
+\begin{macro}{\@@_group_aux:nnnnN}
+参数：\Arg{标记} \Arg{内容} \Arg{最少次数} \Arg{额外次数}
+\meta{懒惰性}。若 \meta{最少次数} 为 $0$，我们需要在
+构建该分组之前添加一个状态，使跳过该分组的线程
+不会同时设置子匹配的起点。再加一个
+状态之后，\texttt{left_state} 是该分组的左端，
+所有分支都从这里发源；\texttt{right_state} 是该
+分组的右端，所有分支都在该
+状态结束。我们保存这两个整数，供每个分支查询；
+我们为该分组的内容 |#2| 构建 \textsc{nfa} 状态，
+然后忘掉这两个整数。完成后执行
+重复：恰好 |#3| 次、或 |#3| 次以上、或
+介于 |#3| 与 $|#3|+|#4|$ 次之间，懒惰性为 |#5|。
+\meta{标记} |#1| 用于子匹配跟踪。三个
+辅助函数中的每一个都要求 \texttt{left_state} 与 \texttt{right_state}
+设置得当。

@@ -1,0 +1,860 @@
+===== L3ZH DOC SEGMENT 0000  (24 lines) =====
+\iffalse meta-comment
+
+File: l3text.dtx
+
+Copyright (C) 2020-2026 The LaTeX Project
+
+It may be distributed and/or modified under the conditions of the
+LaTeX Project Public License (LPPL), either version 1.3c of this
+license or (at your option) any later version.  The latest version
+of this license is in the file
+
+https://www.latex-project.org/lppl.txt
+
+This file is part of the "l3kernel bundle" (The Work in LPPL)
+and all files in that bundle must be distributed together.
+
+-----------------------------------------------------------------------
+
+The development version of the bundle can be found at
+
+https://github.com/latex3/latex3
+
+for those people who are interested.
+
+===== L3ZH DOC SEGMENT 0001  (59 lines) =====
+\fi
+
+\title{^^A
+The \pkg{l3text} module\\ Text processing^^A
+}
+
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+This module deals with manipulation of (formatted) text; such material is
+comprised of a restricted set of token list content. The functions provided
+here concern conversion of textual content for example in case changing,
+generation of bookmarks and extraction to tags. All of the major functions
+operate by expansion. Begin-group and end-group tokens in the \meta{text}
+are normalized and become |{| and |}|, respectively.
+
+\section{Expanding text}
+
+\begin{function}[EXP, added = 2020-01-02, updated = 2023-06-09]
+{\text_expand:n}
+\begin{syntax}
+\cs{text_expand:n} \Arg{text}
+\end{syntax}
+Takes user input \meta{text} and expands the content.
+Protected commands (typically
+formatting) are left in place, and no processing of
+math mode material (as delimited by pairs given in
+\cs{l_text_math_delims_tl} or as the argument to commands listed
+in \cs{l_text_math_arg_tl}) takes place. Commands which are neither engine-
+nor \LaTeX{}-protected are expanded exhaustively.
+Any commands listed in \cs{l_text_expand_exclude_tl} are excluded from
+expansion, as are those in \cs{l_text_case_exclude_arg_tl} and
+\cs{l_text_math_arg_tl}.
+\end{function}
+
+\begin{function}[added = 2020-01-22]
+{
+\text_declare_expand_equivalent:Nn ,
+\text_declare_expand_equivalent:cn
+}
+\begin{syntax}
+\cs{text_declare_expand_equivalent:Nn} \meta{cmd} \Arg{replacement}
+\end{syntax}
+Declares that the \meta{replacement} tokens should be used whenever the
+\meta{cmd} (a single token) is encountered. The \meta{replacement} tokens
+should be expandable. A token can be \enquote{replaced} by itself if
+the defined replacement wraps it in \cs{exp_not:n}, for example
+===== L3ZH DOC SEGMENT 0002  (43 lines) =====
+\end{function}
+
+\section{Case changing}
+
+\begin{function}[EXP, added = 2019-11-20, updated = 2023-07-08]
+{
+\text_lowercase:n,  \text_uppercase:n,  \text_titlecase_all:n,
+\text_titlecase_first:n,
+\text_lowercase:nn, \text_lowercase:Vn, \text_lowercase:en,
+\text_uppercase:nn, \text_uppercase:Vn, \text_uppercase:en,
+\text_titlecase_all:nn, \text_titlecase_all:Vn,
+\text_titlecase_all:en,
+\text_titlecase_first:nn, \text_titlecase_first:Vn,
+\text_titlecase_first:en
+}
+\begin{syntax}
+\cs{text_uppercase:n}  \Arg{tokens}
+\cs{text_uppercase:nn} \Arg{BCP-47} \Arg{tokens}
+\end{syntax}
+Takes user input \meta{text} first applies \cs{text_expand:n}, then
+transforms the case of character tokens as specified by the
+function name. The category code of letters are not changed by this
+process when Unicode engines are used; in $8$-bit engines, case changed
+charters in the ASCII range will have the current prevailing category code,
+while those outside of it will be represented by active characters.
+\end{function}
+
+Upper- and lowercase have the obvious meanings. Titlecasing may be regarded
+informally as converting the first \emph{non-space} character of the
+\meta{tokens} to uppercase. However, the process is more complex
+than this as there are some situations where a single lowercase character
+maps to a special form, for example \texttt{ij} in Dutch which becomes
+\texttt{IJ}. There are two functions available for titlecasing: one which
+applies the change to each \enquote{word} and a second which only applies
+at the start of the input. (Here, \enquote{word} boundaries are spaces:
+at present, full Unicode word breaking is not attempted.)
+
+Importantly, notice that these functions are intended for working with
+user \emph{text for typesetting}. For case changing programmatic data see
+the \pkg{l3str} module and discussion there of \cs{str_lowercase:n},
+\cs{str_uppercase:n} and \cs{str_casefold:n}.
+
+Case changing does not take place within math mode material so for example
+===== L3ZH DOC SEGMENT 0003  (1 lines) =====
+becomes
+===== L3ZH DOC SEGMENT 0004  (360 lines) =====
+
+The first mandatory argument of commands listed in
+\cs{l_text_case_exclude_arg_tl}
+is excluded from case changing; the latter are entirely non-textual
+content (such as labels).
+
+The standard mappings
+here follow those defined by the \href{http://www.unicode.org}^^A
+{Unicode Consortium} in \texttt{UnicodeData.txt} and
+\texttt{SpecialCasing.txt}. For \pTeX{}, only the ASCII range is
+covered as the engine treats input outside of this range as east Asian.
+
+Locale-sensitive conversions are enabled using the \meta{BCP-47}
+argument, and follow Unicode Consortium guidelines. Currently, the
+locale strings recognized for special handling are as follows.
+\begin{itemize}
+\item Armenian (\texttt{hy} and \texttt{hy-x-yiwn})
+The setting \texttt{hy} maps the codepoint U+0587, the ligature of
+letters ech and yiwn, to the codepoints for capital ech and vew
+when uppercasing: this follows the spelling reform which is used
+in Armenia. The alternative \texttt{hy-x-yiwn} maps U+0587 to
+capital ech and yiwn on uppercasing (also the output if Armenian
+is not selected at all).
+\item Azeri and Turkish (\texttt{az} and \texttt{tr}).
+The case pairs I/i-dotless and I-dot/i are activated for these
+languages. The combining dot mark is removed when lowercasing
+I-dot and introduced when upper casing i-dotless.
+\item German (\texttt{de-x-eszett}).
+An alternative mapping for German in which the lowercase
+\emph{Eszett} maps to a \emph{gro\ss{}es Eszett}.
+\item Greek (\texttt{el}).
+Removes accents from Greek letters when uppercasing; titlecasing
+leaves accents in place. A variant \texttt{el-x-iota} is available
+which converts the \textit{ypogegrammeni} (subscript muted iota)
+to capital iota when uppercasing: the standard version retains the
+subscript versions.
+\item Lithuanian (\texttt{lt}).
+The lowercase letters i and j should retain a dot above when the
+accents grave, acute or tilde are present. This is implemented for
+lowercasing of the relevant uppercase letters both when input as
+single Unicode codepoints and when using combining accents. The
+combining dot is removed when uppercasing in these cases. Note that
+\emph{only} the accents used in Lithuanian are covered: the behavior
+of other accents are not modified.
+\item Medieval Latin (\texttt{la-x-medieval}).
+The characters |u| and |V| are interchanged on case changing.
+\item Dutch (\texttt{nl}).
+Capitalization of \texttt{ij} at the beginning of titlecased
+input produces \texttt{IJ} rather than \texttt{Ij}.
+\end{itemize}
+
+Determining whether non-letter characters at the start of text should count
+as the uppercase element is controllable. When
+\cs{l_text_titlecase_check_letter_bool} is \texttt{true}, codepoints which are
+not letters (Unicode general category \texttt{L}) are not changed, and only
+the first \emph{letter} is uppercased.
+When \cs{l_text_titlecase_check_letter_bool} is \texttt{false}, the first
+codepoint is uppercased, irrespective of the general code of the character.
+
+\begin{function}[added = 2022-07-04]
+{\text_declare_case_equivalent:Nn}
+\begin{syntax}
+\cs{text_declare_case_equivalent:Nn} \meta{cmd} \Arg{replacement}
+\end{syntax}
+Declares that the \meta{replacement} tokens should be used whenever the
+\meta{cmd} (a single token) is encountered during case changing.
+\end{function}
+
+\begin{function}[added = 2023-04-11, updated = 2023-04-20]
+{
+\text_declare_lowercase_mapping:nn  ,
+\text_declare_lowercase_mapping:nnn ,
+\text_declare_titlecase_mapping:nn  ,
+\text_declare_titlecase_mapping:nnn ,
+\text_declare_uppercase_mapping:nn  ,
+\text_declare_uppercase_mapping:nnn
+}
+\begin{syntax}
+\cs{text_declare_lowercase_mapping:nn} \Arg{codepoint} \Arg{replacement}
+\cs{text_declare_lowercase_mapping:nnn} \Arg{BCP-47} \Arg{codepoint} \\
+~~\Arg{replacement}
+\end{syntax}
+Declares that the \meta{replacement} tokens should be used when case mapping
+the \meta{codepoint}, rather than the standard mapping given in the
+Unicode data files. The \texttt{nnn} version takes a BCP-47 tag, which
+can be used to specify that the customization only applies to that
+locale.
+\end{function}
+
+\begin{function}[added = 2025-06-24]
+{
+\text_declare_lowercase_exclusion:n ,
+\text_declare_titlecase_exclusion:n ,
+\text_declare_uppercase_exclusion:n
+}
+\begin{syntax}
+\cs{text_declare_lowercase_exclusion:n} \Arg{word}
+\end{syntax}
+Declares that the \meta{word} is excluded from case changing for the
+appropriate operation.
+\end{function}
+
+\begin{function}[EXP, added = 2022-07-04]{\text_case_switch:nnnn}
+\begin{syntax}
+\cs{text_case_switch:nnnn} \Arg{normal} \Arg{upper} \Arg{lower} \Arg{title}
+\end{syntax}
+Context-sensitive function which will expand to one of the \meta{normal},
+\meta{upper}, \meta{lower} or \meta{title} tokens depending on the current
+case changing operation. Outside of case changing, the \meta{normal} tokens
+are produced. Within case changing, the appropriate mapping tokens are
+inserted.
+\end{function}
+
+\section{Removing formatting from text}
+
+\begin{function}[EXP, added = 2020-03-05, updated = 2020-05-14]
+{\text_purify:n, \text_purify:V, \text_purify:v}
+\begin{syntax}
+\cs{text_purify:n} \Arg{text}
+\end{syntax}
+Takes user input \meta{text} and expands as described for
+\cs{text_expand:n}, then removes all functions from the resulting
+text. Math mode material (as delimited by pairs given in
+\cs{l_text_math_delims_tl} or as the argument to commands listed in
+\cs{l_text_math_arg_tl}) is left contained in a pair of |$| delimiters.
+Non-expandable functions present in the \meta{text} must either have a
+defined equivalent (see \cs{text_declare_purify_equivalent:Nn}) or will
+be removed from the result. Implicit tokens are converted to their
+explicit equivalent.
+\end{function}
+
+\begin{function}[added = 2020-03-05]
+{
+\text_declare_purify_equivalent:Nn ,
+\text_declare_purify_equivalent:Ne
+}
+\begin{syntax}
+\cs{text_declare_purify_equivalent:Nn} \meta{cmd} \Arg{replacement}
+\end{syntax}
+Declares that the \meta{replacement} tokens should be used whenever the
+\meta{cmd} (a single token) is encountered. The \meta{replacement} tokens
+should be expandable.
+\end{function}
+
+\section{Control variables}
+
+\begin{variable}{\l_text_math_arg_tl}
+Lists commands present in the \meta{text} where the argument of the
+command should be treated as math mode material. The treatment here is
+similar to \cs{l_text_math_delims_tl} but for a command rather than
+paired delimiters.
+\end{variable}
+
+\begin{variable}{\l_text_math_delims_tl}
+Lists pairs of tokens which delimit (in-line) math mode content; such
+content \emph{may} be excluded from processing.
+\end{variable}
+
+\begin{variable}{\l_text_case_exclude_arg_tl}
+Lists commands where the first mandatory argument is excluded from
+case changing.
+\end{variable}
+
+\begin{variable}{\l_text_expand_exclude_tl}
+Lists commands which are excluded from expansion. This protection
+includes everything up to and including their first braced argument.
+\end{variable}
+
+\begin{variable}{\l_text_titlecase_check_letter_bool}
+Controls how the start of titlecasing is handled: when \texttt{true}, the
+first \emph{letter} in text is considered. The standard setting is
+\texttt{true}.
+\end{variable}
+
+\section{Mapping to text}
+
+Grapheme splitting is implemented using the algorithm described in Unicode
+Standard Annex \#29. This includes support for extended grapheme clusters.
+Leading line feeds or carriage returns will be dropped due to standard
+\TeX{} processing. At present extended pictograms are
+not supported: these may be added in a future release. Some aspects of Indic
+grapheme breaking, introduced in Unicode~15, are also currently absent.
+In these functions, math mode is treated as a single indivisible unit,
+i.e.~one \enquote{word} or grapheme.
+
+\begin{function}[rEXP, added = 2022-08-04, updated = 2025-07-11]
+{\text_map_function:nN}
+\begin{syntax}
+\cs{text_map_function:nN} \Arg{text} \meta{function}
+\end{syntax}
+This takes the user input in \meta{text} and expands it as with
+\cs{text_expand:n}; it then maps over the \emph{graphemes} within the
+result, passing each grapheme to the \meta{function}.
+Broadly a grapheme is a \enquote{user perceived character}:
+the Unicode Consortium describe the decomposition of input to
+graphemes in depth, and the approach used here implements that
+algorithm. The \meta{function} should accept one argument as
+\meta{balanced text}: this may comprise codepoints or it may be a
+control sequence.
+With $8$-bit engines, the codepoint(s) themselves may of course be
+made up of multiple bytes: the mapping will pass the correct codepoints
+independent of the engine in use.
+See also \cs{text_map_inline:nn}.
+\end{function}
+
+\begin{function}[rEXP, added = 2025-06-22, updated = 2025-07-11]{\text_map_tokens:nn}
+\begin{syntax}
+\cs{text_map_tokens:nn} \Arg{text} \Arg{code}
+\end{syntax}
+This takes the user input in \meta{text} and expands it as with
+\cs{text_expand:n}; it then maps over the \emph{graphemes} within the
+result, passing each grapheme to the \meta{code} as a trailing brace group.
+Broadly a grapheme is a \enquote{user perceived character}:
+the Unicode Consortium describe the decomposition of input to
+graphemes in depth, and the approach used here implements that
+algorithm. The \meta{code} should accept one argument as
+\meta{balanced text}: this may comprise codepoints or it may be a
+control sequence.
+With $8$-bit engines, the codepoint(s) themselves may of course be
+made up of multiple bytes: the mapping will pass the correct codepoints
+independent of the engine in use.
+See also \cs{text_map_inline:nn}.
+\end{function}
+
+\begin{function}[added = 2022-08-04, updated = 2025-07-11]{\text_map_inline:nn}
+\begin{syntax}
+\cs{text_map_inline:nn} \Arg{text} \Arg{inline function}
+\end{syntax}
+This takes the user input in \meta{text} and expands it as with
+\cs{text_expand:n}; it then maps over the \emph{graphemes} within the
+result, passing each grapheme to the \meta{inline function}.
+Broadly a grapheme is a \enquote{user perceived character}:
+the Unicode Consortium describe the decomposition of input to
+graphemes in depth, and the approach used here implements that
+algorithm. The \meta{inline function} should consist of code which
+receives the grapheme as \meta{balanced text}: this may comprise
+codepoints or it may be a control sequence.
+With $8$-bit engines, the codepoint(s) themselves may of course be
+made up of multiple bytes: the mapping will pass the correct codepoints
+independent of the engine in use.
+See also \cs{text_map_function:nN}.
+\end{function}
+
+Word breaking is implemented using the standard algorithm described in Unicode
+Standard Annex \#29. Leading line feeds or carriage returns will be dropped due
+to standard \TeX{} processing. Spaces are always
+considered a break even if immediately followed by an extending character.
+At present extended pictograms are not supported: these may be added in a future
+release. Language-based tailoring may be added in a future release: at present
+the algorithm is exactly that described in the annex.
+
+\begin{function}[rEXP, added = 2025-02-12, updated = 2025-07-11]{\text_words_map_function:nN}
+\begin{syntax}
+\cs{text_words_map_function:nN} \Arg{text} \meta{function}
+\end{syntax}
+This takes the user input in \meta{text} and expands it as with
+\cs{text_expand:n}; it then maps over the \emph{words} within the
+result, passing each word to the \meta{function}. Word boundaries are
+determined using the standard algorithm described by the Unicode
+Consortium. The \meta{function} should accept one argument as
+\meta{balanced text}: this may comprise codepoints or it may be a
+control sequence. With $8$-bit engines, the codepoint(s) themselves
+may of course be made up of multiple bytes: the mapping will pass the
+correct codepoints independent of the engine in use.
+See also \cs{text_words_map_inline:nn}.
+\end{function} 
+
+\begin{function}[rEXP, added = 2025-06-22, updated = 2025-07-11]{\text_words_map_tokens:nn}
+\begin{syntax}
+\cs{text_words_map_tokens:nn} \Arg{text} \Arg{code}
+\end{syntax}
+This takes the user input in \meta{text} and expands it as with
+\cs{text_expand:n}; it then maps over the \emph{words} within the
+result, passing each word to the \meta{code} as a trailing brace
+group. Word boundaries are
+determined using the standard algorithm described by the Unicode
+Consortium. The \meta{code} should accept one argument as
+\meta{balanced text}: this may comprise codepoints or it may be a
+control sequence. With $8$-bit engines, the codepoint(s) themselves
+may of course be made up of multiple bytes: the mapping will pass the
+correct codepoints independent of the engine in use.
+See also \cs{text_words_map_inline:nn}.
+\end{function} 
+
+\begin{function}[rEXP, added = 2025-02-12, updated = 2025-07-11]{\text_words_map_inline:nn}
+\begin{syntax}
+\cs{text_words_map_inline:nn} \Arg{text} \Arg{inline function}
+\end{syntax}
+This takes the user input in \meta{text} and expands it as with
+\cs{text_expand:n}; it then maps over the \emph{words} within the
+result, passing each word to the \meta{function}. Word boundaries are
+determined using the standard algorithm described by the Unicode
+Consortium. The \meta{inline function} should consist of code that will
+accept one argument as \meta{balanced text}: this may comprise codepoints
+or it may be a control sequence. With $8$-bit engines, the codepoint(s)
+themselves may of course be made up of multiple bytes: the mapping will
+pass the correct codepoints independent of the engine in use.
+See also \cs{text_words_map_function:nN}.
+\end{function} 
+
+\begin{function}[EXP, added = 2022-08-04]
+{\text_map_break:, \text_map_break:n}
+\begin{syntax}
+\cs{text_map_break:}
+\cs{text_map_break:n} \Arg{code}
+\end{syntax}
+Used to terminate a \cs[no-index]{text_map_\ldots} or
+\cs[no-index]{text_words_map_\ldots} function before all
+entries in the \meta{text} have been processed. This
+normally takes place within a conditional statement.
+\end{function}
+
+\subsection{Support utilities}
+
+Implementing text functions requires some support interfaces which do not
+directly handle text input but are best provided in this module.
+
+\begin{function}[rEXP, added = 2026-02-06]{\text_bcp_parse:n}
+\begin{syntax}
+\cs{text_bcp_parse:n} \Arg{BCP~47}
+\end{syntax}
+Used to parse a BCP~47 string to allow branching in text processing:
+see \url{https://en.wikipedia.org/wiki/IETF_language_tag} for an
+introduction to BCP~47 tags. The \meta{BCP~47} input is converted to a
+string and parsed such that full expansion results in seven brace
+groups for any valid input. Other than the first brace group,
+these may be empty. Where multiple subtags are allowed for one type
+(for example variant), nested brace groups are created. The full list
+is
+\begin{enumerate}
+\item The language subtag, for example |en| (English) or |gsw|
+(Swiss German/Schweizerdeutsch); this is the only required subtag
+and so will always have content if the input was valid.
+\item Extended language subtags: may contain up to three
+brace groups for these subtags, for example |en-419|
+will product |{419}| as the content of this subtag.
+\item The script subtag, for example |Latn|
+\item The region subtag, for example |GB|
+\item Variant subtags: contains an open-ended list of braced
+groups, each containing one variant.
+\item Extension subtags. The result here will comprise of the
+extension identifier (a single letter) followed by a brace
+group containing nested brace groups of each subtag. For example,
+the full input |gsw-u-sd-chzh| (Swiss German as used in the Canton
+of Zurich) would result in the extension subtag group containing
+|u{{sd}{chzh}}|.
+\item Private-use subtags: contains an open-ended list of braced
+groups, each containing one private subtag.
+\end{enumerate}
+Whilst the result of expansion is a token list, the parsed material is
+detokenized, i.e.~all category code 12 (spaces are not possible). The
+output of the function is case folded.
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3text} implementation}
+
+===== L3ZH DOC SEGMENT 0005  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0006  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0007  (5 lines) =====
+
+\subsection{Internal auxiliaries}
+
+\begin{variable}{\s_@@_stop}
+Internal scan marks.
+===== L3ZH DOC SEGMENT 0008  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\q_@@_nil}
+Internal quarks.
+===== L3ZH DOC SEGMENT 0009  (4 lines) =====
+\end{variable}
+
+\begin{macro}[pTF]{\@@_quark_if_nil:n}
+Branching quark conditional.
+===== L3ZH DOC SEGMENT 0010  (4 lines) =====
+\end{macro}
+
+\begin{variable}{\q_@@_recursion_tail,\q_@@_recursion_stop}
+Internal recursion quarks.
+===== L3ZH DOC SEGMENT 0011  (4 lines) =====
+\end{variable}
+
+\begin{macro}[EXP]{\@@_use_i_delimit_by_q_recursion_stop:nw}
+Functions to gobble up to a quark.
+===== L3ZH DOC SEGMENT 0012  (5 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_if_q_recursion_tail_stop_do:Nn}
+\begin{macro}[EXP]{\@@_if_q_recursion_tail_stop_do:nn}
+Functions to query recursion quarks.
+===== L3ZH DOC SEGMENT 0013  (5 lines) =====
+\end{macro}
+\end{macro}
+
+\begin{variable}{\s_@@_recursion_tail,\s_@@_recursion_stop}
+Internal scan marks quarks.
+===== L3ZH DOC SEGMENT 0014  (4 lines) =====
+\end{variable}
+
+\begin{macro}[EXP]{\@@_use_i_delimit_by_s_recursion_stop:nw}
+Functions to gobble up to a scan mark.
+===== L3ZH DOC SEGMENT 0015  (6 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]{\@@_if_s_recursion_tail_stop_do:Nn}
+Functions to query recursion scan marks. Slower than a quark
+test but needed to avoid issues in the outer expansion loop
+with unterminated \tn{romannumeral} primitives.
+===== L3ZH DOC SEGMENT 0016  (5 lines) =====
+\end{macro}
+
+\subsection{Utilities}
+
+\begin{macro}{\@@_sep:}
+===== L3ZH DOC SEGMENT 0017  (20 lines) =====
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_token_to_explicit:N      ,
+\@@_token_to_explicit_char:N ,
+\@@_token_to_explicit_cs:N   ,
+\@@_token_to_explicit_cs_aux:N
+}
+\begin{macro}[EXP]{\@@_token_to_explicit:n}
+\begin{macro}[EXP]
+{
+\@@_token_to_explicit_auxi:w  ,
+\@@_token_to_explicit_auxii:w ,
+\@@_token_to_explicit_auxiii:w
+}
+The idea here is to take a token and ensure that if it's an implicit
+char, we output the explicit version. Otherwise, the token needs to be
+unchanged. First, we have to split between control sequences and everything
+else.
+===== L3ZH DOC SEGMENT 0018  (3 lines) =====
+For control sequences, we can check for macros versus other cases using
+\cs{if_meaning:w}, then explicitly check for \tn{chardef} and
+\tn{mathchardef}.
+===== L3ZH DOC SEGMENT 0019  (7 lines) =====
+For character tokens, we need to filter out the implicit characters from
+those that are explicit. That's done here, then if necessary we work out
+the category code and generate the char. To avoid issues with alignment
+tabs, that one is done by elimination rather than looking up the code
+explicitly. The trick with finding the charcode is that the \TeX{}
+messages are either \texttt{the \meta{something} character \meta{char}}
+or \texttt{the \meta{type} \meta{char}}.
+===== L3ZH DOC SEGMENT 0020  (7 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_char_catcode:N}
+An idea from \pkg{l3char}: we need to get the category code of
+a specific token, not the general case.
+===== L3ZH DOC SEGMENT 0021  (5 lines) =====
+\end{macro}
+
+\begin{macro}[EXP, TF]{\@@_if_expandable:N}
+Test for tokens that make sense to expand here: that is more
+restrictive than the engine view.
+===== L3ZH DOC SEGMENT 0022  (12 lines) =====
+\end{macro}
+
+\subsection{Codepoint utilities}
+
+For working with codepoints in an engine-neutral way.
+
+\begin{macro}[EXP]{\@@_codepoint_process:nN, \@@_codepoint_process_aux:nN}
+\begin{macro}[EXP]{\@@_codepoint_process:nNN}
+\begin{macro}[EXP]{\@@_codepoint_process:nNNN}
+\begin{macro}[EXP]{\@@_codepoint_process:nNNNN}
+Grab a codepoint and apply some code to it: here |#1| should expect one
+following \emph{balanced text}.
+===== L3ZH DOC SEGMENT 0023  (14 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP, pTF]{\@@_codepoint_compare:nNn}
+\begin{macro}[EXP]
+{\@@_codepoint_from_chars:Nw, \@@_codepoint_from_chars_aux:Nw}
+\begin{macro}[EXP]{\@@_codepoint_from_chars:N}
+\begin{macro}[EXP]{\@@_codepoint_from_chars:NN}
+\begin{macro}[EXP]{\@@_codepoint_from_chars:NNN}
+\begin{macro}[EXP]{\@@_codepoint_from_chars:NNNN}
+Allows comparison for all engines using a first \enquote{character} followed
+by a codepoint.
+===== L3ZH DOC SEGMENT 0024  (11 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{Configuration variables}
+
+\begin{variable}[deprecated]{\l_text_accents_tl, \l_text_letterlike_tl}
+Used to be used for excluding these ideas from expansion: now deprecated.
+===== L3ZH DOC SEGMENT 0025  (5 lines) =====
+\end{variable}
+
+\begin{variable}{\l_text_case_exclude_arg_tl}
+Non-text arguments, including covering the case of \tn{protected@edef}
+applied to \cs{cite}.
+===== L3ZH DOC SEGMENT 0026  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\l_text_math_arg_tl}
+Math mode as arguments.
+===== L3ZH DOC SEGMENT 0027  (4 lines) =====
+\end{variable}
+
+\begin{variable}{\l_text_math_delims_tl}
+Paired math mode delimiters.
+===== L3ZH DOC SEGMENT 0028  (5 lines) =====
+\end{variable}
+
+\begin{variable}{\l_text_expand_exclude_tl}
+Commands which need not to expand. We start with a somewhat historical
+list, and tidy up if possible.
+===== L3ZH DOC SEGMENT 0029  (5 lines) =====
+\end{variable}
+
+\begin{macro}{\l_@@_math_mode_tl}
+Used to control math mode output: internal as there is a dedicated
+setter.
+===== L3ZH DOC SEGMENT 0030  (10 lines) =====
+\end{macro}
+
+\subsection{Expansion to formatted text}
+
+\begin{variable}{\c_@@_chardef_space_token, \c_@@_mathchardef_space_token}
+\begin{variable}
+{\c_@@_chardef_group_begin_token, \c_@@_mathchardef_group_begin_token}
+\begin{variable}
+{\c_@@_chardef_group_end_token, \c_@@_mathchardef_group_end_token}
+Markers for implicit char handling.
+===== L3ZH DOC SEGMENT 0031  (56 lines) =====
+\end{variable}
+\end{variable}
+\end{variable}
+
+\begin{macro}[EXP]{\text_expand:n, \@@_expand:n}
+\begin{macro}[EXP]{\@@_expand_result:n}
+\begin{macro}[EXP]{\@@_expand_store:n, \@@_expand_store:o}
+\begin{macro}[EXP]{\@@_expand_store:nw}
+\begin{macro}[EXP]{\@@_expand_end:w}
+\begin{macro}[EXP]{\@@_expand_loop:w}
+\begin{macro}[EXP]{\@@_expand_group:n}
+\begin{macro}[EXP]{\@@_expand_space:w}
+\begin{macro}[EXP]{\@@_expand_N_type:N}
+\begin{macro}[EXP]{\@@_expand_math_search:NNN}
+\begin{macro}[EXP]{\@@_expand_math_loop:Nw}
+\begin{macro}[EXP]{\@@_expand_math_N_type:NN}
+\begin{macro}[EXP]{\@@_expand_math_group:Nn}
+\begin{macro}[EXP]{\@@_expand_math_space:Nw}
+\begin{macro}[EXP]
+{
+\@@_expand_explicit:N ,
+\@@_expand_exclude:N
+}
+\begin{macro}[EXP]{\@@_expand_exclude_switch:Nnnnn}
+\begin{macro}[EXP]{\@@_expand_exclude:nN}
+\begin{macro}[EXP]{\@@_expand_exclude:NN}
+\begin{macro}[EXP]{\@@_expand_exclude:Nw}
+\begin{macro}[EXP]{\@@_expand_exclude:Nnn}
+\begin{macro}[EXP]{\@@_expand_accent:N}
+\begin{macro}[EXP]{\@@_expand_accent:NN}
+\begin{macro}[EXP]{\@@_expand_letterlike:N}
+\begin{macro}[EXP]{\@@_expand_letterlike:NN}
+\begin{macro}[EXP]{\@@_expand_cs:N}
+\begin{macro}[EXP]{\@@_expand_protect:w}
+\begin{macro}[EXP]{\@@_expand_protect:N}
+\begin{macro}[EXP]{\@@_expand_protect:nN}
+\begin{macro}[EXP]{\@@_expand_protect:Nw}
+\begin{macro}[EXP]{\@@_expand_testopt:N}
+\begin{macro}[EXP]{\@@_expand_testopt:NNn}
+\begin{macro}[EXP]{\@@_expand_encoding:N, \@@_expand_encoding_escape:N}
+\begin{macro}[EXP]{\@@_expand_replace:N}
+\begin{macro}[EXP]{\@@_expand_replace:n}
+\begin{macro}[EXP]{\@@_expand_cs_expand:N}
+\begin{macro}[EXP]{\@@_expand_unexpanded:w}
+\begin{macro}[EXP]{\@@_expand_unexpanded_test:w}
+\begin{macro}[EXP]{\@@_expand_unexpanded:N}
+\begin{macro}[EXP]{\@@_expand_unexpanded:n}
+After precautions against |&| tokens, start a simple loop: that of
+course means that \enquote{text} cannot contain the two recursion
+quarks. The loop here must be \texttt{f}-type expandable; we have
+arbitrary user commands which might be protected \emph{and} take
+arguments, and if the expansion code is used in a typesetting
+context, that will otherwise explode. (The same issue applies more
+clearly to case changing: see the example there.) The outer
+loop has to use scan marks as delimiters to protect against
+unterminated \tn{romannumeral} usage in the input.
+===== L3ZH DOC SEGMENT 0032  (2 lines) =====
+The approach to making the code \texttt{f}-type expandable is to usee
+a marker result token and to shuffle the collected tokens
+===== L3ZH DOC SEGMENT 0033  (3 lines) =====
+The main loop is a standard \enquote{tl action}; groups are handled
+recursively, while spaces are just passed through. Thus all of the
+action is in handling \texttt{N}-type tokens.
+===== L3ZH DOC SEGMENT 0034  (8 lines) =====
+The first step in dealing with \texttt{N}-type tokens is to look for
+math mode material: that needs to be left alone. The starting function
+has to be split into two as we need \cs{quark_if_recursion_tail_stop:N}
+first before we can trigger the search. We then look for matching
+pairs of delimiters, allowing for the case where math mode starts
+but does not end. Within math mode, we simply pass all the tokens
+through unchanged, just checking the \texttt{N}-type ones against the
+end marker.
+===== L3ZH DOC SEGMENT 0035  (11 lines) =====
+At this stage, either we have a control sequence or a simple character:
+split and handle. The need to check for non-protected actives arises
+from handling of legacy input encodings: they need to end up in a
+representation we can deal with in further processing. The tests for
+explicit parts of the \LaTeXe{} UTF-8 mechanism cover the case of
+bookmarks, where definitions change and are no longer protected. The
+same is true for \pkg{babel} shorthands. Ideally, all implicit tokens would
+be converted to their explicit equivalents here. However, that runs into
+issues with constructs that use \tn{chardef} or similar tokens. The one
+case we do convert is \cs{exp_stop_f:}, as that is predictable and should
+output a space.
+===== L3ZH DOC SEGMENT 0036  (3 lines) =====
+Next we exclude math commands: this is mainly as there \emph{might} be an
+\cs{ensuremath}. The switching command for case needs special handling
+as it has to work by meaning.
+===== L3ZH DOC SEGMENT 0037  (1 lines) =====
+Accents.
+===== L3ZH DOC SEGMENT 0038  (2 lines) =====
+Another list of exceptions: these ones take no arguments so are
+easier to handle.
+===== L3ZH DOC SEGMENT 0039  (6 lines) =====
+\LaTeXe{}'s \cs{protect} makes life interesting. Where possible, we
+simply remove it and replace with the \enquote{parent} command; of course,
+the \cs{protect} might be explicit, in which case we need to leave it alone.
+That includes the case where it's not even followed by an \texttt{N}-type
+token. There is also the case of a straight \tn{@protected@testopt} to
+cover.
+===== L3ZH DOC SEGMENT 0040  (1 lines) =====
+Deal with encoding-specific commands
+===== L3ZH DOC SEGMENT 0041  (1 lines) =====
+See if there is a dedicated replacement, and if there is, insert it.
+===== L3ZH DOC SEGMENT 0042  (3 lines) =====
+Finally, expand any macros which can be: this then loops back around to
+deal with what they produce. The only issue is if the token is
+\cs{exp_not:n}, as that must apply to the following balanced text.
+===== L3ZH DOC SEGMENT 0043  (14 lines) =====
+Since \cs{exp_not:n} is actually a primitive, it allows a strange syntax
+and it particular the primitive expands what follows and discards spaces
+and \cs{scan_stop:} until finding a braced argument (the opening brace
+can be implicit but we will not support this here).  Here, we repeatedly
+|f|-expand after such an \cs{exp_not:n}, and test what follows.  If
+it is a brace group, then we found the intended argument of
+\cs{exp_not:n}.  If it is a space, then the next |f|-expansion will
+eliminate it.  If it is an |N|-type token then
+\cs{@@_expand_unexpanded:N} leaves the token to be expanded if it is
+expandable, and otherwise removes it, assuming that it is
+\cs{scan_stop:}.  This silently hides errors when \cs{exp_not:n} is
+incorrectly followed by some non-expandable token other than
+\cs{scan_stop:}, but this should be pretty rare, and there is no good
+error recovery anyways.
+===== L3ZH DOC SEGMENT 0044  (46 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{
+\text_declare_expand_equivalent:Nn ,
+\text_declare_expand_equivalent:cn
+}
+Create equivalents to allow replacement.
+===== L3ZH DOC SEGMENT 0045  (3 lines) =====
+\end{macro}
+
+Prevent expansion of various standard values.
+===== L3ZH DOC SEGMENT 0046  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0047  (4 lines) =====
+
+\end{implementation}
+
+\PrintIndex

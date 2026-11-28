@@ -1,0 +1,142 @@
+###SEG 0026###
+\end{macro}
+
+\subsection{模型转换}
+
+\begin{macro}{\@@_convert:nnN, \@@_convert:VVN}
+\begin{macro}{\@@_convert:nnnN, \@@_convert:nVnN, \@@_convert:nnVN}
+\begin{macro}[EXP]
+{
+\@@_convert_gray_gray:w,
+\@@_convert_gray_rgb:w,
+\@@_convert_gray_cmyk:w,
+\@@_convert_cmyk_gray:w,
+\@@_convert_cmyk_rgb:w,
+\@@_convert_cmyk_cmyk:w,
+\@@_convert_rgb_gray:w,
+\@@_convert_rgb_rgb:w,
+\@@_convert_rgb_cmyk:w
+}
+\begin{macro}[EXP]{\@@_convert_rgb_cmyk:nnn}
+\begin{macro}[EXP]{\@@_convert_rgb_cmyk:nnnn}
+模型转换使用基础模型的标准公式进行，
+如 \pkg{xcolor} 手册所述（另见《\emph{PostScript
+语言参考手册}》）。对于其他模型，直接转换可能未定义，
+因此必要时我们经由回退模型。
+###SEG 0027###
+这些颇为奇怪的值基于 \textsc{ntsc} 电视：这组值
+用于 |cmyk| 转换。
+###SEG 0028###
+从 |rgb| 到 |cmyk| 的转换最复杂：这是一个两步
+过程，需要\emph{生成黑版}与\emph{去除底色}
+函数。PostScript 参考把它们描述为
+与设备相关，但遵循 \pkg{xcolor}，我们假设它们是线性的。
+此外，由于在此使用非单位矩阵的可能性
+极小，我们简化并把这两个概念视为空操作。为了与
+|cmy| 值的解析共享代码，我们在此有一个中间函数
+（\cs{@@_convert_rgb_cmyk:nnn}），它实际接受 |cmy| 值
+作为输入。
+###SEG 0029###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{颜色表达式}
+
+\begin{variable}
+{\l_@@_model_tl, \l_@@_value_tl, \l_@@_next_model_tl, \l_@@_next_value_tl}
+计算时存储颜色数据的工作区：把它放在栈上很诱人，
+但会变得棘手（返回并不平凡）。
+###SEG 0030###
+\end{variable}
+
+\begin{macro}{\@@_parse:nN}
+\begin{macro}{\@@_parse_aux:nN}
+\begin{macro}{\@@_parse_eq:Nn}
+\begin{macro}{\@@_parse_eq:nNn}
+\begin{macro}{\@@_parse:Nw}
+\begin{macro}{\@@_parse_loop_init:Nnn}
+\begin{macro}{\@@_parse_loop:w}
+\begin{macro}{\@@_parse_loop_check:nn}
+\begin{macro}{\@@_parse_loop:nn}
+\begin{macro}{\@@_parse_gray:n, \@@_parse_std:n}
+\begin{macro}{\@@_parse_break:w}
+\begin{macro}{\@@_parse_end:}
+\begin{macro}[EXP]{\@@_parse_mix:Nnnn, \@@_parse_mix:NVVn}
+\begin{macro}[EXP]{\@@_parse_mix:nNnn}
+\begin{macro}[EXP]
+{
+\@@_parse_mix_gray:nw ,
+\@@_parse_mix_rgb:nw  ,
+\@@_parse_mix_cmyk:nw
+}
+解析颜色表达式的主函数移除活动字符但
+其余部分展开，然后开始处理表达式本身。
+最后应用有效载荷。
+###SEG 0031###
+在付出解析表达式的全部努力之前，这两个
+前驱函数查找预定义名称，无论是单独出现还是
+带末尾 |!|（两者是一回事）。
+###SEG 0032###
+此处我们必须考虑存在固定模型的情形：
+由于处理的是命名颜色，这无法由通用转换
+扫掉。
+###SEG 0033###
+一旦确定需要完整解析，下一个任务是获取第一个
+颜色的细节。那将决定计算所用的
+模型：在此处拆分使检查更容易一些。
+###SEG 0034###
+这是循环本体：要解析的颜色数可以是任意多，
+以 |!| 记号分隔。有几种情形需要注意。在表达式末尾，
+若发现混合比例为 $100$，我们就完全跳过
+下一个颜色（不能停止循环，因为可能还有
+一个有效的颜色要混合）。另一方面，若混合比例为 $0$，则
+丢弃目前为止的一切并重新开始。还有一个末尾
+|white| 需要\enquote{读入}，若最后的显式数据是一个混合。
+这些条件与实际循环分离，因此
+通过检查是否还有数据要处理来解决：与
+\pkg{xcolor} 不同，我们不允许 |!!|，因此测试可简化。
+###SEG 0035###
+由于这些是不常见情形，我们在此接受较慢的性能以换取更清晰的
+代码：先检查错误条件，然后
+处理边界情形。
+###SEG 0036###
+先处理循环中的计算\enquote{有效载荷}。若
+下一个颜色的模型与已有（部分）颜色的模型不同，
+则转换模型。对于 |gray|，两者被翻转，使结果
+带有\enquote{真实}颜色。然后我们就可以进行
+实际计算了。此处的两个辅助宏提供了在发现
+无效名称时跳出循环的方法。
+###SEG 0037###
+\texttt{gray} 模型需要特殊处理：模型需要
+交换：我们用一个专用函数完成。
+###SEG 0038###
+做向量算术：主要是重新排列输入的问题，外加
+一次预计算以减少除法的使用。
+###SEG 0039###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_model_gray:w, \@@_parse_model_rgb:w,
+\@@_parse_model_cmyk:w
+}
+\begin{macro}[EXP]{\@@_parse_number:n}
+\begin{macro}[EXP]{\@@_parse_number:w}
+把输入转成内部形式，同时快速整理数字。

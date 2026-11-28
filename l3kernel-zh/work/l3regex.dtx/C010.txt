@@ -1,0 +1,290 @@
+###SEG 0041###
+\end{macro}
+
+\begin{macro}{\@@_break_point:TF}
+\begin{macro}{\@@_break_true:w}
+检验查询记号列表中的某个字符是否匹配
+正则表达式中某个给定字符类时，我们常常
+要把它对照多个字符范围检验，查看
+其中是否有任何一个匹配。这是用如下结构完成的：
+\begin{quote}
+\meta{检验1} \ldots{} \meta{检验$\sb{n}$} \\
+\cs{@@_break_point:TF} \Arg{真代码} \Arg{假代码}
+\end{quote}
+若任一检验成功，就调用 \cs{@@_break_true:w}，
+它清理现场并把 \meta{真代码} 留在输入流中。
+否则，\cs{@@_break_point:TF} 把 \meta{假代码}
+留在输入流中。
+###SEG 0042###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_item_reverse:n}
+这个函数让显示正则表达式更方便，例如让我们
+可以用 |\d| 来定义 |\D|。有一个微妙之处：
+查询的结尾用 $-2$ 标记，因此它匹配 |\D| 及
+其他取反属性；这种情况由代码的另一部分
+处理。
+###SEG 0043###
+\end{macro}
+
+\begin{macro}
+{\@@_item_caseful_equal:n, \@@_item_caseful_range:nn}
+简单比较，为真时触发 \cs{@@_break_true:w}。
+###SEG 0044###
+\end{macro}
+
+\begin{macro}
+{\@@_item_caseless_equal:n, \@@_item_caseless_range:nn}
+对于不区分大小写的匹配，我们既对
+\texttt{curr_char} 也对 \texttt{case_changed_char} 做检验。在
+做第二组检验之前，我们确保
+\texttt{case_changed_char} 已经算好。
+###SEG 0045###
+\end{macro}
+
+\begin{macro}{\@@_compute_case_changed_char:}
+当 \cs{l_@@_case_changed_char_int} 尚未
+算好时调用此函数。若当前字符码在
+$[65,90]$ 范围内（大写），则加 $32$，转为小写。若它
+在小写字母范围 $[97,122]$ 内，则减 $32$。
+###SEG 0046###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_item_equal:n, \@@_item_range:nn}
+它们必须始终被定义为展开为 \texttt{caseful}
+（默认）或 \texttt{caseless} 版本，且不受保护：它们
+必须在编译时展开，以硬编码哪些检验不区分
+大小写、哪些区分。
+###SEG 0047###
+\end{macro}
+
+\begin{macro}{\@@_item_catcode:nT, \@@_item_catcode_reverse:nT}
+\begin{macro}{\@@_item_catcode:}
+参数是 $4$ 的幂之和，指数为所允许的
+字符类别码（在 $0$ 到 $13$ 之间）。除以某个
+$4$ 的幂，当且仅当该字符类别码
+被允许时得到奇数结果。若字符类别码不匹配，则跳过
+随后的字符码检验。
+###SEG 0048###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_item_exact:nn, \@@_item_exact_cs:n}
+这匹配一个确切的 \meta{类别}-\meta{字符码} 对，或
+一个确切的控制序列，更准确地说，是若干可能
+控制序列之一，由 \cs{scan_stop:} 分隔。
+###SEG 0049###
+\end{macro}
+
+\begin{macro}{\@@_item_cs:n}
+匹配一个控制序列（参数是已编译的正则表达式）。
+首先检验当前记号的字符类别码为零。
+然后执行匹配检验，若 csname
+确实匹配则跳出。
+###SEG 0050###
+\end{macro}
+
+\subsubsection{字符属性检验}
+
+\begin{macro}
+{
+\@@_prop_d:, \@@_prop_h:, \@@_prop_s:,
+\@@_prop_v:, \@@_prop_w:, \@@_prop_N:
+}
+|\d|、|\W| 等的字符属性检验。这些字符
+属性不受 |(?i)| 选项影响。每个检验所识别的
+字符如下：|\d=[0-9]|、
+|\w=[0-9A-Z_a-z]|、\verb*+\s=[\ \^^I\^^J\^^L\^^M]+、
+\verb*+\h=[\ \^^I]+、|\v=[\^^J-\^^M]|，而大写
+形式匹配其小写形式不匹配的任何字符。各检验
+出现的顺序已针对通常的、
+多为小写字母的文本做了优化。
+###SEG 0051###
+\end{macro}
+
+\begin{macro}
+{
+\@@_posix_alnum:, \@@_posix_alpha:, \@@_posix_ascii:,
+\@@_posix_blank:, \@@_posix_cntrl:, \@@_posix_digit:,
+\@@_posix_graph:, \@@_posix_lower:, \@@_posix_print:,
+\@@_posix_punct:, \@@_posix_space:, \@@_posix_upper:,
+\@@_posix_word: , \@@_posix_xdigit:
+}
+\textsc{posix} 属性。毫无意外。
+###SEG 0052###
+\end{macro}
+
+\subsubsection{简单字符转义}
+
+在真正解析正则表达式或替换
+文本之前，我们先把它们过一遍，把 |\n| 转换为字符 $10$，
+等等。在这一遍中，我们还把任何特殊字符
+（\texttt{*}、\texttt{?}、\texttt{\{} 等）或转义的字母数字
+字符转换为一个标记，表示这是一个特殊序列，
+并把转义的特殊字符与未转义的字母数字
+字符替换为标记，表示它们是\enquote{原始}
+字符。这样，代码其余部分就不必关心转义
+问题（那些问题与字符类中的范围
+组合起来处理会相当复杂）。
+
+用法：\cs{@@_escape_use:nnnn} \meta{内联~1} \meta{内联~2}
+\meta{内联~3} \Arg{记号列表}。该 \meta{记号列表} 被转换为
+字符串，然后从左到右读取，把反斜杠解释为
+转义下一个字符。未转义字符送入
+函数 \meta{内联~1}，转义字符送入
+函数 \meta{内联~2}（处于 \texttt{e}-展开上下文中，通常
+这些函数对其参数做一些检验，以决定如何输出
+它们）。转义序列 |\a|、|\e|、|\f|、|\n|、|\r|、|\t| 与
+|\x| 会被识别，并被替换为相应
+字符，然后送入 \meta{内联~3}。结果随后留在
+输入流中。空格除非转义否则被忽略。
+
+该转换在一个 \texttt{e}-展开赋值内完成。
+
+\begin{macro}{\@@_escape_use:nnnn}
+结果在 \cs{l_@@_tmpa_tl} 中构建，然后把它
+留在输入流中。跟踪代码在该
+记号列表内酌情添加。把 |#4| 过一遍，对每个字符（去转义
+之后）酌情应用 |#1|、
+|#2| 或 |#3|。
+###SEG 0053###
+\end{macro}
+
+\begin{macro}{\@@_escape_loop:N}
+\begin{macro}+\@@_escape_\:w+
+\cs{@@_escape_loop:N} 读取一个字符：若它是特殊的
+（空格、反斜杠或结束标记），执行相应动作，
+否则它只是一个未转义字符。遇到反斜杠后
+同样处理，但未知字符被视为\enquote{转义的}。
+###SEG 0054###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{\@@_escape_unescaped:N, \@@_escape_escaped:N, \@@_escape_raw:N}
+这些函数在被赋予新含义之前从不被调用，
+因此它们此处的定义无关紧要。
+###SEG 0055###
+\end{macro}
+
+\begin{macro}
+{
+\@@_escape_\scan_stop::w, \@@_escape_/\scan_stop::w,
+\@@_escape_/a:w, \@@_escape_/e:w, \@@_escape_/f:w,
+\@@_escape_/n:w, \@@_escape_/r:w, \@@_escape_/t:w
+}
+\begin{macro}+\@@_escape_ :w+
+遇到结束标记
+\enquote{\texttt{break}} 时循环结束；若字符串以
+反斜杠结尾则报错。空格被忽略，|\a|、|\e|、|\f|、|\n|、|\r|、
+|\t| 的含义在此确定。
+###SEG 0056###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_escape_/x:w}
+\begin{macro}{\@@_escape_x_end:w, \@@_escape_x_large:n}
+遇到 |\x| 时，由 \cs{@@_escape_x_test:N} 负责
+抓取若干十六进制数字，并把结果送入
+\cs{@@_escape_x_end:w}。若数字过大，则中断
+赋值并报错；否则对相应的字符记号调用
+\cs{@@_escape_raw:N}。
+###SEG 0057###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_escape_x_test:N, \@@_escape_x_testii:N}
+查明第一个字符是否为左花括号（允许任意
+个数的十六进制数字），否则只允许至多两个
+十六进制数字。我们需要检查字符串结束标记。
+最终调用 \cs{@@_escape_x_loop:N} 或
+\cs{@@_escape_x:N}。
+###SEG 0058###
+\end{macro}
+
+\begin{macro}{\@@_escape_x:N}
+在未加花括号的情况下查找第二个数字。
+###SEG 0059###
+\end{macro}
+
+\begin{macro}{\@@_escape_x_loop:N, \@@_escape_x_loop_error:}
+抓取十六进制数字，跳过空格，最后检查
+是否有一个右花括号，否则在赋值
+之外报错。
+###SEG 0060###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_hexadecimal_use:NTF}
+\TeX{} 能替我们识别大写十六进制数字，但不能识别
+小写字母，我们需要识别这些小写字母并把它们
+替换为对应的大写形式。
+###SEG 0061###
+\end{macro}
+
+\begin{macro}[EXP]
+{\@@_char_if_alphanumeric:NTF, \@@_char_if_special:NTF}
+这两个检验用于解析正则表达式时的第一遍。
+这一遍负责找出转义与
+未转义的字符，并识别哪些有特殊
+含义、哪些应解释为\enquote{原始}
+字符。即：
+\begin{itemize}
+\item 字母数字字符若未转义则是\enquote{原始}的，
+转义后可能有特殊含义；
+\item 非字母数字的可打印 ascii 字符
+若转义则是\enquote{原始}的，未转义时
+可能有特殊含义；
+\item 可打印 ascii 以外的字符
+始终是\enquote{原始}的。
+\end{itemize}
+代码比较难看，高度依赖魔数与字符的 ascii
+码。出于性能原因这大多不可避免。
+也许这些检验还能再优化一点点。
+此处，\enquote{字母数字}指 \texttt{0}--\texttt{9}、
+\texttt{A}--\texttt{Z}、\texttt{a}--\texttt{z}；
+\enquote{特殊}字符指非字母数字
+但可打印的 ascii，从空格（十六进制 \texttt{20}）到
+\texttt{del}（十六进制 \texttt{7E}）。
+###SEG 0062###
+\end{macro}
+
+\subsection{编译}
+
+正则表达式最初是一串字符。在
+本节中，我们把它转换为内部指令，得到一个
+\enquote{编译后的}正则表达式。这个已编译表达式
+随后在构建阶段被转换为自动机的
+状态。已编译的正则表达式由以下部分组成：
+\begin{itemize}
+\item \cs{@@_class:NnnnN} \meta{布尔值} \Arg{检验} \Arg{最少次数}
+\Arg{额外次数} \meta{懒惰性}
+\item \cs{@@_group:nnnN} \Arg{分支} \Arg{最少次数} \Arg{额外次数}
+\meta{懒惰性}；同样语法的还有 \cs{@@_group_no_capture:nnnN} 与
+\cs{@@_group_resetting:nnnN}。
+\item \cs{@@_branch:n} \Arg{内容}
+\item \cs{@@_command_K:}
+\item \cs{@@_assertion:Nn} \meta{布尔值} \Arg{断言检验}，
+其中 \meta{断言检验} 是 \cs{@@_b_test:} 或
+\cs{@@_Z_test:} 或 \cs{@@_A_test:} 或 \cs{@@_G_test:}
+\end{itemize}
+检验可以是以下几种：
+\begin{itemize}
+\item \cs{@@_item_caseful_equal:n} \Arg{字符码}
+\item \cs{@@_item_caseless_equal:n} \Arg{字符码}
+\item \cs{@@_item_caseful_range:nn} \Arg{最小值} \Arg{最大值}
+\item \cs{@@_item_caseless_range:nn} \Arg{最小值} \Arg{最大值}
+\item \cs{@@_item_catcode:nT} \Arg{类别码位图} \Arg{检验}
+\item \cs{@@_item_catcode_reverse:nT} \Arg{类别码位图} \Arg{检验}
+\item \cs{@@_item_reverse:n} \Arg{检验}
+\item \cs{@@_item_exact:nn} \Arg{字符类别码} \Arg{字符码}
+\item \cs{@@_item_exact_cs:n} \Arg{csname}，更确切地说，给出形式为
+\meta{csname} \cs{scan_stop:} \meta{csname} \cs{scan_stop:}
+\meta{csname} 等，置于一个花括号组中。
+\item \cs{@@_item_cs:n} \Arg{已编译正则表达式}
+\end{itemize}
+
+\subsubsection{编译时使用的变量}
+
+\begin{variable}{\l_@@_group_level_int}
+我们确保开组与闭组的数量相同。

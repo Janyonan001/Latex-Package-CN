@@ -1,0 +1,205 @@
+% \iffalse meta-comment
+%
+%% 文件：l3opacity.dtx
+%
+% 版权所有 (C) 2021-2026 The LaTeX Project
+%
+% 可在 LaTeX 项目公共许可证 (LPPL) 的条款下分发和/或修改，
+% 版本为本许可证的 1.3c 版或（由你选择）任何更高版本。
+% 该许可证的最新版本
+% 见文件
+%
+%    URL
+%
+% 本文件是 "l3kernel bundle" 的一部分（该 Work 受 LPPL 保护），
+% 该 bundle 中的所有文件必须一同分发。
+%
+% -----------------------------------------------------------------------
+%
+% 本 bundle 的开发版本可在以下地址获取：
+%
+%    URL
+%
+% 供有兴趣者参考。
+%
+%<*driver>
+\documentclass[full]{l3doc}
+\begin{document}
+  \DocInput{\jobname.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \title{^^A
+%   \pkg{l3opacity} 模块\\ 不透明度（透明度）支持^^A
+% }
+%
+% \author{^^A
+%  \LaTeX{} 项目\thanks
+%    {^^A
+%      电子邮箱：
+%        \href{mailto:latex-team@latex-project.org}
+%          {latex-team@latex-project.org}^^A
+%    }^^A
+% }
+%
+% \date{Released 2026-09-09}
+%
+% \maketitle
+%
+% \begin{documentation}
+%
+% \section{选择不透明度}
+%
+% 不透明度（透明度）与颜色有许多共同特性。
+% 然而，后端方面的限制意味着并不总能
+% 用专用栈来跟踪不透明度。因此跨页时最佳效果
+% 可能来自直接 PDF 输出
+% （\pdfTeX{}、\LuaTeX{}）。
+%
+% 对于使用 PostScript 路线的用户，
+% 注意存在安全
+% 限制，可能阻止不透明度在输出中可用。特别是，
+% 使用 Adobe Distiller 时，你需要在（基于文本的）配置中启用透明度：
+%这无法从 GUI 中选择。
+% 
+% 对于使用 PDF 路线的用户，
+% 注意不透明度仅在
+% |\RequirePackage{pdfmanagement}| 或 \cs{DocumentMetadata}|{}|
+% 在 \cs[no-index]{documentclass}\emph{之前}添加时才生效，后者加载并激活
+%PDF 管理。
+% 更多信息见 \file{pdfmanagement-testphase.pdf}。
+%   
+%   \begin{function}[added = 2025-03-27]
+%     {\opacity_select:n, \opacity_fill:n, \opacity_stroke:n}
+%   \begin{syntax}
+%   \cs{opacity_select:n} \Arg{表达式}
+%   \end{syntax}
+%   对 \meta{表达式} 求值，其结果应在
+%   $[0,1]$ 范围内。然后将其激活为所有情形（\texttt{select}）或选择性（\texttt{fill} 与 \texttt{stroke}）的不透明度。
+% 不透明度设置的作用域限于当前 \TeX{} 组。
+%\end{function}
+% 
+%   \begin{function}[added = 2026-01-14]
+%     {
+%     \opacity_begin:n        ,
+%     \opacity_fill_begin:n   ,
+%     \opacity_stroke_begin:n ,
+%     \opacity_end:           ,
+%     \opacity_fill_end:      ,
+%   \opacity_stroke_end:
+%   }
+%     \begin{syntax}
+%       \cs{opacity_begin:n} \Arg{表达式}
+%     \meta{内容}
+%   \cs{opacity_end:}
+%   \end{syntax}
+%   对 \meta{表达式} 求值，并为所有情形
+%   （\texttt{begin}）或选择性（\texttt{fill} 与 \texttt{stroke}）激活不透明度。
+%   每个 \texttt{begin} 必须有匹配的 \texttt{end}，但它们可出现在
+%   \emph{不同}组层级。
+%     \begin{texnote}
+%     这些函数\emph{不}创建 \TeX{} 组，因此可拆分，
+%   例如跨 \tn{halign} 单元格。
+% \end{texnote}
+%\end{function}
+% 
+%\end{documentation}
+% 
+%\begin{implementation}
+% 
+%\section{\pkg{l3opacity} 实现}
+%    \begin{macrocode}
+%<*code>
+%    \end{macrocode}
+%
+%    \begin{macrocode}
+%<@@=opacity>
+%    \end{macrocode}
+%
+% 过渡支持。
+%    \begin{macrocode}
+\cs_if_exist:NT \@expl@finalise@setup@@@@
+  {
+    \tl_gput_right:Nn \@expl@finalise@setup@@@@
+      { \declare@file@substitution { l3opacity.sty } { null.tex } }
+  }
+%    \end{macrocode}
+%
+% \begin{variable}{\l_@@_tmp_fp}
+%   临时存储。
+%    \begin{macrocode}
+\fp_new:N \l_@@_tmp_fp
+%    \end{macrocode}
+% \end{variable}
+%
+% \begin{macro}{\opacity_select:n, \opacity_fill:n, \opacity_stroke:n}
+% \begin{macro}
+%   {\opacity_begin:n, \opacity_fill_begin:n, \opacity_stroke_begin:n}
+% \begin{macro}{\opacity_end:, \opacity_fill_end:, \opacity_stroke_end:}
+% \begin{macro}{\@@_select:nNn}
+% \begin{macro}{\@@_select:nN}
+%   带错误检查的薄包装。不透明度作为有界的已计算
+% 十进制数传给后端函数。
+%    \begin{macrocode}
+\cs_new_protected:Npn \opacity_select:n #1
+  {
+    \@@_select:nNn {#1} \@@_backend_select:n
+      { \group_insert_after:N \@@_backend_reset: }
+  }
+\cs_new_protected:Npn \opacity_fill:n #1
+  {
+    \@@_select:nNn {#1} \@@_backend_fill:n
+      { \group_insert_after:N \@@_backend_reset_fill: }
+  }
+\cs_new_protected:Npn \opacity_stroke:n #1
+  {
+    \@@_select:nNn {#1} \@@_backend_stroke:n
+      { \group_insert_after:N \@@_backend_reset_stroke: }
+  }
+\cs_new_protected:Npn \opacity_begin:n #1
+  { \@@_select:nN {#1} \@@_backend_select:n }
+\cs_new_protected:Npn \opacity_fill_begin:n #1
+  { \@@_select:nN {#1} \@@_backend_fill:n }
+\cs_new_protected:Npn \opacity_stroke_begin:n #1
+  { \@@_select:nN {#1} \@@_backend_stroke:n }
+\cs_new_protected:Npn \opacity_end:
+  { \@@_backend_reset: }
+\cs_new_protected:Npn \opacity_fill_end:
+  { \@@_backend_reset_fill: }
+\cs_new_protected:Npn \opacity_stroke_end:
+  { \@@_backend_reset_stroke: }
+\cs_new_protected:Npn \@@_select:nNn #1#2#3
+  {
+    \fp_set:Nn \l_@@_tmp_fp {#1}
+    \bool_lazy_or:nnTF
+      { \fp_compare_p:nNn \l_@@_tmp_fp < \c_zero_fp }
+      { \fp_compare_p:nNn \l_@@_tmp_fp > \c_one_fp }
+      { \msg_error:nnn { opacity } { out-of-range } {#1} }
+      {
+        \exp_args:Ne #2 { \fp_use:N \l_@@_tmp_fp }
+        #3
+      }
+  }
+\cs_new_protected:Npn \@@_select:nN #1#2
+  { \@@_select:nNn {#1} #2 { } }
+\msg_new:nnnn { opacity } { out-of-range }
+  { Opacity~value~out~of~range. }
+  {
+    LaTeX~was~asked~to~set~opacity~of~#1,~but~only~values~in~the~range~
+    0~to~1~are~supported.
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+%    \begin{macrocode}
+%</code>
+%    \end{macrocode}
+%
+% \end{implementation}
+%
+% \PrintIndex

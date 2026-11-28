@@ -1,0 +1,351 @@
+###SEG 0250###
+\end{macro}
+
+\subsubsection{替换}
+
+\begin{macro}{\@@_replace_once:nnN, \@@_replace_once_aux:nnN}
+构建该 \textsc{nfa} 与替换函数，然后寻找
+单次匹配。若匹配失败，直接退出该
+分组。否则，我们执行替换。提取子匹配。计算
+用该替换文本替换本次匹配所对应的
+花括号平衡值
+（这取决于子匹配）。准备替换后的记号
+列表：替换函数产生从查询开头
+到本次匹配开头的那些记号，
+以及本次匹配的替换文本；我们还需要添加从该匹配末尾到
+查询末尾的记号。最后，关闭该分组后，把结果存入用户的
+变量：这一步涉及一次额外的
+\texttt{e}-展开，并检查最终结果中花括号是否平衡。
+###SEG 0251###
+\end{macro}
+
+\begin{macro}{\@@_replace_all:nnN}
+多次匹配，对每次匹配提取子匹配，并
+另外存下该次匹配尝试开始的位置。
+从 \cs{l_@@_min_submatch_int} 到
+\cs{l_@@_submatch_int} 的条目按顺序持有每次
+匹配的子匹配信息；每次匹配对应
+\cs{l_@@_capturing_group_int} 个连续条目。
+计算执行所有
+替换所对应的花括号平衡值：它是替换各次匹配的
+花括号平衡值之和。把各次匹配的替换文本（包括
+该匹配之前查询的那一段）以及查询的末尾拼接起来。
+###SEG 0252###
+\end{macro}
+
+\begin{macro}
+{
+\@@_group_end_replace:N, \@@_group_end_replace_try:,
+\@@_group_end_replace_check:w, \@@_group_end_replace_check:n
+}
+在这个阶段，\cs{l_@@_tmpa_tl}（|e|-展开为所需
+结果）。根据 \cs{l_@@_balance_int} 猜测要在结果
+之前或之后添加的花括号数量，然后尝试展开。最简单的
+情形是：\cs{l_@@_tmpa_tl} 连同我们
+通过 \cs{prg_replicate:nn} 插入的花括号给出一个平衡的结果，且
+该赋值在 \cs{if_false:} |{| \cs{fi:} |}| 构造处结束：
+此时 \cs{@@_group_end_replace_check:w} 看到没有
+剩余材料，我们就成功找到了结果。较难的情形
+是：展开 \cs{l_@@_tmpa_tl} 可能产生额外的右
+花括号并提前结束该赋值。然后我们抓取剩余代码；重要的是，其后的内容尚未展开，因此
+\cs{@@_group_end_replace_check:n} 会抓取
+\cs{@@_group_end_replace_try:} 中直到最后一个
+花括号的一切，让我们用一对外加的花括号
+再试一次。
+###SEG 0253###
+\end{macro}
+
+\subsubsection{向前探查}
+
+\begin{variable}{\l_@@_peek_true_tl, \l_@@_peek_false_tl}
+\cs{peek_regex:nTF} 或类似函数的真/假代码参数。
+###SEG 0254###
+\end{variable}
+
+\begin{variable}{\l_@@_replacement_tl}
+在 \cs{peek_regex_replace_once:nnTF} 中向前探查时，我们需要存下
+替换文本。
+###SEG 0255###
+\end{variable}
+
+\begin{variable}{\l_@@_input_tl}
+\begin{macro}{\@@_input_item:n}
+把找到的每个记号存为 \cs{@@_input_item:n} \Arg{记号}，其中
+\meta{记号} \texttt{o}-展开为所找到的那个记号，如同
+\cs{tl_analysis_map_inline:nn} 一样。
+###SEG 0256###
+\end{macro}
+\end{variable}
+
+\begin{macro}[TF]
+{\peek_regex:n, \peek_regex:N, \peek_regex_remove_once:n, \peek_regex_remove_once:N}
+|T| 与 |F| 函数只是调用相应的 |TF| 函数。
+这四个 |TF| 函数沿两个轴相区别：是否移除该记号，
+区别在于使用 \cs{@@_peek_end:} 还是
+\cs{@@_peek_remove_end:n}（后一种情形需要一个参数，我们
+后面会看到）；以及该正则表达式是否需要编译、还是已经在
+一个 |N| 型变量中，区别在于调用 \cs{@@_build_aux:Nn}
+还是 \cs{@@_build_aux:NN}。这些函数的第一个参数是
+\cs{c_false_bool}，用以指示不应在模式开头隐式
+插入通配符：否则该代码会不断向输入流深处查找，
+直到匹配
+该正则表达式。
+###SEG 0257###
+\end{macro}
+
+\begin{macro}{\@@_peek:nnTF, \@@_peek_aux:nnTF}
+把用户的真/假代码（加上 \cs{group_end:}）存入两个
+记号列表。然后用 |#1| 构建自动机，不跟踪
+子匹配，目标为单次匹配。随后像任何正则匹配一样
+（如 \cs{regex_if_match:nnTF}）设置几个变量来开始匹配，
+另外加上 \cs{l_@@_input_tl}，
+它跟踪已见到的记号，以便在末尾把它们重新插入。
+我们不对输入使用 \cs{tl_analysis_map_inline:nn}，而是
+调用 \cs{peek_analysis_map_inline:n} 来遍历输入流中的
+记号。由于 \cs{@@_match_one_token:nnN} 会调用
+\cs{@@_maplike_break:}，我们需要捕获这一点，转而
+中断 \cs{peek_analysis_map_inline:n} 循环。
+###SEG 0258###
+\end{macro}
+
+\begin{macro}{\@@_peek_end:, \@@_peek_remove_end:n}
+一旦该正则表达式匹配（或永久匹配失败），我们就调用
+\cs{@@_peek_end:}，或调用 \cs{@@_peek_remove_end:n} 并以
+最后见到的记号为参数。对于 \cs{peek_regex:nTF}，我们无论匹配结果
+如何都通过调用 \cs{@@_peek_reinsert:N} 重新插入所见到的记号。
+对于 \cs{peek_regex_remove_once:nTF}，我们只在匹配失败时
+才重新插入所见到的记号；否则我们只重新插入
+记号~|#1|，并做一次展开。更确切地说，|#1| 由
+这样的记号组成：它们 \texttt{o}-展开与 \texttt{e}-展开后得到最后
+见到的那个记号；例如，对不可展开的原语，
+它就是 \cs{exp_not:n} |\{| \meta{控制序列} |\}|。
+多亏用了 \cs{exp_not:n}（而非
+\cs{exp_not:N}），我们不必担心 \meta{控制序列} 被抑制的进一步展开。
+###SEG 0259###
+\end{macro}
+
+\begin{macro}{\@@_peek_reinsert:N, \@@_reinsert_item:n}
+插入真/假代码 |#1|，其后跟着所找到的、
+存于 \cs{l_@@_input_tl} 中的记号。为此，我们用
+\cs{@@_reinsert_item:n} 遍历该记号列表，它把 |#1| 展开一次以
+得到单个记号，并跳过它以展开其后的内容，
+配合适当的 \cs{exp:w} 与 \cs{exp_end:}。我们不能对整个
+记号列表直接使用 \cs{use:e}，因为结果可能
+不平衡，那会过早地停止该原语，或让它
+超出我们希望的范围继续下去。
+###SEG 0260###
+\end{macro}
+
+\begin{macro}[noTF]
+{\peek_regex_replace_once:nn, \peek_regex_replace_once:Nn}
+与上面的 \cs{peek_regex:nTF} 类似。
+###SEG 0261###
+\end{macro}
+
+\begin{macro}{\@@_peek_replace:nnTF}
+与 \cs{@@_peek:nnTF}（上面用于 \cs{peek_regex:nTF}）相同，
+但不禁用子匹配，且末尾不同。
+替换文本 |#2| 被存下，稍后分析。
+###SEG 0262###
+\end{macro}
+
+\begin{macro}{\@@_peek_replace_end:}
+若匹配失败，\cs{@@_peek_reinsert:N} 重新插入所找到的
+记号。否则，用 \cs{@@_extract:} 完成子匹配信息的存储，
+并把输入存入 \tn{toks}。重新定义
+几个辅助函数，使其展开行为略有改变，
+如下所述。用
+\cs{@@_replacement:n} 分析替换文本，它照例定义
+\cs{@@_replacement_do_one_match:n}，以插入从该次匹配尝试
+开始处到本次匹配开头的那些记号，其后
+跟替换文本。\cs{use:e} 例如把末尾的
+\cs{@@_query_range:nn} 展开为一个
+\cs{@@_reinsert_item:n} \Arg{记号} 序列，其中 \meta{记号}
+\texttt{o}-展开为我们想插入的单个记号。
+\texttt{e}-展开之后，\cs{use:e} 执行 \cs{use:n}，于是我们得到
+\cs{exp_after:w} \cs{l_@@_peek_true_tl} \cs{exp:w} \ldots{}
+\cs{exp_end:}。这样设置是为了在输入流中得到
+\cs{l_@@_peek_true_tl}，其后跟着替换后的记号（可能
+不平衡）。
+###SEG 0263###
+\end{macro}
+
+\begin{macro}{\@@_query_set_from_input_tl:, \@@_query_set_item:n}
+输入已作为相继的项
+\cs{@@_input_item:n} \Arg{记号} 存入 \cs{l_@@_input_tl}。
+把它存入相继的
+\tn{toks}。前后的空条目是否都有用，尚不清楚。
+###SEG 0264###
+\end{macro}
+
+\begin{macro}{\@@_peek_replacement_put:n}
+在构建替换函数
+\cs{@@_replacement_do_one_match:n} 时，我们常常想放入一些
+简单材料，以 |#1| 给出，其 \texttt{e}-展开
+\texttt{o}-展开为单个记号。通常我们可以直接把该
+记号加到 \cs{l_@@_build_tl}，但对于
+\cs{peek_regex_replace_once:nnTF}，我们最终想做一些
+奇特的展开，基本上是用 \cs{exp_after:w} 在
+众多记号之间跳跃（我们不能像
+\cs{regex_replace_once:nnNTF} 那样使用 \texttt{e}-展开，因为结果
+不平衡也没关系——我们是把它插入输入流而非
+存储它。当位于一个 csname 内部时，我们不玩任何这种
+把戏，因为 \cs{cs:w} \ldots{} \cs{cs_end:} 已做了我们需要的全部
+展开。
+###SEG 0265###
+\end{macro}
+
+\begin{macro}{\@@_peek_replacement_token:n}
+当遇到 \cs{exp:w} 时，\cs{@@_peek_replacement_token:n}
+\Arg{记号} 停止 \cs{exp_end:}，并执行 \cs{exp_after:w}
+\meta{记号} \cs{exp:w}，以便在它之后继续展开。
+###SEG 0266###
+\end{macro}
+
+\begin{macro}{\@@_peek_replacement_put_submatch_aux:n}
+分析替换时，我们还必须插入在查询中找到的子匹配。
+由于查询项 \cs{@@_input_item:n}
+\Arg{记号} 只有被 \cs{exp:w}
+\ldots{} \cs{exp_end:} 围住时才正确展开，又由于这些展开控制
+在 csname 内部并不存在（因为 \cs{cs:w} \ldots{} \cs{cs_end:} 在
+大多数情况下使它们变得不必要），我们在这里必须手工放入
+\cs{exp:w} 与 \cs{exp_end:}。
+###SEG 0267###
+\end{macro}
+
+\begin{macro}{\@@_peek_replacement_var:N}
+这用于 csname 外部的 |\u|。它确保在展开变量~|#1|
+之前先用 \cs{exp:w} 继续展开，并停止先前的那个
+\cs{exp:w}。
+###SEG 0268###
+\end{macro}
+
+\subsection{消息}
+
+预解析阶段的消息。
+###SEG 0269###
+
+非法量词。
+###SEG 0270###
+
+针对缺失或多余的右方括号与右圆括号的消息，
+对圆括号的情形还有一些花哨的单数/复数处理。
+###SEG 0271###
+
+某些转义的字母数字并非到处都允许。
+###SEG 0272###
+
+范围错误。
+###SEG 0273###
+
+与 |\c| 及 |\u| 相关的错误。
+###SEG 0274###
+
+遇到 \textsc{posix} 语法 |[:...:]| 时的错误。
+###SEG 0275###
+
+在各种情形下，\pkg{l3regex} 某个操作的结果可能给我们留下
+一个不平衡的记号列表，我们必须通过添加
+开始组或结束组字符记号来重新平衡它。
+###SEG 0276###
+
+针对未知选项的错误消息。
+###SEG 0277###
+
+替换文本中的错误。
+###SEG 0278###
+
+某些转义的字母数字并非到处都允许。
+###SEG 0279###
+
+用于用户命令，以及显示正则表达式时。
+###SEG 0280###
+
+\begin{macro}{\@@_msg_repeated:nnN}
+严格说这不是一条消息，但似乎关系足够近，就放在
+这里。参数为：|#1| 是最少重复次数；
+|#2| 是允许的额外重复次数（无限次时为 $-1$），
+|#3| 告诉我们懒惰性。
+###SEG 0281###
+\end{macro}
+
+\subsection{跟踪用代码}
+
+l3trial 的 \pkg{l3trace} 宏包中
+有一个更完善的跟踪实现。
+函数名略有不同，但可以合并。
+
+\begin{macro}
+{\@@_trace_push:nnN, \@@_trace_pop:nnN, \@@_trace:nne}
+这里 |#1| 是模块名（\texttt{regex}），|#2| 通常
+为~1。若该模块当前的跟踪级别低于
+|#2|，则什么都不显示，否则把 |#3| 写到终端。
+###SEG 0282###
+\end{macro}
+
+\begin{variable}{\g_@@_trace_regex_int}
+它为零时不做任何跟踪。
+###SEG 0283###
+\end{variable}
+
+\begin{macro}{\@@_trace_states:n}
+此函数列出该 \textsc{nfa} 所有状态的内容，
+这些状态以 \tn{toks} 形式存于从 $0$ 到
+\cs{l_@@_max_state_int}（不含）。
+###SEG 0284###
+\end{macro}
+
+###SEG 0285###
+
+\end{implementation}
+
+\PrintIndex
+\endinput
+^^A NOT IMPLEMENTED
+^^A    \p{xx}     a character with the xx property
+^^A    \P{xx}     a character without the xx property
+^^A    (?=...)    positive look ahead
+^^A    (?!...)    negative look ahead
+^^A    (?<=...)   positive look behind
+^^A    (?<!...)   negative look behind
+^^A    (?<name>...) or (?'name'...) or (?P<name>...)
+^^A               named capturing group
+^^A    \R         a newline sequence
+^^A    \X         an extended Unicode sequence
+^^A    (?C) or (?Cn)   callout with data n
+^^A    (?R)            recurse whole pattern
+^^A    (?[+-]n) or \g<[+-]n> or (?&name) or (?P>name) or \g<name>
+^^A                    call subpattern
+^^A    (?([+-]n)... or (?(<name>)...
+^^A                    reference condition
+^^A    (?(R)... or (?(Rn)... or (?(R&name)...
+^^A                    recursion condition
+^^A    (?(DEFINE)...   define subpattern for reference
+^^A    (?(assert)...   assertion condition
+^^A    (?(?=..)..|..)  positive/negative look ahead/behind condition
+^^A    (*ACCEPT)       force successful match
+^^A    (*FAIL)         force backtrack; synonym (*F)
+^^A    (*COMMIT)       overall failure, no advance of starting point
+^^A    (*PRUNE)        advance to next starting character
+^^A    (*SKIP)         advance start to current matching position
+^^A    (*THEN)         local failure, backtrack to next alternation
+^^A    (*CR) or (*LF) or (*CRLF) or (*ANYCRLF) or (*ANY)
+^^A                    newline convention
+^^A    (*BSR_ANYCRLF) or (*BSR_UNICODE)
+^^A                    change what \R matches.
+^^A
+^^A    \cx             "control-x", where x is any ASCII character
+^^A    \C              one byte, even in UTF-8 mode (best avoided)
+^^A    +               possessive quantifiers
+^^A    (?>...)         atomic, non-capturing group
+^^A    (?#....)        comment (not nestable)
+^^A    (?Jms-UxX)      options (duplicate names; multiline; single line;
+^^A                      unset what follows; ungreedy; extended;
+^^A                      error on bad escapes)
+^^A    (?i:...|...)    convenient shorthand for (?:(?i)...|...)
+^^A    (*NO_START_OPT) no start-match optimization (PCRE_NO_START_OPTIMIZE)
+^^A    (*UTF8)         set UTF-8 mode (PCRE_UTF8)
+^^A    (*UCP)          set PCRE_UCP (use Unicode properties for \d etc)
+^^A    \n or \gn or \g{[-]n} or \g{name} or (?P=name)
+^^A    or \k<name> or \k'name' or \k{name}
+^^A                    back-references

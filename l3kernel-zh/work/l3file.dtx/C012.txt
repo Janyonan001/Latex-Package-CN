@@ -1,0 +1,251 @@
+###SEG 0091###
+
+\subsection{文件操作}
+
+\begin{variable}{\l_@@_tmp_tl}
+用作短期临时变量。
+###SEG 0092###
+\end{variable}
+
+\begin{variable}
+{
+\g_file_curr_dir_str ,
+\g_file_curr_ext_str ,
+\g_file_curr_name_str
+}
+当前文件的名称应随时可用：
+名称本身是动态设置的。
+###SEG 0093###
+\end{variable}
+
+\begin{variable}{\g_@@_stack_seq}
+已输入文件的列表作为序列栈保存。在宏包
+模式下，我们可以从 \LaTeXe{} 持有的细节中恢复该信息
+（我们必须在导言区，且用 \tn{usepackage}
+或 \tn{RequirePackage} 加载）。由于 \LaTeXe{} 不分别保存目录与
+名称，我们在此沿用同一约定。预加载时，
+\tn{@currnamestack} 为空，故被跳过。
+###SEG 0094###
+\end{variable}
+
+\begin{variable}{\g_@@_record_seq}
+所使用文件的总列表与当前文件栈分开记录，
+因为从该列表中绝不会弹出任何内容。当前
+文件名应包含在文件列表中！我们
+最终会复制 \cs{@filelist} 的内容。
+###SEG 0095###
+\end{variable}
+
+\begin{variable}{\l_@@_base_name_tl, \l_@@_full_name_tl}
+用于在内部传递数据时保存基名与完整路径。
+###SEG 0096###
+\end{variable}
+
+\begin{variable}{\l_@@_dir_str, \l_@@_ext_str, \l_@@_name_str}
+用于把路径解析成若干部分：与上述变量不同，
+这些变量从不在当前模块之外使用。
+###SEG 0097###
+\end{variable}
+
+\begin{variable}{\l_file_search_path_seq}
+当前搜索路径。
+###SEG 0098###
+\end{variable}
+
+\begin{variable}{\l_@@_tmp_seq}
+逗号列表转换用的临时空间。
+###SEG 0099###
+\end{variable}
+
+\subsubsection{内部辅助函数}
+
+\begin{variable}{\s_@@_stop}
+内部扫描标记。
+###SEG 0100###
+\end{variable}
+
+\begin{variable}{\q_@@_nil}
+内部夸克常数。
+###SEG 0101###
+\end{variable}
+
+\begin{macro}[pTF]{\@@_quark_if_nil:n}
+带分支的夸克条件函数。
+###SEG 0102###
+\end{macro}
+
+\begin{variable}{\q_@@_recursion_tail,\q_@@_recursion_stop}
+内部递归夸克常数。
+###SEG 0103###
+\end{variable}
+
+\begin{macro}[EXP]{
+\@@_if_recursion_tail_break:NN,
+\@@_if_recursion_tail_stop_do:Nn
+}
+查询递归夸克常数的函数。
+###SEG 0104###
+\end{macro}
+
+\begin{macro}[EXP]{\__kernel_file_name_sanitize:n}
+\begin{macro}[EXP]{
+\@@_name_expand:n,
+\@@_name_expand_cleanup:Nw,
+\@@_name_expand_cleanup:w,
+\@@_name_expand_end:,
+\@@_name_expand_error:Nw,
+\@@_name_expand_error_aux:Nw,
+}
+\begin{macro}[EXP]{
+\@@_name_strip_quotes:n,
+\@@_name_strip_quotes:nnnw,
+\@@_name_strip_quotes:nnn,
+}
+\begin{macro}[EXP]{
+\@@_name_trim_spaces:n,
+\@@_name_trim_spaces:nw,
+\@@_name_trim_spaces_aux:n,
+\@@_name_trim_spaces_aux:w,
+}
+展开文件名采用基于 \tn{csname} 的方法，并
+依赖于活动字符（例如来自 UTF-8 字符）
+被恰当地设置为借助 \cs{ifcsname} 展开成
+展开安全的形式。这不如以前逐记号的
+方法保守，但要快得多。
+###SEG 0105###
+
+我们将使用 \cs{cs:w} 开始展开文件名；为避免
+对 \enquote{常见} 名称产生等于 \tn{relax} 的 csname，
+csname 带有前缀 |__file_name=|。末尾还有一个
+守护记号，以便我们检查过程中是否发生错误，
+并（尝试）优雅地清理。
+###SEG 0106###
+csname 构建完成后，我们抓取它，并抓取由
+\cs{@@_name_expand_end:} 定界的剩余记号。若还有
+剩余记号，说明发生了不好的事情，于是我们调用错误过程
+\cs{@@_name_expand_error:Nw}。
+若一切按计划进行，则对构建好的 csname 使用
+\cs{token_to_str:N}，并调用 \cs{@@_name_expand_cleanup:w}
+以移除我们此前添加的前缀。
+\cs{@@_name_expand_cleanup:w} 带有一个前导参数，因此我们无需
+操心 \cs{tex_escapechar:D} 的值。
+###SEG 0107###
+在无错误情形下，\cs{@@_name_expand_end:} 不应展开。
+它只有在文件名中多出一个 \cs{csname} 时才展开，
+于是它会（在展开时）抛出错误，然后插入缺失的
+\cs{cs_end:} 以及又一个 \cs{@@_name_expand_end:}，后者
+将被 \cs{@@_name_expand_cleanup:Nw} 用作定界符（或者，
+若还缺另一个 \cs{endcsname}，则它会再次展开）。
+###SEG 0108###
+现在看错误情形。\cs{@@_name_expand_error:Nw} 添加一个额外的
+\cs{cs_end:}，以便在文件名中多出一个 \tn{csname} 时，
+由 \cs{@@_name_expand_error_aux:Nw} 抛出错误。
+###SEG 0109###
+给文件名加引号基本上采用与
+\texttt{luaquotejobname} 相同的方法：数出 |"| 记号并移除它们。
+###SEG 0110###
+需要从名称开头以及任何扩展名末尾去除空格。
+然而，传给我们的名称可能没有扩展名：
+这意味着我们得去寻找一个。若没有扩展名，我们仍使用
+标准的去除空格函数，但有意阻止在
+末尾移除任何空格。
+###SEG 0111###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\__kernel_file_name_quote:n}
+\begin{macro}[EXP]{\@@_name_quote:nw}
+###SEG 0112###
+\end{macro}
+\end{macro}
+
+\begin{variable}{\c_@@_marker_tl}
+与重新扫描记号列表所用的标记思路相同：这一对
+记号不能出现在正在被输入的文件中。
+###SEG 0113###
+\end{variable}
+
+\begin{macro}[TF]{\file_get:nnN, \file_get:VnN}
+\begin{macro}{\file_get:nnN,\@@_get_aux:nnN,\@@_get_do:Nw}
+此处的方法与 \cs{tl_set_rescan:Nnn} 的方法类似。
+文件内容作为由 \cs{c_@@_marker_tl} 定界的参数
+被抓取。几处微妙之处：用 \cs{if_false:} \ldots{}
+\cs{fi:} 中的花括号处理可能的对齐制表符；
+用 \tn{tracingnesting} 避免关于在 \tn{scantokens}
+内部关闭组的警告；以及把 \cs{prg_return_true:} 放在
+文件结束标记之后。
+###SEG 0114###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_size:n}
+在原语可用处的一份拷贝。
+###SEG 0115###
+\end{macro}
+
+\begin{macro}[EXP]{\file_full_name:n, \@@_full_name:n, \@@_full_name_aux:n}
+\begin{macro}[EXP]{\@@_full_name_auxi:nn, \@@_full_name_auxii:nn}
+\begin{macro}[EXP]{\@@_full_name_aux:Nnn}
+\begin{macro}[EXP]{\@@_full_name_slash:n}
+\begin{macro}[EXP]{\@@_full_name_slash:w}
+\begin{macro}[EXP]{\@@_full_name_aux:nN}
+\begin{macro}[EXP]{\@@_full_name_aux:nnN}
+\begin{macro}[EXP]{\@@_name_cleanup:w}
+\begin{macro}[EXP]{\@@_name_end:}
+\begin{macro}[EXP]{\@@_name_ext_check:nn}
+\begin{macro}[EXP]{\@@_name_ext_check:nnw}
+\begin{macro}[EXP]{\@@_name_ext_check:nnnw}
+\begin{macro}[EXP]{\@@_name_ext_check:nnn}
+\begin{macro}[EXP]{\@@_name_ext_check:nnnn}
+若 \tn{pdffilesize} 原语或其等价物可用，
+则可以进行文件搜索。这当然意味着我们需要
+把这里的其他所有工作也安排为由展开完成。
+我们首先清理名称，并在需要时加引号：
+我们可能需要移除那些引号，因此也传入原始名称。
+###SEG 0116###
+首先，我们检查文件是否就在此处：由于没有映射，
+我们不需要那个更宽泛辅助函数的 break 部分。
+我们利用了这样一个事实：若文件完全不存在，
+这里的原语不返回任何内容。为避免不必要的文件系统查找，
+\tn{pdffilesize} 的结果作为一个参数保留备用。
+对于宏包模式，\tn{input@path} 是记号列表而非序列。
+###SEG 0117###
+为避免重复读取文件，我们需要缓存加载结果：
+这一点很重要，因为这里的代码被\emph{所有}文件检查使用。
+\LaTeXe{} 内核中也使用相同的标记，
+这意味着我们能与例如 \cs{IfFileExists} 双重节省。
+由于这一切都是为了性能，
+我们对条件函数采用底层方法。对于已见过的文件，
+其大小报告为 $-1$，以便与任何未缓存的文件区分开。
+###SEG 0118###
+我们稍后将需要文件的大小，而且必须避免在我们
+置位标记时 \cs{scan_stop:} 引发问题。因此这里有一个
+略为古怪的吞取。
+###SEG 0119###
+这里给辅助函数两个解析结果，以便在找到正确文件时
+避免重复加引号。
+###SEG 0120###
+由于在没有扩展名时 \TeX{} 会自动添加 |.tex|，
+这里有一点清理工作要做。首先，确保我们不在
+目录部分（把它保存下来）。然后检查扩展名。
+###SEG 0121###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\file_forget:n}
+只是对一个 csname 的包装：我们必须在此做一次查找，以确保
+任何路径都得到处理。

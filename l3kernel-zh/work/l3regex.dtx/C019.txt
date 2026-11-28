@@ -1,0 +1,236 @@
+###SEG 0228###
+\end{macro}
+
+\begin{macro}[noTF]{\regex_match_case:nn}
+若 |#1| 含有奇数个项，该辅助函数报错；
+否则它根据找到的是哪个情形设置
+\cs{g_@@_case_int}（未找到则为零）。\texttt{true} 分支把
+相应代码留在输入流中。
+###SEG 0229###
+\end{macro}
+
+\begin{macro}[noTF]
+{
+\regex_extract_once:nnN, \regex_extract_once:nVN,
+\regex_extract_once:NnN, \regex_extract_once:NVN,
+\regex_extract_all:nnN,  \regex_extract_all:nVN,
+\regex_extract_all:NnN,  \regex_extract_all:NVN,
+\regex_replace_once:nnN, \regex_replace_once:nVN,
+\regex_replace_once:NnN, \regex_replace_once:NVN,
+\regex_replace_all:nnN,  \regex_replace_all:nVN,
+\regex_replace_all:NnN,  \regex_replace_all:NVN,
+\regex_split:NnN,        \regex_split:NVN,
+\regex_split:nnN,        \regex_split:nVN
+}
+我们在这里定义 $40$ 个用户函数，它们在 \texttt{:nnN} 辅助函数方面
+遵循共同模式；
+这些辅助函数在后续小节中定义。
+该辅助函数收到 \cs{@@_build:n} 或 \cs{@@_build:N}（带相应的
+正则表达式参数），随后是所有其他必要参数（替换文本、记号列表等）。
+条件函数调用 \cs{@@_return:}，在匹配完成后返回
+\texttt{true} 或 \texttt{false}。
+###SEG 0230###
+\end{macro}
+
+\begin{macro}[noTF]{\regex_replace_case_once:nN}
+若输入不良（奇数个项），则走 false
+分支。否则，使用与
+\cs{regex_replace_once:nnN} 相同的辅助函数，但用更复杂的代码来
+构建自动机，并查找应使用哪个替换文本。
+\cs{tl_item:nn} 只在我们知道
+\cs{g_@@_case_int} 的值（即哪个情形匹配）之后才展开。
+###SEG 0231###
+\end{macro}
+
+\begin{macro}[noTF]{\regex_replace_case_all:nN}
+若输入不良（奇数个项），则走 false
+分支。否则，使用与
+\cs{regex_replace_all:nnN} 相同的辅助函数，但用更复杂的代码来
+构建自动机，并查找应使用哪个替换文本。
+###SEG 0232###
+\end{macro}
+
+\subsubsection{用户函数使用的变量与辅助函数}
+
+\begin{variable}{\l_@@_match_count_int}
+迄今找到的匹配次数存于
+\cs{l_@@_match_count_int}。它只在
+\cs{regex_count:nnN} 函数中使用。
+###SEG 0233###
+\end{variable}
+
+\begin{variable}{\l_@@_begin_flag, \l_@@_end_flag}
+那些标志被置起，用以指示提取子匹配时
+不得不添加的开始组或结束组记号。
+###SEG 0234###
+\end{variable}
+
+\begin{variable}{\l_@@_min_submatch_int, \l_@@_submatch_int, \l_@@_zeroth_submatch_int}
+每个子匹配的端点存于两个数组中，其下标 \meta{子匹配} 的范围
+从 \cs{l_@@_min_submatch_int}（含）到
+\cs{l_@@_submatch_int}（不含）。每次成功的匹配
+带一个第 $0$ 个子匹配（整个匹配），以及每个
+捕获分组各一个匹配：与最后一次成功
+匹配对应的子匹配从 \texttt{zeroth_submatch} 开始编号。
+\cs{g_@@_submatch_prev_intarray} 中编号为
+\cs{l_@@_zeroth_submatch_int} 的条目持有该次匹配尝试
+开始的位置：它用于切分与替换。
+###SEG 0235###
+\end{variable}
+
+\begin{variable}{\g_@@_submatch_prev_intarray, \g_@@_submatch_begin_intarray, \g_@@_submatch_end_intarray, \g_@@_submatch_case_intarray}
+分别持有：该次匹配尝试开始的位置、每个子匹配的端点、
+以及该匹配对应哪个正则表达式情形。
+###SEG 0236###
+\end{variable}
+
+\begin{variable}{\g_@@_balance_intarray}
+我们匹配时做的第一件事，就是把开始组/结束组字符的平衡值
+存入 \cs{g_@@_balance_intarray}。
+###SEG 0237###
+\end{variable}
+
+\begin{variable}{\l_@@_added_begin_int, \l_@@_added_end_int}
+跟踪执行某个正则表达式操作（如替换）时
+要添加的左/右花括号数量。
+###SEG 0238###
+\end{variable}
+
+\begin{macro}{\@@_return:}
+此函数根据是否找到匹配，相应地触发
+\cs{prg_return_false:} 或 \cs{prg_return_true:}。
+它被所有用户条件函数使用。
+###SEG 0239###
+\end{macro}
+
+\begin{macro}{\@@_query_set:n, \@@_query_set_aux:nN}
+为了在找到切割位置后能方便地提取输入的各子集，
+我们把输入记号逐个存入相继的
+\tn{toks} 寄存器。同时把花括号平衡值（用于检查
+整体花括号平衡）存入一个数组。
+###SEG 0240###
+\end{macro}
+
+\subsubsection{匹配}
+
+\begin{macro}{\@@_if_match:nn}
+我们不跟踪子匹配，并在单次匹配后停止。用 |#1| 构建该
+\textsc{nfa}，并对查询 |#2| 执行匹配。
+###SEG 0241###
+\end{macro}
+
+\begin{macro}{\@@_match_case:nnTF}
+\begin{macro}[EXP]{\@@_match_case_aux:nn}
+若 |#1| 中的项数不是偶数，代码就会变得一团糟，
+因此我们捕获这种情形，然后遵循与
+\cs{regex_if_match:nnTF} 相同的代码，但使用 \cs{@@_case_build:n}，且不
+返回结果。
+###SEG 0242###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_count:nnN}
+同样，我们不关心子匹配。我们不在
+找到第一次\enquote{最长匹配}后中止，而是搜索多次
+匹配，每次递增 \cs{l_@@_match_count_int} 以
+记录匹配次数。构建该 \textsc{nfa} 并进行匹配。最后，
+把结果存入用户的变量。
+###SEG 0243###
+\end{macro}
+
+\subsubsection{提取子匹配}
+
+\begin{macro}{\@@_extract_once:nnN, \@@_extract_all:nnN}
+匹配一次或多次。每次匹配之后（或唯一一次
+匹配之后），用 \cs{@@_extract:} 提取子匹配。最后，
+关闭该分组后，把包含所有子匹配的序列存入用户
+变量 |#3|。
+###SEG 0244###
+\end{macro}
+
+\begin{macro}{\@@_split:nnN}
+在子匹配处切分要稍微棘手一些。对每次匹配，
+提取所有子匹配，并把第 $0$ 个子匹配替换为查询中
+从该次匹配尝试开始处到第 $0$ 个子匹配开始处
+之间的那一段。若分隔符在该次匹配尝试的开头匹配到一个
+空记号列表，则此步骤被抑制。最后一次
+匹配之后，存下记号列表的最后一段，它的范围是从
+该次匹配尝试开始处到查询末尾。若最后一次匹配为空
+且恰好在末尾，则此步骤被抑制：递减
+\cs{l_@@_submatch_int}，它控制将使用哪些匹配。
+###SEG 0245###
+\end{macro}
+
+\begin{macro}{\@@_group_end_extract_seq:N}
+\begin{macro}{\@@_extract_seq:N}
+\begin{macro}{\@@_extract_seq:NNn}
+\begin{macro}{\@@_extract_seq_loop:Nw}
+子匹配的端点作为两个数组的条目存放在
+从 \cs{l_@@_min_submatch_int} 到 \cs{l_@@_submatch_int}
+（不含）的范围中。把相应范围提取到 \cs{g_@@_tmp_tl}，
+以 \cs{@@_tmp:w} |{}| 分隔。我们在两个标志
+\texttt{__regex_begin} 与 \texttt{__regex_end} 中跟踪
+所添加的开始组或结束组记号的数量，使每一项
+整体平衡。在这一步，|}{| 被算作平衡的
+（开始组与结束组记号数量相同）。这个问题由
+稍后解释的 \cs{@@_extract_check:w} 捕获。在
+对不得不添加的任何开始组或结束组记号发出抱怨之后，
+我们就可以在该分组之外构建用户的序列了。
+###SEG 0246###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_extract_seq_aux:n, \@@_extract_seq_aux:ww}
+\texttt{:n} 辅助函数构建子匹配序列的一个项。
+首先计算该子匹配的花括号平衡值，然后
+从查询中提取该子匹配，添加适当的花括号，
+若该子匹配不平衡则置起一个标志。
+###SEG 0247###
+\end{macro}
+
+\begin{macro}
+{
+\@@_extract_check:w, \@@_extract_check:n,
+\@@_extract_check_loop:w, \@@_extract_check_end:w
+}
+在 \cs{@@_group_end_extract_seq:N} 中，我们不得不展开
+\cs{g_@@_tmp_tl}，以把 \cs{if_false:} 构造转换为
+实际的开始组与结束组记号。这是通过一个
+\cs{__kernel_tl_gset:Nx} 赋值完成的；而 \cs{@@_extract_check:w}
+借助 \tn{afterassignment} 原语，在该赋值结束后立即
+运行。若所有项都适当
+平衡（开始组记号在结束组记号之前且数量足够，因此 |}{|
+不算平衡），则 \cs{@@_extract_check:w} 在
+\cs{__kernel_tl_gset:Nx} 的右花括号之前被调用（多亏我们那个
+偷偷摸摸的 \cs{if_false:} |{| \cs{fi:} |}| 构造），并发现
+没有剩余内容需要展开。若有任何一项不平衡，
+该赋值被一个额外的结束组记号提前结束，而我们的
+检查发现还有更多记号需要在新的
+\cs{__kernel_tl_gset:Nx} 赋值中展开。我们需要给那个不平衡的项
+添加一个开始组记号与一个结束组记号，即迄今
+找到的最后一个项，我们通过一个循环到达它。
+###SEG 0248###
+\cs{@@_extract_check_end:w} 的参数为：|#1| 是
+该额外结束组记号之前那一部分项；|#2| 是垃圾；|#3| 是
+\cs{prg_do_nothing:} 后接该额外结束组记号之后
+尚未展开的那一部分项。在替换文本中，
+第一个花括号与 \cs{if_false:} |{| \cs{fi:} |}| 构造
+就是所添加的开始组与结束组记号（后者尚未
+展开，就像~|#3| 一样）；而
+\cs{exp_not:o} |{#1}| 之后的右花括号替换了那个提前
+结束赋值的额外结束组记号。特别地，这意味着
+那个结束组记号的字符码丢失了。
+###SEG 0249###
+\end{macro}
+
+\begin{macro}{\@@_extract:, \@@_extract_aux:w}
+我们这里的任务是存下子匹配端点的列表，并把它们
+存入适当的数组条目，从
+\cs{l_@@_zeroth_submatch_int} 起向上。首先，我们把该次匹配
+尝试开始的位置存入
+\cs{g_@@_submatch_prev_intarray}。其余部分我们从逗号列表
+\cs{l_@@_success_submatches_tl} 中提取，该列表以应存入
+\cs{g_@@_submatch_begin_intarray} 的条目开头，接着是
+\cs{g_@@_submatch_end_intarray} 的条目。

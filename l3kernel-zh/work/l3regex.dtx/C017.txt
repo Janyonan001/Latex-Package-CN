@@ -1,0 +1,239 @@
+###SEG 0149###
+\end{macro}
+
+\begin{macro}{\@@_group:nnnN, \@@_group_no_capture:nnnN}
+把该分组的标记（已展开）
+与该分组本身，连同一些待执行的额外命令，
+交给 \cs{@@_group_aux:nnnnnN}。
+###SEG 0150###
+\end{macro}
+
+\begin{macro}{\@@_group_resetting:nnnN}
+\begin{macro}{\@@_group_resetting_loop:nnNn}
+同样把标记 $-1$ 交给 \cs{@@_group_aux:nnnnN}，但这一
+次我们要多费些功夫：跟踪任意分支末尾的最大分组
+标记，并在每个分支处重置分组编号。
+这依赖于这样一个事实：已编译的正则表达式始终是
+形如 \cs{@@_branch:n} \Arg{分支} 的项所组成的序列。
+###SEG 0151###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_branch:n}
+添加一条从当前分组的左侧状态到某个
+全新状态（本分支的起点）的自由转移。该分支
+构建完成后，添加一条从其最后一个状态到该分组
+右侧状态的转移。该分组的左右状态从
+相应的序列中取出。
+###SEG 0152###
+\end{macro}
+
+\begin{macro}{\@@_group_repeat:nn}
+调用此函数把一个分组重复固定次数
+|#2|；若该数为 $0$，则完全移除该分组（但不重置
+\texttt{capturing_group} 标记）。否则，辅助函数
+\cs{@@_group_repeat_aux:n} 把该分组的 \tn{toks} 复制 |#2| 份，
+并让 \texttt{internal_a} 指向最后一次
+重复的左端。我们只在最后一次重复处记录子匹配信息。
+最后，在末尾添加一个状态（通向它的转移
+已由复制辅助函数处理好）。
+###SEG 0153###
+\end{macro}
+
+\begin{macro}{\@@_group_submatches:nNN}
+这在状态 |#2| 与 |#3| 中插入跟踪分组 |#1| 子匹配的
+代码，除非被标记 $-1$ 抑制。
+###SEG 0154###
+\end{macro}
+
+\begin{macro}{\@@_group_repeat_aux:n}
+这里我们把从 \texttt{left_state} 到
+\texttt{max_state} 的 \tn{toks} 重复 $|#1|>0$ 次。首先添加一条转移，使
+各副本正确\enquote{链式}相连。计算原始副本与我们
+所需的最后一份副本之间的位移
+\texttt{c}。把 \texttt{right_state} 与 \texttt{max_state} 平移到其
+最终值。然后我们要执行 \texttt{c} 次复制操作。最后，
+\texttt{b} 等于 \texttt{max_state}，而
+\texttt{a} 指向该分组最后一份副本的左侧。
+###SEG 0155###
+\end{macro}
+
+\begin{macro}{\@@_group_repeat:nnN}
+调用此函数把一个分组至少重复 $n$ 次；
+$n=0$ 的情形与 $n>0$ 非常不同。先假设 $n=0$。
+在该分组的开头与结尾插入子匹配跟踪信息，
+添加一条从右端到\enquote{真正的}左侧状态
+\texttt{a} 的自由转移（记住：在这种情形下我们已在左侧状态
+之前加了一个额外状态）。这构成循环，
+我们通过添加一条从 \texttt{a}
+到新状态的自由转移来跳出该循环。
+
+现在考虑 $n>0$ 的情形。把该分组重复 $n$ 次，用自由转移
+把各副本链式相连。只向
+最后一份副本添加子匹配跟踪，然后添加一条从右端回到
+最后一份副本左端的自由转移，位置可以在通向
+该 \textsc{nfa}
+其余部分的转移之前或之后。该转移可能落在子匹配跟踪之前，
+但这无关紧要，因为只有再次穿过该分组、
+记录新匹配时才会如此。最后，添加一个状态；
+我们已有一条来自 \cs{@@_group_repeat_aux:n}、指向它的转移。
+###SEG 0156###
+\end{macro}
+
+\begin{macro}{\@@_group_repeat:nnnN}
+我们希望把该分组重复介于 |#2| 与 $|#2|+|#3|$ 次之间，
+懒惰性由 |#4| 控制。我们预先插入子匹配跟踪：
+原则上，我们可以避免为该分组的前 |#2| 份副本
+记录子匹配，但那会迫使我们特殊处理
+$|#2|=0$ 的情形。把该分组连同子匹配跟踪重复
+$|#2|+|#3|$ 次
+（即最大重复次数）。然后我们的目标是添加 |#3| 条
+从第 |#2| 个分组末尾（以及其后每个分组末尾）
+到终点的转移。对懒惰量词，我们把这些转移
+添加到左侧状态、位于子匹配跟踪之前。对贪婪情形，
+我们把转移添加到右侧状态、位于子匹配跟踪
+以及继续重复更多次的转移之后。在 $|#2|=0$ 的贪婪
+情形中，跳过该分组所有副本的转移必须单独添加，
+因为它的起始状态不遵循通常模式：
+我们先前不得不\enquote{手工}添加它。
+###SEG 0157###
+\end{macro}
+
+\subsubsection{其他}
+
+\begin{macro}{\@@_assertion:Nn, \@@_b_test:, \@@_A_test:, \@@_G_test:, \@@_Z_test:}
+用法：\cs{@@_assertion:Nn} \meta{布尔值} \Arg{检验}，其中
+\meta{检验} 是另外两个函数之一。根据该断言
+检验，条件地添加一条到新状态的自由转移。
+\cs{@@_b_test:} 检验供 |\b| 与 |\B| 转义使用：
+检查上一个字符是否为单词字符，并对
+当前字符做同样的事。为此，字符串的边界标记
+按非单词字符处理。
+###SEG 0158###
+\end{macro}
+
+\begin{macro}{\@@_command_K:}
+改变第 $0$ 个子匹配（整个匹配）的起点，并
+转移到一个新状态，假装这是一条全新的线程。
+###SEG 0159###
+\end{macro}
+
+\subsection{匹配}
+
+我们通过让所有执行线程并行地穿过该 \textsc{nfa} 来搜索匹配，
+每一步读取查询的一个记号。该 \textsc{nfa} 包含指向其他状态的
+\enquote{自由}转移，
+以及\enquote{消耗}当前记号的转移。对于自由
+转移，该 \textsc{nfa} 新状态处的指令被立即执行。
+当一条转移消耗一个字符时，新状态被追加到一个
+\enquote{活动状态}列表，
+存于 \cs{g_@@_thread_info_intarray}（连同子匹配信息）：
+当下一次从查询中读取记号时，该线程重新变为活动。
+在每一步（对查询中的每个记号），我们拆包该活动状态列表
+及相应的
+子匹配属性，并清空它们。
+
+若穿过该 \textsc{nfa} 的两条路径\enquote{碰撞}，即
+它们在读取某个给定记号后到达同一状态，则它们
+仅在先前如何匹配上不同，而今后的任何执行
+对两者都将完全相同。（注意：在存在反向引用时这将是错误的。）
+因此，我们只需保留两条线程中的一条：
+优先级最高的那条。我们的 \textsc{nfa} 被构建为这样：
+高优先级动作
+始终位于低优先级动作之前，从而使一切正常运转。
+
+上一段的解释可能让我们以为，我们
+只需跟踪某一步访问过哪些状态：
+毕竟，用 |(a?)*| 对 |a| 匹配时产生的循环
+不是坏了吗？不。该分组首先正确地匹配 |a|，
+然后重复；它再次尝试匹配 |a| 但失败；它跳过 |a|，
+并发现此状态在查询的这个位置已被见过：
+匹配停止。该捕获分组（错误地）为 |a|。
+出错之处在于：一条线程与自己碰撞了，而后一个
+版本（它多穿过该分组一次、带一个空匹配）
+应当比不穿过该分组具有更高优先级。
+
+我们通过区分\enquote{普通}自由转移
+\cs{@@_action_free:n} 与回到分组开头的转移
+\cs{@@_action_free_group:n} 来解决这个问题。前者保留线程，
+除非它们已被一条
+\enquote{已完成}的线程访问过；而后一种转移还会
+防止回到当前线程已访问过的状态。
+
+\subsubsection{匹配时使用的变量}
+
+\begin{variable}
+{
+\l_@@_min_pos_int,
+\l_@@_max_pos_int,
+\l_@@_curr_pos_int,
+\l_@@_start_pos_int,
+\l_@@_success_pos_int,
+}
+查询中的记号从第一个的 \texttt{min_pos} 索引到
+最后一个的 $\texttt{max_pos}-1$，它们的信息
+以这些编号存于若干数组与 \tn{toks} 寄存器中。
+我们
+匹配时不回溯，让所有线程同步地停在
+查询的 \texttt{curr_pos} 处。当前匹配尝试的起点
+是 \texttt{start_pos}；而每当某条线程成功时更新的
+\texttt{success_pos} 用作下一个起始
+位置。
+###SEG 0160###
+\end{variable}
+
+\begin{variable}
+{
+\l_@@_curr_char_int,
+\l_@@_curr_catcode_int,
+\l_@@_curr_token_tl,
+\l_@@_last_char_int,
+\l_@@_last_char_success_int,
+\l_@@_case_changed_char_int
+}
+当前位置记号的字符码与字符类别码，
+以及展开为该记号的一个记号列表；
+上一个位置记号的字符码；
+紧接一次成功匹配之前那个记号的字符码；
+以及当前记号改变大小写（|A-Z|$\leftrightarrow$|a-z|）
+所得结果的字符码。这最后一个整数
+只在必要时计算，否则为 \cs{c_max_int}。
+\texttt{curr_char} 变量
+还在其他若干阶段用于存放一个字符码。
+###SEG 0161###
+\end{variable}
+
+\begin{variable}{\l_@@_curr_state_int}
+对记号列表中的每个字符，逐个考虑每个活动状态。
+变量 \cs{l_@@_curr_state_int}
+保存当前正在考虑的 \textsc{nfa} 状态：
+随后转移以相对于当前状态的位移给出。
+###SEG 0162###
+\end{variable}
+
+\begin{variable}
+{\l_@@_curr_submatches_tl, \l_@@_success_submatches_tl}
+当前活动线程的子匹配存于
+\texttt{curr_submatches} 列表中，它几乎是一个逗号列表，
+但以一个逗号结尾。该列表由 \cs{@@_store_state:n}
+存入一个 intarray 变量，以便在下一个
+位置匹配时取回。当某条线程成功时，此列表被复制到
+\cs{l_@@_success_submatches_tl}：只有最后一条成功线程
+留在那里。
+###SEG 0163###
+\end{variable}
+
+\begin{variable}{\l_@@_step_int}
+这个整数始终为偶数，每读取查询中的一个字符
+就加一，多次匹配时不重置。我们
+在 \cs{g_@@_state_active_intarray} 中存下 \textsc{nfa} 中每个
+\meta{状态} 最后一次被遇到的步骤。这使我们能通过
+在同一步骤中
+不重复访问同一状态来打破无限循环。事实上，我们存的步骤等于
+\texttt{step}：当我们已开始执行 \tn{toks}\meta{状态} 的操作、
+但尚未完成时。然而，一旦完成，我们把
+$\text{\texttt{step}}+1$ 存入 \cs{g_@@_state_active_intarray}。
+这是正确跟踪子匹配
+所必需的（见构建阶段）。\texttt{step} 还用于
+把每组子匹配信息附到给定迭代上（并在它对应于过去的步骤时
+自动丢弃它）。

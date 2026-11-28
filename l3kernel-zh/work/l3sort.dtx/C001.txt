@@ -1,0 +1,606 @@
+###SEG 0000###
+\iffalse
+
+文件 l3sort.dtx
+
+版权所有（C）2012-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+可以是该许可证的 1.3c 版本，
+或（由您选择）任何更新的版本。该许可证的最新版本
+位于文件
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 中所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3sort} 模块\\ 排序函数^^A
+}
+
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\section{控制排序}
+
+\label{sec:l3sort:mech}
+
+\LaTeX3 提供了一种对列表变量（序列、
+记号列表或逗号列表）按用户自定义
+比较方式排序的功能。例如，
+###SEG 0002###
+使 \cs[no-index]{l_foo_clist} 保存按非递减顺序
+排序的值 |{ -2 , 01 , +1 , 3 , 5 }|。
+
+定义比较的代码：如果作为 |#1|
+和 |#2| 给出的两个项顺序不正确，应调用
+\cs{sort_return_swapped:}；否则应
+调用 \cs{sort_return_same:} 以表示
+这一对项的顺序不应改变。
+
+例如，仅由
+\cs{sort_return_same:} 组成、不带任何测试的 \meta{比较代码}
+产生平凡排序：最终顺序与原始顺序相同。
+反之，仅由
+\cs{sort_return_swapped:} 组成的 \meta{比较代码}
+会反转列表（效率相当低）。
+
+\begin{texnote}
+当前实现限于排序约
+$20000$ 个项（\LuaTeX{} 中为 $40000$），具体取决于加载了哪些其他
+宏包。
+
+在内部，\pkg{l3sort} 的代码将项存储在本地分配的
+\tn{toks} 寄存器中。因此，\meta{比较代码}
+不应调用 \tn{newtoks} 或其他分配新
+\tn{toks} 寄存器的命令。另一方面，更改
+先前分配的 \tn{toks} 寄存器的值没有问题。
+\end{texnote}
+
+\begin{function}[added = 2017-02-06]{\sort_return_same:, \sort_return_swapped:}
+\begin{syntax}
+\cs{seq_sort:Nn} \meta{序列~变量}
+~~|{| \ldots{} \cs{sort_return_same:} 或 \cs{sort_return_swapped:} \ldots{} |}|
+\end{syntax}
+指示在排序代码中比较的两个项
+是保持顺序还是交换顺序。代码只应使用
+\cs[no-index]{sort_return_\ldots{}} 中的一个函数，
+根据对要比较的项 |#1| 和
+|#2| 所做某些测试的结果而定。
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3sort} 的实现}
+
+###SEG 0003###
+
+###SEG 0004###
+
+\begin{macro}{\@@_sep:}
+###SEG 0005###
+\end{macro}
+
+\subsection{变量}
+
+\begin{variable}{\g_@@_tmp_seq, \g_@@_tmp_tl}
+排序在一个分组内进行；结果存储在这些全局
+变量中，然后从分组外复制到正确的
+位置。对于 seq 和 tl，这比使用 \cs{use:e}
+（或某个 \cs{exp_args:NNNe}）将定义偷运到分组外更高效，
+因为 \TeX{} 无需重读记号。对于 clist 我们
+没有任何收益，因为结果无论如何都要从 seq
+转换为 clist。
+###SEG 0006###
+\end{variable}
+
+\begin{variable}
+{
+\l_@@_length_int, \l_@@_min_int, \l_@@_top_int, \l_@@_max_int,
+\l_@@_true_max_int
+}
+序列有 \cs{l_@@_length_int} 个项，从
+\cs{l_@@_min_int} 存储到 $\cs{l_@@_top_int}-1$。在内存中
+读取序列时，我们检查 \cs{l_@@_top_int} 至多为
+\cs{l_@@_max_int}，该值由 \cs{@@_compute_range:} 预计算。
+该界限使得归并排序只使用小于
+\cs{l_@@_true_max_int} 的 \tn{toks} 寄存器，即那些
+尚未分配给其他代码使用的寄存器：用户的比较代码可能
+会更改这些寄存器。
+###SEG 0007###
+\end{variable}
+
+\begin{variable}{\l_@@_block_int}
+归并排序分若干趟完成。每一趟中，大小为
+\cs{l_@@_block_int} 的块成对归并。块大小
+从 $1$ 开始；对于长度在范围 $[2^k+1,2^{k+1}]$ 时，
+在最后一趟达到 $2^{k}$。
+###SEG 0008###
+\end{variable}
+
+\begin{variable}{\l_@@_begin_int}
+\begin{variable}{\l_@@_end_int}
+归并两个块时，\cs{l_@@_begin_int} 标记两个块中
+最低的索引，\cs{l_@@_end_int} 标记
+最高索引加 $1$。
+###SEG 0009###
+\end{variable}
+\end{variable}
+
+\begin{variable}{\l_@@_A_int}
+\begin{variable}{\l_@@_B_int}
+\begin{variable}{\l_@@_C_int}
+归并两个块（其端点为 \texttt{beg}
+和 \texttt{end}）时，$A$ 从低块的高端
+开始递减，直到到达 \texttt{beg}。索引
+$B$ 从范围顶部开始，标记已排序项
+应放入的寄存器。最后，$C$ 指向
+高端块的副本，该副本位于寄存器区间中，
+从 \cs{l_@@_length_int} 向上开始。$C$ 从
+该范围的上限开始。
+###SEG 0010###
+\end{variable}
+\end{variable}
+\end{variable}
+
+\begin{variable}{\s_@@_mark,\s_@@_stop}
+内部扫描标记。
+###SEG 0011###
+\end{variable}
+
+\subsection{查找可用的 \tn{toks} 寄存器}
+
+\begin{macro}{\@@_shrink_range:}
+\begin{macro}{\@@_shrink_range_loop:}
+在 \cs{@@_compute_range:}（定义于下）确定
+\cs{l_@@_min_int}（含）到 \cs{l_@@_true_max_int}（不含）
+之间的 \tn{toks} 寄存器尚未分配后，
+\cs{@@_shrink_range:} 计算 \cs{l_@@_max_int}，以反映
+归并排序中归并块时对缓冲区的需求。给定
+$2^{n}\leq A\leq 2^{n}+2^{n-1}$ 个寄存器，我们可排序 $\lfloor
+A/2\rfloor+2^{n-2}$ 个项；而若有 $2^{n}+2^{n-1}\leq A\leq
+2^{n+1}$ 个寄存器，则可排序 $A-2^{n-1}$ 个项。我们首先通过反复
+对 \cs{l_@@_block_int} 折半，找出满足 $2^{n}\leq A\leq 2^{n+1}$ 的
+幂 $2^{n}$，起点为 $2^{15}$ 或 $2^{14}$，即
+寄存器总数的一半，然后使用公式并设置
+\cs{l_@@_max_int}。
+###SEG 0012###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_compute_range:, \@@_redefine_compute_range:}
+\begin{variable}{\c_@@_max_length_int}
+首先找出哪些 \tn{toks} 尚未分配。情况
+有很多。在不加载任何宏包的 \LaTeXe{} 中，可用 \tn{toks} 范围
+从 $\tn{count}15+1$ 到 \cs{c_max_register_int}（含）（尽管 2015 年有改动，
+这一点未变）。当 \tn{loctoks}
+已定义时，即在 plain (e)\TeX{} 中，或当 \LaTeXe{} 中加载了 \pkg{etex}
+宏包时，重新定义 \cs{@@_compute_range:} 以使用
+范围 $\tn{count}265$ 到 $\tn{count}275-1$。\pkg{elocalloc}
+宏包也定义了 \tn{loctoks}，但上界使用另一个数字，
+即 \cs{e@alloc@top}（减一）。每次调用排序函数时
+都必须检查 \tn{loctoks}，因为
+可能加载了 \pkg{etex} 或 \pkg{elocalloc}。
+
+在 \ConTeXt{} MkIV 中，范围从
+$|\c_syst_last_allocated_toks|+1$ 到 \cs{c_max_register_int}，而在
+MkII 中从 $|\lastallocatedtoks|+1$ 到 \cs{c_max_register_int}。
+在所有这些情况下，调用 \cs{@@_shrink_range:}。
+###SEG 0013###
+\end{variable}
+\end{macro}
+
+\subsection{受保护的用户命令}
+
+\begin{macro}{\@@_main:NNNn}
+排序分三步进行。首先将项存储在 \tn{toks}
+寄存器中，范围从 \cs{l_@@_min_int} 到 $\cs{l_@@_top_int}-1$，
+同时检查列表不太长。若达到
+最大长度，则报错；退出分组。其次，排序
+\tn{toks} 寄存器数组，使用用户自定义的排序
+函数：\cs{@@_level:} 按需调用 \cs{@@_compare:nn}。
+最后，将（已排序的）\tn{toks} 寄存器解包到目标
+tl，或对 seq 和 clist 解包到 \cs{g_@@_tmp_seq}。这由
+\cs{@@_seq:NNNNn} 和 \cs{@@_tl:NNn} 完成。
+###SEG 0014###
+\end{macro}
+
+\begin{macro}{\tl_sort:Nn, \tl_sort:cn, \tl_gsort:Nn, \tl_gsort:cn}
+\begin{macro}{\@@_tl:NNn}
+\begin{macro}[EXP]{\@@_tl_toks:w}
+调用主排序函数，然后在分组外将 \tn{toks} 寄存器
+解包到目标记号列表。解包由
+\cs{@@_tl_toks:w} 完成；寄存器编号从 \cs{l_@@_min_int}
+到 $\cs{l_@@_top_int}-1$。对于展开行为，我们需要
+几个原语。\cs{tl_gclear:N} 减少内存使用。
+\cs{prg_break_point:} 在列表
+过长时由 \cs{@@_main:NNNn} 使用。
+###SEG 0015###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\seq_sort:Nn, \seq_sort:cn, \seq_gsort:Nn, \seq_gsort:cn}
+\begin{macro}{\clist_sort:Nn, \clist_sort:cn, \clist_gsort:Nn, \clist_gsort:cn}
+\begin{macro}{\@@_seq:NNNNn}
+对 seq 和 clist 使用相同的通用框架。应用通用
+排序代码，然后将 \tn{toks} 解包到 \cs{g_@@_tmp_seq}。
+在分组外将数据复制或转换（对 clist）到目标
+变量。\cs{seq_gclear:N} 减少内存使用。
+\cs{prg_break_point:} 在列表
+过长时由 \cs{@@_main:NNNn} 使用。
+###SEG 0016###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{归并排序}
+
+\begin{macro}{\@@_level:}
+当大小为 \cs{l_@@_block_int} 的块（初始为 $1$）
+各自排好序后调用此函数。若整个列表适合一个
+块，则完成（这也处理了空列表或只有一个项的列表
+的情况）。否则，从 $0$ 开始逐对
+处理块，然后将块大小加倍，重复。
+###SEG 0017###
+\end{macro}
+
+\begin{macro}{\@@_merge_blocks:}
+调用此函数归并一对块，起点为
+\cs{l_@@_end_int} 的上一个值（上一对块的
+端点）。若向右移一个块到达
+列表末尾，则这一趟结束：列表末尾
+已排好序。否则，将该移位结果存入 $A$，
+$A$ 从顶端索引第一个块。
+然后定位第二个块的端点（最大值）：将
+\texttt{end} 向上再移一个块，但保持其
+$\leq\texttt{top}$。将这个高端块的 \tn{toks}
+寄存器复制到 \texttt{length} 以上的寄存器中，由 $C$ 索引：
+这由 \cs{@@_copy_block:} 完成。完成后我们
+准备好使用 \cs{@@_merge_blocks_aux:} 执行实际归并，
+在此之前移位 $A$、$B$ 和 $C$，使它们指向各自范围中
+最大的索引，而不是恰好指向范围之外。
+当然，一旦这对块归并完成，
+就继续处理下一对。
+###SEG 0018###
+\end{macro}
+
+\begin{macro}{\@@_copy_block:}
+我们希望将 \tn{toks} 寄存器的\enquote{高端}块副本
+存储到新范围中，该块范围在
+\cs{l_@@_B_int}（含）初始值和 \cs{l_@@_end_int}
+（不含）之间，新范围从 \cs{l_@@_C_int} 的初始值
+即 \cs{l_@@_top_int} 开始。
+###SEG 0019###
+\end{macro}
+
+\begin{macro}{\@@_merge_blocks_aux:}
+在此阶段，第一个块从 \cs{l_@@_begin_int}
+开始，到 \cs{l_@@_A_int} 结束；第二个块从
+\cs{l_@@_top_int} 开始，到 \cs{l_@@_C_int} 结束。归并
+结果存储在由 \cs{l_@@_B_int} 索引的位置，
+该值从 $\cs{l_@@_end_int}-1$ 开始递减到
+\cs{l_@@_begin_int}，覆盖两个块的整个范围。
+换句话说，我们从最大的值
+开始构建归并。
+比较函数定义为返回
+\texttt{swapped} 或 \texttt{same}。当然，这
+意味着参数需要按照它们在列表中
+最初出现的顺序给出。
+###SEG 0020###
+\end{macro}
+
+\begin{macro}{\sort_return_same:, \sort_return_swapped:}
+\begin{macro}{\@@_return_mark:w}
+\begin{macro}{\@@_return_none_error:, \@@_return_two_error:}
+每次比较应恰好调用一次 \cs{sort_return_same:} 或
+\cs{sort_return_swapped:}。若两者都未调用，
+则调用 \cs{@@_return_none_error:}，因为 \texttt{return_mark}
+会删除记号直到 \cs{s_@@_mark}。若调用了一个，
+\texttt{return_mark} 辅助删除除
+\cs{@@_return_same:w}（或其 \texttt{swapped} 对应物）及其后的
+\cs{@@_return_none_error:} 之外的一切。最后若调用了两个或更多，
+\cs{@@_return_two_error:} 会落在任何 \cs{@@_return_mark:w} 之前，
+从而产生错误。
+###SEG 0021###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_return_same:w}
+若比较函数返回 \texttt{same}，
+则喂给 \cs{@@_compare:nn} 的第二个参数
+应保持在另一个参数的右侧。由于
+我们从右侧开始构建归并，我们将
+该 \tn{toks} 寄存器复制到分配的范围中，然后
+移位指针 $B$ 和 $C$，继续归并中的
+下一步，除非第二个块已
+耗尽：此时第一个块的剩余部分
+已在正确的寄存器中，我们完成了
+这两个块的归并。
+###SEG 0022###
+\end{macro}
+
+\begin{macro}{\@@_return_swapped:w}
+若比较函数返回 \texttt{swapped}，
+则下一个加入归并的项是第一个
+参数，即 \tn{toks} 寄存器 $A$ 的内容。
+然后向左移位指针 $A$ 和 $B$，
+继续归并的下一步，除非左侧
+块已耗尽（$A$ 降到阈值以下）。
+在这种情况下，第二个块中所有剩余的
+\tn{toks} 寄存器（由 $C$ 索引）由
+\cs{@@_merge_blocks_end:} 复制到归并中。
+###SEG 0023###
+\end{macro}
+
+\begin{macro}{\@@_merge_blocks_end:}
+此函数的任务是将由 $C$ 索引的块中的 \tn{toks} 寄存器
+复制到由 $B$ 索引的归并中。
+结束同样可通过检查 $B$ 何时到达
+阈值 \texttt{begin}，或 $C$ 何时到达
+\texttt{top} 来检测。
+###SEG 0024###
+\end{macro}
+
+\subsection{可展开排序}
+
+可展开排序与排序并赋值给变量
+非常不同。由于记号无法存储，它们必须留在
+输入流中，并在每一步被读入。因此它
+必然慢得多（最好情况 $O(n^2\ln n)$），比不可展开的
+排序函数（$O(n\ln n)$）。
+
+可展开快速排序的原型版本如下。若参数
+没有项，则不返回任何内容；否则使用
+第一个项作为枢轴进行分区（\cs{@@:nnNnn} 的参数 |#4|）。
+\cs{@@:nnNnn} 的参数为：1.~小于 |#4| 的项，2.~
+大于或等于 |#4| 的项，3.~比较，4.~枢轴，5.~下一个要
+测试的项。若 |#5| 是列表的尾，则对 |#1|
+和 |#2| 调用 \cs{tl_sort:nN}，将 |#4| 置于中间；|\use:ff| 展开各部分，
+使 \cs{tl_sort:nN} 可 \texttt{f} 展开。否则使用 |#3| 比较 |#4|
+和 |#5|。若它们有序，将 |#5| 放入
+\enquote{较大}的项中，否则放入\enquote{较小}的项中，
+并继续分区。
+###SEG 0025###
+这里有不少可用的优化：下面的代码
+可读性较差，但速度快一倍以上。
+
+在代码的简单版本中，\cs{@@:nnNnn} 平均被调用
+\(O(n\ln n)\) 次（快速排序算法所需的比较次数）。
+因此我们的主要精力放在
+优化该函数上。
+
+第一个加速是避免在每次调用 \cs{@@:nnNnn} 时
+测试列表是否结束。为此，列表被预处理：将原始
+记号列表的每个 \meta{项} 变为
+\meta{命令} \Arg{项}，就像序列的存储方式一样。我们安排
+使 \meta{命令} 就是用户提供的 \meta{条件}：
+对 \meta{预处理记号} 的循环随后形如
+\begin{quote}
+\ttfamily
+\cs{cs_new:Npn}~\cs{@@_loop:wNn}~\ldots{}~|#6#7|\\
+~~|{|\\
+~~~~|#6|~\Arg{枢轴}~|{#7}|~\meta{循环大}~\meta{循环小}\\
+~~~~~~\meta{额外参数}\\
+~~|}|\\
+\cs{@@_loop:wNn}~\ldots{}~\meta{预处理记号}\\
+~~\meta{结束循环}~|{}|~\cs{s_@@_stop}
+\end{quote}
+在本例中（其结构与 \cs{@@_quick_split_i:NnnnnNn}
+及下面几个其他函数一致），\cs{@@_loop:wNn} 辅助
+通常接收用户的
+\meta{条件} 作为~|#6|，以及一个 \meta{项} 作为~|#7|。
+该项与 \meta{枢轴}（参数~|#5|，此处未显示）比较，
+且 \meta{条件} 离开 \meta{循环大} 或 \meta{循环小}
+辅助，两者都具有与 \cs{@@_loop:wNn} 相同的形式，
+接收下一对 \meta{条件} \Arg{项} 作为 |#6|
+和~|#7|。在末尾，|#6| 是 \meta{结束循环} 函数，
+终止循环。
+
+第二个加速是最小化条件的
+\texttt{true} 和 \texttt{false} 分支之间重复的记号。
+为此，我们引入 \cs{@@:nnNnn} 的两个版本，它们
+接收新项作为~|#1|，并将其放入小于
+枢轴~|#4| 的项的列表~|#2|，或放入大于或
+等于枢轴的项的列表~|#3|。
+###SEG 0026###
+注意这两个函数具有上述 \cs{@@_loop:wNn} 的形式，
+接收~|#5| 为条件或结束循环的函数。实际上，
+列表~|#2| 和~|#3| 必须由成对的 \meta{条件}
+\Arg{项} 组成，因此我们必须将上面的~|{#6}| 替换为 |{|~|#5|~|{#6}|~|}|，
+并将 |{#1}|~替换为~|#1|。实际函数多一个参数，因此
+与本代码相比所有参数编号都有偏移。
+
+第三个加速是使用续接传递风格避免 |\use:ff|：
+\cs{@@_quick_split:NnNn} 期望一个列表，后接
+\cs{s_@@_mark} \Arg{代码}，并展开为 \meta{代码} \meta{已排序列表}。
+围绕枢轴对列表两部分的排序通过以下方式完成：
+\begin{quote}
+\ttfamily
+\cs{@@_quick_split:NnNn} |#2| \ldots{} \cs{s_@@_mark}\\
+~~|{|\\
+~~~~\cs{@@_quick_split:NnNn} |#1| \ldots{} \cs{s_@@_mark} \Arg{代码}\\
+~~~~\Arg{枢轴}\\
+~~|}|
+\end{quote}
+大于 \meta{枢轴} 的项先排序，然后放置在
+排好较小项的代码之后，以及（花括号的）
+\meta{枢轴} 之后。
+
+第四个加速是避免对 \cs{tl_sort:nN} 的递归调用
+第一个参数为空的情况。为此，我们引入
+与上一例的 \cs{@@_i:nnnnNn} 类似的函数，但能感知
+到目前为止读取的小于枢轴的 \meta{条件} \Arg{项} 列表，
+以及大于或等于枢轴的项列表是否
+为空：参阅 \cs{@@_quick_split:NnNn} 及下面定义的函数。
+若不适当使用不同的结束代码，知道列表是否为空
+也没有用。分区辅助
+向 \meta{结束循环} 函数（最初放在
+"预处理"列表之后）传递信息的方式是放置一个特定的结束函数，
+该函数在循环时被忽略，但在末尾有用。实际上，
+\meta{结束循环} 函数只做一件事：将适当的结束
+函数放在其所有参数之前。结束函数负责
+排序非空的子列表，将枢轴置于中间，
+并将续接放在前面。
+
+最后的改动实际上使代码稍微变慢，但
+为避免内存问题所必需：示意地说，当 \TeX{} 遇到
+###SEG 0027###
+第一个 \cs{use:n} 的参数未被第二个
+\cs{use:n} 完全读取，因此必须留在内存中；然后
+第二个 \cs{use:n} 的参数在抓取第三个
+\cs{use:n} 的参数时未被完全读取，因此必须留在内存中，
+依此类推。内存消耗随嵌套
+\cs{use:n} 的数量二次增长。实际上，这意味着我们必须
+不时读取直到末尾的 \cs{s_@@_stop}，否则
+排序超过几千个项的列表会耗尽
+典型 \TeX{} 的内存。
+
+\begin{macro}[EXP]{\tl_sort:nN}
+\begin{macro}[EXP]
+{
+\@@_quick_prepare:Nnnn,
+\@@_quick_prepare_end:NNNnw,
+\@@_quick_cleanup:w
+}
+\cs{exp_not:f} 内的代码对列表排序，大多数情况下
+留下一个前导 \cs{exp_not:f}，它停止展开，使
+结果在 \cs{exp_not:n} 内返回。我们滤除
+列表没有项的情况，否则会导致问题。然后
+通过在每个项前插入条件~|#2| 来预处理记号列表~|#1|。
+\texttt{prepare} 辅助接收条件
+作为~|#1|，到目前为止预处理的记号列表作为~|#2|，下一个预处理的
+项作为~|#3|，其后的项作为~|#4|。循环在
+~|#4| 包含 \cs{prg_break_point:} 时结束，然后
+\texttt{prepare_end} 辅助找到预处理的记号列表
+作为~|#4|。随后为 \cs{@@_quick_split:NnNn} 搭好舞台，
+它对预处理的列表排序，并执行放在
+\cs{s_@@_mark} 之后的后置操作，即移除末尾的 \cs{s_@@_stop} 和
+\cs{s_@@_stop}，并留下 \cs{exp_stop_f:} 以停止
+\texttt{f} 展开。
+###SEG 0028###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_quick_split:NnNn,
+\@@_quick_only_i:NnnnnNn,
+\@@_quick_only_ii:NnnnnNn,
+\@@_quick_split_i:NnnnnNn,
+\@@_quick_split_ii:NnnnnNn
+}
+\texttt{only_i}、\texttt{only_ii}、\texttt{split_i} 和
+\texttt{split_ii} 辅助接收一个无用的第一个参数、
+新项~|#2|（它们将其追加到接下来两个参数之一）、
+小于枢轴的项的列表~|#3|、较大的
+项~|#4|、枢轴~|#5|、一个 \meta{函数}~|#6| 和一个
+项~|#7|。\meta{函数} 是用户的 \meta{条件}，
+除了在列表末尾时为
+\cs{@@_quick_end:nnTFNn}。比较应用于
+\meta{枢轴} 和 \meta{项}，若 \meta{项} 较小则调用 \texttt{only_i} 或
+\texttt{split_i} 辅助，否则调用
+\texttt{only_ii} 或 \texttt{split_ii} 辅助。在
+两种情况下，下一个辅助立即开始工作，没有
+会拖慢操作的中间展开。注意
+留给下一次调用的参数~|#2| 具有
+\meta{条件} \Arg{项} 的形式，因此列表~|#3| 和~|#4| 保持
+正确的形式以喂给下一个排序函数。
+\texttt{split} 辅助与它们的不同之处在于它
+缺少三个将为空的参数，且其第一个
+参数总是用户的 \meta{条件} 而非
+结束函数。
+###SEG 0029###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_quick_end:nnTFNn,
+\@@_quick_single_end:nnnwnw,
+\@@_quick_only_i_end:nnnwnw,
+\@@_quick_only_ii_end:nnnwnw,
+\@@_quick_split_end:nnnwnw,
+}
+\cs{@@_quick_end:nnTFNn} 取代用户的
+条件出现，其参数为枢轴~|#1|、一个伪
+项~|#2|、一个 \texttt{true} 分支和一个 \texttt{false} 分支 |#3|
+和~|#4|，后跟一个结束函数~|#5|（此处四个
+辅助之一）以及伪项的另一个副本~|#6|。所有这些
+除函数~|#5| 外都被丢弃。该函数接收
+小于或大于枢轴~|#3| 的项的列表~|#1| 和~|#2|，
+然后是紧跟在 \cs{s_@@_mark} 之后的续接代码~|#5|。
+为避免前面描述的内存问题，所有结束
+函数读取~|#6| 直到 \cs{s_@@_stop}，并将~|#6| 放回
+输入流。当列表 |#1| 和~|#2| 为空时，
+\texttt{single} 辅助简单地将续接~|#5| 放在
+枢轴~|{#3}| 之前。当 |#2|~为空时，|#1|~被排序并放置
+在枢轴~|{#3}| 之前，注意将续接~|#5| 喂给
+排序~|#1| 的函数作为其续接。当 |#1|~
+为空时，|#2|~被排序，并使用续接参数
+将续接~|#5| 和枢轴~|{#3}| 放在已排序
+结果之前。最后，当两个列表都非空时，大于
+枢轴的项先排序，然后排序小于枢轴的项，
+并以将枢轴置于中间的方式完成续接。
+###SEG 0030###
+\end{macro}
+
+\subsection{消息}
+
+\begin{macro}{\@@_error:}
+从排序代码中脱身有点棘手。使用
+定界参数可能不安全，因此我们改为将许多
+\pkg{l3sort} 命令重新定义为平凡的，让 \cs{@@_level:} 跳到
+断点。这种错误恢复在分组内不起作用。
+###SEG 0031###
+\end{macro}
+
+\begin{macro}{\@@_disable_toksdef:, \@@_disabled_toksdef:n}
+排序时，\tn{toksdef} 被本地禁用，以防止用户
+在其比较代码中使用 \tn{newtoks} 或类似
+命令：将被分配的 \tn{toks} 寄存器正由
+\pkg{l3sort} 使用。在格式模式下，这些都不需要，因为
+没有 \tn{toks} 分配器。
+###SEG 0032###
+\end{macro}
+
+\begin{macro}{\@@_too_long_error:NNw}
+当序列中项太多时，这是错误，
+我们正确清理对列表中项的映射：使用
+特定类型的中断函数 |#1| 中断。
+###SEG 0033###
+\end{macro}
+
+###SEG 0034###
+
+###SEG 0035###
+
+\end{implementation}
+
+\PrintIndex

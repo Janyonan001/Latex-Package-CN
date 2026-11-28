@@ -1,0 +1,345 @@
+###SEG 0008###
+若写入在不展开的情况下进行
+（例如在 \cs{iow_now:Nn} 的第二个参数中），本函数不起作用。
+\end{function}
+
+\begin{function}[EXP]{\iow_newline:}
+\begin{syntax}
+\cs{iow_newline:}
+\end{syntax}
+本函数在所写入文件的 \meta{记号} 中添加一个换行。
+若写入在不展开的情况下进行
+（例如在 \cs{iow_now:Nn} 的第二个参数中），本函数不起作用。
+\begin{texnote}
+当配合非 \LaTeX{} 的格式使用 \pkg{expl3} 时，
+\cs{iow_newline:} 插入的字符不被 \TeX{} 识别，
+这可能导致插入额外的、不想要的换行。
+此问题仅影响 \cs{iow_shipout:Nn}、
+\cs{iow_shipout_e:Nn} 以及对原语操作的直接使用。
+\end{texnote}
+\end{function}
+
+\subsection{对输出进行换行}
+
+\begin{function}[added = 2012-06-28, updated = 2017-12-04]
+{\iow_wrap:nnnN, \iow_wrap:nenN}
+\begin{syntax}
+\cs{iow_wrap:nnnN} \Arg{文本} \Arg{接行文本} \Arg{设置} \meta{函数}
+\end{syntax}
+本函数把 \meta{文本} 按每行固定的
+字符数换行。在每一行被折行的开头，
+插入 \meta{接行文本}。除第一行外，
+各行的目标字符数为 \cs{l_iow_line_count_int} 的值
+减去 \meta{接行文本} 中的字符数；
+而第一行没有接行文本，其目标字符数就是
+\cs{l_iow_line_count_int}。
+\meta{文本} 与 \meta{接行文本} 由本函数充分展开，
+并进行以下替换：
+\begin{itemize}
+\item |\\| 或 \cs{iow_newline:} 可用于强制换行，
+\item \verb*|\ | 可用于表示一个强制空格
+（例如在一个控制序列之后），
+\item |\#|、|\%|、|\{|、|\}|、|\~| 可用于表示
+相应的字符，
+\item \cs{iow_wrap_allow_break:} 可用于允许换行
+而不插入空格，
+\item \cs{iow_indent:n} 可用于对 \meta{文本} 的
+一部分进行缩进（不对 \meta{接行文本} 缩进）。
+\end{itemize}
+可以通过 \meta{设置} 向换行过程
+添加额外的函数，该设置在换行开始之前执行：
+其中可包括对所列替换的覆盖。
+
+\meta{文本} 中任何不希望在换行时展开的可展开材料，
+都应使用 \cs{token_to_str:N}、\cs{tl_to_str:n}、
+\cs{tl_to_str:N} 等转换为字符串。
+
+换行操作的结果以带花括号的参数形式传给
+\meta{函数}，该函数通常是对某个写入
+操作的包装。\cs{iow_wrap:nnnN} 的输出（即传给
+\meta{函数} 的参数）由字符类别为
+\enquote{其他}（字符类别码~12）的字符构成，例外是空格，
+其字符类别为 \enquote{空格}（字符类别码~10）。这意味着
+输出在写入文件时\emph{不}会再展开。
+
+\begin{texnote}
+在内部，\cs{iow_wrap:nnnN} 对 \meta{文本} 执行
+\texttt{e}-型展开以将其展开。这样做使得
+\cs{exp_not:N} 或 \cs{exp_not:n}\emph{可以}用于阻止
+材料展开。但这在概念上不如转换为字符串清晰，
+因此后者是处理 \meta{文本} 中可展开材料的
+受支持方法。
+\end{texnote}
+\end{function}
+
+\begin{function}[added = 2023-04-25]{\iow_wrap_allow_break:}
+\begin{syntax}
+\cs{iow_wrap_allow_break:}
+\end{syntax}
+在 \cs{iow_wrap:nnnN} 的第一个参数中（例如在
+消息中），插入一个允许换行的断点。若
+没有发生换行，本函数不向输出添加任何内容。
+\end{function}
+
+\begin{function}[added = 2011-09-21]{\iow_indent:n}
+\begin{syntax}
+\cs{iow_indent:n} \Arg{文本}
+\end{syntax}
+在 \cs{iow_wrap:nnnN} 的第一个参数中（例如在消息中），
+把 \meta{文本} 缩进四个空格。本函数不引起
+换行，且只影响在 \meta{文本} 作用域内
+开始的行。若缩进的 \meta{文本} 应与周围
+文本处于不同的行，请使用 |\\| 强制
+换行。
+\end{function}
+
+\begin{variable}[added = 2012-06-24]{\l_iow_line_count_int}
+由 \cs{iow_wrap:nnnN}
+写入的一行中的最大字符数。
+该值取决于所使用的 \TeX{} 系统：标准
+值为 $78$，对于未修改的 \TeX{} Live
+与 \hologo{MiKTeX} 系统通常是正确的。
+\end{variable}
+
+\subsection{常量输入--输出流与变量}
+
+\begin{variable}[added = 2017-12-11]{\g_tmpa_ior, \g_tmpb_ior}
+供全局使用的临时输入流。内核代码从不
+使用它们，因此可安全用于任何 \LaTeX3 定义的
+函数。但它们可能被其他非内核
+代码覆盖，因此只应用于短期存储。
+\end{variable}
+
+\begin{variable}{\c_log_iow, \c_term_iow}
+常量输出流，分别用于写入日志
+与写入终端（及日志）。
+\end{variable}
+
+\begin{variable}[added = 2017-12-11]{\g_tmpa_iow, \g_tmpb_iow}
+供全局使用的临时输出流。内核代码从不
+使用它们，因此可安全用于任何 \LaTeX3 定义的
+函数。但它们可能被其他非内核
+代码覆盖，因此只应用于短期存储。
+\end{variable}
+
+\subsection{原语条件函数}
+
+\begin{function}[EXP]{\if_eof:w}
+\begin{syntax}
+\cs{if_eof:w} \meta{流}
+~~\meta{真代码}
+\cs{else:}
+~~\meta{假代码}
+\cs{fi:}
+\end{syntax}
+测试 \meta{流} 是否返回\enquote{文件末尾}，
+对不存在的文件此结果为真。\cs{else:} 分支可选。
+\begin{texnote}
+本函数就是 \TeX{} 原语 \tn{ifeof}。
+\end{texnote}
+\end{function}
+
+\section{文件操作}
+
+\subsection{基本文件操作}
+
+\begin{variable}[added = 2017-06-21]
+{
+\g_file_curr_dir_str,
+\g_file_curr_name_str,
+\g_file_curr_ext_str
+}
+保存当前文件的目录、名称与扩展名。若文件
+是不带显式路径加载的
+（即在 \TeX{} 搜索路径中），则目录为空；
+且目录\emph{不}以 |/| 结尾，除非它恰好
+等于根目录。\meta{名称} 与 \meta{扩展名} 两部分
+合起来构成文件名，因此 \meta{名称} 部分可视为
+当前文件的\enquote{作业名}。
+
+注意，对于主（顶层）文件，\TeX{} 不提供关于 \meta{目录} 与
+\meta{扩展名} 部分的信息，该文件的
+\meta{目录} 与 \meta{扩展名} 分量始终为空。
+此外，这里的 \meta{名称} 将等于 \cs{c_sys_jobname_str}，
+它可能与真实文件名不同（例如在使用
+|--jobname| 设置时）。
+\end{variable}
+
+\begin{variable}[added = 2017-06-18, updated = 2023-06-15]
+{\l_file_search_path_seq}
+每一项是一个目录的路径，查找文件时
+将搜索该目录。每个路径可以是相对的或绝对的，
+且无需包含末尾斜杠。空格无需加引号。
+
+\begin{texnote}
+当在 \LaTeXe{} 中作为宏包使用时，\pkg{expl3} 会
+自动把当前的 \tn{input@path} 附加到
+\cs{l_file_search_path_seq} 的取值集合中。
+\end{texnote}
+\end{variable}
+
+\begin{function}[EXP, pTF, updated = 2023-09-18]
+{\file_if_exist:n, \file_if_exist:V}
+\begin{syntax}
+\cs{file_if_exist_p:n} \Arg{文件名}
+\cs{file_if_exist:nTF} \Arg{文件名} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+展开 \meta{文件名} 参数以得到一个字符串，然后
+使用当前 \TeX{} 搜索
+路径以及由 \cs{l_file_search_path_seq}
+控制的附加路径搜索该字符串。
+
+由于 \TeX{} 只能写入文件而不能删除文件，因此一旦在
+一次 \TeX{} 运行期间找到某个文件，在运行结束前
+它就一直存在，除非有非 \TeX{} 进程介入。由于文件操作
+相对较慢，\pkg{expl3} 因此在内部记录何时见到某个文件，
+并利用这一信息避免多次文件系统检查。
+如何向 \pkg{expl3} 表明某个文件可能已在一次
+\TeX{} 运行\emph{期间}被删除，以便用
+\cs{file_if_exist:nTF} 及类似命令
+重新确认其在文件系统中的存在，见 \cs{file_forget:n}。
+\end{function}
+
+\begin{function}[added = 2024-12-09]{\file_forget:n}
+\begin{syntax}
+\cs{file_forget:n} \Arg{文件名}
+\end{syntax}
+重置文件的内部跟踪记录，使得后续对
+\meta{文件名} 使用 \cs{file_if_exist:nTF}、\cs{file_size:n} 等时，
+将重新查询文件系统，而不使用任何缓存信息。无论
+该文件此前是否已见过，都可以使用本函数。本函数
+意在用于非 \TeX{} 进程可能导致文件被删除的场合，
+例如若正在使用 \LuaTeX{}，则可用 |os.remove()|
+在运行中途删除文件。
+\end{function}
+
+\subsection{关于文件及文件内容的信息}
+
+本节的函数以 \pkg{expl3} \texttt{str}
+数据形式返回文件信息；\emph{例外}是若未找到所请求的文件，
+不可展开函数会把返回的\emph{记号列表}设为
+\cs{q_no_value}。因此，比较文件名、散列值、
+大小等时，应使用 \cs{str_if_eq:nnTF} 而不是 \cs{tl_if_eq:nnTF} 等。
+
+\begin{function}[rEXP, added = 2019-11-19]
+{
+\file_hex_dump:n,   \file_hex_dump:V,
+\file_hex_dump:nnn, \file_hex_dump:Vnn
+}
+\begin{syntax}
+\cs{file_hex_dump:n} \Arg{文件名}
+\cs{file_hex_dump:nnn} \Arg{文件名} \Arg{起始下标} \Arg{结束下标}
+\end{syntax}
+使用当前 \TeX{} 搜索路径
+以及由 \cs{l_file_search_path_seq} 控制的附加路径
+搜索 \meta{文件名}。随后展开，把文件内容的
+十六进制转储留在输入流中。文件以字节方式读取，
+这意味着与大多数 \TeX{} 行为不同，
+结果会随文本文件所用的行尾而不同。同一文件
+在不同引擎之间产生相同的结果：所用算法
+在所有情况下都相同。当未找到文件时，
+展开结果为空。\Arg{起始下标} 与 \Arg{结束下标} 的取值
+同 \cs{str_range:nnn} 所述。
+\end{function}
+
+\begin{function}[noTF, added = 2019-11-19]
+{
+\file_get_hex_dump:nN, \file_get_hex_dump:VN,
+\file_get_hex_dump:nnnN, \file_get_hex_dump:VnnN
+}
+\begin{syntax}
+\cs{file_get_hex_dump:nN} \Arg{文件名} \meta{tl 变量}
+\cs{file_get_hex_dump:nnnN} \Arg{文件名} \Arg{起始下标} \Arg{结束下标} \meta{tl 变量}
+\end{syntax}
+把 \meta{tl 变量} 设为对 \meta{文件} 应用
+\cs{file_hex_dump:n}/\cs{file_hex_dump:nnn} 的结果。
+若未找到文件，则 \meta{tl 变量} 被设为 \cs{q_no_value}。
+\end{function}
+
+\begin{function}[rEXP, added = 2019-09-03]
+{\file_mdfive_hash:n, \file_mdfive_hash:V}
+\begin{syntax}
+\cs{file_mdfive_hash:n} \Arg{文件名}
+\end{syntax}
+使用当前 \TeX{} 搜索路径
+以及由 \cs{l_file_search_path_seq} 控制的附加路径
+搜索 \meta{文件名}。随后展开，把由文件内容
+生成的 MD5 和留在输入流中。文件以字节方式读取，
+这意味着与大多数 \TeX{} 行为不同，
+结果会随文本文件所用的行尾而不同。同一文件
+在不同引擎之间产生相同的结果：所用算法
+在所有情况下都相同。当未找到文件时，
+展开结果为空。
+\end{function}
+
+\begin{function}[noTF, added = 2017-07-11, updated = 2019-02-16]
+{\file_get_mdfive_hash:nN, \file_get_mdfive_hash:VN}
+\begin{syntax}
+\cs{file_get_mdfive_hash:nN} \Arg{文件名} \meta{tl 变量}
+\end{syntax}
+把 \meta{tl 变量} 设为对 \meta{文件} 应用
+\cs{file_mdfive_hash:n} 的结果。若未找到文件，
+则 \meta{tl 变量} 被设为 \cs{q_no_value}。
+\end{function}
+
+\begin{function}[rEXP, added = 2019-09-03]{\file_size:n, \file_size:V}
+\begin{syntax}
+\cs{file_size:n} \Arg{文件名}
+\end{syntax}
+使用当前 \TeX{} 搜索路径
+以及由 \cs{l_file_search_path_seq} 控制的附加路径
+搜索 \meta{文件名}。随后展开，把文件的大小（字节数）
+留在输入流中。当未找到文件时，展开结果为空。
+\end{function}
+
+\begin{function}[noTF, added = 2017-07-09, updated = 2019-02-16]
+{\file_get_size:nN, \file_get_size:VN}
+\begin{syntax}
+\cs{file_get_size:nN} \Arg{文件名} \meta{tl 变量}
+\end{syntax}
+把 \meta{tl 变量} 设为对 \meta{文件} 应用
+\cs{file_size:n} 的结果。若未找到文件，
+则 \meta{tl 变量} 被设为 \cs{q_no_value}。
+\end{function}
+
+\begin{function}[rEXP, added = 2019-09-03]
+{\file_timestamp:n, \file_timestamp:V}
+\begin{syntax}
+\cs{file_timestamp:n} \Arg{文件名}
+\end{syntax}
+使用当前 \TeX{} 搜索路径
+以及由 \cs{l_file_search_path_seq} 控制的附加路径
+搜索 \meta{文件名}。随后展开，把文件的
+修改时间戳留在输入流中。时间戳的形式为
+|D:|\meta{年}\meta{月}\meta{日}\meta{小时}^^A
+\meta{分}\meta{秒}\meta{偏移}，其中后者可以是 |Z|
+（UTC）或 \meta{正负}\meta{小时}|'|\meta{分}|'|。
+当未找到文件时，展开结果为空。
+\end{function}
+
+\begin{function}[noTF, added = 2017-07-09, updated = 2019-02-16]
+{\file_get_timestamp:nN, \file_get_timestamp:VN}
+\begin{syntax}
+\cs{file_get_timestamp:nN} \Arg{文件名} \meta{tl 变量}
+\end{syntax}
+把 \meta{tl 变量} 设为对 \meta{文件} 应用
+\cs{file_timestamp:n} 的结果。若未找到文件，
+则 \meta{tl 变量} 被设为 \cs{q_no_value}。
+\end{function}
+
+\begin{function}[added = 2019-05-13, updated = 2019-09-20, pTF, EXP]
+{
+\file_compare_timestamp:nNn,
+\file_compare_timestamp:nNV,
+\file_compare_timestamp:VNn,
+\file_compare_timestamp:VNV
+}
+\begin{syntax}
+\cs{file_compare_timestamp_p:nNn} \Arg{文件-1} \meta{关系} \Arg{文件-2}
+\cs{file_compare_timestamp:nNnTF} \Arg{文件-1} \meta{关系} \Arg{文件-2} \Arg{真代码} \Arg{假代码}
+\end{syntax}
+按 \meta{关系} 比较两个 \meta{文件} 的
+时间戳，并视情况插入 \meta{真代码}
+或 \meta{假代码}。未找到的文件
+被视为比任何找到的文件都旧。例如，这样可允许
+如下构造

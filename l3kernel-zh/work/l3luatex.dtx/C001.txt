@@ -1,0 +1,383 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3luatex.dtx
+
+版权所有（C）2010-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+可以是该许可证的 1.3c 版本，
+或（由您选择）任何更新的版本。该许可证的最新版本
+位于文件
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 中所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3luatex} 模块\\ \LuaTeX{} 专用函数^^A
+}
+
+\author{^^A
+\LaTeX{} 项目组\thanks
+{^^A
+电子邮箱：
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{发布于 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\LuaTeX{} 引擎提供对 \Lua{} 编程语言的访问，
+并借此访问 \TeX{} 的\enquote{内部}。为了在此处
+提供的框架中使用它，有一组函数
+可用。当与 \pdfTeX{}、\pTeX{}、\upTeX{} 或 \XeTeX{} 一起使用时，这些函数会
+报错：请使用 \cs{sys_if_engine_luatex:T} 避免此问题。关于将
+\Lua{} 与 \LuaTeX{} 引擎配合使用的细节，请参阅 \LuaTeX{} 手册。
+
+\section{跳出到 \Lua{}}
+
+\begin{function}[EXP, added = 2018-06-18]{\lua_now:n, \lua_now:e}
+\begin{syntax}
+\cs{lua_now:n} \Arg{记号列表}
+\end{syntax}
+\meta{记号列表}首先由 \TeX{} 分词，这包括
+以通常的 \TeX{} 方式将行尾转换为空格，并且
+遵循当前适用的 \TeX{} 字符类别码。得到的
+\meta{\Lua{} 输入}被传递给 \Lua{} 解释器处理。
+每个 \cs{lua_now:n} 块由 \Lua{} 视为独立的块（chunk）。
+\Lua{} 解释器立即执行 \meta{\Lua{} 输入}，
+且以可展开的方式。
+\begin{texnote}
+\cs{lua_now:e} 是围绕 \tn{directlua} 的宏封装：当
+使用 \LuaTeX{} 时，需要两次展开才能得到
+\Lua{} 代码的结果。
+\end{texnote}
+\end{function}
+
+\begin{function}[added = 2018-06-18]{\lua_shipout_e:n, \lua_shipout:n}
+\begin{syntax}
+\cs{lua_shipout:n} \Arg{记号列表}
+\end{syntax}
+\meta{记号列表}首先由 \TeX{} 分词，这包括
+以通常的 \TeX{} 方式将行尾转换为空格，并且
+遵循当前适用的 \TeX{} 字符类别码。得到的
+\meta{\Lua{} 输入}在当前页面定稿时（即在 shipout 时）
+传递给 \Lua{} 解释器。每个
+\cs{lua_shipout:n} 块由 \Lua{} 视为独立的块。
+\Lua{} 解释器将在页面构建例程期间执行 \meta{\Lua{} 输入}：
+不会对 \meta{\Lua{} 输入} 做任何
+\TeX{} 展开。
+
+对于 \cs{lua_shipout_e:n} 版本，输入在
+shipout 操作期间由 \TeX{} 以 \texttt{e} 型方式
+完全展开。
+\begin{texnote}
+在 \TeX{} 层面，\meta{\Lua{} 输入}存储为
+一个\enquote{whatsit}。
+\end{texnote}
+\end{function}
+
+\begin{function}[EXP, added = 2015-06-29]{\lua_escape:n, \lua_escape:e}
+\begin{syntax}
+\cs{lua_escape:n} \Arg{记号列表}
+\end{syntax}
+转换 \meta{记号列表}，使其可以安全地传递给
+\Lua{}：嵌入的反斜杠、双引号和单引号，以及换行符
+和回车符都会被转义。做法是在前面添加一个额外的
+记号，即字符类别码为~$12$ 的反斜杠；对于行
+尾，则分别转换为 |\n| 和 |\r|。
+\begin{texnote}
+\cs{lua_escape:e} 是围绕 \tn{luaescapestring} 的宏封装：
+当使用 \LuaTeX{} 时，需要两次展开才能得到
+\Lua{} 代码的结果。
+\end{texnote}
+\end{function}
+
+\begin{function}[added = 2022-05-14]{\lua_load_module:n}
+\begin{syntax}
+\cs{lua_load_module:n} \Arg{Lua 模块名}
+\end{syntax}
+将一个 Lua 模块加载到 Lua 解释器中。
+
+\cs{lua_now:n} 将其 \Arg{记号列表} 参数作为
+单行传递给 Lua 解释器，字符在当前字符类别码
+体系下解释。这两点意味着 \cs{lua_now:n} 对较大代码片段
+很少表现如预期。因此，宏包作者\textbf{不应}
+在 \cs{lua_now:n} 的参数中编写大量 Lua 代码。
+相反，强烈建议他们将大部分 Lua
+代码写在单独的文件中，然后使用 \cs{lua_load_module:n} 加载。
+\begin{texnote}
+这是对 Lua 调用 |require '|\meta{模块}|'| 的封装。
+\end{texnote}
+\end{function}
+
+\section{Lua 接口}
+
+除了面向 \TeX{} 的接口外，此处还提供少数
+Lua 函数。
+
+\begin{function}{ltx.utils}
+本模块提供的大多数公共接口都存储在
+|ltx.utils| 表中。
+\end{function}
+
+\begin{function}{ltx.utils.filedump}
+\begin{syntax}
+\meta{转储}| = ltx.utils.filedump(|\meta{文件}|,|\meta{偏移}|,|\meta{长度}|)| \\
+\end{syntax}
+返回以字节读取的 \meta{文件} 内容的
+大写十六进制表示。如果给出了 \meta{长度}，则只返回
+文件的这一部分；类似地，可以指定距
+文件开头的 \meta{偏移}。如果未给出 \meta{长度}，则从
+\meta{偏移} 开始读取整个文件。
+\end{function}
+
+\begin{function}{ltx.utils.filemd5sum}
+\begin{syntax}
+\meta{哈希}| = ltx.utils.filemd5sum(|\meta{文件}|)| \\
+\end{syntax}
+返回以字节读取的文件内容的 MD5 校验和；注意
+结果取决于文件中行尾的性质，
+与通常的 \TeX{} 行为不同。如果未找到 \meta{文件}，
+则不返回任何内容，且\emph{不报错}。
+\end{function}
+
+\begin{function}{ltx.utils.filemoddate}
+\begin{syntax}
+\meta{日期}| = ltx.utils.filemoddate(|\meta{文件}|)| \\
+\end{syntax}
+返回 \meta{文件} 最后修改的日期/时间，
+格式为
+\begin{quote}
+|D:|\meta{年}\meta{月}\meta{日}\meta{时}\meta{分}^^A
+\meta{秒}\meta{偏移}
+\end{quote}
+其中后者可以是 |Z|（UTC）或
+\meta{正负}\meta{小时}|'|\meta{分钟}|'|。如果未找到 \meta{文件}，
+则不返回任何内容，且\emph{不报错}。
+\end{function}
+
+\begin{function}{ltx.utils.filesize}
+\begin{syntax}
+|size = ltx.utils.filesize(|\meta{文件}|)| \\
+\end{syntax}
+返回 \meta{文件} 的大小（字节）。如果未找到 \meta{文件}，
+则不返回任何内容，且\emph{不报错}。
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3luatex} 的实现}
+
+###SEG 0002###
+
+\subsection{跳出到 \Lua{}}
+
+###SEG 0003###
+
+\begin{macro}[EXP]{\@@_escape:n, \@@_now:n, \@@_shipout:n}
+原语的副本。
+###SEG 0004###
+\end{macro}
+
+这些函数在 \pkg{l3str} 中为引导而设置：我们希望在此阶段
+用\enquote{正式}版本替换它们，因此先清理掉。
+###SEG 0005###
+
+\begin{macro}[EXP]{\lua_now:n, \lua_now:e}
+\begin{macro}{\lua_shipout_e:n, \lua_shipout:n}
+\begin{macro}[EXP]{\lua_escape:n, \lua_escape:e}
+围绕原语的封装。
+###SEG 0006###
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\lua_load_module:n}
+围绕 |require'|\meta{模块}|'| 的封装。
+###SEG 0007###
+\end{macro}
+
+对于非 \LuaTeX{} 的引擎，这些必须是宏，
+因此在所有情况下都给予它们相同的地位。
+当未使用 \LuaTeX{} 时，直接给出错误信息/
+###SEG 0008###
+\subsection{消息}
+
+###SEG 0009###
+
+###SEG 0010###
+
+\subsection{内部使用的 \Lua{} 函数}
+
+###SEG 0011###
+
+此处对 \pdfTeX{} 的模拟很大程度上基于 Heiko Oberdiek 的
+\pkg{pdftexcmds} 宏包。
+
+\begin{macro}{ltx.utils}
+创建一个供内核自身使用的表。
+###SEG 0012###
+\end{macro}
+
+全局表的本地副本。
+###SEG 0013###
+
+标准函数的本地副本。
+###SEG 0014###
+
+由于 token.create 只有在记号被添加到 TeX 的散列表
+之后才返回有用的值，我们定义了一个变体，
+必要时先定义它。
+###SEG 0015###
+在 Con\TeX{}t lmtx 中，\texttt{token.command_id} 不存在，
+但可以用 Con\TeX{}t 的 \texttt{tokens.commands} 轻松模拟。
+###SEG 0016###
+
+处理 Con\TeX{}t：它不使用 |kpse| 库。
+###SEG 0017###
+
+\begin{macro}[int]{escapehex}
+内部辅助函数，将字符串转换为对应的十六进制转义。
+这基于字节工作：处理 UTF-8 输入的扩展
+已在 \pkg{pdftexcmds} 中涵盖，但此处目前不需要。
+###SEG 0018###
+\end{macro}
+
+\begin{macro}{ltx.utils.filedump}
+这里与下一个函数有类似的说明：以二进制模式
+读取文件，以避免任何行尾怪异问题。
+###SEG 0019###
+\end{macro}
+
+\begin{macro}[int]{md5.HEX}
+对字符串求哈希，并以大写十六进制格式返回哈希值。
+在某些引擎中这是内建的。对于传统 \LuaTeX{}，
+到十六进制的转换必须由我们完成。
+###SEG 0020###
+\end{macro}
+\begin{macro}{ltx.utils.filemd5sum}
+读取整个文件并求哈希：哈希函数本身是内建的。
+由于 Lua 基于字节，就 UTF-8 而言此处无需额外工作
+（参阅 \pkg{pdftexcmds} 及其处理经由
+\LuaTeX{} 传递的字符串的方式）。文件以二进制模式读取，
+因此不会发生行尾规范化。
+###SEG 0021###
+\end{macro}
+
+\begin{macro}{ltx.utils.filemoddate}
+有两种情况：如果 C 标准库符合 C99，
+我们可以使用 |%z| 以几乎正确的格式获取时区。
+我们只需添加撇号，并将零或缺失的偏移
+替换为 |Z|。
+
+当然这太无聊了，所以 Windows 做法不同。
+在那里我们必须手动计算偏移。
+参阅 \pdfTeX{} 的 \texttt{utils.c} 中的
+\texttt{makepdftime} 过程。
+###SEG 0022###
+\end{macro}
+
+\begin{macro}{ltx.utils.filesize}
+简单的磁盘查询。
+###SEG 0023###
+\end{macro}
+
+\begin{macro}[int]{luacmd}
+内部函数，用于从 Lua 定义表现得
+像原语一样的控制序列。它充当 |token.set_lua| 的封装，
+后者接受函数而非函数表的索引。
+###SEG 0024###
+\end{macro}
+
+\begin{macro}[int]{try_require}
+加载一个 Lua 模块。该函数类似于标准
+Lua 全局函数 |require| 那样加载模块，但有几点不同。成功时，
+|try_require| 返回 |true, module|。如果找不到模块，它
+返回 |false, err_msg|。如果找到模块但加载时
+出错，该函数抛出错误。
+###SEG 0025###
+\end{macro}
+
+\begin{macro}{\@@_load_module_p:n}
+检查我们是否可以使用 |require| 加载模块。如果
+可以加载模块，则立即加载。否则，我们将
+错误信息保存到 |\l_@@_err_msg_str| 中。
+###SEG 0026###
+\end{macro}
+
+\subsection{为运行保留 iniTeX Lua 数据}
+
+写入格式时不会转储 Lua 状态，因此在构建格式时
+填充的任何 Lua 变量都需要恢复，以便在
+正常运行期间可访问。
+
+我们为此提供一些内核内部辅助函数。它们仅在
+\texttt{luatexbase} 可用时可用。不过这不是大限制，因为
+Con\TeX{}t（不使用 \texttt{luatexbase}）在格式中不加载
+\pkg{expl3}。
+
+###SEG 0027###
+
+\begin{macro}[int]{register_luadata}
+\texttt{register_luadata} 仅在格式生成期间可用。
+它接受一个唯一标识数据对象的字符串，稍后必须
+提供该字符串以取回数据对象。此外它还接受一个函数，
+该函数在 \texttt{pre_dump} 回调中被调用，且必须返回一个字符串，
+该字符串求值为要保留的有效 Lua 对象。注意格式生成
+不一定意味着首次运行，因为某些宏包（如
+\pkg{mylatexformat}）基于已有格式生成新格式。
+###SEG 0028###
+\end{macro}
+
+实际工作在 \texttt{pre_dump} 中完成。\texttt{luadata_order} 用于
+确保多次运行之间顺序一致。
+###SEG 0029###
+
+\begin{macro}[int]{get_luadata}
+\texttt{get_luadata} 仅在需要恢复数据时可用。
+它接受注册数据对象时使用的标识符，
+并返回关联的对象。每个对象只能取回一次。
+注意 \texttt{register_luadata} 和 \texttt{get_luadata}
+可能同时可用，例如编译预编译导言区时。
+在这种情况下，必须重新注册数据才能在下次运行中保留。
+###SEG 0030###
+\end{macro}
+
+\subsection{解析 Unicode 数据文件}
+
+\begin{macro}[int]{\__kernel_codepoint_data:wn}
+\begin{macro}[int]{\__codepoint_nfd:w}
+这提供了一个访问 Unicode 数据条目的宏。第一个参数是
+无花括号的数字，第二个是标识要读取数据种类的字符串。
+支持的种类与其他引擎中 \cs{__kernel_codepoint_data:nn}
+所支持的数据表一致。
+###SEG 0031###
+\end{macro}
+\end{macro}
+
+###SEG 0032###
+
+\end{implementation}
+
+\PrintIndex

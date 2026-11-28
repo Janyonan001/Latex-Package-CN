@@ -22,3 +22,9 @@
 - colortbl 2026/05/01
 - multirow-zh Released 2024/11/12, version v2.9
 - tcolorbox-zh 6.10.0 (2026/05/28)
+- source3-zh 2026-09-09 LATEX3 源码
+- interface3-zh 2026-09-09 LATEX3 接口参考手册
+- empheq-zh
+- beamer用户手册（v3.24）中译版 黄旭华译
+- zhmakeindex 2018 年4 月11 日 刘海洋
+- pgfmanual3.12-zh

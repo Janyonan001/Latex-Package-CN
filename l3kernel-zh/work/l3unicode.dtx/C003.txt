@@ -1,0 +1,138 @@
+###SEG 0002###
+
+###SEG 0003###
+
+\subsection{用户函数}
+
+\begin{macro}[EXP]{\codepoint_str_generate:n}
+\begin{macro}[EXP]{\@@_str_generate:nnnn}
+\begin{macro}[EXP]{\codepoint_generate:nn}
+\begin{macro}[EXP]{\@@_generate:nnnn}
+\begin{macro}[EXP]{\@@_generate:n}
+需要把一个码位转换为一个字符（Unicode 引擎）或一个
+或多个字节（$8$ 位引擎）。对于加载数据而言，
+只需要生成字符串的形式：这些形式放在
+分组之外，因为在使用点查找哈希表存储中的数据时
+也会用到它们。稍后，我们还需要能够生成供文档使用的
+字符记号的函数：那些函数定义在下文的数据恢复
+设置部分。
+###SEG 0004###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\__kernel_codepoint_to_bytes:n}
+\begin{macro}[EXP]{\@@_to_bytes_auxi:n}
+\begin{macro}[EXP]{\@@_to_bytes_auxii:Nnn}
+\begin{macro}[EXP]{\@@_to_bytes_auxiii:n}
+\begin{macro}[EXP]
+{
+\@@_to_bytes_outputi:nw   ,
+\@@_to_bytes_outputii:nw  ,
+\@@_to_bytes_outputiii:nw ,
+\@@_to_bytes_outputiv:nw
+}
+\begin{macro}[EXP]
+{\@@_to_bytes_output:nnn, \@@_to_bytes_output:fnn}
+\begin{macro}[EXP]{\@@_to_bytes_end:}
+这段代码把一个码位转换为正确的 UTF-8 表示。
+算法本身参见
+\url{https://en.wikipedia.org/wiki/UTF-8} 中关于八元组模式的说明。
+###SEG 0005###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\codepoint_to_category:n}
+取出该值并转换回字符串。
+###SEG 0006###
+\end{macro}
+
+\begin{macro}[EXP]{\codepoint_to_nfd:n, \@@_to_nfd:n}
+\begin{macro}[EXP]{\@@_to_nfd:nn}
+\begin{macro}[EXP]{\@@_to_nfd:nnn}
+\begin{macro}[EXP]{\@@_to_nfd:nnnn}
+转换为 NFD 是一个可能递归的过程：关键在于
+检查我们是否又得到了输入码位本身。我们尽可能
+对所有引擎使用同一条路径。
+###SEG 0007###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsection{数据加载器}
+
+文本操作需要来自 Unicode 联盟的数据。按
+Unicode 引擎格式读取的数据充其量只占我们所需的一小部分，因此
+这里提供一个加载器来建立适当的数据结构。
+
+当我们需要覆盖 Unicode 大部分或整个范围的数据时，
+采用 Unicode 联盟推荐、并在一个 Python 模型实现中
+示范过的两阶段表方法，见
+\url{https://www.strchr.com/multi-stage_tables}。该方法使用
+\texttt{intarray}（基于 \texttt{fontdimen} 的）数据类型，
+因为它随机访问快，且能避免大量使用哈希表。
+相反，当只需要码位的一小部分子集时，
+以宏形式存储更为可取。另外还要考虑
+加载数据所需的工作量：例如字素断行信息，
+若要转换为两阶段表会比较麻烦，
+但放在少量逗号列表中使用仍可获得合理性能
+（代价是在较高码位的谚文字符处断行会略慢）。
+
+\begin{variable}{\c_@@_block_size_int}
+为两阶段表中的块选择块大小并非易事：
+根据所存数据的不同，内存占用的最优大小也会变化。
+同时，对我们而言还有加载时间的问题：
+较大的块需要更长的逗号列表作为中间结果，因而更慢。
+由于使用数据时会用到它，
+为清晰起见我们把它设在分组之外。
+###SEG 0008###
+\end{variable}
+
+解析数据文件的方式对所有引擎可以相同，但在把数据
+存储为字符记号时，构造方法取决于其内部是 Unicode 还是 $8$ 位。
+因此解析由通用函数完成，而部分数据存储则使用
+针对特定引擎的辅助函数。
+
+由于此过程结束后只需要保留数据，
+所有内容都设在一个分组之内。
+唯一放在外面的是创建一个流：
+流本来就是全局的，而且最好对所有引擎都强制使用流。
+
+Lua\TeX{} 不使用解析为多阶段表的过程。虽然
+它仍以这种格式存储数据，但这由 \pkg{lua-uni-algos} 中更快的
+Lua 实现处理，并在此处复用。
+
+\begin{variable}{\g_@@_data_ior}
+###SEG 0009###
+\end{variable}
+
+我们需要为两部分表方法做一些设置。所需块的数量
+是可变的，但第一阶段表的最终大小
+是可预测的。出于性能考虑，我们现在就创建第一阶段
+表，以便立即使用，稍后再把它们重命名为
+常量表。对于每个两阶段表的构造，我们需要一个逗号
+列表来保存未完成的块，以及几个整数来记录
+当前进度。为避免占用寄存器，后者存放在宏中，
+是 \enquote{伪} 整数。我们也避免使用任何 \texttt{new} 函数，
+尽量保持局部。
+
+由于我们同时需要正值和负值，
+大小写数据对每种变换都需要一张两阶段表。
+相比之下，通用 Unicode 属性本可以存入一张表
+并配以适当的组合规则：目前尚未这样做，
+但今后很可能会加上。此处所需的只是
+向逗号列表中追加更多条目来创建这些结构。
+
+注意，按照 \pkg{expl3} 的标准方式我们用的是位置索引而不是
+偏移量：这意味着稍后还要做一点额外工作。
+
+对于整数值，一切都通过记号列表完成，以避免占用
+寄存器或创建全局名称。

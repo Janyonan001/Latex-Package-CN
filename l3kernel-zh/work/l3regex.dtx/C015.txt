@@ -1,0 +1,121 @@
+###SEG 0122###
+\end{macro}
+
+\subsubsection{显示正则表达式}
+
+\begin{macro}[rEXP]
+{
+\@@_clean_bool:n, \@@_clean_int:n, \@@_clean_int_aux:N,
+\@@_clean_regex:n, \@@_clean_regex_loop:w, \@@_clean_branch:n,
+\@@_clean_branch_loop:n, \@@_clean_assertion:Nn,
+\@@_clean_class:NnnnN, \@@_clean_group:nnnN, \@@_clean_class:n,
+\@@_clean_class_loop:nnn, \@@_clean_exact_cs:n,
+\@@_clean_exact_cs:w
+}
+在显示一个正则表达式之前，我们检查它是否\enquote{干净}，
+即是否具有正确的内部结构。我们这样做（在
+\cs{regex_show:N} 与 \cs{regex_log:N} 的实现中）：把它与
+同一个正则表达式的清理版本相比较。在此过程中，
+我们还需要其他类型的类似函数：所有
+\cs[no-index]{@@_clean_\meta{类型}:n} 函数从任意
+输入产生合法的 \meta{类型} 记号（布尔值、显式整数等.\@），
+若输入合法，则输出与输入一致。
+###SEG 0123###
+清理字符类时有许多情形，包括大约十几种
+类似 \cs{@@_prop_d:} 或 \cs{@@_posix_alpha:} 的情形。为避免把它们
+全部列出，我们允许任何以
+$13$ 个字符 |__regex_prop_| 或 |__regex_posix| 开头的命令
+（巧的是，除末尾下划线外，它们长度相同）。
+###SEG 0124###
+\end{macro}
+
+\begin{macro}{\@@_show:N}
+在一个组内、在 \cs{tl_build_begin:N} \ldots{} \cs{tl_build_end:N} 之间，我们
+重新定义所有可能出现在已编译正则表达式中的函数，然后
+运行该正则表达式。随后存于 \cs{l_@@_tmpa_tl} 的结果
+即待显示。
+###SEG 0125###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_show_char:n}
+显示单个字符，若可行则连同其 ascii 表示一起显示。
+这可以扩展到 ascii 之外。对圆括号本身而言它并不理想。
+###SEG 0126###
+\end{macro}
+
+\begin{macro}{\@@_show_one:n}
+最终消息的每个部分都经过此函数，它向输出
+添加一行，并带上适当的前缀。
+###SEG 0127###
+\end{macro}
+
+\begin{macro}
+{\@@_show_push:n, \@@_show_pop:, \@@_show_scope:nn}
+进入与退出嵌套层级。\texttt{scope} 函数把
+第一个参数打印为一个\enquote{引子}，然后在更深的
+嵌套层级执行其第二个参数。
+###SEG 0128###
+\end{macro}
+
+\begin{macro}{\@@_show_group_aux:nnnnN}
+我们以相同方式显示所有分组，只是向特殊分组
+添加一条消息 \texttt{(no capture)} 或 \texttt{(resetting)}。
+那个奇怪的 \cs{use_ii:nn} 避免为第一个分支
+打印出虚假的 \texttt{+-branch}。
+###SEG 0129###
+\end{macro}
+
+\begin{macro}{\@@_show_class:NnnnN}
+我对这个函数完全不满意：我找不到一种方法来
+检验一个字符类是否只有单个检验。取而代之，
+我们收集该字符类中各检验的表示。若它多于一
+行，则把 \texttt{Match} 或 \texttt{Don't match} 单独写在一行上，
+若有重复信息则一并写出。然后把各个检验
+各自写在单独的行上，最后写一行。否则，我们需要
+再次求值这些检验的表示（因为前缀
+不正确）。这很笨拙，但开销不算太大，因为它只是
+一个检验。
+###SEG 0130###
+\end{macro}
+
+\begin{macro}{\@@_show_item_catcode:NnT}
+产生字符类别码位图 |#2| 所包含的各类别的
+序列并显示它，同时把此字符类别码
+约束所适用的检验缩进显示。
+###SEG 0131###
+\end{macro}
+
+\begin{macro}{\@@_show_item_exact_cs:n}
+###SEG 0132###
+\end{macro}
+
+\subsection{构建}
+
+\subsubsection{构建时使用的变量}
+
+\begin{variable}{\l_@@_min_state_int, \l_@@_max_state_int}
+最后分配的状态是
+$\cs{l_@@_max_state_int}-1$，因此 \cs{l_@@_max_state_int} 始终
+指向一个空闲状态。\texttt{min_state} 变量
+最初为 $1$，但在对匹配代码的嵌套调用中
+（即在 |\c{...}| 构造中）会被平移。
+###SEG 0133###
+\end{variable}
+
+\begin{variable}{\l_@@_left_state_int, \l_@@_right_state_int}
+\begin{variable}{\l_@@_left_state_seq, \l_@@_right_state_seq}
+交替是通过从一个 \texttt{left} 状态分支到
+各个选择，然后再把它们合并到一个 \texttt{right}
+状态来实现的。我们把这些状态的信息存放在两个序列中。
+这些状态也用于实现分组量词。大多数
+情形下，左右指针只相差~$1$。
+###SEG 0134###
+\end{variable}
+\end{variable}
+
+\begin{variable}{\l_@@_capturing_group_int}
+\cs{l_@@_capturing_group_int} 是下一个待分配给捕获分组的
+\textsc{id} 编号。它从 $0$ 开始，$0$ 对应
+包裹整个正则表达式的分组；分组按其左圆括号的
+顺序计数，但遇到
+\texttt{resetting} 分组时例外。

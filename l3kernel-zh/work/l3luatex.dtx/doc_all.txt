@@ -1,0 +1,383 @@
+===== L3ZH DOC SEGMENT 0000  (24 lines) =====
+\iffalse meta-comment
+
+File: l3luatex.dtx
+
+Copyright (C) 2010-2026 The LaTeX Project
+
+It may be distributed and/or modified under the conditions of the
+LaTeX Project Public License (LPPL), either version 1.3c of this
+license or (at your option) any later version.  The latest version
+of this license is in the file
+
+https://www.latex-project.org/lppl.txt
+
+This file is part of the "l3kernel bundle" (The Work in LPPL)
+and all files in that bundle must be distributed together.
+
+-----------------------------------------------------------------------
+
+The development version of the bundle can be found at
+
+https://github.com/latex3/latex3
+
+for those people who are interested.
+
+===== L3ZH DOC SEGMENT 0001  (165 lines) =====
+\fi
+
+\title{^^A
+The \pkg{l3luatex} module\\ \LuaTeX-specific functions^^A
+}
+
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+The \LuaTeX{} engine provides access to the \Lua{} programming language,
+and with it access to the \enquote{internals} of \TeX{}. In order to use
+this within the framework provided here, a family of functions is
+available. When used with \pdfTeX{}, \pTeX{}, \upTeX{} or \XeTeX{} these raise an
+error: use \cs{sys_if_engine_luatex:T} to avoid this. Details on using
+\Lua{} with the \LuaTeX{} engine are given in the \LuaTeX{} manual.
+
+\section{Breaking out to \Lua{}}
+
+\begin{function}[EXP, added = 2018-06-18]{\lua_now:n, \lua_now:e}
+\begin{syntax}
+\cs{lua_now:n} \Arg{token list}
+\end{syntax}
+The \meta{token list} is first tokenized by \TeX{}, which includes
+converting line ends to spaces in the usual \TeX{} manner and which
+respects currently-applicable \TeX{} category codes. The resulting
+\meta{\Lua{} input} is passed to the \Lua{} interpreter for processing.
+Each \cs{lua_now:n} block is treated by \Lua{} as a separate chunk.
+The \Lua{} interpreter executes the \meta{\Lua{} input} immediately,
+and in an expandable manner.
+\begin{texnote}
+\cs{lua_now:e} is a macro wrapper around \tn{directlua}: when
+\LuaTeX{} is in use two expansions are required to yield the
+result of the \Lua{} code.
+\end{texnote}
+\end{function}
+
+\begin{function}[added = 2018-06-18]{\lua_shipout_e:n, \lua_shipout:n}
+\begin{syntax}
+\cs{lua_shipout:n} \Arg{token list}
+\end{syntax}
+The \meta{token list} is first tokenized by \TeX{}, which includes
+converting line ends to spaces in the usual \TeX{} manner and which
+respects currently-applicable \TeX{} category codes.  The resulting
+\meta{\Lua{} input} is passed to the \Lua{} interpreter when the
+current page is finalized (i.e., at shipout).  Each
+\cs{lua_shipout:n} block is treated by \Lua{} as a separate chunk.
+The \Lua{} interpreter will execute the \meta{\Lua{} input} during the
+page-building routine: no \TeX{} expansion of the \meta{\Lua{} input}
+will occur at this stage.
+
+In the case of the \cs{lua_shipout_e:n} version the input is fully
+expanded by \TeX{} in an \texttt{e}-type manner during the shipout
+operation.
+\begin{texnote}
+At a \TeX{} level, the \meta{\Lua{} input} is stored as a
+\enquote{whatsit}.
+\end{texnote}
+\end{function}
+
+\begin{function}[EXP, added = 2015-06-29]{\lua_escape:n, \lua_escape:e}
+\begin{syntax}
+\cs{lua_escape:n} \Arg{token list}
+\end{syntax}
+Converts the \meta{token list} such that it can safely be passed to
+\Lua{}: embedded backslashes, double and single quotes, and newlines
+and carriage returns are escaped. This is done by prepending an extra
+token consisting of a backslash with category code~$12$, and for the line
+endings, converting them to |\n| and |\r|, respectively.
+\begin{texnote}
+\cs{lua_escape:e} is a macro wrapper around \tn{luaescapestring}:
+when \LuaTeX{} is in use two expansions are required to yield the
+result of the \Lua{} code.
+\end{texnote}
+\end{function}
+
+\begin{function}[added = 2022-05-14]{\lua_load_module:n}
+\begin{syntax}
+\cs{lua_load_module:n} \Arg{Lua module name}
+\end{syntax}
+Loads a Lua module into the Lua interpreter.
+
+\cs{lua_now:n} passes its \Arg{token list} argument to the Lua interpreter
+as a single line, with characters interpreted under the current catcode
+régime. These two facts mean that \cs{lua_now:n} rarely behaves as expected
+for larger pieces of code. Therefore, package authors should \textbf{not}
+write significant amounts of Lua code in the arguments to \cs{lua_now:n}.
+Instead, it is strongly recommended that they write the majorty of their Lua
+code in a separate file, and then load it using \cs{lua_load_module:n}.
+\begin{texnote}
+This is a wrapper around the Lua call |require '|\meta{module}|'|.
+\end{texnote}
+\end{function}
+
+\section{Lua interfaces}
+
+As well as interfaces for \TeX{}, there are a small number of Lua functions
+provided here.
+
+\begin{function}{ltx.utils}
+Most public interfaces provided by the module are stored within the
+|ltx.utils| table.
+\end{function}
+
+\begin{function}{ltx.utils.filedump}
+\begin{syntax}
+\meta{dump}| = ltx.utils.filedump(|\meta{file}|,|\meta{offset}|,|\meta{length}|)| \\
+\end{syntax}
+Returns the uppercase hexadecimal representation of the content of the
+\meta{file} read as bytes. If the \meta{length} is given, only this part
+of the file is returned; similarly, one may specify the \meta{offset} from
+the start of the file. If the \meta{length} is not given, the entire file
+is read starting at the \meta{offset}.
+\end{function}
+
+\begin{function}{ltx.utils.filemd5sum}
+\begin{syntax}
+\meta{hash}| = ltx.utils.filemd5sum(|\meta{file}|)| \\
+\end{syntax}
+Returns the MD5 sum of the file contents read as bytes; note that
+the result will depend on the nature of the line endings used in the file,
+in contrast to normal \TeX{} behavior. If the \meta{file} is not found,
+nothing is returned with \emph{no error raised}.
+\end{function}
+
+\begin{function}{ltx.utils.filemoddate}
+\begin{syntax}
+\meta{date}| = ltx.utils.filemoddate(|\meta{file}|)| \\
+\end{syntax}
+Returns the date/time of last modification of the \meta{file} in the
+format
+\begin{quote}
+|D:|\meta{year}\meta{month}\meta{day}\meta{hour}\meta{minute}^^A
+\meta{second}\meta{offset}
+\end{quote}
+where the latter may be |Z| (UTC) or
+\meta{plus-minus}\meta{hours}|'|\meta{minutes}|'|. If the \meta{file} is
+not found, nothing is returned with \emph{no error raised}.
+\end{function}
+
+\begin{function}{ltx.utils.filesize}
+\begin{syntax}
+|size = ltx.utils.filesize(|\meta{file}|)| \\
+\end{syntax}
+Returns the size of the \meta{file} in bytes. If the \meta{file} is not
+found, nothing is returned with \emph{no error raised}.
+\end{function}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3luatex} implementation}
+
+===== L3ZH DOC SEGMENT 0002  (3 lines) =====
+
+\subsection{Breaking out to \Lua{}}
+
+===== L3ZH DOC SEGMENT 0003  (3 lines) =====
+
+\begin{macro}[EXP]{\@@_escape:n, \@@_now:n, \@@_shipout:n}
+Copies of primitives.
+===== L3ZH DOC SEGMENT 0004  (4 lines) =====
+\end{macro}
+
+These functions are set up in \pkg{l3str} for bootstrapping: we want to
+replace them with a \enquote{proper} version at this stage, so clean up.
+===== L3ZH DOC SEGMENT 0005  (5 lines) =====
+
+\begin{macro}[EXP]{\lua_now:n, \lua_now:e}
+\begin{macro}{\lua_shipout_e:n, \lua_shipout:n}
+\begin{macro}[EXP]{\lua_escape:n, \lua_escape:e}
+Wrappers around the primitives.
+===== L3ZH DOC SEGMENT 0006  (6 lines) =====
+\end{macro}
+\end{macro}
+\end{macro}
+
+\begin{macro}{\lua_load_module:n}
+Wrapper around |require'|\meta{module}|'|.
+===== L3ZH DOC SEGMENT 0007  (5 lines) =====
+\end{macro}
+
+As with engines other than \LuaTeX{}
+these have to be macros, we give them the same status in all cases.
+When \LuaTeX{} is not in use, simply give an error message/
+===== L3ZH DOC SEGMENT 0008  (2 lines) =====
+\subsection{Messages}
+
+===== L3ZH DOC SEGMENT 0009  (1 lines) =====
+
+===== L3ZH DOC SEGMENT 0010  (3 lines) =====
+
+\subsection{\Lua{} functions for internal use}
+
+===== L3ZH DOC SEGMENT 0011  (6 lines) =====
+
+Most of the emulation of \pdfTeX{} here is based heavily on Heiko Oberdiek's
+\pkg{pdftexcmds} package.
+
+\begin{macro}{ltx.utils}
+Create a table for the kernel's own use.
+===== L3ZH DOC SEGMENT 0012  (3 lines) =====
+\end{macro}
+
+Local copies of global tables.
+===== L3ZH DOC SEGMENT 0013  (2 lines) =====
+
+Local copies of standard functions.
+===== L3ZH DOC SEGMENT 0014  (4 lines) =====
+
+Since token.create only returns useful values after the tokens
+has been added to TeX's hash table, we define a variant which
+defines it first if necessary.
+===== L3ZH DOC SEGMENT 0015  (2 lines) =====
+In Con\TeX{}t lmtx \texttt{token.command_id} does not exist,
+but it can easily be emulated with Con\TeX{}t's \texttt{tokens.commands}.
+===== L3ZH DOC SEGMENT 0016  (2 lines) =====
+
+Deal with Con\TeX{}t: doesn't use |kpse| library.
+===== L3ZH DOC SEGMENT 0017  (5 lines) =====
+
+\begin{macro}[int]{escapehex}
+An internal auxiliary to convert a string to the matching hex escape.
+This works on a byte basis: extension to handled UTF-8 input is
+covered in \pkg{pdftexcmds} but is not currently required here.
+===== L3ZH DOC SEGMENT 0018  (5 lines) =====
+\end{macro}
+
+\begin{macro}{ltx.utils.filedump}
+Similar comments here to the next function: read the file in binary mode
+to avoid any line-end weirdness.
+===== L3ZH DOC SEGMENT 0019  (6 lines) =====
+\end{macro}
+
+\begin{macro}[int]{md5.HEX}
+Hash a string and return the hash in uppercase hexadecimal format.
+In some engines, this is built-in. For traditional \LuaTeX{}, the conversion
+to hexadecimal has to be done by us.
+===== L3ZH DOC SEGMENT 0020  (7 lines) =====
+\end{macro}
+\begin{macro}{ltx.utils.filemd5sum}
+Read an entire file and hash it: the hash function itself is a built-in.
+As Lua is byte-based there is no work needed here in terms of UTF-8
+(see \pkg{pdftexcmds} and how it handles strings that have passed through
+\LuaTeX{}). The file is read in binary mode so that no line ending
+normalization occurs.
+===== L3ZH DOC SEGMENT 0021  (12 lines) =====
+\end{macro}
+
+\begin{macro}{ltx.utils.filemoddate}
+There are two cases: If the C standard library is C99 compliant,
+we can use |%z| to get the timezone in almost the right format.
+We only have to add primes and replace a zero or missing offset
+with |Z|.
+
+Of course this would be boring, so Windows does things differently.
+There we have to manually calculate the offset.
+See procedure \texttt{makepdftime} in \texttt{utils.c} of
+\pdfTeX{}.
+===== L3ZH DOC SEGMENT 0022  (4 lines) =====
+\end{macro}
+
+\begin{macro}{ltx.utils.filesize}
+A simple disk lookup.
+===== L3ZH DOC SEGMENT 0023  (6 lines) =====
+\end{macro}
+
+\begin{macro}[int]{luacmd}
+An internal function for defining control sequences form Lua which behave
+like primitives. This acts as a wrapper around |token.set_lua| which accepts
+a function instead of an index into the functions table.
+===== L3ZH DOC SEGMENT 0024  (8 lines) =====
+\end{macro}
+
+\begin{macro}[int]{try_require}
+Loads a Lua module. This function loads the module similarly to the standard
+Lua global function |require|, with a few differences. On success,
+|try_require| returns |true, module|. If the module cannot be found, it
+returns |false, err_msg|. If the module is found, but something goes wrong
+when loading it, the function throws an error.
+===== L3ZH DOC SEGMENT 0025  (6 lines) =====
+\end{macro}
+
+\begin{macro}{\@@_load_module_p:n}
+Check to see if we can load a module using |require|. If we
+can load the module, then we load it immediately. Otherwise, we save the
+error message in |\l_@@_err_msg_str|.
+===== L3ZH DOC SEGMENT 0026  (13 lines) =====
+\end{macro}
+
+\subsection{Preserving iniTeX Lua data for runs}
+
+The Lua state is not dumped when a format is written, therefore any Lua
+variables filled doing format building need to be restored in order to
+be accessible during normal runs.
+
+We provide some kernel-internal helpers for this. They will only be available if
+\texttt{luatexbase} is available. This is not a big restriction though, because
+Con\TeX{}t (which does not use \texttt{luatexbase}) does not load \pkg{expl3}
+in the format.
+
+===== L3ZH DOC SEGMENT 0027  (9 lines) =====
+
+\begin{macro}[int]{register_luadata}
+\texttt{register_luadata} is only available during format generation.
+It accept a string which uniquely identifies the data object and has to be
+provided to retrieve it later. Additionally it accepts a function which is
+called in the \texttt{pre_dump} callback and which has to return a string that
+evaluates to a valid Lua object to be preserved. Note that format generation
+does not necessarily mean the first run, because some packages such as
+\pkg{mylatexformat} generates a format based on an existing format.
+===== L3ZH DOC SEGMENT 0028  (4 lines) =====
+\end{macro}
+
+The actual work is done in \texttt{pre_dump}. The \texttt{luadata_order} is used
+to ensure that the order is consistent over multiple runs.
+===== L3ZH DOC SEGMENT 0029  (8 lines) =====
+
+\begin{macro}[int]{get_luadata}
+\texttt{get_luadata} is only available if data should be restored.
+It accept the identifier which was used when the data object was registered and
+returns the associated object. Every object can only be retrieved once.
+Note that it is possible for both \texttt{register_luadata} and \texttt{get_luadata}
+to be available, for example while compiling a precompiled preamble.
+In such a case, data must be registered again to be kept in the next run.
+===== L3ZH DOC SEGMENT 0030  (10 lines) =====
+\end{macro}
+
+\subsection{Parsing Unicode data files}
+
+\begin{macro}[int]{\__kernel_codepoint_data:wn}
+\begin{macro}[int]{\__codepoint_nfd:w}
+This provides a macro to access a Unicode data entry. The first argument is a
+unbraced number, the second a string identifying the kind of data to read.
+The supported kinds match the data tables supported by \cs{__kernel_codepoint_data:nn}
+in other engines.
+===== L3ZH DOC SEGMENT 0031  (3 lines) =====
+\end{macro}
+\end{macro}
+
+===== L3ZH DOC SEGMENT 0032  (4 lines) =====
+
+\end{implementation}
+
+\PrintIndex

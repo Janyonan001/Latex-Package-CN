@@ -1,0 +1,320 @@
+###SEG 0091###
+\end{macro}
+
+\begin{macro}{\@@_compile_raw:N}
+若我们位于字符类中，且下一个字符是
+未转义的连字符，则表示一个范围。否则，当前
+字符 |#1| 匹配它自身。
+###SEG 0092###
+\end{macro}
+
+\begin{macro}{\@@_compile_range:Nw, \@@_if_end_range:NNTF}
+我们刚读到一个原始字符，后面跟着连字符；其后应
+跟着该范围的终点。合法的终点有：任何
+原始字符；任何特殊字符，右方括号除外。特别地，
+转义字符是禁止的。
+###SEG 0093###
+\end{macro}
+
+\subsubsection{字符属性}
+
+\begin{macro}{\@@_compile_.:, \@@_prop_.:}
+在字符类中，句点没有特殊含义。在外部，插入
+\cs{@@_prop_.:}，它匹配任何字符或控制
+序列，但拒绝 $-2$（结束标记）。
+###SEG 0094###
+\end{macro}
+
+\begin{macro}
+{
+\@@_compile_/d:, \@@_compile_/D:,
+\@@_compile_/h:, \@@_compile_/H:,
+\@@_compile_/s:, \@@_compile_/S:,
+\@@_compile_/v:, \@@_compile_/V:,
+\@@_compile_/w:, \@@_compile_/W:,
+\@@_compile_/N:,
+}
+常量 \cs{@@_prop_d:} 等持有一个检验列表，
+用于匹配相应的字符
+类，并跳到 \cs{@@_break_point:TF} 标记处。
+与普通字符一样，我们也检查量词。
+###SEG 0095###
+\end{macro}
+
+\subsubsection{锚定与简单断言}
+
+\begin{macro}{\@@_compile_anchor_letter:NNN}
+\begin{macro}{\@@_compile_/A:, \@@_compile_/G:, \@@_compile_/Z:, \@@_compile_/z:, \@@_compile_/b:, \@@_compile_/B:}
+\begin{macro}+\@@_compile_^:+
+\begin{macro}+\@@_compile_$:+
+在禁止断言的模式中，|\A| 这样的
+锚点会产生错误（|\A|~在字符类中无效）；否则它们酌情添加一个
+\cs{@@_assertion:Nn} 检验（唯一的否定
+断言是~|\B|）。这些检验函数稍后定义。
+|\$| 与 |\^| 的
+实现与 |\A| 等不同，仅仅因为它们在
+字符类中是合法的。
+###SEG 0096###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{macro}
+
+\subsubsection{字符类}
+
+\begin{macro}{\@@_compile_]:}
+在字符类外部，右方括号没有含义。在字符类中，改变
+模式（$m\to (m-15)/13$，截断）以反映我们
+正在离开该字符类这一事实。查找量词，除非离开一个字符类后我们
+仍在另一个字符类中（|[...\cL[...]...]| 的情形）。
+量词。
+###SEG 0097###
+\end{macro}
+
+\begin{macro}{\@@_compile_[:}
+在字符类中，左方括号可能引入一个 \textsc{posix} 字符
+类，或不表示任何含义。紧跟在 |\c|\meta{类别} 之后时，
+我们必须插入相应的字符类别码检验，然后解析该字符类；为优化起见，我们
+预先展开该字符类别码。否则（模式 $0$、
+$-2$ 与 $-6$）只解析该字符类。模式稍后更新。
+###SEG 0098###
+\end{macro}
+
+\begin{macro}{\@@_compile_class_normal:w}
+在\enquote{普通}情形中，我们在已编译代码中插入
+\cs{@@_class:NnnnN} \meta{布尔值}。该 \meta{布尔值} 对
+肯定字符类为真，对否定字符类为假，否定字符类以
+前导 |^| 为特征。辅助函数 \cs{@@_compile_class:TFNN} 还会
+检查是否有一个有特殊含义的前导 |]|。
+###SEG 0099###
+\end{macro}
+
+\begin{macro}{\@@_compile_class_catcode:w}
+模式 $2$ 或 $6$ 中遇到左方括号时调用此函数
+（字符类别码检验，以及字符类中的字符类别码检验）。在模式 $2$ 中，
+整个构造需要放进一个字符类（如同单个
+字符）。然后判断该字符类是肯定还是否定，酌情
+插入 \cs{@@_item_catcode:nT} 或其 \texttt{reverse} 变体，
+每个都以当前字符类别码位图 |#1| 作为
+参数，并重置字符类别码。
+###SEG 0100###
+\end{macro}
+
+\begin{macro}
+{\@@_compile_class:TFNN, \@@_compile_class:NN}
+若第一个字符是 |^|，则该字符类是否定的（使用
+|#2|），否则是肯定的（使用 |#1|）。若下一个字符
+是右方括号，则应把它改为一个原始右方括号。
+###SEG 0101###
+\end{macro}
+
+\begin{macro}
+{
+\@@_compile_class_posix_test:w,
+\@@_compile_class_posix:NNNNw,
+\@@_compile_class_posix_loop:w,
+\@@_compile_class_posix_end:w
+}
+这里我们检查 |[:alpha:]| 这样的语法。我们还检测 |[=|
+与 |[.|，它们在 \textsc{posix} 正则表达式中有含义，
+但在 \pkg{l3regex} 中未实现。若看到 |[:|，则抓取
+原始字符，直到有望到达 |:]|。若缺少它，或
+该 \textsc{posix} 字符类未知，则中止。若一切正常，
+把该检验添加到当前字符类，对否定字符类额外加上一个
+\cs{@@_item_reverse:n}（我们确保把它的参数包在花括号中，
+否则 \cs{regex_show:N} 将无法识别该正则表达式为合法）。
+###SEG 0102###
+\end{macro}
+
+\subsubsection{分组与交替}
+
+\begin{macro}{\@@_compile_group_begin:N, \@@_compile_group_end:}
+正则表达式分组的内容被转换为 \cs{l_@@_build_tl} 中的
+已编译代码，最终以形如
+\cs{@@_branch:n} \Arg{拼接} 的项结束。该构造是在一个 \TeX{} 组内
+使用 \cs[no-index]{tl_build_\ldots{}} 函数完成的，这会自动
+确保选项（区分大小写与否、默认字符类别码）在该分组结束时
+被重置。参数 |#1| 是
+\cs{@@_group:nnnN} 或其某个变体。一个小的微妙之处：为了把
+|\cL(abc)| 支持为 |(\cLa\cLb\cLc)| 的简写：退出任何
+挂起的字符类别码检验，把该分组开头处的类别码
+保存为该分组的默认字符类别码，并确保该
+字符类别码在分组之外恢复为默认值。
+###SEG 0103###
+\end{macro}
+
+\begin{macro}{\@@_compile_(:}
+在字符类中，圆括号不特殊。在字符类内部的
+字符类别码检验中，左圆括号会报错，以捕获 |[a\cL(bcd)e]|。
+否则检查是否有表示特殊分组的 |?|，并运行
+相应特殊分组的代码。
+###SEG 0104###
+\end{macro}
+
+\begin{macro}+\@@_compile_|:+
+在字符类中，竖线不特殊。否则，结束当前
+分支并开启另一个分支。
+###SEG 0105###
+\end{macro}
+
+\begin{macro}{\@@_compile_):}
+在字符类内部，圆括号不特殊。在外部，关闭一个分组。
+###SEG 0106###
+\end{macro}
+
+\begin{macro}{\@@_compile_special_group_::w}
+\begin{macro}+\@@_compile_special_group_|:w+
+非捕获分组与重置分组在
+编译期间容易处理；对这些分组，较难的部分出现在构建阶段。
+###SEG 0107###
+\end{macro}
+\end{macro}
+
+\begin{macro}
+{\@@_compile_special_group_i:w, \@@_compile_special_group_-:w}
+可以用 \texttt{(?i)} 设置选项，使匹配
+不区分大小写；用 \texttt{(?-i)} 恢复原行为。
+这是唯一支持的选项。
+###SEG 0108###
+\end{macro}
+
+\subsubsection{字符类别码与 csname}
+
+\begin{macro}{\@@_compile_/c:, \@@_compile_c_test:NN}
+|\c| 转义序列后面可以跟着一个表示字符类别的
+大写字母，可以跟着一个开启类别列表的
+左方括号，也可以跟着一个花括号组，其中持有一个
+控制序列名的正则表达式。否则报错。
+###SEG 0109###
+\end{macro}
+
+\begin{macro}{\@@_compile_c_C:NN}
+若 |\cC| 后面不是 |.| 或 |(...)|，则报错，因为
+该构造不能匹配任何内容；但 |\cC[\c{...}]|
+这样的情形除外，在那里它没有效果。
+###SEG 0110###
+\end{macro}
+
+\begin{macro}
+{
+\@@_compile_c_[:w,
+\@@_compile_c_lbrack_loop:NN,
+\@@_compile_c_lbrack_add:N,
+\@@_compile_c_lbrack_end:,
+}
+遇到 |\c[| 时，任务是收集表示字符类别的
+大写字母。首先检查是否有对该类别码列表
+取反的 |^|。
+###SEG 0111###
+\end{macro}
+
+\begin{macro}+\@@_compile_c_{:+
+左花括号的情形很简单，基于我们迄今所做的工作：
+在一个组内编译该正则表达式，先把模式改为
+禁止嵌套 |\c|。此外，禁用子匹配跟踪，
+因为分组不会脱离 |\c{...}| 的作用域。
+###SEG 0112###
+\end{macro}
+
+\begin{macro}+\@@_compile_{:+
+我们禁止在 |\c{...}| 转义内部使用未转义的左花括号，因为
+否则会引出一个令人困惑的问题：|\c{{}x}| 中的第一个
+右花括号应当结束 |\c|，
+还是应当匹配花括号。
+###SEG 0113###
+\end{macro}
+
+\begin{variable}{\l_@@_cs_flag}
+\begin{macro}+\@@_compile_}:+
+\begin{macro}{\@@_compile_end_cs:}
+\begin{macro}[EXP]{\@@_compile_cs_aux:Nn, \@@_compile_cs_aux:NNnnnN}
+未转义的右花括号只有在为 csname 编译正则表达式时
+出现才是特殊的，在字符类内部则不然：
+|\c{[{}]}| 匹配控制序列 |\{| 与 |\}|。因此，
+结束内层正则表达式的编译（这会关闭任何悬空的字符类或
+分组）。然后在外部正则表达式中插入相应的检验。作为
+优化，若该控制序列检验仅由若干显式的可能情形
+（分支）组成，则使用
+\cs{@@_item_exact_cs:n}，其参数由所有
+可能情形以 \cs{scan_stop:} 分隔组成。
+###SEG 0114###
+\end{macro}
+\end{macro}
+\end{macro}
+\end{variable}
+
+\subsubsection{用 \cs[no-index]{u} 引入原始记号列表}
+
+\begin{macro}{\@@_compile_/u:}
+|\u| 转义在字符类中无效，紧跟在字符类别码
+检验之后也无效。否则检查其后是否跟着 |r|（用于 |\ur|），并
+调用负责查找变量名的辅助函数。
+###SEG 0115###
+\end{macro}
+
+\begin{macro}{\@@_compile_u_brace:NNN}
+它强制要求出现一个左花括号，然后启动一个循环来
+查找变量名。
+###SEG 0116###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_compile_u_loop:NN}
+我们在一个 \texttt{e}-展开赋值内收集 |\u| 参数的
+字符。原则上我们可以只等待遇到右花括号，
+但这样不安全：若右花括号
+缺失，我们就会到达该正则表达式的结束标记，
+并继续下去，导致晦涩的致命错误。因此，我们只允许
+原始字符与特殊字符，并在遇到特殊的
+右花括号、任何转义字符或结束标记时停止。
+###SEG 0117###
+\end{macro}
+
+\begin{macro}{\@@_compile_ur_end:, \@@_compile_ur:n}
+\begin{macro}[EXP]{\@@_compile_ur_aux:w}
+对于 |\ur{...}| 构造，一旦我们提取出该
+变量的名，就把已编译正则表达式中的所有分组替换为非捕获分组
+（该表达式作为 \cs{@@_compile_ur:n} 的
+参数传入）。若它只有单个分支
+（即 \cs{tl_if_empty:oTF} 为假）且没有量词，
+则直接插入该分支的内容（由
+\cs{use_ii:nn} 取得，稍后展开）。在所有其他情形中，
+插入一个非捕获分组，并查找量词以确定
+重复次数等。
+###SEG 0118###
+\end{macro}
+\end{macro}
+
+\begin{macro}{\@@_compile_u_end:, \@@_compile_u_payload:}
+一旦我们提取出该变量的名，就检查
+量词；若有，就建立一个带单个分支的非捕获分组。
+在这个分支内部（若无
+量词，则省略它与该分组），\cs{@@_compile_u_payload:} 放入
+与该变量内容对应的正确检验，该变量内容
+存于 \cs{l_@@_tmpa_tl}。|\u| 的行为
+取决于我们是否处于一个 |\c{...}| 转义之内（在这种
+情形下，该变量被转换为一个字符串）。
+###SEG 0119###
+\end{macro}
+
+\begin{macro}{\@@_compile_u_in_cs:}
+当 |\u| 出现在一个控制序列内部时，我们把该变量
+转换为带转义空格的字符串。然后对每个字符插入一个
+恰好匹配该字符的字符类，各一次。
+###SEG 0120###
+\end{macro}
+
+\begin{macro}{\@@_compile_u_not_cs:}
+在模式 $0$ 中，|\u| 转义为 \cs{l_@@_tmpa_tl} 中的每个
+记号向该 NFA 添加一个状态。若某个 \meta{记号} 是
+控制序列，则插入一个字符串比较检验，否则插入
+\cs{@@_item_exact:nn}，它比较字符类别码与字符码。
+###SEG 0121###
+\end{macro}
+
+\subsubsection{其他}
+
+\begin{macro}{\@@_compile_/K:}
+|\K| 控制序列目前是唯一的\enquote{命令}，
+它执行某个动作，而不是匹配某个东西。它
+允许出现在与 |\b| 相同的上下文中。在编译阶段，我们
+把它留作一个单独的控制序列，稍后定义。

@@ -1,0 +1,1453 @@
+###SEG 0000###
+\iffalse meta-comment
+
+文件：l3fp-parse.dtx
+
+版权（C）2011-2026 LaTeX 项目组
+
+本文件可以按照 LaTeX 项目公共许可证（LPPL）的条件进行分发和/或修改，
+无论是该许可证的 1.3c 版本，还是（由您选择）任何更新的版本。
+该许可证的最新版本位于文件
+之中，具体地址如下：
+
+https://www.latex-project.org/lppl.txt
+
+本文件是"l3kernel 宏包集"（LPPL 所称的"作品"）的一部分，
+该宏包集中的所有文件必须一起分发。
+
+-----------------------------------------------------------------------
+
+该宏包集的开发版本可以在
+
+https://github.com/latex3/latex3
+
+找到，供感兴趣的人士使用。
+
+###SEG 0001###
+\fi
+
+\title{^^A
+\pkg{l3fp-parse} 模块\\
+浮点数表达式解析^^A
+}
+\author{^^A
+The \LaTeX{} Project\thanks
+{^^A
+E-mail:
+\href{mailto:latex-team@latex-project.org}
+{latex-team@latex-project.org}^^A
+}^^A
+}
+\date{Released 2026-09-09}
+
+\maketitle
+
+\begin{documentation}
+
+\end{documentation}
+
+\begin{implementation}
+
+\section{\pkg{l3fp-parse} 实现}
+
+###SEG 0002###
+
+###SEG 0003###
+
+\subsection{工作计划}
+
+手头的任务并不简单，之前一些失败的尝试
+表明代码会产生不可读的日志，因此我们最好
+（几乎）一次做对。让我们先描述目标，
+然后在写任何代码之前精确讨论设计。
+
+至少在本文件中，\meta{浮点数对象} 是浮点数或元组。
+这可以扩展为任何以 \cs{s_@@} 或
+\cs{s_@@_\meta{类型}} 开头、以 \cs{@@_sep:} 结尾的对象，
+其内部结构取决于 \meta{类型}。
+
+\begin{macro}[EXP]{\@@_parse:n}
+\begin{syntax}
+\cs{@@_parse:n} \Arg{浮点表达式}
+\end{syntax}
+对 \meta{浮点表达式} 求值，并将结果
+作为浮点数对象留在输入流中。
+此函数构成几乎所有公共 \pkg{l3fp} 函数的基础。
+求值期间，每个记号都被完全 \texttt{f}-展开。
+
+\cs{@@_parse_o:n} 做相同的事，但在结果后展开一次。
+\begin{texnote}
+寄存器（整数、记号等）自动解包，
+无需 \cs{int_use:N} 之类的函数。
+\texttt{f}-展开后剩余的无效记号
+会导致不可恢复的底层 \TeX{} 错误。
+\end{texnote}
+\end{macro}
+
+\begin{variable}
+{
+\c_@@_prec_func_int,
+\c_@@_prec_hatii_int,
+\c_@@_prec_hat_int,
+\c_@@_prec_not_int,
+\c_@@_prec_juxt_int,
+\c_@@_prec_times_int,
+\c_@@_prec_plus_int,
+\c_@@_prec_comp_int,
+\c_@@_prec_and_int,
+\c_@@_prec_or_int,
+\c_@@_prec_quest_int,
+\c_@@_prec_colon_int,
+\c_@@_prec_comma_int,
+\c_@@_prec_tuple_int,
+\c_@@_prec_end_int,
+}
+浮点数表达式由各种形式的数字、
+中缀运算符（如 |+|、|**| 或~|,|，后者将两个
+数字连接成列表）和前缀运算符（如一元~|-|、
+函数或开括号）组成。
+以下是控制求值顺序的优先级列表
+（某些区别与求值顺序无关，但用作信号），
+从最紧结合到最松结合排列。
+\begin{itemize}
+\item[16] 函数调用。
+\item[13/14] 二元 |**| 和~|^|（从右到左）。
+\item[12] 一元 |+|、|-|、|!|（从右到左）。
+\item[11] 无括号时的并列（隐式~|*|）。
+\item[10] 二元 |*| 和~|/|。
+\item[9] 二元 |+| 和~|-|。
+\item[7] 比较运算。
+\item[6] 逻辑 \texttt{and}，记为~|&&|。
+\item[5] 逻辑 \texttt{or}，记为~\verb*+||+。
+\item[4] 三元运算符 |?:|，|?| 段。
+\item[3] 三元运算符 |?:|，|:| 段。
+\item[2] 逗号。
+\item[1] 允许逗号并生成元组的位置。
+\item[0] 表达式的开始和结束。
+\end{itemize}
+###SEG 0004###
+\end{variable}\subsubsection{存储结果}可展开地解析表达式的主要问题是
+决定将各种子表达式计算出的中间结果放在哪里。一种选择是将值存储在表达式开头，并将它们作为每个宏的第一个参数携带。
+然而，我们希望（像 \cs{int_eval:n} 那样）
+在表达式中逐个 \texttt{f}-展开记号，
+而这种方法中，展开下一个未读记号
+迫使我们用 \cs{exp_after:w} 跳过表达式中
+之前计算的每个值。
+这种方法下，运行时至少随表达式长度二次增长，
+甚至可能三次增长（插入 \cs{exp_after:w} 很棘手且缓慢）。
+
+第二种选择是将这些值放在表达式末尾。
+然后展开下一个未读记号很直接，
+但仍有性能问题：对于长表达式，
+我们在计算的每一步都要一直到达表达式末尾。
+运行时再次二次增长。
+
+上述方法的一个变体是将计算括号表达式时
+出现的中间结果放在靠近右括号的位置。
+这仍允许我们边进行边展开记号，
+只要有足够多的括号就避免了性能问题。
+然而，最好避免在刚读到左括号时
+就要求右括号必须存在：
+右括号可能仍隐藏在尚待展开的宏中。
+
+因此，我们需要进行精细的展开控制：
+结果存储在开头\emph{之前}！
+
+用一个简单模型说明这个想法：
+相加可能来自宏展开或寄存器值的正整数。
+假设已经找到一个数字，比如 $12345$，
+我们要解析下一个数字。
+代码当前状态可能如下。
+\begin{syntax}
+\cs{exp_after:w} |\add:ww| \cs{int_value:w} 12345 \cs{exp_after:w} ;
+\cs{exp:w} |\operand:w| \meta{内容}
+\end{syntax}
+展开一步展开 \cs{exp_after:w}，
+触发原语 \cs{int_value:w}，
+它读取我们已找到的五位数字 |12345|。
+此整数未完成，导致第二个 \cs{exp_after:w} 展开，
+触发构造 \cs{exp:w}，它展开 |\operand:w|，
+其定义为读取后续内容并将其构造成数字，
+然后在输入流中留下 \cs{exp_end:}、该数字和一个 \cs{@@_sep:}。
+当 |\operand:w| 展开完成后，我们基本上得到
+\begin{syntax}
+\cs{exp_after:w} |\add:ww| \cs{int_value:w} 12345 \cs{@@_sep:}
+\cs{exp:w} \cs{exp_end:} 333444 \cs{@@_sep:}
+\end{syntax}
+其中实际上 \cs{exp_after:w} 已经展开，
+\cs{int_value:w} 已经看到 |12345|，
+而 \cs{exp:w} 仍在寻找数字。
+它找到 \cs{exp_end:}，因此展开为空。
+现在，\cs{int_value:w} 看到
+\cs{@@_sep:}，它不能是数字的一部分。
+展开停止，我们得到
+\begin{syntax}
+|\add:ww| 12345 \cs{@@_sep:} 333444 \cs{@@_sep:}
+\end{syntax}
+它可以安全地通过抓取两个由 \cs{@@_sep:} 分隔的参数来执行加法。
+
+如果继续解析表达式，
+则下一个数字在下次使用二元运算（如 |\add:ww|）之前也应被清理。
+就像 \cs{int_value:w} |12345| \cs{exp_after:w}~\cs{@@_sep:}
+展开后续内容一次一样，
+我们需要 |\add:ww| 进行计算，并在此过程中展开后续内容一次。
+在我们的实际应用中也是如此：
+所有 \cs[no-index]{@@_\ldots_o:ww} 形式的函数
+都展开后续内容一次。
+这以在输入栈中留下记号为代价，
+我们需要小心不要浪费这块内存。
+上面所有讨论都不错但过于简单，
+因为运算不应简单地按出现顺序执行。
+
+\subsubsection{优先级与中缀运算符}
+
+我们将遇到的各种运算符有不同的优先级，
+这影响计算顺序：$1+2\times 3 = 1+(2\times 3)$，
+因为 $\times$ 的优先级高于~$+$。
+我们的宏 |\operand:w| 的真正对应物必须处理这一点。
+在寻找操作数时，它需要执行计算，
+直到遇到优先级低于调用 |\operand:w| 的运算符。
+这意味着 |\operand:w| 必须知道前一个二元运算符是什么，
+或者更确切地说，其优先级：
+我们因此将其重命名为 |\operand:Nw|。
+以计算 |41-2^3*4+5| 为例说明我们的计划。
+更确切地说，描述如何执行此表达式中的第一个运算。
+这里我们滥用记号：|\operand:Nw| 的第一个参数
+应是一个整数常量（\cs{c_@@_prec_plus_int} 等），
+等于给定运算符的优先级，
+而不是直接是运算符本身。
+\begin{itemize}
+\item 清理~|41| 并找到~|-|。
+调用 |\operand:Nw|~|-| 寻找第二个操作数。
+\item 清理~|2| 并找到~|^|。
+\item 比较 |-| 和~|^| 的优先级。
+由于后者更高，我们需要计算幂。
+为此，用嵌套调用 |\operand:Nw|~|^| 寻找第二个操作数。
+\item 清理~|3| 并找到~|*|。
+\item 比较 |^| 和~|*| 的优先级。
+由于前者更高，|\operand:Nw|~|^| 已找到幂的第二个操作数，
+计算：$2^{3} = 8$。
+\item 现在我们有 |41-8*4+5|，
+而 |\operand:Nw|~|-| 仍在为减法寻找第二个操作数。
+是~$8$ 吗？
+\item 比较 |-| 和~|*| 的优先级。
+由于后者更高，我们还没处理完~$8$。
+调用 |\operand:Nw|~|*| 寻找乘法的第二个操作数。
+\item 清理~|4|，并找到~|+|。
+\item 比较 |*| 和~|+| 的优先级。
+由于前者更高，|\operand:Nw|~|*| 已找到乘法的第二个操作数，
+计算：$8*4 = 32$。
+\item 现在我们有 |41-32+5|，
+而 |\operand:Nw|~|-| 仍在为减法寻找第二个操作数。
+是~$32$ 吗？
+\item 比较 |-| 和~|+| 的优先级。
+由于它们相等，|\operand:Nw|~|-| 已找到减法的第二个操作数，
+计算：$41-32=9$。
+\item 现在我们有 |9+5|。
+\end{itemize}
+上述过程停止时未执行所有计算，
+但用非常低的优先级添加外层调用 |\operand:Nw|
+确保所有计算在 |\operand:Nw| 完成前执行。
+添加具有相同极低优先级的尾部标记
+防止外层 |\operand:Nw| 越过标记。
+
+上述为给定运算符寻找操作数的模式是：
+找到一个数字和下一个运算符，
+然后比较优先级以知道是否应执行下一个计算。
+如果应执行，则在找到第二个操作数后执行它，
+然后看下一个运算符，再比较优先级以知道是否应执行下一个计算。
+继续直到发现不应执行下一个计算。
+然后我们停止。
+
+现在我们准备好更技术性地描述
+哪些 \pkg{l3fp-parse} 函数对应上述每一步。
+
+首先，\cs{@@_parse_operand:Nw} 就是上面的 |\operand:Nw| 函数，
+因后面讨论的展开问题略有修改。
+我们用 \meta{优先级} 表示 \cs{@@_parse_operand:Nw} 的参数，
+即我们正在寻找其操作数的二元运算符的优先级。
+基本操作是从输入流中读取数字。
+这由 \cs{@@_parse_one:Nw} 完成。
+此函数的第一个近似是：
+它读取一个 \meta{数字}，不执行计算，
+并找到后面的二元 \meta{运算符}。
+然后展开为
+\begin{quote}
+\meta{数字}\\
+|  \__fp_parse_infix_|\meta{运算符}|:N| \meta{优先级}
+\end{quote}
+在将上述内容留在输入流之前展开 \texttt{infix} 辅助函数。
+
+现在解释 \texttt{infix} 辅助函数。
+我们需要在处理相等优先级的情况时有一些灵活性：
+通常应执行遇到的第一个运算，
+如 |1-2-3| 计算为 |(1-2)-3|，
+但 |2^3^4| 应求值为 |2^(3^4)|。
+因此，为了更容易地支持 |**| 和~|^| 之间的等价性，
+每个二元运算符在首次遇到时转换为
+控制序列 |\__fp_parse_infix_|\meta{运算符}|:N|。
+我们不是将两个优先级都传给测试函数来执行上述比较步骤，
+而是将（前一个运算符的）\meta{优先级}
+传给后一个 \meta{运算符} 的 \texttt{infix} 辅助函数，
+以知道是否应执行 \meta{运算符} 的计算。
+如果不应执行，\texttt{infix} 辅助函数展开为
+\begin{syntax}
+|@| \cs{use_none:n} |\__fp_parse_infix_|\meta{运算符}|:N|
+\end{syntax}
+否则它以 \meta{运算符} 的优先级调用 \cs{@@_parse_operand:Nw}
+寻找其第二个操作数 \meta{数字_2} 和下一个 \meta{运算符_2}，
+并展开为
+\begin{syntax}
+|@| \cs{@@_parse_apply_binary:NwNwN}
+~~~~\meta{运算符} \meta{数字_2}
+|@| |\__fp_parse_infix_|\meta{运算符_2}|:N|
+\end{syntax}
+\texttt{infix} 函数负责比较优先级，
+但不能直接调用计算函数，
+因为第一个操作数 \meta{数字} 在输入流中
+位于 \texttt{infix} 函数之前。
+这就是我们在此停止展开并将控制权交给
+另一个函数以关闭循环的原因。
+
+去掉一些展开控制的 \cs{@@_parse_operand:Nw} \meta{优先级} 的定义是
+\begin{syntax}
+\cs{exp_after:w} \cs{@@_parse_continue:NwN}
+\cs{exp_after:w} \meta{优先级}
+\cs{exp:w} \cs{exp_end_continue_f:w}
+~~\cs{@@_parse_one:Nw} \meta{优先级}
+\end{syntax}
+这完全展开 \cs{@@_parse_one:Nw} \meta{优先级}，
+它找到一个数字，将下一个 \meta{运算符} 包装成
+\texttt{infix} 函数，将 \meta{优先级} 喂给此函数，
+并展开它，产生以下之一：
+\begin{syntax}
+\cs{@@_parse_continue:NwN} \meta{优先级}
+\meta{数字} |@|
+\cs{use_none:n} |\__fp_parse_infix_|\meta{运算符}|:N|
+\end{syntax}
+或
+\begin{syntax}
+\cs{@@_parse_continue:NwN} \meta{优先级}
+\meta{数字} |@|
+\cs{@@_parse_apply_binary:NwNwN}
+~~\meta{运算符} \meta{数字_2}
+|@| |\__fp_parse_infix_|\meta{运算符_2}|:N|
+\end{syntax}
+\cs{@@_parse_continue:NwN} 的定义非常简单：
+\begin{syntax}
+|\cs_new:Npn \__fp_parse_continue:NwN #1#2@#3 { #3 #1 #2 @ }|
+\end{syntax}
+在第一种情况中，|#3| 是 \cs{use_none:n}，产生
+\begin{syntax}
+\cs{use_none:n} \meta{优先级} \meta{数字} |@|
+|\__fp_parse_infix_|\meta{运算符}|:N|
+\end{syntax}
+然后 \meta{数字} |@| |\__fp_parse_infix_|\meta{运算符}|:N|。
+在第二种情况中，|#3| 是 \cs{@@_parse_apply_binary:NwNwN}，
+其作用是计算 \meta{数字} \meta{运算符} \meta{数字_2}，
+并为下一次优先级比较做准备：
+首先我们得到
+\begin{syntax}
+\cs{@@_parse_apply_binary:NwNwN}
+~~\meta{优先级} \meta{数字} |@|
+~~\meta{运算符} \meta{数字_2}
+|@| |\__fp_parse_infix_|\meta{运算符_2}|:N|
+\end{syntax}
+然后
+\begin{syntax}
+\cs{exp_after:w} \cs{@@_parse_continue:NwN}
+\cs{exp_after:w} \meta{优先级}
+\cs{exp:w} \cs{exp_end_continue_f:w}
+|\__fp_|\meta{运算符}|_o:ww| \meta{数字} \meta{数字_2}
+\cs{exp:w} \cs{exp_end_continue_f:w}
+|\__fp_parse_infix_|\meta{运算符_2}|:N| \meta{优先级}
+\end{syntax}
+其中 |\__fp_|\meta{运算符}|_o:ww| 计算
+\meta{数字} \meta{运算符} \meta{数字_2}
+并在结果后展开，从而触发
+\meta{运算符_2} 的优先级与 \meta{优先级} 的比较，
+继续循环。
+
+我们在这里介绍了最重要的函数，
+接下来几段描述各种细节。
+
+\subsubsection{前缀运算符、括号与函数}
+
+前缀运算符（一元 |-|、|+|、~|!|）和括号
+由相同机制处理，函数（\texttt{sin}、\texttt{exp} 等）也是如此。
+例如，寻找一元~|-| 的参数
+与抓取二元中缀运算符的第二个操作数非常相似，
+但有下面解释的微妙优先级。
+一旦找到该操作数，就可以对其应用运算符
+（对于一元~|-|，这只是翻转符号）。
+左括号只是一个优先级非常低的前缀运算符，
+等于右括号的优先级
+（右括号被视为中缀运算符，因为它通常出现在数字之后），
+这样所有计算都执行到右括号为止。
+与左括号关联的前缀运算符不修改其参数，
+但它移除右括号（带一些检查）。
+
+前缀运算符是我们之前只是简略描述
+\cs{@@_parse_one:Nw} 函数的原因。
+此函数负责从输入流中读取第一个可能的
+\meta{数字} 和下一个中缀 \meta{运算符}。
+如果 \cs{@@_parse_one:Nw} \meta{优先级} 后面是前缀运算符，
+则我们必须通过以适当优先级嵌套调用
+\cs{@@_parse_operand:Nw} 来寻找此前缀运算符的操作数，
+然后将运算符应用于找到的操作数，
+得到 \cs{@@_parse_one:Nw} 的结果。
+到目前为止，一切都很简单。
+
+一元运算符 |+|、|-|、~|!| 让事情复杂一点：
+|-3**2| 应为 $-(3^2)=-9$，而不是 $(-3)^2=9$。
+这很容易通过给~|-| 较低优先级来实现，
+等于中缀 |+| 和~|-| 的优先级。
+不幸的是，这在 |3**-2*4| 等情况下失败，
+产生 $3^{-2\times 4}$ 而不是正确的 $3^{-2}\times 4$。
+第二次尝试是以之前运算符的 \meta{优先级}
+调用 \cs{@@_parse_operand:Nw}，
+但 |0>-2+3| 然后被解析为 |0>-(2+3)|：
+加法被执行，因为它比先于~|-| 的比较结合更紧。
+正确的方法是让一元~|-| 执行优先级
+同时高于前一个运算和一元~|-| 本身的运算。
+一元~|-| 被赋予高于乘法和除法的优先级。
+这不会产生任何意外结果，
+因为 $-(x/y) = (-x)/y$，乘法类似，
+而且它减少了对 \cs{@@_parse_operand:Nw} 的嵌套调用次数。
+
+函数实现为具有非常高优先级的前缀运算符，
+因此其参数是第一个可能构造出的数字。
+
+注意与前面讨论的 \texttt{infix} 函数不同，
+\texttt{prefix} 函数确实对前一个 \meta{优先级} 进行测试，
+以决定是否寻找参数，
+因为我们知道需要一个数字，绝不能停在那里。
+
+\subsubsection{数字与逐个读取记号}
+
+到目前为止，我们略过了一个重要点：
+什么是\enquote{数字}？
+数字通常以 \meta{尾数}|e|\meta{指数} 形式给出，
+其中 \meta{尾数} 是由十进制数字和至多一个
+小数点（句点）组成的任意非空字符串，
+指数\enquote{\texttt{e}\meta{指数}} 是可选的，
+由指数标记~|e| 后跟可能为空的符号串
+|+| 或~|-| 和非空十进制数字串组成。
+\meta{尾数} 也可以是整数、维度、弹性长度或数学弹性长度变量，
+在这种情况下维度从点（或 mu 单位）转换为浮点数，
+而 \meta{指数} 也可以是整数变量。
+数字也可以作为浮点变量或命名常量给出，
+如 |nan|、|inf| 或~|pi|。
+我们将来可能添加更多类型。
+
+当 \cs{@@_parse_one:Nw} 寻找\enquote{数字}时，
+发生以下情况。
+\begin{itemize}
+\item 如果下一个记号是含义为 \cs{scan_stop:} 的控制序列，
+它可以是：\cs{s_@@}，在这种情况下我们的工作完成，
+因为后续是内部浮点数；
+或 \cs{s_@@_expr_mark}，在这种情况下表达式提前结束，
+因为我们仍在此处寻找数字；
+或其他，在这种情况下我们认为该控制序列是
+由 \texttt{c}-展开产生的错误变量。
+\item 如果下一个记号是含义不同的控制序列，
+我们假设它是寄存器，用 \cs{tex_the:D} 解包，
+并将其值（维度和弹性长度用 \texttt{pt}，
+数学弹性长度用 \texttt{mu}）作为数字的 \meta{尾数}：
+我们寻找指数。
+\item 如果下一个记号是数字，我们去除任何前导零，
+然后如果下一个字符是数字就读取大于~$1$ 的尾数，
+如果下一个字符是句点就读取小于~$1$ 的尾数，
+否则我们找到了等于~$0$ 的尾数，并寻找指数。
+\item 如果下一个记号是字母，我们收集更多字母直到
+第一个非字母：所得单词可以表示函数（如 |asin|）、
+常量（如 |pi|）或未知。
+在第一种情况下，我们调用 \cs{@@_parse_operand:Nw}
+寻找函数的参数，然后应用函数，
+之后宣布我们完成。
+否则我们完成，要么用常量的值，
+要么用未知单词的值 |nan|。
+\item 如果下一个记号是其他任何内容，
+我们检查它是否是已知的前缀运算符，
+如果是，\cs{@@_parse_operand:Nw} 寻找其操作数。
+如果不是已知的，则要么缺少数字
+（如果该记号是已知的中缀运算符），
+要么该记号在浮点数表达式中完全无效。
+\end{itemize}
+一旦找到数字，\cs{@@_parse_one:Nw} 还会找到一个中缀运算符。
+过程如下。
+\begin{itemize}
+\item 如果下一个记号是控制序列，
+它可能是特殊标记 \cs{s_@@_expr_mark}，
+否则就是并列数字的情况，如 |2\c_zero_int|，
+带有隐式乘法。
+\item 如果下一个记号是字母，这也是并列的情况，
+因为字母不能是真正的中缀运算符。
+\item 否则（包括数字的情况），
+如果该记号是已知的中缀运算符，
+则构建适当的 |\__fp_infix_|\meta{运算符}|:N| 函数；
+如果不存在，我们报错。
+特别地，并列 |\c_zero_int 2| 是不允许的。
+\end{itemize}
+
+在上面，我们需要测试字符记号~|#1| 是否是数字：
+###SEG 0005###
+要排除 |0|，将 |9| 替换为 |10|。使用 \cs{token_to_str:N} 确保
+具有任何字符类别的数字都被检测到。要测试字符记号是否是字母，
+我们需要处理其字符代码，
+测试 |`#1| 是否在 $[65,90]$（大写字母）
+或 $[97,112]$（小写字母）中。
+###SEG 0006###
+在所有步骤中，我们尝试接受所有字符类别：当 |#1| 被保留供以后使用时，
+它几乎总是通过 \cs{token_to_str:N} 转换为字符类别 other。
+更确切地说，字符类别 $\{3, 6, 7, 8, 11, 12\}$
+应该可以正常工作，但 $\{1, 2, 4, 10, 13\}$ 不行，
+当然 $\{0, 5, 9\}$ 不能成为记号。
+
+浮点数表达式应尽可能表现得像
+基于 \eTeX{} 的整数表达式和维度表达式。
+特别地，\texttt{f}-展开应在表达式被读取时
+逐记号进行，强制受保护宏的展开，并忽略空格。
+在每一步展开的一个优点是，
+受限可展开函数可以像在其他类型表达式中一样
+用于浮点数表达式。
+问题是，空格会停止 \texttt{f}-展开：
+例如，如果我们只是执行 \texttt{f}-展开，
+下面的宏~|\X| 不会被展开。
+###SEG 0007###
+当然，空格通常不会出现在代码设置中，但很容易出现在文档级输入中，某些表达式可能来自那里。
+为避免此问题，我们在每一步基本上做
+\cs{use:f} 会做的事：取一个参数，
+将其放回输入流，然后 \texttt{f}-展开它。
+这不是完整的解决方案，
+因为宏的展开可能包含前导空格，
+这会在执行更多宏调用之前停止 \texttt{f}-展开。
+然而，在实践中这应该足够：
+特别地，浮点数被正确展开为
+底层 \cs{s_@@} \ldots{} 结构。
+\texttt{f}-展开由 \cs{@@_parse_expand:w} 执行。
+
+^^A begin[todo]
+
+\subsection{主要辅助函数}
+
+\begin{macro}[rEXP]{\@@_parse_operand:Nw}
+\begin{syntax}
+\cs{exp:w} \cs{@@_parse_operand:Nw} \meta{优先级} \cs{@@_parse_expand:w}
+\end{syntax}
+读取\enquote{\ttfamily\ldots{}}，
+执行所有优先级高于 \meta{优先级} 的计算，
+然后展开为
+\begin{syntax}
+\meta{结果} |@| |\__fp_parse_infix_|\meta{运算}|:N| \ldots{}
+\end{syntax}
+其中 \meta{运算} 是优先级较低的第一个运算，
+可能是 \texttt{end}，
+而\enquote{\ttfamily\ldots{}} 紧接在 \meta{运算} 之后开始。
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_infix_+:N}
+\begin{syntax}
+\cs{@@_parse_infix_+:N} \meta{优先级} \ldots{}
+\end{syntax}
+如果 |+| 的优先级高于 \meta{优先级}，
+则清理第二个 \meta{操作数} 并找到后面的 \meta{运算_2}，
+展开为
+\begin{syntax}
+|@| \cs{@@_parse_apply_binary:NwNwN} |+| \meta{操作数} |@| \cs{@@_parse_infix_\meta{运算_2}:N} \ldots{}
+\end{syntax}
+否则展开为
+\begin{syntax}
+|@| \cs{use_none:n} \cs{@@_parse_infix_+:N} \ldots{}
+\end{syntax}
+每个中缀运算符都有类似的函数。
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_one:Nw}
+\begin{syntax}
+\cs{@@_parse_one:Nw} \meta{优先级} \ldots{}
+\end{syntax}
+根据下一个运算的优先级与 \meta{优先级} 的比较，
+清理一个或两个操作数。
+如果后面的 \meta{运算} 优先级高于 \meta{优先级}，
+展开为
+\begin{syntax}
+\meta{操作数_1} |@| \cs{@@_parse_apply_binary:NwNwN} \meta{运算} \meta{操作数_2} |@| |\__fp_parse_infix_|\meta{运算_2}|:N| \ldots{}
+\end{syntax}
+否则展开为
+\begin{syntax}
+\meta{操作数} |@| \cs{use_none:n} |\__fp_parse_infix_|\meta{运算}|:N| \ldots{}
+\end{syntax}
+\end{macro}
+
+^^A end[todo]
+
+\subsection{辅助工具}
+
+\begin{macro}[rEXP]{\@@_parse_expand:w}
+\begin{syntax}
+\cs{exp:w} \cs{@@_parse_expand:w} \meta{记号}
+\end{syntax}
+此函数必须始终在 \cs{exp:w} 展开中调用。
+\meta{记号} 应是表达式中我们尚未读取的部分。
+这特别要求在展开之前正确关闭所有条件。
+###SEG 0008###
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_return_sep:w}
+这个非常奇怪的函数将其位置与后面的
+\cs{fi:} 交换，并移除通常负责展开的
+\cs{@@_parse_expand:w}。
+事实证明这很有用。
+###SEG 0009###
+\end{macro}
+\begin{macro}[rEXP]
+{
+\@@_parse_digits_vii:N  ,
+\@@_parse_digits_vi:N   ,
+\@@_parse_digits_v:N    ,
+\@@_parse_digits_iv:N   ,
+\@@_parse_digits_iii:N  ,
+\@@_parse_digits_ii:N   ,
+\@@_parse_digits_i:N    ,
+\@@_parse_digits_:N
+}
+这些函数必须在 \cs{int_value:w} 或
+\cs{@@_int_eval:w} 构造中调用。
+后面的第一个记号必须在调用这些函数之前
+被 \texttt{f}-展开。
+这些函数逐个读取记号，并将数字输出到输入流中，
+直到遇到非数字，或达到其索引所指定的数字个数。
+完整展开为
+\begin{syntax}
+\meta{数字} \cs{@@_sep:} \meta{填充零} \cs{@@_sep:} \meta{长度}
+\end{syntax}
+其中 \meta{填充零} 是一个零字符串，
+使 \meta{数字} \meta{填充零} 的长度等于函数索引指定的长度，
+而 \meta{长度} 是 \meta{填充零} 字符串中的零的个数。
+每个函数将一个数字放入输入流并调用下一个函数，
+直到我们找到非数字。
+我们小心地通过 \cs{token_to_str:N} 传递测试的记号
+以规范化其字符类别。
+###SEG 0010###
+\end{macro}\subsection{解析一个数字}\begin{macro}[EXP]{\@@_parse_one:Nw}
+此函数找到一个数字，并将后面的符号包装成
+\cs[no-index]{@@_parse_infix_\ldots{}} 控制序列名。
+|#1| 是前一个 \meta{优先级}，
+|#2| 是操作数的第一个记号。
+我们区分四种情况：
+|#2| 在含义上等于 \cs{scan_stop:}，
+|#2| 是不同的控制序列，
+|#2| 是数字，
+以及 |#2| 是其他内容（最后一种情况后面再细分）。
+尽管前面有 \texttt{f}-展开，
+|#2| 如果被 \cs{exp_not:N} 保护过仍可能是可展开的，
+如 \LaTeXe{} 命令 \tn{protect} 的情况。
+使用放置得当的 \cs{reverse_if:N}，
+此情况被发送到 \cs{@@_parse_one_fp:NN}，
+它稳健地处理它。
+###SEG 0011###
+\end{macro}\begin{macro}[EXP]{\@@_parse_one_fp:NN,
+\@@_exp_after_expr_mark_f:nw,
+\@@_exp_after_?_f:nw
+}
+此函数接收一个 \meta{优先级} 和一个
+在含义上等于 \cs{scan_stop:} 的控制序列。
+有三种情况。
+\begin{itemize}
+\item \cs{s_@@} 开始一个浮点数，
+我们调用 \cs{@@_exp_after_f:nw}，
+它在浮点数之后 |f|-展开。
+\item \cs{s_@@_expr_mark} 是提前结束，
+我们调用 \cs{@@_exp_after_expr_mark_f:nw}，
+它触发 |fp-early-end| 错误。
+\item 对于不包含 \cs[no-index]{s_@@} 的控制序列，
+我们调用 \cs{@@_exp_after_?_f:nw}，
+引发 |bad-variable| 错误。
+\end{itemize}
+此方案是可扩展的：
+可以通过用 \cs[no-index]{s_@@_\meta{类型}} 形式的扫描标记
+开始变量并定义 |\__fp_exp_after_|\meta{类型}|_f:nw|
+来添加额外类型。
+在所有情况下，我们确保
+\cs{@@_parse_infix:NN} 的第二个参数被正确展开。
+仅在 \LaTeXe{} 中启用的特殊情况是：
+如果遇到 \tn{protect}，
+则错误消息提及跟在它后面的控制序列
+而不是 \tn{protect} 本身。
+\LaTeXe{} 的测试使用 \tn{@unexpandable@protect} 而不是
+\tn{protect}，因为 \tn{protect} 通常是 \cs{scan_stop:}，
+因此\enquote{不存在}。
+###SEG 0012###
+\end{macro}\begin{macro}[EXP]
+{
+\@@_parse_one_register:NN,
+\@@_parse_one_register_aux:Nw,
+\@@_parse_one_register_auxii:wwwNw,
+\@@_parse_one_register_int:www,
+\@@_parse_one_register_mu:www,
+\@@_parse_one_register_dim:ww,
+}
+每当~|#2| 是含义不同于 \cs{scan_stop:} 的控制序列时调用。
+我们对 \tn{wd}、\tn{ht}、\tn{dp} 做特殊处理（见后面），
+否则假设它是寄存器，
+但小心地在花括号内用 \cs{tex_the:D} 解包。
+首先，我们找到 |#2| 后面的指数。
+然后我们用 \cs{tex_the:D} 解包 |#2|，
+\texttt{auxii} 辅助函数根据句点和/或 |pt| 的存在
+区分整数寄存器、维度/弹性长度和数学弹性长度。
+对于整数，只需用 \cs{@@_parse:n} 将
+\meta{值}|e|\meta{指数} 转换为浮点数
+（这有些浪费）。
+对于其他寄存器，\TeX{} 提供的十进制舍入
+不能准确表示它操作的二进制值，
+因此我们用
+\cs{int_value:w} \cs{dim_to_decimal_in_sp:n} |{| \meta{十进制值} |pt| |}|
+将此二进制值提取为缩放点数，
+并使用 \cs{dim_to_fp:n} 的辅助函数，
+它执行乘以 $2^{-16}$ 并正确舍入。
+###SEG 0013###
+\end{macro}
+\begin{macro}
+{
+\@@_parse_one_register_special:N,
+\@@_parse_one_register_math:NNw,
+\@@_parse_one_register_wd:w,
+\@@_parse_one_register_wd:Nw
+}
+\tn{wd}、\tn{dp}、\tn{ht} 原语需要整数参数。
+我们滥用指数解析器来寻找整数参数：
+只需包含指数标记~|e|。
+一旦找到该\enquote{指数}，
+用 \cs{tex_the:D} 寻找盒子维度，
+然后复制我们对维度所做的操作。
+###SEG 0014###
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_one_digit:NN}
+数字标记着显式浮点数的开始。
+一旦找到数字，我们用 \cs{@@_sanitize:wN}
+捕获上溢和下溢的情况，
+然后 \cs{@@_parse_infix_after_operand:NwN}
+在我们找到的数字之后展开 \cs{@@_parse_infix:NN}，
+以根据需要包装后面的中缀运算符。
+寻找数字本身从去除前导零开始：
+进一步步骤在后面描述。
+###SEG 0015###
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_one_other:NN}
+对于此函数，|#2| 是一个非数字的字符记号。
+如果它是 \textsc{ascii} 字母，
+\cs{@@_parse_letters:N} 收集此字母之后的字母，
+并将结果交给 \cs{@@_parse_word:Nw}。
+否则，该字符被假定为前缀运算符，
+我们构建 |\__fp_parse_prefix_|\meta{运算符}|:Nw|。
+###SEG 0016###
+\end{macro}\begin{macro}[EXP]{\@@_parse_word:Nw}
+\begin{macro}[rEXP]{\@@_parse_letters:N}
+寻找字母是简单的递归。
+一旦 \cs{@@_parse_letters:N} 完成其工作，
+我们尝试从单词~|#2| 构建控制序列。
+如果是已知单词，则执行相应动作；
+否则，我们报未知单词错误，
+产生 \cs{c_nan_fp}，并寻找后面的中缀运算符。
+注意未知单词可能是拼写错误的函数，
+也可能是拼写错误的常量，
+因此无法判断是否应寻找参数；
+我们不寻找。
+标准要求\enquote{inf}、\enquote{infinity} 和
+\enquote{nan} 不区分大小写识别，
+但我们可能不希望允许每个 \pkg{l3fp} 单词
+任意混合大小写，
+因此我们测试并使用不同命名的控制序列。
+###SEG 0017###
+\end{macro}\end{macro}\begin{macro}[EXP]
+{\@@_parse_prefix:NNN, \@@_parse_prefix_unknown:NNN}
+对于此函数，|#1| 是前一个 \meta{优先级}，
+|#2| 是刚看到的运算符，
+|#3| 是一个控制序列，
+如果运算符是已知运算符则实现它。
+如果此控制序列是 \cs{scan_stop:}，
+则运算符实际上是未知的。
+要么表达式在此处缺少数字
+（如果该运算符作为中缀运算符有效），
+我们放入 \texttt{nan}，
+并根据需要将中缀运算符包装成控制序列名；
+要么该字符在浮点数表达式中完全无效，
+我们继续寻找数字，从 \cs{@@_parse_one:Nw} 重新开始。
+###SEG 0018###
+\end{macro}\subsubsection{数字：修剪前导零}数字按如下方式解析：
+首先修剪前导零，
+然后如果下一个字符是数字，
+用 |\__fp_parse_large|\ldots{} 函数集
+开始读取尾数 $\geq 1$；
+如果是句点，则尾数~$<1$；
+否则为零。
+在第二种情况下，修剪句点后的额外零，
+将它们计数为指数移位 $\meta{exp_1}<0$，
+然后用 |\__fp_parse_small|\ldots{} 函数集读取尾数。
+一旦读取尾数，如果存在 |e| 则读取指数。
+
+\begin{macro}[rEXP]{\@@_parse_trim_zeros:N, \@@_parse_trim_end:w}
+此函数期望一个已展开的记号。
+它去除任何前导零，然后区分三种情况：
+如果第一个非零记号是数字，
+则调用 \cs{@@_parse_large:N}（尾数 $\geq 1$）；
+如果是 |.|，则用 \cs{@@_parse_strim_zeros:N} 继续修剪零；
+否则，我们的数字恰好为零，
+我们调用 \cs{@@_parse_zero:} 处理该情况。
+###SEG 0019###
+\end{macro}\begin{macro}[rEXP]
+{\@@_parse_strim_zeros:N, \@@_parse_strim_end:w}
+如果我们已经将所有数字去除到句点
+（或如果主体从句点开始），
+则进入\enquote{\texttt{small_trim}} 循环，
+它为每个去除的~$0$ 输出 $-1$。
+这些 $-1$ 被加到等待指数的整数表达式中。
+如果第一个非零记号是数字，
+调用 \cs{@@_parse_small:N}（我们的尾数小于~$1$），
+否则数字是精确的零。
+名称 \texttt{strim} 代表\enquote{small trim}。
+###SEG 0020###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_zero:}
+读取尾数~$0$ 后，找到任何指数，
+然后为 \cs{@@_sanitize:wN} 放入符号~|1|，
+它去除一切并留下精确的零。
+###SEG 0021###
+\end{macro}
+\subsubsection{数字：小尾数}
+
+\begin{macro}[rEXP]{\@@_parse_small:N}
+此函数在我们通过小数点并去除尾数的所有前导零后调用。
+后面跟一个非零数字（任何字符类别）。
+目标是读取多达 $16$ 位数字。
+但我们不能一次完成，
+因为 \cs{int_value:w}（允许我们收集数字并继续展开）
+最多只能处理 $9$ 位数字。
+因此我们分两步抓取数字，每步 $8$ 位。
+由于 |#1| 是数字，用 \cs{@@_parse_digits_vii:N} 再读取 $7$ 位数字。
+\texttt{small_leading} 辅助函数将那些数字留在
+\cs{int_value:w} 中，并抓取更多，
+或在没有更多数字时停止。
+然后 \texttt{pack_leading} 辅助函数将各部分
+按适当顺序排列以供后续处理。
+###SEG 0022###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_small_leading:wwNN}
+\begin{syntax}
+\cs{@@_parse_small_leading:wwNN} |1| \meta{数字} \cs{@@_sep:} 
+\meta{零} \cs{@@_sep:} \meta{零的个数}
+\end{syntax}
+我们将 \meta{数字} \meta{零} 留在输入流中：
+用于抓取数字的函数使得这构成尾数的第 $1$ 到~$8$ 位。
+然后准备打包另外 $8$ 位数字，
+指数移位为零（此移位在大尾数的情况下使用）。
+如果 |#4| 是数字，将其留给打包函数，
+并再读取 $6$ 位数字以达到总共 $15$ 位：
+更多数字参与舍入。
+否则放入 $8$ 个零补全尾数，然后寻找指数。
+###SEG 0023###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_small_trailing:wwNN}
+\begin{syntax}
+\cs{@@_parse_small_trailing:wwNN} |1| \meta{数字} \cs{@@_sep:} \meta{零} \cs{@@_sep:} \meta{零的个数} \meta{下一个记号}
+\end{syntax}
+将第 $10$ 到~$15$ 位数字（参数 |#1| 和 |#2|）留在输入流中。
+如果 \meta{下一个记号} 是数字，它是第 $16$ 位数字，
+我们保留它，然后 \texttt{small_round} 辅助函数
+考虑此数字和所有后续数字来执行舍入：
+函数展开为空、|+0| 或 |+1|。
+否则，没有第 $16$ 位数字，因此我们放入一个~$0$，
+并寻找指数。
+###SEG 0024###
+\end{macro}
+\begin{macro}[rEXP]
+{
+\@@_parse_pack_trailing:NNNNNNww ,
+\@@_parse_pack_leading:NNNNNww   ,
+\@@_parse_pack_carry:w
+}
+这些函数在找到所有数字后展开，
+我们已经处理了舍入以及指数。
+最后一个参数是指数。
+前五个参数是 $8$ 位数字，我们按 $4$ 位一组打包，
+再前一个参数是~$1$，
+除了在舍入导致进位的罕见情况下为~$2$。
+\texttt{trailing} 函数的第一个参数是指数移位，
+我们将其加到在 |e...| 语法中找到的指数上。
+如果尾部数字导致进位，
+则前导数字的整数表达式递增
+（下面代码中的 |+1|）。
+如果前导数字将此进位一直传播上去，
+则函数 \cs{@@_parse_pack_carry:w} 递增指数，
+并将尾数从 |0000...| 改为 |1000...|：
+这很简单，因为这种进位只会产生 $10$ 的幂。
+###SEG 0025###
+\end{macro}
+
+\subsubsection{数字：大尾数}
+
+解析大于~$1$ 的尾数比解析小尾数稍微困难一些。
+我们需要计算小数点前的位数，
+并将其加到最终指数上。
+我们还需要在每次用完数字时测试是否存在句点，
+并在这些情况下分支到适当的 \texttt{parse_small} 函数。
+
+
+
+\begin{macro}[EXP]{\@@_parse_large:N}
+此函数后跟\enquote{大}尾数（$\geq 1$）的第一个非零数字。
+它在整数表达式内被调用以计算指数。
+抓取多达 $7$ 位额外数字，总共 $8$ 位。
+###SEG 0026###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_large_leading:wwNN}
+\begin{syntax}
+\cs{@@_parse_large_leading:wwNN} |1| \meta{数字} \cs{@@_sep:} \meta{零} \cs{@@_sep:} \meta{零的个数} \meta{下一个记号}
+\end{syntax}
+我们将指数移位 |#1| 中的数字个数，
+即目标数 $8$ 减去 \meta{零的个数}（缺失的位数）。
+然后准备打包前 $8$ 位数字。
+如果 \meta{下一个记号} 是数字，再读取多达 $6$ 位数字
+（第 $10$ 到~$15$ 位）。
+如果是句点，尝试抓取前 $8$ 位数字的末尾，
+分支到 \texttt{small} 函数，因为数字个数不再影响指数。
+最后，如果这是尾数的末尾，
+插入 \meta{零} 以补全前 $8$ 位数字，
+再插入 $8$ 位，并寻找指数。
+###SEG 0027###
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_large_trailing:wwNN}
+\begin{syntax}
+\cs{@@_parse_large_trailing:wwNN} |1| \meta{数字} \cs{@@_sep:} \meta{零} \cs{@@_sep:} \meta{零的个数} \meta{下一个记号}
+\end{syntax}
+我们刚读取了 $15$ 位数字。
+如果 \meta{下一个记号} 是数字，
+则由这 $8$ 位数字块引起的指数移位是~$8$，
+即 \texttt{pack_trailing} 函数的第一个参数。
+我们保留 \meta{数字} 和这第 $16$ 位数字，
+并用 \cs{@@_parse_large_round:NN} 找到应如何舍入。
+否则，指数移位是 \meta{数字} 个数 $7$ 减去 \meta{零的个数}，
+我们测试小数点。
+这种情况发生在 |123451234512345.67| 中，
+小数点前恰好有 $15$ 位数字。
+然后分支到适当的 \texttt{small} 辅助函数，
+抓取更多数字以补全我们已抓取的数字。
+最后，如果这确实是尾数的末尾，
+在使用 \meta{零} 并提供第 $16$ 位数字~$0$ 之后寻找指数。
+###SEG 0028###
+\end{macro}\subsubsection{数字：超过 16 位数字，舍入}
+
+\begin{macro}[rEXP]{\@@_parse_round_loop:N, \@@_parse_round_up:N}
+此循环在舍入数字时调用（无论尾数是小还是大）。它应出现在整数表达式中。
+此函数逐个读取数字，直到到达非数字，
+并为每个数字向整数表达式加~$1$。
+如果找到的所有数字都是~$0$，
+函数以 \cs{@@_sep:}|0| 结束表达式；
+否则以 \cs{@@_sep:}|1| 结束。
+这是通过在第一个非零数字处将循环切换到
+|round_up| 来完成的，
+这样一旦看到第一个非零数字，
+我们就避免测试数字是否为~$0$。
+###SEG 0029###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_round_after:wN}
+在循环 \cs{@@_parse_round_loop:N} 之后，
+此函数用 \cs{@@_parse_exponent:N} 抓取指数，
+并将其与 \cs{@@_parse_round_loop:N} 计数的数字个数结合。
+同时，结果 |0| 或 |1| 被加到
+周围的整数表达式中。
+###SEG 0030###
+\end{macro}
+\begin{macro}[rEXP]
+{\@@_parse_small_round:NN, \@@_parse_round_after:wN}
+这里，|#1| 是我们当前正在舍入的数字
+（我们只关心它是偶数还是奇数）。
+如果 |#2| 不是数字，则抓取指数并仅展开为
+\cs{@@_sep:}\meta{指数}。
+否则，我们展开为 |+0| 或 |+1|，
+然后是 \cs{@@_sep:}\meta{指数}。
+要决定取哪个，调用 \cs{@@_round_s:NNNw} 以知道是否应向上舍入，
+给它的参数是符号~$0$（所有显式数字都是正数）、
+要舍入的数字 |#1|、后面的第一个数字~|#2|，
+以及根据后续数字是否全为零而取 |+0| 或 |+1|。
+最后一个参数由 \cs{@@_parse_round_loop:N} 获得，
+我们将其数字个数乘以~$0$ 丢弃。
+数字后面的指数也由 \cs{@@_parse_round_after:wN} 抓取。
+###SEG 0031###
+\end{macro}
+\begin{macro}[rEXP]
+{
+\@@_parse_large_round:NN,
+\@@_parse_large_round_test:NN,
+\@@_parse_large_round_aux:wNN,
+}
+大数字更难舍入，因为中间可能有句点。
+同样，|#1| 是我们当前正在舍入的数字
+（我们只关心它是偶数还是奇数）。
+如果没有更多数字（|#2| 不是数字），
+则我们必须测试句点：
+如果有句点，则切换到小尾数的舍入函数；
+否则抓取指数。
+如果有更多数字（|#2| 是数字），
+则舍入，用 \cs{@@_parse_round_loop:N} 检查所有后续数字
+是否消失或某些非零。
+此循环不够，因为它会被句点停止。
+循环之后，\texttt{aux} 函数测试句点：
+如果存在，则我们必须继续寻找数字，
+这一次丢弃我们找到的数字个数。
+###SEG 0032###
+\end{macro}\subsubsection{数字：寻找指数}这里的展开有点棘手，部分原因是我们接受
+乘法隐式的输入。
+\begin{syntax}
+\cs{@@_parse:n} |{ 3.2 erf(0.1) }|
+\cs{@@_parse:n} |{ 3.2 e\l_my_int }|
+\cs{@@_parse:n} |{ 3.2 \c_pi_fp }|
+\end{syntax}
+第一种情况表明，仅仅向前看一个字符寻找
+\enquote{\texttt{e}} 是不够的，
+因为我们会把函数 \texttt{erf} 误认为是
+\enquote{\texttt{rf}} 的指数。
+另一种方法是向前看两个记号，
+检查后面是符号还是数字，
+在这种情况下认为我们必须在寻找指数。
+但处理第二种情况要求我们在 \texttt{e} 之后解包寄存器。
+然而，盲目地完全展开前面的两个记号
+会破坏第三个例子（解包更糟）。
+实际上，在读取 $3.2$ 的过程中，
+\cs{c_pi_fp} 展开为
+\cs{s_@@} \cs{@@_chk:w} |1| |0| |{-1}| |{3141}|
+$\cdots$ \cs{@@_sep:}，而 \cs{s_@@} 停止展开。
+向前展开两个记号会强制展开 \cs{@@_chk:w}
+（尽管它是受保护的），而该函数试图产生错误。
+
+我们能做什么？实际上，最后一种情况出问题的原因是：
+就像 \TeX{} 一样，我们应该尽可能少地向前看。
+在这里，唯一可能有指数的情况是
+前面的第一个记号是 |e|。
+然后我们展开（并可能解包）第二个记号。
+
+\begin{macro}[rEXP]{\@@_parse_exponent:Nw}
+此辅助函数方便将一些材料通过
+\cs{fi:} 结束的条件处理走私。
+我们将那些 \cs{fi:}（参数~|#2|）放在非常奇怪的位置，
+因为这允许我们在需要时在那里插入
+\cs{@@_int_eval:w} \ldots{}。
+###SEG 0033###
+\end{macro}\begin{macro}[rEXP]
+{\@@_parse_exponent:N, \@@_parse_exponent_aux:NN}
+此函数应在 \cs{int_value:w} 展开中
+（或在整数表达式内）调用。
+它将指数的数字留在后面的输入流中，
+并用 \cs{@@_sep:} 终止展开。
+如果没有~|e|（或~|E|），则留下指数~$0$。
+如果有~|e| 或~|E|，则展开下一个记号以对其运行一些测试。
+第一个粗略测试是：
+如果~|#1| 的字符代码大于~|9| 的字符代码
+（指数有效的最大代码，小于标识符有效的任何代码），
+则实际上没有指数；
+否则，我们寻找指数的符号。
+###SEG 0034###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_exponent_sign:N}
+逐个读取符号（如果有）。
+###SEG 0035###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_exponent_body:N}
+指数可以是显式整数（最常见情况），
+或各种其他内容（其中大部分无效）。
+###SEG 0036###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_exponent_digits:N}
+逐个读取数字，并将其留在后面的输入流中。
+找到非数字时停止，并插入 \cs{@@_sep:}。
+注意我们不检查指数的溢出，
+因此可能出现 \TeX{} 错误。
+这基本无害，除了解析 |0e9876543210| 时，
+它应该是 $0$ 的有效表示，但实际上不是。
+###SEG 0037###
+\end{macro}
+
+\begin{macro}[rEXP]{\@@_parse_exponent_keep:NTF}
+这是解析指数的最后一个构建块。
+参数~|#1| 已完全展开，
+既不是 |+| 也不是~|-| 也不是数字。
+它可以是：
+\begin{itemize}
+\item \cs{s_@@}，标记内部浮点数的开始，此处无效；
+\item 另一个等于 \tn{relax} 的控制序列，
+可能是错误变量；
+\item 寄存器：在这种情况下我们确保它是整数寄存器，
+而不是维度；
+\item 不是 |+|、|-| 或数字的字符，同样是错误。
+\end{itemize}
+###SEG 0038###
+\end{macro}
+
+\subsection{常量、函数与前缀运算符}
+
+\subsubsection{前缀运算符}
+
+\begin{macro}[EXP]{\@@_parse_prefix_+:Nw}
+一元~|+| 什么也不做：我们应继续寻找数字。
+###SEG 0039###
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_apply_function:NNNwN}
+这里，|#1| 是优先级，|#2| 是某些函数使用的额外数据，
+|#3| 例如是 \cs{@@_sin_o:w}，
+在计算后展开一次，
+|#4| 是操作数，
+|#5| 是 \cs[no-index]{@@_parse_infix_\ldots{}:N} 函数。
+我们将数据~|#2| 和参数~|#4| 喂给函数~|#3|，
+它展开 \cs{exp:w}，从而展开 \texttt{infix} 函数~|#5|。
+###SEG 0040###
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_apply_unary:NNNwN}
+\begin{macro}[EXP]{\@@_parse_apply_unary_chk:NwNw, \@@_parse_apply_unary_chk:nNNNw}
+\begin{macro}[EXP]{\@@_parse_apply_unary_type:NNN, \@@_parse_apply_unary_error:NNw}
+与 \cs{@@_parse_apply_function:NNNwN} 不同，
+此函数检查操作数 |#4| 是单个参数（即只有一个 \cs{@@_sep:}）。
+我们利用任何浮点数都以像 \cs{s_@@} 这样的
+\enquote{安全}记号开头这一事实。
+如果没有参数，产生 |fp-no-arg| 错误；
+如果至少有两个，产生 |fp-multi-arg|。
+对于错误消息，从计算它的 \pkg{expl3} 函数
+（如 \cs{@@_sin_o:w}）中提取数学函数名
+（如 |sin|）。
+
+此外，由于只有一个参数，
+我们可以按类型分派并检查所得函数是否存在。
+这捕获了像 |sin((1,2))| 这样的情况，
+其中对元组取正弦没有意义。
+###SEG 0041###
+\end{macro}\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_prefix_-:Nw, \@@_parse_prefix_!:Nw}
+一元~|-| 和逻辑非更难：
+我们使用等于前一个优先级~|##1|
+与一元运算符优先级 \cs{c_@@_prec_not_int} 中较大者的优先级
+来解析操作数，然后调用适当的
+|\__fp_|\meta{运算}|_o:w| 函数，
+其中 \meta{运算} 是 |set_sign| 或 |not|。
+###SEG 0042###
+\end{macro}
+
+
+\begin{macro}[EXP]{\@@_parse_prefix_.:Nw}
+以小数点（句点）开头的数字最终到达这里。
+当然，我们不是寻找操作数，而是寻找数字的其余部分。
+此函数与 \cs{@@_parse_one_digit:NN} 非常相似，
+但调用 \cs{@@_parse_strim_zeros:N} 修剪小数点后的零，
+而不是用于小数点前零的 \texttt{trim_zeros} 函数。
+###SEG 0043###
+\end{macro}
+\begin{macro}[EXP]
+{\@@_parse_prefix_(:Nw, \@@_parse_lparen_after:NwN}
+左括号被视为一元前缀运算符，
+因为它出现在完全相同的设置中。
+如果前一个优先级是 \cs{c_@@_prec_func_int}，
+则我们正在解析函数的参数，逗号不应构建元组；
+否则逗号应构建元组。
+我们通过优先级区分这些情况：
+参数情况用 \cs{c_@@_prec_comma_int}，
+元组情况用 \cs{c_@@_prec_tuple_int}。
+一旦找到操作数，\texttt{lparen_after} 辅助函数
+确保有右括号（否则报错），
+并在输入流中留下一个操作数，
+抓取后面的中缀运算符。
+###SEG 0044###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_prefix_):Nw}
+右括号可以在两种类似情况下作为前缀出现：
+在空元组或以逗号结尾的元组中，
+或在空参数列表或以逗号结尾的参数列表中，
+如 |max(1,2,)| 或 |rand()|。
+###SEG 0045###
+\end{macro}
+
+\subsubsection{常量}
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_inf:N  , \@@_parse_word_nan:N   ,
+\@@_parse_word_pi:N   , \@@_parse_word_deg:N   ,
+\@@_parse_word_true:N , \@@_parse_word_false:N ,
+}
+某些单词对应于浮点常量。
+浮点常量作为 \cs{@@_parse_one:Nw} 的结果留下，
+在展开 \cs{@@_parse_infix:NN} 之后。
+###SEG 0046###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_caseless_inf:N,
+\@@_parse_caseless_infinity:N,
+\@@_parse_caseless_nan:N
+}
+\cs[no-index]{@@_parse_word_\ldots{}:N} 命令的副本，
+以允许标准要求的任意大小写。
+###SEG 0047###
+\end{macro}
+
+\begin{macro}[EXP]
+{
+\@@_parse_word_pt:N , \@@_parse_word_in:N ,
+\@@_parse_word_pc:N , \@@_parse_word_cm:N , \@@_parse_word_mm:N ,
+\@@_parse_word_dd:N , \@@_parse_word_cc:N , \@@_parse_word_nd:N ,
+\@@_parse_word_nc:N , \@@_parse_word_bp:N , \@@_parse_word_sp:N ,
+}
+维度单位也是浮点常量，
+但其值不存储为浮点常量。
+我们在这里显式给出这些值。
+###SEG 0048###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_word_em:N, \@@_parse_word_ex:N}
+依赖字体的单位 |em| 和 |ex| 必须即时求值。
+我们重用 \cs{dim_to_fp:n} 的辅助函数。
+###SEG 0049###
+\end{macro}
+
+\subsubsection{函数}
+
+^^A begin[todo]
+
+\begin{macro}[EXP]
+{\@@_parse_unary_function:NNN, \@@_parse_function:NNN}
+###SEG 0050###
+\end{macro}\subsection{主要函数}
+
+
+
+
+\begin{macro}[EXP]{\@@_parse:n, \@@_parse_o:n}
+\begin{macro}[EXP]{\@@_parse_after:ww}
+开始 \cs{exp:w} 展开，使 \cs{@@_parse:n} 分两步展开。
+\cs{@@_parse_operand:Nw} 函数执行计算，直到到达优先级为 
+\cs{c_@@_prec_end_int} 或更低的运算，
+即表达式的末尾。标记 
+\cs{s_@@_expr_mark} 表示下一个记号是已解析版本的中缀运算符，
+而 \cs{@@_parse_infix_end:N} 具有无穷小的负优先级。最后，
+清理一组（定义良好的）额外记号，
+并用 \cs{exp_end:} 停止初始展开。
+###SEG 0051###
+\end{macro}\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_operand:Nw}
+\begin{macro}[EXP]{\@@_parse_continue:NwN}
+这只是一个简写，
+用相同的优先级设置 \cs{@@_parse_continue:NwN}
+和 \cs{@@_parse_one:Nw}。
+注意尾部的 \cs{exp:w}。
+###SEG 0052###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_parse_apply_binary:NwNwN}
+\begin{macro}[EXP]
+{\@@_parse_apply_binary_chk:NN, \@@_parse_apply_binary_error:NNN}
+接收 \meta{优先级} \meta{操作数_1} |@| \meta{运算}
+\meta{操作数_2} |@| \meta{中缀命令}。
+构建对 \meta{运算}~|#3| 的适当调用，
+按两种类型分派。
+如果所得控制序列不存在，则该运算不允许。
+
+这在 \pkg{l3fp-extras} 中被重定义。
+###SEG 0053###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_binary_type_o:Nww, \@@_binary_rev_type_o:Nww}
+将运算符 |#1| 应用于其两个参数，
+按类型分派，并在结果后展开一次。
+|rev| 版本在执行此操作前交换其参数。
+###SEG 0054###
+\end{macro}\subsection{中缀运算符}
+
+
+
+\begin{macro}[EXP]{\@@_parse_infix_after_operand:NwN}
+###SEG 0055###
+\end{macro}
+
+\begin{macro}{\@@_parse_infix_after_paren:NN}
+\cs{@@_parse_infix:NN} 的变体，用于右括号之后。
+唯一区别是 \cs{@@_parse_infix_juxt:N}
+被 \cs{@@_parse_infix_mul:N} 替换。
+###SEG 0056###
+\end{macro}
+
+\subsubsection{右括号与逗号}
+
+\begin{macro}[EXP]{\@@_parse_infix_mark:NNN}
+作为中缀运算符，\cs{s_@@_expr_mark} 表示下一个记号~(|#3|)
+已经过 \cs{@@_parse_infix:NN} 处理，
+应提供优先级~|#1|。
+扫描标记~|#2| 被丢弃。
+###SEG 0057###
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_infix_end:N}
+这个函数有点奇怪：
+强制每个前面的运算符结束，
+无论优先级如何。
+###SEG 0058###
+\end{macro}
+\begin{macro}[EXP]+\@@_parse_infix_):N+
+这与 \cs{@@_parse_infix_end:N} 非常相似，
+如果前一个运算符是表达式的开始
+（优先级为 \cs{c_@@_prec_end_int}），
+则报错额外的右括号。
+###SEG 0059###
+\end{macro}
+\begin{macro}[verb, EXP]{\__fp_parse_infix_,:N}
+\begin{macro}[EXP]{\@@_parse_infix_comma:w, \@@_parse_apply_comma:NwNwN}
+与其他中缀运算一样，
+如果前一个运算优先级更高，则逗号等待。
+否则我们调用 \cs{@@_parse_operand:Nw} 读取更多
+逗号分隔的参数，\cs{@@_parse_infix_comma:w} 只是
+将它们拼接成一个 |@|-分隔的数组。
+元组中不是函数参数的第一个逗号被区分：
+在那种情况下调用 \cs{@@_parse_apply_comma:NwNwN}，
+其作用是将元组的第一项和其余项的数组
+转换为元组。
+与 \cs{@@_parse_apply_binary:NwNwN} 不同，
+此函数的操作数不是单对象数组。
+###SEG 0060###
+\end{macro}
+\end{macro}
+
+\subsubsection{常用中缀运算符}
+
+\begin{macro}[EXP]
+{
+\@@_parse_infix_+:N, \@@_parse_infix_-:N,
+\@@_parse_infix_juxt:N,
+\@@_parse_infix_/:N, \@@_parse_infix_mul:N,
+\@@_parse_infix_and:N, \@@_parse_infix_or:N,
+}
+\begin{macro}[EXP]+\@@_parse_infix_^:N+
+如\enquote{工作计划} 中所述，每个中缀运算符都有
+一个关联的 |\..._infix_...| 函数、一个计算函数和优先级，
+作为参数提供给 \cs{@@_tmp:w}。
+使用算术运算的通用机制。
+幂运算必须与所有其他运算按相反顺序结合。
+为此，我们使用两个不同的优先级。
+###SEG 0061###
+\end{macro}
+\end{macro}
+
+\subsubsection{并列}
+
+\begin{macro}[EXP]+\@@_parse_infix_(:N+
+当开括号出现在我们预期中缀运算符的位置时，
+我们用 \cs{@@_parse_infix_mul:N} 计算
+前一个操作数与括号内容的乘积。
+###SEG 0062###
+\end{macro}
+\subsubsection{多字符情况}
+
+
+\begin{macro}[EXP]{\@@_parse_infix_*:N}
+###SEG 0063###
+\end{macro}
+
+\begin{macro}[EXP]+\@@_parse_infix_|:Nw+
+\begin{macro}[EXP]+\@@_parse_infix_&:Nw+
+###SEG 0064###
+\end{macro}\end{macro}\subsubsection{三元运算符}
+
+
+
+
+\begin{macro}[EXP]{\@@_parse_infix_?:N, \@@_parse_infix_::N}
+###SEG 0065###
+\end{macro}
+
+\subsubsection{比较运算}
+
+\begin{macro}[EXP]
+{
+\@@_parse_infix_<:N, \@@_parse_infix_=:N,
+\@@_parse_infix_>:N, \@@_parse_infix_!:N
+}
+\begin{macro}[EXP]
+{
+\@@_parse_excl_error:,
+\@@_parse_compare:NNNNNNN,
+\@@_parse_compare_auxi:NNNNNNN,
+\@@_parse_compare_auxii:NNNNN,
+\@@_parse_compare_end:NNNNw,
+\@@_compare:wNNNNw,
+}
+###SEG 0066###
+\end{macro}\end{macro}\subsection{函数工具}
+
+
+
+
+\begin{macro}[EXP]{\@@_parse_function_all_fp_o:fnw}
+后跟 \Arg{函数名} \Arg{代码} 
+\meta{浮点数组} |@|此函数检查所有浮点数都是浮点数（不是元组）。
+###SEG 0067###
+\end{macro}
+\begin{macro}[EXP]{\@@_parse_function_one_two:nnw}
+\begin{macro}[EXP]
+{
+\@@_parse_function_one_two_error_o:w,
+\@@_parse_function_one_two_aux:nnw,
+\@@_parse_function_one_two_auxii:nnw
+}
+此函数后跟 \Arg{函数名} \Arg{代码} \meta{浮点
+数组} |@|。
+它检查 \meta{浮点数组} 由一个或两个浮点数组成
+（不是元组），然后留下 \meta{代码}
+（如果有一个浮点数）或其尾部（如果有两个浮点数），
+后跟 \meta{浮点数组}。
+\meta{代码} 应以单个记号开头，
+如 \cs{@@_atan_default:w}，它处理单浮点数的情况。
+
+第一个 \cs{@@_if_type_fp:NTwFw} 测试
+捕获无参数的情况和元组参数的情况。
+下一个区分单个参数的情况（无错误，只需添加
+\cs{c_one_fp}）与元组第二个参数的情况。
+最后检查没有更多参数。
+###SEG 0068###
+\end{macro}
+\end{macro}
+
+\begin{macro}[EXP]{\@@_tuple_map_o:nw, \@@_tuple_map_loop_o:nw}
+将 |#1| 应用于后面元组中的所有项，
+并在之后展开一次。
+代码 |#1| 本身应在其结果之后展开一次。
+###SEG 0069###
+\end{macro}
+
+\begin{macro}[EXP]{\@@_tuple_mapthread_o:nww, \@@_tuple_mapthread_loop_o:nw}
+将 |#1| 应用于后面两个元组中成对的项，
+并在之后展开一次。
+###SEG 0070###
+
+
+
+
+\end{macro}^^A end[todo]
+\subsection{消息}
+###SEG 0071###
+
+###SEG 0072###
+
+
+
+\end{implementation}
+\PrintChanges
+\PrintIndex
