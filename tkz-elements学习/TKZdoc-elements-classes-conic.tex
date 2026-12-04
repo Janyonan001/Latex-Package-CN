@@ -1,0 +1,3318 @@
+%\newpage
+
+\section{\tkzClass{conic}类}
+变量 \tkzVar{conic}{CO} 保存了一个用于存储圆锥曲线的表。该变量是可选的，您可以自由选择变量名。不过，为了清晰性和一致性，建议使用 \tkzVar{conic}{CO} 这一约定。如果您使用自定义变量（例如，\code{Conics}），则必须手动对其进行初始化。如果使用 \code{init\_elements()} 函数，则会重新初始化 \tkzVar{conic}{CO} 表。
+%The variable \tkzVar{conic}{CO} holds a table used to store conics. It is optional, and you are free to choose the variable name. However, using \tkzVar{conic}{CO} is a recommended convention for clarity and consistency. If you use a custom variable (e.g., \code{Conics}), you must initialize it manually. The \code{init\_elements()} function reinitializes the \tkzVar{conic}{CO} table if used.
+
+
+\subsection{序言}
+为了说明一些处理圆锥曲线的方法，考虑一下抛物线的构造，该抛物线被定义为所有与一个固定圆和一条直线相切的圆的圆心的轨迹。
+%To illustrate some of the methods for working with conics, consider the construction of a parabola defined as the locus of all centers of circles tangent to a fixed circle and a line.
+
+在下面的示例中，表 \code{points} 包含这些中心的坐标。由于 \TIKZ{} 只需要括号内的一组坐标对列表，因此该表已相应转换。
+%In the example below, the table \code{points} contains the coordinates of these centers. Since \TIKZ{} only requires a list of coordinate pairs enclosed in parentheses, the table is converted accordingly.
+
+定义圆的表稍显复杂一些。它为每个圆存储其圆心以及与给定曲线或直线的切点。每个条目都是由四个坐标组成的序列。然后，这些序列使用逗号（“，”）作为分隔符连接成一个字符串。
+%The table that defines the circles is slightly more elaborate. It stores, for each circle, both its center and its point of tangency with the given curve or line. Each entry is a sequence of four coordinates. These sequences are then concatenated into a string using a comma (",") as a separator.
+
+这些坐标最终由 \tkzMacro{TikZ}{foreach}读取，使用展开列表(|expand list|)选项
+%These coordinates are finally read by \tkzMacro{TikZ}{foreach}, using the |expand list| option.
+
+\vspace{1em}
+\directlua{
+z.O = point(0, 0)
+z.K = point(0, 1)
+z.P = point(0, 6)
+z.M = point(0, 2)
+z.I = point(1, 0)
+C.PM = circle (z.P,z.M)
+PA.center = path()
+PA.through = path()
+ for t = -0.24, 0.24, 0.004 do
+   if (t > - 0.002 and t < 0.002) then else
+       local a = C.PM:point(t)
+       L.OI = line (z.O, z.I)
+       L.PA = line (z.P, a)
+       local c = intersection(L.OI, L.PA)
+       L.tgt = C.PM: tangent_at (a)
+       local x = intersection(L.tgt, L.OI)
+       local o = tkz.bisector(x, a, c).pb
+       PA.center:add_point(o)
+       PA.through:add_point(a)
+    end
+  end
+  %--------------------增加部分
+  z.T = C.PM:point(-0.1)
+  L.T = C.PM:tangent_at(z.T)
+  z.u,z.v = L.T:get()
+  z.t = intersection(L.T,L.OI)
+  PA.cen,PA.thr =L.OI:LLP(L.T,z.T)
+  tkz.nodes_from_paths(PA.cen,PA.thr)
+  z.E = L.OI:projection(z.w2)
+  %--------------------------
+  }
+\begin{center}
+
+  \begin{tikzpicture}[scale =.5]
+  \tkzGetNodes
+  \tkzDrawCircles[thick, orange](P,M K,M)
+  \tkzDrawCirclesFromPaths[draw,orange,thick](PA.center,PA.through)
+  \tkzDrawCoordinates[smooth,red,ultra thick](PA.center)
+  \end{tikzpicture}
+\end{center}
+
+
+这是代码。创建了两条路径（表），一条包含抛物线上的点，另一条包含定义切圆的点。抛物线是利用\TIKZ{}从坐标列表中绘制曲线的功能得到的。
+%Here's the code. Two paths(tables) are created, one containing the points of the parabola, the other the points that define the tangent circles.
+%The parabola is obtained using \TIKZ{}'s ability to draw a curve from a list of coordinates.
+
+\begin{minipage}{0.5\textwidth}
+\begin{verbatim}
+\directlua{
+z.O = point(0, 0)
+z.K = point(0, 1)
+z.P = point(0, 6)
+z.M = point(0, 2)
+z.I = point(1, 0)
+C.PM = circle (z.P,z.M)
+PA.center = path()
+PA.through = path()
+ for t = -0.24, 0.24, 0.004 do
+   if (t > - 0.002 and t < 0.002) then else
+       local a = C.PM:point(t)
+       L.OI = line (z.O, z.I)
+       L.PA = line (z.P, a)
+       local c = intersection (L.OI, L.PA)
+       L.tgt = C.PM:tangent_at (a)
+       local x = intersection(L.tgt, L.OI)
+       local o = tkz.bisector(x, a, c).pb
+       %第二个点o是角平分线与直线P的交点？
+       PA.center:add_point(o)
+       PA.through:add_point(a)
+    end
+  end}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{0.5\textwidth}
+绘图原理:
+
+\vspace{1em}	
+	
+\begin{tikzpicture}[scale=0.5]
+	\tkzGetNodes
+	\tkzDrawCircles(w2,t2)
+	\tkzDrawLines[blue,thick](u,v)
+	\tkzDrawLines[add=0.5 and 1,blue,thick](P,T)
+	\tkzDrawLines[add=6 and 6,blue,thick](O,I)
+	\tkzDrawSegments(w2,E P,O w2,t)
+	\tkzLabelPoints(P,T,M,I,O,K)
+	\tkzDrawCircles[thick, orange](P,M)
+	\tkzDrawPoints(P,T,M,I,O,K)
+\end{tikzpicture}	
+\end{minipage}
+
+\begin{verbatim}
+\begin{tikzpicture}[scale =.5]
+  \tkzGetNodes
+  \tkzDrawCircles[thick, orange](P,M K,M)
+  \tkzDrawCirclesFromPaths[draw,orange,thick](PA.center,PA.through)
+  \tkzDrawCoordinates[smooth,red,ultra thick](PA.center)
+\end{tikzpicture}
+\end{verbatim}
+本类(conic)取代了专门用于椭圆的类。从现在起，您可以处理抛物线、双曲线和椭圆。圆不属于此类的内容。正如您将在示例中看到的，以前椭圆是用\TIKZ{}构建的，而现在圆锥曲线则是通过逐点构造获得的。一组点被发送给 \TIKZ{}，\TIKZ{}只需将它们连接起来即可。
+%This class replaces the one dedicated to ellipses. From now on, you can work with parabolas, hyperbolas and ellipses. The circle is not part of this class.
+%As you'll see from the examples, ellipses used to be built by \TIKZ{}, now conics are obtained by point-by-point construction. A cloud of points is sent to \TIKZ{}, which simply connects them.
+
+\begin{mybox}
+\begin{verbatim}
+plot[<local options>]coordinates{<coordinate 1><coordinate 2>…<coordinate n>}
+\end{verbatim}
+\end{mybox}
+
+由宏 \tkzMacro{tkz-elements}{tkzDrawCoordinates} 使用。这种方法的一个优点是，您可以轻松地只绘制圆锥曲线的一部分。
+%is used by the macro \tkzMacro{tkz-elements}{tkzDrawCoordinates}. One advantage of this method is that you can easily draw only part of a conic.
+
+
+\subsection{创建圆锥曲线}
+\label{sub:creating_a_conic}
+
+\code{conic}类统一了所有经典圆锥曲线（椭圆、抛物线和双曲线）的构造。它取代了以前可用的 \code{ellipse} 类，后者现已弃用。
+%The \code{conic} class unifies the construction of all classical conic sections: ellipses, parabolas, and hyperbolas. It supersedes the previously available \code{ellipse} class, which is now deprecated.
+
+\vspace{1em}
+最自然、最灵活的构造方法基于使用经典定义：
+\begin{itemize}
+  \item 一个焦点,
+  \item 一条准线（直线）,
+  \item 且离心率 \(e > 0\).
+\end{itemize}
+
+\begin{mybox}
+\begin{verbatim}
+CO = conic(z.F, L.dir, e)
+\end{verbatim}
+\end{mybox}
+
+根据离心率的值：%Depending on the value of the eccentricity:
+\begin{itemize}
+  \item 如果 \(e = 1\), 结果是抛物线;
+  \item 如果 \(e < 1\), 则是椭圆;
+  \item 如果 \(e > 1\), 是双曲线.
+\end{itemize}
+
+\vspace{1em}
+\texttt{简写: }
+
+该类还支持一种简写形式：
+\begin{mybox}
+\begin{verbatim}
+CO = conic(z.F, L.dir, e)  -- equivalent to conic:new(...)
+\end{verbatim}
+\end{mybox}
+
+\texttt{其它构造: }
+
+还提供其他创建方法：%Additional creation methods are also available:
+\begin{itemize}
+  \item 使用两个焦点和一个恒定和或差的双焦构造
+  %Bifocal construction using two foci and a constant sum or difference;
+  \item 从中心、顶点和副顶点构造
+  %Construction from a center, vertex, and covertex;
+  \item 由一般二次方程（圆锥曲线系数）构建。
+  %Construction from a general quadratic equation (conic coefficients).
+\end{itemize}
+
+这些替代方法在以下章节中描述。
+%These alternative methods are described in the following sections.
+
+
+
+\subsection{圆锥曲线的属性}
+
+抛物线、双曲线和椭圆有许多共同的属性，尽管其中一些属性仅适用于椭圆和双曲线。最初，椭圆是用三个点来定义的：中心、顶点和副顶点。从现在起，圆锥曲线更倾向于用焦点、准线和离心率来定义。旧的方法仍然可用，一些工具允许在这两种定义之间进行转换。
+%Parabolas, hyperbolas, and ellipses share many attributes, though some are specific to ellipses and hyperbolas. Originally, ellipses were defined using three points: the center, a vertex, and a co-vertex. From now on, conics are preferably defined by a focus, a directrix, and an eccentricity. The old method remains available, and some tools allow conversion between both definitions.
+
+\vspace{1em}
+
+这个新定义的关键属性是：
+%The key attributes for this new definition are:
+\begin{itemize}
+  \item \tkzAttr{conic}{Fa}: 焦点,
+  \item \tkzAttr{conic}{directrix}: 准线,
+  \item \tkzAttr{conic}{e}: 离心率 (eccentricity).
+\end{itemize}
+
+\vspace{1em}
+
+圆锥曲线是满足到焦点 $F$ 的距离与到准线 $L$ 的距离之比为常数且等于 $e$ 的所有点 $P$ 的轨迹。
+%A conic is the locus of all points $P$ such that the ratio of the distance to the focus $F$ over the distance to the directrix $L$ is constant and equal to $e$:
+
+\[
+\frac{PF}{PL} = e
+\]
+
+根据 $e$ 的值：
+%Depending on the value of $e$:
+\begin{itemize}
+  \item 如果 $0 < e < 1$, 该圆锥曲线是椭圆(\emph{ellipse}).
+  \item 如果 $e = 1$, 是抛物线 (\emph{parabola}).
+  \item 如果 $e > 1$, 是双曲线 (\emph{hyperbola}).
+\end{itemize}
+
+\bgroup
+  \catcode`_=12
+  \small
+  \captionof{table}{Conic attributes.}\label{conic:attributes}
+  \begin{tabular}{lll}
+  \toprule
+  \texttt{属性}   & \textbf{定义} & \texttt{参考} \\
+  \midrule
+  \tkzAttr{conic}{Fa} & 圆锥曲线的主焦点 &\\
+  \tkzAttr{conic}{directrix} & 圆锥曲线的准线 &\\
+  \tkzAttr{conic}{major\_axis} & 通过焦点的轴 &\\
+  \tkzAttr{conic}{minor\_axis} & 次轴 &\\
+  \tkzAttr{conic}{e} & 离心率 &\\
+  \tkzAttr{conic}{type} & 类型为 'conic' &\\
+  \tkzAttr{conic}{subtype} & 'parabola', 'hyperbola' 或 'ellipse' &\\
+  \tkzAttr{conic}{a} & 仅适用于双曲线和椭圆&\\
+  \tkzAttr{conic}{b} & 仅适用于双曲线和椭圆 &\\
+  \tkzAttr{conic}{c} & 仅适用于双曲线和椭圆 &\\
+  \tkzAttr{conic}{p} & 半正焦弦（适用于抛物线） &\\
+  \tkzAttr{conic}{slope} & 通过焦点的直线的斜率 &\\
+  \tkzAttr{conic}{K} & 焦点在准线上的投影 &\\
+  \tkzAttr{conic}{h} & 焦点到准线的距离 &\\
+  \tkzAttr{conic}{Fb} & 双曲线和椭圆的第二个焦点 &\\
+  \tkzAttr{conic}{vertex} & 主顶点 &\\
+  \tkzAttr{conic}{covertex} & 共顶点 &\\
+  \tkzAttr{conic}{Rx} & 从中心到顶点的半径 &\\
+  \tkzAttr{conic}{Ry} & 从中心到共顶点的半径 &\\
+  \tkzAttr{conic}{center} & 中心 &\\
+  
+  \bottomrule %
+  \end{tabular}
+  \egroup
+
+
+
+
+
+\subsubsection{关于圆锥曲线的属性}
+
+下图和关联表格显示了根据离心率值的共同属性和差异。
+%The figure below and the associated table show common attributes and differences according to exentricity values.
+
+
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(4, -2)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1)
+ CO.HY = conic(z.F, L.dir, 1.2)
+ PA.EL = CO.EL:points(0, 1, 40)
+ PA.PA = CO.PA:points(-5, 5, 40)
+ PA.HY = CO.HY:points(-5, 5, 40)
+ z.K = CO.EL.K
+ z.u, z.v = CO.EL.major_axis:get()
+ z.x = L.dir:report(-4, z.K)
+ z.y = L.dir:report(4, z.K)
+ z.r = (z.F - z.K):orthogonal(-4):at(z.F)
+ z.s = (z.F - z.K):orthogonal(4):at(z.F)
+ L.rs = line(z.r, z.s)
+ z.I_1 = intersection(L.rs, CO.EL)
+ z.I_2 = intersection(L.rs, CO.PA)
+ z.I_3, _ = intersection(L.rs, CO.HY)
+ z.H_1 = CO.EL.directrix:projection(z.I_1)
+ z.H_2 = CO.PA.directrix:projection(z.I_2)
+ z.H_3 = CO.HY.directrix:projection(z.I_3)
+ z.S_2 = CO.PA.vertex
+ z.F_1 = CO.EL.Fb
+ z.C_1 = CO.EL.center
+ z.C_3 = CO.HY.center}
+
+\begin{tikzpicture}[scale=.8]
+\tkzGetNodes
+ \tkzDrawLines(x,y u,v r,s)
+ \tkzDrawPoints(F,K,I_1,I_2,I_3,S_2)
+ \tkzDrawPoints(H_1,H_2,H_3,F_1,C_1,C_3)
+ \tkzLabelPoints(F,K,H_1,H_2,H_3,F_1,C_1,C_3)
+ \tkzDrawSegments[dashed](I_1,H_1 I_2,H_2)
+ \tkzDrawSegments[dashed](I_3,H_3)
+ \tkzLabelPoints[above](I_1,I_2,I_3,S_2)
+ \tkzDrawCoordinates[smooth](PA.EL)
+ \tkzDrawCoordinates[smooth,red](PA.PA)
+ \tkzDrawCoordinates[smooth,purple](PA.HY)
+ \tkzLabelSegment[pos=.4](K,F){$h = KF$}
+ \tkzLabelSegment[sloped,pos=-.2](x,y){%
+    \texttt{directrix}}
+\end{tikzpicture}
+\end{verbatim}
+
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(4, -2)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1)
+ CO.HY = conic(z.F, L.dir, 1.2)
+ PA_EL = CO.EL:points(0, 1, 40)
+ PA_PA = CO.PA:points(-5, 5, 40)
+ PA_HY = CO.HY:points(-5, 5, 40)
+ z.K = CO.EL.K
+ z.u, z.v = CO.EL.major_axis:get()
+ z.x = L.dir:report(-4, z.K)
+ z.y = L.dir:report(4, z.K)
+ z.r = (z.F - z.K):orthogonal(-4):at(z.F)
+ z.s = (z.F - z.K):orthogonal(4):at(z.F)
+ L.rs = line(z.r, z.s)
+ z.I_1 = intersection(L.rs, CO.EL)
+ z.I_2 = intersection(L.rs, CO.PA)
+ z.I_3, _ = intersection(L.rs, CO.HY)
+ z.H_1 = CO.EL.directrix:projection(z.I_1)
+ z.H_2 = CO.PA.directrix:projection(z.I_2)
+ z.H_3 = CO.HY.directrix:projection(z.I_3)
+ z.S_2 = CO.PA.vertex
+ z.F_1 = CO.EL.Fb
+ z.C_1 = CO.EL.center
+ z.C_3 = CO.HY.center}
+
+\begin{center}
+\begin{tikzpicture}[scale=.5]
+  \tkzGetNodes
+  \tkzDrawLines(x,y u,v r,s)
+  \tkzDrawPoints(F,K,I_1,I_2,I_3,S_2,H_1,H_2,H_3,F_1,C_1,C_3)
+  \tkzLabelPoints(F,K,H_1,H_2,H_3,F_1,C_1,C_3)
+  \tkzDrawSegments[dashed](I_1,H_1 I_2,H_2 I_3,H_3)
+  \tkzLabelPoints[above](I_1,I_2,I_3,S_2)
+  \tkzDrawCoordinates[smooth](PA_EL)
+  \tkzDrawCoordinates[smooth,red](PA_PA)
+  \tkzDrawCoordinates[smooth,purple](PA_HY)
+  \tkzLabelSegment[pos=.4](K,F){$h = KF$}
+  \tkzLabelSegment[sloped,pos=-.2](x,y){\texttt{directrix}}
+  \tkzDrawPoints[size=3,shape=cross out,blue](A,B,u,v,x,y,r,s)
+  \tkzLabelPoints[blue](A,B,u,v,x,y,r,s)
+  \tkzText[draw,
+  inner sep=10pt,
+  line width = 1pt,
+  text width=6cm](2,19){焦点F、准线以及数值\(h=KF\)是三种圆锥曲线共有的属性。
+  	这些圆锥曲线的离心率e互不相同：椭圆此处取\(0.8\)，抛物线取1，双曲线取\(1.2\)。
+  	半通径p满足\(p=e\cdot h\)，取值随圆锥曲线类型变化，图中分别以线段\(FI_1\)、\(FI_2\)、\(FI_3\)表示。根据定义，
+  	\(\displaystyle e=\frac{p}{h}\).}
+  \end{tikzpicture}
+\end{center}
+
+
+\subsubsection{抛物线的属性}
+
+设
+
+   \begin{center}
+     \code{CO.PA = conic(z.F, L.AB, 1)}
+   \end{center}
+
+焦点是 $F$，可通过 \code{CO.PA.Fa} 访问。由于离心率是 $1$，该圆锥曲线是抛物线。与椭圆和双曲线不同，抛物线只有一个焦点，没有中心。它的定义线，即准线，存储在 \code{CO.PA.directrix} 中，其类型由属性 CO.PA.subtype = 'parabola' 确定。
+%The focus is $F$, accessed via \code{CO.PA.Fa}. Since the eccentricity is $1$, the conic is a parabola. Unlike ellipses and hyperbolas, a parabola has only one focus and no center. Its definition line, the directrix, is stored in \code{CO.PA.directrix}, and its type is identified by the attribute \code{CO.PA.subtype = 'parabola'}.
+
+\vspace{1em}
+
+$F$ 在准线上的投影是点  $K$，该点由 \code{CO.PA.K} 得到。半通径 $p$ 的值为  $e \cdot h$，此处 $p = h$。抛物线的顶点，即线段 $[KF]$ 的中点，存储为 \code{CO.PA.vertex}。与椭圆不同，抛物线没有 共顶点(\code{covertex})。
+%The projection of $F$ onto the directrix is the point $K$, obtained with \code{CO.PA.K}. The semi-latus rectum $p$ is given by $e \cdot h$, and here $p = h$. The vertex of the parabola, the midpoint of the segment $[KF]$, is stored as \code{CO.PA.vertex}. Unlike ellipses, the parabola does not have a \code{covertex}.
+
+\vspace{1em}
+
+在以顶点$S$为中心、与抛物线轴对齐的坐标系中，方程变为 $y = \dfrac{x^2}{2p}$。此处未定义通常用于圆锥曲线的参数 $𝑎$、$𝑏$ 和 $𝑐$，因为这些参数仅适用于中心化的圆锥曲线。
+%In a coordinate system centered at the vertex $S$ and aligned with the axis of the parabola, the equation becomes $y = \dfrac{x^2}{2p}$. The usual parameters $a$, $b$, and $c$ for conics are not defined here, as they relate to centered conics only.
+
+\vspace{1em}
+
+所有圆锥曲线都具有两个共同属性：
+%Two attributes are common to all conics:
+\begin{itemize}
+  \item \code{CO.PA.major\_axis}, 从 $K$ 到 $F$的主轴;
+  \item \code{CO.PA.slope}, 该轴与水平方向的夹角。
+%  the angle between this axis and the horizontal.
+\end{itemize}
+
+\vspace{1em}
+\directlua{
+init_elements()
+z.A = point(0, 0)
+z.B = point(4, -2)
+L.dir = line(z.A, z.B)
+z.F = point(2, 2)
+CO.PA = conic(z.F, L.dir, 1)
+PA.curve2 = CO.PA:points(-5, 5, 20)
+z.K = CO.PA.K
+z.u, z.v = CO.PA.major_axis:get()
+z.x = L.dir:report(-4, z.K)
+z.y = L.dir:report(4, z.K)
+z.r = (z.F - z.K):orthogonal(-4):at(z.F)
+z.s = (z.F - z.K):orthogonal(4):at(z.F)
+L.rs = line(z.r, z.s)
+_, z.I_2 = intersection(L.rs, CO.PA)
+z.H_2 = CO.PA.directrix:projection(z.I_2)
+z.S_2 = CO.PA.vertex}
+
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawLines(x,y u,v r,s)
+ \tkzDrawPoints(F,K,I_2,S_2,H_2)
+ \tkzLabelPoints(F,K,H_2)
+ \tkzDrawSegments[dashed](I_2,H_2)
+ \tkzLabelPoints[above](I_2,S_2)
+ \tkzDrawCoordinates[smooth](PA.curve2)
+ \tkzLabelSegment[pos=.8](K,F){$h = p = KF$}
+ \tkzLabelSegment[above,pos=.5](F,I_2){$ p = h = FI_2$}
+ \tkzLabelSegment[sloped,pos=.8](x,y){\texttt{directrix}}
+ \tkzLabelSegment[left](K,S_2){$h/2$}
+\end{tikzpicture}
+
+\subsubsection{双曲线的属性}
+
+设
+
+   \begin{center}
+     \code{CO.HY = conic(z.F, L.AB, 1.2)}
+   \end{center}
+
+
+在这种情况下，离心率大于 $1$，因此该圆锥曲线是双曲线。与所有圆锥曲线一样，焦点由\code{CO.HY.Fa} 给出，准线由 \code{CO.HY.directrix} 给出，子类型由 \code{CO.HY.subtype = 'hyperbola'}确定。
+%In this case, the eccentricity is greater than $1$, so the conic is a hyperbola. As with all conics, the focus is given by \code{CO.HY.Fa}, the directrix by \code{CO.HY.directrix}, and the subtype is identified by \code{CO.HY.subtype = 'hyperbola'}.
+
+\vspace{1em}
+
+双曲线的两个具体属性是：
+%Two specific attributes of hyperbolas are:
+\begin{itemize}
+  \item 第二焦点 \code{CO.HY.Fb},
+  \item 双曲线的中心 \code{CO.HY.center}.
+\end{itemize}
+
+\vspace{1em}
+
+几个关键线段表征双曲线：
+\begin{itemize}
+  \item $a = \overline{CS}$ 是从中心到顶点的距离，通过 \code{CO.HY.a}访问,
+  \item $c = \overline{CF}$ 是从中心到焦点的距离，通过 \code{CO.HY.c}访问.
+\end{itemize}
+
+\vspace{1em}
+
+主轴(\code{CO.HY.major\_axis})及其斜率(\code{CO.HY.slope})也可用，这与所有圆锥曲线一样。
+%The main axis (\code{CO.HY.major\_axis}) and its slope (\code{CO.HY.slope}) are also available, as with all conics.
+
+\directlua{
+init_elements()
+z.A = point(0, 0)
+z.B = point(4, -2)
+L.dir = line(z.A, z.B)
+z.F = point(2, 1.8)
+CO.HY = conic(z.F, L.dir, 2)
+PA.curve = CO.HY:points(-6, 6, 20)
+PA.curves = CO.HY:points(-5, 5, 20, "swap")
+z.K = CO.HY.K
+z.u, z.v = CO.HY.major_axis:get()
+z.x = L.dir:report(-4, z.K)
+z.y = L.dir:report(4, z.K)
+z.r = (z.F - z.K):orthogonal(-5):at(z.F)
+z.s = (z.F - z.K):orthogonal(5):at(z.F)
+L.rs = line(z.r, z.s)
+_, z.I = intersection(L.rs, CO.HY)
+z.H = CO.HY.directrix:projection(z.I)
+z.S = CO.HY.vertex
+z.C = CO.HY.center
+z.G = CO.HY.Fb
+z.E = CO.HY.covertex
+z.D = (z.S - z.C):orthogonal(CO.HY.b):at(z.S)}
+
+\begin{center}
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawLines(x,y r,s G,F)
+  \tkzDrawLine[red,add= 0 and 1](C,D)
+  \tkzDrawLines[add = -.2 and -.2](u,v)
+  \tkzDrawPoints(E,F,K,I,S,H,C,G,D)
+  \tkzLabelPoints[right](E,F,K,H,C,D,G)
+  \tkzDrawSegments[dashed](I,H)
+  \tkzDrawPolySeg[dashed](C,E,D,S)
+  \tkzLabelPoint[right](F){$F$ focus}
+  \tkzLabelPoints[above](I,S)
+  \tkzDrawCoordinates[smooth](PA.curve)
+  \tkzDrawCoordinates[smooth](PA.curves)
+  \tkzLabelSegment[pos=.6,right=8 pt](K,F){$h = KF$}
+  \tkzLabelSegment[pos=.6,sloped](I,F){$p  = IF = e*h$}
+  \tkzLabelSegment[sloped,pos=.8](x,y){\texttt{directrix}}
+  \tkzLabelSegment[sloped,pos=.4](C,D){\color{red}\texttt{asymptote}}
+  \tkzLabelSegment[pos=1.6](C,D){\color{red}\texttt{slope = $\displaystyle\frac{b}{a}$}}
+  \tkzText[
+  inner sep=10pt,
+  line width = 1pt,
+  text width=4cm](-3,-4){
+       $CS = a$\\
+       $CF = c$\\
+       $CE = b$\\
+       渐近线的斜率 = $\displaystyle\frac{b}{a}$\\
+       $IF = p = e*h$\\
+       $KF = h$
+  }
+\end{tikzpicture}
+\end{center}
+
+\subsubsection{ 椭圆的属性}
+
+椭圆与双曲线共享许多属性。它使用相同的方法创建，例如：
+%An ellipse shares many attributes with the hyperbola. It is created using the same method, for example:
+
+
+   \begin{center}
+     \code{CO.EL = conic(z.F, L.AB, 0.8)}
+   \end{center}
+
+
+\vspace{1em}
+
+一如既往，焦点由 \code{CO.EL.Fa} 给出，准线由 \code{CO.EL.directrix} 给出，子类型由\code{CO.EL.subtype = 'ellipse'} 标识。由于离心率小于 $1$，该圆锥曲线为椭圆。
+%As usual, the focus is given by \code{CO.EL.Fa}, the directrix by \code{CO.EL.directrix}, and the subtype is identified by \code{CO.EL.subtype = 'ellipse'}. Since the eccentricity is less than $1$, the conic is an ellipse.
+
+\vspace{1em}
+
+具体属性包括：
+\begin{itemize}
+  \item 第二焦点: \code{CO.EL.Fb},
+  \item 椭圆的中心: \code{CO.EL.center}.
+\end{itemize}
+
+\vspace{1em}
+
+用于表征椭圆的距离：
+%Distances used to characterize the ellipse:
+\begin{itemize}
+  \item $a = \overline{CS}$: 从中心到顶点的距离，通过 \code{CO.EL.a} 访问,
+  \item $b = \overline{CM}$: 半短轴（垂直于主轴），通过 \code{CO.EL.b} 访问,
+  \item $c = \overline{CF}$: 从中心到焦点的距离，通过 \code{CO.EL.c} 访问.
+\end{itemize}
+
+\vspace{1em}
+
+椭圆中这些距离之间的关系是:
+\[
+  c = \sqrt{a^2 - b^2}
+\]
+与双曲线中 $c = \sqrt{a^2 + b^2}$不同.
+
+\vspace{1em}
+
+与所有圆锥曲线一样，主轴可通过\code{CO.EL.major\_axis}获得，其方向通过\code{CO.EL.slope}获得。
+%As for all conics, the major axis is available via \code{CO.EL.major\_axis}, and its orientation via \code{CO.EL.slope}.
+
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(4, -2)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.HY = conic(z.F, L.dir, 0.75)
+ PA.curve = CO.HY:points(0, 6.3, 20)
+ z.K = CO.HY.K
+ z.u, z.v = CO.HY.major_axis:get()
+ z.x = L.dir:report(-4, z.K)
+ z.y = L.dir:report(4, z.K)
+ z.r = (z.F - z.K):orthogonal(-5):at(z.F)
+ z.s = (z.F - z.K):orthogonal(5):at(z.F)
+ L.rs = line(z.r, z.s)
+ z.I, z.J = intersection(L.rs, CO.HY)
+ z.H = CO.HY.directrix:projection(z.I)
+ z.V = CO.HY.vertex
+ z.C = CO.HY.center
+ z.G = CO.HY.Fb
+ z.E = CO.HY.covertex}
+
+
+\begin{center}
+ \begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth](PA.curve)
+ \tkzDrawLines(x,y I,J G,K)
+ \tkzDrawLines[add = -.2 and -.2](u,v)
+ \tkzDrawPoints(E,F,K,I,V,H,C,G)
+ \tkzLabelPoints[right](E,F,K,H,C,G)
+ \tkzDrawSegments[dashed](I,H)
+ \tkzLabelPoint[right](F){$F$ focus}
+ \tkzLabelPoints[above right](I,V)
+ \tkzLabelSegment[pos=.6,right=8 pt](K,V){$h = KF$}
+ \tkzLabelSegment[pos=.5,above right](I,F){$p  = IF = e*h$}
+ \tkzLabelSegment[sloped,pos=.8](x,y){\texttt{directrix}}
+ \tkzText[
+ inner sep=10pt,
+ line width = 1pt,
+ text width=4cm](-3,-2){
+      $CV = a$\\
+      $CF = c$\\
+      $CE = b$\\
+      $IF = p = e*h$\\
+      $KF = h$
+ }
+ \end{tikzpicture}
+\end{center}
+
+\subsection{逐点构造圆锥曲线}
+
+让我们更仔细地看看用于构造圆锥曲线的方法。一般做法是生成一个点表——点的数量几乎恒定——以确定曲线的轨迹。然后，将该表传递给\TIKZ{} 以生成绘图。
+%Let’s take a closer look at the methods used to construct conics. The general approach is to generate a table of points ---with a nearly constant number--- to define the curve’s path. This table is then passed to \TIKZ{} to produce the plot.
+
+
+\subsubsection{抛物线构造}
+\label{ssub:parabola_construction}
+
+构造方法基于以下几何性质：如果点 $M$ 位于抛物线上，则连接焦点  $F$ 与点 $M$ 在准线上的投影 $H$的线段的垂直平分线，同时也是 $\widehat{HMF}$的角平分线，并且对应于抛物线上点 $M$处的切线。
+%The construction method is based on the following geometric property: if a point $M$ lies on a parabola, then the bisector of the segment joining the focus $F$ and the projection $H$ of $M$ onto the directrix is also the angle bisector of $\widehat{HFT}$ and corresponds to the tangent to the parabola at $M$.
+
+此原理用于确定形成抛物线的一组离散点。
+%This principle is used to determine a discrete set of points forming the parabola.
+
+结果存储在一个名为 \code{curve} 的表中，其中包含圆锥曲线上点的坐标。假设准线与 x 轴重合。您必须指定：
+%The result is stored in a table called \code{curve}, which contains the coordinates of the points on the conic. The directrix is assumed to coincide with the x-axis. You must specify:
+\begin{itemize}
+  \item 起始横坐标,
+  \item 结束横坐标,
+  \item 以及要计算的点的数量。
+\end{itemize}
+
+名称 \code{curve} 只是一个建议——您可以为该表使用任何您喜欢的名称。
+%The name \code{curve} is only a suggestion—you may use any name you like for the table.
+
+
+\vspace{1em}
+
+\begin{minipage}{.5\textwidth}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0, 1)
+ z.B = point(4, 3)
+ z.F = point(2, 6)
+ L.AB = line(z.A, z.B)
+ CO.PA = conic(z.F, L.AB, 1)
+ z.K = CO.PA.K
+ z.M = CO.PA:point(-2)
+ z.H = CO.PA.directrix:projection(z.M)
+ L.FH = line(z.F, z.H)
+ L.med = L.FH:mediator()
+ L.orth = CO.PA.directrix:ortho_from(z.H)
+ z.T = intersection(L.AB, L.med)
+ PA.curve = CO.PA:points(-5, 5, 50)
+ z.m = tkz.midpoint(z.H, z.F)}
+
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth](PA.curve)
+ \tkzDrawLines[add = .5 and .5](A,B M,T K,F)
+ \tkzDrawSegments(M,H H,F F,M)
+ \tkzDrawPoints(F,K,T,M,H)
+ \tkzLabelPoints(F,K,T,M,H)
+ \tkzMarkAngles[mark=|](H,M,T T,M,F)
+ \tkzMarkSegments[mark=|](H,M M,F)
+ \tkzMarkSegments[mark=|](H,m m,F)
+\end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\directlua{
+ init_elements()
+ z.A = point(0, 1)
+ z.B = point(4, 3)
+ z.F = point(2, 6)
+ L.AB = line(z.A, z.B)
+ CO.PA = conic(z.F, L.AB, 1)
+ z.K = CO.PA.K
+ z.M = CO.PA:point(-2)
+ z.H = CO.PA.directrix:projection(z.M)
+ L.FH = line(z.F, z.H)
+ L.med = L.FH:mediator()
+ L.orth = CO.PA.directrix:ortho_from(z.H)
+ z.T = intersection(L.AB, L.med)
+ PA.curve = CO.PA:points(-5, 5, 50)
+ z.m = tkz.midpoint(z.H, z.F)}
+\begin{minipage}{.5\textwidth}
+\begin{center}
+  \begin{tikzpicture}[scale=.75]
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth](PA.curve)
+  \tkzDrawLines[add = .5 and .4](A,B M,T K,F)
+  \tkzDrawSegments(M,H H,F F,M)
+  \tkzDrawPoints(F,K,T,M,H)
+  \tkzLabelPoints(F,K,T,M,H)
+  \tkzMarkAngles[mark=|](H,M,T T,M,F)
+  \tkzMarkSegments[mark=|](H,M M,F)
+  \tkzMarkSegments[mark=|](H,m m,F)
+  \end{tikzpicture}
+\end{center}
+\end{minipage}
+
+
+
+\subsubsection{双曲线构造}
+\label{ssub:hyperbola_construction}
+
+构造双曲线稍微复杂一些。%Constructing a hyperbola is slightly more involved.
+
+设 $K$ 为焦点 $F$ 在准线上的投影。距离 $FK$ 记作 $h$，并用于计算双曲线的中心 $C$。设 $e$ 为离心率。焦点到中心的距离为：
+%Let $K$ be the projection of the focus $F$ onto the directrix. The distance $FK$ is denoted $h$, and is used to compute the center $C$ of the hyperbola. Let $e$ be the eccentricity. The distance from the focus to the center is given by:
+\[
+c = \dfrac{e^2 h}{e^2 - 1}
+\]
+由此可知，双曲线中心$C$与顶点$S$之间的距离为：
+%From this, the distance between the center and a vertex of the hyperbola is:
+\[
+a = \dfrac{e h}{e^2 - 1} \quad \text{或等价地} \quad a = \dfrac{c}{e}
+\]
+
+要构造双曲线上的一个点：%To construct a point on the hyperbola:
+\begin{itemize}
+  \item 在准线上选择一点 $T$。
+%  Select a point $T$ on the directrix.
+  \item 构造通过焦点 $F$ 和 $T$ 的直线 $(FT)$。
+%  Construct the line $(FT)$ through the focus and $T$.
+  \item 这条直线在顶点$S$ 和中心 $C$ 处与 $(FK)$ 的垂线分别相交于 $E$ 和 $D$。
+%  This line intersects the perpendiculars at $K$ and $C$ (to the line $(FK)$) at points $E$ and $D$ respectively.
+  \item 以  $D$ 为圆心、过 $E$ 的圆与在 $T$ 处垂直于准线的直线相交于一点 $P$。
+%  The circle centered at $D$ and passing through $E$ intersects the perpendicular to the directrix at $T$ in a point $P$.
+\end{itemize}
+
+这个点 $P$ 位于双曲线上。%This point $P$ lies on the hyperbola.
+
+
+\directlua{
+init_elements()
+ z.A = point(-2, -1)
+ z.B = point(4, 0)
+ L.AB = line(z.A, z.B)
+ z.F = point(0, 3)
+ CO.HY = conic(z.F, L.AB, 2)
+ PA.curve = CO.HY:points(-5, 5, 50)
+ z.K = CO.HY.K
+ z.S = CO.HY.vertex
+ %z.O = CO.HY.center
+ %z.X = CO.HY:point(2)
+ z.T = CO.HY.directrix:report(2, CO.HY.K)
+ LT = CO.HY.major_axis:ll_from(z.T)
+ z.u, z.v = LT:get()
+ LC = CO.HY.minor_axis
+ LS = LC:ll_from(CO.HY.vertex)
+ z.D = intersection_ll_(LC.pa, LC.pb, CO.HY.Fa, z.T)
+ %由四点定义的两直线的交点
+ z.E = intersection_ll_(LS.pa, LS.pb, CO.HY.Fa, z.T)
+ z.P, z.Q = intersection_lc_(LT.pa, LT.pb, z.D, z.E)
+ z.C = CO.HY.center}
+  \begin{center}
+    \begin{tikzpicture}[scale = 1]
+    \tkzGetNodes
+    \tkzDrawCoordinates[smooth,cyan](PA.curve)
+    \tkzDrawCircle(D,E)
+    \tkzDrawLines(F,C F,D)
+    \tkzDrawLines[add = 1 and 1](T,P)
+    \tkzDrawPoints(C,F,K,S,T,P,D,E)
+    \tkzLabelPoints(C,F,K,S,T,D,E)
+    \tkzLabelPoint[below,sloped](A){directrix}
+    \tkzLabelPoints[above](P)
+    \tkzDrawSegments(A,K T,B)
+    \tkzDrawSegments[dashed](S,E K,T C,D)
+    \end{tikzpicture}
+  \end{center}
+
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(-2, -1)
+ z.B = point(4, 0)
+ L.AB = line(z.A, z.B)
+ z.F = point(0, 3)
+ CO.HY = conic(z.F, L.AB, 2)
+ PA.curve = CO.HY:points(-5, 5, 50)
+ z.K = CO.HY.K
+ z.S = CO.HY.vertex
+ z.O = CO.HY.center
+ z.X = CO.HY:point(2)
+ z.T = CO.HY.directrix:report(2, CO.HY.K)
+ LT = CO.HY.major_axis:ll_from(z.T)
+ z.u, z.v = LT:get()
+ LC = CO.HY.minor_axis
+ LS = LC:ll_from(HY.vertex)
+ z.D = intersection_ll_(LC.pa, LC.pb, CO.HY.Fa, z.T)
+ z.E = intersection_ll_(LS.pa, LS.pb, CO.HY.Fa, z.T)
+ z.P, z.Q = intersection_lc_(LT.pa, LT.pb, z.D, z.E)
+ z.C = CO.HY.center}
+  \begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth,cyan](PA.curve)
+  \tkzDrawCircle(D,E)
+  \tkzDrawLines(F,C F,D)
+  \tkzDrawLines[add = 1 and 1](T,P)
+  \tkzDrawPoints(C,F,K,S,T,P,D,E)
+  \tkzLabelPoints(C,F,K,S,T,D,E)
+  \tkzLabelPoint[below,sloped](A){directrix}
+  \tkzLabelPoints[above](P)
+  \tkzDrawSegments(A,K T,B)
+  \tkzDrawSegments[dashed](S,E K,T C,D)
+  \end{tikzpicture}
+  \end{verbatim}
+
+\subsubsection{椭圆构造}
+
+椭圆可以通过逐点构造的方式利用仿射变换来绘制。该变换应用于主圆，以焦点轴作为仿射的方向，比率为 $b/a$，其中  $a$ 和 $b$ 分别是椭圆的长半轴和短半轴。
+%The ellipse can be constructed point by point using an affinity. This transformation is applied to the principal circle, using the focal axis as the direction of the affinity and a ratio equal to $b/a$, where $a$ and $b$ are the semi-major and semi-minor axes of the ellipse.
+
+设  $Q$ 为主圆上的一个点， $H$ 为其在焦点轴上的投影。考虑焦点轴上的线段 $OB = b$ ，以及与其垂直的线段  $OA = a$。作直线  $(AB)$ ，再过  $Q$ 作一条与之平行的直线。该直线与焦点轴相交于点 $T$。
+%Let $Q$ be a point on the principal circle, and $H$ its projection onto the focal axis. Consider the segment $OA = a$ on the focal axis, and the segment $OB = b$ perpendicular to it. Draw the line $(AB)$ and then a line parallel to it passing through $Q$. This line intersects the focal axis at point $T$.
+
+根据构造，相似比为：
+\[
+\frac{b}{a} = \frac{HT}{HQ}
+\]
+现在，如果我们把 $Q$ 关于 $T$ 进行反射，就会得到一个新的点  $Q'$，使得 $HT = HQ'$。因此：
+%Now, if we reflect $Q$ over $T$, we obtain a new point $Q'$ such that $HT = HQ'$. Hence:
+\[
+\frac{HQ'}{HQ} = \frac{b}{a}
+\]
+
+点 $Q'$ 位于椭圆上。对主圆上的各个点  $Q$ 重复这一作图过程，便可得到椭圆，它是圆在仿射变换下的像。
+%The point $Q'$ lies on the ellipse. Repeating this construction for various points $Q$ on the principal circle gives the ellipse as the image of the circle under the affinity.
+
+\begin{minipage}{.5\textwidth}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.Fb = point(3, 0)
+ z.Fa = point(-3, 2)
+ local c = tkz.length(z.Fa, z.Fb) / 2
+ local a = 4
+ local b = math.sqrt(a ^ 2 - c ^ 2)
+ local e = c / a
+ L.focal = line(z.Fa, z.Fb)
+ z.O = L.focal.mid
+ L.OFb = line(z.O, z.Fb)
+ z.K = L.OFb:report(a ^ 2 / c)
+ z.Ko = ortho_from_(z.K, z.K, z.Fb)
+ L.dir = line(z.K, z.Ko)
+ CO.EL = conic(z.Fb, L.dir, e)
+ PA.curve = CO.EL:points(0, 1, 100)
+ z.V = CO.EL.vertex
+ local C = circle(z.O, CO.EL.vertex)
+ z.A = C:point(0.25)
+ z.B = L.focal:report(-CO.EL.b, z.O)
+ z.Q = C:point(0.2)
+ z.H = L.focal:projection(z.Q)
+ z.Qp = L.focal:affinity(L.focal:
+   ortho_from(z.O), b / a, z.Q)
+ z.T = intersection_ll_(z.Q,
+   ll_from_(z.Q, z.A, z.B), z.Fb, z.Fa)}
+\begin{tikzpicture}
+\tkzGetNodes
+\tkzDrawCoordinates[smooth](PA.curve)
+\tkzDrawLines(Fa,Fb K,Ko)
+\tkzDrawLines[add = 2 and 2](K,Ko)
+\tkzDrawSegments[dashed](H,Q O,A)
+\tkzDrawCircles(O,Q  H,T)
+\tkzDrawPoints(Fa,Fb,Q,Q',H,V,A,B,O,K)
+\tkzDrawSegments[red](A,B Q,T)
+\tkzLabelPoints(Fa,Fb,Q,Q',H,V,A,B,O,K)
+\tkzLabelSegment(K,Ko){directrix}
+\end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{.5\textwidth}
+\directlua{
+ init_elements()
+ z.Fb = point(3, 0)
+ z.Fa = point(-3, 2)
+ local c = tkz.length(z.Fa, z.Fb) / 2
+ local a = 4
+ local b = math.sqrt(a ^ 2 - c ^ 2)
+ local e = c / a
+ L.focal = line(z.Fa, z.Fb)
+ z.O = L.focal.mid
+ L.OFb = line(z.O, z.Fb)
+ z.K = L.OFb:report(a ^ 2 / c)
+ z.Ko = ortho_from_(z.K, z.K, z.Fb)
+ L.dir = line(z.K, z.Ko)
+ CO.EL = conic(z.Fb, L.dir, e)
+ curve = CO.EL:points(0, 1, 100)
+ z.V = CO.EL.vertex
+ local C = circle(z.O, CO.EL.vertex)
+ z.A = C:point(0.25)
+ z.B = L.focal:report(-CO.EL.b, z.O)
+ z.Q = C:point(0.2)
+ z.H = L.focal:projection(z.Q)
+ z.Qp = L.focal:affinity(L.focal:
+   ortho_from(z.O), b / a, z.Q)
+ z.T = intersection_ll_(z.Q,
+   ll_from_(z.Q, z.A, z.B), z.Fb, z.Fa)}
+\begin{center}
+\begin{tikzpicture}[scale = .75]
+\tkzGetNodes
+\tkzDrawCoordinates[smooth](curve)
+\tkzDrawLines(Fa,Fb K,Ko)
+\tkzDrawLines[add = 2 and 2](K,Ko)
+\tkzDrawSegments[dashed](H,Q O,A)
+\tkzDrawCircles(O,Q  H,T)
+\tkzDrawPoints(Fa,Fb,Q,Q',H,V,A,B,O,K)
+\tkzDrawSegments[red](A,B Q,T)
+\tkzLabelPoints(Fa,Fb,Q,Q',H,V,A,B,O,K)
+\tkzLabelSegment(K,Ko){directrix}
+\tkzDrawPoints[red](Ko,T)
+\tkzLabelPoints[red](Ko,T)
+\end{tikzpicture}
+\end{center}
+\end{minipage}
+
+\subsection{ conic 类的方法}
+
+之前为（现已过时）\code{ellipse}类设计的方法已被推广到\code{conic}类。
+%The methods previously designed for the (now obsolete) \code{ellipse} class have been generalized to the \code{conic} class.
+
+最自然的创建方法现在是基于焦点、准线和离心率的方法。
+%The most natural creation method is now the one based on a focus, a directrix, and the eccentricity.
+
+\begin{mybox}
+  \begin{verbatim}
+   CO = conic(z.F,L.dir,e)
+  \end{verbatim}
+\end{mybox}
+
+ 根据后者，很容易区分抛物线、双曲线和椭圆。双曲线和椭圆的双焦点定义也是可用的，还有基于三个点的定义：中心、顶点和共顶点。
+% Depending on the latter, it is easy to distinguish between parabolas, hyperbolas, and ellipses. The bifocal definition of hyperbolas and ellipses is also available, as well as the one based on three points: the center, a vertex, and a covertex.
+
+\bgroup
+\catcode`_=12
+\small
+\captionof{table}{Conic methods.}\label{conic:methods}
+\begin{tabular}{ll}
+\toprule
+\texttt{方法} & \texttt{参考}     \\
+\midrule
+\texttt{构造函数} &    \\
+\midrule
+\tkzMeth{conic}{new (pt, L , e)  } &  CO = conic: new ( 焦点, 准线,离心率 )\\
+\midrule
+\texttt{返回点的方法}&\\
+\midrule
+\tkzMeth{conic}{get(i)}& [\ref{ssub:method_conic_get}]\\
+\tkzMeth{conic}{point(t)}         & [\ref{ssub:method_conic_points}]\\
+\midrule
+\texttt{返回字符串}&\\
+\midrule
+\tkzMeth{conic}{position(pt)}      & [\ref{ssub:method_conic_position}] \\
+\midrule
+\texttt{返回布尔值的}&\\
+\midrule
+\tkzMeth{conic}{in\_out(pt)}      & [\ref{ssub:method_conic_in_out}] \\
+\midrule
+\texttt{返回直线的}&\\
+\midrule
+\tkzMeth{conic}{tangent\_at(pt)}  & [\ref{ssub:method_conic_tangent_at}]  \\
+\tkzMeth{conic}{tangent\_from(pt)}& [\ref{ssub:method_conic_tangent_from}] \\
+\tkzMeth{conic}{asymptotes()} &  [\ref{ssub:conic_asymptotes}]   \\
+\midrule
+\tkzMeth{conic}{orthoptic\_curve()}& [\ref{ssub:method_conic_orthoptic}] \\
+\midrule
+\texttt{返回路径的}&\\
+\midrule
+\tkzMeth{conic}{path(pt, pt, nb, swap)} &  [\ref{ssub:conic_path}]   \\
+\tkzMeth{conic}{points(ta,tb,nb,<'sawp'>)}  & 参见  [ \ref{ssub:method_conic_points}]  \\
+\bottomrule
+\end{tabular}
+\egroup
+
+\bgroup
+\catcode`_=12
+\small
+\captionof{table}{Conic functions.}\label{conic:functions}
+\begin{tabular}{ll}
+\toprule
+\texttt{函数} & \texttt{参考}     \\
+\midrule
+\tkzFct{conic}{PA\_dir(pt,pt,pt)} & [\ref{ssub:pa_dir}] \\
+\tkzFct{conic}{PA\_focus(L,pt,pt)}& [\ref{ssub:_igfct_math_pa__focus}] \\
+\tkzFct{conic}{HY\_bifocal(pt,pt,pt or r)}& [\ref{ssub:_igfct_math_hy__bifocal}] \\
+\tkzFct{conic}{EL\_bifocal(pt,pt,pt or r)}& [\ref{ssub:_igfct_math_el__bifocal}] \\
+\tkzFct{conic}{EL\_points(L,pt,pt)}&[\ref{ssub:_math_el__points}] \\
+\tkzFct{matrix}{search\_ellipse(s1, s2, s3, s4, s5)}&[\ref{ssub:search_ellipse}]\\\tkzFct{conic}{test\_ellipse(pt,t)}&[\ref{ssub:function_test_ellipse}] \\
+\tkzFct{conic}{search\_center\_ellipse(t)}&[\ref{ssub:function_search_center_ellipse}] \\
+\tkzFct{conic}{ellipse\_axes\_angle(t)} &[\ref{ssub:function_ellipse_axes_angle}] \\
+\bottomrule
+\end{tabular}
+\egroup
+
+\subsubsection{\tkzMeth{conic}{get()}方法}
+  \label{ssub:method_conic_get}
+
+  此方法检索圆锥曲线的主要特征点。返回的点取决于圆锥曲线的子类型（椭圆、双曲线或抛物线），但调用约定是统一的。
+%  This method retrieves the main characteristic points of a conic.
+%  The points returned depend on the subtype of the conic (ellipse, hyperbola, or parabola), but the calling convention is uniform.
+
+  \begin{itemize}
+    \item 对于 \emph{parabola}, 定义点是顶点和焦点.
+    \item 对于椭圆或双曲线，定义点是中心和两个焦点。
+    %For an \emph{ellipse} or a \emph{hyperbola}, the defining points are the center and the two foci.
+  \end{itemize}
+
+  \medskip
+
+  \begin{itemize}
+    \item \code{C:get()} 返回圆锥曲线的所有定义点。%returns all defining points of the conic.
+    \item \code{C:get(1)} 返回第一个定义点。%returns the first defining point.
+    \item \code{C:get(2)} 返回第二个定义点。%returns the second defining point.
+    \item \code{C:get(3)} 返回第三个定义点（如果存在）。%returns the third defining point, if it exists.
+  \end{itemize}
+
+  \medskip
+
+  更准确地说：
+  \begin{itemize}
+    \item 对于抛物线， \code{C:get()} 返回顶点和焦点。
+    \item 对于椭圆或双曲线， \code{C:get()} 返回中心和两个焦点。
+  \end{itemize}
+
+  此方法提供了一种统一的方式来访问圆锥曲线的基本点，独立于其构造方式（焦点-准线定义、基于轴的构造等）。它对于组合构造、导出点或定义派生几何对象特别有用。
+%  This method provides a unified way to access the essential points of a conic, independently of its construction (focus--directrix definition, axis-based construction, etc.). It is particularly useful for composing constructions, exporting points, or defining derived geometric objects.
+
+
+\subsubsection{\tkzMeth{conic}{points}方法}
+\label{ssub:method_conic_points}
+
+此方法返回|path|对象，生成位于圆锥曲线上的一组点。这些点然后可以与 \tkzNamePack{tkz-euclide} 一起使用，通过 \TIKZ{} 的 \code{draw[options] plot coordinates} 渲染曲线。
+
+该方法需要三个参数：参数 $t$ 的最小值、最大值以及这两个界限之间的点数。
+%This method generates a set of points lying on the conic. These points can then be used with \tkzNamePack{tkz-euclide}, which, via \TIKZ{}'s \code{draw[options] plot coordinates}, will render the curve.
+
+%The method requires three arguments: the minimum value of the parameter $t$, the maximum value, and the number of intermediate points between these two bounds.
+
+\begin{mybox}
+  \begin{verbatim}
+CO = conic(z.F, L.dir, e)
+curve = CO:points(ta, tb, nb)
+  \end{verbatim}
+\end{mybox}
+
+一旦创建了点列表，可以使用宏 \tkzMacro{tkz-elements}{tkzDrawCoordinates} 绘制它：
+%Once the list of points is created, it can be plotted using the macro \tkzMacro{tkz-elements}{tkzDrawCoordinates}:
+\begin{mybox}
+  \begin{verbatim}
+\tkzDrawCoordinates[smooth,red](curve)
+  \end{verbatim}
+\end{mybox}
+
+三种圆锥曲线的示例
+\begin{enumerate}
+
+
+\item 抛物线\\
+
+$t$ 是抛物线上一点的横坐标，在以$K$ 为原点、以准线和焦点轴（主轴）为基准的正交坐标系中。
+%$t$ is the abscissa of a point on the parabola, in an orthonormal frame of reference with origin $K$ and based on the directrix line and focal axis (major\_axis).
+
+
+
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(-2, -1)
+ z.B = point(4, 0)
+ z.F = point(1, 3)
+ L.dir = line(z.A, z.B)
+ CO.PA = conic(z.F, L.dir, 1)
+ PA.curve = CO.PA:points(-4, 3, 50)
+ z.K = CO.PA.K
+ z.S = CO.PA.vertex
+ L.AF = line(z.A, z.F)
+ L.BF = line(z.B, z.F)
+ z.U = intersection(CO.PA, L.AF)
+ z.V = intersection(CO.PA, L.BF)
+ part = CO.PA:points(-4, 3, 50)
+ z.HU = L.dir:projection(z.U)
+ z.HV = L.dir:projection(z.V)
+ local ta = tkz.length(z.HU, z.K)
+ local tb = tkz.length(z.HV, z.K)
+ PA.curvered = CO.PA:points(-ta, tb, 20)}
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth](PA.curve)
+ \tkzDrawCoordinates[smooth,red,
+                      thick](PA.curvered)
+ \tkzDrawLines(A,B K,F)
+ \tkzDrawPoints(A,B,F,K,S,HU,HV)
+ \tkzDrawPoints[red](U,V)
+ \tkzLabelPoints[red](U,V)
+ \tkzLabelPoints(A,B,F,K,S)
+\end{tikzpicture}
+\end{verbatim}
+
+
+\directlua{
+ init_elements()
+ z.A = point(-2, -1)
+ z.B = point(4, 0)
+ z.F = point(1, 3)
+ L.dir = line(z.A, z.B)
+ CO.PA = conic(z.F, L.dir, 1)
+ PA.curve = CO.PA:points(-4, 3, 50)
+ z.K = CO.PA.K
+ z.S = CO.PA.vertex
+ L.AF = line(z.A, z.F)
+ L.BF = line(z.B, z.F)
+ z.U = intersection(CO.PA, L.AF)
+ z.V = intersection(CO.PA, L.BF)
+ part = CO.PA:points(-4, 3, 50)
+ z.HU = L.dir:projection(z.U)
+ z.HV = L.dir:projection(z.V)
+ local ta = tkz.length(z.HU, z.K)
+ local tb = tkz.length(z.HV, z.K)
+ curvered = CO.PA:points(-ta, tb, 20)}
+\begin{center}
+  \begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth](PA.curve)
+  \tkzDrawCoordinates[smooth,red,thick](curvered)
+  \tkzDrawLines(A,B K,F)
+  \tkzDrawPoints(A,B,F,K,S,HU,HV)
+  \tkzDrawPoints[red](U,V)
+  \tkzLabelPoints[red](U,V)
+  \tkzLabelPoints(A,B,F,K,S)
+  \end{tikzpicture}
+\end{center}
+
+
+\item  双曲线
+
+与抛物线类似，参数 $𝑡$ 表示双曲线上一点的横坐标。假设准线为x轴。要生成双曲线的第二支，只需包含参数 \code{"swap"}。
+%As with the parabola, the parameter \( t \) denotes the abscissa of a point on the hyperbola. The directrix is assumed to be the x-axis. To generate the second branch of the hyperbola, simply include the argument .
+
+
+
+\directlua{
+ init_elements()
+ z.A = point(-2, -1)
+ z.B = point(4, 0)
+ L.AB = line(z.A, z.B)
+ z.F = point(0, 3)
+ CO.HY = conic(z.F, L.AB, 2)
+ PA.curve = CO.HY:points(-5, 4, 50)
+ PA.curveb = CO.HY:points(-5, 4, 50, "swap")
+ z.K =  CO.HY.K
+ z.S =  CO.HY.vertex
+ z.O =  CO.HY.center}
+\begin{center}
+  \begin{tikzpicture}[scale=.75]
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth](PA.curve)
+  \tkzDrawCoordinates[smooth](PA.curveb)
+  \tkzDrawLines(A,B F,K)
+  \tkzDrawPoints(A,B,F,K,S)
+  \tkzLabelPoints(A,B,F,K,S)
+  \tkzDrawPoints(O)
+  \tkzLabelPoints(O)
+  \end{tikzpicture}
+\end{center}
+
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(-2, -1)
+ z.B = point(4, 0)
+ L.AB = line(z.A, z.B)
+ z.F = point(0, 3)
+ CO.HY = conic(z.F, L.AB, 2)
+ curve = CO.HY:points(-5, 4, 50)
+ curveb = CO.HY:points(-5, 4, 50, "swap")
+ %curveb是双曲线的另一支
+ z.K =  CO.HY.K
+ z.S =  CO.HY.vertex
+ z.O =  CO.HY.center}
+ \begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth,cyan](curve)
+ \tkzDrawCoordinates[smooth,cyan](curveb)
+ \tkzDrawLines(A,B F,K)
+ \tkzDrawPoints(A,B,F,K,S)
+ \tkzLabelPoints(A,B,F,K,S)
+ \tkzLabelPoints(O)
+ \end{tikzpicture}
+\end{verbatim}
+
+\item  椭圆
+
+本案例略有不同：参数 $𝑡$ 是一个介于 $0$ 和 $1$ 之间的实数，表示以弧度为单位测量的角\( \widehat{MCV} \)占周角$2\pi$ 的分数，其中 $𝐶$ 是椭圆的中心， $𝑉$ 是一个顶点， $𝑀$ 是椭圆上的一个点。因此， $𝑡 = 0$ 和 $𝑡 = 1$ 对应的是同一个顶点，$ 𝑡 = 0.5$ 给出的是对顶点，而 $𝑡 = 0.25$ 对应的是共顶点。
+%This case differs slightly: the parameter \( t \) is a real number between \( 0 \) and \( 1 \), representing a fraction of the angle \( \widehat{MCV} \) measured in radians, where \( C \) is the center of the ellipse, \( V \) a vertex, and \( M \) a point on the ellipse.
+%Thus, \( t = 0 \) and \( t = 1 \) correspond to the same vertex, \( t = 0.5 \) gives the opposite vertex, and \( t = 0.25 \) corresponds to a covertex.
+
+下一个示例展示了如何仅绘制椭圆的一部分。
+
+\vspace{1em}
+
+\begin{verbatim}
+\directlua{
+  init_elements()
+  z.A = point(0, 0)
+  z.B = point(4, 2)
+  L.dir = line(z.A, z.B)
+  z.F = point(2, 2)
+  CO.EL = conic(z.F, L.dir, 0.8)
+  PA.curve = CO.EL:points(0, 1, 50)
+  PA.part = CO.EL:points(0.5, 0.75, 50)
+  z.K = CO.EL.K
+  z.C = CO.EL.center
+  z.V = CO.EL.vertex
+  z.M = CO.EL:point(0.3)}
+\begin{tikzpicture}
+\tkzGetNodes
+\tkzDrawLines(A,B K,F)
+\tkzDrawSegments(C,V C,M)
+\tkzDrawPoints(A,B,C,F,K,M,V)
+\tkzLabelPoints(A,B,C,F,K,M,V)
+\tkzDrawCoordinates[smooth](curve)
+\tkzDrawCoordinates[smooth,
+  red,thick](part)
+\tkzMarkAngles[mark=||,size=.5](V,C,M)
+\end{tikzpicture}
+\end{verbatim}
+
+\directlua{
+  init_elements()
+  z.A = point(0, 0)
+  z.B = point(4, 2)
+  L.dir = line(z.A, z.B)
+  z.F = point(2, 2)
+  CO.EL = conic(z.F, L.dir, 0.8)
+  PA.curve = CO.EL:points(0, 1, 50)
+  PA.part = CO.EL:points(0.5, 0.75, 50)
+  z.K = CO.EL.K
+  z.C = CO.EL.center
+  z.V = CO.EL.vertex
+  z.M = CO.EL:point(0.3)}
+\begin{center}
+  \begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawLines(A,B K,F)
+  \tkzDrawSegments(C,V C,M)
+  \tkzDrawPoints(A,B,C,F,K,M,V)
+  \tkzLabelPoints(A,B,C,F,K,M,V)
+  \tkzDrawCoordinates[smooth](PA.curve)
+  \tkzDrawCoordinates[smooth,red,thick](PA.part)
+  \tkzMarkAngles[mark=||,size=.5](V,C,M)
+  \end{tikzpicture}
+\end{center}
+\end{enumerate}
+
+\subsubsection{\tkzMeth{conic}{point(r)}方法}
+
+这种方法定义了圆锥曲线上的一个点。与 \code{points} 方法不同，它仅需一个参数——该点的横坐标。另请参阅：第 \ref{ssub:method_conic_tangent_at}、 \ref{ssub:parabola_construction} 和 \ref{ssub:hyperbola_construction} 节，了解相关用法。
+%This method defines a point on the conic. Unlike the \code{points} method, it takes only a single argument—the abscissa of the point.
+%See also: Sections~\ref{ssub:method_conic_tangent_at}, \ref{ssub:parabola_construction}, and \ref{ssub:hyperbola_construction} for related uses.
+
+\vspace{1em}
+
+\subsubsection{\tkzMeth{conic}{tangent\_at}方法}
+\label{ssub:method_conic_tangent_at}
+
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(4, -2)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1)
+ CO.HY = conic(z.F, L.dir, 1.2)
+ PA.EL = CO.EL:points(0, 1, 50)
+ PA.PA = CO.PA:points(-5, 5, 50)
+ PA.HY = CO.HY:points(-5, 5, 50)
+ z.X_1 = CO.EL:point(0.3)
+ z.X_2 = CO.PA:point(3)
+ z.X_3 = CO.HY:point(3)
+ T1 = CO.EL:tangent_at(z.X_1)
+ T2 = CO.PA:tangent_at(z.X_2)
+ T3 = CO.HY:tangent_at(z.X_3)
+ z.u1, z.v1 = T1:get()
+ z.u2, z.v2 = T2:get()
+ z.u3, z.v3 = T3:get()
+ z.PA = CO.PA:point(5)
+ z.HY = CO.HY:point(-5)
+ z.K = CO.PA.K}
+\begin{center}
+  \begin{tikzpicture}[scale=.5,
+  	every pin/.style={blue,draw},
+  	every pin edge/.style={blue,<-}]
+  \tkzGetNodes
+  \tkzDrawLines[cyan](A,B K,F)
+  \tkzDrawCoordinates[smooth](PA.EL)
+  \tkzDrawCoordinates[smooth,red](PA.PA)
+  \tkzDrawCoordinates[smooth,blue](PA.HY)
+  \tkzDrawLines[add = 2 and 2,red](u1,v1 u2,v2 u3,v3)
+  \tkzDrawPoints[red](X_1,X_2,X_3)
+  \tkzDrawPoints(K,F)
+  \tkzLabelPoints(K,F)
+  \tkzLabelPoints[right](X_1)
+  \tkzLabelPoints[above](X_2)
+  \tkzLabelPoints[below](X_3)
+  \tkzLabelPoint[above right,red](PA){抛物线}
+  \tkzLabelPoint[blue,pin=-120:双曲线](HY){}
+  \end{tikzpicture}
+\end{center}
+
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(4, -2)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1)
+ CO.HY = conic(z.F, L.dir, 1.2)
+ PA.EL = CO.EL:points(0, 1, 50)
+ PA.PA = CO.PA:points(-5, 5, 50)
+ PA.HY = CO.HY:points(-5, 5, 50)
+ z.X_1 = CO.EL:point(0.3)
+ z.X_2 = CO.PA:point(3)
+ z.X_3 = CO.HY:point(3)
+ T1 = CO.EL:tangent_at(z.X_1)
+ T2 = CO.PA:tangent_at(z.X_2)
+ T3 = CO.HY:tangent_at(z.X_3)
+ z.u1, z.v1 = T1:get()
+ z.u2, z.v2 = T2:get()
+ z.u3, z.v3 = T3:get()
+ z.K = CO.PA.K}
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawLines[cyan](A,B K,F)
+ \tkzDrawCoordinates[smooth](PA.EL)
+ \tkzDrawCoordinates[smooth](PA.PA)
+ \tkzDrawCoordinates[smooth](PA.HY)
+ \tkzDrawLines[add = 2 and 2,red](u1,v1)
+ \tkzDrawLines[add = 2 and 2,red](u2,v2)
+ \tkzDrawLines[add = 2 and 2,red](u3,v3)
+ \tkzDrawPoints[red](X_1,X_2,X_3)
+ \tkzDrawPoints(K,F)
+ \tkzLabelPoints(K,F)
+\end{tikzpicture}
+\end{verbatim}
+
+\subsubsection{\tkzMeth{conic}{tangent\_from}方法}
+\label{ssub:method_conic_tangent_from}
+
+该方法计算从给定点到圆锥曲线的两条切线。它返回切线与曲线的接触点，作为两个不同的点。这对于说明涉及椭圆、抛物线或双曲线外切线的几何构造非常有用。
+%This method computes the two tangents drawn from a given point to the conic.
+%It returns the contact points of the tangents on the curve as two distinct points.
+%This is useful for illustrating geometric constructions involving external tangents to ellipses, parabolas, or hyperbolas.
+
+\vspace{1em}
+
+\begin{verbatim}
+\directlua{
+init_elements()
+z.A = point(0, 0)
+z.B = point(2, -1)
+L.dir = line(z.A, z.B)
+z.F = point(2, 2)
+CO.EL = conic(z.F, L.dir, 0.8)
+CO.PA = conic(z.F, L.dir, 1)
+CO.HY = conic(z.F, L.dir, 1.2)
+PA.EL = CO.EL:points(0, 1, 50)
+PA.PA = CO.PA:points(-5, 6, 50)
+PA.HY = CO.HY:points(-5, 7, 50)
+R1, R2 = CO.EL:tangent_from(z.B)
+S1, S2 = CO.PA:tangent_from(z.B)
+T1, T2 = CO.HY:tangent_from(z.B)
+z.u1, z.v1 = R1:get()
+z.u2, z.v2 = R2:get()
+z.r1, z.s1 = S1:get()
+z.r2, z.s2 = S2:get()
+z.x1, z.y1 = T1:get()
+z.x2, z.y2 = T2:get()
+z.K = CO.PA.K}
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawLines[cyan](A,B K,F)
+  \tkzDrawCoordinates[smooth](PA.EL)
+  \tkzDrawCoordinates[smooth](PA.PA)
+  \tkzDrawCoordinates[smooth](PA.HY)
+  \tkzDrawLines[add = 0 and .25,red](B,v1 B,v2 B,s1 B,s2 B,y1 B,y2)
+  \tkzDrawPoints[red](v1,v2,s1,s2,y1,y2)
+  \tkzDrawPoints(K,F,B)
+  \tkzLabelPoints(K,F,B)
+\end{tikzpicture}
+\end{verbatim}
+
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(2, -1)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1)
+ CO.HY = conic(z.F, L.dir, 1.2)
+ PA.EL = CO.EL:points(0, 1, 50)
+ PA.PA = CO.PA:points(-5, 6, 50)
+ PA.HY = CO.HY:points(-5, 7, 50)
+ R1, R2 = CO.EL:tangent_from(z.B)
+ S1, S2 = CO.PA:tangent_from(z.B)
+ T1, T2 = CO.HY:tangent_from(z.B)
+ z.u1, z.v1 = R1:get()
+ z.u2, z.v2 = R2:get()
+ z.r1, z.s1 = S1:get()
+ z.r2, z.s2 = S2:get()
+ z.x1, z.y1 = T1:get()
+ z.x2, z.y2 = T2:get()
+ z.K = CO.PA.K}
+\begin{center}
+  \begin{tikzpicture}[scale =.75]
+  \tkzGetNodes
+  \tkzDrawLines[cyan](A,B K,F)
+  \tkzDrawCoordinates[smooth](PA.EL)
+  \tkzDrawCoordinates[smooth](PA.PA)
+  \tkzDrawCoordinates[smooth](PA.HY)
+  \tkzDrawLines[add = 0 and .25,red](B,v1 B,v2 B,s1 B,s2 B,y1 B,y2)
+  \tkzDrawPoints[red](v1,v2,s1,s2,y1,y2)
+  \tkzDrawPoints(K,F,B)
+  \tkzLabelPoints(K,F,B)
+  \end{tikzpicture}
+\end{center}
+
+\subsubsection{\tkzMeth{conic}{point}方法}
+
+这种方法与其它类中所采用的\code{point}方法类似，但具体差异取决于圆锥曲线的类型。参数\( t \)通常表示给定距离的某一分数，其取值范围一般介于$0$和$1$之间。不过，这一解释并不适用于抛物线和双曲线：在这些情况下，$t$对应于曲线上某一点在准线上的横坐标。
+
+%This method is similar to the \code{point} method found in other classes, with specific differences depending on the conic type.
+%The parameter \( t \) typically represents a fraction of a given distance and usually lies between \( 0 \) and \( 1 \). However, this interpretation does not apply to parabolas and hyperbolas: in these cases, \( t \) corresponds to the abscissa on the directrix of a point on the curve.
+
+对于椭圆，$t$ 的含义与圆的情况相同：它确定了对应主圆上的一个点。随后，通过仿射变换比例为 \( \frac{b}{a} \)，即可得到椭圆上对应的点，其中 a 和 b 分别为椭圆的长半轴和短半轴长度。
+%For ellipses, \( t \) has the same interpretation as in the case of circles: it defines a point on the associated principal circle.
+%The corresponding point on the ellipse is then obtained by an affine transformation with ratio \( \frac{b}{a} \), where \( a \) and \( b \) are the semi-major and semi-minor axes, respectively.
+
+另请参见第~\ref{ssub:method_conic_tangent_at}节的相关信息 .
+
+关于以下示例的几点说明：它展示了如何通过仿射变换，从椭圆的主圆构造出椭圆。例如，线段 \( HQ' = \frac{b}{a} HQ \)，且角度关系 \( \tan(\beta) = \frac{b}{a} \tan(\alpha) \)也成立。
+% few remarks on the following example: it illustrates how an ellipse can be constructed from its principal circle via an affinity.
+%For instance, the segment \( HQ' = \frac{b}{a} HQ \), and the angle relation \( \tan(\beta) = \frac{b}{a} \tan(\alpha) \) also holds.
+
+\vspace{1em}
+
+\begin{minipage}{.5\textwidth}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.Fb = point(3, 0)
+ z.Fa = point(-3, 2)
+ local c = tkz.length(z.Fa, z.Fb) / 2
+ local a = 4
+ local b = math.sqrt(a ^ 2 - c ^ 2)
+ local e = c / a
+ L.FaFb = line(z.Fa, z.Fb)
+ z.C = L.FaFb.mid
+ L.CFb = line(z.C, z.Fb)
+ z.K = L.CFb:report(a ^ 2 / c)
+ z.Ko = ortho_from_(z.K, z.K, z.Fb)
+ L.dir = line(z.K, z.Ko)
+ CO.EL = conic(z.Fb, L.dir, e)
+ PA.curve = CO.EL:points(0, 1, 100)
+ z.X = CO.EL.vertex
+ C.X = circle(z.C, z.X)
+ z.Q = C.X:point(0.15)
+ z.H = L.FaFb:projection(z.Q)
+ z.Qp = L.FaFb:affinity(L.FaFb:
+ ortho_from(z.C), b / a, z.Q)}
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth](PA.curve)
+  \tkzDrawLines(Fa,Fb K,Ko)
+  \tkzDrawLines[add = 2 and 2](K,Ko)
+  \tkzDrawCircles(C,Q)
+  \tkzDrawSegments[dashed](C,Q C,Q' H,Q)
+  \tkzDrawPoints(Fa,Fb,C,X,Q,Q',H)
+  \tkzLabelPoints(Fa,Fb,C,X,Q,Q',H)
+  \tkzLabelAngle(Fb,C,Q'){$\beta$}
+  \tkzMarkAngle[size=.8](Fb,C,Q')
+  \tkzLabelAngle[pos=1.5](Fb,C,Q){$\alpha$}
+  \tkzMarkAngle[size=1.3](Fb,C,Q)
+\end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{.5\textwidth}
+\directlua{
+ init_elements()
+ z.Fb = point(3, 0)
+ z.Fa = point(-3, 2)
+ local c = tkz.length(z.Fa, z.Fb) / 2
+ local a = 4
+ local b = math.sqrt(a ^ 2 - c ^ 2)
+ local e = c / a
+ L.FaFb = line(z.Fa, z.Fb)
+ z.C = L.FaFb.mid
+ L.CFb = line(z.C, z.Fb)
+ z.K = L.CFb:report(a ^ 2 / c)
+ z.Ko = ortho_from_(z.K, z.K, z.Fb)
+ L.dir = line(z.K, z.Ko)
+ CO.EL = conic(z.Fb, L.dir, e)
+ PA.curve = CO.EL:points(0, 1, 100)
+ z.X = CO.EL.vertex
+ C.X = circle(z.C, z.X)
+ z.Q = C.X:point(0.15)
+ z.H = L.FaFb:projection(z.Q)
+ z.Qp = L.FaFb:affinity(L.FaFb:
+ ortho_from(z.C), b / a, z.Q)}
+
+\begin{center}
+  \begin{tikzpicture}[scale=.75]
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth](PA.curve)
+  \tkzDrawLines(Fa,Fb K,Ko)
+  \tkzDrawLines[add = 2 and 2](K,Ko)
+  \tkzDrawCircles(C,Q)
+  \tkzDrawSegments[dashed](C,Q C,Q' H,Q)
+  \tkzDrawPoints(Fa,Fb,C,X,Q,Q',H)
+  \tkzLabelPoints(Fa,Fb,C,X,Q,Q',H)
+  \tkzLabelAngle(Fb,C,Q'){$\beta$}
+  \tkzMarkAngle[size=.8](Fb,C,Q')
+  \tkzLabelAngle[pos=1.5](Fb,C,Q){$\alpha$}
+  \tkzMarkAngle[size=1.3](Fb,C,Q)
+  \tkzDrawPoints(K,Ko)
+  \tkzLabelPoints[red](K,Ko)
+  \end{tikzpicture}
+\end{center}
+\end{minipage}
+
+\subsubsection{\tkzMeth{conic}{position(pt[,EPS])}方法}
+\label{ssub:method_conic_position}
+
+此方法确定点相对于圆锥曲线的位置。
+%This method determines the relative position of a point with respect to a conic.
+
+\medskip
+
+它接受一个点 \code{pt} 和一个可选的容差 \code{EPS}。如果省略，则使用全局容差 \code{tkz.epsilon}。
+%It takes a point \code{pt} and an optional tolerance \code{EPS}.
+%If omitted, the global tolerance \code{tkz.epsilon} is used.
+
+\medskip
+
+该方法返回以下字符串之一：%The method returns one of the following strings:
+\begin{itemize}
+  \item \code{"IN"}  — 点位于内部区域;
+  \item \code{"ON"}  — 点位于圆锥曲线上（在容差范围内）;
+  \item \code{"OUT"} — 点位于外部区域.
+\end{itemize}
+
+\medskip
+
+行为取决于圆锥曲线的类型：%The behaviour depends on the conic type:
+\begin{itemize}
+  \item 椭圆 (\(e < 1\)) — 内部区域是有界的；
+  \item 抛物线 (\(e = 1\)) — 内部是凸侧;(或焦点所在的一侧)
+  \item 双曲线 (\(e > 1\)) — 内部对应于两支之间的区域(或焦点所在的一侧)。
+  %interior corresponds to the region
+%        between the two branches.
+\end{itemize}
+
+\medskip
+
+\noindent\texttt{兼容性说明: }
+如果需要布尔测试（例如在旧代码中），可以使用
+%If a boolean test is required (for example in legacy code),
+%one may use:
+\[
+\texttt{CO:position(P) ~= "OUT"}
+\]
+这对于 \code{"IN"} 和 \code{"ON"}都返回\code{true}.
+
+\vspace{1em}
+
+\texttt{示例: }
+
+
+\begin{minipage}{.50\textwidth}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0,0)
+ z.B = point(4,-2)
+ L.dir = line(z.A,z.B)
+ z.F = point(2,2)
+
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1.0)
+ CO.HY = conic(z.F, L.dir, 1.2)
+
+ PA.EL = CO.EL:points(0,1,60)
+ PA.PA = CO.PA:points(-5,5,60)
+ PA.HY = CO.HY:points(-5,5,60)
+
+ z.L = point(-2,4)
+ z.M = point(-1,5)
+ z.N = point(0,6)
+ z.O = point(1,7)
+
+ Lel = CO.EL:position(z.L)
+ Lpa = CO.PA:position(z.L)
+ Lhy = CO.HY:position(z.L)
+
+ Mel = CO.EL:position(z.M)
+ Mpa = CO.PA:position(z.M)
+ Mhy = CO.HY:position(z.M)
+
+ Nel = CO.EL:position(z.N)
+ Npa = CO.PA:position(z.N)
+ Nhy = CO.HY:position(z.N)
+
+ Oel = CO.EL:position(z.O)
+ Opa = CO.PA:position(z.O)
+ Ohy = CO.HY:position(z.O)
+}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{.50\textwidth}
+\directlua{
+ init_elements()
+ z.A = point(0,0)
+ z.B = point(4,-2)
+ L.dir = line(z.A,z.B)
+ z.F = point(2,2)
+
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1.0)
+ CO.HY = conic(z.F, L.dir, 1.2)
+
+ PA.EL = CO.EL:points(0,1,60)
+ PA.PA = CO.PA:points(-5,5,60)
+ PA.HY = CO.HY:points(-5,5,60)
+
+ z.L = point(-2,4)
+ z.M = point(-1,5)
+ z.N = point(0,6)
+ z.O = point(1,7)
+
+ Lel = CO.EL:position(z.L)
+ Lpa = CO.PA:position(z.L)
+ Lhy = CO.HY:position(z.L)
+
+ Mel = CO.EL:position(z.M)
+ Mpa = CO.PA:position(z.M)
+ Mhy = CO.HY:position(z.M)
+
+ Nel = CO.EL:position(z.N)
+ Npa = CO.PA:position(z.N)
+ Nhy = CO.HY:position(z.N)
+
+ Oel = CO.EL:position(z.O)
+ Opa = CO.PA:position(z.O)
+ Ohy = CO.HY:position(z.O)
+ 
+ z.D=CO.PA:point(-5)
+ z.E=CO.HY:point(-5)
+}
+\begin{center}
+\begin{tikzpicture}[scale=.6]
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth](PA.EL)
+  \tkzDrawCoordinates[smooth,red](PA.PA)
+  \tkzDrawCoordinates[smooth,blue](PA.HY)
+  \tkzDrawPoints[red](L,M,N,O)
+
+  \tkzLabelPoint(L){$L$:(\tkzUseLua{Lel};\tkzUseLua{Lpa};\tkzUseLua{Lhy})}
+  \tkzLabelPoint(M){$M$:(\tkzUseLua{Mel};\tkzUseLua{Mpa};\tkzUseLua{Mhy})}
+  \tkzLabelPoint(N){$N$:(\tkzUseLua{Nel};\tkzUseLua{Npa};\tkzUseLua{Nhy})}
+  \tkzLabelPoint(O){$O$:(\tkzUseLua{Oel};\tkzUseLua{Opa};\tkzUseLua{Ohy})}
+  
+  \tkzLabelPoint[red,above=-5pt](D){抛物线}
+  \tkzLabelPoint[blue,above](E){双曲线}
+\end{tikzpicture}
+\end{center}
+\end{minipage}
+
+
+\subsubsection{\tkzMeth{conic}{in\_out}方法; 已弃用}
+\label{ssub:method_conic_in_out}
+
+此方法为保持向后兼容性而保留。%This method is kept for backward compatibility.
+
+
+\subsubsection{\tkzMeth{conic}{orthoptic}方法}
+\label{ssub:method_conic_orthoptic}
+
+在曲线几何中，圆锥曲线的正交轨迹(orthoptic)是指从其中任意两点作该曲线的两条切线，这两条切线相互垂直的点的集合。对于抛物线而言，其正交轨迹即为准线。对于椭圆和双曲线，正交轨迹是一个圆——但在双曲线的情况下，这一性质仅当离心率介于 \( 1 \) 和 \( \sqrt{2} \) 之间时才成立。 
+%In curve geometry, the orthoptic of a conic is the set of points from which two tangents to the curve intersect at a right angle.
+%For a parabola, the orthoptic is simply the directrix.
+%For ellipses and hyperbolas, the orthoptic is a circle—but in the case of the hyperbola, this holds only if the eccentricity lies between \( 1 \) and \( \sqrt{2} \).
+\footnote{当离心率等于 \( \sqrt{2} \)时，双曲线为矩形（等轴）双曲线。在正交坐标系中，其渐近线的方程分别为 \( y = x \) 和  \( y = -x \)。}
+%When the eccentricity equals \( \sqrt{2} \), the hyperbola is rectangular (equilateral). In an orthonormal coordinate system, its asymptotes then have equations \( y = x \) and \( y = -x \).
+
+\vspace{1em}
+
+\begin{minipage}{.5\textwidth}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0, 1)
+ z.B = point(4, 3)
+ z.F = point(2, 6)
+ L.AB = line(z.A, z.B)
+ CO.PA = conic(z.F, L.AB, 1)
+ PA.curve = CO.PA:points(-5, 5, 50)
+ z.K = CO.PA.K
+ z.S = CO.PA.vertex
+ z.M = CO.PA:point(-3)
+ z.H = CO.PA.directrix:projection(z.M)
+ L.FH = line(z.F, z.H)
+ L.med = L.FH:mediator()
+ z.P = intersection(L.AB, L.med)
+ z.N = CO.PA:tangent_from(z.P).pb
+ D = CO.PA:orthoptic()
+ z.v = D:point(0.75)
+ T1, T2 = CO.PA:tangent_from(z.v)
+ z.t1 = T1.pb
+ z.t2 = T2.pb}
+  \begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth,
+           thick,purple](PA.curve)
+  \tkzDrawLines[add = 0 and .2](v,t1
+       v,t2 P,N)
+  \tkzDrawLines[add = .5 and .5](A,B
+        M,P K,F)
+  \tkzDrawSegments(M,H H,F F,M)
+  \tkzDrawPoints(F,K,P,M,H,v,t1,t2,S,N)
+  \tkzLabelPoints(K,P,M,H,S)
+  \tkzLabelPoints[right](F,N)
+  \tkzMarkAngles[mark=||](H,M,P P,M,F)
+  \tkzMarkSegments[mark=x](H,M M,F)
+  \tkzMarkSegments[mark=|](F,S K,S)
+  \end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{.5\textwidth}
+\directlua{
+ init_elements()
+ z.A = point(0, 1)
+ z.B = point(4, 3)
+ z.F = point(2, 6)
+ L.AB = line(z.A, z.B)
+ CO.PA = conic(z.F, L.AB, 1)
+ PA.curve = CO.PA:points(-5, 5, 50)
+ z.K = CO.PA.K
+ z.S = CO.PA.vertex
+ z.M = CO.PA:point(-3)
+ z.H = CO.PA.directrix:projection(z.M)
+ L.FH = line(z.F, z.H)
+ L.med = L.FH:mediator()
+ z.P = intersection(L.AB, L.med)
+ z.N = CO.PA:tangent_from(z.P).pb
+ D = CO.PA:orthoptic()
+ z.v = D:point(0.75)
+ T1, T2 = CO.PA:tangent_from(z.v)
+ z.t1 = T1.pb
+ z.t2 = T2.pb}
+\begin{center}
+  \begin{tikzpicture}[scale =.75]
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth,thick,purple](PA.curve)
+  \tkzDrawLines[add = 0 and .2](v,t1 v,t2 P,N)
+  \tkzDrawLines[add = .5 and .5](A,B M,P K,F)
+  \tkzDrawSegments(M,H H,F F,M)
+  \tkzDrawPoints(F,K,P,M,H,v,t1,t2,S,N)
+  \tkzLabelPoints(K,P,M,H,S)
+  \tkzLabelPoints[right](F,N)
+  \tkzMarkAngles[mark=||](H,M,P P,M,F)
+  \tkzMarkSegments[mark=x](H,M M,F)
+  \tkzMarkSegments[mark=|](F,S K,S)
+  \tkzLabelPoints[red](v,t2,t1)
+  \end{tikzpicture}
+\end{center}
+\end{minipage}
+
+\subsubsection{\tkzMeth{conic}{path(pt, pt, nb, mode, dir)}方法}
+\label{ssub:conic_path}
+
+\tkzClass{conic} 类提供了一种方法 \tkzMeth{conic}{path}，该方法会创建一个 \tkzClass{path} 对象，表示两个给定点之间的二次曲线的一部分（二次曲线的弧）。
+%The \tkzClass{conic} class provides a method \tkzMeth{conic}{path} that creates a
+%\tkzClass{path} object representing a portion of the conic between two given
+%points (an arc of conic).
+
+\medskip
+\texttt{语法:}
+\verb|PA.arc = CO.myconic:path(zA, zB, 40, "swap")|
+
+\texttt{参数:}
+
+\begin{itemize}
+  \item \code{za}, \code{zb} — 位于圆锥曲线上的两点.
+  \item \code{nb} — 插值步数（默认：20）%number of interpolation steps (default: 20).
+  \item \code{mode} — 可选字符:
+  \begin{itemize}
+      \item 省略或 \code{"direct"} (默认): 追踪最短弧（对于椭圆）%traces the shortest arc (for ellipses).
+      \item \code{"swap"}: 选择补弧（椭圆的另一部分）%selects the complementary arc (other part of the ellipse).
+  \end{itemize}
+  \item \code{dir} — 在存在歧义的情况下可选的方向设定。%optional orientation for ambiguous cases
+
+        在大多数情况下，点 \code{za} 和 \code{zb} 确定圆锥曲线的一条唯一弧。然而，当两点关于中心对称时（例如在椭圆上），存在两条等长的不同弧。在这种情况下，可以使用可选参数来选择所需的方向：
+%        In most cases, the points \code{za} and \code{zb} determine a unique arc of the conic.
+%        However, when the two points are \emph{opposite} with respect to the center (for instance, on an ellipse),
+%        two different arcs of equal length exist.
+%        In such cases, the optional argument can be used to select the desired direction:
+
+        \begin{itemize}
+          \item \code{"ccw"} (逆时针\emph{counterclockwise}) — 弧沿正向或正方向追踪。%the arc is traced in the direct, or positive, direction.
+          \item \code{"cw"} (顺时针\emph{clockwise}) — 弧沿相反或负方向追踪。在一般使用中，此参数可以省略。%the arc is traced in the opposite, or negative, direction.
+        \end{itemize}
+
+   在一般使用中，此参数可以省略。%In general use, this parameter can be omitted.
+\end{itemize}
+
+\medskip
+\texttt{详情:}
+
+在内部，该方法使用 \tkzMeth{conic}{get\_t\_from\_point(z)} 计算\code{za}和 \code{zb}处的圆锥曲线参数 $t$。对于椭圆，此参数被归一化到 [0,1)（一圈）。对于抛物线和双曲线，此参数不具有周期性。
+
+对 $𝑡$ 进行线性插值，可在圆锥曲线上生成中间点：
+%Internally, the method computes the conic parameter $t$ at \code{za} and using \tkzMeth{conic}{get\_t\_from\_point(z)}. For ellipses, this parameter is normalized in [0,1) (one turn). For parabolas and hyperbolas, it is not periodic.
+%
+%A linear interpolation of $t$ produces intermediate points on the conic:
+\[
+t_i = t_a + \frac{i}{nb}(t_b - t_a)
+\]
+
+具体对于椭圆：%For ellipses specifically:
+\begin{itemize}
+  \item 角度/参数取模$1$；%the angle/parameter is taken modulo $1$;
+  \item 在 \code{"direct"} 模式下, 插值遵循两点之间的最短弧；
+  \item 在 \code{"swap"} 模式下, 使用补弧（相同的端点，但椭圆的另一部分，始点终点不变）;
+  \item 如果两点完全相对 ($\Delta t = \pm 0.5$), 可以使用选项
+        \code{dir = "cw"} 或 \code{"ccw"} 来选择方向.
+\end{itemize}
+
+\medskip
+
+\begin{mybox}
+\begin{verbatim}
+-- 示例: 抛物线
+C = conic(z.F, L.directrix, 1)
+PA.arc = C:path(z.A, z.B, 100)
+\end{verbatim}
+\end{mybox}
+
+\begin{mybox}
+\begin{verbatim}
+-- 示例: 椭圆, 补弧
+E = conic(z.F1, z.F2, 0.6) -- 一个椭圆
+PA.arc1 = E:path(z.A, z.B, 80, "direct") -- 最短弧
+PA.arc2 = E:path(z.A, z.B, 80, "swap")   -- 另一条弧,始点仍然是A.
+\end{verbatim}
+\end{mybox}
+
+要使用 TikZ 绘制结果路径：%To draw the resulting path with TikZ:
+\begin{mybox}
+\begin{verbatim}
+\tkzDrawCoordinates[smooth]
+\end{verbatim}
+\end{mybox}
+
+
+\begin{tkzexample}[latex=.35\textwidth]
+  \directlua{
+  init_elements()
+  z.A = point(0, 0)
+  z.B = point(4, 2)
+  L.dir = line(z.A, z.B)
+  z.F = point(2, 2)
+  CO.EL = conic(z.F, L.dir, 0.8)
+  PA.curve = CO.EL:points(0, 1, 50)
+  z.M = CO.EL:point(0.95)
+  z.N = CO.EL:point(0.15)
+  z.P = CO.EL:point(0.4)
+  z.Q = CO.EL:point(0.7)
+  PA.parta = CO.EL:path(z.M, z.N, 100, "swap")
+  PA.partb = CO.EL:path(z.P, z.Q, 100)
+  L.PM = line(z.P, z.M)
+  L.QN = line(z.Q, z.N)
+  z.I = intersection(L.PM, L.QN)
+  L.NI = line(z.N, z.I)
+  L.IM = line(z.I, z.M)
+  L.IP = line(z.I, z.P)
+  L.QI = line(z.Q, z.I)
+  PA.zone1 = CO.EL:path(z.M, z.N, 50, "swap")
+     + L.NI:path(2) + L.IM:path(2)
+  PA.zone2 = CO.EL:path(z.P, z.Q, 50, "swap")
+      + L.QI:path(2)+ L.IP:path(2)
+  }
+  \begin{tikzpicture}[ scale = 1.2]
+  \tkzGetNodes
+  \tkzDrawCoordinates[fill = red!10](PA.zone1)
+  \tkzDrawCoordinates[fill = green!10,opacity=0.3](PA.zone2)
+  \tkzDrawCoordinates[smooth](PA.curve)
+  \tkzDrawCoordinates[smooth,red,thick](PA.partb)
+  \tkzDrawCoordinates[smooth,blue,thick](PA.parta)
+  \tkzDrawSegments(P,M Q,N)
+  \tkzDrawPoints(M,N,P,Q,I)
+ \tkzLabelPoints[red](M,N,P,Q,I)
+  \end{tikzpicture}
+  
+  \begin{tikzpicture}[ scale = 1.2]
+  	\tkzGetNodes
+  	\tkzDrawCoordinates[fill = red!10](PA.zone1)
+  	\tkzDrawSegments(P,M Q,N)
+  	\tkzDrawPoints(M,N,P,Q,I)
+  	\tkzLabelPoints[red](M,N,P,Q,I)
+  \end{tikzpicture}
+\end{tkzexample}
+
+\begin{tkzexample}[latex=0.35\textwidth]
+  \begin{tikzpicture}[ scale = 1.2]
+  	\tkzGetNodes
+  	\tkzDrawCoordinates[fill = green!10,opacity=0.3](PA.zone2)
+  	\tkzDrawSegments(P,M Q,N)
+  	\tkzDrawPoints(M,N,P,Q,I)
+  	\tkzLabelPoints[red](M,N,P,Q,I)
+  \end{tikzpicture}
+\end{tkzexample}
+
+
+\texttt{抛物线示例}
+
+此示例展示了抛物线的情况。对于双曲线也是如此（"swap" 选项尚未使用）。
+%This example shows the case of a parabola. It would be the same for a hyperbola ( the "swap" option is not yet authorized).
+
+\begin{tkzexample}[latex=.35\textwidth]
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(4, 2)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.EL = conic(z.F, L.dir, 1)
+ PA.curve = CO.EL:points(-2, 2, 50)
+ z.P = CO.EL:point(-1.75)
+ z.Q = CO.EL:point(1.5)
+ PA.part = CO.EL:path( z.Q,z.P, 100)
+}
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth](PA.curve)
+ \tkzDrawCoordinates[smooth,red,thick](PA.part)
+ %为何路径端点不是P,Q?
+ \tkzDrawPoints(P,Q)
+ \tkzLabelPoints[red](P,Q)
+\end{tikzpicture}
+\end{tkzexample}
+
+
+
+\subsubsection{交点: 直线与圆锥曲线}
+
+更多详情请参见第\ref{sec:intersections}节，特别是第\ref{sub:line_conic}小节。
+%Additional details can be found in Section~\ref{sec:intersections}, in particular Subsection~\ref{sub:line_conic}.
+
+以下示例说明如何计算直线与三种圆锥曲线的交点。与其他交点方法一样，无需显式指定圆锥曲线的类型——软件包会自动确定合适的类别。目前，仅支持直线与圆锥曲线之间的交点。
+%The following example illustrates how to compute the intersection between a straight line and each of the three types of conics.
+%As with other intersection methods, there is no need to specify the type of conic explicitly—the package will determine the appropriate class automatically.
+%Currently, intersections are only supported between straight lines and conics.
+
+\vspace{1em}
+
+\begin{minipage}{.55\textwidth}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(4, -2)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1)
+ CO.HY = conic(z.F, L.dir, 1.2)
+ PA.EL = CO.EL:points(0, 1, 50)
+ PA.PA = CO.PA:points(-5, 5, 50)
+ PA.HY = CO.HY:points(-5, 5, 50)
+ z.K = CO.EL.K
+ z.u, z.v = CO.EL.major_axis:get()
+ z.x = L.dir:report(-3, z.K)
+ z.y = L.dir:report(3, z.K)
+ z.r = point(0, 4)
+ z.s = point(4, 1)
+ L.rs = line(z.r, z.s)
+ z.u_1, z.u_2 = intersection(L.rs, CO.EL)
+ z.v_1, z.v_2 = intersection(L.rs, CO.PA)
+ z.w_1, z.w_2 = intersection(L.rs, CO.HY)}
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth](PA.EL)
+ \tkzDrawCoordinates[smooth](PA.PA)
+ \tkzDrawCoordinates[smooth](PA.HY)
+ \tkzDrawLines[add =.5 and .5](r,s u,v x,y)
+ \tkzDrawPoints[red](u_1,u_2,v_2,v_1,w_1,w_2)
+\end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{.45\textwidth}
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(4, -2)
+ L.dir = line(z.A, z.B)
+ z.F = point(2, 2)
+ CO.EL = conic(z.F, L.dir, 0.8)
+ CO.PA = conic(z.F, L.dir, 1)
+ CO.HY = conic(z.F, L.dir, 1.2)
+ PA.EL = CO.EL:points(0, 1, 50)
+ PA.PA = CO.PA:points(-5, 5, 50)
+ PA.HY = CO.HY:points(-5, 5, 50)
+ z.K = CO.EL.K
+ z.u, z.v = CO.EL.major_axis:get()
+ z.x = L.dir:report(-3, z.K)
+ z.y = L.dir:report(3, z.K)
+ z.r = point(0, 4)
+ z.s = point(4, 1)
+ L.rs = line(z.r, z.s)
+ z.u_1, z.u_2 = intersection(L.rs, CO.EL)
+ z.v_1, z.v_2 = intersection(L.rs, CO.PA)
+ z.w_1, z.w_2 = intersection(L.rs, CO.HY)}
+  \begin{center}
+    \begin{tikzpicture}[scale=.5]
+    \tkzGetNodes
+    \tkzDrawCoordinates[smooth](PA.EL)
+    \tkzDrawCoordinates[smooth,cyan,very thick](PA.PA)
+    \tkzDrawCoordinates[smooth](PA.HY)
+    \tkzDrawLines[add =.5 and .5](r,s u,v x,y)
+    \tkzDrawPoints[red](u_1,u_2,v_2,v_1,w_1,w_2)
+    \tkzLabelPoints[red](u_1,u_2,v_2,v_1,w_1,w_2)
+    \end{tikzpicture}
+  \end{center}
+\end{minipage}
+
+\subsubsection{实用工具}
+
+本节介绍用于检索圆锥曲线关键几何元素（焦点、准线和离心率）的实用函数。
+%This section presents utility functions for retrieving key geometric elements of a conic: its focus, directrix, and eccentricity.
+
+
+\subsubsection{函数 \tkzFct{math}{PA\_dir}}
+\label{ssub:pa_dir}
+
+此函数根据抛物线的焦点及曲线上两点，计算其准线。该方法涉及构造以给定两点为圆心且经过焦点的圆。这两圆的公切线即对应于抛物线可能的准线——\textbf{存在两个解}。
+
+要获得第二个解，只需颠倒返回值的顺序：将 \verb|_, L.dir| 替换为 \verb|L.dir, _|.
+%This function computes the directrix of a parabola, given its focus and two points on the curve.
+%The method involves constructing circles centered at the two given points and passing through the focus.
+%The common tangents to these two circles correspond to the possible directrices of the parabola—two solutions exist.
+%
+%To obtain the second solution, simply reverse the order of the return values: replace \verb|_, L.dir| with \verb|L.dir, _|.
+
+\vspace{1em}
+
+
+\begin{minipage}{.5\textwidth}
+  \begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0, 1)
+ z.B = point(5, 2)
+ z.F = point(2, -1)
+ _, L.dir = PA_dir(z.F, z.A, z.B)
+ CO.PA = conic(z.F, L.dir, 1)
+ PA.curve = CO.PA:points(-5, 5, 50)
+ z.T, z.Tp = L.dir:get()}
+\begin{tikzpicture}[scale = .5]
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth,
+    cyan](PA.curve)
+ \tkzDrawCircles(A,F B,F)
+ \tkzDrawPoints(A,B,F,T,T')
+ \tkzDrawLine(T,T')
+ \tkzLabelPoints(A,B,F,T,T')
+\end{tikzpicture}
+  \end{verbatim}
+\end{minipage}
+\begin{minipage}{.5\textwidth}
+\directlua{
+ init_elements()
+ z.A = point(0, 1)
+ z.B = point(5, 2)
+ z.F = point(2, -1)
+ L.dir1, L.dir = PA_dir(z.F, z.A, z.B)
+ CO.PA = conic(z.F, L.dir, 1)
+ PA.curve = CO.PA:points(-5, 5, 50)
+ z.T, z.Tp = L.dir:get()
+ CO.PA = conic(z.F, L.dir1, 1)
+ PA.curve1 = CO.PA:points(-5, 5, 50)
+ z.U, z.Up = L.dir1:get()
+ }
+  \begin{center}
+\begin{tikzpicture}[scale = .5]
+   \tkzGetNodes
+   \tkzDrawCoordinates[smooth,cyan](PA.curve)
+   \tkzDrawCoordinates[smooth,purple](PA.curve1)
+   \tkzDrawCircles(A,F B,F)
+   \tkzDrawPoints(A,B,F,T,T')
+   \tkzDrawLine(T,T')
+   \tkzDrawLine[purple](U,U')
+   \tkzLabelPoints(A,B,F,T,T',U,U')
+\end{tikzpicture}
+  \end{center}
+\end{minipage}
+
+\subsubsection{函数 \tkzFct{math}{PA\_focus}}
+\label{ssub:_igfct_math_pa__focus}
+
+此函数根据抛物线的准线和曲线上两个点计算抛物线的焦点。
+
+该方法基于构造两个圆，每个圆的圆心位于给定的一个点上，并且与准线相切。如果这样的构造是可能的，那么焦点就对应于这两个圆的其中一个交点。
+%This function computes the focus of a parabola, given its directrix and two points on the curve.
+%
+%The method is based on constructing two circles, each centered at one of the given points and tangent to the directrix.
+%If such a construction is possible, the focus corresponds to one of the intersection points of these two circles.
+
+\vspace{1em}
+
+\begin{minipage}{.5\textwidth}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0, 1)
+ z.B = point(4, 2)
+ z.u = point(2, -1)
+ z.v = point(-2, 0)
+ L.dir = line(z.u, z.v)
+ z.hA = L.dir:projection(z.A)
+ z.hB = L.dir:projection(z.B)
+ z.F, z.G = PA_focus(L.dir, z.A, z.B)
+ CO.PA = conic(z.F, L.dir, 1)
+ PA.curve = CO.PA:points(-5, 5, 50)}
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth,cyan](PA.curve)
+  \tkzDrawCircles(A,hA B,hB)
+  \tkzDrawLines(u,v)
+  \tkzDrawPoints(A,B,u,v,hA,hB,F,G)
+  \tkzLabelPoints(A,B,F,G,u,v)
+\end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{.5\textwidth}
+\directlua{
+init_elements()
+z.A = point(0, 1)
+z.B = point(4, 2)
+z.u = point(2, -1)
+z.v = point(-2, 0)
+L.dir = line(z.u, z.v)
+z.hA = L.dir:projection(z.A)
+z.hB = L.dir:projection(z.B)
+z.F, z.G = PA_focus(L.dir, z.A, z.B)
+CO.PA = conic(z.F, L.dir, 1)
+curve = CO.PA:points(-5, 5, 50)
+CO.PA2 = conic(z.G, L.dir, 1)
+curve2 = CO.PA2:points(-4, 4, 50)
+}
+\begin{center}
+  \begin{tikzpicture}[scale = .75]
+    \tkzGetNodes
+    \tkzDrawCoordinates[smooth,cyan](curve)
+    \tkzDrawCoordinates[smooth,purple](curve2)
+    \tkzDrawCircles(A,hA B,hB)
+    \tkzDrawLines(u,v)
+    \tkzDrawPoints(A,B,u,v,hA,hB,F,G)
+    \tkzLabelPoints(A,B,F,G,u,v)
+  \end{tikzpicture}
+\end{center}
+\end{minipage}
+
+\subsubsection{函数 \tkzFct{math}{HY\_bifocal}}
+\label{ssub:_igfct_math_hy__bifocal}
+
+对于双曲线，这目前是唯一可用的工具，它依赖于双焦点定义。输入包括两个焦点，以及半长轴  \( a \)（即从中心到顶点的距离），或双曲线上的一点。
+%For the hyperbola, this is currently the only available tool, and it relies on the bifocal definition.
+%The inputs are the two foci, along with either the semi-major axis \( a \) (i.e., the distance from the center to a vertex), or a point lying on the hyperbola.
+
+该方法通过应用表征双曲线的标准公式来计算其主要几何属性。
+%The method proceeds by applying standard formulas that characterize a hyperbola to compute its main geometric attributes.
+
+\vspace{1em}
+
+\begin{minipage}{.5\textwidth}
+\begin{verbatim}
+\directlua{
+  init_elements()
+  z.F = point(1, -1)
+  z.G = point(4, 3)
+  z.M = point(6, 2)
+  z.C = tkz.midpoint(z.F,z.G)
+  CO.HY = conic(HY_bifocal(z.G, z.F, z.M))
+  PA.curve = CO.HY:points(-3, 3, 50)
+  z.K = CO.HY.K
+  PA.curveb = CO.HY:points(-3, 3, 50, "swap")}
+\begin{tikzpicture}[scale = .5]
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth,red](PA.curve)
+ \tkzDrawCoordinates[smooth,red](PA.curveb)
+ \tkzDrawSegments[dashed](M,F M,G)
+ \tkzDrawLine(F,G)
+ \tkzDrawPoints[red](M)
+ \tkzDrawPoints(C,F,G,K)
+ \tkzLabelPoints(C,F,G,K)
+\end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{.5\textwidth}
+\directlua{
+  init_elements()
+  z.F = point(1, -1)
+  z.G = point(4, 3)
+  z.M = point(6, 2)
+  z.C = tkz.midpoint(z.F,z.G)
+  CO.HY = conic(HY_bifocal(z.G, z.F, z.M))
+  PA.curve = CO.HY:points(-3, 3, 50)
+  z.K = CO.HY.K
+  PA.curveb = CO.HY:points(-3, 3, 50, "swap")}
+  \begin{center}
+    \begin{tikzpicture}[scale = .75]
+    \tkzGetNodes
+    \tkzDrawCoordinates[smooth,red](PA.curve)
+    \tkzDrawCoordinates[smooth,red](PA.curveb)
+    \tkzDrawSegments[dashed](M,F M,G)
+     \tkzDrawLine(F,G)
+     \tkzDrawPoints[red](M)
+     \tkzDrawPoints(C,F,G,K)
+      \tkzLabelPoints(C,F,G,K,M)
+    \end{tikzpicture}
+  \end{center}
+\end{minipage}
+
+\subsubsection{函数 \tkzFct{math}{EL\_bifocal}}
+\label{ssub:_igfct_math_el__bifocal}
+
+对于椭圆，有两种方法可供选择。第一种方法， \code{EL\_bifocal}，其原理与双曲线相同：它采用椭圆的双焦点定义。
+%For the ellipse, two methods are available.
+%The first one, \code{EL\_bifocal}, follows the same principle as for the hyperbola: it uses the bifocal definition of the ellipse.
+
+此函数的输入为两个焦点以及半长轴 \( a \) 或椭圆上的一个点。然后，利用标准的双焦点关系计算出椭圆的主要属性。
+%This function takes as input the two foci and either the semi-major axis \( a \) or a point on the ellipse.
+%The main attributes of the ellipse are then computed using the standard bifocal relationships.
+
+\vspace{1em}
+
+
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.F = point(1, -1)
+ z.G = point(4, 3)
+ z.M = point(2, 4)
+ z.C = tkz.midpoint(z.F, z.G)
+ local a = (tkz.length(z.F, z.M) + tkz.length(z.G, z.M)) / 2
+ CO.EL = conic(EL_bifocal(z.F, z.G, z.M))
+ PA.curve = CO.EL:points(0, 1, 100)
+ L.dir = CO.EL.directrix
+ z.K = CO.EL.K
+ z.Kp = z.C:symmetry(z.K)
+ z.u, z.v = CO.EL.minor_axis:get()
+ z.r, z.s = CO.EL.directrix:get()}
+\begin{tikzpicture}[scale = .5]
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth](PA.curve)
+ \tkzDrawLines[add = .5 and .5](K,K' u,v r,s)
+ \tkzDrawSegments[dashed](M,F M,G)
+ \tkzDrawPoints(C,F,K,K',G,M)
+ \tkzLabelPoints(C,F,K,K',G,M)
+\end{tikzpicture}
+\end{verbatim}
+
+
+\directlua{
+ init_elements()
+ z.F = point(1, -1)
+ z.G = point(4, 3)
+ z.M = point(2, 4)
+ z.C = tkz.midpoint(z.F, z.G)
+ local a = (tkz.length(z.F, z.M) + tkz.length(z.G, z.M)) / 2
+ CO.EL = conic(EL_bifocal(z.F, z.G, z.M))
+ PA.curve = CO.EL:points(0, 1, 100)
+ L.dir = CO.EL.directrix
+ z.K = CO.EL.K
+ z.Kp = z.C:symmetry(z.K)
+ z.u, z.v = CO.EL.minor_axis:get()
+ z.r, z.s = CO.EL.directrix:get()}
+  \begin{center}
+    \begin{tikzpicture}[scale = .5]
+     \tkzGetNodes
+     \tkzDrawCoordinates[smooth](PA.curve)
+     \tkzDrawLines[add = .5 and .5](K,K' u,v r,s)
+     \tkzDrawSegments[dashed](M,F M,G)
+     \tkzDrawPoints(C,F,K,K',G,M)
+     \tkzLabelPoints(C,F,K,K',G,M)
+     \tkzLabelPoints[red](u,v)
+    \end{tikzpicture}
+  \end{center}
+
+\subsubsection{函数 \tkzFct{math}{EL\_points(pt, pt, pt)}}
+\label{ssub:_math_el__points}
+
+第二种方法对应于基于椭圆中心、一个顶点和一个共顶点的经典方法。函数 \code{EL\_points} 将这三个点作为参数，并计算椭圆的所有必要属性。
+%The second method corresponds to the classical approach based on the center, a vertex, and a covertex of the ellipse.
+%The function \code{EL\_points} takes these three points as arguments and computes all necessary attributes of the ellipse.
+
+这种方法取代了以前手动逐步推导参数的旧方法——那些步骤现在已被浓缩到这个单一函数中。
+%This approach replaces older constructions that manually derived parameters step by step—those lines have now been condensed into this single function.
+
+\vspace{1em}
+
+\begin{minipage}{.5\textwidth}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.C = point(1, -1)
+ z.V = point(4, 3)
+  %--orthogonal(3) 是直接构造一个长度为 3 的新向量，并且这个新向量与原始向量垂直。
+ z.W = (z.C - z.V):orthogonal(3):at(z.C)
+ local a = tkz.length(z.C, z.V)
+ local b = tkz.length(z.C, z.W)
+ local c = math.sqrt(a ^ 2 - b ^ 2)
+ local e = c / a
+ axis = line(z.C, z.V)
+   % foci
+ z.F = axis:report(c, z.C)
+ z.G = z.C:symmetry(z.F)
+   % directrix
+ z.K = axis:report(b ^ 2 / c, z.F)
+ z.Kp = axis:report(-b ^ 2 / c, z.G)
+   % major_axis
+ z.u = (z.C - z.K):orthogonal(2):at(z.K)
+ z.v = (z.C - z.K):orthogonal(-2):at(z.K)
+ L.dir = line(z.u, z.v)
+   % axis:ortho_from (z.K)
+ z.r = (z.C - z.Kp):orthogonal(2):at(z.Kp)
+ z.s = (z.C - z.Kp):orthogonal(-2):at(z.Kp)
+   % CO      = conic(z.F,L.dir,e)
+ CO.EL = conic(EL_points(z.C, z.V, z.W))
+ PA.curve = CO.EL:points(0, 1, 100)}
+\begin{tikzpicture}[gridded]
+\tkzGetNodes
+\tkzDrawCoordinates[smooth](PA.curve)
+\tkzDrawLines(u,v r,s K,K')
+\tkzDrawLine(C,V)
+\tkzDrawPoints(V,W,C,F,K,K',G)
+\tkzLabelPoints(V,W,C,F,K,K',G)
+\end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{.5\textwidth}
+\directlua{
+ init_elements()
+ z.C = point(1, -1)
+ z.V = point(4, 3)
+ z.W = (z.C - z.V):orthogonal(3):at(z.C)
+ local a = tkz.length(z.C, z.V)
+ local b = tkz.length(z.C, z.W)
+ local c = math.sqrt(a ^ 2 - b ^ 2)
+ local e = c / a
+ axis = line(z.C, z.V)
+   % foci
+ z.F = axis:report(c, z.C)
+ z.G = z.C:symmetry(z.F)
+   % directrix
+ z.K = axis:report(b ^ 2 / c, z.F)
+ z.Kp = axis:report(-b ^ 2 / c, z.G)
+   % major_axis
+ z.u = (z.C - z.K):orthogonal(2):at(z.K)
+ z.v = (z.C - z.K):orthogonal(-2):at(z.K)
+ L.dir = line(z.u, z.v)
+   % axis : ortho_from(z.K)
+ z.r = (z.C - z.Kp):orthogonal(2):at(z.Kp)
+ z.s = (z.C - z.Kp):orthogonal(-2):at(z.Kp)
+   % CO      = conic(z.F,L.dir,e)
+ CO.EL = conic(EL_points(z.C, z.V, z.W))
+ PA.curve = CO.EL:points(0, 1, 100)}
+  \begin{center}
+    \begin{tikzpicture}[scale =.5]
+    \tkzGetNodes
+    \tkzDrawCoordinates[smooth](PA.curve)
+    \tkzDrawLines(u,v r,s K,K')
+    \tkzDrawLine(C,V)
+    \tkzDrawPoints(V,W,C,F,K,K',G)
+    \tkzLabelPoints(V,W,C,F,K,K',G)
+    \end{tikzpicture}
+  \end{center}
+\end{minipage}
+
+\subsubsection{函数 \tkzFct{conic}{EL\_radii(pt, ra, rb, slope)}}
+\label{ssub:function_radii}
+
+此函数根据椭圆的中心(\code{pt})、两个半径（\( ra \) 和  \( rb \)）以及主轴的斜率来定义椭圆。与之前的方法不同，之前的方法中倾斜角是隐式地由中心和一个顶点的位置确定的，而在这里，必须显式地将斜率作为参数提供。
+
+当椭圆由其几何参数而非曲线上特定点定义时，这种方法很有用。
+%This function defines an ellipse from its center (\code{pt}), its two radii (\( ra \) and \( rb \)), and the slope of its principal axis.
+%Unlike the previous method, where the inclination was implicitly determined from the positions of the center and a vertex, here the slope must be explicitly provided as an argument.
+
+%This approach is useful when the ellipse is defined by its geometric parameters rather than specific points on the curve.
+
+\vspace{1em}
+下面的例子图形中的椭圆也叫垂足内切椭圆(\code{orthic inellipse})，可通过\code{CO =T.ABC:orthic\_inellipse()}来构造。参见三角形方法\code{orthic\_inellipse}[\ref{ssub:method_triangle_orthic__inellipse}].
+
+\begin{tkzexample}[vbox]
+\directlua{
+ z.A = point(0, 0)
+ z.B = point(6, 0)
+ z.C = point(1, 5)
+ T.ABC = triangle(z.A, z.B, z.C)
+ z.H = T.ABC.orthocenter
+ z.O = T.ABC.circumcenter
+ T.orthic = T.ABC:orthic()
+ z.K = T.ABC:symmedian_point()
+ z.Ha, z.Hb, z.Hc = T.orthic:get()
+ z.a, z.b, z.c = T.ABC:tangential():get()
+ z.p, z.q, z.r = T.ABC:circumcevian(z.H):get()
+ z.Sa, z.Sb = z.K:symmetry(z.Ha,z.Hb)
+ local coefficients = search_ellipse("Ha", "Hb", "Hc", "Sa", "Sb")
+ local center, ra, rb, angle = ellipse_axes_angle(coefficients)
+ CO.EL = conic(EL_radii(center, ra, rb, angle))
+ % or CO.EL = conic(EL_radii(ellipse_axes_angle(coefficients)))
+ PA.curve = CO.EL:points(0, 1, 100)}
+
+\begin{center}
+  \begin{tikzpicture}[gridded,scale =1.20]
+    \tkzGetNodes
+    \tkzDrawCoordinates[smooth,red](PA.curve)
+    \tkzDrawPolygons[red](A,B,C)
+    \tkzDrawPoints(A,B,C,K,Ha,Hb,Hc)
+    \tkzDrawSegments[red](C,Hc B,Hb A,Ha)
+    \tkzDrawPolygons[blue](Ha,Hb,Hc)
+    \tkzLabelPoints(A,B)
+    \tkzLabelPoints[above](C)
+    \tkzLabelPoints[font=\small,left](Hb)
+    \tkzLabelPoints[font=\small](Hc)
+    \tkzLabelPoints[font=\small](Ha)
+    \tkzDrawPoints[red](H,O,K,Sa,Sb)
+    \tkzLabelPoints[red](H,O,K,Sa,Sb)
+  \end{tikzpicture}
+\end{center}
+\end{tkzexample}
+
+\subsubsection{函数 \tkzFct{matrix}{search\_ellipse(s1, s2, s3, s4, s5)}}
+\label{ssub:search_ellipse}
+
+此函数最终将被重命名为 \code{five\_points}，目前仅限于椭圆。
+%This function, which will eventually be renamed \code{five\_points}, is currently limited to ellipses.
+
+给定位于椭圆上的五个点，计算一般圆锥曲线方程的系数
+%Given five points lying on an ellipse, it computes the coefficients of the general conic equation
+\[
+f(x, y) = Ax^2 + Bxy + Cy^2 + Dx + Ey + F,
+\]
+通过使用高斯-约旦(Gauss–Jordan)消元法求解线性方程组。第六个系数 \( F \) 固定为 \( 1 \)，从而将未知数的个数减少到五个。
+%by solving a linear system using Gauss–Jordan elimination.
+%The sixth coefficient \( F \) is fixed to \( 1 \), reducing the number of unknowns to five.
+
+参数是点的*名称*（以字符串形式），而不是点本身。该方法构建一个线性方程组，其中每个点都满足上述方程，然后求解该方程组以确定 \( A, B, C, D, E \) 的值。
+
+结果存储在一个表中，以点的名称作为索引。您可以像示例中所示那样手动检索这些系数，但使用此输出的函数也可以直接访问该表，从而更方便地进行操作。
+%The arguments are the *names* of the points (as strings), not the points themselves. The method builds a linear system where each point satisfies the equation above, then solves it to find the values of \( A, B, C, D, E \).
+
+%The results are stored in a table, indexed by the point names. You can retrieve the coefficients manually, as shown in the example, but functions using this output can also directly access the table, making it easier to work with.
+
+\vspace{1em}
+
+\begin{tkzexample}[latex=.35\textwidth]
+\directlua{
+ z.P = point(4, 3)
+ z.Q = point(0.2, 2)
+ z.R = point(0.4, 0)
+ z.S = point(3, 1.5)
+ z.T = point(2, 4)
+ local coefficients = search_ellipse("P", "Q", "R", "S", "T")
+ local A, B, C, D, E, F =
+     coefficients.A, coefficients.B,
+     coefficients.C, coefficients.D,
+     coefficients.E, coefficients.F
+
+ tex.print(" A = "..A)
+ tex.print('\\\\')
+ tex.print("B = "..B)
+ tex.print('\\\\')
+ tex.print("C = "..C)
+ tex.print('\\\\')
+ tex.print("D = "..D)
+ tex.print('\\\\')
+ tex.print("E = "..E)
+ tex.print('\\\\')
+ tex.print("F = "..F)}
+\end{tkzexample}
+
+\subsubsection{函数 \tkzFct{conic}{ellipse\_axes\_angle(t)}}
+\label{ssub:function_ellipse_axes_angle}
+
+此函数是对前一个函数的补充。一旦确定了椭圆的一般方程，就有必要提取关键的几何特征——例如中心、半径以及主轴的倾斜角——以便于处理椭圆(\code{ellipse})对象。
+%This function complements the previous one.
+%Once the general equation of the ellipse has been determined, it becomes necessary to extract key geometric characteristics—such as the center, the radii, and the inclination of the principal axis—in order to work with the \code{ellipse} object.
+
+要检索这些属性，只需将系数表（由 \code{search\_ellipse} 返回）传递给此函数。它将计算并返回所有必要的参数，以供进一步使用。
+%To retrieve these attributes, simply pass the table of coefficients (as returned by \code{search\_ellipse}) to this function.
+%It will compute and return all the necessary parameters for further use.
+
+\vspace{1em}
+
+ \begin{minipage}{.3\textwidth}
+ \directlua{
+  init_elements()
+  z.A = point(3, 3)
+  z.D = point(0.2, 2)
+  z.C = point(0.4, 0)
+  z.B = point(3, 1)
+  z.E = point(2, 4)
+  local coefficients = search_ellipse("A", "B", "C", "D", "E")
+  local center,
+   ra, rb, angle = ellipse_axes_angle(coefficients)
+  z.W = center
+  CO.EL = conic(EL_radii(center, ra, rb, angle))
+  PA.curve = CO.EL:points(0, 1, 100)}
+ \begin{tikzpicture}[gridded]
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth,red](PA.curve)
+  \tkzDrawPolygons[red](A,B,C,D,E)
+  \tkzDrawPoints(A,B,C,D,E,W)
+  \tkzLabelPoints[left](C,D)
+  \tkzLabelPoints[right](A,B)
+  \tkzLabelPoints[above](E)
+  \tkzLabelPoints(W)
+ \end{tikzpicture}
+ \end{minipage}
+ \begin{minipage}{.7\textwidth}
+ \begin{tkzexample}[code only]
+ \directlua{
+  init_elements()
+  z.A = point(3, 3)
+  z.D = point(0.2, 2)
+  z.C = point(0.4, 0)
+  z.B = point(3, 1)
+  z.E = point(2, 4)
+  local coefficients = search_ellipse("A", "B", "C", "D", "E")
+  local center, ra, rb,
+  angle = ellipse_axes_angle(coefficients)
+  z.W = center
+  CO.EL = conic(EL_radii(center, ra, rb, angle))
+  PA.curve = CO.EL:points(0, 1, 100)}
+ \end{tkzexample}
+ \end{minipage}
+
+\subsubsection{函数 \tkzFct{conic}{test\_ellipse(pt, t)}}
+\label{ssub:function_test_ellipse}
+
+此函数检查给定点 \code{pt} 是否位于由表 \code{t} 中存储的系数定义的一般方程所表示的椭圆上。
+%This function checks whether a given point \code{pt} lies on the ellipse whose general equation is defined by the coefficients stored in table \code{t}.
+
+它使用表 \code{t} 中的值，在点的坐标处评估方程%It evaluates the equation
+\[
+f(x, y) = Ax^2 + Bxy + Cy^2 + Dx + Ey + F
+\]
+%at the coordinates of the point, using the values from the table \code{t}.
+
+这对于验证一个点是否满足先前计算出的椭圆方程特别有用。例如，该函数可用于根据以下方程定义的椭圆来测试一个点：
+%This is particularly useful for verifying whether a point satisfies the equation of a previously computed ellipse.
+%For example, the function can be used to test a point against the ellipse defined by the equation
+\[
+2x^2 + xy + y^2 - 5x - 2y + 1 = 0.
+\]
+它返回把该点坐标代入函数所得的值。
+\vspace{1em}
+
+\begin{minipage}{.4\textwidth}
+\directlua{
+ init_elements()
+ coefficients = {A = 2, B = 1, C = 1, D = -5, E = -2, F = 1}
+ z.A = point(0, 1)
+ if test_ellipse(z.A,coefficients)==0 then answer = "yes" end
+ tex.print("A on the ellipse ?"..answer)
+ local center, ra, rb,
+ angle = ellipse_axes_angle(coefficients)
+ z.W = center
+ CO.EL = conic(EL_radii(center, ra, rb, angle))
+ PA.curve = CO.EL:points(0, 1, 100)}
+\begin{tikzpicture}[gridded]
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth,red](PA.curve)
+  \tkzDrawPoints(A,W)
+  \tkzLabelPoints(A,W)
+\end{tikzpicture}
+\end{minipage}
+\begin{minipage}{.6\textwidth}
+\begin{tkzexample}[code only]
+\directlua{
+ init_elements()
+ coefficients = {A = 2, B = 1, C = 1, D = -5, E = -2, F = 1}
+ z.A = point(0, 1)
+ if test_ellipse(z.A,coefficients)==0 then
+   answer = "在" end
+ tex.print("A 是否在椭圆上 ?"..answer)
+ local center, ra, rb,
+ angle = ellipse_axes_angle(coefficients)
+ z.W = center
+ CO.EL = conic(EL_radii(center, ra, rb, angle))
+ PA.curve = CO.EL:points(0, 1, 100)}
+\end{tkzexample}
+\end{minipage}
+
+\subsubsection{函数 \tkzFct{conic}{search\_center\_ellipse(t)}}
+\label{ssub:function_search_center_ellipse}
+
+此函数根据椭圆的一般方程计算其中心。参数 \code{t} 是一个包含二次曲线方程系数 \( A, B, C, D, E, F \) 的表。通过求解对应于偏导数 \( \partial f / \partial x = 0 \) 和 \( \partial f / \partial y = 0 \) 的\code{t}方程组，可得到中心坐标。
+%This function computes the center of an ellipse from its general equation.
+%The argument \code{t} is a table containing the coefficients \( A, B, C, D, E, F \) of the conic equation.
+%The center is obtained by solving the system of equations corresponding to the partial derivatives \( \partial f / \partial x = 0 \) and \( \partial f / \partial y = 0 \).
+
+\vspace{1em}
+
+
+\begin{minipage}{.3\textwidth}
+\directlua{
+ coefficients = {A = .75, B = 1, C = 2, D = -5, E = -4, F = 4}
+ local center = search_center_ellipse(coefficients)
+ z.W = center
+ local c, ra, rb,
+ angle = ellipse_axes_angle(coefficients)
+ CO.EL = conic(EL_radii(center, ra, rb, angle))
+ PA.curve = CO.EL:points(0, 1, 100)}
+\begin{tikzpicture}[gridded,scale=.75]
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth,red](PA.curve)
+  \tkzDrawPoints(W)
+  \tkzLabelPoints(W)
+\end{tikzpicture}
+\end{minipage}
+\begin{minipage}{.7\textwidth}
+\begin{tkzexample}[code only]
+\directlua{
+ coefficients = {A = .75, B = 1, C = 2, D = -5, E = -4, F = 4}
+ local center = search_center_ellipse(coefficients)
+ z.W = center
+ local c, ra, rb,
+ angle = ellipse_axes_angle(coefficients)
+ CO.EL = conic(EL_radii(center, ra, rb, angle))
+ cPA.urve = CO.EL:points(0, 1, 100)}
+\end{tkzexample}
+\end{minipage}
+
+
+
+\subsubsection{\tkzMeth{conic}{asymptotes()}方法}
+\label{ssub:conic_asymptotes}
+
+此方法可计算双曲线的渐近线。对于其他类型的圆锥曲线（椭圆或抛物线），不定义渐近线，并会引发错误。
+%This method computes the asymptotes of a conic when the conic is a
+%\emph{hyperbola}.
+%For other types of conics (ellipse or parabola), asymptotes are not defined
+%and an error is raised.
+
+\medskip
+
+\texttt{描述: }
+描述: 当圆锥曲线为双曲线时，此方法计算其渐近线。对于其他类型的圆锥曲线（椭圆或抛物线），不定义渐近线，并会引发错误。
+%This method computes the asymptotes of a conic when the conic is a
+%\emph{hyperbola}.
+%For other types of conics (ellipse or parabola), asymptotes are not defined
+%and an error is raised.
+
+\medskip
+
+设 $\mathcal{H}$ 是一条以 $O$ 为圆心、半长轴 $a$ 和半短轴 $b$ 为参数的双曲线。$\mathcal{H}$ 的渐近线是两条通过中心 $O$ 且相对于主轴的斜率分别为 $\pm \tfrac{b}{a}$ 的直线。
+
+该方法以几何方式构造这些渐近线：
+%Let $\mathcal{H}$ be a hyperbola with center $O$, semi-major axis $a$ and
+%semi-minor axis $b$.
+%The asymptotes of $\mathcal{H}$ are the two straight lines passing through the
+%center $O$ and having slopes $\pm \tfrac{b}{a}$ with respect to the principal
+%axis.
+
+%The method constructs these asymptotes geometrically:
+\begin{itemize}
+  \item 在双曲线的横轴上计算一个点 $P$，
+%  a point $P$ is computed on the transverse axis of the hyperbola,
+  \item 在 $P$ 处构造两个垂直于主轴并按 $b$ 缩放的方向，
+%  two directions orthogonal to the principal axis and scaled by $b$ are constructed at $P$,
+  \item 相应的点关于中心对称以定义两条直线。
+%  the corresponding points are symmetrized with respect to the center
+%        in order to define two straight lines.
+\end{itemize}
+
+\medskip
+
+\texttt{语法:}
+
+\begin{verbatim}
+L.a1, L.a2 = C:asymptotes()
+\end{verbatim}
+
+\medskip
+
+\texttt{参数: }
+无.
+
+\medskip
+
+\texttt{返回值: }
+
+如果圆锥曲线是双曲线，该方法返回两个 \texttt{line} 类型的对象：
+%If the conic is an hyperbola, the method returns two objects of type
+%\texttt{line}:
+
+\begin{itemize}
+  \item \texttt{L.a1}: 第一条渐近线，
+  \item \texttt{L.a2}: 第二条渐近线。
+\end{itemize}
+
+如果圆锥曲线不是双曲线，则会引发错误。
+%If the conic is not an hyperbola, an error is raised.
+
+\medskip
+
+\texttt{示例:}
+
+\begin{tkzexample}[vbox]
+\directlua{
+  init_elements()
+  z.A = point(-2, -1)
+  z.B = point(4, 0)
+  L.AB = line(z.A, z.B)
+  z.F = point(0, -3)
+  CO.HY  = conic(z.F, L.AB, 2)
+  curve  = CO.HY:points(-5, 5, 50)
+  curveb = CO.HY:points(-5, 5, 50, "swap")
+  z.K = CO.HY.K
+  z.S = CO.HY.vertex
+  z.O = CO.HY.center
+  z.X = CO.HY:point(1)
+  L.A1, L.A2 = CO.HY:asymptotes()
+  z.u1, z.v1 = L.A1:get()
+  z.u2, z.v2 = L.A2:get()
+}
+\begin{tikzpicture}
+\tkzGetNodes
+\tkzDrawCoordinates[smooth,green](curve)
+\tkzDrawCoordinates[smooth,cyan](curveb)
+\tkzDrawPoint[mark=ball,ball color=red](X)
+\tkzDrawLines[purple](A,B F,K)
+\tkzDrawLines[red,thick,add=.5 and .5](u1,v1 u2,v2)
+\tkzDrawPoints(A,B,F,K,S)
+\tkzLabelPoints(A,B,F,K,S)
+\end{tikzpicture}
+\end{tkzexample}
+
+\medskip
+
+\texttt{备注: }
+渐近线被表示为无限直线。它们与所选双曲线的参数化方式无关，仅取决于双曲线的几何定义。
+%The asymptotes are returned as infinite straight lines.
+%They are independent of the chosen parametrization of the hyperbola and
+%depend only on its geometric definition.
+
+\subsection{绘制圆锥曲线示例}
+
+\subsubsection{绘制椭圆}
+
+
+常用如下方法：
+\begin{enumerate}
+	\item 利用 \code{new(pt,L,e)} 方法，其中\code{pt}是焦点，\code{L}是准线，\code{e}是离心率。
+	
+	\item 利用函数 \code{EL\_bifocal(pt,pt,pt or a)}，其中，三个\code{pt}表示两个焦点，和椭圆上一点，或\code{a} 表示椭圆的半长轴长。
+	
+	\item  利用函数 \code{EL\_points(pt,pt,pt)} ，其中，三个\code{pt} 表示中心，主顶点和次顶点。
+	
+	\item 利用函数 \code{EL\_radii(pt,ra,rb,slope)} ，其中，\code{pt} 是中心，\code{ra}和\code{rb}是两个半径，\code{slope}是主轴的倾斜角。
+	
+	\item 利用函数 \code{EL\_five\_points(z1,z2,z3,z4,z5)}
+	
+	\item 利用函数 \code{search\_ellipse(s1,s2,s3,s4,s5)} 和 \code{ellipse\_axis\_angle(t)} ，先用第一个函数由椭圆上5个点来确定椭圆方程$f(x,y) = A x^2 + B xy + C y^2 + D x + E y + 1$ 中5个系数。再利用第二个函数根据系数确定椭圆的中心，两个半径及主轴的倾斜角。最后用函数\code{EL\_radii(pt,ra,rb,slope)}来确定椭圆。
+	
+	\item 可直接利用函数 \code{search\_center\_ellipse(t)} 直接确定中心，两个半径和倾斜角。其中\code{t} 是5个系数的列表。
+	
+.\end{enumerate}
+
+\begin{verbatim}
+	function EL_five_points(z1,z2,z3,z4,z5)
+		local coefficients = search_ellipse_(z1,z2,z3,z4,z5)
+	if coefficients == nil then
+		tex.error("ellipse_inscribed: unable to determine the conic.")
+		return nil
+	end
+\end{verbatim}
+
+\begin{Verbatim}[]
+	function search_ellipse_(...)
+			local function create_coordinates_table_(...)
+			local T = {}
+			local pointNames = { ... }
+			
+			for i, name in pairs(pointNames) do
+			T[i] = { name.re, name.im }
+			end
+			return T
+		end
+		Names = { ... }
+		points = create_coordinates_table_(table.unpack(Names))
+		local ma = matrix.create(5, 6)
+		for i, point in ipairs(points) do
+			local x, y = point[1], point[2]
+			ma.set[i][1] = x * x
+			ma.set[i][2] = x * y
+			ma.set[i][3] = y * y
+			ma.set[i][4] = x
+			ma.set[i][5] = y
+			ma.set[i][6] = 1
+		end
+		local mm = ma:gauss_jordan()
+		local coefficients = {}
+		for i = 1, 5 do
+			coefficients[i] = -mm.set[i][6]
+		end
+		table.insert(coefficients, 1)
+		local A = coefficients[1]
+		local B = coefficients[2]
+		local C = coefficients[3]
+		local D = coefficients[4]
+		local E = coefficients[5]
+		local F = coefficients[6]
+		return { A = A, B = B, C = C, D = D, E = E, F = F }
+	end
+\end{Verbatim}
+
+例1 焦点，准线，离心率。\code{conic: new ( 焦点, 准线,离心率 )}或\code{conic( 焦点, 准线,离心率 )},参见\ref{sub:creating_a_conic}
+\begin{Verbatim}[]
+	\directlua{
+	init_elements()
+	a,c = 5,3
+	e = c/a
+	d = a^2/c
+	z.F1 = point(c,0)
+	z.K = point(d,0)
+	z.u =z.K:north(4)
+	z.v =z.K:south(4)
+	L.dir = line(z.u,z.v)
+	CO.el = conic(z.F1,L.dir,e)
+	PA.el = CO.el:points(0,1,100)
+	}
+\end{Verbatim}
+\begin{mybox}
+\directlua{
+init_elements()
+a,c = 5,3
+e = c/a
+d = a^2/c
+z.F1 = point(c,0)
+z.K = point(d,0)
+z.u =z.K:north(4)
+z.v =z.K:south(4)
+L.dir = line(z.u,z.v)
+CO.el = conic(z.F1,L.dir,e)
+PA.el = CO.el:points(0,1,100)
+}
+\begin{tkzexample}[latex=6cm,overhang]
+\begin{tikzpicture}[scale=0.5]
+	\tkzGetNodes
+	\tkzDrawCoordinates[red](PA.el)
+	\tkzInit[xmax=5.5,xmin=-5.5,ymax=4.5,ymin=-4.5]
+	\tkzDrawX\tkzDrawY
+	\tkzDrawPoints(F1,K)
+	\tkzLabelPoints(F1,K)
+	\tkzDrawLines[add=-0.1 and -0.1,thick,blue](u,v)
+\end{tikzpicture}	
+\end{tkzexample}
+\end{mybox}
+
+例2 焦点，焦点 和椭圆上一点（或 $a$）。\code{EL\_bifocal(z.F1,z.F2,z.A或a)}，\code{conic(EL\_bifocal(z.F1,z.F2,z.A或a))}，参见\ref{ssub:_igfct_math_el__bifocal}
+\begin{Verbatim}[,]
+	\directlua{
+	init_elements()
+	z.F1 = point(-3,0)
+	z.F2 = point(3,0)
+	z.A = point(1,4)
+	CO.el = conic(EL_bifocal(z.F2,z.F1,5))
+	PA.el = CO.el:points(0,1,100)
+	L.dir = CO.el.directrix
+	z.u,z.v = L.dir:get()
+	L.co = CO.el.minor_axis
+	z.up,z.vp = L.co:reflection(z.u,z.v)
+	}
+\end{Verbatim}
+\begin{myredbox}
+\directlua{
+init_elements()
+z.F1 = point(-3,0)
+z.F2 = point(3,0)
+z.A = point(1,4)
+CO.el = conic(EL_bifocal(z.F2,z.F1,5))
+PA.el = CO.el:points(0,1,100)
+L.dir = CO.el.directrix
+z.u,z.v = L.dir:get()
+L.co = CO.el.minor_axis
+z.up,z.vp = L.co:reflection(z.u,z.v)
+}
+\begin{tkzexample}[latex=6cm,overhang]
+\begin{tikzpicture}[scale=0.4]
+	\tkzGetNodes
+	\tkzDrawCoordinates[red](PA.el)
+	\tkzInit[xmax=5.5,xmin=-5.5,ymax=4.5,ymin=-4.5]
+	\tkzDrawX\tkzDrawY
+	\tkzDrawPoints(F1,F2,A)
+	\tkzLabelPoints(F1,F2,A)
+	\tkzDrawLines[add=-0.1 and -0.1,thick,blue](u,v u',v')	
+\end{tikzpicture}	
+\end{tkzexample}
+\end{myredbox}
+
+例3 中心，两个顶点 \code{EL\_points(中心，主顶点，次顶点)},\code{conic(EL\_points(z.O,z.A,z.B))},见\ref{ssub:_igfct_math_el__bifocal}
+
+\begin{Verbatim}[]
+\directlua{
+init_elements()
+z.O = point(0,0)
+z.A = point(5,0)
+z.B = point(0,4)
+CO.el = conic(EL_points(z.O,z.A,z.B))
+PA.el = CO.el:points(0,1,100)
+L.dir = CO.el.directrix
+z.u,z.v = L.dir:get()
+}	
+\end{Verbatim}
+
+\begin{mybox}
+\directlua{
+init_elements()
+z.O = point(0,0)
+z.A = point(5,0)
+z.B = point(0,4)
+CO.el = conic(EL_points(z.O,z.A,z.B))
+PA.el = CO.el:points(0,1,100)
+L.dir = CO.el.directrix
+z.u,z.v = L.dir:get()
+}
+\begin{tkzexample}[latex=6cm,overhang]
+\begin{tikzpicture}[scale=0.5]
+	\tkzGetNodes
+	\tkzDrawCoordinates[cyan,thick](PA.el)
+	\tkzInit[xmax=5.5,xmin=-5.5,ymax=4.5,ymin=-4.5]
+	\tkzDrawX\tkzDrawY
+	\tkzDrawPoints(O,A,B)
+	\tkzLabelPoints(O,A,B)
+	\tkzDrawLines[add=-0.1 and -0.1,thick,blue](u,v)
+\end{tikzpicture}
+\end{tkzexample}
+\end{mybox}
+
+例4 中心，长半轴长，短半轴长，和主轴倾斜角\code{EL\_radii(pt,ra,rb,slope)},\code{conic(EL\_radii(中心，长半轴长，短半轴长，主轴倾斜角))},见\ref{ssub:function_radii}
+\begin{Verbatim}[]
+\directlua{
+init_elements()
+z.O = point(0,0)
+a,b,slope = 5,4,0
+CO.el = conic(EL_radii(z.O,a,b,slope))
+PA.el = CO.el:points(0,1,100)
+L.dir = CO.el.directrix
+z.u,z.v =L.dir:get()
+}
+\end{Verbatim}
+
+\begin{myredbox}
+\directlua{
+init_elements()
+z.O = point(0,0)
+a,b,slope = 5,4,0
+CO.el = conic(EL_radii(z.O,a,b,slope))
+PA.el = CO.el:points(0,1,100)
+L.dir = CO.el.directrix
+z.u,z.v =L.dir:get()
+}
+\begin{tkzexample}[latex=6cm,overhang]
+\begin{tikzpicture}[scale=0.5]
+\tkzGetNodes
+\tkzDrawCoordinates[red,thick](PA.el)
+\tkzInit[xmax=5.5,xmin=-5.5,ymax=4.5,ymin=-4.5]
+\tkzDrawX\tkzDrawY
+\tkzDrawPoints(O)
+\tkzLabelPoints(O)
+\tkzDrawLines[add=-0.1 and -0.1,thick,blue](u,v)
+\end{tikzpicture}
+\end{tkzexample}
+\end{myredbox}
+
+例5 五点 \code{search\_ellipse(s1,s2,s3,s4,s5)},\code{conic(search\_ellipse(s1,s2,s3,s4,s5))},见\ref{ssub:search_ellipse}
+\begin{mybox}
+\begin{tkzexample}[]
+\directlua{
+init_elements()
+z.A = point(4, 3)
+z.D = point(0.2, 2)
+z.C = point(0.4, 0)
+z.B = point(3, 1.5)
+z.E = point(2, 4)
+CO.EL = conic:new(EL_five_points(z.A,z.B,z.C,z.D,z.E))
+PA.curve = CO.EL:points(0,1,100)
+}
+\begin{tikzpicture}
+	\tkzGetNodes
+	\tkzDrawCoordinates[smooth,red,thick](PA.curve)
+	\tkzDrawPoints(A,B,C,D,E)
+	\tkzLabelPoints(A,B,C,D,E)
+\end{tikzpicture}
+\end{tkzexample}
+\end{mybox}
+
+例6 五点$\longrightarrow$系数$\longrightarrow$中心，长半轴长，短半轴长，倾斜角
+
+\begin{Verbatim}[]
+\directlua{
+init_elements()
+z.A = point(3, 3)
+z.D = point(0.2, 2)
+z.C = point(0.4, 0)
+z.B = point(3, 1)
+z.E = point(2, 4)
+local coefficients = search_ellipse("A", "B", "C", "D", "E")
+local center, ra, rb,
+angle = ellipse_axes_angle(coefficients)
+z.W = center
+CO.EL = conic(EL_radii(center, ra, rb, angle))
+PA.curve = CO.EL:points(0, 1, 100)}
+\end{Verbatim}
+
+
+\directlua{
+init_elements()
+z.A = point(3, 3)
+z.D = point(0.2, 2)
+z.C = point(0.4, 0)
+z.B = point(3, 1)
+z.E = point(2, 4)
+local coefficients = search_ellipse("A", "B", "C", "D", "E")
+local center, ra, rb,
+angle = ellipse_axes_angle(coefficients)
+z.W = center
+CO.EL = conic(EL_radii(center, ra, rb, angle))
+PA.curve = CO.EL:points(0, 1, 100)}
+\begin{tkzexample}[]
+\begin{tikzpicture}
+	\tkzGetNodes
+	\tkzDrawCoordinates[smooth,red,thick](PA.curve)
+	\tkzDrawPoints(A,B,C,D,E)
+	\tkzLabelPoints(A,B,C,D,E)
+\end{tikzpicture}
+\end{tkzexample}
+
+步骤：(1)给出五个点的坐标：\code{z.A=point(x,y),z.B=...}；(2)函数\code{search\_ellipse("A","B",...)}返回$f(x,y)$的五个系数$A,B,C,D,E$；(3)函数\code{ellipse\_axes\_angle()}，参数为5个系数，返回\code{center,ra,rb,angle}。(4)函数\code{EL\_radii(center,ra,rb,angle)}再返回\code{EL\_points(center\_point,V,CV)}即中心点，顶点，次顶点。(5)\code{EL\_points(center,vertex,covertex)}再返回焦点，准线，和离心率，从而\code{conic(F,L,e)}返回椭圆对象。
+
+\subsubsection{绘制双曲线}
+
+常用如下方法：
+
+\begin{enumerate}
+	\item 利用函数 \code{conic:new(pt,L,e)}，参数为焦点，准线，离心率。
+	
+	\item 利用函数 \code{HY\_bifocal(pt,pt,pt or r)}，参数为两个焦点，或双曲线上一点或半长轴$a$.返回焦点，准线，和离心率。	
+	
+\end{enumerate}
+
+例1 焦点，准线，离心率
+
+\begin{Verbatim}[]
+\directlua{
+init_elements()
+a,c = 2,3
+e = c/a
+d = a^2/c
+z.F = point(c,0)
+z.K = point(d,0)
+z.u = z.K:north(3)
+z.v = z.K:south(3)
+L.dir = line(z.u,z.v)
+CO.hy = conic(z.F,L.dir,e)
+PA.cura = CO.hy:points(-3,3,100)
+PA.curb = CO.hy:points(-3,3,100,"swap")
+}	
+\end{Verbatim}
+\directlua{
+init_elements()
+a,c = 2,3
+e = c/a
+d = a^2/c
+z.F = point(c,0)
+z.K = point(d,0)
+z.u = z.K:north(3)
+z.v = z.K:south(3)
+L.dir = line(z.u,z.v)
+CO.hy = conic(z.F,L.dir,e)
+PA.cura = CO.hy:points(-3,3,100)
+PA.curb = CO.hy:points(-3,3,100,"swap")
+}
+\begin{mybox}
+\begin{tkzexample}[latex=6cm,overhang]
+\begin{tikzpicture}[scale=0.6]
+	\tkzGetNodes
+	\tkzInit[xmax=4,xmin=-4,ymax=4,ymin=-4]
+	\tkzDrawX\tkzDrawY
+	\tkzDrawCoordinates[red,thick](PA.cura)
+	\tkzDrawCoordinates[red,thick,](PA.curb)
+	\tkzDrawLines[add=-0.1 and -0.1,thick,blue](u,v)
+\end{tikzpicture}
+\end{tkzexample}
+\end{mybox}
+
+例2 焦点，焦点，双曲线上一点（或 $a$).
+
+\begin{Verbatim}[]
+\directlua{
+z.F1 = point(-3,0)
+z.F2 = point(3,0)
+z.A = point(2,0)
+CO.hy = conic(HY_bifocal(z.F1,z.F2,z.A))
+PA.cura = CO.hy:points(-3,3,100)
+PA.curb = CO.hy:points(-3,3,100,"swap")
+z.K = CO.hy.K
+L.dir = CO.hy.directrix
+z.u,z.v = L.dir:get()
+L.XY,L.MN = CO.hy:asymptotes()
+z.x,z.y = L.XY:get()
+z.m,z.n = L.MN:get()
+}
+\end{Verbatim}
+\directlua{
+z.F1 = point(-3,0)
+z.F2 = point(3,0)
+z.A = point(2,0)
+CO.hy = conic(HY_bifocal(z.F1,z.F2,z.A))
+PA.cura = CO.hy:points(-3,3,100)
+PA.curb = CO.hy:points(-3,3,100,"swap")
+z.K = CO.hy.K
+L.dir = CO.hy.directrix
+z.u,z.v = L.dir:get()
+L.XY,L.MN = CO.hy:asymptotes()
+z.x,z.y = L.XY:get()
+z.m,z.n = L.MN:get()
+}
+\begin{myredbox}
+\begin{tkzexample}[latex=7cm,overhang]
+\begin{tikzpicture}
+	\tkzGetNodes
+	\tkzInit[xmax=4,xmin=-4,ymax=4,ymin=-4]
+	\tkzDrawX\tkzDrawY
+	\tkzDrawCoordinates[red,thick](PA.cura)
+	\tkzDrawCoordinates[red,thick](PA.curb)
+	\tkzDrawPoints(F1,F2,K)
+	\tkzDrawLine[blue](u,v)
+	\tkzLabelPoints(F2,F1,K)
+	\tkzDrawLines[magenta](x,y m,n)
+\end{tikzpicture}
+\end{tkzexample}
+\end{myredbox}
+
+\subsubsection{绘制抛物线}
+
+常用方法：
+\begin{enumerate}
+	\item 焦点，准线，离心率
+	
+	\item 焦点 和 抛物线上两点：先用函数 \code{PA\_dir(F,A,B)}确定抛物线的准线(一般情况下会有两解)，再用第一种方法。
+	
+	\item 准线 和 抛物线上两点:先用函数 \code{PA\_focus(L.dir,z.A,z.B)}确定抛物线的焦点(一般有两解),再用第一种方法。
+\end{enumerate}
+
+例1 焦点，准线，离心率
+
+\begin{Verbatim}[]
+\directlua{
+z.F = point(1,0)
+z.u = point(-1,2)
+z.v = point(-1,-2)
+L.dir = line(z.u,z.v)
+CO.pa = conic(z.F,L.dir,1)
+PA.cur = CO.pa:points(-4,4,100)
+}
+\end{Verbatim}
+\directlua{
+z.F = point(1,0)
+z.u = point(-1,2)
+z.v = point(-1,-2)
+L.dir = line(z.u,z.v)
+CO.pa = conic(z.F,L.dir,1)
+PA.cur = CO.pa:points(-4,4,100)
+}
+\begin{mybox}
+\begin{tkzexample}[latex=7cm,overhang]
+\begin{tikzpicture}
+	\tkzGetNodes
+	\tkzInit[xmax=4,xmin=-2,ymax=4,ymin=-4]
+	\tkzDrawX
+	\tkzDrawY
+	\tkzDrawCoordinates[red](PA.cur)
+	\tkzDrawPoints(F)
+	\tkzLabelPoints(F)
+	\tkzDrawLines[blue](u,v)
+	\tkzLabelPoint[below left](0,0){O}
+\end{tikzpicture}
+\end{tkzexample}
+\end{mybox}
+
+例2 焦点 和 抛物线上两点
+
+\begin{Verbatim}[]
+\directlua{
+z.F = point(1,0)
+z.A = point(2,1)
+z.B = point(3,-2)
+%准线通常有两条，选取其中一条
+L.UV,_ = PA_dir(z.F,z.A,z.B)
+z.u,z.v = L.UV:get()
+CO.pa = conic(z.F,L.UV,1)
+PA.cur = CO.pa:points(-2,2,100)
+L.axis = CO.pa.major_axis
+z.m,z.n = L.axis:get()
+}
+\end{Verbatim}
+\directlua{
+z.F = point(1,0)
+z.A = point(2,1)
+z.B = point(3,-2)
+L.UV,_ = PA_dir(z.F,z.A,z.B)
+z.u,z.v = L.UV:get()
+CO.pa = conic(z.F,L.UV,1)
+PA.cur = CO.pa:points(-2,2,100)
+L.axis = CO.pa.major_axis
+z.m,z.n = L.axis:get()
+}
+\begin{myredbox}
+\begin{tkzexample}[latex=7cm,overhang]
+\begin{tikzpicture}
+	\tkzGetNodes
+	\tkzInit[xmax=4,xmin=-2,ymax=4,ymin=-4]
+	\tkzDrawX
+	\tkzDrawY
+	\tkzDrawCoordinates[red](PA.cur)
+	\tkzDrawPoints(F)
+	\tkzLabelPoints(F)
+	\tkzDrawLines[blue](u,v)
+	\tkzLabelPoint[below left](0,0){O}
+	\tkzDrawLines[add=3 and 5](m,n)
+	\tkzLabelLine[pos=4,sloped,below](m,n){主轴}
+	\tkzDrawPoints(A,B)
+	\tkzLabelPoints(A,B)
+\end{tikzpicture}
+\end{tkzexample}
+\end{myredbox}
+
+例3 准线 和抛物线上两点
+
+\begin{Verbatim}[]
+\directlua{
+z.u = point(-1,3)
+z.v = point(-1.5,-3)
+L.dir = line(z.u,z.v)
+z.A = point(2,1)
+z.B = point(1,-2)
+z.F = PA_focus(L.dir,z.A,z.B)
+CO.pa = conic(z.F,L.dir,1)
+PA.cur = CO.pa:points(-2,2,100)
+L.axis = CO.pa.major_axis
+z.m,z.n = L.axis:get()
+}
+\end{Verbatim}
+\directlua{
+z.u = point(-1,3)
+z.v = point(-1.5,-3)
+L.dir = line(z.u,z.v)
+z.A = point(2,1)
+z.B = point(1,-2)
+z.F = PA_focus(L.dir,z.A,z.B)
+CO.pa = conic(z.F,L.dir,1)
+PA.cur = CO.pa:points(-2,2,100)
+L.axis = CO.pa.major_axis
+z.m,z.n = L.axis:get()
+}
+
+\begin{myredbox}
+\begin{tkzexample}[latex=7cm,overhang]
+\begin{tikzpicture}
+	\tkzGetNodes
+	\tkzInit[xmax=4,xmin=-2,ymax=4,ymin=-4]
+	\tkzDrawX
+	\tkzDrawY
+	\tkzDrawCoordinates[red](PA.cur)
+	\tkzDrawPoints(F)
+	\tkzLabelPoints(F)
+	\tkzDrawLines[blue](u,v)
+	\tkzLabelPoint[below left](0,0){O}
+	\tkzDrawLines[add=3 and 5](m,n)
+	\tkzLabelLine[pos=4,sloped,below](m,n){major-axis}
+	\tkzDrawPoints(A,B)
+	\tkzLabelPoints(A,B)
+\end{tikzpicture}
+\end{tkzexample}
+\end{myredbox}
+\endinput

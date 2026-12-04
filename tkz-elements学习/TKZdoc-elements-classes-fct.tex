@@ -1,0 +1,439 @@
+%--------------------------------------------------------------------
+\newpage
+\section{\tkzClass{fct}类}
+\label{sec:class_fct}
+
+\tkzClass{fct} 类表示一个实数值函数
+\[
+x \longmapsto f(x)
+\]
+在Lua中定义并求值。一个 \tkzClass{fct} 对象封装了以下两种情况之一：(i) 一个数值表达式（以变量\texttt{x}中的字符串形式给出），或 (ii) 一个可调用的Lua函数，以及用于求值、采样和几何构造的方法。
+%defined and evaluated in Lua. A \tkzClass{fct} object encapsulates either
+%(i) a numerical expression (given as a string in the variable \texttt{x}),
+%or (ii) a callable Lua function, together with methods for evaluation,
+%sampling, and geometric construction.
+
+按照惯例，函数对象存储在名为 \tkzVar{fct}{F} 的 Lua 表中。尽管此名称并非强制要求，但为确保示例和文档的一致性，强烈建议使用 \texttt{F}。 \texttt{F} 的每个条目都将一个符号名称（例如 \texttt{fa}）与类 \tkzClass{fct} 的对象相关联。如果使用自定义表名，则必须手动初始化。如果 \tkzFct{tkz-elements}{init\_elements()} 函数已定义，则会重置 \texttt{F} 表。
+%By convention, function objects are stored in a Lua table named
+%\tkzVar{fct}{F}. Although this name is not mandatory, using \texttt{F} is
+%strongly recommended for consistency across examples and documentation.
+%Each entry of \texttt{F} associates a symbolic name (such as \texttt{fa})
+%with an object of class \tkzClass{fct}. If a custom table name is used, it
+%must be initialized manually. The \tkzFct{tkz-elements}{init\_elements()}
+%function will reset the \texttt{F} table if it has already been defined.
+
+\paragraph{数学表达式}
+ 使用标准 Lua 规则计算定义 \tkzClass{fct} 对象的所有表达式。\tkzClass{fct} 对象可在实数上求值，在区间上采样，转换为 \tkzClass{path} （用于使用 TikZ 绘图），或导出到数据文件。
+% All expressions defining a \tkzClass{fct} object are evaluated using standard
+%Lua rules. A \tkzClass{fct} object can be evaluated at a real number, sampled on an
+%interval, converted into a \tkzClass{path} (for drawing with TikZ), or exported
+%to a data file.
+
+\paragraph{重要.}
+在函数和参数化函数定义中（\tkzClass{fct} 和 \tkzClass{pfct}），表达式必须使用标准数学符号书写。不得使用 Lua 前缀  \texttt{math.}。
+%In function and parametric function definitions
+%(\tkzClass{fct} and \tkzClass{pfct}),
+%expressions must be written using standard mathematical notation.
+%The Lua prefix \texttt{math.} must \emph{not} be used.
+
+相比之下，在所有其他方法和 Lua 代码片段中， \tkzNamePack{tkz-elements} 使用的是标准 Lua 语法，每当调用 Lua 数学函数时，都必须使用前缀 \texttt{math.}。为方便起见，用户可以在其 Lua 代码中定义局部别名，例如 \code{local sin, cos, pi = math.sin, math.cos, math.pi}.
+%In contrast, in all other methods and Lua code fragments of
+%\tkzNamePack{tkz-elements},
+%standard Lua syntax applies, and the use of the prefix \texttt{math.}
+%is required whenever a Lua mathematical function is called. For convenience, users may define local aliases in their Lua code, such as
+%\code{local sin, cos, pi = math.sin, math.cos, math.pi}.
+
+
+\medskip
+正确:
+\begin{verbatim}
+sin(x), exp(-x^2)
+\end{verbatim}
+
+不正确 (在 \tkzClass{fct} 和 \tkzClass{pfct}中):
+\begin{verbatim}
+math.sin(x), math.exp(-x^2)
+\end{verbatim}
+
+\subsection{类 fct 的方法}
+\tkzClass{fct} 类提供了一组紧凑的方法，其核心包括： \emph{(i)} 创建函数对象， \emph{(ii)} 求值，以及 \emph{(iii)}  生成一个 \tkzClass{path} 或数据文件。
+%The \tkzClass{fct} class offers a compact set of methods, centered around:
+%\emph{(i)} creating a function object, \emph{(ii)} evaluating it, and
+%\emph{(iii)} producing a \tkzClass{path} or a data file.
+
+\vspace{1em}
+
+\bgroup
+\small
+\captionof{table}{fct methods.}\label{fct:methods}
+\begin{tabular}{ll}
+\toprule
+\texttt{方法} & \texttt{参考} \\
+\midrule
+\texttt{创建} & \\
+\midrule
+\tkzFct{fct}{new(expr\_or\_fn)}   & [\ref{ssub:method_fct_new}] \\
+\tkzFct{fct}{compile(expr)}      & [\ref{ssub:method_fct_compile}] \\
+\midrule
+\texttt{实数 / 计算} & \\
+\midrule
+\tkzMeth{fct}{eval(x)}             & [\ref{ssub:method_fct_value}] \\
+\midrule
+\texttt{点 / 路径} & \\
+\midrule
+\tkzMeth{fct}{set\_scale(x)}     & [\ref{ssub:method_fct_set_scale}] \\
+\tkzMeth{fct}{point(x)}     & [\ref{ssub:method_fct_point}] \\
+\tkzMeth{fct}{path(xmin,xmax,n)}   & [\ref{ssub:method_fct_path}] \\
+\bottomrule
+\end{tabular}
+\egroup
+\label{ssub:method_fct_set_scale}
+%-------------------- details ---------------------------------------
+\subsubsection{构造函数 \tkzFct{fct}{new(expr\_or\_fn)}}
+\label{ssub:method_fct_new}
+
+\texttt{描述:} 从 Lua 表达式（字符串）或可调用的 Lua 函数创建函数对象。当提供字符串时，它表示变量 \texttt{x} 中的表达式，使用标准 Lua 规则进行求值（因此\textbf{不}需要 \texttt{math.} 前缀）。
+%Creates a function object from either a Lua expression
+%(string) or a callable Lua function. When a string is provided, it represents
+%an expression in the variable \texttt{x}, evaluated using standard Lua rules
+%(therefore requiring \texttt{math.} prefixes).
+
+\medskip
+\texttt{参数: }\par
+\begin{itemize}
+\item \code{expr\_or\_fn}: 要么
+  \begin{itemize}
+    \item 一个表示 \texttt{x} 的表达式的字符串，要么
+    %a string representing an expression in \texttt{x}, or
+    \item 一个可调用的 Lua 函数 \texttt{f(x)}。
+    %a callable Lua function \texttt{f(x)}.
+  \end{itemize}
+\end{itemize}
+
+\medskip
+\texttt{返回: }  \tkzClass{fct} 对象.
+
+\medskip
+\texttt{示例: }
+\begin{verbatim}
+\directlua{
+  init_elements()
+  F.f = fct:new("x*exp(-x^2)+1")
+  tex.print(F.f:value(0))
+}
+\end{verbatim}
+
+
+
+\subsubsection{函数 \tkzFct{fct}{compile(expr)}}
+\label{ssub:method_fct_compile}
+
+\texttt{描述:} 编译一个表达式并返回一个可调用的 Lua 函数（或根据实现将其包装成一个 \tkzClass{fct}）。这是一个低级助手，主要用于内部使用。
+%Compiles an expression and returns a callable Lua function
+%(or wraps it into a \tkzClass{fct}, depending on the implementation). This is a
+%low-level helper mainly intended for internal use.
+
+\medskip
+\texttt{参数: } \code{expr} (字符串, 变量 \texttt{x}的表达式). \qquad
+
+\medskip
+\texttt{返回值: }  可调用函数或 \tkzClass{fct} 对象（具体取决于实现）。
+%a callable function or a \tkzClass{fct} object (depending on implementation).
+
+\subsubsection{\tkzMeth{fct}{eval(x)}方法}
+\label{ssub:method_fct_value}
+
+\texttt{描述: } 在实数 x 处计算该函数，求函数值。
+%Evaluates the function at the real number \code{x}.
+
+\medskip
+\texttt{返回值: } 函数值（如果表达式未定义，可能是 非数 或无穷大）。
+%a number (which may be \texttt{nan} or infinite if the expression is not defined).
+
+\begin{verbatim}
+  init_elements()
+  F.fa = fct("sin(x) + x")
+  PA.curve = F.fa:path(-2, 5, 200)
+  z.A = F.fa:point(1.3)
+  tex.print(F.fa:eval(math.pi/2))
+\end{verbatim}
+
+
+\subsubsection{\tkzMeth{fct}{point(x)}方法}
+\label{ssub:method_fct_point}
+
+\texttt{描述：}构造与函数关联的点  $(x,f(x))$。此方法在数值评估和几何构造之间提供了直接的桥梁。
+%Constructs the point $(x,f(x))$ associated with the function.
+%This method provides a direct bridge between numerical evaluation and geometric
+%construction.
+
+\medskip
+\texttt{返回: }  \tkzClass{point}.
+
+\medskip
+\texttt{示例: }
+\begin{verbatim}
+  init_elements()
+  F.fa = fct("sin(x)+x")
+  PA.curve = F.fa:path(-2, 5, 200)
+  z.A = F.fa:point(1.5)
+  % or z.A = point(1.3, F.fa:eval(1.3) )
+\end{verbatim}
+
+\subsubsection{\tkzMeth{fct}{path(xmin,xmax,n)}方法}
+\label{ssub:method_fct_path}
+
+\texttt{描述：} 使用 $[xmin,xmax]$ 对函数进行采样，采用 \code{n} 个子区间，并返回一个 路径。无效值将被跳过（取决于内部策略）。
+%Samples the function on $[xmin,xmax]$ using \code{n}
+%subdivisions and returns a \tkzClass{path}. Invalid values are skipped (depending  on the internal policy).
+
+\medskip
+\texttt{返回: }  \tkzClass{path}.
+
+\medskip
+\texttt{示例: }
+
+\begin{tkzexample}[latex=.5\textwidth]
+\directlua{
+  init_elements()
+  F.fa = fct("sin(x) + x")
+  PA.curve = F.fa:path(-1, 5, 200)
+  z.A = F.fa:point(math.pi/2)
+}
+\begin{tikzpicture}[scale=.75,gridded]
+  \tkzInit[xmin=-1,xmax=5,ymin=-1,ymax=2]
+  \tkzDrawX\tkzDrawY
+  \tkzGetNodes
+  \tkzDrawCoordinates[smooth,blue,thick](PA.curve)
+  \tkzDrawPoint[red](A)
+%  \tkzDrawPointsOnGraph[blue]{0,1,2}{fa}
+%  \tkzDrawPointOnGraph[red]{-1}{fa}
+\end{tikzpicture}
+\end{tkzexample}
+
+%
+
+% ------------------------------------------------------------
+% fct : set_scale
+% ------------------------------------------------------------
+
+\subsubsection{\tkzMeth{fct}{set\_scale}方法}
+\label{ssub:method_fct_set_scale}
+
+这种方法对函数图应用各向异性缩放。
+%This method applies an anisotropic scaling to the function graph.
+
+\medskip
+\texttt{语法: }
+\begin{quote}
+F:set\_scale(sx, sy)
+\end{quote}
+
+\medskip
+\texttt{参数: }
+\begin{itemize}
+\item \texttt{sx}: 应用于 $x$ 坐标的缩放因子。%scaling factor applied to the $x$-coordinate.
+\item \texttt{sy}: 应用于 $y$ 坐标的缩放因子。%scaling factor applied to the $y$-coordinate.
+\end{itemize}
+
+\medskip
+\texttt{描述：}
+
+设 $f(x)$ 为原函数。应用 \texttt{set\_scale(sx, sy)} 后，生成的点
+%Let $f(x)$ be the original function.
+%After applying \texttt{set\_scale(sx, sy)}, a generated point
+
+\[
+(x, f(x))
+\]
+
+变为
+
+\[
+(s_x x,\; s_y f(x)).
+\]
+
+缩放会影响由 \texttt{point(x)} 和 路径\texttt{path(xmin, xmax, n)} 生成的几何输出。该函数的解析表达式保持不变。
+%The scaling affects the geometric output produced by
+%\texttt{point(x)} and \texttt{path(xmin, xmax, n)}.
+%
+%The analytic expression of the function remains unchanged.
+
+\medskip
+\texttt{示例: }
+
+\begin{tkzexample}[vbox]
+\directlua{
+  init_elements()
+  F.f73 = fct("(1./90000)*x*x*x-(1./100)*x*x+(113./36)*x")
+            :set_scale(1/100, 1/400)
+  PA.scaled = F.f73:path(0, 800, 200)
+  z.A  = F.f73:point(600)
+  z.Pl, z.Pr = F.f73:tangent(600)
+}
+\begin{center}
+\begin{tikzpicture}[scale=1.75]
+\tkzGetNodes
+\tkzInit[xmin=0,xmax=800,xstep=100,
+         ymin=0,ymax=2000,ystep=400]
+\tkzGrid
+\tkzAxeXY
+\tkzDrawCoordinates[smooth,red](PA.scaled)
+\tkzDrawPoint[red,size=4](A)
+\tkzDrawLine[blue,add = .5 and .5](Pl,Pr)
+\end{tikzpicture}
+\end{center}
+\end{tkzexample}
+
+
+
+
+\subsubsection{\tkzMeth{fct}{tangent(x0,<h>,<tol>)}方法}
+\label{ssub:fct_tangent}
+
+此方法返回两个点，用于定义在横坐标 \texttt{x0} 处的切线。如果曲线在 \texttt{x0} 处表现正常，则返回一条单一的切线。如果曲线存在拐角（左右斜率显著不同），则该方法将返回两个半切线点。
+%This method returns two points defining the tangent at abscissa \texttt{x0}.
+%If the curve behaves regularly at \texttt{x0}, a single tangent is returned.
+%If the curve has a corner (left and right slopes significantly different),
+%the method returns the two half-tangent points.
+
+\medskip
+
+\texttt{参数: }
+\begin{itemize}
+\item \texttt{x0}: 评估切线的横坐标。%abscissa where the tangent is evaluated.
+\item \texttt{h} （可选）：传递给 \texttt{half\_tangents} 的有限差分步长。%(optional): finite difference step passed to \texttt{half\_tangents}.
+\item \texttt{tol} （可选）：用于决定左右斜率是否定义唯一切线的容差。默认值：\texttt{1e-3}。%(optional): tolerance used to decide whether left/right slopes
+%define a unique tangent. Default: \texttt{1e-3}.
+\end{itemize}
+
+\medskip
+
+\texttt{返回: }
+定义切线方向的两个点 \texttt{P1}, \texttt{P2}。它们构造在距离点 $P=(x0,f(x0))$
+ 单位距离处。
+% Two points \texttt{P1}, \texttt{P2} that define a tangent direction.
+%They are constructed at unit distance from the point $P=(x0,f(x0))$.
+
+\medskip
+
+\texttt{行为： }
+
+\begin{itemize}
+  \item 如果函数在 $x_0$ 处局部平滑（即左右斜率足够接近），则使用中心导数计算单个切线方向。
+%  If the function is locally smooth at $x_0$
+%        (i.e.\ the left and right slopes are sufficiently close),
+%        a single tangent direction is computed using a centered derivative.
+  \item 如果斜率差异显著（例如，尖点或角点），则返回两个半切线。
+%  If the slopes differ significantly (e.g.\ cusp or angle),
+%        the two half-tangents are returned.
+\end{itemize}
+
+\medskip
+
+\texttt{示例: }
+
+\begin{tkzexample}[vbox]
+\directlua{
+  init_elements()
+  F.f691 = fct("x*exp(x)")
+  PA.curve = F.f691:path(-5, 1, 200)
+  PA.from = path:new()
+  PA.to   = path:new()
+  for x=-4, 1, 0.5 do
+    local Pl, Pr = F.f691:tangent(x)
+    PA.from:add_point(Pl)
+    PA.to:add_point(Pr)
+  end}
+
+\begin{center}
+ \begin{tikzpicture}[scale=2]
+\tkzGetNodes
+\tikzstyle{tan style}=[-]
+\tkzInit[xmin=-5,xmax=2,ymin=-1,ymax=3]
+\tkzDrawXY
+\tkzDrawCoordinates[smooth,red](PA.curve)
+\tkzText[draw,color = red,
+     fill = orange!20](1.5,1.5){$y = xe^x$}
+\tkzDrawSegmentsFromPaths[draw,color=blue,
+  line width=.4pt,add=.5 and .5](PA.from,PA.to)
+\end{tikzpicture}
+\end{center}
+
+\end{tkzexample}
+
+
+% ------------------------------------------------------------
+% fct : half_tangents
+% ------------------------------------------------------------
+
+\subsubsection{\tkzMeth{fct}{half\_tangents}方法}
+\label{ssub:method_fct_half_tangents}
+
+此方法使用有限差分近似计算横坐标 \texttt{x0} 处的两个半切线方向。它主要用于在曲线有角点或尖点时提供定义两个可能切线方向的两个点。
+%This method computes two half-tangent directions at abscissa \texttt{x0}
+%using a finite difference approximation.
+%It is mainly intended to provide two points defining the two possible tangent
+%directions when the curve has a corner or a cusp.
+
+\texttt{语法: }
+\begin{quote}
+Pl, Pr, ml, mr = F:half\_tangents(x0, h)
+\end{quote}
+
+\texttt{参数: }
+\begin{itemize}
+\item \texttt{x0}: 评估切线方向的横坐标。%abscissa where the tangent directions are evaluated.
+\item \texttt{h} （可选）：有限差分步长。如果省略，则选择一个默认值（相对于 \texttt{x0}）
+% (optional): finite difference step. If omitted, a default valu
+%is chosen (relative to \texttt{x0}).
+\end{itemize}
+
+\texttt{返回: }
+\begin{itemize}
+\item \texttt{Pl}, \texttt{Pr}: 左右切线方向上的两个点。它们构造在距离点 $P=(x0,f(x0))$ 单位距离处。
+two points on the left and right tangent directions.
+They are constructed at unit distance from the point $P=(x0,f(x0))$.
+\item \texttt{ml}, \texttt{mr}: 相应的左右斜率。%the corresponding left and right slopes.
+\end{itemize}
+
+\texttt{描述: }
+
+设 $P=(x_0,f(x_0))$. 该方法评估
+$P_+=(x_0+h,f(x_0+h))$ and $P_-=(x_0-h,f(x_0-h))$ 并计算斜率
+
+\[
+m_r=\frac{f(x_0+h)-f(x_0)}{(x_0+h)-x_0}, \qquad
+m_l=\frac{f(x_0)-f(x_0-h)}{x_0-(x_0-h)}.
+\]
+
+然后它返回相应方向（左/右）上的两个点，归一化使得 
+ $\overline{PPl}=\overline{PPr}=1$.
+
+\texttt{示例: }
+
+\begin{tkzexample}[vbox]
+\directlua{
+init_elements()
+  F.f67 = fct("(exp(x)-1)/(exp(1)-1)"):set_scale(10, 10)
+  PA.scaled = F.f67:path(0, 1, 200)
+  z.P0l, z.P0r = F.f67:half_tangents(0)
+  z.P1l, z.P1r = F.f67:half_tangents(1)
+  z.P0 = F.f67:point(0)
+  z.P1 = F.f67:point(1)
+}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.20]
+\tkzGetNodes
+\tkzInit[xmax=1,ymax=1,xstep=0.1,ystep=0.1]
+\tkzGrid(0,0)(1,1)
+\tkzAxeXY
+\tkzDrawCoordinates[smooth,red,thick](PA.scaled)
+ \tkzText[draw,color = red,fill = orange!20](0.5,0.6)%
+{$f(x)=\dfrac{\text{e}^x-1}{\text{e}-1}$}
+\tkzDrawSegments[>=stealth,->,cyan, thick, add = 0 and 4](P0,P0r P1,P1l)
+\end{tikzpicture}
+\end{center}
+\end{tkzexample}
+\endinput

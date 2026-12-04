@@ -1,0 +1,231 @@
+% !TeX root = beameruserguide.tex
+% Copyright 2003-2007 by Till Tantau
+% Copyright 2010 by Vedran Mileti\'c
+% Copyright 2011-2013,2015 by Vedran Mileti\'c, Joseph Wright
+% Copyright 2021-2026 by Joseph Wright, samcarter
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file LICENSE.md for more details.
+
+\section{创建 beamer 演示文稿的工作流程}
+\label{section-workflow}
+
+本节介绍一种创建 \beamer\ 演示文稿（以及配套讲义）的可行工作流程，并讨论相关技术问题，例如调用哪些程序、使用哪些参数。
+
+
+\subsection{第一步：准备文件}
+
+\beamernote
+建议为每份演示文稿创建一个文件夹。尽管演示文稿通常只放在一个文件中，但 \TeX\ 会生成大量附属文件，不这样做很容易变得混乱。文件夹名称理想情况下应以 ISO 格式的报告日期开头（例如圣诞报告用 2003-12-25），后面跟上提示报告主题的文字。把日期按此格式放在前面，当多个演示文稿文件夹同在一个目录中时，排列会很整齐。若为每份演示文稿使用单独的目录，主文件可命名为 |main.tex|。
+
+要为报告创建初始的 |main.tex| 文件，可从 |beamer/doc/solutions| 目录复制一个现有文件，再按自己的需要调整。下面列出了一些可能的 \beamer\ 解决方案，其中包含演示文稿 \TeX\ 文件的模板。
+
+若希望报告与该文稿的某个非演示文章版本放在同一文件中，建议设计一套更完善的文件组织方案，细节参见 Section~\ref{section-article-version-workflow}。
+
+\subsection{第二步：搭建演示文稿结构}
+
+下一步是在演示文稿文件中填入 |\section| 和 |\subsection|，形成初步提纲。如何撰写良好提纲的提示，参见 Section~\ref{section-structure-guidelines}。
+
+把 |\section| 和 |\subsection| 命令放入（基本为空的）主文件。在得到第一版可行的目录之前，不要创建任何帧。文件大致如下：
+\begin{verbatim}
+\documentclass{beamer}
+%% This is the file main.tex
+
+\usetheme{Berlin}
+
+\title{Example Presentation Created with the Beamer Package}
+\author{Till Tantau}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+
+\section*{Outline}
+\begin{frame}
+  \tableofcontents
+\end{frame}
+
+\section{Introduction}
+\subsection{Overview of the Beamer Class}
+\subsection{Overview of Similar Classes}
+
+\section{Usage}
+\subsection{...}
+\subsection{...}
+
+\section{Examples}
+\subsection{...}
+\subsection{...}
+
+\begin{frame}
+\end{frame} % to enforce entries in the table of contents
+
+\end{document}
+\end{verbatim}
+末尾那个空帧（稍后应删除）用于确保各节和小节真正进入目录。该帧是必要的，因为位于文档最后一页之后的 |\section| 或 |\subsection| 命令不起作用。
+
+
+\subsection{第三步：生成 PDF 或 PostScript 文件}
+
+\beamernote
+结构的第一版完成后，应尝试为（仍为空的）报告生成第一份 PDF 或 PostScript 文件，以确认一切正常。该文件只包含标题页和目录。
+
+\subsubsection{生成 PDF}
+
+\beamernote
+要生成该文件的 |PDF| 版本，对 |main.tex| 至少运行两次 |pdflatex|。需要运行两次，\TeX\ 才能生成目录（由于会生成各种附属文件，甚至可能需要运行更多次）。下例中，大于号为提示符。
+\begin{verbatim}
+> pdflatex main.tex
+    ... lots of output ...
+> pdflatex main.tex
+    ... lots of output ...
+\end{verbatim}
+上述命令中，也可用 |lualatex| 或（不推荐）|xelatex| 代替 |pdflatex|。
+
+随后可用 Acrobat Reader、|xpdf|、|evince| 或 |okular| 等程序查看生成的演示文稿。
+\begin{verbatim}
+> acroread main.pdf
+\end{verbatim}
+
+
+\subsubsection{生成 PostScript}
+\label{section-postscript}
+
+\beamernote
+要生成 PostScript 版本，应先确认 \textsc{hyperref} 宏包（由 \beamer\ 文档类自动加载）使用 |dvips| 选项或某个兼容选项，细节参见 \textsc{hyperref} 宏包文档。是否如此取决于本地 |hyperref.cfg| 文件的内容。可以强制使用该选项：向 \beamer\ 文档类传入 |dvips| 或兼容选项（写 |\documentclass[dvips]{beamer}|），该选项会传递给 \textsc{hyperref} 宏包。
+
+然后运行两次 |latex|，再运行 |dvips|。
+\begin{verbatim}
+> latex main.tex
+    ... lots of output ...
+> latex main.tex
+    ... lots of output ...
+> dvips -P pdf main.dvi
+\end{verbatim}
+
+选项 |-P pdf| 告诉 |dvips| 使用 Type~1 轮廓字体，而非常用的 Type~3 位图字体。若该选项引发问题，可省略。
+
+可用以下命令把 PostScript 文件转换为 pdf 文件：
+\begin{verbatim}
+> ps2pdf main.ps main.pdf
+\end{verbatim}
+
+\subsubsection{提高编译速度的方法}
+\label{section-speedup}
+
+编写演示文稿时，有时希望快速排版 |.tex| 文件，且演示文稿只包含最重要的信息；机器较慢时尤其如此。为此可以采取以下措施加快编译。首先，可使用 |draft| 文档类选项。
+
+\begin{classoption}{draft}
+  使页眉、页脚和侧栏替换为灰色矩形（不过其尺寸仍会计算）。给出本选项后，包括 |pgf| 和 |hyperref| 在内的许多其他宏包也会“加快速度”。
+\end{classoption}
+
+其次，可使用以下命令：
+
+\begin{command}{{\includeonlyframes}\marg{frame label list}}
+  本命令的行为与 |\includeonly| 命令有些类似：仅包含列表中列出的帧，其余帧被抑制。不过，节和小节命令仍会执行，因此导航条仍然正确。把当前帧标记为例如 |current|，再写 |\includeonlyframes{current}|，即可快速处理单个帧。
+
+  \meta{帧标签列表}是已标记帧名称的逗号分隔列表（不含空格）。要标记一帧，需向 |\frame| 命令或 |frame| 环境传入选项 |label=|\meta{名称}。
+
+  \example
+\begin{verbatim}
+\includeonlyframes{example1,example3}
+
+\begin{frame}[label=example1]
+This frame will be included. 
+\end{frame}
+
+\begin{frame}[label=example2]
+This frame will not be included. 
+\end{frame}
+
+\begin{frame}
+This frame will not be included.
+\end{frame}
+
+\againframe{example1} % Will be included
+\end{verbatim}
+\end{command}
+
+
+\subsection{第四步：创建帧}
+
+目录令人满意后，通过添加 |frame| 环境开始为演示文稿创建帧。关于一帧应放置哪些内容的准则，参见 Section~\ref{section-frame-guidelines}。
+
+
+\subsection{第五步：测试演示文稿}
+
+\emph{务必}测试演示文稿。为此，应在安静环境中出声或默念一遍报告。通常这会暴露报告过长的问题，然后应删减演示文稿内容，使其符合分配的时间。\emph{不要}试图靠加快语速把报告挤进给定时间，那样几乎肯定会失去听众。
+
+不要指望一次就做出“完美”的演示文稿；而应反复测试、按需要修改。
+
+
+\subsection{第六步：制作讲义}
+
+\subsubsection{制作讲义}
+
+报告定稿后，若有必要即可制作讲义。为此可使用文档类选项 |handout|，如 Section~\ref{handout} 所述。通常你可能希望在一页上放置多张讲义幻灯片，简便做法见下文。
+
+你或许还希望生成报告的文章版本。演示文稿的“文章版本”是普通 \TeX\ 文本，例如使用 |article| 文档类，或 |llncs| 之类的文档类排版。\beamer\ 文档类提供相应机制，使该版本与演示文稿版本共存于同一文件并共享代码；也可以把演示文稿的幻灯片作为图片放入文章版本。文章版本的设置细节参见 Section~\ref{section-article}。
+
+\subsubsection{打印讲义}
+\label{section-printing-version}
+
+打印演示文稿最简单的方法是使用 Acrobat Reader，并在打印机对话框中勾选“把小页面扩展到纸张尺寸”。这是必要的，因为幻灯片默认仅为 128mm×96mm。
+
+对于 PostScript 版本以及在一页上打印多张幻灯片，这种简单做法不适用。此时可使用 |pgfpages| 宏包，它可直接配合 |pdflatex|、|lualatex|、|xelatex| 以及 |latex| 加 |dvips| 使用。但注意\emph{该宏包会破坏超链接}。这源于 \pdf\ 规范的根本缺陷，且不大可能改变。
+
+|pgfpages| 可以对页面做各种处理。打印 \beamer\ 幻灯片时最重要的命令如下：
+\begin{verbatim}
+\usepackage{pgfpages}
+\pgfpagesuselayout{resize to}[a4paper,border shrink=5mm,landscape]
+\end{verbatim}
+这表示“把所有页面缩放到横向 A4 页面，无论其原始尺寸如何，但把页面缩小 5mm，以便四周留有一点边框”。当然，也可用 |letterpaper| 或其他标准纸张尺寸代替 |a4paper|。更多选项与细节参见 |pgfpages| 文档。
+
+第二件可能想做的事是把多张幻灯片放到一页上，做法如下：
+\begin{verbatim}
+\usepackage{pgfpages}
+\pgfpagesuselayout{2 on 1}[a4paper,border shrink=5mm]
+\end{verbatim}
+这表示“把两页放到一页上，再缩放整体使其适合 A4 纸”。注意这次不需要横向（landscape），因为生成的页面毕竟不是横向模式。
+
+除 |2 on 1| 外，还可使用 |4 on 1|（此时需再次加上 |landscape|），以及 |8 on 1| 甚至 |16 on 1|，以获得宏大（虽然难以阅读）的总览。
+
+若把多张幻灯片放在一页上，且这些幻灯片通常为白底，在导言区写入以下内容可能有用：
+\begin{verbatim}
+\mode<handout>{\setbeamercolor{background canvas}{bg=black!5}}
+\end{verbatim}
+这会使讲义版本的幻灯片背景呈极浅的灰色。一页放置多张幻灯片时，便于分辨各幻灯片的边界。
+
+%% If you wish each slide to completely fill a letter-sized page, use the
+%% following commands instead:
+
+%% \begin{verbatim}
+%% > dvips -P pdf -tletter main.dvi -o main.temp.ps
+%% > psnup -1 -W128mm -H96mm -pletter main.temp.ps main.ps
+%% \end{verbatim}
+
+%% For A4-sized paper, use:
+
+%% \begin{verbatim}
+%% > dvips -P pdf -ta4 main.dvi -o main.temp.ps
+%% > psnup -1 -W128mm -H96mm -pa4 main.temp.ps main.ps
+%% \end{verbatim}
+
+%% In order to create a white margin around the whole page (which is sometimes
+%% useful for printing), add the option |-m 1cm| to the options of
+%% |psnup|.
+
+%% To put two or four slides on one page, use |-2|, respectively
+%% |-4| instead of |-1| as the first parameter for
+%% |psnup|. In this case, you may wish to add the option
+%% |-b 1cm| to add a bit of space around the individual slides. The same
+%% trick as for the \pdf-version can be used to make the borders of
+%% slides more pronounced in the handout version.

@@ -1,0 +1,139 @@
+%--------------------------------------------------------------------
+\section{几何关系 API}
+\label{sec:geometric_relations_api}
+
+\subsection{一般原则}
+
+在 \tkzNamePack{tkz-elements}中, 几何对象提供了一个统一的方法：
+\[
+\code{object:position(other\_object[, EPS])}
+\]
+来对几何关系进行分类。
+
+结果取决于第二个参数（\code{other\_object}）的类型。
+%The result depends on the type of the second argument (\code{other\_object}).
+
+\medskip
+所有位置测试都考虑了容差。如果未指定，可选参数 \code{EPS} 默认为全局值 \tkzVar{tkz}{tkz.epsilon}。
+%All position tests are tolerance-aware.
+%If not specified, the optional parameter \code{EPS} defaults to the global value
+%\tkzVar{tkz}{tkz.epsilon}.
+
+\medskip
+\textbf{约定：}
+所有分类结果都以大写符号字符串返回，旨在用于 Lua 代码中的逻辑比较。
+%All classification results are returned as \emph{uppercase symbolic strings},
+%intended for logical comparison in Lua code.
+
+%--------------------------------------------------------------------
+\subsection{点 vs 对象}
+
+当被测试的对象是一个点时，结果描述了相对于一个区域（或边界）的成员关系。
+%When the tested object is a point, the result describes membership relative to
+%a region (or a boundary).
+
+\medskip
+可能的返回值：%Possible return values:
+
+\begin{center}
+\begin{tabular}{ll}
+\code{"IN"}  & 严格在区域内部， \\
+\code{"ON"}  &  在边界上（在容差范围内），\\
+\code{"OUT"} & 严格在区域外部。
+\end{tabular}
+\end{center}
+
+\medskip
+示例:
+\begin{itemize}
+\item \code{circle:position(point)} \quad (\code{"IN"}, \code{"ON"}, \code{"OUT"})
+\item \code{triangle:position(point)} \quad (\code{"IN"}, \code{"ON"}, \code{"OUT"})
+\item \code{conic:position(point)} \quad (\code{"IN"}, \code{"ON"}, \code{"OUT"})
+\item \code{line:position(point)} \quad (\code{"ON"} 或 \code{"OUT"})
+\end{itemize}
+
+%--------------------------------------------------------------------
+\subsection{对象 vs 对象}
+
+当两个参数都是几何对象时，结果描述了它们的相互关系。
+%When both arguments are geometric objects, the result describes their mutual
+%geometric relation.
+
+\subsubsection*{线与线：}
+
+\begin{center}
+\begin{tabular}{ll}
+\code{"INTERSECT"} & 两条线相交于一点，\\
+\code{"PARALLEL"}  & 不同的平行线， \\
+\code{"IDENTICAL"} &  相同的线。
+\end{tabular}
+\end{center}
+
+\subsubsection*{线与圆：}
+
+\begin{center}
+\begin{tabular}{ll}
+\code{"DISJOINT"} & 无交点， \\
+\code{"TANGENT"}  & 恰好一个公共点，\\
+\code{"SECANT"}   &  两个交点。
+\end{tabular}
+\end{center}
+
+\subsubsection*{圆与圆：}
+
+\begin{center}
+\begin{tabular}{ll}
+\code{"DISJOINT\_EXT"} & 外部相离，\\
+\code{"TANGENT\_EXT"}  & 外切， \\
+\code{"SECANT"}        &  两个交点，\\
+\code{"TANGENT\_INT"}  & 内切， \\
+\code{"DISJOINT\_INT"} & 一个圆严格在另一个圆内部，\\
+\code{"CONCENTRIC"}    & 同心，半径不同， \\
+\code{"IDENTICAL"}     & 相同的圆。
+\end{tabular}
+\end{center}
+
+%--------------------------------------------------------------------
+\subsection{三角形和圆锥曲线}
+
+对于三角形(\tkzClass{triangle})和圆锥曲线(\tkzClass{conic})，方法 \code{position()} 目前仅支持点参数。
+%For \tkzClass{triangle} and \tkzClass{conic}, the method \code{position()}
+%currently supports point arguments only.
+
+\subsubsection*{三角形 vs 点：}
+
+\begin{center}
+\begin{tabular}{ll}
+\code{"IN"}  & 严格在三角形内部， \\
+\code{"ON"}  & 在边或顶点上， \\
+\code{"OUT"} & 在三角形外部。
+\end{tabular}
+\end{center}
+
+\subsubsection*{圆锥曲线 vs 点：}
+
+\begin{center}
+\begin{tabular}{ll}
+\code{"IN"}  & 在圆锥曲线区域内部（根据其类型）， \\
+\code{"ON"}  & 在圆锥曲线上，\\
+\code{"OUT"} & 在关联区域外部。
+\end{tabular}
+\end{center}
+
+\medskip
+\texttt{注意：} 对于双曲线和抛物线，\code{"IN"} 和 \code{"OUT"} 的含义取决于与圆锥曲线类型及其构造数据（焦点/准线或等效表示）相关联的区域。通常，焦点所在的一侧称为内部。
+%For hyperbolas and parabolas, the meaning of \code{"IN"} and
+% depends on the region associated with the conic type and its
+%construction data (focus/directrix or equivalent representation).
+
+%--------------------------------------------------------------------
+\subsection{设计理念}
+
+\begin{itemize}
+\item 一个单一的多态方法集中了几何分类。%A single polymorphic method centralizes geometric classification.
+\item 大写的符号结果确保了清晰性和稳定性。%Uppercase symbolic results ensure clarity and stability.
+\item 数值容差提高了边界情况附近的稳定性。%Numerical tolerance improves robustness near boundary cases.
+\item API 是可扩展的：随着时间的推移，可能会支持其他对象类型。%The API is extensible: additional object types may be supported over time.
+\item 当旧版本中存在旧的布尔方法时，可能会提供向后兼容的包装器。%Backward compatibility wrappers may be provided when older boolean methods
+      %existed in previous versions.
+\end{itemize}

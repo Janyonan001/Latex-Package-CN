@@ -1,0 +1,282 @@
+\newpage
+\section{介绍}
+\subsection{几何构造理念}
+\tkzNamePack{tkz-elements} 建立在经典欧几里得几何原理之上，强调使用无刻度直尺和圆规即可完成的构造。该库倾向于声明式和几何式的方法，而非代数或数值定义。
+
+这一理念意味着所有几何对象——点、线、圆、三角形等——主要由其他点来定义。除非构造中必不可少，否则会刻意避免使用坐标、距离或角度等显式数值。这符合传统的尺规作图思维，即几何推理源于视觉配置，而非数字。
+
+例如：
+\begin{itemize}
+  \item 圆由其圆心和圆周上的一点定义,
+  \item 垂直平分线使用中点和对称性来构造,
+  \item 角度由三个点推断得出，而不是作为数值给出.
+\end{itemize}
+
+这一设计决策也解释了为什么基于标量值的构造函数，如 OCCS（一个中心和标量），不是默认接口的一部分。使用它们会引入与预期几何抽象不一致的数值依赖性。
+
+\bigskip
+虽然 \tkzNamePack{tkz-elements} 提倡一种高级的、基于点的几何方法，但它在内部依赖 Lua 来执行所有必要的计算。Lua 并非作为脚本工具暴露给用户，而是作为一个强大的计算引擎，在幕后实现精确且稳健的几何操作。
+
+这种关注点分离使用户能够完全专注于几何构造，同时受益于 \textbf{Lua} 的计算精度和性能。在下一节中，我们将解释 Lua 如何在此宏包的上下文中与 \LaTeX\ 集成——不是作为一个编程层，而是作为实现高级构造的隐形伙伴。
+
+
+\subsection{使用 Lua}
+\tkzNamePack{tkz-elements} 的主要目的是使用 \tkzname{Lua} 执行几何计算和定义点。您可以将其视为一个计算内核，可供 \tkzNamePack{tkz-euclide} 使用，或直接与 \tkzNamePack{\TIKZ} 一起使用。
+
+\tkzname{Lua} 代码可以通过两种方式执行：直接使用 \tkzMacro{lualatex}{directlua} 原语，或基于 \tkzEnv{tkz-elements}{tkzelements} 宏包（必须单独加载）的 \tkzEnv{tkz-elements}{tkzelements} 环境。当使用 \tkzNamePack{luacode}  时，尤其是在复杂文档中，您可以使用 \tkzFct{package}{init\_elements()}  函数重置内部数据结构——如坐标表和缩放因子。
+
+\begin{minipage}[t]{.52\textwidth}\vspace{0pt}%
+	\parindent=2em
+   关键点如下:
+   \begin{itemize}
+      \item 源文件必须使用 \tkzRHand\ {\color{red}\uline{ \color{black}UTF-8}}  编码.
+      \item 必须使用 \tkzRHand\ {\color{red}\uline{ \color{black}Lua\LATEX{}}}进行编译.
+      \item 您需要加载  \tkzNamePack{tkz-euclide} 和 \code{tkz-elements}.
+      \item 所有定义和计算都在一个正交笛卡尔坐标系 (\tkzClass{occs})中进行 ，使用 Lua 通过宏 \tkzMacro{lualatex}{directlua} 或在 the  \tkzEnv{tkz-elements}{tkzelements} 环境内进行.
+   \end{itemize}
+
+在右侧，您会找到一个最小模板。
+
+代码分为两个主要部分：Lua 代码（使用 \tkzMacro{lualatex}{directlua} 执行或放在 \tkzEnv{tkz-elements}{tkzelements} 环境内），以及 \tkzEnv{tikz}{tikzpicture} 环境，其中放置绘图命令——通常来自 \tkzNamePack{tkz-euclide}。
+
+当使用 \tkzNamePack{tkz-euclide} 时，建议使用 \code{mini} 选项，因为它仅加载绘图所需的宏。然而，在当前阶段，某些绘图宏尚未完全独立于计算宏；如果出现编译问题，只需在不带此选项的情况下加载 \tkzNamePack{tkz-euclide}。
+
+在 \tkzname{Lua} 部分内，最佳实践是系统性地调用 \tkzFct{package}{init\_elements()} 函数。此函数重置内部表格并清除内部数据结构。
+
+
+\textbf{重要提示:} 从此时起，必须在 \tkzname{Lua} 代码中避免所有缩放操作 .
+
+
+\vspace*{4.1 cm}%
+\end{minipage}\hspace*{\fill}
+\begin{minipage}[t]{.45\textwidth}\vspace{0pt}%
+\begin{mybox}
+\begin{verbatim}
+% !TEX TS-program = lualatex
+% Created by Alain Matthes
+\documentclass{standalone}
+\usepackage[mini]{tkz-euclide}
+% or simply TikZ
+\usepackage{tkz-elements}
+begin{document}
+
+\directlua{
+init_elements()
+% definition of some points
+z.A = point(   ,   )
+z.B = point(   ,   )
+% or
+z.A = point:new(   ,   )
+z.B = point:new(   ,   )
+
+ ...code...
+}
+
+\begin{tikzpicture}
+% points transfer to Nodes
+% from Lua to tikz (tkz-euclide)
+\tkzGetNodes
+
+\end{tikzpicture}
+\end{document}
+\end{verbatim}
+\end{mybox}
+\end{minipage}
+
+\subsection{主要过程}
+
+\tikzset{concept/.append style={fill={none}}}
+\tikzset{root concept/.style=   {minimum size=3cm,text width=2.8cm}}%
+\tikzset{level 1 concept/.append style={minimum size=4cm, font=\large, text width=3cm}}%
+\begin{tikzpicture}
+  \path[mindmap,concept color=orange,text=black]
+    node[concept] {Transfers\\\textcolor{orange}{ \textbackslash{tkzGetNodes}}}
+    child[concept color=red,grow=right] {
+      node[concept] {Drawings\\\textcolor{red}{tkz-euclide}\\\textcolor{red}{\TIKZ}} }
+    child[concept color=purple,grow=left] {
+    node[concept] {Definitions\\Calculations\\\textcolor{purple}{tkz-elements}} };
+\end{tikzpicture}
+
+在获得绘图所需的所有点之后，必须将它们转换为\tkzname{nodes}，以便 \tkzNamePack{\TIKZ} 或 \tkzNamePack{tkz-euclide} 可以渲染图形。这是通过宏 \tkzMacro{tkz-elements}{tkzGetNodes} 完成的。此宏遍历表 \tkzname{z} 的所有元素，使用键（本质上是点的名称）并检索关联的值，即点的坐标（节点）。
+
+\subsection{完整示例：帕普斯圆(Pappus circle)}
+\label{sub:the_figure_pappus_circle}
+
+
+\subsubsection{图形}
+
+\directlua{
+z.A = point(0, 0)
+z.B = point(10, 0)
+L.AB = line(z.A, z.B)
+z.C = L.AB:gold_ratio()
+L.AC = line(z.A, z.C)
+L.CB = line(z.C, z.B)
+L.AB = line(z.A, z.B)
+z.O_0 = L.AB.mid
+z.O_1 = L.AC.mid
+z.O_2 = L.CB.mid
+C.AB = circle(z.O_0, z.B)
+C.AC = circle(z.O_1, z.C)
+C.CB = circle(z.O_2, z.B)
+z.P = C.CB.north
+z.Q = C.AC.north
+z.O = C.AB.south
+z.c = z.C:north(2)
+C.PC = circle(z.P, z.C)
+C.QA = circle(z.Q, z.A)
+z.P_0 = intersection(C.PC, C.AB)
+z.P_1 = intersection(C.PC, C.AC)
+_, z.P_2 = intersection(C.QA, C.CB)
+T.P = triangle(z.P_0, z.P_1, z.P_2)
+z.O_3 = T.P.circumcenter
+}
+
+\begin{center}
+\begin{tikzpicture}[scale = .75]
+ \tkzGetNodes
+ \tkzDrawCircle[black,fill=yellow!20,opacity=.4](O_0,B)
+ \tkzDrawCircles[teal,fill=teal!40,opacity=.6](O_1,C O_2,B)
+ \tkzDrawCircle[purple,fill=purple!20,opacity=.4](O_3,P_0)
+ \tkzDrawArc[cyan,delta=10](Q,A)(P_0)
+ \tkzDrawArc[cyan,delta=10](P,P_0)(B)
+ \tkzDrawArc[cyan,delta=10](O,B)(A)
+ \tkzDrawPoints(A,B,C,O_0,O_1,O_2,P,Q,P_0,P_0,P_1,P_2,O)
+ \tkzLabelPoints(A,B,C,O_0,O_1,O_2,P,Q,P_0,P_0,P_1,P_2,O)
+\end{tikzpicture}
+\end{center}
+
+\subsubsection{代码}
+\label{ssub:the_code}
+
+\begin{mybox}{}
+\begin{verbatim}
+% !TEX TS-program = lualatex
+\documentclass{article}
+\usepackage[mini]{tkz-euclide} % mini = only tracing function
+\usepackage{tkz-elements}
+\begin{document}
+
+\directlua{
+  init_elements()  % Clear tables
+  z.A = point(0, 0)
+  z.B = point(10, 0)  %  creation of two fixed points $A$ and $B$
+  L.AB = line(z.A, z.B)
+  z.C = L.AB:gold_ratio()       %  use of a method linked to “line”
+  z.O_0 = line(z.A, z.B).mid % midpoint of segment with an attribute of “line”
+  z.O_1 = line(z.A, z.C).mid %  objects are not stored and cannot be reused.
+  z.O_2 = line(z.C, z.B).mid
+  C.AB = circle(z.O_0, z.B)  %  new object “circle” stored and reused
+  C.AC = circle(z.O_1, z.C)
+  C.CB = circle(z.O_2, z.B)
+  z.P = C.CB.north            %  “north” atrributes of a circle
+  z.Q = C.AC.north
+  z.O = C.AB.south
+  z.c = z.C:north(2)   %“north” method of a point (needs a parameter)
+  C.PC = circle(z.P, z.C)
+  C.QA = circle(z.Q, z.A)
+  z.P_0 = intersection(C.PC,C.AB)   %  search for intersections of two circles.
+  z.P_1 = intersection(C.PC,C.AC)   %   idem
+  _,z.P_2 = intersection(C.QA,C.CB)   %  idem
+  T.P = triangle(z.P_0, z.P_1, z.P_2)
+  z.O_3 = T.P.circumcenter  % circumcenter attribute of “triangle”
+}
+\end{verbatim}
+\end{mybox}
+
+\begin{verbatim}
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawCircle[black,fill=yellow!20,opacity=.4](O_0,B)
+  \tkzDrawCircles[teal,fill=teal!40,opacity=.6](O_1,C O_2,B)
+  \tkzDrawCircle[purple,fill=purple!20,opacity=.4](O_3,P_0)
+  \tkzDrawArc[cyan,delta=10](Q,A)(P_0)
+  \tkzDrawArc[cyan,delta=10](P,P_0)(B)
+  \tkzDrawArc[cyan,delta=10](O,B)(A)
+  \tkzDrawPoints(A,B,C,O_0,O_1,O_2,P,Q,P_0,P_0,P_1,P_2,O)
+  \tkzLabelPoints(A,B,C,O_0,O_1,O_2,P,Q,P_0,P_0,P_1,P_2,O)
+\end{tikzpicture}
+\end{document}
+\end{verbatim}
+
+\subsection{另一个带注释的示例：南极点(South Pole)}
+这是另一个带注释的示例：
+
+\begin{mybox}{}
+\begin{verbatim}
+% !TEX TS-program = lualatex
+\documentclass{standalone}
+\usepackage[mini]{tkz-euclide}
+\usepackage{tkz-elements}
+\begin{document}
+\directlua{
+ init_elements()                     % Clear tables
+ z.A = point(2, 4)
+ z.B = point(0, 0)                   % three fixed points are used
+ z.C = point(8, 0)                   %
+ T.ABC = triangle(z.A, z.B, z.C)     % we create a new triangle object
+ C.ins = T.ABC:in_circle()           % we get the incircle of this triangle
+ z.I = C.ins.center                  % center is an attribute of the circle
+ z.T = C.ins.through                 % through is also an attribute
+ z.I, z.T = C.ins:get()              % get() is a shortcut
+ C.cir = T.ABC:circum_circle()       % we get the  circumscribed circle
+ z.W = C.cir.center                  % we get the center of this circle
+ z.O = C.cir.south                   % now we get the south pole of this circle
+ L.AO = line(z.A, z.O)               % we create an object "line"
+ L.BC = T.ABC.bc                     % we get the line (BC)
+ z.I_A = intersection(L.AO, L.BC)    % we search the intersection of the last lines
+}
+\end{verbatim}
+\end{mybox}
+
+\directlua{
+ init_elements()
+ z.A = point(2, 4)
+ z.B = point(0, 0)
+ z.C = point(8, 0)
+ T.ABC = triangle(z.A, z.B, z.C)
+ C.ins = T.ABC:in_circle()
+ z.I = C.ins.center
+ z.T = C.ins.through
+ C.cir = T.ABC:circum_circle()
+ z.W = C.cir.center
+ z.O = C.cir.south
+ L.AO = line(z.A, z.O)
+ L.BC = T.ABC.bc
+ z.I_A = intersection(L.AO, L.BC)
+}
+
+\begin{center}
+  \begin{tikzpicture}[ scale= 1.2]
+  \tkzGetNodes
+  \tkzDrawCircles(W,A I,T)
+  \tkzDrawArc(O,C)(B)
+  \tkzDrawPolygon(A,B,C)
+  \tkzDrawSegments[new](A,O B,O C,O)
+  \tkzDrawLine(B,I)
+  \tkzDrawPoints(A,B,C,I,I_A,W,O)
+  \tkzFillAngles[green!20,opacity=.3](A,O,B A,C,B)
+  \tkzFillAngles[teal!20,opacity=.3](O,B,C B,C,O B,A,O O,A,C)
+  \tkzLabelPoints(I,I_A,W,B,C,O)
+  \tkzLabelPoints[above](A)
+  \end{tikzpicture}
+\end{center}
+
+\vspace{12pt}
+以下是获取图形的 \tkzEnv{tikz}{tikzpicture} 环境:
+\begin{verbatim}
+\begin{tikzpicture}
+\tkzGetNodes
+\tkzDrawCircles(W,A I,T)
+\tkzDrawArc(O,C)(B)
+\tkzDrawPolygon(A,B,C)
+\tkzDrawSegments[new](A,O B,O C,O)
+\tkzDrawLine(B,I)
+\tkzDrawPoints(A,B,C,I,I_A,W,O)
+\tkzFillAngles[green!20,opacity=.3](A,O,B A,C,B)
+\tkzFillAngles[teal!20,opacity=.3](O,B,C B,C,O B,A,O O,A,C)
+\tkzLabelPoints(I,I_A,W,B,C,O)
+\tkzLabelPoints[above](A)
+\end{tikzpicture}
+\end{verbatim}
+\endinput

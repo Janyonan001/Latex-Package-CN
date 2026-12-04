@@ -1,0 +1,528 @@
+% !TeX root = beameruserguide.tex
+% Copyright 2003-2007 by Till Tantau
+% Copyright 2010 by Vedran Mileti\'c
+% Copyright 2012,2013,2015 by Vedran Mileti\'c, Joseph Wright
+% Copyright 2016 by Joseph Wright
+% Copyright 2017,2018 by Louis Stuart, Joseph Wright
+% Copyright 2019-2026 by Joseph Wright, samcarter
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file LICENSE.md for more details.
+
+\section{动画、声音与幻灯片切换}
+
+
+\subsection{动画}
+
+\subsubsection{包含外部动画文件}
+\label{section-multimedia}
+
+若已使用某个外部程序（如渲染器）制作好动画，可借助演示程序（如 Acrobat Reader）的能力来播放该动画。遗憾的是，目前尚无跨平台的可移植做法，就连 Acrobat Reader 也并非在所有平台上都支持此功能。
+
+要在演示文稿中包含动画，可使用（例如）属于 \beamer\ 宏包的 |multimedia.sty|。必须显式加载该宏包。尽管作为 \beamer\ 发行版的一部分分发，该宏包完全自足，可独立于 \beamer\ 使用。
+
+\begin{package}{{multimedia}}
+  一个独立宏包，实现若干命令，用于在 \pdf\ 文档中包含外部动画与声音文件。该宏包既可配合 |dvips| 加 |ps2pdf| 使用，也可配合 |pdflatex| 使用；不过专门的声音支持仅在 |pdflatex| 下可用。
+
+  加载本宏包时，还必须加载 |hyperref| 宏包。|multimedia| 是少数需要在 |hyperref| 之后加载的宏包之一。由于 \beamer\ 会自动包含 |hyperref|，使用 \beamer\ 制作演示文稿时无需为此操心。
+\end{package}
+
+要在 \pdf\ 文件中包含动画，可使用下面讲解的命令 |\movie|。根据所用选项，本命令要么把 \pdf\ 文件设置为由阅读器应用（如 Acrobat Reader）自行尝试播放影片，要么调用外部程序。若阅读器应用无法自行显示影片，则必须采用后一种方式，尽管它灵活性差得多。
+
+\begin{command}{\movie\oarg{options}\marg{poster text}\marg{movie filename}}
+  本命令把文件名为 \meta{movie filename} 的影片插入 \pdf\ 文件。影片文件必须放在阅读器应用能够找到的位置，通常即最终 \pdf\ 文件所在目录。影片文件\emph{不会}以实际影片数据成为 |main.pdf| 文件一部分的方式嵌入 \pdf\ 文件。因此影片文件必须随 \pdf\ 文件一并复制、传递。（尽管如此，人们常说影片“嵌入”了文档，那只是指查看文档时可以点击影片，影片随即开始播放。）
+
+  影片占据一个矩形区域，其尺寸由 |width=|、|height=| 选项或 \meta{poster text} 的尺寸决定。\meta{poster text} 可以是任何 \TeX\ 文字；例如可以是 |\pgfuseimage| 命令、|\includegraphics| 命令、|pgfpicture| 环境或纯文字。\meta{poster text} 在一个盒子中排版，盒子插入正文，影片矩形正好覆盖在该盒子上。因此，若 \meta{poster text} 是影片中的一帧图像，在影片开始前将显示该图像，开始后即被影片本身取代。不过还有另一种、有时更好的制作海报图像的方式，即稍后讲解的 |poster| 选项。
+
+  若 \meta{poster text} 盒子的尺寸比例与影片不同，影片宽高比\emph{不会}自动校正。多数影片的宽高比为 4:3 或 16:9。
+
+  尽管名为“影片”，它也可能只含声音而无图像。这种情况下，\meta{poster text} 可以是代表声音的符号。在 \pdf\ 文件中包含声音另有专门命令，见 Section~\ref{section-sound} 中的 |\sound| 命令。
+
+  除非给出其他选项，影片只在用户点击时才开始播放。阅读器应用能否实际显示影片，取决于应用及其版本。例如，5 版及以前的 Acrobat Reader 在 Linux 上似乎无法显示任何影片或声音；另一方面，MacOS 上的 6 版 Acrobat Reader 能够显示 QuickTime 可显示的一切，几乎无所不能。在 \pdf\ 文档中嵌入影片由 \pdf\ 标准提供支持，并非 Acrobat Reader 独有。特别是，今后 |xpdf| 和基于 |poppler| 的阅读器（Okular、Evince）等其他阅读器有望支持嵌入影片。
+
+  \example
+  |\movie{\pgfuseimage{myposterimage}}{mymovie.avi}|
+
+  \example
+  |\movie[width=3cm,height=2cm,poster]{}{mymovie.mpg}|
+
+  若阅读器应用无法渲染你的影片，但某个外部应用可以，则必须使用 |externalviewer| 选项。这会要求阅读器应用启动一个应用来显示影片，而非自行显示。由于该应用在新窗口中启动，效果远不如阅读器直接显示影片（除非用取巧手段隐藏阅读器应用的窗口）。选择哪个应用由阅读器应用自行决定；它会依据 \meta{movie filename} 的扩展名，以及把扩展名映射到阅读器应用的某种映射表来选择。如何修改该映射表取决于阅读器应用，请参阅你的阅读器发布说明。
+
+  可给出以下 \meta{options}：
+  \begin{itemize}
+  \item
+    \declare{|autostart|}。页面显示时立即开始播放影片。以此方式启动的影片至多一部；反正阅读器应用通常同时至多显示一部影片。页面不再显示时，影片立即停止。若你用 |\movie| 命令包含一个应在页面关闭后继续播放的声音，这就成了问题；这种情况下必须使用 |\sound| 命令。
+  \item
+    \declare{|borderwidth=|}\meta{\TeX\ dimension}。在影片周围绘制厚度为 \meta{\TeX\ dimension} 的边框。某些版本的 Acrobat Reader 似乎有 bug：边框小于 0.5bp（约 0.51pt）时不显示。
+  \item
+    \declare{|depth=|}\meta{\TeX\ dimension}。覆盖 \meta{poster text} 盒子的深度，将其设为给定尺寸。
+  \item
+    \declare{|duration=|}\meta{time}|s|。指定影片显示多少秒。\meta{time} 可为小数，后须跟字母 |s|。例如 |duration=1.5s| 显示影片一秒半。配合 |start| 选项，可以为显示而“截取”影片的一部分。
+  \item
+    \declare{|externalviewer|}。如上所述，这会启动外部应用在单独窗口中显示影片。多数选项（如 |duration| 或 |loop|）无效，因为它们未传递给阅读器应用。
+  \item
+    \declare{|height=|}\meta{\TeX\ dimension}。覆盖 \meta{poster text} 盒子的高度，将其设为给定尺寸。
+  \item
+    \declare{|label=|}\meta{movie label}。为影片指定标签，便于日后用命令 |\hyperlinkmovie| 引用，可用来停止影片或显示其不同部分。\meta{movie label} 不是普通标签；不宜过于花哨，因为它被逐字插入 \pdf\ 代码，尤其不应含右括号。
+  \item
+    \declare{|loop|}。到达结尾后重新开始播放影片。默认影片在结尾处停止。
+  \item
+    \declare{|once|}。影片在结尾处停止。这是默认值。
+  \item
+    \declare{|open|}。影片结束后播放器保持打开。
+  \item
+    \declare{|palindrome|}。到达结尾后倒放，到达开头后再正放，如此反复。
+  \item
+    \declare{|poster|}。要求阅读器应用在影片未播放时显示其第一帧图像。默认影片未播放时什么也不显示（因而显示含 \meta{poster text} 的盒子）。对于无图像（仅有声音）的影片，或第一帧信息量不大的影片，本选项用处不大。
+  \item
+    \declare{|repeat|} 与 |loop| 相同。
+  \item
+    \declare{|showcontrols=|}\meta{true or false}。影片播放时在其下方显示控制条。除 |showcontrols=true| 外，也可径直写 |showcontrols|。默认不显示控制条。
+  \item
+    \declare{|start=|}\meta{time}|s|。跳过影片开头的前 \meta{time} 秒。例如 |start=10s,duration=5s| 播放影片时显示第 10 到 15 秒。
+  \item
+    \declare{|width=|}\meta{\TeX dimension} 与 |height| 选项类似，但作用于海报盒宽度。
+  \end{itemize}
+
+  \example
+  下面的例子为幻灯片创建“背景声音”。
+
+\begin{verbatim}
+\movie[autostart]{}{test.wav}
+\end{verbatim}
+
+  \example
+  一部影片附两个额外按钮，用于显示影片的不同部分。
+
+\begin{verbatim}
+\movie[label=cells,width=4cm,height=3cm,poster,showcontrols,duration=5s]{}{cells.avi}
+
+\hyperlinkmovie[start=5s,duration=7s]{cells}{\beamerbutton{Show the middle stage}}
+
+\hyperlinkmovie[start=12s,duration=5s]{cells}{\beamerbutton{Show the late stage}}
+\end{verbatim}
+\end{command}
+
+影片可作为一类特殊超链接的目标，即使用下面命令引入的超链接：
+
+\begin{command}{\hyperlinkmovie\oarg{options}\marg{movie label}\marg{text}}
+  使 \meta{text} 成为影片超链接。点击 \meta{text} 时，标签为 \meta{movie label} 的影片开始播放（或停止、暂停、继续，取决于 \meta{options}）。影片必须与超链接在同一页面。
+
+  可给出以下 \meta{options}，其中多数与 |\movie| 命令相同；若链接与影片本身给出的选项不同，以链接的选项为准：
+  \begin{itemize}
+  \item
+    \declare{|duration=|}\meta{time}|s|。与 |\movie| 一样，使影片仅播放给定秒数。
+  \item
+    \declare{|loop|} 与 \declare{|repeat|}。与 |\movie| 一样，使影片循环播放。
+  \item
+    \declare{|once|}。与 |\movie| 一样，使影片只播放一次。
+  \item
+    \declare{|palindrome|}。与 |\movie| 一样，使影片来回播放。
+  \item
+    \declare{|pause|}。若影片正在播放，则暂停；否则无动作。
+  \item
+    \declare{|play|}。从指定的起始位置开始播放影片。若影片已在播放，会停止并在起始位置重新开始。这是默认值。
+  \item
+    \declare{|resume|}。若影片先前被暂停，则继续播放；若既未暂停、也未开始或已在播放，则无动作。
+  \item
+    \declare{|showcontrols=|}\meta{true or false}。与 |\movie| 一样，播放期间是否显示控制条。
+  \item
+    \declare{|start=|}\meta{time}|s|。与 |\movie| 一样，若用 |play| 启动影片，则在开头跳过给定秒数。
+  \item
+    \declare{|stop|}。停止影片播放。
+  \end{itemize}
+\end{command}
+
+\subsubsection{通过快速连续显示幻灯片创建动画}
+
+可以使用 \beamer\ 宏包的叠层命令，以可移植方式创建一系列幻灯片；快速连续显示这些幻灯片即呈现动画。这是一种灵活的方式，但这类动画通常相当静态，因为从一张幻灯片推进到下一张需要时间。这种方式主要适合需要讲解动画每一“画面”的情形。手工推进幻灯片（即按前进按钮）时，下一张幻灯片通常至少要一秒后才出现。
+
+要创建更“生动”的动画，可借助阅读器程序的某种能力。有些程序支持在演示中每张幻灯片只显示若干秒（Acrobat Reader 仅在全屏模式下生效）。把秒数设为零，即可创建快速连续的幻灯片。
+
+为便于用此功能创建动画，可使用以下命令：|\animate| 和 |\animatevalue|。
+
+\begin{command}{\animate\ssarg{overlay specification}}
+  \meta{overlay specification} 指定的幻灯片将尽快显示。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \frametitle{A Five Slide Animation}
+  \animate<2-4>
+
+  The first slide is shown normally. When the second slide is shown
+  (presumably after pressing a forward key), the second, third, and
+  fourth slides ``flash by.'' At the end, the content of the fifth
+  slide is shown.
+
+  ... code for creating an animation with five slides ...
+\end{frame}
+\end{verbatim}
+
+  \articlenote
+  本命令在 |article| 模式下被忽略。
+\end{command}
+
+\begin{command}{\animatevalue|<|\meta{start slide}|-|\meta{end slide}|>| \marg{name}\marg{start value}\marg{end value}}
+  \meta{name} 必须是计数器或尺寸的名称。它将在两个值之间变化。在指定区间内的幻灯片上，计数器或尺寸被设为依赖当前幻灯片编号的插值；在 \meta{start slide} 之前的幻灯片上设为 \meta{start value}，在 \meta{end slide} 之后的幻灯片上设为 \meta{end value}。
+
+  \example
+\begin{verbatim}
+\newcount\opaqueness
+\begin{frame}
+  \animate<2-10>
+  \animatevalue<1-10>{\opaqueness}{100}{0}
+  \begin{colormixin}{\the\opaqueness!averagebackgroundcolor}
+    \frametitle{Fadeout Frame}
+
+    This text (and all other frame content) will fade out when the
+    second slide is shown. This even works with
+    {\color{green!90!black}colored} \alert{text}.
+  \end{colormixin}
+\end{frame}
+
+\newcount\opaqueness
+\newdimen\offset
+\begin{frame}
+  \frametitle{Flying Theorems (You Really Shouldn't!)}
+
+  \animate<2-14>
+
+  \animatevalue<1-15>{\opaqueness}{100}{0}
+  \animatevalue<1-15>{\offset}{0cm}{-5cm}
+  \begin{colormixin}{\the\opaqueness!averagebackgroundcolor}
+  \hskip\offset
+    \begin{minipage}{\textwidth}
+      \begin{theorem}
+        This theorem flies out.
+      \end{theorem}
+    \end{minipage}
+  \end{colormixin}
+
+  \animatevalue<1-15>{\opaqueness}{0}{100}
+  \animatevalue<1-15>{\offset}{-5cm}{0cm}
+  \begin{colormixin}{\the\opaqueness!averagebackgroundcolor}
+  \hskip\offset
+    \begin{minipage}{\textwidth}
+      \begin{theorem}
+        This theorem flies in.
+      \end{theorem}
+    \end{minipage}
+  \end{colormixin}
+\end{frame}
+\end{verbatim}
+
+  \articlenote
+  本命令在 |article| 模式下被忽略。
+\end{command}
+
+若动画“图形”存放在各自独立的外部图形文件中，也可考虑把 |\multiinclude| 命令（见 Section~\ref{section-mpmulti}）与 |\animate| 配合使用。例如，假设已创建名为 |animation.1| 到 |animation.10| 的图形文件，可这样创建动画：
+
+\begin{verbatim}
+\begin{frame}
+  \animate<2-9>
+  \multiinclude[start=1]{animation}
+\end{frame}
+\end{verbatim}
+
+\subsubsection{包含存放在多个图像文件中的外部动画}
+\label{section-xmpmulti}
+\label{section-mpmulti}
+
+有些动画以下列方式存放在外部文件中：动画的每个阶段对应一个含该阶段图像的文件。可使用 ppower4 宏包中的 |mpmulti.sty| 样式方便地包含这一系列图像。该样式由 Klaus Guntermann 编写，引入命令 |\multiinclude|：它接受图形文件基名（如 |mygraphic|），随后查找 |mygraphic.0|、|mygraphic.1| 等文件，直到找不到为止。然后用 |\includegraphics| 命令包含这些图形文件，并把它们“叠放”在彼此之上。此外（这是关键），它在每幅图形之后插入一个 |\pause| 命令。该命令定义于 ppower4 宏包，效果与 \beamer\ 的 |\pause| 命令相同。因此，ppower4 与 \beamer\ 都会先显示基础图形，再在每张幻灯片上额外显示下一幅图形。
+
+若直接尝试使用 |mpmulti.sty|，会遇到它包含一个名为 |pause.sty| 的文件、而后者属于 ppower4 宏包的问题。
+
+也可考虑使用随 \beamer\ 提供的 |xmpmulti.sty| 样式。该文件与 |mpmulti| 基本相同，仅有两点区别：第一，它不包含 |pause.sty|——该样式在概念上与 \beamer\ 冲突，不过 \beamer\ 内含绕过此问题的变通办法；第二，它扩展了 |\multiinclude| 命令，允许给出一个特殊的默认叠层说明，其效果见下文。
+
+\begin{package}{{xmpmulti}}
+  定义命令 |\multiinclude|。本宏包代码源自 Klaus Guntermann，由我作了一些补充。它可配合 \beamer\ 和 ppower4 使用；也就是说，若 ppower4 演示中也包含了 |pause| 宏包，它可作为 |mpmulti| 的替代。
+\end{package}
+
+\begin{command}{\multiinclude\opt{|[<|\meta{default overlay specification}|>]|}\oarg{options}\marg{base file name}}
+  除可指定 \meta{default overlay specification} 外，本命令与 ppower4 宏包的 |\multiinclude| 命令相同。
+
+  若未给出叠层说明，命令会从 0 开始、递增编号查找名为 \meta{base file name}|.|\meta{number} 的文件。只要找到这些文件，就对其发出一条 |\includegraphics| 命令。第一幅之后的文件叠放在第一幅之上。任意两次 |\includegraphics| 调用之间插入一条 |\pause| 命令。可通过给出合适的 \meta{options} 以不同方式修改此行为，见下文。
+
+  \example
+  假设 MetaPost 已创建名为 |gra.0|、|gra.1|、|gra.2| 的文件。可如下创建由三张幻灯片组成、逐步显示该图形的帧：
+
+\begin{verbatim}
+\begin{frame}
+  \multiinclude{gra}
+\end{frame}
+\end{verbatim}
+
+  给出 \meta{default overlay specification} 的效果如下：首先，图形之间不插入 |\pause| 命令；而是每幅图形被一个 |actionenv| 环境包围，其叠层说明设为 \meta{default overlay specification}。
+
+  \example
+  可使用 |\multiinclude[<+->]{gra}| 获得与上例相同的效果。
+
+  \example
+  关于 \meta{default overlay specification} 更有意思的用法，考虑下面的例子：
+
+\begin{verbatim}
+\multiinclude[<alert@+| +->]{gra}
+\end{verbatim}
+
+  这会始终以红色绘制最近添加的图形部分（假设图形本身未使用特殊颜色）。
+
+  \example
+  若希望每幅图形完全\emph{取代}前一幅，可使用 |\multiinclude[<+>]{gra}|。
+
+  可给出以下 \meta{options}（与 ppower4 宏包原命令相同）：
+  \begin{itemize}
+  \item
+    \declare{|pause=|\meta{command}} 用 \meta{command} 替换默认暂停命令 |\pause|。若给出了 \meta{default overlay specification}，默认暂停命令为空；否则为 |\pause|。注意 |\beamer| 中没有 |\pauselevel| 这类命令。
+  \item
+    \declare{|graphics=|\meta{options}} 把 \meta{options} 传给 |\includegraphics| 命令。
+
+    \example |\multiinclude[graphics={height=5cm}]{gra}|
+  \item
+    \declare{|format=|\meta{extension}} 使所查找的文件名从 \meta{base file name}|.|\meta{number} 变为 \meta{base file name}|-|\allowbreak\meta{number}|.|\allowbreak\meta{extension}。注意由点改为连字符。本选项允许包含（例如）|.jpg| 文件。
+  \item
+    \declare{|start=|\meta{number}} 指定起始 \meta{number}，默认为零。
+  \item
+    \declare{|end=|\meta{number}} 指定结束 \meta{number}，默认为无穷大。
+  \end{itemize}
+\end{command}
+
+请注意，若不使用 |format=| 选项，|\includegraphics| 命令会有些摸不着头脑，不清楚你的图形文件究竟是什么格式——毕竟它以含义不明的“格式后缀”|.0| 或 |.1| 结尾。可使用下面的命令告诉 |\includegraphics|：任何后缀它不认识的文件，实际上都是（例如）|.mps| 格式：
+
+\begin{verbatim}
+\DeclareGraphicsRule{*}{mps}{*}{}
+\end{verbatim}
+
+
+\subsection{声音}
+\label{section-sound}
+
+可以在演示文稿中包含声音。这类声音可在打开某张幻灯片时或点击某个按钮时播放。包含声音的命令定义于 Section~\ref{section-multimedia} 介绍的 |multimedia| 宏包。
+
+如 Section~\ref{section-multimedia} 已指出，可把声音当作影片、用 |\movie| 命令包含进 \pdf\ 演示。虽然这在多数情况下已足够，但有两种情形此做法不能令人满意：
+\begin{enumerate}
+\item
+  页面关闭时，任何正在播放的影片立即停止。因此不能用 |\movie| 命令创建持续较长时间的声音。
+\item
+  无法同时播放两部影片。
+\end{enumerate}
+
+\pdf\ 规范引入了专门的声音对象，其处理方式与影片对象大不相同。可使用命令 |\sound| 创建声音对象，它与 |\movie| 有些相似。另有一个 |\hyperlinksound| 命令，与 |\hyperlinkmovie| 相似。虽然概念上声音宜用 |\sound|，但使用前有若干事项需要考虑：
+\begin{itemize}
+\item
+  可以同时播放多个声音。特别是，可在一部（希望是无声的）影片旁边并行播放一段普通声音。
+\item
+  声音播放\emph{可以}在当前页面关闭后持续（但并非必须）。
+\item
+  声音文件的数据\emph{可以}完全嵌入 \pdf\ 文件，无需再“随身携带”其他文件。
+\item
+  声音对象\emph{不}与 |dvips| 和 |ps2pdf| 配合使用，仅在 |pdflatex| 下工作。
+\item
+  对声音应播放哪一部分的控制要少得多。特别是不显示控制条，既不能指定起始时间，也不能指定时长。
+\item
+  某些版本 Acrobat Reader 的一个 bug 要求非常精确地提供声音文件的编码细节。必须给出采样率、声道数（单声道或立体声）、每样本位数以及样本编码方式（raw、signed、Alaw 或 $\mu$law）。若不知道这些数据或提供有误，声音将播放错误。
+\item
+  似乎只能包含未压缩的声音数据，因而很容易变得很大。规范并未要求如此，但某些版本的 Acrobat Reader 无法播放任何压缩数据。确实可用的数据格式为 |.aif| 和 |.au|。
+\end{itemize}
+
+\begin{command}{\sound\oarg{options}\marg{sound poster text}\marg{sound filename}}
+  本命令把文件名为 \meta{sound filename} 的声音插入 \pdf\ 文件。与 |\movie| 一样，播放声音时文件必须可访问。不过与 |\movie| 不同，可使用选项 |inlinesound| 把声音数据实际嵌入 \pdf\ 文件。
+
+  与影片一样，\meta{sound poster text} 被放入一个盒子，点击它即开始播放声音。不过也可以留空此盒子，只使用 |autostart| 选项。声音一旦开始播放，只能通过启动另一段声音的播放或使用 |\hyperlinkmute| 命令来停止。
+
+  支持的声音格式取决于阅读器应用。某些版本 Acrobat Reader 支持 |.aif| 和 |.au|。有时还需要指定采样率等信息，尽管这些信息本可从声音文件中提取，且 \pdf\ 标准规定阅读器应用应自行提取。在这方面，某些版本 Acrobat Reader 似乎不符合标准。
+
+  本命令仅在 |pdflatex| 下工作。若使用 |dvips|，海报仍会显示，但点击无效，也不会以任何方式嵌入声音。
+
+  \example
+  |\sound[autostart,samplingrate=22050]{}{applause.au}|
+
+  可给出以下 \meta{options}：
+  \begin{itemize}
+  \item
+    \declare{|autostart|}。页面显示时立即开始播放声音。
+  \item
+    \declare{|automute|}。离开当前页面时使所有声音静音。
+  \item
+    \declare{|bitspersample=|}\meta{8 or 16}。指定声音文件每样本位数。若为 16，本选项可省略。
+  \item
+    \declare{|channels=|}\meta{1 or 2}。指定声音是单声道还是立体声。若为单声道，本选项可省略。
+  \item
+    \declare{|depth=|}\meta{\TeX\ dimension}。覆盖 \meta{sound poster text} 盒子的深度，设为给定尺寸。
+  \item
+    \declare{|encoding=|}\meta{method}。指定编码方式，可为 |Raw|、|Signed|、|muLaw| 或 |ALaw|。若方式为 |muLaw|，本选项可省略。
+  \item
+    \declare{|externalviewer|} 启动外部应用播放声音。多数选项（如 |loop|）无效，因为未传递给外部应用。
+  \item
+    \declare{|height=|}\meta{\TeX\ dimension}。覆盖 \meta{sound poster text} 盒子的高度，设为给定尺寸。
+  \item
+    \declare{|inlinesound|} 使声音数据直接存入 \pdf 文件。
+  \item
+    \declare{|label=|}\meta{sound label}。为声音指定标签，便于日后用命令 |\hyperlinksound| 引用以启动声音。\meta{sound label} 不是普通标签。
+  \item
+    \declare{|loop|} 或 \declare{|repeat|}。到达结尾后重新开始播放声音。
+  \item
+    \declare{|mixsound=|}\meta{true or false}。设为 |true| 时，在已在播放的声音之外再叠加播放本声音；设为 |false| 时，播放本声音前停止所有其他声音（影片中的声音除外）。默认 |false|。
+  \item
+    \declare{|samplingrate=|}\meta{number}。指定声音文件每秒采样数。若为 44100，本选项可省略。
+  \item
+    \declare{|width=|}\meta{\TeX\ dimension} 与 |height| 选项类似，但作用于海报盒宽度。
+  \end{itemize}
+
+  \example
+  下面的例子为幻灯片创建“背景声音”，假设 |applause.au| 编码正确（每秒 44100 采样，单声道，$\mu$law 编码，每样本 16 位）。
+
+\begin{verbatim}
+\sound[autostart]{}{applause.au}
+\end{verbatim}
+\end{command}
+
+与影片一样，声音也可作为特殊声音超链接的目标。
+
+\begin{command}{\hyperlinksound\oarg{options}\marg{sound label}\marg{text}}
+  使 \meta{text} 成为声音超链接。点击 \meta{text} 时，标签为 \meta{sound label} 的声音开始播放。
+
+  可给出以下 \meta{options}：
+  \begin{itemize}
+  \item
+    \declare{|loop|} 或 \declare{|repeat|}。到达结尾后重新开始播放声音。
+  \item
+    \declare{|mixsound=|}\meta{true or false}。设为 |true| 时，在已在播放的声音之外再叠加播放本声音；设为 |false| 时，播放本声音前停止所有其他声音（影片中的声音除外）。默认 |false|。
+  \end{itemize}
+\end{command}
+
+由于没有直接停止声音播放的方法，以下命令很有用：
+
+\begin{command}{\hyperlinkmute\marg{text}}
+  使 \meta{text} 成为超链接，点击后停止所有声音的播放。
+\end{command}
+
+
+\subsection{幻灯片切换}
+
+一般而言，\pdf（尤其是 Acrobat Reader）提供了定义\emph{幻灯片切换}的标准化方式。切换是用于显示幻灯片的一种视觉效果。例如，不是立即显示幻灯片，先前显示的内容可能慢慢“溶解”并被幻灯片内容取代。
+
+有若干命令可指定呈现当前幻灯片时使用何种效果。请看下面的例子：
+\begin{verbatim}
+\begin{frame}
+  \pgfuseimage{youngboy}
+\end{frame}
+\begin{frame}
+  \transdissolve
+  \pgfuseimage{man}
+\end{frame}
+\end{verbatim}
+命令 |\transdissolve| 使第二帧的幻灯片以“溶解方式”显示。注意溶解是第二帧的属性，而非第一帧。该命令可放在帧上的任意位置。
+
+切换命令具备叠层说明能力。我们可把两帧合并为一帧，如下：
+\begin{verbatim}
+\begin{frame}
+  \only<1>{\pgfuseimage{youngboy}}
+  \only<2>{\pgfuseimage{man}}
+  \transdissolve<2>
+\end{frame}
+\end{verbatim}
+这表示第一张幻灯片显示小男孩，第二张显示老人，且第二张幻灯片以“溶解方式”显示。
+
+下面列出创建切换效果的各种命令。它们都接受一个可选参数，可含一组 \meta{key}|=|\meta{value} 键值对。可能的选项如下：
+\begin{itemize}
+\item
+  |duration=|\meta{seconds}。指定切换效果所需的 \meta{seconds} 数。默认一秒，但通常更短（如 0.2 秒）更合适。阅读器应用（尤其是 Acrobat）对本选项的解读可能略为古怪。
+\item
+  |direction=|\meta{degree}。对于“有方向”的效果，本选项指定效果方向。允许值为 |0|、|90|、|180|、|270|，闪光效果还可取 |315|。
+\end{itemize}
+
+\articlenote
+所有这些命令在 |article| 模式下被忽略。
+
+\begin{command}{\transblindshorizontal\sarg{overlay specification}\oarg{options}}
+  如同拉开水平百叶窗般显示幻灯片。
+  \example|\transblindshorizontal|
+\end{command}
+
+\begin{command}{\transblindsvertical\sarg{overlay specification}\oarg{options}}
+  如同拉开垂直百叶窗般显示幻灯片。
+  \example|\transblindsvertical<2,3>|
+\end{command}
+
+\begin{command}{\transboxin\sarg{overlay specification}\oarg{options}}
+  从四边向中心聚拢显示幻灯片。
+  \example|\transboxin<1>|
+\end{command}
+
+\begin{command}{\transboxout\sarg{overlay specification}\oarg{options}}
+  逐步显示一个以幻灯片中心为中心的矩形区域，从而显示幻灯片。
+  \example|\transboxout|
+\end{command}
+
+\begin{command}{\transcover\sarg{overlay specification}\oarg{options}}
+  覆盖先前显示的内容来显示幻灯片。
+  \example|\transcover|
+\end{command}
+
+\begin{command}{\transdissolve\sarg{overlay specification}\oarg{options}}
+  慢慢溶解先前显示的内容来显示幻灯片。
+  \example|\transdissolve[duration=0.2]|
+\end{command}
+
+\begin{command}{\transfade\sarg{overlay specification}\oarg{options}}
+  慢慢淡化先前显示的内容来显示幻灯片。
+  \example|\transfade|
+\end{command}
+
+\begin{command}{\transfly\sarg{overlay specification}\oarg{options}}
+  让新内容先飞入，再移去旧幻灯片，从而显示幻灯片。
+  \example|\transfly[direction=180]|
+\end{command}
+
+\begin{command}{\transglitter\sarg{overlay specification}\oarg{options}}
+  以沿指定方向扫过的闪光效果显示幻灯片。
+  \example|\transglitter<2-3>[direction=90]|
+\end{command}
+
+\begin{command}{\transpush\sarg{overlay specification}\oarg{options}}
+  用新内容把先前显示的内容推出屏幕，从而显示幻灯片。
+  \example|\transpush|
+\end{command}
+
+\begin{command}{\transreplace\sarg{overlay specification}\oarg{options}}
+  直接替换上一张幻灯片（默认行为）。
+\end{command}
+
+\begin{command}{\transsplitverticalin\sarg{overlay specification}\oarg{options}}
+  两条竖线由两侧向内扫过，从而显示幻灯片。
+  \example|\transsplitverticalin|
+\end{command}
+
+\begin{command}{\transsplitverticalout\sarg{overlay specification}\oarg{options}}
+  两条竖线由中心向外扫过，从而显示幻灯片。
+  \example|\transsplitverticalout|
+\end{command}
+
+\begin{command}{\transsplithorizontalin\sarg{overlay specification}\oarg{options}}
+  两条横线由两侧向内扫过，从而显示幻灯片。
+  \example|\transsplithorizontalin|
+\end{command}
+
+\begin{command}{\transsplithorizontalout\sarg{overlay specification}\oarg{options}}
+  两条横线由中心向外扫过，从而显示幻灯片。
+  \example|\transsplithorizontalout|
+\end{command}
+
+\begin{command}{\transwipe\sarg{overlay specification}\oarg{options}}
+  一条线沿指定方向扫过，从而“擦除”先前内容，显示幻灯片。
+  \example|\transwipe[direction=90]|
+\end{command}
+
+还可使用下面这个具备叠层说明能力的命令，指定某张幻灯片应显示\emph{多长时间}：
+\begin{command}{\transduration\sarg{overlay specification}\marg{number of seconds}}
+  全屏模式下，幻灯片显示 \meta{number of seconds} 秒。若指定零，则幻灯片尽可能短地显示。这可用于创建有趣的伪动画。
+  \example|\transduration<2>{1}|
+  注意，幻灯片切换的\emph{时长}与所发生切换的\emph{类型}完全是两回事。尤其要注意，要取消已有的自动推进，需要使用
+  \example|\transduration{}|
+  并可加上叠层说明。
+\end{command}

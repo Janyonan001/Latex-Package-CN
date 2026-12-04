@@ -1,0 +1,783 @@
+% !TeX root = beameruserguide.tex
+% Copyright 2003-2007 by Till Tantau
+% Copyright 2010 by Vedran Mileti\'c
+% Copyright 2011-2015 by Vedran Mileti\'c, Joseph Wright
+% Copyright 2017,2018 by Louis Stuart, Joseph Wright
+% Copyright 2022-2026 by Joseph Wright, samcarter
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file LICENSE.md for more details.
+
+\section{创建叠层}
+\label{section-overlay}
+
+
+\subsection{暂停命令}
+
+|pause| 命令提供了一种简单但灵活性有限的方式，用于制作逐段显现的帧。若在一帧中某处写下 |\pause|，则第一张幻灯片上只显示到 |\pause| 命令为止的内容；第二张幻灯片上显示到第二个 |\pause| 为止的全部内容，依此类推。你也可以在环境内部使用 |\pause|，其效果会延续到环境之外。不过，若把这种做法推向极端，在嵌套环境的深处使用 |\pause|，可能得不到预期效果。
+
+借助叠层说明（overlay specification），可以对每张幻灯片上显示的内容进行更精细的控制，详见后续各节。不过对许多简单情形而言，|\pause| 命令已经足够。
+
+|\pause| 的效果一直持续到下一个 |\pause|、|\onslide| 或本帧结束。
+\begin{verbatim}
+\begin{frame}
+  \begin{itemize}
+  \item
+    Shown from first slide on.
+  \pause
+  \item
+    Shown from second slide on.
+    \begin{itemize}
+    \item
+      Shown from second slide on.
+    \pause
+    \item
+      Shown from third slide on.
+    \end{itemize}
+  \item
+    Shown from third slide on.
+  \pause
+  \item
+    Shown from fourth slide on.
+  \end{itemize}
+
+  Shown from fourth slide on.
+
+  \begin{itemize}
+  \onslide
+  \item
+    Shown from first slide on.
+  \pause
+  \item
+    Shown from fifth slide on.
+  \end{itemize}
+\end{frame}
+\end{verbatim}
+
+\begin{command}{\pause\oarg{number}}
+  本命令使其后面的文本从下一张幻灯片起才显示；若给出可选的 \meta{number}，则从编号为 \meta{number} 的幻灯片起显示。给出可选 \meta{number} 时，计数器 |beamerpauses| 被设为该数值。本命令内部使用 |\onslide| 命令。本命令在 |amsmath| 环境（如 |align|）以及 \pgfname\ 环境（如 |tikzpicture| 或 |tcolorbox|）内部不能正常工作，因为这些环境会做一些相当棘手的处理。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \begin{itemize}
+  \item
+    A
+  \pause
+  \item
+    B
+  \pause
+  \item
+    C
+  \end{itemize}
+\end{frame}
+\end{verbatim}
+
+  \articlenote
+  本命令被忽略。
+
+\end{command}
+
+要“取消暂停”某段文本，即临时暂停暂停机制，可使用 |\onslide| 命令，见下文。
+
+
+\subsection{叠层说明的一般概念}
+\label{section-concept-overlays}
+
+大多数演示文稿类处理叠层的思路，与上述 |\pause| 命令大致相似：这类命令以某个幻灯片编号为输入，以某种方式影响紧随其后的幻灯片文本。例如，\textsc{prosper} 的 |\FromSlide{2}| 命令会使其后的所有文本仅从第二张幻灯片起显示。
+
+\beamer\ 类采用另一种方式（不过上述命令也可使用：|\onslide<2->| 与 |\FromSlide{2}| 效果相同，区别在于 |\onslide| 的效果跨越环境；同样，|\pause| 在内部被映射为带有相应叠层说明的命令）。其思路是为某些命令添加\emph{叠层说明}。这些说明始终放在尖括号中，并“尽可能紧跟”命令；不过在某些情形下，\beamer\ 也允许稍后再给出叠层说明。最简单的情形中，说明只含一个编号。带叠层说明的命令只会在说明所列出的幻灯片上“生效”。“生效”的确切含义取决于具体命令。请看下面的例子。
+\begin{verbatim}
+\begin{frame}
+  \textbf{This line is bold on all three slides.}
+  \textbf<2>{This line is bold only on the second slide.}
+  \textbf<3>{This line is bold only on the third slide.}
+\end{frame}
+\end{verbatim}
+
+对于命令 |\textbf|，叠层说明使文本仅在指定幻灯片上以粗体排版；在其余幻灯片上，文本以常规字体排版。
+
+再看第二个例子，考虑下面这一帧：
+\begin{verbatim}
+\begin{frame}
+  \only<1>{This line is inserted only on slide 1.}
+  \only<2>{This line is inserted only on slide 2.}
+\end{frame}
+\end{verbatim}
+
+|\only| 命令由 \beamer\ 引入，通常只是把其参数插入当前帧；但若存在叠层说明，它会在未被列出的幻灯片上“丢弃”其参数。
+
+叠层说明只能写在某些命令之后，并非每个命令都可使用。哪些命令可以使用、会产生何种效果，将在下一节说明。不过，重新定义现有命令使其“具备叠层说明能力”相当容易，另见 Section~\ref{section-overlay-commands}。
+
+（基本）叠层说明的语法如下：它是由逗号分隔的幻灯片编号与区间列表。区间写成 |2-5|，表示第二张到第五张幻灯片。区间的起点或终点均可省略。例如 |3-| 表示“第三、四、五……张幻灯片”，|-5| 与 |1-5| 同义。一个复杂的例子是 |-3,6-8,10,12-15|，它选中第 1、2、3、6、7、8、10、12、13、14、15 张幻灯片。
+
+
+\subsection{带叠层说明的命令}
+\label{section-overlay-commands}
+
+\textbf{重要提示：} 由于叠层说明的实现方式，此处文档所述的命令\emph{全部}是脆弱命令（fragile），即便 \LaTeXe{} 内核中的版本并非如此。
+
+对下列命令而言，添加叠层说明会使该命令在未被说明包含的幻灯片上被简单忽略：|\textbf|、|\textit|、|\textmd|、|\textnormal|、|\textrm|、|\textsc|、|\textsf|、|\textsl|、|\texttt|、|\textup|、|\emph|；|\color|、|\textcolor|；|\alert|、|\structure|。若命令带有多个参数（如 |\color|），说明应紧跟命令，如下面的例子所示（不过此规则也有例外）：
+\begin{verbatim}
+\begin{frame}
+  \color<2-3>[rgb]{1,0,0} This text is red on slides 2 and 3, otherwise black.
+\end{frame}
+\end{verbatim}
+
+对下列命令，叠层说明的效果是特殊的：
+
+\begin{command}{\onslide\opt{\meta{modifier}}\sarg{overlay specification}\opt{\marg{text}}}
+  本命令的行为取决于是否给出可选参数 \meta{text}（注意：该可选参数用\emph{普通}花括号括起，而非方括号）。若存在 \meta{modifier}，它可以是 |+| 或 |*|。
+
+  若未给出 \meta{text}，则发生如下情况：本命令之后的所有文本只在指定幻灯片上显示（显现）。在未指定的幻灯片上，文本仍占据空间。若未指定幻灯片，则其后文本始终显示。无需在同一个 \TeX\ 分组中调用本命令，其效果跨越块分组。不过，本命令在 |overprint| 环境内部具有\emph{不同}的效果，参见 |overprint| 的说明。
+
+  若 \meta{modifier} 为 |+|，被隐藏的文本不视为被遮盖，而视为不可见。其区别与 |\uncover| 和 |\visible| 之间的区别相同。若没有 \meta{text} 参数，则不可给出修饰符 |*|。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  Shown on first slide.
+  \onslide<2-3>
+  Shown on second and third slide.
+  \begin{itemize}
+  \item
+    Still shown on the second and third slide.
+  \onslide+<4->
+  \item
+    Shown from slide 4 on.
+  \end{itemize}
+  Shown from slide 4 on.
+  \onslide
+  Shown on all slides.
+\end{frame}
+\end{verbatim}
+
+  若存在 \meta{text} 参数，则 |\onslide|（不带 \meta{modifier}）映射为 |\uncover|，|\onslide+| 映射为 |\visible|，|\onslide*| 映射为 |\only|。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \onslide<1>{Same effect as the following command.}
+  \uncover<1>{Same effect as the previous command.}
+
+  \onslide+<2>{Same effect as the following command.}
+  \visible<2>{Same effect as the previous command.}
+
+  \onslide*<3>{Same effect as the following command.}
+  \only<3>{Same effect as the previous command.}
+\end{frame}
+\end{verbatim}
+\end{command}
+
+\begin{command}{\only\sarg{overlay specification}\marg{text}\sarg{overlay specification}}
+  只要任一 \meta{overlay specification} 存在（虽只允许出现一个），\meta{text} 就只插入到指定幻灯片。其余幻灯片上，文本被直接丢弃，因而不占据任何空间。
+
+  \example
+  |\only<3->{Text inserted from slide 3 on.}|
+
+  由于叠层说明也可以写在文本之后，因此常可用 |\only| 以简单方式使其他命令具备叠层说明能力：
+
+  \example
+\begin{verbatim}
+\newcommand{\myblue}{\only{\color{blue}}}
+\begin{frame}
+  \myblue<2> This text is blue only on slide 2.
+\end{frame}
+\end{verbatim}
+\end{command}
+
+\begin{command}{\uncover\sarg{overlay specification}\marg{text}}
+  若存在 \meta{overlay specification}，\meta{text} 只在指定幻灯片上显示（“显现”）。在其余幻灯片上，文本仍占据空间、仍被排版，但不显示，或仅以透明方式显示。关于如何指定文本是不可见还是仅透明，详见 Section~\ref{section-transparent}。
+
+  \example
+  |\uncover<3->{Text shown from slide 3 on.}|
+
+  \articlenote
+  本命令与 |\only| 效果相同。
+\end{command}
+
+\begin{command}{\visible\sarg{overlay specification}\marg{text}}
+  本命令与 |\uncover| 几乎相同。唯一区别在于：若文本不显示，则绝不以透明方式显示，而是完全不显示。因此，对本命令而言，透明度设置无效。
+
+  \example
+  |\visible<2->{Text shown from slide 2 on.}|
+
+  \articlenote
+  本命令与 |\only| 效果相同。
+\end{command}
+
+\begin{command}{\invisible\sarg{overlay specification}\marg{text}}
+  本命令与 |\visible| 相反。
+
+  \example
+  |\invisible<-2>{Text shown from slide 3 on.}|
+\end{command}
+
+\begin{command}{\alt\sarg{overlay specification}\marg{default text}\marg{alternative text}\sarg{overlay specification}}
+  只允许给出一个 \meta{overlay specification}。指定幻灯片上显示默认文本，否则显示替代文本。说明必须始终给出。
+
+  \example
+  |\alt<2>{On Slide 2}{Not on slide 2.}|
+
+  再次说明，当命令被其他命令内部使用时，把叠层说明写在末尾会很方便。
+
+  \example
+  下面是 |\uncover| 的定义：
+\begin{verbatim}
+\newcommand{\uncover}{\alt{\@firstofone}{\makeinvisible}}
+\end{verbatim}
+\end{command}
+
+\begin{command}{\temporal\ssarg{overlay specification}\marg{before slide text}\marg{default text}\marg{after slide text}}
+  本命令在三种不同文本之间切换，取决于当前幻灯片在时间上是位于指定幻灯片之前、正是指定幻灯片之一，还是位于其后。若 \meta{overlay specification} 不是一个区间（即存在“空洞”），则该“空洞”视为属于之前的幻灯片。
+
+  \example
+\begin{verbatim}
+  \temporal<3-4>{Shown on 1, 2}{Shown on 3, 4}{Shown 5, 6, 7, ...}
+  \temporal<3,5>{Shown on 1, 2, 4}{Shown on 3, 5}{Shown 6, 7, 8, ...}
+\end{verbatim}
+
+  作为 |\temporal| 命令的一种可能应用，考虑下面的例子：
+
+  \example
+\begin{verbatim}
+\def\colorize<#1>{%
+  \temporal<#1>{\color{red!50}}{\color{black}}{\color{black!50}}}
+
+\begin{frame}
+  \begin{itemize}
+    \colorize<1> \item First item.
+    \colorize<2> \item Second item.
+    \colorize<3> \item Third item.
+    \colorize<4> \item Fourth item.
+  \end{itemize}
+\end{frame}
+\end{verbatim}
+\end{command}
+
+
+\begin{command}{\item\sarg{alert specification}\oarg{item label}\sarg{alert specification}}
+  \beamernote
+  只允许给出一个 \meta{alert specification}。\meta{alert specification} 的效果见 Section~\ref{section-action-specifications}。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \begin{itemize}
+  \item<1-> First point, shown on all slides.
+  \item<2-> Second point, shown on slide 2 and later.
+  \item<2-> Third point, also shown on slide 2 and later.
+  \item<3-> Fourth point, shown on slide 3.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \begin{enumerate}
+  \item<3-| alert@3>[0.] A zeroth point, shown at the very end.
+  \item<1-| alert@1> The first and main point.
+  \item<2-| alert@2> The second point.
+  \end{enumerate}
+\end{frame}
+\end{verbatim}
+
+  \articlenote
+  \meta{action specification} 目前被完全忽略。
+
+\end{command}
+
+相关命令 |\bibitem| 也以与 |\item| 相同的方式具备叠层说明能力。
+
+\begin{command}{\label\sarg{overlay specification}\marg{label name}}
+  若存在 \meta{overlay specification}，标签只插入到指定幻灯片。在多张幻灯片上插入同一标签会产生“multiple labels”警告。\emph{不过}，若未给出叠层说明，则说明自动设为 `1'，因而标签只插入到第一张幻灯片。这通常正是所期望的行为，因为标签插入在哪张幻灯片上一般无关紧要；\emph{例外}在于：你使用了 |\only| 命令，\emph{或}希望把该标签用作超链接跳转目标。这时就必须指定一张幻灯片。
+
+标签可用作超链接跳转的目标。标注一帧的便捷方式是使用 |frame| 环境的 |label=|\meta{name} 选项。但这会导致整帧被保留在内存中直至编译结束，可能带来问题。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \begin{align}
+    a &= b + c   \label{first}\\ % no specification needed
+    c &= d + e   \label{second}% no specification needed
+  \end{align}
+
+  Blah blah, \uncover<2>{more blah blah.}
+
+  \only<3>{Specification is needed now.\label<3>{mylabel}}
+\end{frame}
+\end{verbatim}
+\end{command}
+
+
+\subsection{带叠层说明的环境}
+
+环境也可以配备叠层说明。对于大多数预定义环境，见 Section~\ref{predefined}，添加叠层说明会使整个环境只在指定幻灯片上显现。这适合用于逐步显示内容，如下面的例子所示。
+\begin{verbatim}
+\begin{frame}
+  \frametitle{A Theorem on Infinite Sets}
+
+  \begin{theorem}<1->
+    There exists an infinite set.
+  \end{theorem}
+
+  \begin{proof}<3->
+    This follows from the axiom of infinity.
+  \end{proof}
+
+  \begin{example}<2->
+    The set of natural numbers is infinite.
+  \end{example}
+\end{frame}
+\end{verbatim}
+
+在该例子中，第一张幻灯片只含定理，第二张幻灯片增加一个例子，第三张幻灯片再给出证明。
+
+对于基本命令 |\only|、|\alt|、|\visible|、|\uncover| 和 |\invisible|，分别存在对应的“环境版本” |onlyenv|、|\altenv|、|\visibleenv|、|\uncoverenv| 和 |invisibleenv|。除 |altenv| 和 |onlyenv| 外，这些环境与相应命令作用相同。
+
+\begin{environment}{{onlyenv}\sarg{overlay specification}}
+  若给出 \meta{overlay specification}，环境内容只插入到指定幻灯片。与 |\only| 的区别在于：文本实际先在一个盒子中排版，随后才被丢弃；而 |\only| 会立即丢弃其内容。若文本“不可排版”，|onlyenv| 可能在 |\only| 不会报错的地方产生错误。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  This line is always shown.
+  \begin{onlyenv}<2>
+    This line is inserted on slide 2.
+  \end{onlyenv}
+\end{frame}
+\end{verbatim}
+\end{environment}
+
+\begin{environment}{{altenv}\sarg{overlay specification}\allowbreak\marg{begin text}\allowbreak\marg{end text}\allowbreak\marg{alternate begin text}\allowbreak\marg{alternate end text}\allowbreak\sarg{overlay specification}}
+  只允许给出一个 \meta{overlay specification}。在指定幻灯片上，环境开头插入 \meta{begin text}，末尾插入 \meta{end text}；在其余所有幻灯片上，则使用 \meta{alternate begin text} 和 \meta{alternate end text}。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  This
+  \begin{altenv}<2>{(}{)}{[}{]}
+    word
+  \end{altenv}
+  is in round brackets on slide 2 and in square brackets on slide 1.
+\end{frame}
+\end{verbatim}
+\end{environment}
+
+
+\subsection{动态更改文本或图像}
+
+有时你希望帧中的某一部分在各张幻灯片之间动态变化：在帧的每张幻灯片上，该区域内显示不同内容。要实现文本动态变化的效果，可以像下面这样给出一系列 |\only| 命令：
+\begin{verbatim}
+  \only<1>{Initial text.}
+  \only<2>{Replaced by this on second slide.}
+  \only<3>{Replaced again by this on third slide.}
+\end{verbatim}
+
+这种做法的问题在于，各行高度可能出现轻微却恼人的差异，导致整帧在幻灯片之间“晃动”。若替换文本长达数行，问题会严重得多。
+
+为解决此问题，可以使用两个环境：|overlayarea| 和 |overprint|。前者更灵活，但对用户不够友好。
+
+\begin{environment}{{overlayarea}\marg{area width}\marg{area height}}
+  环境内的所有内容将被置于一个给定尺寸的矩形区域中。无论实际内容如何，该区域在一帧的所有幻灯片上尺寸都相同。
+
+  \example
+\begin{verbatim}
+\begin{overlayarea}{\textwidth}{3cm}
+  \only<1>{Some text for the first slide.\\Possibly several lines long.}
+  \only<2>{Replacement on the second slide.}
+\end{overlayarea}
+\end{verbatim}
+
+\end{environment}
+
+\begin{environment}{{overprint}\oarg{area width}}
+  \meta{area width} 默认为文本宽度。在环境内部，使用 |\onslide| 命令指定本环境在不同幻灯片上应显示的不同内容。|\onslide| 命令的用法类似 |\item| 命令。环境内的所有内容将被置于给定宽度的矩形区域中；区域的高度与深度取足够大的值，以容纳其中最大的内容。各 |\onslide| 命令的叠层说明必须互不相交。这对手册（handout）可能是个问题，因为在手册中所有叠层说明默认为 |1|。若使用选项 |handout|，可把其余 |\onslide| 设为 |0|，从而只保留一个。
+
+  \example
+\begin{verbatim}
+\begin{overprint}
+  \onslide<1| handout:1>
+    Some text for the first slide.\\
+    Possibly several lines long.
+  \onslide<2| handout:0>
+    Replacement on the second slide. Suppressed for handout.
+\end{overprint}
+\end{verbatim}
+
+\end{environment}
+
+当你有一系列图片（例如名为 |first.pdf|、|second.pdf|、|third.pdf|，展示某个过程的不同阶段）时，也会产生类似的动态变化需求。为制作在不同幻灯片上显示这些图片的帧，可使用如下代码：
+\begin{verbatim}
+\begin{frame}
+  \frametitle{The Three Process Stages}
+
+  \includegraphics<1>{first.pdf}
+  \includegraphics<2>{second.pdf}
+  \includegraphics<3>{third.pdf}
+\end{frame}
+\end{verbatim}
+
+上述代码利用了 \beamer\ 使 |\includegraphics| 命令具备叠层说明能力这一事实。它工作良好，但前提是每个 |.pdf| 文件都包含要显示的完整图形。然而，有些程序（如 |xfig|）有时也会生成一系列图形，其中每个文件只包含下一张幻灯片上\emph{新增}的图形元素。这种情况下，第一张图形不能只显示在叠层 1 上，而应从叠层 1 起持续显示，依此类推。虽然把叠层说明 |<1>| 改为 |<1->| 很容易做到这一点，但各图形还必须\emph{叠放在彼此之上}。一个简便方法是使用 \TeX\ 的 |\llap| 命令，如下所示：
+\begin{verbatim}
+\begin{frame}
+  \frametitle{The Three Process Stages}
+
+  \includegraphics<1->{first.pdf}%
+  \llap{\includegraphics<2->{second.pdf}}%
+  \llap{\includegraphics<3->{third.pdf}}
+\end{frame}
+\end{verbatim}
+
+或者像这样：
+\begin{verbatim}
+\begin{frame}
+  \frametitle{The Three Process Stages}
+
+  \includegraphics{first.pdf}%
+  \pause%
+  \llap{\includegraphics{second.pdf}}%
+  \pause%
+  \llap{\includegraphics{third.pdf}}
+\end{frame}
+\end{verbatim}
+
+更方便的方式是使用 |\multiinclude| 命令，详见 Section~\ref{section-xmpmulti}。
+
+
+\subsection{高级叠层说明}
+
+\subsubsection{使命令与环境具备叠层说明能力}
+
+本节讲解如何定义具备叠层说明能力的新命令，以及如何正确设置那些应逐帧递增、但不应逐张幻灯片递增的计数器（例如公式编号）。除非你想为 \beamer\ 类编写自己的扩展，否则可跳过本节。
+
+\beamer\ 扩展了 \LaTeX\ 标准命令 |\newcommand| 的语法：
+
+\begin{command}{\newcommand\declare{|<>|}\marg{command name}\oarg{argument number}\oarg{default optional value}\marg{text}}
+  声明名为 \meta{command name} 的新命令。\meta{text} 应包含该命令的主体，并可出现形如 |#|\meta{number} 的参数。此处 \meta{number} 可取 1 到 $\mbox{\meta{argument number}}+1$；额外允许的那个参数即叠层说明。
+
+  使用 \meta{command name} 时，它会扫描 \meta{argument number} 个参数。扫描过程中，它会查找叠层说明——该说明可位于任意两个参数之间、第一个参数之前，或最后一个参数之后。若找到形如 |<3>| 的叠层说明，它将调用 \meta{text}，其中第 1 到第 \meta{argument number} 个参数设为普通参数，第 $\mbox{\meta{argument number}}+1$ 个参数设为 |<3>|（含尖括号）。若未找到叠层说明，该额外参数为空。
+
+  若提供了 \meta{default optional value}，则 \meta{command name} 的第一个参数为可选参数；若未在方括号中给出可选参数，则使用 \meta{default optional value}。
+
+  \example
+  下面的命令会使其参数在指定幻灯片上以红色排版：
+\begin{verbatim}
+\newcommand<>{\makered}[1]{{\color#2{red}#1}}
+\end{verbatim}
+
+  \example
+  下面是 \beamer\ 对 |\emph| 的定义：
+\begin{verbatim}
+\newcommand<>{\emph}[1]{{\only#2{\itshape}#1}}
+\end{verbatim}
+
+  \example
+  下面是 \beamer\ 对 |\transdissolve| 的定义（命令 |\beamer@dotrans| 主要将其参数传给 |hyperref|）：
+\begin{verbatim}
+\newcommand<>{\transdissolve}[1][]{\only#2{\beamer@dotrans[#1]{Dissolve}}}
+\end{verbatim}
+\end{command}
+
+\begin{command}{\renewcommand\declare{|<>|}\marg{existing command name}\oarg{argument number}\oarg{default optional value}\marg{text}}
+  以与 |\newcommand<>| 相同的方式重新声明一个已存在的命令。在 \meta{text} 内部，仍可通过命令 |\beameroriginal| 访问原始定义，见示例。
+
+  \example
+  \beamer\ 用本命令使 |\hyperlink| 具备叠层说明能力：
+\begin{verbatim}
+\renewcommand<>{\hyperlink}[2]{\only#3{\beameroriginal{\hyperlink}{#1}{#2}}}
+\end{verbatim}
+\end{command}
+
+\begin{command}{\newenvironment\declare{|<>|}\marg{environment name}\oarg{argument number}\oarg{default optional value}\\ \marg{begin text}\marg{end text}}
+  声明一个具备叠层说明能力的新环境。遇到该环境时，使用与 |\newcommand<>| 相同的算法解析参数与叠层说明。
+
+  请注意，与往常一样，\meta{end text} 不能包含任何形如 |#1| 的参数；特别是你无法访问叠层说明。这种情况下，通常在 \meta{begin text} 中使用 |altenv| 环境是个好主意。
+
+  \example
+  声明你自己的动作块：
+\begin{verbatim}
+\newenvironment<>{myboldblock}[1]{%
+  \begin{actionenv}#2%
+    \textbf{#1}
+    \par}
+  {\par%
+  \end{actionenv}}
+
+\begin{frame}
+  \begin{myboldblock}{A title for the theorem}<2>
+    This theorem is shown only on the second slide.
+  \end{myboldblock}
+\end{frame}
+\end{verbatim}
+
+  \example
+  下面环境中的文本在指定幻灯片上为粗体，在未指定幻灯片上为常规字重：
+\begin{verbatim}
+\newenvironment<>{boldornormal}
+  {\begin{altenv}#1
+    {\begin{bfseries}}{\end{bfseries}}
+    {}{}}
+  {\end{altenv}}
+\end{verbatim}
+
+  顺带一提，由于 |altenv| 也接受写在末尾的参数，同样的效果也可仅用下面的方式实现：
+\begin{verbatim}
+\newenvironment{boldornormal}
+  {\begin{altenv}
+    {\begin{bfseries}}{\end{bfseries}}
+    {}{}}
+  {\end{altenv}}
+\end{verbatim}
+\end{command}
+
+\begin{command}{\renewenvironment\declare{|<>|}\marg{existing environment name}\oarg{argument number}\oarg{default optional value}\\ \marg{begin text}\marg{end text}}
+  重新定义一个已有环境。原始环境仍以名称 |original|\meta{existing environment name} 提供。
+
+  \example
+\begin{verbatim}
+\renewenvironment<>{center}
+    {\begin{actionenv}#1\begin{originalcenter}}
+    {\end{originalcenter}\end{actionenv}}
+\end{verbatim}
+\end{command}
+
+类似地，可使用 |\NewDocumentCommand|、|\NewDocumentEnvironment| 等来定义具备叠层感知能力的命令与环境。叠层参数可通过 |d<>|（无默认值）或 |D<>{}|（有默认值）类型的参数指定。
+
+\example
+\begin{verbatim}
+\NewDocumentCommand{\makeblue}{D<>{.-} m}{{\color<#1>{blue}#2}}
+\end{verbatim}
+
+请注意，使用 |\NewDocumentCommand|、|\NewDocumentEnvironment| 等时，命令或环境的原始定义不会像 |\beameroriginal{...}| 或 |\begin{original...}| 那样被保留。
+
+下面两个命令可用于确保某个计数器在一帧的后续幻灯片上自动复位。例如公式编号就需要如此：你希望该编号逐帧递增，但绝不应逐张叠层幻灯片递增。对于公式计数器和脚注计数器（你本就不应使用脚注），这些命令已被调用。
+
+\begin{command}{\resetcounteronoverlays\marg{counter name}}
+  调用本命令后，指定计数器在每一帧的所有幻灯片上取值都相同。
+  \example
+  |\resetcounteronoverlays{equation}|
+\end{command}
+
+\begin{command}{\resetcountonoverlays\marg{count register name}}
+  与 |\resetcounteronoverlays| 相同，区别在于本命令应配合使用 \TeX\ 原始命令 |\newcount| 而非 \LaTeX\ 的 |\definecounter| 创建的计数寄存器。
+  \example
+\begin{verbatim}
+\newcount\mycount
+\resetcountonoverlays{mycount}
+\end{verbatim}
+\end{command}
+
+\subsubsection{模式说明}
+
+本节仅在你使用 \beamer\ 的模式机制为演示文稿制作不同版本时才重要。若不熟悉 \beamer\ 的模式，请跳过本节，或先阅读 Section~\ref{section-modes}。
+
+在某些情形下，你可能希望同一命令在不同模式下应用不同的叠层说明。例如，你可能希望某段文本在演示时从第三张幻灯片起才出现，但在发给听众的手册中没有第三张幻灯片，该文本应在第二张幻灯片就出现。这时可以写成
+\begin{verbatim}
+\only<3| handout:2>{Some text}
+\end{verbatim}
+
+竖线分隔两种不同的说明 |3| 与 |handout:2|。在冒号前写上模式名，即指定其后的说明仅适用于该模式。若未给出模式（如 |3|），则自动添加模式 |beamer|。因此，若你处于 |handout| 模式下写下 |\only<3>{Text}|，该文本会在所有幻灯片上显示，因为对手册未作限制，且 |3| 等同于 |beamer:3|。
+
+也可以给出只含模式名（或多个模式名，以竖线分隔）的叠层说明：
+\begin{verbatim}
+\only<article>{This text is shown only in article mode.}
+\end{verbatim}
+
+不含任何幻灯片编号的叠层说明称为（纯）\emph{模式说明}。若给出了模式说明，则未被提及的所有模式自动被抑制。因此 |<beamer:1->| 表示“在 |beamer| 模式的所有幻灯片上，以及所有其他模式的所有幻灯片上（因为未对它们作特殊指定）”，而 |<beamer>| 表示“仅在 |beamer| 模式的所有幻灯片上，不在任何其他幻灯片上”。
+
+模式说明也可用于帧之外，如下面的例子：
+\begin{verbatim}
+\section<presentation>{This section exists only in the presentation modes}
+\section<article>{This section exists only in the article mode}
+\end{verbatim}
+
+演示模式包括 |beamer|、|trans| 和 |handout|。
+
+也可以混用纯模式说明与叠层说明，尽管这可能令人困惑：
+\begin{verbatim}
+\only<article| beamer:1>{Riddle}
+\end{verbatim}
+
+这将使文本 |Riddle| 插入到 |article| 模式，以及 |beamer| 模式下某帧的第一张幻灯片上，但在 |handout| 或 |trans| 模式下完全不出现。（试着找出 \verb/<beamer| beamer:1>/ 与 |<beamer>|、与 |<beamer:1>| 的区别。）
+
+似乎这还不够复杂，另有一个行为特殊的模式：模式 |second|。对该模式适用一条特殊规则：为模式 |beamer| 给出的叠层说明也适用于模式 |second|（反之则不然）。因此，若处于模式 |second|，说明 |<second:2>| 表示“第 2 张幻灯片”，|<beamer:2>| 也表示“第 2 张幻灯片”。要得到一张在 |beamer| 模式排版、但不在 |second| 模式排版的幻灯片，可使用 |<second:0>|。
+
+\subsubsection{动作说明}
+\label{section-action-specifications}
+
+本节介绍一个相当进阶的概念，初读时也可跳过。
+
+某些具备叠层说明能力的命令，不仅能处理普通叠层说明，还能处理所谓的\emph{动作说明}（action specification）。在动作说明中，幻灯片编号与区间列表前冠以 \meta{action}|@|，其中 \meta{action} 是要在指定幻灯片上执行的某种动作的名称：
+\begin{verbatim}
+\item<3-| alert@3> Shown from slide 3 on, alerted on slide 3.
+\end{verbatim}
+
+在上面的例子中，允许指定动作的 |\item| 命令会从第三张幻灯片起显现该条目文本，并额外在第 3 张幻灯片上对该条目加警示。
+
+并非所有命令都能接受动作说明。目前只有 |\item|（不过在 |article| 模式下尚不支持）、|\action|、环境 |actionenv| 以及块环境（如 |block| 或 |theorem|）处理动作说明。
+
+默认提供以下动作：
+\begin{itemize}
+\item \declare{|alert|} 对条目或块加警示。
+\item \declare{|uncover|} 显现条目或块（未指定动作时的默认动作）。
+\item \declare{|only|} 使整个条目或块只插入到指定幻灯片。
+\item \declare{|visible|} 使文本只在指定幻灯片上变为可见（|uncover| 与 |visible| 的区别，同 |\uncover| 与 |\visible| 的区别）。
+\item \declare{|invisible|} 使文本在指定幻灯片上变为不可见。
+\end{itemize}
+
+本节余下部分讲解如何添加自己的动作，并使命令具备动作说明能力。初读时可跳过。
+
+可以很方便地添加自己的动作：形如 \meta{action}|@|\meta{slide numbers} 的动作说明，只是在 |\item| 或 |\action| 参数周围插入一个名为 \meta{action}|env| 的环境，并以 |<|\meta{slide numbers}|>| 作为叠层说明。因此，通过定义一个新的、具备叠层说明能力、名为 \meta{my action name}|env| 的环境，即可添加自己的动作：
+\begin{verbatim}
+\newenvironment{checkenv}{\only{\setbeamertemplate{itemize item}{X}}}{}
+\end{verbatim}
+
+然后就可以写下
+\begin{verbatim}
+\item<beamer:check@2> Text.
+\end{verbatim}
+
+这将在 |beamer| 模式第 2 张幻灯片上，把 |Text.| 前的项目符号改为 |X|。|checkenv| 的定义利用了这样一个事实：|\only| 也接受写在其参数之后的叠层说明。
+
+整个动作机制基于下面这个环境：
+
+\begin{environment}{{actionenv}\sarg{action specification}}
+  本环境从当前模式的 \meta{action specification} 中提取所有动作。对于每个形如 \meta{action}|@|\meta{slide numbers} 的动作，在环境开头插入文本 |\begin{|\meta{action}|env}<|\meta{slide number}|>|，在末尾插入文本 |\end{|\meta{action}|env}|。若有多个动作说明，则打开多个环境（并按相应顺序关闭）。不含动作的 \meta{overlay specification} 会被提升为 |uncover@|\meta{overlay specification}。
+
+  若所谓\emph{默认叠层说明}不为空，则在未给出 \meta{action specification} 时使用它。默认叠层说明通常为空，但可通过为命令 |\frame| 或环境 |itemize|、|enumerate|、|description| 提供额外可选参数来设置（详见这些条目）。此外，默认动作说明可使用命令 |\beamerdefaultoverlayspecification| 设置，见下文。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \begin{actionenv}<2-| alert@3-4,6>
+    This text is shown the same way as the text below.
+  \end{actionenv}
+
+  \begin{uncoverenv}<2->
+    \begin{alertenv}<3-4,6>
+      This text is shown the same way as the text above.
+    \end{alertenv}
+  \end{uncoverenv}
+\end{frame}
+\end{verbatim}
+\end{environment}
+
+\begin{command}{\action\sarg{action specification}\marg{text}}
+  其效果与把 \meta{text} 放入一个 |actionenv| 相同。
+
+  \example
+  |\action<alert@2>{Could also have used \alert<2>{}.}|
+\end{command}
+
+\begin{command}{\beamerdefaultoverlayspecification\marg{default overlay specification}}
+  在局部将默认叠层说明设为给定值。该叠层说明将用于每个 |actionenv| 环境，以及每个没有自身叠层说明的 |\item|。本命令的主要用途是安装一个增量叠层说明，如 |<+->| 或 \verb/<+-| alert@+>/，详见 Section~\ref{section-incremental}。
+
+  通常，默认叠层说明由 |\frame|、|frame|、|itemize|、|enumerate| 和 |description| 的可选参数自动安装。只有在想做一些特殊处理时，才需要使用本命令。
+
+  若在任何帧之外给出本命令，则它为其后所有未覆盖默认叠层说明的帧设置默认叠层说明。
+
+  \example
+  |\beamerdefaultoverlayspecification{<+->}|
+
+  \example
+  |\beamerdefaultoverlayspecification{}| 清除默认叠层说明。（实际上，它安装的是默认叠层说明 |<*>|，即“始终”；但清除默认叠层说明的“可移植”写法就是这次调用。）
+\end{command}
+
+\subsubsection{增量说明}
+\label{section-incremental}
+
+本节主要面向那些已经大量使用叠层说明、厌倦了反复书写 |<1->|、|<2->|、|<3->| 等形式的读者。初读时可跳过本节。
+
+你常常希望叠层说明遵循类似下面的模式：
+\begin{verbatim}
+\begin{itemize}
+\item<1-> Apple
+\item<2-> Peach
+\item<3-> Plum
+\item<4-> Orange
+\end{itemize}
+\end{verbatim}
+
+问题在于，若你决定（比如在开头）插入一种新水果，就必须调整所有叠层说明。此外，若在 |itemize| 之前添加一个 |\pause| 命令，也必须更新叠层说明。
+
+\beamer\ 提供了一种特殊语法，使上面这种列表的创建更“稳健”。可将其替换为下面这组\emph{增量叠层说明}：
+\begin{verbatim}
+\begin{itemize}
+\item<+-> Apple
+\item<+-> Peach
+\item<+-> Plum
+\item<+-> Orange
+\end{itemize}
+\end{verbatim}
+
+加号 |+| 的作用如下：在任何通常使用编号的位置，都可以在叠层说明中使用它。遇到 |+| 时，它被替换为 \LaTeX\ 计数器 |beamerpauses| 的当前值——帧开始时该计数器为 1。随后计数器加 1；不过每个叠层说明只递增一次，即便该说明含多个 |+|（它们被替换为同一个编号）。
+
+在上面的例子中，第一个说明被替换为 |<1->|，第二个被替换为 |<2->|，依此类推。现在可以轻松插入新条目，而无需改动其他任何内容。我们也可以写成下面这样：
+\begin{verbatim}
+\begin{itemize}
+\item<+-| alert@+> Apple
+\item<+-| alert@+> Peach
+\item<+-| alert@+> Plum
+\item<+-| alert@+> Orange
+\end{itemize}
+\end{verbatim}
+
+这会在当前条目显现时对其加警示。例如，第一个说明 \verb/<+-| alert@+>/ 被替换为 \verb/<1-| alert@1>/，第二个被替换为 \verb/<2-| alert@2>/，依此类推。由于 |itemize| 环境也允许指定默认叠层说明（见该环境的文档），上面的例子还可写得更简练：
+\begin{verbatim}
+\begin{itemize}[<+-| alert@+>]
+\item Apple
+\item Peach
+\item Plum
+\item Orange
+\end{itemize}
+\end{verbatim}
+
+|\pause| 命令也会更新计数器 |beamerpauses|。你可以使用普通 \LaTeX\ 命令 |\setcounter| 或 |\addtocounter| 自行修改该计数器。
+
+每个 |+| 之后可跟一个置于圆括号中的\emph{偏移量}。该偏移量将加到 |beamerpauses| 的值上。因此，若 |beamerpauses| 为 2，则 |<+(1)->| 展开为 |<3->|，|<+(-1)-+>| 展开为 |<1-2>|。例如
+\begin{verbatim}
+\begin{frame}
+\frametitle{Method 1}
+\begin{itemize}
+\item<2-> Apple
+\item<3-> Peach
+\item<4-> Plum
+\item<5-> Orange
+\end{itemize}
+\end{verbatim}
+与
+\begin{verbatim}
+\begin{itemize}[<+(1)->]
+\item Apple
+\item Peach
+\item Plum
+\item Orange
+\end{itemize}
+\end{verbatim}
+等价。
+
+叠层说明中还有一个行为与 |+| 类似的特殊符号：点号。写下 |<.->| 时，发生与 |<+->| 类似的事情，\emph{区别}在于计数器 |beamerpauses| \emph{不}递增，且\emph{区别}在于得到的是 |beamerpauses| 减 1 后的值。因此，点号（可后跟偏移量）仅展开为计数器 |beamerpauses| 的当前值减 1（可再加偏移量）。这种点号写法在如下情形中很有用：
+\begin{verbatim}
+\begin{itemize}[<+->]
+\item Apple
+\item<.-> Peach
+\item Plum
+\item Orange
+\end{itemize}
+\end{verbatim}
+
+在该例子中，第二个条目与第一个同时显示，因为它没有更新计数器。
+
+在下面的例子中，每次显现一个条目时，指定文本被加警示；当下一个条目显现时，该警示结束。
+\begin{verbatim}
+\begin{itemize}[<+->]
+\item This is \alert<.>{important}.
+\item We want to \alert<.>{highlight} this and \alert<.>{this}.
+\item What is the \alert<.>{matrix}?
+\end{itemize}
+\end{verbatim}
+
+|+| 与 |.| 的展开结果不小于零。这可避免在遇到较大负偏移量时出错；例如 |<+(-7)->| 展开为 |<0->|，而不是 |<-6->|。

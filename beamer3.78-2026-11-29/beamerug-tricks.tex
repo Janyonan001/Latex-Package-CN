@@ -1,0 +1,196 @@
+% !TeX root = beameruserguide.tex
+% Copyright 2003--2007 by Till Tantau
+% Copyright 2010 by Vedran Mileti\'c
+% Copyright 2015 by Vedran Mileti\'c, Joseph Wright
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file LICENSE.md for more details.
+
+\section{如何逐段显现内容}
+
+
+\subsection{逐段显现枚举列表}
+
+覆盖层的常见用法是分段显示枚举列表中的各要点。最简单也最灵活的做法如下：
+\begin{verbatim}
+\begin{itemize}
+\item<1-> First point.
+\item<2-> Second point.
+\item<3-> Third point.
+\end{itemize}
+\end{verbatim}
+
+这种方式的优点是：条目显示的顺序完全由你掌控。例如，把最后一条规格改为 |<2->|，即可让最后两个要点同时显现。
+
+缺点是：若新增条目，就得重新编号。这通常不算大问题，但可能比较繁琐。
+
+要自动完成显现过程，可使用以下代码：
+\begin{verbatim}
+\begin{itemize}[<+->]
+\item First point.
+\item Second point.
+\item Third point.
+\end{itemize}
+\end{verbatim}
+
+|[<+->]| 的作用是安装一个\emph{默认覆盖层规格}，细节参见 |itemize| 的定义。
+
+现在，假设你希望第二、第三个要点同时显示。可以在第二条或第三条 |\item| 命令上添加规格 |<2->| 来实现。然而，若在开头新增条目，仍需做一些重新编号。更好的做法是临时使用不同的覆盖层规格和点号记法：
+\begin{verbatim}
+\begin{itemize}[<+->]
+\item First point.
+\item<.-> Second point.
+\item Third point.
+\end{itemize}
+\end{verbatim}
+
+你或许希望基于这些思路构建自己的宏（例如一个 |itemstep| 环境或一条 |\itemlikeprevious| 命令）。
+
+
+\subsection{高亮枚举中的当前条目}
+
+分段显现枚举列表时，有时最好高亮最后显现的要点，以吸引听众注意。最佳做法如下：
+\begin{verbatim}
+\begin{itemize}
+\item<1-| alert@1> First point.
+\item<2-| alert@2> Second point.
+\item<3-| alert@3> Third point.
+\end{itemize}
+\end{verbatim}
+
+或
+\begin{verbatim}
+\begin{itemize}[<+-| alert@+>]
+\item First point.
+\item Second point.
+\item Third point.
+\end{itemize}
+\end{verbatim}
+
+注意，这样做也会把前面的小条目符号绘制成红色。
+
+
+\subsection{更换枚举前的符号}
+
+在显现任务或问题列表时，你可能希望最后显现条目前的符号是例如投票叉号（ballot~X），而前面各条目是对勾（这些字符可在某些 Dingbats 字体中找到）。
+
+实现这一效果的最佳方式是新建一个动作环境。激活该动作时，临时把条目符号模板更换为另一种符号：
+\begin{verbatim}
+\newenvironment{ballotenv}
+{\only{%
+  \setbeamertemplate{itemize item}{code for showing a ballot}%
+  \setbeamertemplate{itemize subitem}{code for showing a smaller ballot}%
+  \setbeamertemplate{itemize subsubitem}{code for showing a smaller ballot}}}
+{}
+
+\setbeamertemplate{itemize item}{code for showing a check mark}
+\setbeamertemplate{itemize subitem}{code for showing a smaller check mark}
+\setbeamertemplate{itemize subsubitem}{code for showing a smaller check mark}
+\end{verbatim}
+
+上述代码的效果是：安装对勾作为默认模板。若随后对某一条目请求 |ballot| 动作，该模板将临时替换为投票叉号模板。
+
+注意，|ballotenv| 使用紧随其后为该动作给定的覆盖层规格来调用，从而使 |\only| 恰好在指定的覆盖层上调用。
+
+用法示例：
+\begin{verbatim}
+\begin{itemize}
+\item<1-| ballot@1> First point.
+\item<2-| ballot@2> Second point.
+\item<3-| ballot@3> Third point.
+\end{itemize}
+\end{verbatim}
+
+以及
+\begin{verbatim}
+\begin{itemize}[<+-| ballot@+>]
+\item First point.
+\item Second point.
+\item Third point.
+\end{itemize}
+\end{verbatim}
+
+下例中，逐张幻灯片会有越来越多的条目被“勾选”：
+\begin{verbatim}
+\begin{itemize}[<ballot@+-| visible@1-,+(1)>]
+\item First point.
+\item Second point.
+\item Third point.
+\end{itemize}
+\end{verbatim}
+
+要点在于 |ballot@+|。那个特别的 |visible@1-,+(1)| 效果如下：尽管它对显示内容没有影响（毕竟适用于所有幻灯片），但能确保枚举中提及第 4 张幻灯片，从而会有一张幻灯片三个要点全部被勾选。
+
+
+\subsection{逐段显现带编号的公式}
+
+假设你有如下三行公式：
+\begin{verbatim}
+\begin{align}
+  A &= B \\
+    &= C \\
+    &= D
+\end{align}
+\end{verbatim}
+
+逐行显现这个公式有些棘手。第一个想法是使用 |\pause| 或 |\onslide| 命令。遗憾的是，这些命令无法生效，因为 |align| 内部会多次重新处理其输入，从而打乱命令脆弱的内部机制。下一个想法稍好一些：
+\begin{verbatim}
+\begin{align}
+  A &= B \\
+    \uncover<2->{&= C \\}
+    \uncover<3->{&= D}
+\end{align}
+\end{verbatim}
+
+遗憾的是，在存在公式编号时此法无效（因此对 |align*| 环境有效）。实际情况是：最后一行的编号会显示在所有幻灯片上。问题在于，编号是在遇到 |\\| 或遇到 |\end{align}| 时创建的，而在最后一行，这些已经“位于”|\uncover| 之后。
+
+要解决此问题，可以先添加一个不带编号的空行，再插入一段负的垂直间距以抵消最后一行：
+\begin{verbatim}
+\begin{align}
+  A &= B \\
+    \uncover<2->{&= C \\}
+    \uncover<3->{&= D \\}
+    \notag
+  \end{align}
+\vskip-1.5em
+\end{verbatim}
+
+
+\subsection{按行显现表格}
+
+若要逐行显现表格，当表格中有横线和竖线时会遇到各种问题。原因在于，左端的第一条竖线在该行甚至还未被读取之前就已绘制（尤其在任何 |\onslide| 命令被读取之前）。不过，在上一行末尾放置 |\pause| 或 |\uncover| 也无济于事，因为那样会抑制最后显现一行下方的横线。
+
+一种可行的解决办法是既不用横线也不用竖线。改用 |colortbl| 宏包为线条着色，是构建表格结构的良好替代。下面是一个观感舒适、按行显现表格的示例：
+\begin{verbatim}
+\rowcolors[]{1}{blue!20}{blue!10}
+\begin{tabular}{l!{\vrule}cccc}
+  Class & A & B & C & D \\\hline
+  X     & 1 & 2 & 3 & 4 \pause\\
+  Y     & 3 & 4 & 5 & 6 \pause\\
+  Z     & 5 & 6 & 7 & 8
+\end{tabular}
+\end{verbatim}
+
+用 |\onslide| 代替 |\pause|，可以更精细地控制哪一行在哪张幻灯片显示。
+
+
+\subsection{按列显现表格}
+
+按列显现表格会遇到与按行显现相同的问题。
+
+同样，使用 |colortbl| 宏包可提供解决办法。下例利用 |tabular| 的表头为每一列插入 |\onslide| 命令，从某张幻灯片起覆盖该列中的条目。在最后一列末尾，不带规格的 |\onslide| 确保下一行第一列恢复正常显示。
+
+插入横线比较棘手，因为在被覆盖的版本中，横线仍会突出于整个表格宽度。最好的办法就是不使用横线。
+\begin{verbatim}
+\rowcolors[]{1}{blue!20}{blue!10}
+\begin{tabular}{l!{\vrule}c<{\onslide<2->}c<{\onslide<3->}c<{\onslide<4->}c<{\onslide}c}
+  Class & A & B & C & D \\
+  X     & 1 & 2 & 3 & 4 \\
+  Y     & 3 & 4 & 5 & 6 \\
+  Z     & 5 & 6 & 7 & 8
+\end{tabular}
+\end{verbatim}

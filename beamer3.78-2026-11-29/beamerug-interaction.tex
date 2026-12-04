@@ -1,0 +1,331 @@
+% !TeX root = beameruserguide.tex
+% Copyright 2003-2007 by Till Tantau
+% Copyright 2010 by Vedran Mileti\'c
+% Copyright 2013,2015 by Vedran Mileti\'c, Joseph Wright
+% Copyright 2021-2026 by Joseph Wright, samcarter
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file LICENSE.md for more details.
+
+\section{演示文稿的组织结构：交互全局结构}
+\label{section-nonlinear}
+
+\subsection{添加超链接与按钮}
+
+要在报告结构中实现预先规划好的非线性跳转，可为演示文稿添加超链接。超链接是一段文字（通常渲染为按钮），点击后演示文稿跳转到另一张幻灯片。创建这样的按钮分三步：
+\begin{enumerate}
+\item
+  使用命令 |\hypertarget| 或（更简便的）命令 |\label| 指定目标。某些情况下（见下文）这一步可以省略。
+\item
+  用 |\beamerbutton| 或类似命令渲染按钮。此时按钮已\emph{渲染}出来，但点击尚无任何效果。
+\item
+  把按钮放入 |\hyperlink| 命令中。此后点击即可跳转到链接目标。
+\end{enumerate}
+
+\begin{command}{\hypertarget\sarg{overlay specification}\marg{target name}\marg{text}}
+  若给出 \meta{覆盖层规格}，则仅在指定幻灯片上，\meta{文字} 是跳转到 \meta{目标名称} 的超链接目标；在其他所有幻灯片上，该文字正常显示。注意，在含有多张幻灯片的帧上使用 |\hypertarget| 命令时，\emph{必须} 为其添加覆盖层规格（否则 |pdflatex| 会合理地报错：你在不同幻灯片上定义了同一目标）。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \begin{itemize}
+  \item<1-> First item.
+  \item<2-> Second item.
+  \item<3-> Third item.
+  \end{itemize}
+
+  \hyperlink{jumptosecond}{\beamergotobutton{Jump to second slide}}
+  \hypertarget<2>{jumptosecond}{}
+\end{frame}
+\end{verbatim}
+
+  \articlenote
+  要在 |article| 模式下使用本命令，须在导言区写 |\usepackage[hyperref]{beamerarticle}| 或 |\usepackage{hyperref}|。
+\end{command}
+
+|\label| 命令会顺带创建一个超链接目标；|\frame| 命令的 |label=|\meta{名称} 选项会顺带为该帧的每张幻灯片创建名为 \meta{名称}|<|\meta{幻灯片编号}|>| 的标签。因此上例可更简便地写为：
+\begin{verbatim}
+\begin{frame}[label=threeitems]
+  \begin{itemize}
+  \item<1-> First item.
+  \item<2-> Second item.
+  \item<3-> Third item.
+  \end{itemize}
+
+  \hyperlink{threeitems<2>}{\beamergotobutton{Jump to second slide}}
+\end{frame}
+\end{verbatim}
+
+以下命令可用于以抽象方式指定按钮的用途。
+
+\begin{command}{\beamerbutton\marg{button text}}
+  绘制一个带给定 \meta{按钮文字} 的按钮。
+
+  \example
+  |\hyperlink{somewhere}{\beamerbutton{Go somewhere}}|
+
+  \articlenote
+  本命令（及以下命令）在 |article| 模式下仅插入其参数。
+
+  \begin{element}{button}\yes\yes\yes
+    调用 |\beamerbutton| 命令时，使用本模板渲染按钮。模板内部可用命令 |\insertbuttontext| 插入传给 |\beamerbutton| 的参数。
+    \begin{templateoptions}
+      \itemoption{default}{}
+        排版圆角按钮。使用 \beamer\ 颜色 |button| 的前景与背景，以及 \beamer\ 字体 |button|；按钮边框采用 \beamer\ 颜色 |button border| 的前景。
+    \end{templateoptions}
+    以下插入构件对本元素有用：
+    \begin{itemize}
+      \iteminsert{\insertbuttontext} 插入当前按钮的文字。在“跳转按钮”（见下文）中，该文字前会加上插入构件 |\insertgotosymbol|；跳过按钮和返回按钮同理。
+
+      \iteminsert{\insertgotosymbol} 该文字插入跳转按钮的开头。重新定义本命令即可更换符号。
+      \example
+      |\renewcommand{\insertgotosymbol}{\somearrowcommand}|
+
+      \iteminsert{\insertskipsymbol} 该文字插入跳过按钮的开头。
+
+      \iteminsert{\insertreturnsymbol} 该文字插入返回按钮的开头。
+    \end{itemize}
+  \end{element}
+
+  \begin{element}{button border}\no\yes\no
+    该颜色的前景用于渲染按钮边框。
+  \end{element}
+\end{command}
+
+\begin{command}{\beamergotobutton\marg{button text}}
+  绘制一个带给定 \meta{按钮文字} 的按钮。文字前插入一个小符号（通常为右向箭头），表示按下此按钮将跳转到演示文稿的另一“区域”。
+
+  \example
+  |\hyperlink{detour}{\beamergotobutton{Go to detour}}|
+\end{command}
+
+\begin{command}{\beamerskipbutton\marg{button text}}
+  本按钮绘制的符号通常为双右箭头。若按下按钮将跳过报告中一段明确的部分，可使用此按钮。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \begin{theorem}
+    ...
+  \end{theorem}
+
+  \begin{overprint}
+  \onslide<1>
+    \hfill\hyperlinkframestartnext{\beamerskipbutton{Skip proof}}
+  \onslide<2>
+    \begin{proof}
+      ...
+    \end{proof}
+  \end{overprint}
+\end{frame}
+\end{verbatim}
+\end{command}
+
+\begin{command}{\beamerreturnbutton\marg{button text}}
+  本按钮绘制的符号通常为左向箭头。若按下按钮将从岔路返回，可使用此按钮。
+
+  \example
+\begin{verbatim}
+\begin{frame}<1>[label=mytheorem]
+  \begin{theorem}
+    ...
+  \end{theorem}
+
+  \begin{overprint}
+  \onslide<1>
+    \hfill\hyperlink{mytheorem<2>}{\beamergotobutton{Go to proof details}}
+  \onslide<2>
+    \begin{proof}
+      ...
+    \end{proof}
+    \hfill\hyperlink{mytheorem<1>}{\beamerreturnbutton{Return}}
+  \end{overprint}
+\end{frame}
+\appendix
+\againframe<2>{mytheorem}
+\end{verbatim}
+\end{command}
+
+要使按钮“可点击”，必须把它放入 |\hyperlink| 这样的命令中。|\hyperlink| 是 |hyperref| 宏包的标准命令。\beamer\ 文档类还定义了一系列其他超链接命令，同样可以使用。
+
+\begin{command}{\hyperlink\sarg{overlay specification}\marg{target name}\marg{link text}\sarg{overlay specification}}
+  最多只能给出一个 \meta{覆盖层规格}。\meta{链接文字} 按常规方式排版。点击该文字的任意位置，都会跳转到使用 \meta{目标名称} 参数调用 |\hypertarget| 命令所在的幻灯片。若给出 \meta{覆盖层规格}，则在未被指定的幻灯片上，整个超链接（含 \meta{链接文字}）被完全抑制。
+\end{command}
+
+以下命令带有预定义目标，其余行为与 |\hyperlink| 完全相同。特别地，它们也接受覆盖层规格，且可放在末尾而非开头。
+
+\begin{command}{\hyperlinkslideprev\sarg{overlay specification}\marg{link text}}
+  点击文字后退一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkslidenext\sarg{overlay specification}\marg{link text}}
+  点击文字前进一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkframestart\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到当前帧的第一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkframeend\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到当前帧的最后一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkframestartnext\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到下一帧的第一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkframeendprev\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到上一帧的最后一张幻灯片。
+\end{command}
+
+上述四条命令也存在把各处“|frame|”替换为“|subsection|”的版本，以及再次替换为“|section|”的版本。
+
+\begin{command}{\hyperlinkpresentationstart\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到演示文稿的第一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkpresentationend\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到演示文稿的最后一张幻灯片。本命令\emph{不含}附录。
+\end{command}
+
+\begin{command}{\hyperlinkappendixstart\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到附录的第一张幻灯片。若无附录，则跳转到文档最后一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkappendixend\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到附录的最后一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkdocumentstart\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到演示文稿的第一张幻灯片。
+\end{command}
+
+\begin{command}{\hyperlinkdocumentend\sarg{overlay specification}\marg{link text}}
+  点击文字跳转到演示文稿的最后一张幻灯片；若存在附录，则跳转到附录的最后一张幻灯片。
+\end{command}
+
+
+\subsection{稍后重复某一帧}
+
+有时你希望一帧中的某些幻灯片出现在主讲报告中，而该帧的某些“补充”幻灯片仅在附录中显示。此时 |\againframe| 命令很有用。
+
+\begin{command}{\againframe\sarg{overlay specification}\opt{|[<|\meta{default overlay specification}|>]|}\oarg{options}\marg{name}}
+  \beamernote
+  恢复先前使用选项 |label=|\meta{名称}、通过 |\frame| 创建的帧。必须使用过该选项；仅在帧内“手动”放置标签是不够的。可用本命令“继续”被另一帧打断的帧。本命令的效果是：以给定的 \meta{覆盖层规格}、（若有）\meta{默认覆盖层规格} 和（若有）\meta{选项}，连同原帧的内容调用 |\frame| 命令。
+
+  \example
+\begin{verbatim}
+\begin{frame}<1-2>[label=myframe]
+  \begin{itemize}
+  \item<alert@1> First subject.
+  \item<alert@2> Second subject.
+  \item<alert@3> Third subject.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  Some stuff explaining more on the second matter.
+\end{frame}
+
+\againframe<3>{myframe}
+\end{verbatim}
+
+  上述代码的效果是生成四张幻灯片。前两张高亮第 1、2 条；第三张包含文字“Some stuff explaining more on the second matter.”；第四张与前两张相同，只是此时高亮第三个要点。
+
+  \example
+\begin{verbatim}
+\begin{frame}<1>[label=Cantor]
+  \frametitle{Main Theorem}
+
+  \begin{Theorem}
+    $\alpha < 2^\alpha$ for all ordinals~$\alpha$.
+  \end{Theorem}
+
+  \begin{overprint}
+  \onslide<1>
+    \hyperlink{Cantor<2>}{\beamergotobutton{Proof details}}
+
+  \onslide<2->
+    % this is only shown in the appendix, where this frame is resumed.
+    \begin{proof}
+      As shown by Cantor, ...
+    \end{proof}
+
+    \hfill\hyperlink{Cantor<1>}{\beamerreturnbutton{Return}}
+  \end{overprint}
+\end{frame}
+
+...
+\appendix
+
+\againframe<2>{Cantor}
+\end{verbatim}
+
+  本例中，证明细节推迟到附录的一张幻灯片中。超链接已设置好，便于跳转到证明并返回。
+
+  \articlenote
+  本命令在 |article| 模式下被忽略。
+
+\end{command}
+
+
+\subsection{添加预期缩放}
+\label{section-zooming}
+
+当有一幅非常复杂、你不愿简化的图形时（因为所有复杂细节都值得讲解），预期缩放就很有必要。此时使用命令 |\framezoom|，可指定点击帧的某一区域时放大该区域，随后讲解细节；点击放大后的图片则返回原图。
+
+\begin{command}{\framezoom\ssarg{button overlay specification}\ssarg{zoomed overlay specification}\oarg{options}\\|(|\meta{upper left x}|,|\meta{upper left y}|)(|\meta{zoom area width}|,|\meta{zoom area depth}|)|}
+  本命令应放在帧的开头附近。给出后，会根据 \meta{按钮覆盖层规格} 还是 \meta{缩放覆盖层规格} 适用于当前帧幻灯片，产生两种不同效果。这两个覆盖层规格不应重叠。
+
+  若 \meta{按钮覆盖层规格} 适用，则在帧内创建一个可点击区域。区域大小由 \meta{缩放区域宽} 和 \meta{缩放区域深} 给出，二者为普通 \TeX\ 尺寸（如 |1cm| 或 |20pt|）。区域左上角由 \meta{左上 x} 和 \meta{左上 y} 给出，同样是 \TeX\ 尺寸。它们是\emph{相对于帧中第一段常规文字所在位置}度量的。因此位置 |(0pt,0pt)| 位于常规文字的开头（不含页眉和帧标题）。
+
+  默认情况下按钮可点击，但不以任何特殊方式标示。可用以下 \meta{选项} 在按钮周围绘制边框：
+  \begin{itemize}
+  \item
+    \declare{|border|}\opt{|=|\meta{宽度（像素）}} 在指定按钮区域周围绘制边框，默认宽度为 1 像素。按钮颜色为 |hyperref| 的 |linkbordercolor|；\beamer\ 默认把该颜色设为 50\% 灰色。\newline
+    要更改，可使用命令 |\hypersetup{linkbordercolor={|\meta{红}| |\meta{绿}| |\meta{蓝}|}}|，其中 \meta{红}、\meta{绿}、\meta{蓝} 为 0 到 1 之间的值。
+  \end{itemize}
+
+  按下以这种方式创建的按钮时，阅读器应用将超链接跳转到 \meta{缩放覆盖层规格} 指定的第一帧。对于该覆盖层规格适用的幻灯片，发生如下情况：
+
+  与先前指定完全相同的区域被“放大”，填满帧的整个常规文字区域；其他所有内容（包括侧栏、页眉页脚乃至帧标题）保持常规尺寸。缩放方式使整个指定区域完整显示；纵横比保持正确。若该区域的纵横比与可用文字区域的纵横比不一致，放大后的区域可能显示不止指定区域的内容。
+
+  在整个文字区域（包含放大区域）后面放置一个巨大的不可见“返回”按钮，因此点击文字区域任意位置都会跳回原始（未放大）图片。
+
+  可为单个帧指定多个缩放区域。此时应给出不同的 \meta{缩放覆盖层规格}，但可使用相同的 \meta{按钮覆盖层规格}。不能嵌套缩放：即在某一 \meta{缩放覆盖层规格} 所属的幻灯片上不能再有缩放按钮。不过，可以重叠甚至嵌套 \meta{按钮覆盖层规格}。点击属于多个按钮的区域时，最后给出的按钮“胜出”（因此它应是最小的那个）。
+
+  若不希望放大后的幻灯片显示帧标题，可给 |\frametitle| 命令添加覆盖层规格，在该幻灯片上抑制标题。此外，使用 |plain| 选项可让放大后的幻灯片填满整页。
+
+  \example
+  一个简单情形：
+\begin{verbatim}
+\begin{frame}
+  \frametitle{A Complicated Picture}
+
+  \framezoom<1><2>(0cm,0cm)(2cm,1.5cm)
+  \framezoom<1><3>(1cm,3cm)(2cm,1.5cm)
+  \framezoom<1><4>(3cm,2cm)(3cm,2cm)
+
+  \pgfimage[height=8cm]{complicatedimagefilename}
+\end{frame}
+\end{verbatim}
+
+  \example
+  一个更复杂的情形，放大部分完全填满各帧：
+\begin{verbatim}
+\begin{frame}<1>[label=zooms]
+  \frametitle<1>{A Complicated Picture}
+
+  \framezoom<1><2>[border](0cm,0cm)(2cm,1.5cm)
+  \framezoom<1><3>[border](1cm,3cm)(2cm,1.5cm)
+  \framezoom<1><4>[border](3cm,2cm)(3cm,2cm)
+
+  \pgfimage[height=8cm]{complicatedimagefilename}
+\end{frame}
+\againframe<2->[plain]{zooms}
+\end{verbatim}
+\end{command}

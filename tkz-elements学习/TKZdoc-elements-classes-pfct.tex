@@ -1,0 +1,247 @@
+%--------------------------------------------------------------------
+\newpage
+\section{\tkzClass{pfct}类}
+\label{sec:class_pfct}
+\tkzClass{pfct}类表示一条参数曲线
+%The \tkzClass{pfct} class represents a parametric curve
+\[
+t \longmapsto \bigl(x(t),y(t)\bigr),
+\]
+在Lua中定义并求值。一个 \tkzClass{pfct}  对象封装了两个表达式（或可调用的Lua函数），用于描述曲线的 $x$- 和 $y$- 分量，以及用于求值、采样和几何构造的方法。
+%defined and evaluated in Lua. A \tkzClass{pfct} object encapsulates two
+%expressions (or callable Lua functions) describing the $x$- and $y$-components
+%of the curve, together with methods for evaluation, sampling, and geometric
+%construction.
+
+按照惯例，参数化函数对象存储在名为 \tkzVar{pfct}{PF} 的Lua表中。尽管此名称并非强制要求，但为确保示例和文档的一致性，强烈建议使用\texttt{PF}。 \texttt{PF}的每个条目都将一个符号名称（例如 \texttt{lis}）与类 \tkzClass{pfct} 的对象相关联。如果使用自定义表名，则必须手动初始化。如果\tkzFct{tkz-elements}{init\_elements()}函数已定义，则会重置 \texttt{PF}表。
+%By convention, parametric function objects are stored in a Lua table named
+%\tkzVar{pfct}{PF}. Although this name is not mandatory, using \texttt{PF} is
+%strongly recommended for consistency across examples and documentation. Each
+%entry of \texttt{PF} associates a symbolic name (such as \texttt{lis}) with an
+%object of class \tkzClass{pfct}. If a custom table name is used, it must be
+%initialized manually. The \tkzFct{tkz-elements}{init\_elements()} function will
+%reset the \texttt{PF} table if it has already been defined.
+
+\paragraph{数学表达式.}
+ 使用标准 Lua 规则计算定义 \tkzClass{pfct} 对象的所有表达式。\tkzClass{pfct} 对象可按参数值进行计算，转换为点，采样到 \tkzClass{path} 中，或导出为适合 TikZ 的 \texttt{plot file} 输入的数据文件。
+% All expressions defining a \tkzClass{pfct} object are evaluated using standard
+%Lua rules. A \tkzClass{pfct} object can be evaluated at a parameter value, converted into
+%points, sampled into a \tkzClass{path}, or exported to a data file suitable for
+%TikZ \texttt{plot file} input.
+
+\paragraph{重要.}
+ 在函数和参数化函数定义中（\tkzClass{fct} 和  \tkzClass{pfct}），表达式必须使用标准数学符号书写。不得使用 Lua 前缀  \texttt{math.}。
+% In function and parametric function definitions
+%(\tkzClass{fct} and \tkzClass{pfct}),
+%expressions must be written using standard mathematical notation.
+%The Lua prefix \texttt{math.} must \emph{not} be used.
+
+相比之下，在所有其他方法和 Lua 代码片段中， \tkzNamePack{tkz-elements} 使用的是标准 Lua 语法，并且每当调用 Lua 数学函数时，都必须使用前缀 \texttt{math.}。为方便起见，用户可以在其 Lua 代码中定义局部别名，例如 \code{local sin, cos, pi = math.sin, math.cos, math.pi}。
+%In contrast, in all other methods and Lua code fragments of
+%\tkzNamePack{tkz-elements},
+%standard Lua syntax applies, and the use of the prefix 
+%is required whenever a Lua mathematical function is called. For convenience, users may define local aliases in their Lua code, such as
+%\code{local sin, cos, pi = math.sin, math.cos, math.pi}.
+
+\medskip
+正确：
+\begin{verbatim}
+sin(x), exp(-x^2)
+\end{verbatim}
+
+错误（在 \tkzClass{fct} 和 \tkzClass{pfct} 中）：%Incorrect (in \tkzClass{fct} and \tkzClass{pfct}):
+\begin{verbatim}
+math.sin(x), math.exp(-x^2)
+\end{verbatim}
+
+\subsection{类 pfct 的方法}
+\vspace{1em}
+
+\bgroup
+  \small
+  \captionof{table}{pfct methods.}\label{pfct:methods}
+  \begin{tabular}{ll}
+  \toprule
+  \texttt{方法} & \texttt{参考} \\
+  \midrule
+  \texttt{构造函数} & \\
+  \midrule
+  \tkzFct{pfct}{new(exprx,expry)}       & [\ref{ssub:method_pfct_new}] \\
+  \tkzFct{pfct}{compile(exprx,expry)}   & [\ref{ssub:method_pfct_compile}] \\
+  \midrule
+  \texttt{返回实数的} & \\
+  \midrule
+  \tkzMeth{pfct}{x(t)}                 & [\ref{ssub:method_pfct_x}] \\
+  \tkzMeth{pfct}{y(t)}                 & [\ref{ssub:method_pfct_y}] \\
+  \tkzMeth{pfct}{point(t)}             & [\ref{ssub:method_pfct_point}] \\
+  \midrule
+  \texttt{返回路径的} & \\
+  \midrule
+  \tkzMeth{pfct}{path(tmin,tmax,n)}    & [\ref{ssub:method_pfct_path}] \\
+  \bottomrule
+  \end{tabular}
+\egroup
+
+%-------------------- details ---------------------------------------
+\subsubsection{构造函数 \tkzFct{pfct}{new(exprx,expry)}}
+\label{ssub:method_pfct_new}
+
+\texttt{描述:} 从两个表达式或可调用的 Lua 函数创建一个参数化函数对象，这些表达式或函数描述了组件 $x(t)$ 和 $y(t)$。当提供字符串时，它们表示变量 \texttt{t} 中的 Lua 表达式，并使用标准 Lua 规则进行求值（因此需要 \texttt{math.}前缀。)
+%Creates a parametric function object from two expressions
+%or callable Lua functions describing the components $x(t)$ and . When
+%strings are provided, they represent Lua expressions in the variable
+%\texttt{t}, evaluated using standard Lua rules (therefore requiring
+%\texttt{math.} prefixes).
+
+\texttt{参数: }\par
+\begin{itemize}
+\item \code{exprx}: 一个字符串表达式，位于 \texttt{t} 中，或一个可调用的 Lua 函数，表示 $x(t)$；
+%a string expression in \texttt{t}, or a callable Lua
+%      function representing $x(t)$;
+\item \code{expry}: 同上。%a string expression in \texttt{t}, or a callable Lua function representing $y(t)$.
+\end{itemize}
+
+\texttt{返回: }  一个 \tkzClass{pfct} 对象。%a \tkzClass{pfct} object.
+
+\subsubsection{函数 \tkzFct{pfct}{compile(exprx,expry)}}
+\label{ssub:method_pfct_compile}
+
+\texttt{描述:} 编译定义 $x(t)$ 和 $y(t)$ 的两个表达式，并返回相应的可调用 Lua 函数（或根据实现将其包装成一个 \tkzClass{pfct} 对象）。这是一个低级助手，主要用于内部使用。
+%Compiles the two expressions defining $x(t)$ and $y(t)$
+%and returns the corresponding callable Lua functions (or wraps them into a
+%\tkzClass{pfct} object, depending on the implementation). This is a low-level
+%helper mainly intended for internal use.
+
+
+\subsubsection{\tkzMeth{pfct}{x(t)}方法}
+\label{ssub:method_pfct_x}
+
+\texttt{描述:} 在参数 \code{t} 处，计算参数曲线的 $x$ 分量。
+%Evaluates the $x$-component of the parametric curve at
+%parameter \code{t}.
+
+\medskip
+\texttt{返回: } 一个数字。%a number.
+
+\subsubsection{\tkzMeth{pfct}{y(t)}方法}
+\label{ssub:method_pfct_y}
+
+\texttt{描述: }在参数 \code{t} 处，计算参数曲线的 $y$ 分量。
+%Evaluates the $y$-component of the parametric curve at
+%parameter .
+
+\medskip
+\texttt{返回: } 一个数字.
+
+\subsubsection{\tkzMeth{pfct}{point(t)}方法}
+\label{ssub:method_pfct_point}
+
+
+\texttt{描述:} 构造与参数曲线关联的点 $(x(t),y(t))$。此方法在数值计算与几何构造之间提供了直接的桥梁。
+%Constructs the point $(x(t),y(t))$ associated with the
+%parametric curve. This method provides a direct bridge between numerical
+%evaluation and geometric construction.
+
+\medskip
+\texttt{返回: }  \tkzClass{point}.
+
+\medskip
+\texttt{示例: }
+\begin{tkzexample}[latex=.5\textwidth]
+\directlua{
+ init_elements()
+ PF.lem = pfct("cos(t+pi/2)", "sin(2*t)")
+ PA.courbe = PF.lem:path(0, 2*math.pi, 200)
+ z.A = PF.lem:point(math.pi/8)
+ }
+\begin{center}
+ \begin{tikzpicture}[scale=2]
+\tkzGetNodes
+  \tkzDrawCoordinates[smooth,cyan](PA.courbe)
+  \tkzDrawPoint[red](A)
+\end{tikzpicture}
+ \end{center}
+\end{tkzexample}
+
+\subsubsection{\tkzMeth{pfct}{path(tmin,tmax,n)}方法}
+\label{ssub:method_pfct_path}
+
+\texttt{描述: } 对参数  $t$ 在区间 $[tmin,tmax]$ 上进行采样，使用 \code{n} 个子区间，并返回相应的路径(\tkzClass{path})。根据内部策略，可能会跳过无效值（NaN、无穷大）。 
+%Samples the parameter $t$ on the interval
+%$[tmin,tmax]$ using \code{n} subdivisions and returns the corresponding
+%\tkzClass{path}. Invalid values (NaN, infinities) may be skipped according to
+%the internal policy.
+
+\texttt{返回:}  \tkzClass{path}.
+
+\medskip
+\texttt{示例 1: }
+\begin{tkzexample}[latex=.4\textwidth]
+\directlua{
+ init_elements()
+ PF.lis = pfct("sin(5*t)", "cos(3*t)")
+ PA.curve = PF.lis:path(0, 2*math.pi, 400)
+ }
+
+\begin{center}
+ \begin{tikzpicture}[scale=2]
+  \tkzDrawCoordinates[smooth,cyan](PA.curve)
+\end{tikzpicture}
+ \end{center}
+\end{tkzexample}
+
+\medskip
+\texttt{示例 2: }
+\begin{tkzexample}[latex=.4\textwidth]
+\directlua{
+ init_elements()
+ PF.ff = pfct("cos(t)+(t)*sin(t)", "sin(t)-(t)*cos(t)")
+ PA.c_1 = PF.ff:path(0, math.pi, 1000)
+ PA.c_2 = PF.ff:path(math.pi, 2 * math.pi, 1000)
+ }
+\begin{center}
+ \begin{tikzpicture}
+  \tkzInit[xmin=-5,xmax=2,ymin=-5,ymax=3]
+  \tkzGrid
+  \tkzAxeXY
+  \tkzDrawCoordinates[smooth,thick,red](PA.c_1)
+  \tkzDrawCoordinates[smooth,thick,cyan](PA.c_2)
+ \end{tikzpicture}
+ \end{center}
+ \end{tkzexample}
+
+ \medskip
+ \texttt{示例 3: }
+ \begin{tkzexample}[latex=.4\textwidth]
+\directlua{
+  init_elements()
+  PF.ff = pfct("t * sin((1 / t))", "t * cos((1 / t))")
+  PA.c_1 = PF.ff:path(math.pi/128, math.pi/16, 1000)
+  PA.c_2 = PF.ff:path(math.pi/16, math.pi, 1000)
+  PA.curve = PA.c_1 + PA.c_2
+  z.Ax = point(1, -1)
+  z.Ay = point(1, 2.5)
+  }
+
+\begin{center}
+   \begin{tikzpicture}[scale=2]
+ \tkzGetNodes
+ \tkzInit[xmin=-1,xmax=1,ymin=-1,ymax=3]
+ \tkzGrid
+ \tkzDrawLine[thick,red](Ax,Ay)
+ \tkzDrawX[label={$x(t) = t*sin((1/t)$},
+     below= -18pt,noticks=false]
+ \tkzLabelX[text=blue,below = 3pt]
+ \tkzDrawY[label={$y(t) = t*cos(1/t)$},
+     right= 18pt,noticks=false]
+ \tkzDrawCoordinates[smooth,cyan](PA.curve)
+ \end{tikzpicture}
+  \end{center}
+  \end{tkzexample}
+
+%--------------------------------------------------------------------
+
+
+
+\endinput
+%--------------------------------------------------------------------

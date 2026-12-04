@@ -1,0 +1,94 @@
+\section{入门指南}
+
+\subsection{第一段代码}
+
+一个快速入门指南，帮助您开始使用。我们假设 \tkzNamePack{tkz-euclide} 和 \tkzNamePack{tkz-elements}这两个宏包已经安装。使用 \tkzEngine{lualatex} 引擎编译以下代码；您应该会得到一条通过点$A$ 和$B$ 的直线。
+
+\medskip
+\noindent
+\textbf{注意：}
+\tkzNamePack{tkz-elements} 宏包在 Lua 中执行所有几何定义和计算，而 \tkzNamePack{tkz-euclide} 主要用于绘图。因此，推荐使用 \tkzNamePack{tkz-euclide} 的 \texttt{mini} 选项。如果出现编译问题，只需在不带此选项的情况下加载 \tkzNamePack{tkz-euclide}。
+
+\begin{mybox}{}
+\begin{minipage}{.6\textwidth}
+  \begin{tkzexample}[code only]
+  % !TEX TS-program = lualatex
+  \documentclass{article}
+  \usepackage[mini]{tkz-euclide}
+  \usepackage{tkz-elements}
+  \begin{document}
+  \directlua{
+    init_elements()
+    z.A = point(0, 1)
+    % or z.A = point:new(0, 1)
+    z.B = point(2, 0)
+  }
+  \begin{tikzpicture}
+   \tkzGetNodes
+   \tkzDrawLine(A,B)
+   \tkzDrawPoints(A,B)
+   \tkzLabelPoints(A,B)
+  \end{tikzpicture}
+  \end{document}
+  \end{tkzexample}
+\end{minipage}
+\begin{minipage}{.4\textwidth}
+  \directlua{
+    z.A = point(0, 1)
+    z.B = point(2, 0)
+  }
+  \begin{tikzpicture}
+   \tkzGetNodes
+   \tkzDrawLine(A,B)
+   \tkzDrawPoints(A,B)
+   \tkzLabelPoints(A,B)
+  \end{tikzpicture}
+\end{minipage}
+\end{mybox}
+
+\subsection{要点}
+
+以下几点对于本文档中的大部分代码至关重要。
+
+\begin{itemize}
+\item \verb|% !TEX TS-program = lualatex|.
+必须使用 \code{lualatex} 进行编译。如果您的编辑器已相应配置，此行为可选。
+
+\item \verb|\usepackage[mini]{tkz-euclide}|.
+使用 \tkzNamePack{tkz-euclide} 是可选的；但是，如果加载它，建议使用 \code{mini} 选项。它仅加载绘图宏，所有计算由 \code{lua} 处理。\textbf{重要提示：}在当前阶段，某些绘图宏尚未完全独立于计算宏。如果出现编译问题，只需在不带 \code{mini} 选项的情况下加载 \tkzNamePack{tkz-euclide}。
+
+\item \verb|\usepackage{tkz-elements}|.
+此宏包是必需的。它提供了基于 Lua 的几何引擎以及与 \tkzNamePack{tkz-euclide} 一起使用的支持宏。
+
+\item 注意\tkzNamePack{tkz-euclide} 和\tkzNamePack{tkz-elements}加载的先后顺序。
+
+\item \verb|\directlua{...}|.
+所有几何定义和计算都放在此宏内（或 tkzelements 环境中）
+
+\item \verb|init_elements()|.
+应在每个 Lua 代码块的开头调用此函数。它会重置内部表格并清除 \tkzNamePack{tkz-elements} 使用的全局变量。
+
+\item \verb|\tkzGetNodes|.
+此宏必须放在 \code{tikzpicture} 环境的开头。它将 Lua 中定义的点传输到 TikZ 中，作为可用的节点。
+\end{itemize}
+
+
+
+\subsection{测试}
+
+要测试您的安装并跟随本文档中的示例，您需要加载两个宏包：\tkzNamePack{tkz-euclide} 和 \tkzNamePack{tkz-elements}。第一个宏包会自动加载 \tkzNamePack{\TIKZ}，而 \tkzNamePack{\TIKZ} 是所有图形渲染所必需的。
+
+\tkzname{Lua} 代码作为 \tkzMacro{lualatex}{directlua} 宏的参数提供。我们通常将此代码块称为 Lua 部分\footnote{此代码也可以放在外部文件中，例如： \texttt{file.lua}。}。这部分完全依赖于 \tkzNamePack{tkz-elements} 宏包。
+
+在 \tkzEnv{tikz}{tikzpicture} 环境中，一个关键的组成部分是宏 \tkzMacro{tkz-elements}{tkzGetNodes}。此宏将 \tkzname{Lua} 中定义的点传输到 \tkzNamePack{\TIKZ}，通过创建相应的节点。所有这些点都存储在一个名为 \tkzname{z} 的表中，并使用语法 \tkzname{z.label} 进行访问。然后这些标签在 \tkzNamePack{tkz-euclide} 中被重用。
+
+当您通过分配标签和坐标来定义一个点时，它在内部被表示为一个复数——该点的附数。这种表示使得点能够位于一个正交笛卡尔坐标系中。
+
+如果您想使用不同的方法来渲染对象，这是需要修改的宏。例如，第 \ref{sec:metapost} 节介绍了 \tkzMacro{tkz-elements}{tkzGetNodesMP}，这是一个变体，支持与 \code{MetaPost} 通信。
+
+另一个关键要素是使用函数 \tkzFct{tkz-elements}{init\_elements()}，它在处理多个图形时清除内部表格\footnote{所有几何对象都存储在 Lua 表中。这些表必须定期清理，尤其是在连续创建多个图形时。}。
+
+如果前面的代码一切正常，您就可以开始创建几何对象了。第 \ref{sec:class_and_object}  节介绍了可用的选项和对象结构。
+
+最后，熟悉 \tkzNamePack{tkz-euclide} 中的基本绘图命令非常重要，因为它们将用于渲染在 \tkzname{Lua} 中定义的对象。
+\endinput

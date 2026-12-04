@@ -1,0 +1,455 @@
+\newpage
+\section{\tkzClass{occs}类}
+\label{sec:orthonormal_cartesian_coordinate_system}
+
+\subsection{描述}
+ \texttt{occs} 类建模一个正交笛卡尔坐标系(\emph{orthonormal Cartesian coordinate system}) (OCCS). 其主要用途是从默认坐标系转换到与图形几何特征（例如，准线、主轴或圆锥曲线的顶点）对齐的坐标系。
+% Its primary use is to transition from the default coordinate system to one aligned with geometric features of the figure (e.g., a directrix, a major axis, or the vertex of a conic).
+
+此宏包中的所有计算均在固定OCCS中进行。为方便起见并使表述更清晰，此类允许使用方向（一条直线）和新的原点来定义并转换到新的OCCS。
+%All calculations in this package are performed in a fixed OCCS. For convenience and clarity, this class allows defining and transforming to a new OCCS using a direction (a line) and a new origin point.
+
+\medskip
+
+典型用例是通过将坐标轴与几何对象（如圆锥曲线）的自然方向对齐，来简化其坐标。
+%The typical use case is to simplify the coordinates of geometric objects such as conics, by aligning the axes with their natural directions.
+
+\subsection{创建 occs}\label{occs:create}
+
+ OCCS (正交笛卡尔坐标系) 由以下方式定义:
+\begin{itemize}
+  \item 一条线，它设置新纵轴（$y$ 轴）的方向，以及
+%  a line, which sets the direction of the new \emph{ordinate} axis (the $y$-axis), and
+  \item 一个点，它成为新的原点。
+\end{itemize}
+
+横轴 ( $x$-轴) 自动计算为与纵轴正交，确保右手坐标系。
+
+\medskip
+
+有两种等效的方法来创建  OCCS:
+
+\begin{mybox}
+  \code{O.S = occs(L.axis, z.S)} \hfill (简短形式，推荐)
+  \\
+  \code{O.S = occs:new(L.axis, z.S)} \hfill (显式构造函数)
+\end{mybox}
+
+结果存储在表 \code{O} 中，键为 \code{"S"}, 表示以点 \code{z.S}为中心的OCCS.
+
+\medskip
+
+然后可以使用此对象：
+\begin{itemize}
+  \item 计算点在新系统中的坐标，
+  \item 将点投影到新轴上，
+  \item 或重建与新框架对齐的几何元素。
+\end{itemize}
+
+
+新的横轴自动计算以确保正交性。
+%The new abscissa axis is automatically computed to ensure orthonormality.
+
+\subsection{ occs的属性}
+
+  \bgroup
+  \catcode`_=12
+  \small
+  \captionof{table}{Attributes of an \texttt{occs} object.}\label{occs:attributes}
+  \begin{tabular}{ll}
+    \toprule
+    \texttt{属性} & \textbf{描述}  \\
+    \midrule
+    \tkzAttr{occs}{type}       & 对象类型名称，始终为 \texttt{"occs"} \\
+    \tkzAttr{occs}{origin}     & 新的原点                   \\
+    \tkzAttr{occs}{x}          & 定义新 $x$-轴 (横轴)的点 \\
+    \tkzAttr{occs}{y}          & 定义新 $y$-轴 (纵轴)的点 \\
+    \tkzAttr{occs}{abscissa}   & 表示横轴的线 \\
+    \tkzAttr{occs}{ordinate}   & 表示纵轴的线 \\
+    \bottomrule
+  \end{tabular}
+  \egroup
+
+
+
+\subsubsection{示例:  \texttt{occs}的属性}
+\label{ssub:example_attributes_of_occs}
+
+关于新OCCS参数的几点说明。最重要的是定义新纵轴方向的那条直线。对于抛物线，该方向应从准线指向焦点；对于双曲线或椭圆，则应从中心指向主焦点。方向由用于构建该直线的两个点的顺序决定：即从第一个点指向第二个点。
+%A few words about the arguments of a new OCCS. The most important is the line that defines the direction of the new ordinate axis. For a parabola, this direction should point from the directrix to the focus. For a hyperbola or an ellipse, it should go from the center to the principal focus. The orientation is determined by the order of the two points used to construct the line: it runs from the first to the second.
+
+如果这条线被构造为另一条线的垂线（如下面的例子所示），那么它的方向取决于原线的方向。
+%If this line is constructed as an orthogonal to another line (as in the example below), then its orientation depends on the orientation of the original line.
+\vspace{1em}
+
+\begin{verbatim}
+ \directlua{
+ init_elements()
+ z.O = point(0, 0)
+ z.i = point(1, 0)
+ z.j = point(0, 1)
+ z.A = point(-1, -1)
+ z.B = point(4, 2)
+ L.AB = line(z.A, z.B)
+ z.S = point(0, 3)
+ L.axis = L.AB:ortho_from(z.S)
+ % new occs
+ O.S = occs(L.axis, z.S)
+ z.u = O.S.x
+ z.v = O.S.y
+ z.ax = O.S.abscissa.pa
+ z.bx = O.S.ordinate.pa
+ z.ay = O.S.abscissa.pb
+ z.by = O.S.ordinate.pb}
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawLines(A,B)
+ \tkzDrawLines[purple,add=4 and 4](ax,ay bx,by)
+ \tkzDrawSegments[->,red,thick](O,i O,j)
+ \tkzDrawSegments[->,purple,thick](S,u S,v)
+ \tkzLabelSegment[below,sloped,pos=.9](A,B){L.AB the directrix}
+ \tkzLabelSegment[below,sloped,pos=3](ax,ay){abscissa}
+ \tkzLabelSegment[below,sloped,pos=5](bx,by){ordinate major\_axis}
+ \tkzLabelPoints(O,S)
+ \tkzLabelPoints[left](j,v)
+ \tkzLabelPoints[below right](i,u)
+\end{tikzpicture}
+\end{verbatim}
+
+
+\directlua{
+ init_elements()
+ z.O = point(0, 0)
+ z.i = point(1, 0)
+ z.j = point(0, 1)
+ z.A = point(-1, -1)
+ z.B = point(4, 2)
+ L.AB = line(z.A, z.B)
+ z.S = point(0, 3)
+ L.axis = L.AB:ortho_from(z.S)
+ % new occs
+ O.S = occs(L.axis, z.S)
+ z.u = O.S.x
+ z.v = O.S.y
+ z.ax = O.S.abscissa.pa
+ z.bx = O.S.ordinate.pa
+ z.ay = O.S.abscissa.pb
+ z.by = O.S.ordinate.pb}
+
+\begin{center}
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawLines(A,B)
+ \tkzDrawLines[purple,add=4 and 4](ax,ay bx,by)
+ \tkzDrawSegments[->,red,thick](O,i O,j)
+ \tkzDrawSegments[->,purple,thick](S,u S,v)
+ \tkzLabelSegment[below,sloped,pos=.9](A,B){L.AB the directrix}
+ \tkzLabelSegment[below,sloped,pos=3](ax,ay){abscissa}
+ \tkzLabelSegment[below,sloped,pos=5](bx,by){ordinate major\_axis}
+ \tkzLabelPoints(O,S)
+ \tkzLabelPoints[left](j,v)
+ \tkzLabelPoints[below right](i,u)
+\end{tikzpicture}
+\end{center}
+
+\subsection{类 \texttt{occs}的方法}
+
+本类提供以下方法：
+
+\bgroup
+\small
+\captionof{table}{occs methods.}\label{occs:methods}
+\begin{tabular}{ll}
+\toprule
+\textbf{方法} & \texttt{参考}   \\
+\midrule
+\texttt{构造函数} &    \\
+\midrule
+\tkzMeth{occs}{occs(dir, origin)} & 注\footnote{occs(L, pt) (简短形式, 推荐)};  [\ref{occs:new}; \ref{ssub:example_attributes_of_occs}] \\
+\midrule
+\texttt{返回实数的方法} &    \\
+\midrule
+\tkzMeth{occs}{coordinates(pt)}  & [\ref{occs:coordinates}] \\
+\bottomrule
+\end{tabular}
+\egroup
+
+\subsection{\tkzMeth{occs}{occs(L, pt)}方法}
+\label{occs:new}
+
+已给出附着于一条直线的正交坐标系的一般构造方法[参见 \ref{occs:create}]。
+%The general creation of an orthonormal coordinate system attached to a line has already been presented
+%[see \ref{occs:create}].
+
+这里，我们强调定义直线\(L\)的两个点的重要作用。如果交换这两个点的位置，所得到的坐标系将不再相同：轴的方向会反转。在每种情况下，该系统都按照定义点的顺序，以正向方式定向。
+%Here we emphasize the important role of the two points defining the line~\(L\).
+%If these points are swapped, the resulting coordinate system is not the same:
+%the orientation of the axes is reversed. In every case, the system is oriented in the
+%forward direction, following the order of the defining points.
+
+
+\begin{tkzexample}[latex=.5\textwidth]
+\directlua{%
+z.O = point(0, 0)
+z.A = point(0, 1)
+z.B = point(4, 2)
+z.S = point(1, 3)
+L.AB = line(z.A, z.B)
+z.K = L.AB:projection(z.S)
+O.sys = occs(L.AB, z.S)
+z.u, z.v = O.sys.x, O.sys.y}
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawLines[purple](A,B)
+  \tkzDrawPoints(A,B,S,O,K)
+  \tkzLabelPoints(A,B,S,O,K,u,v)
+  \tkzDrawSegments[thick,->](S,u S,v)
+\end{tikzpicture}
+\end{tkzexample}
+
+\begin{tkzexample}[latex=.5\textwidth]
+\directlua{%
+z.O = point(0, 0)
+z.A = point(0, 1)
+z.B = point(4, 2)
+z.S = point(1, 3)
+L.AB = line(z.B, z.A)
+z.K = L.AB:projection(z.S)
+O.sys = occs(L.AB, z.S)
+z.u, z.v = O.sys.x, O.sys.y}
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzDrawLines[purple](A,B)
+  \tkzDrawPoints(A,B,S,O,K)
+  \tkzLabelPoints(A,B,S,O,K,u,v)
+  \tkzDrawSegments[thick,->](S,u S,v)
+\end{tikzpicture}
+\end{tkzexample}
+
+\subsection{\tkzMeth{occs}{coordinates(pt)}方法}\label{occs:coordinates}
+我们想构造一条经过三个给定点的抛物线，已知该抛物线的对称轴与一条给定的直线 \(𝑀𝑁\)平行。
+%We want to construct the parabola passing through three given points,
+%knowing that the axis of symmetry of the parabola is parallel to a given line \((MN)\).
+
+\begin{enumerate}
+  \item 首先，我们必须检查三点\(𝐴,𝐵,𝐶\) 不共线，且其中任意两点都不位于与 \(𝑀𝑁\) 垂直的同一条直线上。
+%  First, we must check that the three points \(A,B,C\) are not collinear,
+%        and that no two of them lie on the same line perpendicular to \((MN)\).
+  \item 接下来，我们定义一个参考系 \((M,\overrightarrow{MU},\overrightarrow{MV})\)，它与直线 \(𝑀𝑁\)相关联。
+%  Next, we define a reference system
+%        \((M,\overrightarrow{MU},\overrightarrow{MV})\) attached to the line \((MN)\).
+  \item 在这个新系统中，通过三个点存在一条唯一的抛物线。函数 \tkzFct{tkz}{parabola(pt, pt, pt)} [参见 \ref{tkz:parabola}] 计算二次函数 \(y = Ax^2 + Bx + C\) 的系数。
+%  In this new system, there exists a unique parabola through the three points.
+%        The function \tkzFct{tkz}{parabola(pt, pt, pt)}
+%        [see \ref{tkz:parabola}] computes the coefficients of the quadratic function
+%        \(y = Ax^2 + Bx + C\).
+  \item 为了应用此函数，我们需要新坐标系中 \(A,B,C\) 的坐标。这正是方法 \tkzMeth{occs}{coordinates(pt)}的作用。
+%  To apply this function, we need the coordinates of \(A,B,C\) in the new system.
+%        This is exactly the role of the method
+%        \tkzMeth{occs}{coordinates(pt)}.
+\end{enumerate}
+
+\directlua{
+z.O = point(0, 0)
+z.A = point(-1.5, 1)
+z.B = point(1, 0.25)
+z.C = point(2.5, 1.8)
+z.M = point(3, 0)
+z.N = point(2, 1)
+L.MN = line(z.M, z.N)
+sys = occs(L.MN, z.M)
+z.U = sys.x
+z.V = sys.y
+L.MV = line(z.M, z.V)
+L.MU = line(z.M, z.U)
+%功能： 计算通过三个点的抛物线方程 y = ax² + bx + c。
+%返回值： a, b, c 三个系数。
+local a, b, c = tkz.parabola(point(sys:coordinates(z.A)),
+                             point(sys:coordinates(z.B)),
+                             point(sys:coordinates(z.C)))
+function f(x)
+  return a * x ^ 2 + b * x + c
+end
+
+xf = - b / (2 * a) %顶点横坐标
+yf = (4 * a * c - b ^ 2 + 1) / (4 * a)
+% 焦点到顶点的距离(p/2)
+xk = xf
+% 准线上一点到顶点的距离(-p/2)
+yk = (4 * a * c - (b ^ 2) - 1) / (4 * a)
+%L.MU:report(xk)顶点在x轴上的投影
+%z.K是准线上一点
+z.K = L.MV:report(yk, L.MU:report(xk))
+z.f = L.MU:report(xf)
+%z.F是焦点
+z.F = L.MV:report(yf, z.f)
+%L.dir是准线
+L.dir = L.MU:ll_from(z.K)
+%功能： 使用焦点-准线定义构造圆锥曲线。
+%三个参数：焦点，准线，离心率
+PA = conic(z.F, L.dir, 1)
+curve = PA:points(-3, 3, 30)
+}
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawSegments[->,purple,thick](M,U M,V)
+ \tkzDrawLines(M,N)
+ \tkzDrawCoordinates[smooth,red,thick](curve)
+ \tkzDrawPoints(A,B,C)
+ \tkzLabelPoints(A,B,U,V)
+ \tkzLabelPoints[above](M,N,C)
+\end{tikzpicture}
+
+\subsection{示例：在抛物线中使用\texttt{occs}}
+
+让我们来看一个实际例子。假设我们要计算抛物线与一条直线的交点。抛物线由其准线和焦点定义。在以抛物线顶点 $S$ 为中心的坐标系中，其中 $x$轴平行于准线并经过 $S$，抛物线的方程变为
+%Let us consider a practical example. Suppose we want to compute the intersection points between a parabola and a line. The parabola is defined by its directrix and focus. In a coordinate system centered at the vertex $S$ of the parabola, with the $x$-axis parallel to the directrix and passing through $S$, the equation of the parabola becomes
+\[
+y = \frac{x^2}{2p}
+\]
+其中  $p$ 是 通径(\emph{latus rectum})，即从焦点到准线的距离。
+%where $p$ is the \emph{latus rectum}, i.e., the distance from the focus to the directrix.
+
+\vspace{1em}
+
+为了确定交点，我们首先在新坐标系中表示给定直线的方程。然后，我们使用 $y = \frac{x^2}{2p}$ 求解方程组。在内部，这通过两个实用函数来处理。
+%To determine the intersection points, we first express the equation of the given line in the new coordinate system. Then, we solve the equation system using $y = \frac{x^2}{2p}$. Internally, this is handled using two utility functions.
+
+\vspace{1em}
+
+如果存在解，结果将包含两个值 $r_1$ 和 $r_2$，它们分别是新OCCS中交点的横坐标。一旦计算出相应的纵坐标，我们就可以：
+%If solutions exist, the result consists of two values $r_1$ and $r_2$, which are the abscissas of the intersection points in the new OCCS. Once the corresponding ordinates are computed, we can either:
+\begin{itemize}
+  \item 使用到新 OCCS 的投影直接在 \TIKZ{} 中表示坐标，或
+  %express the coordinates in \TIKZ{} directly using a projection onto the new OCCS, or
+  \item 几何重建这些点：对于每个 $r$，在新的 $x$-轴上\code{OCCS.abscissa}找到对应的点 $x$，并用它来确定抛物线上的点。
+%  geometrically reconstruct the points: for each $r$, find the corresponding point $x$ on the new $x$-axis (\code{OCCS.abscissa}), and use it to locate the point on the parabola.
+\end{itemize}
+
+\vspace{1em}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.O = point(0, 0)
+ z.i = point(1, 0)
+ z.j = point(0, 1)
+ z.A = point(-1, 0)
+ z.B = point(5, 4)
+ L.dir = line(z.A, z.B)
+ z.F = point(0, 3)
+ CO.parabola = conic(z.F, L.dir, 1)
+ PA.curve = CO.parabola:points(-3, 3, 50)
+ local p = CO.parabola.p %-- 抛物线的参数 p（焦点到准线的距离）
+ z.P = L.dir:report(p, z.K)%-- 准线上距离为 p 的点
+ z.X = PA:point(p) %--抛物线上参数为 p 的点
+ z.H = L.dir:projection(z.X) % -- X 在准线上的投影
+ z.K = CO.parabola.K %-- 抛物线的 K 点（准线与轴的交点）
+ z.S = CO.parabola.vertex%-- 抛物线的顶点
+ L.KF = CO.parabola.major_axis%-- 主轴（过焦点且垂直于准线）
+  % new occs
+ O.SKF = occs(L.KF, z.S) %-- 以 S 为原点，KF 为 y 轴创建正交坐标系
+ z.u = O.SKF.x %-- x 轴单位点
+ z.v = O.SKF.y %-- y 轴单位点
+  % line a,b
+ z.a = point(-1, 1)
+ z.b = point(3, 5)
+ L.ab = line(z.a, z.b)%-- 定义一条直线（在原始坐标系中）
+  % % coordinates in the new occs
+ X, Y = O.SKF:coordinates(z.F)%-- 焦点在新坐标系中的坐标
+ Xa, Ya = O.SKF:coordinates(z.a)%-- 直线端点 a 在新坐标系中的坐标
+ Xb, Yb = O.SKF:coordinates(z.b)%-- 直线端点 b 在新坐标系中的坐标
+  % solve in the new occs
+ local r, s = tkz.line_coefficients(Xa, Ya, Xb, Yb)%-- 直线的斜率和截距
+ r1, r2 = solve_para_line(p, r, s)%-- 求解抛物线 y² = 2px 与直线 y = r*x + s 的交点
+ z.x = O.SKF.abscissa:report(r1, z.K)
+ z.y = O.SKF.abscissa:report(r2, z.K)
+ L1 = L.dir:ortho_from(z.x)
+ L2 = L.dir:ortho_from(z.y)
+ z.s1 = intersection(L.ab, L1)
+ z.s2 = intersection(L.ab, L2)}
+
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth,orange,thick](PA.curve)
+ \tkzDrawLines(A,B)
+ \tkzDrawLines[add = 1 and 1](K,F)
+ \tkzDrawSegments[add = .5 and .5,blue](a,b)
+ \tkzDrawSegments[dashed](s1,x s2,y)
+ \tkzDrawPoints(A,B,F,K,S)
+ \tkzDrawPoints[blue,size=2](a,b)
+ \tkzDrawPoints[blue,size=2](s1,s2,x,y)
+ \tkzLabelPoints[blue](a,b)
+ \tkzLabelPoints[blue,above left](s1,s2)
+ \tkzLabelPoints(O,i,u,S,A,B,x,y)
+ \tkzLabelPoints[left](j,v)
+ \tkzLabelPoints[right](F,K)
+ \tkzDrawSegments[->,red,thick](O,i O,j)
+ \tkzDrawSegments[->,purple,thick](S,u S,v)
+ \tkzLabelSegment[below,sloped,pos=.7](A,B){Directrix}
+\end{tikzpicture}
+\end{verbatim}
+
+\directlua{
+ init_elements()
+ z.O = point(0, 0)
+ z.i = point(1, 0)
+ z.j = point(0, 1)
+ z.A = point(-1, 0)
+ z.B = point(5, 4)
+ L.dir = line(z.A, z.B)
+ z.F = point(0, 3)
+ CO.parabola = conic(z.F, L.dir, 1)
+ PA.curve = CO.parabola:points(-3, 3, 50)
+ local p = CO.parabola.p
+ z.P = L.dir:report(p, z.K)
+ z.X = CO.parabola:point(p)
+ z.H = L.dir:projection(z.X)
+ z.K = CO.parabola.K
+ z.S = CO.parabola.vertex
+ L.KF = CO.parabola.major_axis
+  % new occs
+ O.SKF = occs(L.KF, z.S)
+ z.u = O.SKF.x
+ z.v = O.SKF.y
+  % line a,b
+ z.a = point(-1, 1)
+ z.b = point(3, 5)
+ L.ab = line(z.a, z.b)
+  % % coordinates in the new occs
+ X, Y = O.SKF:coordinates(z.F)
+ Xa, Ya = O.SKF:coordinates(z.a)
+ Xb, Yb = O.SKF:coordinates(z.b)
+  % solve in the new occs
+ local r, s = tkz.line_coefficients(Xa, Ya, Xb, Yb)
+ r1, r2 = tkz.solve_quadratic_(1, -2 * p * r, -2 * p * s)
+ z.x = O.SKF.abscissa:report(r1, z.K)
+ z.y = O.SKF.abscissa:report(r2, z.K)
+ local L1 = L.dir:ortho_from(z.x)
+ local L2 = L.dir:ortho_from(z.y)
+ z.s1 = intersection(L.ab, L1)
+ z.s2 = intersection(L.ab, L2)}
+
+\begin{center}
+\begin{tikzpicture}
+ \tkzGetNodes
+ \tkzDrawCoordinates[smooth,orange,thick](PA.curve)
+ \tkzDrawLines(A,B)
+ \tkzDrawLines[add = 1 and 1](K,F)
+ \tkzDrawSegments[add = .5 and .5,blue](a,b)
+ \tkzDrawSegments[dashed](s1,x s2,y)
+ \tkzDrawPoints(A,B,F,K,S)
+ \tkzDrawPoints[blue,size=2](a,b)
+ \tkzDrawPoints[blue,size=2](s1,s2,x,y)
+ \tkzLabelPoints[blue](a,b)
+ \tkzLabelPoints[blue,above left](s1,s2)
+ \tkzLabelPoints(O,i,u,S,A,B,x,y)
+ \tkzLabelPoints[left](j,v)
+ \tkzLabelPoints[right](F,K)
+ \tkzDrawSegments[->,red,thick](O,i O,j)
+ \tkzDrawSegments[->,purple,thick](S,u S,v)
+ \tkzLabelSegment[below,sloped,pos=.7](A,B){Directrix}
+ \tkzDrawPoints[purple,size=6,shape=cross out](P,X,H)
+ \tkzLabelPoints[purple](P,X,H)
+\end{tikzpicture}
+\end{center}
+\endinput

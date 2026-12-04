@@ -1,0 +1,502 @@
+% =============================================================================
+%  tkzexample-euclide-fixed.sty
+%  tkzexample-euclide.sty (v1.45c, 2026/07/14) 的补丁版，仅供 tkz-euclide 文档使用
+%
+%  原始版权：Copyright 2022  Alain Matthes
+%  原始许可：LaTeX Project Public License 1.3 or later
+%  原始示例环境 codeexample 的代码作者：Till Tantau（PGF 手册 pgfmanual-en-macros.tex,
+%  Copyright 2006 by Till Tantau）
+%
+%  This work may be distributed and/or modified under the conditions of the
+%  LaTeX Project Public License, either version 1.3 of this license or (at
+%  your option) any later version. The latest version of this license is in
+%    http://www.latex-project.org/lppl.txt
+%  and version 1.3 or later is part of all distributions of LaTeX version
+%  2005/12/01 or later.
+%
+% ---------------------------------------------------------------------------
+%  改动清单（编号对应《tkzexample-euclide宏包逐行详解.md》第七节）
+%  [1]  overhang 改为真正的布尔键：overhang / overhang=true / overhang=false 均可用
+%       （原文件 L106 的 .is if 被 L111 的 .code 覆盖，只能置真不能置假）。
+%  [2]  修复 “code only + overhang” 什么都不输出的缺陷；code only 一律整宽输出
+%       （原文件 L379 / L443 的条件互斥，两处都不排代码）。
+%  [3]  删除重复的 \tkz@ref / \tkz@File@Saved@Name 定义（原 L328–330 与 L541–542），
+%       只保留一套；旧名 \tkz@File@Saved@Name 仍保留为兼容别名。
+%  [4]  删除声明后从未使用的 \returntospace（原 L67–76）、\fileexample（原 L92）、
+%       \tkzltxexamplebox（原 L496）与空宏 \code@end（原 L376/L439/L523）。
+%  [5]  去掉 \code@post 的重复定义（原 L490 与 L492）。
+%  [6]  `very  small`（两个空格）改为 `very small`，旧拼写保留为别名。
+%  [7]  saved 模式文件名加入递增序号（…-1、…-2），同一小节多个示例不再互相覆盖。
+%  [8]  \tkz@linewidth 等改为真正的 \newdimen 寄存器并给出安全默认值，键改用
+%       \setlength，mdframed 不会再拿到空长度。
+%  [9]  四处重复的行号/换行状态机合并为 \tkz@code@setup / \tkz@num@pars /
+%       \tkz@plain@pars / \tkz@num@hang；\tkz@codesplit 与 \tkz@codesplitt
+%       合并为同一实现（只差一个颜色参数）。
+%  [10] 修复 saved 模式 + code only 时把“文件名”当代码排出来的问题
+%       （原文件只在执行分支里设置 \code@savedtrue）。
+%  [11] above skip / below skip 由原来的“注释掉、永不生效”改为真正生效（默认仍是 \par）；
+%       其值原样插入，可写 \medskip，也可写 \vspace{6pt}——不要直接写 6pt（会被当文字排出）。
+%       tkzltxexample 的 width / hsep / frame code / vbox 四个死键保留但标为“无效（兼容保留）”。
+% ---------------------------------------------------------------------------
+%  注意：本文件与原 tkzexample-euclide.sty 内部宏名相同，二者不要同时加载。
+%  用法：\usepackage{tkzexample-euclide-fixed}
+%        或把它重命名为 tkzexample-euclide.sty 覆盖原文件。
+% =============================================================================
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{tkzexample-euclide-fixed}[2026/11/19 v1.45d-fixed (code and graphic)]
+
+\RequirePackage{calc,mdframed,fancyvrb}
+
+\newif\iftkzcodesaved
+\DeclareOption{saved}{\tkzcodesavedtrue}
+\ProcessOptions\relax
+
+%<------------------------------- 配色 -------------------------------->
+% 全宏包唯一的配色总开关，改这里即可全局换肤
+\colorlet{graphicbackground}{white}      % 图形区底色
+\colorlet{codebackground}{white}         % 代码区底色
+\colorlet{codeonlybackground}{white}     % “仅代码”框底色（mdframed）
+\colorlet{numbackground}{white}          % 行号方块底色
+\colorlet{textcodecolor}{green!50!black} % tkzexample 代码文字色
+\colorlet{textcodecolors}{red!70!black}  % tkzltxexample 代码文字色
+\colorlet{numcolor}{gray}                % 行号数字色
+
+%<--------------------------- 基础设置与计数器 -------------------------->
+\def\code@style{\small\ttfamily}         % 代码默认字体
+\makeatletter
+\newcounter{code@cnt}                    % 代码行号计数器
+\newcounter{tkzexample@file}             % saved 模式下用于生成不重名的文件名 [7]
+
+\ifx\scantokens\@undefined
+  \PackageError{tkzexample-euclide-fixed}{You need to use extended latex
+    (elatex) or (pdfelatex) to use this package}{}
+\fi
+
+%<------------------------ 两个 verbatim 定界捕获宏 ---------------------->
+% 用“改类别码 + 全局 \gdef”的办法，把环境体一直到字面 \end{...} 之前的内容
+% 原封不动地抓成 #1（含注释、换行、缩进、反斜杠）。
+\begingroup
+\catcode`|=0
+\catcode`[= 1
+\catcode`]=2
+\catcode`\{=12
+\catcode `\}=12
+\catcode`\\=12 |gdef|find@tkzexample#1\end{tkzexample}[|endoftkzexample[#1]]
+|endgroup
+
+\begingroup
+\catcode`|=0
+\catcode`[= 1
+\catcode`]=2
+\catcode`\{=12
+\catcode `\}=12
+\catcode`\\=12 |gdef|find@tkzltxexample#1\end{tkzltxexample}[|endoftkzltxexample[#1]]
+|endgroup
+
+%<--------------------------- 注释的四种处理 --------------------------->
+% \commenthandler  : 执行前把 % 变成“吞到行末”（注释消失）
+% \typesetcomment  : 显示时把 % 变成“斜体红绿排出”（注释可见）
+% \typesetcommentnum: 显示行号时的注释版本（不上色，避免与行号盒打架）
+% 注意：环境体里的 % 在捕获时是 active 记号，其含义可在使用前重新绑定。
+\begingroup
+\catcode`\%=13
+\catcode`\^^M=13
+\gdef\commenthandler{\catcode`\%=13\def%{\@gobble@till@return}}
+\gdef\@gobble@till@return#1^^M{}
+\gdef\@gobble@till@return@ignore#1^^M{\ignorespaces}
+\gdef\typesetcomment{\catcode`\%=13\def%{\@typeset@till@return}}
+\gdef\@typeset@till@return#1^^M{{\def%{\char`\%}\textsl{\color{red!60!green}\char`\%#1}}\par}
+\gdef\typesetcommentnum{\catcode`\%=13\def%{\@typeset@till@return@num}}
+\gdef\@typeset@till@return@num#1^^M{{\def%{\char`\%}\textsl{\char`\%#1}} \@@par}
+\endgroup
+
+%<---------------------- 框的绘制方式、长度、开关 ------------------------>
+% \tkz@frameset / \tkz@frameltxset 默认 = \colorbox（只有底色，没有边框）；
+% 用 frame code= / frame tex= 键换成 \fcolorbox{#1}，调用时自动多出“边框色”一参。
+\let\tkz@frameset\colorbox
+\let\tkz@frameltxset\colorbox
+
+% [8] 全部长度改用真正的寄存器，并给安全默认值（原文件是普通宏，未赋值即为空）
+\newdimen\tkzexamplewidth         \tkzexamplewidth=6cm
+\newdimen\tkz@hsep                \tkz@hsep=0pt
+\newdimen\tkz@linewidth           \tkz@linewidth=0pt
+\newdimen\tkz@leftmargin          \tkz@leftmargin=0pt
+\newdimen\tkz@rightmargin         \tkz@rightmargin=0pt
+\newdimen\tkz@innerleftmargin     \tkz@innerleftmargin=0pt
+\newdimen\tkz@innerrightmargin    \tkz@innerrightmargin=0pt
+\newdimen\tkz@innertopmargin      \tkz@innertopmargin=6pt
+\newdimen\tkz@innerbottommargin   \tkz@innerbottommargin=0pt
+
+\newif\ifcode@execute                       % 是否执行代码生成图
+\newif\ifcode@saved   \code@savedfalse      % 代码参数是“文件名”（真）还是“源码”（假）
+\newif\ifnum@show     \num@showfalse        % 是否显示行号
+\newif\ifcode@overhang                      % 布局方向（默认图左码右）
+\newif\ifcode@vbox    \code@vboxfalse       % 是否用 \vbox 排版执行结果
+\newbox\tkzexamplebox                       % 承装执行出来的图形（\box 取用后为空）
+
+%<--------------------------- tkzexample 的键 --------------------------->
+\pgfqkeys{/tkzexample}{%
+  execute code/.is if        = code@execute,
+  show num/.is if            = num@show,
+  overhang/.is if            = code@overhang,       % [1] 真正的布尔键……
+  overhang/.default          = true,                % [1] ……不带值时默认置真，
+  code only/.code            = {\code@executefalse},
+  width/.code                = {\setlength\tkzexamplewidth{#1}},
+  code/.code                 = {\colorlet{codebackground}{#1}},
+  graphic/.code              = {\colorlet{graphicbackground}{#1}},
+  num/.code                  = {\num@showtrue\setcounter{code@cnt}{1}},
+  numcolor/.code             = {\colorlet{numcolor}{#1}},
+  numbkgcolor/.code          = {\colorlet{numbackground}{#1}},
+  global  num/.code          = {\num@showtrue},
+  code style/.code           = {\def\code@style{#1}},
+  normal/.code               = {\def\code@size{\normalsize}},
+  small/.code                = {\def\code@size{\small}},
+  very small/.code           = {\def\code@size{\footnotesize}},   % [6] 正规拼写
+  very  small/.code          = {\def\code@size{\footnotesize}},   % [6] 旧拼写兼容
+  right margin/.code         = {\setlength\tkz@rightmargin{#1}},
+  left margin/.code          = {\setlength\tkz@leftmargin{#1}},
+  inner left margin/.code    = {\setlength\tkz@innerleftmargin{#1}},
+  inner right margin/.code   = {\setlength\tkz@innerrightmargin{#1}},
+  inner top margin/.code     = {\setlength\tkz@innertopmargin{#1}},
+  inner bottom margin/.code  = {\setlength\tkz@innerbottommargin{#1}},
+  line frame width/.code     = {\setlength\tkz@linewidth{#1}},
+  frame code/.code           = {\def\tkz@frameset{\fcolorbox{#1}}},
+  frame tex/.code            = {\def\tkz@frameltxset{\fcolorbox{#1}}},
+  above skip/.code           = {\def\tkz@above{#1}},
+  below skip/.code           = {\def\tkz@below{#1}},
+  hsep/.code                 = {\setlength\tkz@hsep{#1}},
+  pre/.code                  = {\def\code@pre{#1}},
+  post/.code                 = {\def\code@post{#1}},
+  latex/.code                = {\setlength\tkzexamplewidth{#1}%
+                               \def\code@preadd{\begin{minipage}{#1}}%
+                               \def\code@postadd{\end{minipage}}},
+  vbox/.code                 = {\code@vboxtrue
+                               \def\code@preadd{\noindent
+                                 \vbox\bgroup
+                                 \setlength{\hsize}{\linewidth-6pt}}%
+                               \def\code@postadd{\egroup}},
+  every tkzexample/.style={width=6cm},
+}%
+
+%<--------------------------- 默认空宏/默认间距 -------------------------->
+\def\code@size{}
+\def\code@pre{}
+\def\code@post{}
+\def\code@preadd{}
+\def\code@postadd{}
+\def\tkz@above{\par}
+\def\tkz@below{\par}
+% above skip / below skip 的值会被原样插入，两种写法都可用：
+%   above skip=\medskip        （跳距命令）
+%   above skip=\vspace{6pt}    （想写具体长度时）
+% 注意：不要直接写 above skip=6pt —— 6pt 会被当成文字排出来。
+
+%<-------------------- 执行结果的排版（\tkz@result） -------------------->
+\def\tkz@result{%
+ \begin{minipage}[t]{\wd\tkzexamplebox}%
+   \hrule width0pt          % 零宽规则：定基线，保证顶部对齐
+   \code@size
+   \box\tkzexamplebox       % 取用即清空，只能排一次
+   \leavevmode
+ \end{minipage}%
+}%
+
+%<------------------ 代码排版公共宏（[9] 只定义一次） -------------------->
+% 显示设置：行间距 0、零宽规则、所有特殊字符降为普通字符、匀化标点、
+% 字体字号、一行一段、空格可见、初始化 \par 状态机开关。
+\def\tkz@code@setup{%
+  \parskip=\z@
+  \hrule width\z@
+  \let\do\@makeother
+  \dospecials
+  \frenchspacing
+  \code@style\code@size
+  \obeylines
+  \@vobeyspaces
+  \@tempswafalse}
+
+% 行号盒子的“悬挂”代码：零宽左溢（\llap），不占代码缩进；打完号再加 1。
+\def\tkz@num@hang{%
+  \setlength\fboxsep{1pt}%
+  \noindent\parskip=0pt
+  \llap{\colorbox{numbackground}{\textcolor{numcolor}{%
+        \footnotesize\number\value{code@cnt}}}\enspace}%
+  \stepcounter{code@cnt}}
+
+% 带行号的换行状态机：第一次换行只断行，之后每次换行先撑出空行再断行，
+% 并重设 \everypar（它会在段落开始后被 TeX 清空），使每行都带号。
+\def\tkz@num@pars{%
+  \typesetcommentnum
+  \def\par{%
+    \if@tempswa
+      \leavevmode\null\@@par\penalty\interlinepenalty
+      \everypar{\tkz@num@hang}%
+    \else
+      \@tempswatrue
+      \ifhmode\@@par\penalty\interlinepenalty\fi
+    \fi}%
+  \everypar{\tkz@num@hang}}
+
+% 不带行号的换行状态机：注释照排（斜体红绿），空行也真实存在（靠 \null）。
+\def\tkz@plain@pars{%
+  \typesetcomment
+  \def\par{%
+    \if@tempswa
+      \leavevmode\null\@@par\penalty\interlinepenalty
+    \else
+      \@tempswatrue
+      \ifhmode\@@par\penalty\interlinepenalty\fi
+    \fi}}
+
+% 公共出口：按是否显示行号选状态机，然后输出内容
+% （saved 时 #1 是文件名 → \input；否则 #1 是源码原文）
+\def\tkz@code@body#1{%
+  \ifnum@show \tkz@num@pars \else \tkz@plain@pars \fi
+  \obeylines
+  \ifcode@saved\input{#1}\else #1\fi}
+
+% 与图并排的代码栏（外层由 \tkz@frameset 提供底色/边框）
+\newcommand\tkz@code[1]{%
+\begin{minipage}[t]{\code@width}{%
+\color{textcodecolor}%
+\tkz@code@setup
+\vskip-.25em           % 抵消零宽规则留下的缝隙
+\tkz@code@body{#1}%
+}% end of content for the minipage
+\end{minipage}%
+}%
+
+% 整宽代码框（mdframed 版），#1 = 代码参数，#2 = 文字颜色
+\def\tkz@codesplit@do#1#2{%
+\begin{mdframed}[linewidth        = \tkz@linewidth,
+                 leftmargin       = \tkz@leftmargin,
+                 rightmargin      = \tkz@rightmargin,
+                 backgroundcolor  = codeonlybackground,
+                 innerleftmargin  = \tkz@innerleftmargin,
+                 innertopmargin   = \tkz@innertopmargin]
+\begingroup
+\color{#2}%
+\tkz@code@setup
+\tkz@code@body{#1}%
+\endgroup
+\end{mdframed}%
+}%
+\newcommand\tkz@codesplit[1]{\tkz@codesplit@do{#1}{textcodecolor}}   % 绿色
+\newcommand\tkz@codesplitt[1]{\tkz@codesplit@do{#1}{textcodecolors}} % 红色（tkzltxexample）
+
+%<-------------------------- 保存文件的命名 ---------------------------->
+\def\tkzref{\arabic{section}-\arabic{subsection}-\arabic{subsubsection}}
+\def\tkzFileSavedPrefix{tkzFile}
+\def\tkz@ref{\arabic{section}-\arabic{subsection}-\arabic{subsubsection}}
+\def\tkz@File@Saved@Name{\tkzFileSavedPrefix-\tkz@ref}  % 兼容别名（内容不含序号）
+
+% [7] 每个示例一个新文件名：前缀-节-小节-小小节-序号
+\def\tkz@new@file@name{%
+  \stepcounter{tkzexample@file}%
+  \xdef\tkz@cur@file{\tkzFileSavedPrefix-\tkz@ref-\arabic{tkzexample@file}}}
+
+%<------------------ 布局判定与“图 + 码”的统一输出 ---------------------->
+% 图实测宽度 > 宽度预算 → 上下排；否则并排（hsep=0 时用 \hfill 推开）
+\def\tkz@layout{%
+  \ifdim\wd\tkzexamplebox>\tkzexamplewidth
+    \def\code@mid{\par}%
+    \def\code@width{\linewidth-6pt}%
+  \else
+    \ifdim\tkz@hsep=\z@
+      \def\code@mid{\hfill}%
+    \else
+      \def\code@mid{\hskip\tkz@hsep}%
+    \fi
+    \def\code@width{\linewidth-1.5em-\tkz@hsep-\tkzexamplewidth}%
+  \fi}
+
+% 统一输出：#1 = 代码参数（源码或文件名）
+%  执行过：图 + 码（overhang 时码在图右，即码在前）
+%  未执行：只排整宽代码框 [2]（原文件此处会“什么都不输出”）
+\def\tkz@typeset@pair#1{%
+  \par\noindent
+  \ifcode@execute
+    \ifcode@overhang
+      \tkz@frameset{codebackground}{\tkz@code{#1}}%
+      \code@mid
+      \tkz@frameltxset{graphicbackground}{\tkz@result}%
+    \else
+      \tkz@frameltxset{graphicbackground}{\tkz@result}%
+      \code@mid
+      \tkz@frameset{codebackground}{\tkz@code{#1}}%
+    \fi
+  \else
+    \par\vskip1em
+    \tkz@codesplit{#1}%
+  \fi
+  \tkz@below}
+
+%<--------------------------- saved 分支 ------------------------------->
+\iftkzcodesaved
+\def\tkzexample[#1]{%
+\code@executetrue
+\normalsize
+\pgfkeys{/tkzexample/.cd,
+          right margin        =  0pt,
+          left margin         =  0pt,
+          line frame width    =  0pt,
+          inner left margin   =  0pt,
+          inner right margin  =  0pt,
+          inner top margin    =  6pt,
+          inner bottom margin =  0pt}
+\pgfqkeys{/tkzexample}{every tkzexample,#1}%
+\parindent0pt
+\tkz@new@file@name                     % [7] 唯一的文件名
+\bgroup
+\VerbatimEnvironment                   % 告诉 fancyvrb 这是 verbatim 类环境
+\killienc\begin{VerbatimOut}{\tkz@cur@file.tex}}%
+\def\endtkzexample{\end{VerbatimOut}%
+\egroup
+\code@savedtrue                        % [10] 无论是否执行，代码都来自文件
+\ifcode@execute
+  \setbox\tkzexamplebox=\hbox{\input{\tkz@cur@file.tex}}% 执行 + 量宽度
+  \tkz@layout
+\fi
+\tkz@above
+\tkz@typeset@pair{\tkz@cur@file.tex}%
+}%
+\else
+%<-------------------------- 默认（非 saved）分支 ----------------------->
+\def\tkzexample[#1]{%
+\begingroup
+\code@executetrue
+\pgfkeys{/tkzexample/.cd,
+          right margin        =  0pt,
+          left margin         =  0pt,
+          line frame width    =  0pt,
+          inner left margin   =  0pt,
+          inner right margin  =  0pt,
+          inner top margin    =  6pt,
+          inner bottom margin =  0pt}
+\pgfqkeys{/tkzexample}{every tkzexample,#1}%
+\parindent0pt
+\tkz@above
+\begingroup
+\let\do\@makeother
+\dospecials
+\obeylines
+\@vobeyspaces
+\catcode`\%=13
+\catcode`\^^M=13
+\find@tkzexample}% #1 = 环境体原文
+\def\endoftkzexample#1{%
+\endgroup                           % 恢复类别码，之后才能重新执行
+\ifcode@execute
+  \setbox\tkzexamplebox=\hbox{%
+        {\commenthandler                % 去掉注释
+         \protected@xdef\code@temp{#1}}% 存成字符串（此时 \ 已是普通字符，不会展开）
+  \catcode`\^^M=9 %                    % 重扫时忽略换行
+  {\ignorespaces\code@preadd\code@pre
+   \expandafter\scantokens\expandafter{\code@temp\ignorespaces}% 重新分词并执行
+   \code@post\code@postadd\ignorespaces}%
+  }%
+  \tkz@layout
+\fi
+\tkz@typeset@pair{#1}%
+\end{tkzexample}%
+}%
+\def\endtkzexample{\endgroup}%
+\fi
+
+%<------------------------ tkzltxexample 的键 -------------------------->
+% 只排代码、不执行，所以没有与“图”相关的键。
+% 说明：width / hsep / frame code / vbox 四个键对该环境不起作用（保留仅为兼容），
+%       真正生效的是字号、行号、配色、边距、框线宽、leave comments。
+\pgfqkeys{/tkzltxexample}{%
+  width/.code                = {\setlength\tkzltxexamplewidth{#1}},  % 无效（兼容保留）
+  code/.code                 = {\colorlet{codeonlybackground}{#1}},
+  show num/.is if            =  num@show,
+  num/.code                  = {\num@showtrue\setcounter{code@cnt}{1}},
+  global  num/.code          = {\num@showtrue},
+  numcolor/.code             = {\colorlet{numcolor}{#1}},
+  numbkgcolor/.code          = {\colorlet{numbackground}{#1}},
+  normal/.code               = {\def\code@size{\normalsize}},
+  small/.code                = {\def\code@size{\small}},
+  very small/.code           = {\def\code@size{\footnotesize}},
+  very  small/.code          = {\def\code@size{\footnotesize}},
+  right margin/.code         = {\setlength\tkz@rightmargin{#1}},
+  left margin/.code          = {\setlength\tkz@leftmargin{#1}},
+  inner left margin/.code    = {\setlength\tkz@innerleftmargin{#1}},
+  inner right margin/.code   = {\setlength\tkz@innerrightmargin{#1}},
+  inner top margin/.code     = {\setlength\tkz@innertopmargin{#1}},
+  inner bottom margin/.code  = {\setlength\tkz@innerbottommargin{#1}},
+  line frame width/.code     = {\setlength\tkz@linewidth{#1}},
+  hsep/.code                 = {\setlength\tkz@hsep{#1}},   % 无效（兼容保留）
+  typeset listing/.code      = {#1},
+  frame code/.code           = {\def\tkz@frameset{\fcolorbox{#1}}},  % 无效（兼容保留）
+  ignorespaces/.code         = {\let\@gobble@till@return =%
+                                \@gobble@till@return@ignore},
+  leave comments/.code       = {\def\code@catcode@hook{\catcode`\%=12}%
+                                \let\commenthandler=\relax
+                                \let\typesetcomment=\relax},
+  every tkzltxexample/.style = {},
+  vbox/.code                 = {\def\code@preadd{\noindent
+                               \vbox\bgroup\setlength{\hsize}{\linewidth}}%
+                               \def\code@postadd{\egroup}}% 无效（兼容保留）
+}%
+\def\code@catcode@hook{}       % 空钩子；leave comments 时设为 \catcode`\%=12
+
+\newdimen\tkzltxexamplewidth   % 仅为兼容 width 键而存在，本文件不读取它
+
+%<-------------------------- tkzltxexample 环境 ------------------------->
+\def\tkzltxexample[#1]{%
+\begingroup
+\pgfkeys{/tkzltxexample/.cd,
+          right margin        =  0pt,
+          left margin         =  0pt,
+          line frame width    =  0pt,
+          inner left margin   =  0pt,
+          inner right margin  =  0pt,
+          inner top margin    =  6pt,
+          inner bottom margin =  0pt}
+\pgfqkeys{/tkzltxexample}{every tkzltxexample,#1}%
+\vspace{-1em}                  % 抵消示例前的空行，让框贴紧上文
+\parindent0pt
+\begingroup%
+\let\do\@makeother
+\dospecials
+\obeylines
+\@vobeyspaces
+\catcode`\%=13 %
+\catcode`\^^M=13 %
+\code@catcode@hook%           % leave comments 时把 % 改回普通字符
+\relax%
+\find@tkzltxexample}
+\def\endoftkzltxexample#1{%
+\endgroup%
+\par\vskip1em
+\tkz@codesplitt{#1}%          % 红色（textcodecolors）整宽代码框
+\par
+\code@post
+\end{tkzltxexample}%
+}%
+\def\endtkzltxexample{\endgroup}
+
+%<----------------------- \killienc 与 \tkzSavedCode -------------------->
+% 把 128..255 号高位字节全部设为 catcode 12，保证 UTF-8/8 位字符原样写盘
+\newcommand\killienc{}
+\@tempcnta128
+\@whilenum\@tempcnta<\@cclvi\do{%
+  \edef\killienc{\killienc\catcode\the\@tempcnta=12}%
+  \advance\@tempcnta\@ne}
+
+\pgfkeys{/tkzsavedcode/.cd,
+  prefix/.code = {\def\tkzFileSavedPrefix{#1}}}
+
+% 把这个命令放在文档里，之后所有 tkzexample 只“导出源码”，不排版、不出图。
+% 每个环境仍然各自生成一个不重名的文件（[7] 的序号计数器同样生效）。
+\newcommand{\tkzSavedCode}[1][]{%
+\pgfkeys{/tkzsavedcode/.cd, prefix = tkzFile}%
+\pgfqkeys{/tkzsavedcode}{#1}%
+\renewenvironment{tkzexample}[1][]{%
+  \tkz@new@file@name
+  \killienc\VerbatimOut{\tkz@cur@file.tex}}{%
+  \endVerbatimOut}}
+
+\endinput

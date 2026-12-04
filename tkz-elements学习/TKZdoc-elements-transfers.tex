@@ -1,0 +1,409 @@
+%--------------------------------------------------------------------
+\newpage
+\section{传输}
+\label{sec:transfers}
+
+\tkzNamePack{tkz-elements}包严格地将\emph{数学计算} 与 \emph{图形渲染} 分离。所有几何对象均在 Lua 中内部创建和操作，而绘图则由 \tkzNamePack{TikZ} 或\tkzNamePack{tkz-euclide} 执行。
+%The \tkzNamePack{tkz-elements} package strictly separates
+%\emph{mathematical computation} from \emph{graphical rendering}.
+%All geometric objects are created and manipulated internally in Lua,
+%while drawing is performed by \tkzNamePack{TikZ} or \tkzNamePack{tkz-euclide}.
+
+\emph{transfer} 是在 Lua 计算层与 \TeX\ 渲染层之间传递数据的显式操作。
+%A \emph{transfer} is the explicit operation that communicates data
+%between the Lua computational layer and the \TeX\ rendering layer.
+
+\medskip
+从概念上讲，该架构可概括为：%Conceptually, the architecture may be summarized as:
+
+\begin{center}
+计算 (Lua) $\longrightarrow$ 传输 $\longrightarrow$ 渲染 (TikZ/\TeX)
+\end{center}
+
+对象在被显式传输之前对 \TeX\  是不可见的。这种设计保证了数值的稳健性，并清晰分离了计算和表示。
+%Objects remain invisible to until they are explicitly transferred.
+%This design guarantees numerical robustness and a clear separation
+%between computation and presentation.
+
+%--------------------------------------------------------------------
+\subsection{概念概述}
+
+\tkzNamePack{tkz-elements}中有三种类型的传输机制可用：
+%Three types of transfer mechanisms are available in \tkzNamePack{tkz-elements}:
+
+\begin{enumerate}
+\item 通过 \TeX\ 输入流的即时传输；%Immediate transfer via the \TeX\ input stream;
+\item 通过专用宏的基于对象的传输；%Object-based transfer through dedicated macros;
+\item 通过外部数据文件的基于文件的传输。%File-based transfer via external data files.
+\end{enumerate}
+
+每种机制服务于不同的目的，取决于所通信数据的大小和性质。%Each mechanism serves a different purpose depending on the size
+%and nature of the data being communicated.
+
+\subsection{通过 \texttt{tostring} 的对象序列化}%{Object Serialization via \texttt{tostring}}
+\label{subsec:transfers_tostring}
+
+宏 \tkzNameMacro{tkzUseLua} 是从 Lua 到 \TeX 的基本桥梁。它评估一个 Lua 表达式并将其结果打印到 \TeX\ 输入流中。在内部，它使用 Lua 的 \texttt{tostring()} 机制：
+%The macro \tkzNameMacro{tkzUseLua} is the basic bridge from Lua to \TeX.
+%It evaluates a Lua expression and prints its result into the \TeX\ input stream.
+%Internally, it uses Lua's \texttt{tostring()} mechanism:
+
+\begin{mybox}
+\begin{verbatim}
+\def\tkzUseLua#1{\directlua{tex.sprint(#1)}}
+\end{verbatim}
+\end{mybox}
+
+因此，任何 \tkzNamePack{tkz-elements} 对象都可以定义一个 Lua \texttt{\_\_tostring} 元方法，以控制其文本 \TeX\ 表示形式。这尤其适用于复数（点） (\tkzClass{point})。
+%As a consequence, any \tkzNamePack{tkz-elements} object may define a Lua
+%\texttt{\_\_tostring} metamethod to control its textual \TeX\ representation.
+%This is used in particular for complex numbers (\tkzClass{point}).
+
+\medskip
+\texttt{点的示例：}
+\begin{tkzexample}[latex=.5\textwidth]
+\directlua{
+  init_elements()
+  z.A = point(1, -2)
+}
+\tkzUseLua{tostring(z.A)}
+\end{tkzexample}
+
+因此，与点 $𝐴$ 相关联的复杂后缀 是使用 Lua 的 \texttt{\_\_tostring} 元方法（通过 \texttt{tostring}）打印的。
+%Thus, the \emph{complex affix} associated with point $A$ is printed using
+%Lua’s \texttt{\_\_tostring} metamethod (via \texttt{tostring}).
+
+\medskip
+\texttt{矩阵的示例：}
+
+宏 \tkzNameMacro{tkzUseLua} 以文本形式打印 Lua 表达式的 \emph{值}（内部通过 \texttt{tostring(<expr>)}）。\footnote{因此，对象可以通过定义一个 Lua \texttt{\_\_tostring} 元方法来自定义其内联表示。}
+%The macro \tkzNameMacro{tkzUseLua} prints the \emph{value} of a Lua expression
+%as text (internally via \texttt{tostring(<expr>)}).%
+%\footnote{Hence objects may customize their inline representation by defining a Lua \texttt{\_\_tostring} metamethod.}
+
+
+\medskip
+\begin{tkzexample}[latex=.5\textwidth]
+\directlua{
+  init_elements()
+  local a, b, c, d = 1, 2, 3, 4
+  M.new = matrix({ { a, b }, { c, d } })}
+  \tkzUseLua{M.new:print()}
+\end{tkzexample}
+
+\texttt{其它情况}
+
+要转换 空值(\code{nil})、真(\code{true}) 和 假(\code{false})，必须使用 \code{tostring}，不过，您可以直接转换数字或字符串。
+%To transfer \code{nil}, \code{true}, and \code{false}, you must use \code{tostring}, However, you can directly transfer a number or a string of characters.
+
+\begin{verbatim}
+  \tkzUseLua{tostring(nil)}
+  \tkzUseLua{tostring(true)}
+  \tkzUseLua{"TANGENT"}
+  \tkzUseLua{math.pi}
+\end{verbatim}
+
+%--------------------------------------------------------------------
+\subsection{即时传输}
+\label{subsec:transfer_immediate}
+
+当 Lua 使用 \texttt{tex.print} 直接将数据打印到 \TeX\  输入流时，会发生立即传输。
+%Immediate transfer occurs when Lua prints data directly into the
+%\TeX\ input stream using \texttt{tex.print}.
+
+\subsubsection*{数值示例}
+
+\begin{tkzexample}[latex=.4\textwidth]
+\directlua{
+  init_elements()
+  z.A = point(3,4)
+  tex.print(point.abs(z.A))
+}
+\end{tkzexample}
+
+计算出的值会直接插入到文档中。%The computed value is inserted directly into the document.
+
+\subsubsection*{布尔示例}
+
+\begin{tkzexample}[latex=.5\textwidth]
+
+\directlua{
+  init_elements()
+  z.A = point(0, 0)
+  z.B = point(3, 0)
+  z.C = point(0, 2)
+  T.ABC = triangle(z.A, z.B, z.C)
+  tex.print(tostring(T.ABC:check_equilateral()))
+}
+\end{tkzexample}
+
+这种机制允许Lua计算通过条件语句影响\TeX\ 逻辑
+%This mechanism allows Lua computations to influence
+%logic through conditional statements.
+
+\medskip
+\texttt{注:}  可以选择何时执行传输。为此已创建了一个宏，但您也可以创建自己的宏：它名为 \tkzcname{tkzUseLua}。它的定义如下：
+%It is possible to choose when to perform the transfer. A macro has been created for this purpose, but you can also create your own: it is called \tkzcname{tkzUseLua}. It is defined as follows:
+
+\begin{mybox}
+  \begin{verbatim}
+  \def\tkzUseLua#1{\directlua{tex.print(#1)}}
+\end{verbatim}
+\end{mybox}
+
+此宏将 Lua 变量或表达式的值直接打印到 TeX 流中。
+%This macro prints the value of a Lua variable or expression directly into the TeX stream.
+
+\medskip
+\texttt{示例.}
+
+以下 Lua 代码用于计算两条直线是否相交：
+%The following Lua code computes whether two lines intersect:
+
+\directlua{
+ z.a = point(4, 2)
+ z.b = point(1, 1)
+ z.c = point(2, 2)
+ z.d = point(5, 1)
+ L.ab = line(z.a, z.b)
+ L.cd = line(z.c, z.d)
+ det = (z.b - z.a) ^ (z.d - z.c)
+ if det == 0 then bool = true
+   else bool = false
+ end
+ x = intersection (L.ab, L.cd)}
+
+两条线的交点位于：\tkzUseLua{tostring(x)}
+%The intersection of the two lines lies at
+%a point whose affix is: \tkzUseLua{x}
+
+\vspace{1em}
+\begin{minipage}{0.5\textwidth}
+\begin{verbatim}
+\directlua{
+  z.a = point(4, 2)
+  z.b = point(1, 1)
+  z.c = point(2, 2)
+  z.d = point(5, 1)
+  L.ab = line(z.a, z.b)
+  L.cd = line(z.c, z.d)
+  det = (z.b - z.a) ^ (z.d - z.c)
+  if det == 0 then bool = true
+    else bool = false
+  end
+  x = intersection (L.ab, L.cd)}
+
+The intersection of the two lines lies at
+    a point whose affix is:\tkzUseLua{tostring(x)}
+
+
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzInit[xmin =0,ymin=0,xmax=5,ymax=3]
+  \tkzGrid\tkzAxeX\tkzAxeY
+  \tkzDrawPoints(a,...,d)
+  \ifthenelse{\equal{\tkzUseLua{bool}}{%
+  true}}{\tkzDrawSegments[red](a,b c,d)}{%
+  \tkzDrawSegments[blue](a,b c,d)}
+  \tkzLabelPoints(a,...,d)
+\end{tikzpicture}
+\end{verbatim}
+\end{minipage}
+\begin{minipage}{0.5\textwidth}
+\begin{center}
+\begin{tikzpicture}
+  \tkzGetNodes
+  \tkzInit[xmin =0,ymin=0,xmax=5,ymax=3]
+  \tkzGrid\tkzAxeX\tkzAxeY
+  \tkzDrawPoints(a,...,d)
+  \ifthenelse{\equal{\tkzUseLua{bool}}{true}}{
+  \tkzDrawSegments[red](a,b c,d)}{%
+  \tkzDrawSegments[blue](a,b c,d)}
+  \tkzLabelPoints(a,...,d)
+\end{tikzpicture}
+\end{center}
+  \end{minipage}
+
+%----------------------------------------------
+% ---> INSERT additional custom examples here
+%----------------------------------------------
+
+%--------------------------------------------------------------------
+\subsection{基于对象的传输}
+\label{subsec:transfer_objects}
+
+存储在 Lua 表中的几何对象必须先转换为 TikZ 兼容的结构，然后才能进行绘图。
+%Geometric objects stored in Lua tables must be converted
+%into TikZ-compatible structures before drawing.
+
+\subsubsection{传输点}
+\label{transferring_points}
+
+点在内部存储为复数附数。宏 \tkzNameMacro{tkzGetNodes}
+将它们转换为 TikZ 坐标。
+%Points are internally stored as complex affixes.
+%The macro \tkzNameMacro{tkzGetNodes} converts them
+%into TikZ coordinates.
+
+\begin{tkzexample}[latex=7cm]
+  \directlua{
+     init_elements()
+     z.o   = point(0, 0)
+     z.a_1 = point(2, 1)
+     z.a_2 = point(1, 2)
+     z.ap  = z.a_1 + z.a_2
+     z.app = z.a_1 - z.a_2
+  }
+
+  \begin{center}
+    \begin{tikzpicture}[ scale = 1.5]
+       \tkzGetNodes
+       \tkzDrawSegments(o,a_1 o,a_2 o,a' o,a'')
+       \tkzDrawSegments[red](a_1,a' a_2,a')
+       \tkzDrawSegments[blue](a_1,a'' a_2,a'')
+       \tkzDrawPoints(a_1,a_2,a',o,a'')
+       \tkzLabelPoints(o,a_1,a',a'')
+       \tkzLabelPoints[above](a_2)
+    \end{tikzpicture}
+  \end{center}
+\end{tkzexample}
+
+\subsubsection{传输路径和曲线}
+
+
+\begin{tkzexample}[latex=.4\textwidth]
+\directlua{
+ init_elements()
+ PF.ex = pfct("(cos(t))^3", "(sin(t))^3")
+ PA.curve = PF.ex:path(0, 2*math.pi, 100)
+ }
+
+\begin{center}
+ \begin{tikzpicture}[scale=2]
+  \tkzDrawCoordinates[smooth,red,fill=orange](PA.curve)
+\end{tikzpicture}
+ \end{center}
+\end{tkzexample}
+
+Lua 对象被序列化为一个由 TikZ 解释的坐标列表。
+%The Lua object is serialized into a coordinate list
+%interpreted by TikZ.
+
+%----------------------------------------------
+% ---> INSERT advanced fct / pfct examples here
+%----------------------------------------------
+
+%--------------------------------------------------------------------
+\subsubsection{基于文件的传输}
+
+
+对于大型数据集或高分辨率曲线，最好生成外部文件。
+%For large datasets or high-resolution curves,
+%it may be preferable to generate an external file.
+
+这次，将使用外部文件进行传输。以下示例基于此示例，但使用的是表。
+%This time, the transfer will be carried out using an external file. The following example is based on this one, but using a table.
+
+
+
+
+
+
+\texttt{生成数据文件: } 文件 \texttt{tmp.table} 是使用 $𝑓$ 函数创建的。
+%The file \texttt{tmp.table} is created using the $f$ function.
+
+ 文件 \texttt{tmp.table} 现在包含数值数据。 使用生成的文件： 在这里，曲线是使用 \tkzNamePack{TikZ} 绘制的。
+% The file \texttt{tmp.table} now contains numerical data.
+% \texttt{Using the generated file: } Here, the curve is plotted using \tkzNamePack{TikZ}.
+
+
+
+\begin{tkzexample}[latex=.5\textwidth]
+ \directlua{
+  init_elements()
+   z.a = point(1, 0)
+   z.b = point(3, 2)
+   z.c = point(0, 2)
+   A,B,C = tkz.parabola (z.a, z.b, z.c)
+	%计算通过三点 (1,0)、(3,2)、(0,2) 的抛物线方程系数 A、B、C。
+ function f(t0, t1, n)
+  local out=assert(io.open("tmp.table","w"))
+  local y
+  for t = t0,t1,(t1-t0)/n  do
+   y = A*t^2+B*t +C
+   out:write(utils.checknumber(t), " ",
+             utils.checknumber(y), " i\string\n")
+  end
+  out:close()
+ end}
+
+\begin{tikzpicture}
+   \tkzGetNodes
+   \tkzInit[xmin=-1,xmax=5,ymin=0,ymax=5]
+   \tkzDrawX\tkzDrawY
+   \tkzDrawPoints[red,size=2](a,b,c)
+   \directlua{f(-1,3,100)}%
+   \draw[domain=-1:3] plot[smooth]
+        file {tmp.table};
+\end{tikzpicture}
+ \end{tkzexample}
+
+
+
+
+
+基于文件的传输提供了可扩展性，并允许与外部绘图工具（如 \texttt{pgfplots}）进行互操作。
+%File-based transfer provides scalability and allows
+%interoperability with external plotting tools such as
+%\texttt{pgfplots}.
+
+%----------------------------------------------
+% ---> INSERT high-resolution example here
+%----------------------------------------------
+
+%--------------------------------------------------------------------
+\subsection{动态 \TeX--Lua 交互}
+\label{subsec:dynamic_transfer}
+
+传输是双向的。\TeX\ 可以将参数传递给 Lua 进行计算。
+%Transfers are bidirectional.
+%\TeX\ may pass parameters to Lua for computation.
+
+\medskip
+\begin{verbatim}
+\newcommand{\ComputeSquare}[1]{%
+  \directlua{tex.print(#1 * #1)}%
+}
+\end{verbatim}
+
+\medskip
+用法:
+\newcommand{\ComputeSquare}[1]{%
+  \directlua{tex.print(#1 * #1)}%
+}
+\begin{verbatim}
+The square of 5 is \ComputeSquare{5}.
+\end{verbatim}
+
+\medskip
+The square of 5 is \ComputeSquare{5}.
+
+\medskip
+
+这种交互使得动态参数化几何成为可能，其中文档输入直接控制 Lua 计算。
+%This interaction enables dynamic parameterized geometry,
+%where document input directly controls Lua computations.
+
+%----------------------------------------------
+% ---> INSERT dynamic geometry example here
+%----------------------------------------------
+
+\medskip
+因此，\tkzNamePack{tkz-elements} 中的传输可以是即时的、基于对象的或基于文件的，具体取决于数据的大小和结构。这种分层架构确保了计算和图形表示之间的清晰分离。
+%Transfers in \tkzNamePack{tkz-elements} may therefore be
+%immediate, object-based, or file-based,
+%depending on the size and structure of the data.
+%This layered architecture ensures a clean separation
+%between computation and graphical representation.
+
+\endinput

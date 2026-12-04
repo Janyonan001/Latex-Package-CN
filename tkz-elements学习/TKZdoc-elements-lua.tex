@@ -1,0 +1,1084 @@
+\newpage
+\section{LuaLaTeX 初学者指南：Lua 脚本入门}
+
+\subsection{Lua 与 LaTeX 简介}
+
+\tkzEngine{\LUALATEX} 是一种集成了 Lua 作为脚本语言的 LaTeX 变体。这使得：
+%\tkzEngine{\LUALATEX} is a variant of LaTeX that integrates Lua as a scripting language. This enables:
+
+\begin{itemize}
+  \item 执行高级计算。%Perform advanced calculations.
+  \item 操作文本数据。%Manipulate text and data.
+  \item 在文档中生成动态内容。%Generate dynamic content in a document.
+\end{itemize}
+
+\subsection{在 LaTeX 文档中使用}
+
+在 \tkzNamePack{tkz-elements}中，我只使用两种将代码集成到 \tkzname{Lua}中的方法，如下所示：
+%In \tkzNamePack{tkz-elements}, I only use two ways of integrating code into \tkzname{Lua}, which are as follows:
+
+\begin{itemize}
+  \item  使用 \tkzMacro{lualatex}{directlua} 的 Lua 代码块。注意\footnote{您可以在加载同名软件包后使用 \tkzEnv{luacode}{luacode} 环境。也可以使用 \tkzEnv{tkz-elements}{tkzelements}环境。}：Lua 代码可以直接在文档中使用 \tkzMacro{lualatex}{directlua} 执行：
+  %Lua code block with \tkzMacro{lualatex}{directlua}. Note%{You can use the \tkzEnv{luacode}{luacode} environment, after loading the package of the same name. The  \tkzEnv{tkz-elements}{tkzelements} environment can also be used.}
+
+%  Lua code can be executed directly in a document using \tkzMacro{lualatex}{directlua}:
+
+  |\directlua{tex.print(math.exp(1))}| -->  \directlua{tex.print(math.exp(1))}
+
+  \item  加载外部 Lua 文件：%Loading an external Lua file:
+
+  您可以编写一个单独的 Lua 脚本并使用以下命令加载它： \tkzFct{lua}{dofile}、 \tkzFct{lua}{loadfile} 或 \tkzFct{lua}{require}。这些函数中的每一个都有其自身的优势，具体取决于情况；最初，我们将重点关注前两个。
+%  You can write a separate Lua script  and load it with: \tkzFct{lua}{dofile}, \tkzFct{lua}{loadfile} or \tkzFct{lua}{require}. Each of these functions has its own advantages, depending on the circumstances; initially, we'll be focusing on the first two.
+
+ \emph{dofile:}   立即执行一个 Lua 文件。等同于loadfile(filename)()%Immediately executes a Lua file. Equivalent to loadfile(filename)()
+
+\emph{loadfile:}   将 Lua 文件加载到内存中（不立即执行）；返回一个要执行的函数。% Loads a Lua file into memory (without executing it immediately); returns a function to execute.
+
+\emph{require:}  加载一次 Lua 模块（通过 package.loaded）并执行它；使用 package.path 搜索文件。
+%Loads a Lua module once (via package.loaded) and executes it; uses package.path to search for the file.
+
+
+本文档中提供了示例，您可以查看：%Examples are provided in this documentation, which you can see:
+
+ [\ref{sec:work_organization}] |\directlua{dofile("lua/sangaku.lua")}|
+
+
+\end{itemize}
+
+\tkzRHand 如何在 \tkzEngine{\LUALATEX}下的文件中添加注释？有几种情况需要考虑：在 |directlua|指令之外的 \LATEX{}部分，始终使用\%符号。在 |\directlua|指令内部，仍然使用\%。在外部文件 |fic.lua|中，Lua单行注释的符号是 |--|（两个连字符）。
+%How to comment in a file under \tkzEngine{\LUALATEX}. There are several cases to consider: in the \LATEX{} part outside a |directlua| directive, the \% symbol is always used. Within a |\directlua| directive, \% is still used. In an external file |fic.lua|, the symbol for a single-line comment in Lua is |--| (two hyphens).
+
+使用 \tkzEnv{luacode}{luacode}环境时，您需要使用两个连字符。
+%With  environment, you need to use two hyphens.
+
+下一小节描述了\TeX{}  和  Lua\TeX{} 在特殊字符和类别码（catcodes）方面的一些差异。
+%The next subsection describes some of the differences between \TeX{} and LuaTeX{} for special characters and catcodes.
+
+\subsection{ \tkzNamePack{Lua\TeX}中的特殊字符和类别码（Catcodes） } % (fold)
+\label{sub:special_characters_and_catcodes}
+
+\tkzHand{\textcolor{red}{警告}}:
+使用 \tkzNamePack{Lua\TeX} 会暴露 \TeX{} 和 Lua 在处理字符——尤其是特殊字符——以及类别码（catcodes）的分配和解释方式上的深层差异。
+%Working with \tkzNamePack{Lua\TeX} exposes deep differences between how Lua and \TeX{} handle characters—especially special characters—and how category codes (catcodes) are assigned and interpreted.
+
+\subsubsection{\LaTeX{} 中的 Catcodes 是什么？} % (fold)
+\label{ssub:what_are_catcodes}
+
+在\LaTeX{}中，每个字符都与一个类别代码(catcode)相关联，它决定了\TeX{} 在输入处理期间如何解释该字符。
+%In \LaTeX{}, every character is associated with a \emph{category code}, or \emph{catcode}, which determines how \TeX{} interprets it during input processing.
+
+
+\begin{tabular}{lll}
+\toprule
+ \textbf{Character} & \textbf{Catcode} & \textbf{Meaning} \\
+ \midrule
+ \verb|\| & 0 & 转义字符（开始一个控制序列） \\
+\verb|{| & 1 & 开始分组 \\
+\verb|}| & 2 & 结束分组 \\
+\verb|#| & 6 & 宏参数 \\
+\verb|^| & 7 & 上标（在数学模式下） \\
+\verb|%| & 14 & 注释字符 \\
+ \bottomrule
+ \end{tabular}
+
+
+这些类别码可以在宏或文档中动态更改。这种灵活性很强大，但在与 Lua 接口时也存在风险。
+%These catcodes can change dynamically within a macro or document. This flexibility is powerful, but also risky when interfacing with Lua.
+
+% subsubsection what_are_catcodes (end)
+
+\subsubsection{Lua不理解 Catcodes} % (fold)
+\label{sub:lua_does_not_understand_catcodes}
+
+Lua 将字符串解释为字节序列或 UTF-8 编码点。它没有分类码的概念。当 Lua 使用 \tkzMacro{lualatex}{directlua} 将内容发送到 \TeX{} 时，\TeX{} 会根据当前的分类码设置进行解释。
+
+这种差异会导致常见的问题：
+%Lua interprets strings as sequences of bytes or UTF-8 code points. It has \emph{no concept of catcodes}. When Lua sends content to \TeX{} using \tkzMacro{lualatex}{directlua}, the interpretation is performed by \TeX{} according to the current catcode settings.
+%
+%This discrepancy leads to common issues:
+
+\begin{itemize}
+  \item 特殊字符如 \verb|#|、\verb|%| 或 \verb|^| 没有被转义，这可能会破坏 \LaTeX{} 解析器。
+%  Special characters such as \verb|#|, \verb|%|, or \verb|^| are not escaped, which can break the \LaTeX{} parser.
+  \item 如果 \verb|\| 使用不当或被重新定义，控制序列可能会被误解。
+%  Control sequences may be misinterpreted if \verb|\| is improperly used or redefined.
+  \item 从 Lua 插入的分组定界符（\verb|{| 和  \verb|}|）可能被错误解析，尤其是在使用 \tkzFct{lualatex}{tex.sprint}注入到宏中时。
+%  Group delimiters (\verb|{| and \verb|}|) inserted from Lua may be incorrectly parsed, especially when injected into macros using \tkzFct{lualatex}{tex.sprint}.
+\end{itemize}
+
+% subsubsection lua_does_not_understand_catcodes (end)
+
+\subsubsection{典型问题示例} % (fold)
+\label{ssub:typical_problems}
+
+\begin{itemize}
+  \item \textbf{Hash (\#)}: 从 Lua 中打印 \verb|\mycmd{#1}| 可能会引发错误，如果\verb|#| 没有 catcode 6 或未正确转义。
+%  Printing \verb|\mycmd{#1}| from Lua may raise an error if \verb|#| does not have catcode 6 or is not escaped correctly.
+  \item \textbf{换行符 (\texttt{\textbackslash n})}: Lua 使用  \verb|\n|表示换行符，这些换行符在 TeX 输入中无效，除非通过 \tkzMacro{latex}{scantokens} 处理。
+%  Lua uses \verb|\n| for line breaks, which are not valid in TeX input unless passed through \tkzMacro{latex}{scantokens}.
+  \item \textbf{百分号 (\%)}:  \%（百分号）符号对 (La)TeX 和 Lua 都是特殊字符，但含义截然不同。在 (La)TeX 中，它是默认的注释字符；在 Lua 中，它是模式匹配操作中的“魔力”字符之一。（Lua 的其他“魔力”字符包括 |^$()[]*+-?]|。）
+%  The \% (percent) symbol is special to both (La)TeX and Lua, but in very different ways. In (La)TeX, it's the default comment character. In Lua, it's one of the "magic" characters in pattern matching operations. (Lua's other "magic" characters are |^$()[]*+-?]|.)
+
+\end{itemize}
+
+
+\subsection{Lua与LaTeX之间的交互}
+
+\tkzEngine{\LUALATEX} 允许您与 LaTeX 交互，特别是通过：
+%\tkzEngine{\LUALATEX} allows you to interact with LaTeX, in particular via:
+
+
+\begin{itemize}
+\item \code{|tex.print()|}: 以 LaTeX 格式显示文本。%displays text in LaTeX.
+\item \code{|tex.sprint()|}: 插入内容，不带额外空格。%inserts content without extra space.\\
+\end{itemize}
+
+\begin{mybox}
+\begin{verbatim}
+\directlua{tex.sprint("\\textbf{Bold text generated by Lua}")}
+\end{verbatim}
+\directlua{tex.sprint("\\textbf{Bold text generated by Lua}")}
+\end{mybox}
+
+
+\subsection{变量}
+
+\begin{mybox}
+ 在 Lua 中，变量是一个存储值的命名标签。它的类型由为其赋值的值动态确定，其作用域（全局或局部）会影响它在程序中的使用位置。
+%  In Lua, a variable is a named label that stores a value. Its type is determined dynamically by the value assigned to it, and its scope (global or local) influences where it can be used in your program.
+\end{mybox}
+
+让我们来分析一下我们刚刚写的内容。有四个要点很重要：“命名标签”("named label")、“值的类型”("type of value")、“动态地” ("dynamically")和“作用域”("scope")。
+%Let's analyze what we've just written. Four points are important: "named label", "type of value", "dynamically" and "scope".
+
+
+\subsubsection{命名标签}
+
+您为变量指定的名称必须遵循某些规则：
+%The name you assign to a variable must follow certain rules:
+
+\begin{itemize}
+  \item  它们可以包含字母（a-z、A-Z）、数字（0-9）和下划线符号（\_）。%They can contain letters (a-z, A-Z), digit (0-9) and the underscore symbol (\_).
+  \item 它们不能以数字开头。%They cannot start with a digit.
+  \item 它们区分大小写。%They are case-sensitive.
+  \item 一些 Lua 关键字（如 if、then、function、local 等）是保留的，不能用作变量名。
+  %Some Lua keywords (such as if, then, function, local, etc.) are reserved and cannot be used as variable names.
+\end{itemize}
+
+\subsubsection{数据类型}
+\label{ssub:types}
+ 可以为变量赋哪些类型的值？以下是其中最简单的几种：%What types of values can be assigned to a variable? Here's a list of the simplest:
+
+\begin{itemize}
+    \item \textbf{nil}: 未定义的值。%undefined value.
+    \item \textbf{boolean}: \texttt{true} 或 \texttt{false}.
+    \item \textbf{number}: 双精度浮点数（实数）。%double-precision floating-point numbers (reals).
+    \item \textbf{string}: 字符串。%strings.
+    \item \textbf{table}: 关联数据结构（键值对）和数组。%associative data structures(key-value) and arrays.
+    \item \textbf{function}: 匿名或命名函数。%anonymous or named functions.
+\end{itemize}
+
+\subsubsection{动态地}
+
+类型由赋值决定。因此，当 \code{|x = 5|}时，\code{x} 的类型是 \code{number}；但如果 \code{|x = true|}，它的类型就会变为 \code{boolean}。
+%The type is defined by the assigned value. So when \code{|x = 5|} then the type of \code{x} is \code{number}, but if \code{|x = true|} then its type changes to \code{boolean}.
+
+\tkzRHand 此前已针对由 \tkzNamePack{tkz-elements}保留的类和变量发出此警告。例如，您不能使用： $circle = ...$ 这将导致\tkzClass{circle}类的使用失效。同样，  $C= 1$将导致表 \tkzVar{circle}{C} 的内容丢失。
+%This warning was issued earlier concerning classes and variables reserved by the . For example, you cannot use: \code{circle} with $circle = ...$ which would result in losing the use of the class \tkzClass{circle}. Similarly, $C= 1$ would result in the loss of the contents of the table \tkzVar{circle}{C}.
+
+\subsubsection{范围和块}
+
+\begin{enumerate}
+
+  \item  \code{\textbf{块}}\\
+在 Lua 中，块是一组被视为单个单元的语句序列。Lua 中的块由特定的关键字界定。它们对于组织代码、定义局部变量的作用域以及控制执行流程至关重要。
+%In Lua, a block is a sequence of statements that are treated as a single unit. Blocks in Lua are delimited by specific keywords. They are crucial for structuring code, defining the scope of local variables, and controlling the flow of execution.
+
+以下是 Lua 中定义代码块的主要方式：%Here are the primary ways blocks are defined in Lua:
+
+\begin{itemize}
+  \item \code{|do ... end|}. 这会显式创建一个代码块。在 do...end 块内声明的任何局部变量只能在该块内访问。
+  %This explicitly creates a block. Any local variables declared within a do...end block are only accessible within that block.
+
+  \item \code{|if ... then ... else ... end|} 或 \code{|if...then...elseif...then...end|}. then 和 end（或 else 和 end，或 elseif 后面的 then）之间的语句形成一个有条件执行的代码块。
+%  The statements between then and end (or else and end, or the then following elseif) form a block that is executed conditionally.
+
+\item \code{|for...do...end|} 或 \code{|while...do...end|} 循环体，即 do 和 end 之间，是一个重复执行的代码块。
+%The body of the loop, between do and end, is a block that is executed repeatedly.
+
+\item \code{|function...end|}. 函数体，即 function 和 end 之间，是一个包含函数代码的代码块。
+%The body of a function, between function and end, is a block that contains the function's code.
+\end{itemize}
+
+
+\item \code{\textbf{作用域}}\\
+Lua有两种主要的作用域：全局作用域或局部作用域。变量的作用域决定了在代码的哪个部分可以访问该变量。默认情况下，未显式声明（使用local）而被赋值的变量是全局变量。建议并在可能的情况下，在函数或代码块中只声明局部变量。实现方法是在变量名前加上 \code{local} 。
+%Lua has two main types of scope: global or local. The scope of a variable determines where in your code that variable is accessible. By default, a variable that is assigned a value without being explicitly declared (with local) is global. It is recommended and preferable to declare only local variables in a function or block. This is done by adding \code{local} in front of the variable name.
+
+在块中声明为局部的变量在块外不可访问。%A variable declared as \code{local} in a block is not accessible outside it.
+
+示例:
+
+\begin{mybox}
+\begin{verbatim}
+\directlua{
+ do
+  local x = 10
+  tex.print(x) % 在此处可访问
+end
+ tex.print(x) % 错误!x在此处超出作用域}
+\end{verbatim}
+\end{mybox}
+\end{enumerate}
+
+\subsection{值}
+
+让我们来看看你需要了解的主要值。%Let's see what you need to know about the main values.
+
+%   \begin{enumerate}[label=(\greek*)]
+
+\subsubsection{\code{nil}}
+
+
+  \begin{itemize}
+
+    \item   \code{nil}  是最基本也是自身的数据类型。 \code{nil}用于表示变量尚未被赋值，或已明确抑制了某个值。
+%    is the most basic and its own data type. \code{nil} is used to indicate that a variable has not yet been assigned a value, or that a value has been explicitly suppressed.
+
+\begin{mybox}
+  \begin{verbatim}
+    \directlua{
+    tex.print(tostring(no_assigned))}
+    and
+    tex.print(type(no_assigned)) gives
+  \end{verbatim}
+\directlua{tex.print(tostring(no_assigned))}
+\directlua{tex.print(type(no_assigned))}
+\end{mybox}
+
+\item 表和 \code{nil}.\\
+
+将 \code{nil} 分配给某个键会从表中删除该条目。可以使用 \code{nil} 删除表。如果此表没有其他引用，这可以释放内存。%Assigning  to a key removes that entry from the table. It's possible to delete a table using \code{nil}. This can free up memory if there are no other references to this table.
+
+  \end{itemize}
+
+\subsubsection{布尔值}
+
+\begin{itemize}
+  \item 在 Lua 中，只有两个布尔值：\code{true} 和 \code{false}。
+  %In Lua, there are only two boolean values: \code{true} and \code{false}.
+  \item 布尔值属于 boolean 数据类型。%Booleans belong to the boolean data type.
+  \item 它们使用逻辑运算符（\code{and}、\code{or}、\code{not}）来形成更复杂的布尔表达式。
+%  They are manipulated using logical operators (\code{and}, \code{or}, \code{not}) to form more complex boolean expressions.
+  \item 与许多其他语言不同，在 Lua 中，只有在布尔上下文（例如，在 if 条件中）中，值 false 和 nil 才被视为假。如果您想区分 nil 和 false，您需要更明确。
+%  Unlike many other languages, in Lua, only the values false and nil are considered false in a boolean context (e.g., in an if condition).
+%  If you want to distinguish between nil and false you need to be more explicit
+\begin{mybox}
+\begin{verbatim}
+  if v == false then
+   ...
+  elseif v == nil then
+   ...
+  else
+   ...
+  end
+\end{verbatim}
+\end{mybox}
+\end{itemize}
+
+\subsubsection{数字}
+
+
+\begin{itemize}
+  \item 单一数值类型。Lua 只有一种数值类型，用于表示实数（双精度浮点数）。这意味着所有数字，无论是整数还是带小数点的，都被同等对待。
+%  Single Numeric Type.  Lua has only one numeric type for representing real (double-precision floating-point) numbers. This means that all numbers, whether they look like integers or have decimal points, are treated the same.
+
+\item Lua 使用标准的 64 位浮点表示。%Lua uses a standard 64-bit floating-point representation.
+\item 尽管只有一种数值类型，Lua 能高效地处理整数值。%Even though there's only one numeric type, Lua handles integer values efficiently.
+
+\item  算术运算符。Lua 支持标准的算术运算符。值得注意的有 |%|（取模）——除法的余数，和 //（向下取整除法）——除法并将结果向下舍入到最近的整数。您可以使用 math 库中定义的函数。
+
+%Arithmetic Operators.Lua supports the standard arithmetic operators. It is worth noting|%| (modulo) The remainder of the division and |//| (floor division) - Divides and rounds the result down to the nearest integer.
+%You can use functions defined in the math library.
+
+\item 数字可以使用 \code{tostring}  函数转换为字符串。示例：a = 10; b = "1"; c = tostring(a) .. b。最后，|tex.print(c)| 给出 101。
+
+备注：在某些情况下，像加法或连接这样的操作会转换其中一个操作数的类型以获得结果，但有许多特殊情况。
+%A number can be transformed into a string with the \code{tostring} function. Example: a = 10 b = "1" c = tostring(a) .. b. Finaly, |tex.print(c)| gives $101$.\\
+%Remark: in some cases, operations like \code{addition} or \code{concatenation} transform the type of one of the operands to obtain a result, but there are many special cases.
+
+\end{itemize}
+
+\subsubsection{字符串（Strings）}
+
+\begin{enumerate}[label=(\alph*)]
+  \item 构造
+
+ 您可以使用单引号（'...'）、双引号（"..."）或双方括号（[[...]]）在 Lua 中定义字符串字面量，但这些方法之间存在差异。如果字符串不包含任何特殊字符，就没有大问题。
+% You can define string literals in Lua using single quotes ('...'), double quotes ("..."), or double square brackets ([[...]]), but there are differences between these methods. There are no major problems if the strings don't contain any special characters.
+
+
+第一个小问题出现在我们想在字符串中包含单引号或双引号时。最简单的方法是使用双方括号定义字符串。您可以在用双引号定义的字符串中包含单引号，反之亦然。
+%A first small problem arises if we want to include a single quote or a double quote into the string. The simplest method is to define the string with the double square brackets. You can include a single quote inside a string defined with double quote or vice versa.
+
+\begin{tkzexample}[latex=.4\textwidth]
+\directlua{tex.print('a string with " ')}
+\end{tkzexample}
+
+如果您想挑战一下，仍然可以在用双引号定义的字符串中包含双引号。这次，为了使用 \TeX{} 中的常用方法，我们尝试写 \string\"；但这会导致错误。只需用 |\string\"|  使其失效即可获得正确结果。
+%And if you like a bit of a challenge, it's still possible to include a double quote inside a string defined with double quotes. This time, to use a common method with \TeX{}, we try to write \", but this leads to an error. Simply inactivate \" with \string\" to obtain the correct result.
+
+\begin{tkzexample}[latex=.4\textwidth]
+\directlua{tex.print("a string with \string\" ")}
+\end{tkzexample}
+
+
+
+\item 连接（Concatenation）: \code{|..|} :一个有趣的例子是能够创建多个变量：
+%An interesting example is the ability to create multiple variables:
+\begin{mybox}
+  \begin{verbatim}
+    local t= {}
+    local i = 5
+    t["x_" .. tostring(i)] = 11
+    tex.print(t.x_5)
+  \end{verbatim}
+
+\end{mybox}
+
+
+\item Lua 提供了一个强大的字符串库（string），其中包含许多用于操作字符串的有用函数。以下是一些常见的函数：%Lua provides a powerful string library (string) with many useful functions for manipulating strings. Here are some common ones:
+
+\begin{itemize}
+
+\item \code{string.char(n)},ASCII 码转字符
+\item \code{string.len(s)},获取字符串\code{S}的长度
+
+\item \code{string.sub(s, i [, j])},截取子串
+
+\item \code{string.find(s, pattern [, init [, plain]])},查找子串位置
+
+\item \code{string.gsub(s, pattern, repl [, n])},全局替换
+
+\item \code{string.format(formatstring, ...)},格式化 等等.
+\end{itemize}
+
+\item 字符串库中的特殊字符或魔幻字符
+%Special or magic characters in the library \code{String}\\
+
+\begin{center}
+  \begin{tabular}{@{}ll@{}}
+  \toprule
+  \textbf{字符} & \textbf{含义} \\
+  \midrule
+  \texttt{.} &匹配任何字符 \\
+  \texttt{\%} & 转义字符（用于魔幻字符） \\
+  \texttt{+} & 一次或多次重复 \\
+  \texttt{-} & 零次或多次重复（最小匹配） \\
+  \texttt{*} & 零次或多次重复（贪婪匹配） \\
+  \texttt{?} & 零次或一次出现 \\
+  \texttt{[ ]} &字符类 \\
+  \texttt{\^{}} & 字符串开头 \\
+  \texttt{\$} & 字符串结尾 \\
+  \bottomrule
+  \end{tabular}
+\end{center}
+
+\item 字符类（在 \texttt{\%} 之后）%Character Classes (after \texttt{\%})
+
+\begin{center}
+  \begin{tabular}{@{}ll@{}}
+  \toprule
+  \textbf{代码} & \textbf{含义} \\
+  \midrule
+  \texttt{a} & 字母（A-Z, a-z） \\
+  \texttt{c} & 控制字符 \\
+  \texttt{d} & 数字（0-9） \\
+  \texttt{g} & 可打印字符（除空格） \\
+  \texttt{l} & 小写字母 \\
+  \texttt{p} & 标点符号字符 \\
+  \texttt{s} & 空格字符 \\
+  \texttt{u} & 大写字母 \\
+  \texttt{w} & 字母数字字符 \\
+  \texttt{x} & 十六进制数字（0-9, A-F, a-f） \\
+  \texttt{z} & 空字符（ASCII 0） \\
+  \bottomrule
+  \end{tabular}
+\end{center}
+
+\item 注意
+\begin{itemize}
+    \item 要匹配字面量的魔幻字符（如 . 或 *），在其前面加上 \texttt{\%}。
+%    To match a literal magic character (like \texttt{.} or \texttt{*}), prefix it with \texttt{\%}.
+    \item 大写代码（\texttt{\%A}、\texttt{\%D} 等）匹配除了相应类之外的任何字符。
+%    Uppercase codes (\texttt{\%A}, \texttt{\%D}, etc.) match anything \emph{except} the corresponding class.
+\end{itemize}
+
+\item  在 LuaLaTeX 中使用 String.format - 备忘单 我选择将 Lua 代码作为参数放置到 |directlua| 指令中，这意味着你得留意任何可能被你诱使使用的特殊符号（\#、\%、\_ 等）。
+%String.format in LuaLaTeX - Memo Sheet
+%I've chosen to place the code \tkzname{Lua} as an argument to the |directlua| directive, which means you'll have to keep an eye out for any special symbols (\#, \%, \_ etc.) you may be tempted to use.
+
+\begin{center}
+  \begin{tabular}{@{}ll@{}}
+  \toprule
+  \textbf{Lua 格式}   & \textbf{描述} \\ \midrule
+  \texttt{\%d}      & 十进制整数（7 或 7.0）                        \\
+  \texttt{\%i}      & 整数或十六进制的占位符        \\
+  \texttt{\%f}      & 浮点数（固定精度）     \\
+  \texttt{\%g}      & 浮点数（自动精度）  \\
+  \texttt{\%s}      & 字符串占位符                           \\
+  \texttt{\%e}      & 科学计数法（指数）              \\
+  \texttt{\%\%}     & 百分号（转义）                    \\
+  \texttt{\%-5d}    & 左对齐整数，字段宽度为 5 \\
+  \texttt{\%10.2f}  & 右对齐浮点数，宽度 10，2 位小数 \\
+  \texttt{\%.2f}    & 浮点数，2 位小数  \\
+  \texttt{\%g}      & 通用格式的浮点数    \\ \bottomrule
+  \end{tabular}
+\end{center}
+
+
+* 基本格式化
+\begin{itemize}
+  \item \texttt{string.format(\%d, 5)} 输出： \texttt{5}
+  \item \texttt{string.format(\%f, 2.5)} 输出： \texttt{2.500000}
+  \item \texttt{string.format(\%g, 1234567.89)} 输出： \texttt{1.23457e+06}
+  \item \texttt{string.format(\%s, "z.A")} 输出： \texttt{z.A}
+\end{itemize}
+
+* LaTeX 中的数学表达式%Mathematical Expressions in LaTeX
+您可以轻松格式化数学表达式，如幂和方程：%You can easily format mathematical expressions like powers and equations:
+\begin{itemize}
+  \item \texttt{string.format(\$ \%d \textasciicircum 3 = \%d \$, x, x\textasciicircum3)} 将输出类似  \texttt{\$8\textasciicircum 3 = 512\$}的内容
+\end{itemize}
+
+* 特殊字符%Special Characters
+\begin{itemize}
+  \item \texttt{string.format(\%\%)} 输出: \texttt{\%}
+\end{itemize}
+
+
+\item 如果 s = "example" 那么 |tex.print(s:len())| 给出  $7$.
+\end{enumerate}
+
+\subsubsection{表 (Tables)}
+
+\begin{itemize}
+
+\item 定义\\
+在 Lua 中，表类型实现了关联数组，并且是唯一可用的数据结构。这意味着在两个实体之间创建了一种关联关系。第一个实体称为键，第二个实体称为值。一个键与一个唯一的值相关联。键可以是整数、实数（虽然罕见但也是可能的）、字符串、布尔值、表、函数，但不能是 nil。
+%In Lua, the table type implements associative arrays and are the only data structure available. This means that an association is created between two entities. The first is named key and the second value. A key is associated with a unique value. A key can be an integer, a real (rare but possible), a string, a boolean, a table, a function, but not nil.
+
+ 一种非常常见的特殊情况涉及键为从1开始的连续整数的表。这些表简称为数组，在这种情况下，键就是索引。
+%  A very frequent special case concerns tables whose keys are consecutive integers from 1. These are simply referred to as arrays, in which case the keys are indices.
+
+
+  \item 创建表.\\
+  创建表的最简单方法是使用构造函数表达式 \{\}，但以下示例使用了糖语法
+  %The simplest way to create a table is with the constructor expression \{\}, but the following example uses sugar syntax
+
+  \begin{mybox}
+    \code{t = \{one = 1, two = 4, three = 9, four = 16, five = 25\}} \\
+    键值对（key,value）由逗号或分号分隔。键在 = 号左侧，值在右侧。|t.one = 1; t.two = 4; |等等。
+%    Pairs (key,value) are separated by commas or semicolons. The key is to the left of the = sign and the value to the right.
+%   | t.one = 1; t.two = 4; etc.|
+  \end{mybox}
+
+  实际上，这对应于%In fact, this corresponds to
+
+  \begin{mybox}
+    \code{t = \{["one"] = 1, ["two"] = 4, ["three"] = 9, ["four"] = 16, ["five"] = 25\}} \\
+  \end{mybox}
+
+  这是表的最通用定义。%which is the most general definition of a table.
+
+   | t.["one"] = 1; t.["two"] = 4; etc.|
+
+  使用语法糖对用户来说很愉快，但它隐藏了重要的点。首先，字符串键的点号 (\code{dot notation})表示法仅在字符串键遵循 Lua 标识符规则（字母数字和下划线，不以数字开头）时有效。
+  
+%  The use of sugar syntax is pleasant for the user, but it hides important points. First, the \code{dot notation} for string keys is valid only if the string keys  follow the rules for Lua identifiers (alphanumeric and underscore, not starting with a digit).
+
+  \item 表操作.\\
+有一些用于表操作的内置函数，它们列在下表中。%There are in built functions for table manipulation and they are listed in the following table.
+
+\begin{table}[htbp]
+\centering
+\caption{Built-in Table Manipulation Functions in Lua}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Function} & \textbf{Description} \\
+\midrule
+\texttt{table.insert(t, [pos,] value)} & 将值插入到表 \texttt{t} 的位置 \texttt{pos}（默认：末尾）。 \\
+\texttt{table.remove(t, [pos])}        & 从表 \texttt{t} 中移除位置 \texttt{pos} 处的元素。 \\
+\texttt{table.sort(t [, comp])}        & 就地（in-place）对表 \texttt{t} 的元素进行排序。可选的比较器。 \\
+\texttt{table.concat(t [, sep [, i [, j]]])} & 使用分隔符 \texttt{sep} 连接表 \texttt{t} 中从 \texttt{i} 到 \texttt{j} 的元素。 \\
+\texttt{table.unpack(t [, i [, j]])}   & 返回表 \texttt{t} 中从索引 \texttt{i} 到 \texttt{j} 的元素。 \\
+\texttt{table.pack(...)}          & 返回一个新表，将所有参数存储为元素。\\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+
+
+
+\item 访问元素：您可以使用方括号 [] 和相应的键来访问表元素。如果键是有效的字符串标识符，您也可以使用点号表示法（.）。
+%Accessing elements: You can access table elements using square brackets [] with the corresponding key. If the key is a valid string identifier, you can also use dot notation (.).
+\item 删除元素：要从表中删除元素，只需将其键的值赋为 nil。%Deleting elements: To remove an element from a table, simply assign the value nil to its key.
+\end{itemize}
+
+\subsubsection{函数}
+
+在 Lua 中，函数具有头等地位，这意味着它们可以被赋值给变量，作为参数传递给其他函数，也可以用作函数的返回值。
+%In Lua, functions possess first-class status, which means they can be assigned to variables, provided as arguments to other functions, and used as return values from functions.
+
+ \begin{enumerate}[label=(\alph*)]
+  \item 基本语法%Basic Syntax
+
+\begin{tkzexample}[latex=.4\textwidth]
+  \directlua{
+    function cubic(x)
+       return x^3
+    end
+    tex.print(cubic(5))}
+\end{tkzexample}
+
+\item 参数和返回值\\%Parameters and Return Values\\
+
+函数可以接受任意数量的参数并返回多个值。让我们看一个示例，说明这种情况，并展示一些与 Lua 特殊字符相关的困难。
+Functions can take any number of parameters and return multiple values. Let's look at an example that illustrates this case and shows some of the difficulties associated with Lua's special characters.
+
+这涉及用整数进行除法。最简单的解决方案是在外部文件中创建此函数：“lua/divide.lua”。
+%This involves dividing with whole numbers. The simplest solution
+%is to create this function in an external file: “lua/divide.lua”.
+
+\begin{mybox}
+\begin{verbatim}
+ function divide_and_remainder(dividend, divisor)
+   if divisor == 0 then
+     tex.error("Error: Cannot divide by zero")
+     return nil
+   else
+     local quotient = math.floor(dividend / divisor)
+     local remainder = dividend % divisor
+     return quotient, remainder
+   end
+ end
+\end{verbatim}
+\end{mybox}
+
+\begin{verbatim}
+\directlua{
+ dofile("lua/divide.lua")
+local pc = string.char(37) %即百分号
+local num1 = 17
+local num2 = 5
+local q, r = divide_and_remainder(num1, num2)
+tex.sprint(string.format("The quotient of ".. pc.. "d divided by"
+.. pc.." d is:".. pc.." d\\par", num1, num2, q))
+tex.sprint(string.format("The remainder is: "..pc.."d\\par", r))
+}
+\end{verbatim}
+
+\directlua{
+ dofile("lua/divide.lua")
+local pc = string.char(37)
+local num1 = 17
+local num2 = 5
+local q, r = divide_and_remainder(num1, num2)
+tex.sprint(string.format("The quotient of ".. pc.. "d divided by".. pc.."
+ d is:".. pc.." d\\par", num1, num2, q))
+tex.sprint(string.format("The remainder is: "..pc.."d\\par", r))
+}
+
+另一种解决方案是使用局部变量，例如：%Another solution is to use a local variable, for example:
+
+\verb|local format = string.char(37) .. ".2f"|
+
+然后 \verb| tex.print(string.format(format , ...))|
+
+让我们检查一下如果在 \tkzMacro{lualatex}{directlua} 宏中定义函数，其版本会是什么样子。
+%Let's examine the version of the function if it is defined in the macro \tkzMacro{lualatex}{directlua}.
+
+问题在于使用 \% 运算符（取模运算符和整数除法后的余数）。在使用 string.format 函数和 \%d 或 \%i（整数占位符）时也会出现同样的问题。
+%The problem is the use of l'operator \% (Modulus Operator and remainder of after an integer division). The same problem occurs when using the string.format function and the \%d or \%i: placeholder for an integer.
+
+对于这两种情况，一个解决方案是定义一个替换 \% 的宏 \tkzname{pc}。
+%One solution for these two cases is to define a macro \tkzname{pc} which replaces the \%.
+
+\begin{verbatim}
+ \makeatletter
+ \let\pc\@percentchar
+ \makeatother
+\end{verbatim}
+
+代码变为：
+
+
+\begin{verbatim}
+\directlua{
+ function divide_and_remainder(dividend, divisor)
+   if divisor == 0 then
+     tex.error("Error: Cannot divide by zero")
+     return nil
+   else
+     local quotient = math.floor(dividend / divisor)
+     local remainder = dividend \pc divisor
+     return quotient, remainder
+   end
+ end
+
+local num1 = 17
+local num2 = 5
+local q, r = divide_and_remainder(num1, num2)
+
+tex.sprint(string.format([[The quotient of \pc i divided by
+ \pc i is: \pc i\\]], num1, num2, q))
+tex.sprint(string.format([[The remainder is: \pc i]], r))}
+\end{verbatim}
+
+\item 变参函数（Variadic Functions）\\
+
+使用 ... 来处理可变数量的参数：%Use ... to handle a variable number of arguments:
+
+第一个示例：
+
+这是避免与 \# 相关的问题的最简单方法。%It's the easiest way to avoid problems linked to the \#.
+
+\begin{itemize}
+
+
+  \item   \begin{tkzexample}[latex=.2\textwidth]
+    \directlua{
+    local function sum_all(...)
+      local total = 0
+      for _, value in ipairs{...} do
+        total = total + value
+      end
+      return total
+    end
+
+    tex.print(sum_all(1, 2, 3, 4))
+    }
+  \end{tkzexample}
+
+
+\item   第二个示例：
+
+这里，我使用了 \tkzFct{utils}{table\_getn} 中的一个新函数，它取代了旧的 Lua 函数 \tkzFct{lua}{table.getn}，该函数用于获取表的大小。
+%Here, I'm using a new function from the \tkzFct{utils}{table\_getn} package, which replaces an old Lua function \tkzFct{lua}{table.getn}, which was used to obtain the size of the table.
+
+  \begin{tkzexample}[latex=.2\textwidth]
+    \directlua{
+    local function sum_all(...)
+      local arg = {...}
+      local total = 0
+      for i = 1, utils.table_getn(arg) do
+        total = total + arg[i]
+      end
+      return total
+    end
+    local result = sum_all(10, 20, 30, 40)
+    tex.print(result)}
+  \end{tkzexample}
+
+
+\item  第三个示例：
+
+总是可以使用 \#，只要稍加努力（技巧）。
+%It's always possible to use \#, with a little effort (texhnic).
+
+\begin{tkzexample}[latex=.2\textwidth]
+ \bgroup
+ \catcode`\#=12
+ \directlua{
+ local function sum_all(...)
+   local arg = {...}
+   local total = 0
+   for i = 1, #arg do
+     total = total + arg[i]
+   end
+   return total
+ end
+ local result = sum_all(10, 20, 30, 40)
+ tex.print(result)}
+ \egroup
+\end{tkzexample}
+\end{itemize}
+
+
+\item  递归（Recursion）\\
+
+Lua 支持递归函数：%Lua supports recursive functions:
+
+\begin{tkzexample}[latex=.4\textwidth]
+  \directlua{dofile("lua/fact.lua")}
+  \newcommand*{\luafact}[1]{\directlua{
+    tex.write(fact(\the\numexpr(#1)\relax))}%
+  }
+  $8! = \luafact{8}$
+\end{tkzexample}
+
+
+
+\item 方法（对象式语法）\\%Methods (Object-like Syntax)\\
+
+在为表（对象）定义函数时，您可以使用冒号语法（:）自动将对象本身作为第一个参数传递，通常称为 self。以下是一个示例：
+%When defining functions for tables (objects), you can use the colon syntax (:) to automatically pass the object itself as the first argument, usually called self.
+%
+%Here's an example:
+
+
+\begin{tkzexample}[latex = .2\textwidth]
+  \directlua{
+   z.A = point(0, 0)
+   z.B = point(5, 0)
+   L.AB = line(z.A, z.B)
+   T.ABC = L.AB:half()
+   _,_,z.C = T.ABC:get()
+   tex.print(tostring(z.C))}
+\end{tkzexample}
+
+如果没有冒号语法，您需要显式地将对象作为第一个参数传递：%Without the colon syntax, you would need to pass the object explicitly as the first argument:
+
+\begin{verbatim}
+  T.ABC = L.AB.half(L.AB)
+  _,_,z.C = T.ABC.get(T.ABC)
+\end{verbatim}
+
+\code{half} 和 \code{get} 是为对象表定义的方法。当使用冒号语法调用时，它们会自动接收它们所操作的实例（self）。
+%\code{half} and \code{get} are methods defined for object tables. When called with the colon syntax, they automatically receive the instance (self) they operate on.
+\end{enumerate}
+
+\subsection{控制结构}
+
+
+控制结构让您的程序能够做出决策并重复执行操作。Lua 有一小组易于使用的控制结构，帮助您编写灵活而强大的代码。
+%Control structures let your program make decisions and repeat actions. Lua has a small set of easy-to-use control structures to help you write flexible and powerful code.
+
+\textbf{1.  条件语句}
+
+当您希望代码根据条件执行不同的操作时，使用 if、elseif 和 else。这就是程序如何在不同选项之间“选择”的方式。
+%Use if, elseif, and else when you want your code to do different things depending on conditions. This is how your program can "choose" between different options.
+
+\textbf{2. 循环}
+
+循环用于重复执行操作：
+
+while 在条件为真时重复执行。%while repeats as long as a condition is true.
+repeat ... until 重复执行直到条件变为真（它至少运行一次）。%repeat ... until repeats until a condition becomes true (it always runs at least once).
+for 用于计数或遍历表中的元素。%for is used to count or go through elements in a table.
+
+
+
+\textbf{3. 局部变量和代码块}
+
+当您使用 local 创建变量时，它只存在于您编写它的代码块内。代码块可以是一个函数、一个循环或一个 if 语句。
+%When you create a variable using local, it only exists inside the block where you wrote it. A block can be a function, a loop, or an if statement.
+
+\textbf{4. Breaking 和 returning}
+
+\emph{break} 让您提前停止循环。
+\emph{return} 从函数中返回一个值或完全停止它。
+Lua 保持简单，因此一旦您学会了这些基本结构，您就可以在程序中编写各种逻辑！
+%Lua keeps things simple, so once you learn these basic structures, you can write all kinds of logic in your programs!
+
+   \begin{enumerate}
+  \item \code{if then else}
+  \begin{tkzexample}[latex = .35\textwidth]
+    \directlua{
+    x = math.sin(math.pi)
+     tex.print("x = ",x)
+       tex.print([[\\]])
+    if math.abs(x) < 1e-12 then
+    tex.print("$x = 0$")
+    elseif x >0 then
+     tex.print("$x > 0$")
+     else
+      tex.print("$x < 0$")
+    end
+    }
+  \end{tkzexample}
+
+
+\item \code{while}
+\begin{tkzexample}[latex = .35\textwidth]
+\directlua{
+ i = 1
+ while i <= 5 do
+   tex.print(i)
+   i = i + 1
+ end}
+\end{tkzexample}
+
+\item \code{repeat}
+\begin{tkzexample}[latex = .35\textwidth]
+\directlua{
+ x = 0
+ repeat
+   x = x + 2
+   tex.print(x)
+ until x == 6}
+\end{tkzexample}
+
+  \item 数值 \code{for}循环: \\
+ | for init,max/min value, increment do statement(s)  end|
+
+
+
+\begin{tkzexample}[latex = .35\textwidth]
+\directlua{
+  numbers = {10, 20, 30, 40, 50}
+  local nb = utils.table_getn(numbers) %获取表中元素个数
+  for i = 1, nb do
+    local sep = (i < nb) and ", " or "."%这行代码是条件赋值。如果 i 小于 nb（即不是最后一个元素），则将字符串 ", " 赋值给 sep；否则，将字符串 "." 赋值给 sep。
+    tex.sprint(numbers[i] .. sep)
+  end}
+\end{tkzexample}
+
+
+  \item 泛型 \code{for}循环:\\
+   |for i,v in ipairs(t) do tex.print(v) end|
+
+  \begin{tkzexample}[latex = .35\textwidth]
+ \directlua{
+    t = {a = 1, b = 2}
+    for k, v in pairs(t) do
+      tex.print(k, v)
+    end}
+  \end{tkzexample}
+
+  宏包的示例：\\
+
+\begin{tkzexample}[latex = .35\textwidth]
+  \directlua{
+  init_elements()
+  z.A = point(0, 1)
+  z.B = point(2, -1)
+  z.C = point(1, 1)
+  for k, v in pairs(z) do
+    tex.sprint(k,": ","(".. tostring(v)..")")
+    tex.print('\\\\')
+  end}
+\end{tkzexample}
+
+  \item 关于 \code{for} 的总结\\
+  \begin{center}
+    \bgroup
+    \small
+  \captionof{table}{Comparison of \texttt{ipairs} and \texttt{pairs} in Lua}\label{for:summary}
+
+  \begin{tabular}{@{} lcc @{}}
+  \toprule
+   \textbf{特性} & \texttt{ipairs(t)} & \texttt{pairs(t)} \\
+   \midrule
+   迭代对象      & 数字键 \texttt{1..n}      & 关于 for 的总结 \\
+   顺序              & 保证 (1, 2, 3, \ldots)     & 不保证\\
+   停止条件           & 到达序列中第一个 \texttt{nil}  处  & 遍历所有键后 \\
+   用例           & 数组 / 列表             & 表 / 字典 \\
+   跳过非数字  & \cmark                          & \xmark \\
+  包含空洞     & \xmark                          & \cmark \\
+   \bottomrule
+   \end{tabular}
+  \egroup
+  \end{center}
+
+
+
+\item \code{break} 和 \code{return}
+  \begin{itemize}
+  \item     break: 退出循环。
+
+\begin{tkzexample}[latex = .35\textwidth]
+\directlua{  for i = 1, 10 do
+    if i == 5 then break end
+    tex.print(i)
+  end}
+\end{tkzexample}
+
+\item    return: 退出一个函数（或一个代码块），可以带或不带返回值。%exits a function (or a chunk) with or without values.
+
+以下是一个具有以下约束的示例：%Here's an example with the following constraints:
+
+\begin{enumerate}[label=(\roman*)]
+
+\item   该函数遍历一个数字列表。
+
+\item   如果找到偶数（value \% 2 == 0），它会立即返回它。
+%If it finds an even number (value \% 2 == 0), it returns it immediately.
+
+\item   如果看到 $-1$，它使用 break 来停止循环，而不立即返回值。
+%If it sees $-1$, it uses break to stop the loop without returning a value right away.
+
+\item   如果在 $-1$ 之前没有找到偶数，该函数最后返回 nil。
+%If no even number is found before a $-1$, the function returns nil at the end.
+\end{enumerate}
+
+
+\begin{tkzexample}[latex=.25\textwidth]
+
+   \makeatletter
+   \let\pc\@percentchar
+   \makeatother
+
+\directlua{%
+  function find_first_even(t)
+    for i = 1, utils.table_getn(t) do
+      local value = t[i]
+      if value \pc 2 == 0 then
+        return value
+      elseif value == -1 then
+        break
+      end
+    end
+    return nil
+  end
+
+  local numbers = {1, 3, 5, -1, 4, 6}
+  tex.print(tostring(find_first_even(numbers))) }
+\end{tkzexample}
+
+\end{itemize}
+
+\end{enumerate}
+
+\subsection{Lua 的糖语法}
+\label{sub:lua_sugar_syntax}
+Lua 中的“语法糖”是指那些使语言更简洁、更易读，而不改变其基本含义的语法元素。以下是 Lua 中语法糖的主要形式：
+%The "sugar syntax" in Lua refers to syntactic elements that make the language more concise and readable changing its fundamental meaning. Here are the main forms of sugar syntax in Lua:
+
+   \begin{enumerate}
+  \item  带冒号(":")的方法调用\\
+ \code{ obj:method(arg)} 是以下形式的语法糖：\code{ obj.method(obj, arg)}
+
+ ":" 隐式地将 obj 作为第一个参数（self）传递，这在面向对象编程中非常有帮助。
+% The ":" implicitly passes obj as the first argument (self), which is very helpful in object-oriented programming.
+
+
+  \item   带点号(".")的表字段访问\\
+  \code{t.key}  是以下形式的语法糖： \code{  t["key"]}
+
+  当键是有效标识符（无空格、标点等）时，这更具可读性。%This is more readable when the key is a valid identifier (no spaces, punctuation, etc.).
+
+  \item 简写表构造器：\\
+  \code{local t = \{1, 2, 3\}}  等价于: \code{ local t = \{[1]=1, [2]=2, [3]=3\}}
+
+  并且:
+
+  \code{local t = \{a = 1, b = 2\}} 是以下形式的语法糖：  \code{local t = \{["a"] = 1, ["b"] = 2\}}
+
+  \item 循环语法糖（例如，for k, v in pairs(t) do）\\
+  尽管 pairs() 只是一个函数，但 Lua 使用 for 遍历表的方式非常清晰和易读。k 代表键，v 代表值。
+  %Even though pairs() is just a function, the way Lua loops over tables using for is very clean and readable. k for keys , v for value.
+
+\begin{mybox}
+\begin{verbatim}
+  for k, v in pairs(t) do
+     ...
+  end
+\end{verbatim}
+\end{mybox}
+
+
+ \item  作为默认值技巧的逻辑表达式\\
+| x = a or b|
+ 通常用于表示：“如果 a 为真，则使用它，否则使用 b”。这对于设置默认值非常有用。
+% Is often used to mean: “if a is truthy, use it, otherwise use b”. Great for setting default values.
+
+ \item  do ... end 代码快\\
+ 这是一种创建局部作用域代码块的方法——对于限制变量可见性很有用。
+ %This is a way to create a local scope block — useful for limiting variable visibility.
+\end{enumerate}
+
+\subsection{示例：计算 1 到 10 的和}
+\label{sub:calculating_the_sum}
+
+Lua 对于 LaTeX 本身无法高效处理的复杂计算非常有用。
+%Lua is useful for advanced calculations that LaTeX alone cannot handle efficiently.
+
+\vspace{1em}
+\begin{tkzexample}[latex=.5\textwidth]
+\directlua{
+  local somme = 0
+  for i = 1, 10 do
+    somme = somme + i
+  end
+  tex.print("Sum of 1 to 10: " .. somme)}
+\end{tkzexample}
+%
+
+\subsubsection{示例：斐波那契数列}
+
+ \vspace{1em}
+ 计算第 $10$ 项的值
+
+\vspace{1em}
+\begin{tkzexample}[latex = .4\textwidth]
+\directlua{
+ function fibonacci(n)
+   if n == 0 then
+     return 0
+   elseif n == 1 then
+     return 1
+   else
+     return fibonacci(n - 1) + fibonacci(n - 2)
+   end
+ end}
+    斐波那契数列中第$10$项的值是
+    \(u_{10}=\directlua{tex.print(
+    fibonacci(10))}\)
+\end{tkzexample}
+
+\vspace{1em}
+改进方案 1：迭代实现
+\begin{tkzexample}[latex = .4\textwidth]
+	\directlua{
+	function fibonacci_iterative(n)
+	if n == 0 then return 0 end
+	if n == 1 then return 1 end
+	
+	local a, b = 0, 1
+	for i = 2, n do
+	a, b = b, a + b
+	end
+	return b
+	end}
+	斐波那契数列中第$20$项的值是
+	\(u_{10}=\directlua{tex.print(
+	fibonacci_iterative(20))}\)
+\end{tkzexample}
+
+%\vspace{1em}
+%改进方案  2：带记忆的递归（Memoization）
+%\begin{tkzexample}[latex = .4\textwidth]
+%	\directlua{
+%	local memo = {[0] = 0, [1] = 1}
+%	function fibonacci_memo(n)
+%	if memo[n] ~= nil then
+%	return memo[n]
+%	end
+%	memo[n] = fibonacci_memo(n - 1) + fibonacci_memo(n - 2)
+%	return memo[n]
+%	end}
+%	斐波那契数列中第$10$项的值是
+%	\(u_{10}=\directlua{tex.print(
+%	fibonacci_memo(10))}\)
+%\end{tkzexample}
+
+\vspace{1em}
+改进方案 2：使用通项公式（Binet 公式）
+\begin{tkzexample}[latex = .4\textwidth]
+	\directlua{
+	function fibonacci_binet(n)
+	local sqrt5 = math.sqrt(5)
+	local phi = (1 + sqrt5) / 2
+	local psi = (1 - sqrt5) / 2
+	return math.floor((phi^n - psi^n) / sqrt5 + 0.5)
+	end
+	}
+斐波那契数列中第$20$项的值是
+\(u_{10}=\directlua{tex.print(
+fibonacci_binet(20))}\)
+\end{tkzexample}
+\endinput

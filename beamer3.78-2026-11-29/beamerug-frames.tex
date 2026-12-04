@@ -1,0 +1,1307 @@
+% !TeX root = beameruserguide.tex
+% Copyright 2003-2007 by Till Tantau
+% Copyright 2010 by Vedran Mileti\'c
+% Copyright 2013,2015 by Vedran Mileti\'c, Joseph Wright
+% Copyright 2016 by Joseph Wright
+% Copyright 2017,2018 by Louis Stuart, Joseph Wright
+% Copyright 2021-2026 by Joseph Wright, samcarter
+%
+% This file may be distributed and/or modified
+%
+% 1. under the LaTeX Project Public License and/or
+% 2. under the GNU Free Documentation License.
+%
+% See the file LICENSE.md for more details.
+
+\section{创建帧}
+\label{section-frames}
+
+
+\subsection{frame 环境}
+
+演示文稿由一系列帧组成，每一帧又由一系列幻灯片组成。可用 |frame| 环境创建一帧。\footnote{为兼容旧文档，也支持命令 \texttt{\textbackslash frame}。} 未被叠层规格标记的所有文本都显示在该帧的所有幻灯片上。（叠层规格将在后续章节详细解释。眼下只需知道：叠层规格是放在某些命令之后、由尖括号括起的数字或数字区间列表，如 |\uncover<1,2>{Text}|。）若帧所含命令带有叠层规格，该帧就包含多张幻灯片；否则只含一张。
+
+\begin{environment}{{frame}\sarg{overlay specification}\opt{|[<|\meta{default overlay specification}|>]|}\oarg{options}\opt{\marg{title}\marg{subtitle}}}
+  \meta{overlay specification} 决定显示帧的哪些幻灯片。若省略，则自动计算编号。\meta{environment contents} 可以是普通 \LaTeX\ 文本，但除非给出 |fragile| 选项，否则不能包含 |\verb| 命令、|verbatim| 环境或任何改变字符编码的环境。
+
+  可选的 \meta{title} 通过一个开括号识别：若帧内第一个字符是开括号，便认为其后跟随帧标题。同理，可选的 \meta{subtitle} 也以同样方式识别，即紧随 \meta{title} 之后的开括号。标题与副标题也可用 |\frametitle| 和 |\framesubtitle| 命令给出。
+
+  普通 \LaTeX\ 命令 |\frame| 在帧\emph{内部}可用，含义如常。无论帧内帧外，它始终可作为 {\color{red!75!black}|\framelatex|} 使用。
+
+  \example
+\begin{verbatim}
+\begin{frame}{A title}
+  Some content.
+\end{frame}
+%% Same effect:
+\begin{frame}
+  \frametitle{A title}
+  Some content.
+\end{frame}
+\end{verbatim}
+
+  \example
+\begin{verbatim}
+\begin{frame}<beamer>{Outline}  % frame is only shown in beamer mode
+  \tableofcontents[current]
+\end{frame}
+\end{verbatim}
+
+  通常，完整的 \meta{environment contents} 放在一张幻灯片上。若文本因过高而放不下，会被尽量压缩并发出警告，文本则会难看地溢出到底部之外。可用 |allowframebreaks| 选项使 \meta{frame text} 拆分到多张幻灯片上，但此时不能使用叠层。详见 |allowframebreaks| 选项的说明。
+
+  \meta{default overlay specification} 是一个可选参数，按以下规则“识别”：若第一个方括号可选参数以 |<| 开头，则该参数是 \meta{default overlay specification}，否则是普通的 \meta{options} 参数。因此 |\begin{frame}[<+->][plain]| 合法，|\begin{frame}[plain]| 也合法。
+
+  \meta{default overlay specification} 的作用如下：帧\emph{内部}每个接受动作规格的命令或环境（参见 Section~\ref{section-action-specifications}，包括 |\item| 命令、|actionenv| 环境、|\action| 以及所有块环境），只要其后未跟叠层规格，就采用该 \meta{default overlay specification} 作为自己的规格。通过给出类似 |<+->| 的渐进规格（参见 Section~\ref{section-incremental}），基本上可使所有块和所有枚举被逐段揭示（块内部采用动作规格）。
+
+  \example
+  在本帧中，定理从第一张幻灯片起显示，证明从第二张幻灯片起显示，前两个 itemize 要点依次出现；最后一个 itemize 要点与第一个一同显示。该帧总共包含四张幻灯片。
+
+\begin{verbatim}
+\begin{frame}[<+->]
+  \begin{theorem}
+    $A = B$.
+  \end{theorem}
+  \begin{proof}
+    \begin{itemize}
+    \item Clearly, $A = C$.
+    \item As shown earlier,  $C = B$.
+    \item<3-> Thus $A = B$.
+    \end{itemize}
+  \end{proof}
+\end{frame}
+\end{verbatim}
+
+  可给定以下 \meta{options}：
+  \begin{itemize}
+  \item
+    \declare{|allowdisplaybreaks|}\opt{|=|\meta{break desirability}} 使当前帧发出 AMS\TeX\ 命令 |\allowdisplaybreaks|\penalty0|[|\meta{break desirability}|]|。\meta{break desirability} 可取 0（表示公式绝不可断行）到 4（默认，表示公式可在任意位置断开而不受惩罚）之间的值。本选项只是为方便起见，且只有与 |allowsframebreaks| 选项搭配才有意义。
+  \item
+    \declare{|allowframebreaks|}\opt{|=|\meta{fraction}}. 给出本选项后，若文本放不下单张幻灯片，帧会自动拆成多帧。具体而言，给出本选项后会发生以下情况：
+    \begin{enumerate}
+    \item
+      不支持叠层。
+    \item
+      用 |\note| 命令为帧创建的任何备注，插入在该帧第一页之后。
+    \item
+      帧的任何脚注，插入在该帧最后一页。
+    \item
+      若有帧标题，每一页都会带上该帧标题，并附一条特殊注记标明这是该帧的第几页。默认该注记为罗马数字。可通过以下模板更改。
+      \begin{element}{frametitle continuation}\yes\yes\yes
+        本模板文本插入每个设置了 |allowframebreaks| 选项的帧标题末尾。
+        \begin{templateoptions}
+          \itemoption{default}{}
+          安装一个罗马数字作为模板，数字表示帧当前所在页。
+
+          \itemoption{roman}{}
+          默认选项的别名。
+
+          \itemoption{from second}{\oarg{text}}
+          安装一个从帧的第二页起插入 \meta{text} 的模板。默认插入的文本是 |\insertcontinuationtext|，而其默认值又是 |(cont.)|。
+          
+          \itemoption{singleframecheck}{\oarg{text}}
+          安装一个从第一页起插入 \meta{text} 的模板，但仅当帧中发生了一次或多次拆帧时才插入。默认插入的文本是  |\insertcontinuationcountroman|，它以罗马数字显示续页计数。
+        \end{templateoptions}
+        以下插入项可用：
+        \begin{templateinserts}
+          \iteminsert{\insertcontinuationcount}
+          以阿拉伯数字插入帧当前所在页。
+          \iteminsert{\insertcontinuationcountroman}
+          以（大写）罗马数字插入帧当前所在页。
+          \iteminsert{\insertcontinuationtext}
+          仅插入文本 |(cont.)|，或其某种译文（如德语的 |(Forts.)|）。
+        \end{templateinserts}
+      \end{element}
+    \end{enumerate}
+
+    若一帧需要拆成多页，默认情况下除最后一页外，各页内容只占每页的 95\%。因而顶部和/或底部会留出一些空间，具体取决于帧的垂直放置选项。相比填满 100\%（通常显得拥挤），这样视觉效果更好。不过可通过可选参数 \meta{fraction} 更改此百分比：1 表示 100\%，0.5 表示 50\%。该百分比包含帧标题。因此，若想把一帧“大致对半分”，\meta{fraction} 应取 0.6。
+
+    普通 \TeX\ 分页的多数细节也适用于本选项。例如，若希望公式自动断行，务必使用 |\allowdisplaybreaks| 命令。可插入 |\break|、|\nobreak|、|\penalty| 命令控制在何处断开。|\pagebreak| 与 |\nopagebreak| 命令及其选项也有效。由于通常不希望帧的分页也作用于 |article| 模式，可加上类似 |<presentation>| 的模式规格，使这些命令只对演示模式生效。命令 \declare{|\string\framebreak|} 是 |\pagebreak<presentation>| 的简写，\declare{|\string\noframebreak|} 是 |\nopagebreak<presentation>| 的简写。
+
+    使用本选项是\emph{不好的}做法。在一份（好的）演示文稿中，每张幻灯片都经过精心准备，会反复斟酌某内容该放在哪张幻灯片上。使用 |allowframebreaks| 选项容易产生糟糕、冗长的演示文稿，更像“贴在墙上的论文”而非演示。不过该选项确有用处：最明显的是便于自动拆分参考文献或长公式。
+
+    \example
+\begin{verbatim}
+\begin{frame}[allowframebreaks]{References}
+  \begin{thebibliography}{XX}
+
+  \bibitem...
+  \bibitem...
+    ...
+  \bibitem...
+  \end{thebibliography}
+\end{frame}
+\end{verbatim}
+
+    \example
+\begin{verbatim}
+\begin{frame}[allowframebreaks,allowdisplaybreaks]{A Long Equation}
+  \begin{align}
+    \zeta(2) &= 1 + 1/4 + 1/9 + \cdots \\
+    &= ... \\
+    ...
+    &= \pi^2/6.
+  \end{align}
+\end{frame}
+\end{verbatim}
+
+  \item
+    \declare{|b|}, \declare{|c|}, \declare{|t|} 使帧在垂直方向分别底对齐、居中、顶对齐。这会覆盖由文档类选项 |t|、|c| 控制的全局放置策略。
+  \item
+    \declare{|s|} 使帧内容在整个帧内垂直分布。要合理使用本选项，用户需在帧内容中加入“可拉伸”的材料，例如 |\vfill| 或类似宏。
+  \item
+    \declare{|noframenumbering|} 告知 \beamer\ 本帧不递增 |framenumber| 计数器。
+  \item
+    \declare{|fragile|\opt{|=singleslide|}} 告知 \beamer\ 帧内容是“脆弱的”。这意味着帧内含不按“通常方式解释”的文本，例如 verbatim 文本——显然它的解释方式与普通文本有所不同。
+
+    若帧含脆弱文本，会采用不同的内部机制排版该帧，以确保帧内可重置字符编码。切换到另一内部机制的代价是：要么不能使用叠层，要么需要写入并回读一个外部文件（这并不总是可取）。
+
+    具体而言，对普通 (pdf)\LaTeX\ 给出本选项时：先扫描帧内容，再写入名为 \meta{jobname}|.vrb| 的特殊文件；若帧已被赋予标签，则写入 \meta{jobname}|.|\meta{current frame number}|.vrb|。然后重新开始该帧并回读此文件内容。由于读取文件时可修改字符编码，这样便可同时使用 verbatim 文本和叠层。
+
+    帧的结束按以下规则判定：第一行恰好只含 |\end{|\meta{frame environment name}|}| 的行即结束帧。\meta{environment name} 通常为 |frame|，但可用 |environment| 选项更改。之所以需要这条特殊规则，是因为收集帧内容时毕竟不对其作解释。
+
+    还可加上可选信息 |=singleslide|。这告知 \beamer\ 该帧只含单张幻灯片。此时帧内容\emph{不}写入特殊文件，而是直接解释，因而“更快、更干净”。
+  \item
+    \declare{|environment=|\meta{frame environment name}}。本选项仅与 |fragile| 选项搭配有用（但不用于 |fragile=singleslide|，只用于普通 |fragile|）。\meta{frame environment name} 用于在收集帧内容时确定扫描的结束位置。通常，遇到一行 |\end{frame}| 帧即结束。但若在另一环境内部使用 |\begin{frame}|，就需要使用本选项：
+
+    \example
+\begin{verbatim}
+\newenvironment{slide}[1]
+  {\begin{frame}[fragile,environment=slide]
+      \frametitle{#1}}
+  {\end{frame}}
+
+\begin{slide}{My title}
+  Text.
+\end{slide}
+\end{verbatim}
+
+    上例若未指定 |environment=slide| 选项，\TeX\ 会“错过”幻灯片的结束，因为收集帧内容时并不解释文本。
+  \item
+    \declare{|label=|\meta{name}} 使帧内容以名称 \meta{name} 保存，以便之后用命令 |\againframe| 恢复。此外，在该帧的每张幻灯片上都会创建一个名为 \meta{name}|<|\meta{slide number}|>| 的标签；在\emph{第一}张幻灯片上还会创建一个名为 \meta{name} 的标签（于是标签 \meta{name} 与 \meta{name}|<1>| 指向同一张幻灯片）。注意：标签（尤其是这些标签）可用作超链接的目标。
+
+    本选项可与 |fragile| 搭配使用。
+  \item
+    \declare{|plain|} 抑制页眉、页脚和侧栏。适用于创建页眉页脚不同的单帧，或创建完全填满帧的大图帧。
+
+    \example
+    一张图片完全填满帧的帧：
+
+\begin{verbatim}
+\begin{frame}[plain]
+  \centering
+  \pgfimage[height=\paperheight]{somebigimagefile}%
+\end{frame}
+\end{verbatim}
+
+    \example
+    一张标题页，其页眉页脚由两幅图形取代。
+
+\begin{verbatim}
+\setbeamertemplate{title page}
+{
+  \pgfuseimage{toptitle}
+  \vskip0pt plus 1filll
+
+  \begin{center}
+    {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle}
+
+    \insertdate
+  \end{center}
+
+  \vskip0pt plus 1filll
+  \pgfuseimage{bottomtitle}
+}
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+\end{verbatim}
+
+  \item
+    \declare{|shrink|}\opt{|=|\meta{minimum shrink percentage}}. 若帧文本过大而放不下，本选项会缩小帧文本。\beamer\ 先正常排版整帧，然后查看帧文本（不含帧标题）的垂直尺寸。若该垂直尺寸大于文本高度减去帧标题高度，\beamer\ 会计算一个缩小因子，按此因子缩小帧文本，使帧文本随后填满整帧。使用本选项还会自动启用 |squeeze| 选项。
+
+    由于缩小只在全部排版完成后进行，缩小后的帧文本在水平方向上不会完全填满帧。因此可指定类似 |20| 的 \meta{minimum shrink percentage}。若指定此百分比，帧\emph{至少}缩小该百分比。由于 \beamer\ 知道这一点，便可按比例增加水平宽度，使缩小后的文本再次填满整帧。但若该百分比仍不足，文本会按需进一步缩小，并给出警告提示。
+
+    使用本选项的最佳方式是：找出那些过满、但所有文本又必须放进单帧的帧。先指定 |shrink=5|，再 |shrink=10|，依此类推，直到不再发出警告（或在效果满意时忽略警告）。
+
+    使用本选项\emph{非常不好}。它会导致字号在幻灯片之间变化，是排版上的噩梦。其用法\emph{总}可通过重构、简化帧来避免，那样演示效果也更好。
+
+    \example
+\begin{verbatim}
+\begin{frame}[shrink=5]
+  Some evil endless slide that is 5\% too large.
+\end{frame}
+\end{verbatim}
+
+  \item
+    \declare{|squeeze|} 把文本中的所有垂直间距尽量压紧。目前这只是把枚举或项目列表中的垂直间距减为零。
+
+    使用本选项并不好，但也不算糟糕。
+  \end{itemize}
+
+  \articlenote
+  在 |article| 模式下，|frame| 环境不产生任何指向原帧的视觉参照（不绘制帧）。帧文本直接插入普通文本中。如需更改，可修改模板 |frame begin| 和 |frame end|，见下。要在 |article| 模式下抑制某帧，例如可把 |<presentation>| 指定为叠层规格。
+
+  \begin{element}{frame begin}\yes\no\no
+    本模板文本在 |article| 模式下每一帧的开头插入（且仅在此模式下）。可用它在帧开头启动一个 |minipage| 环境，或插入一条水平色条等。
+  \end{element}
+
+  \begin{element}{frame end}\yes\no\no
+    本模板文本在 |article| 模式下每一帧的末尾插入。
+  \end{element}
+\end{environment}
+
+你\emph{可以}在其他环境内部使用 |frame| 环境，如下例
+
+\begin{verbatim}
+\newenvironment{slide}{\begin{frame}}{\end{frame}}
+\end{verbatim}
+
+或如下例
+
+\begin{verbatim}
+\newenvironment{myframe}[1]
+  {\begin{frame}[fragile,environment=myframe]\frametitle{#1}}
+  {\end{frame}}
+\end{verbatim}
+
+不过，其实际机制较为敏感，因为帧内容的“收集”并不容易，所以不要尝试过于花哨的做法。一般而言，环境开头可以相当随意，但结尾必须以 |\end{frame}| 结束，且不应包含任何 |\end{xxx}|。真正复杂的东西很可能会失败。若确实需要某个 |\end{xxx}|，就按下面示例那样定义一条新命令把这些内容包起来：
+
+\begin{verbatim}
+\newenvironment{itemizeframe}
+  {\begin{frame}\startitemizeframe}
+  {\stopitemizeframe\end{frame}}
+
+\newcommand\startitemizeframe{\begin{bfseries}\begin{itemize}}
+\newcommand\stopitemizeframe{\end{itemize}\end{bfseries}}
+
+\begin{itemizeframe}
+\item First item
+\end{itemizeframe}
+\end{verbatim}
+
+
+\subsection{帧的组件}
+
+每一帧由若干组件构成：
+\begin{enumerate}\itemsep=0pt\parskip=0pt
+\item 一条页眉和一条页脚，
+\item 左右两个侧栏，
+\item 导航栏，
+\item 导航符号，
+\item 一个徽标，
+\item 一个帧标题，
+\item 一个背景，以及
+\item 若干帧内容。
+\end{enumerate}
+
+一帧不必包含所有这些组件。通常前三个组件由所用主题自动设置。图 \ref{fig:framelayers} 概览了各组件的绘制顺序。
+
+\begin{figure}[htbp]
+% the following code is based on https://gist.githubusercontent.com/loopspace/c37dd788b217f2e963587278c3532f73/raw/f6e4708f36f661193ea7aed3cba7d389226658cc/beamerframe.tex
+\begin{tikzpicture}[z={(0.97,0)},x={(.55,.4)},scale=0.88]
+
+% colour palette generated by mycolor.space to match beamer's beamer@blendedblue
+\definecolor{fc_col1}{HTML}{3333b3}
+\definecolor{fc_col2}{HTML}{b1a3d9}
+\definecolor{fc_col3}{HTML}{fffade}
+\definecolor{fc_col4}{HTML}{68baa5}
+\definecolor{fc_col5}{HTML}{ae0000}
+
+\colorlet{base}{fc_col3}
+\colorlet{background canvas}{base}
+\colorlet{logo bg}{fc_col1}
+\colorlet{sidebar left}{fc_col4}
+\colorlet{sidebar right}{fc_col4}
+\colorlet{section in sidebar}{fc_col5}
+\colorlet{logo fg}{white}
+\colorlet{footline}{fc_col2}
+\colorlet{navigation symbols}{fc_col1}
+
+\pgfmathsetmacro{\bepgw}{12.8}
+\pgfmathsetmacro{\bepgh}{9.6}
+\newcommand{\component}[3][1]{%
+\path (#2) [draw,<-,thick] -- (#2 |- 0,-\bepgh-#1,0) node[below,align=center,font=\footnotesize] {#3};
+\stepcounter{zlayer}}
+\newcounter{zlayer}
+\setcounter{zlayer}{0}
+\def\zlayer{\the\value{zlayer}}
+
+\foreach \z in {1,...,11} {
+  \draw[gray,ultra thick] (0,-\bepgh,\z) -- (\bepgw,-\bepgh,\z) -- (\bepgw,0,\z);
+}
+
+% background hook
+\draw[gray,dashed] (0,0,\zlayer) -- ++(\bepgw,0,0) -- ++(0,-\bepgh,0) -- ++(-\bepgw,0,0) -- cycle;
+\component[3]{1,-\bepgh,\zlayer}{\makebox[0pt][c]{shipout/background}\\ \makebox[0pt][c]{\LaTeX\ hook}}
+
+% background canvas
+\fill[background canvas] (0,0,\zlayer) -- ++(\bepgw,0,0) -- ++(0,-\bepgh,0) -- ++(-\bepgw,0,0) -- cycle;
+\component[1]{1,-\bepgh,\zlayer}{background\\ canvas}
+
+% background
+\draw[gray] \foreach \x in {0,...,\bepgw} \foreach \y in {0,...,\bepgh} {(\x,0,\zlayer) -- (\x,-\bepgh,\zlayer) (0,-\y,\zlayer) -- (\bepgw,-\y,\zlayer)};
+\component[2]{1,-\bepgh,\zlayer}{background}
+
+% left sidebar
+\fill[sidebar left] (0,0,\zlayer) -- ++(2,0,0) -- ++(0,-\bepgh,0) -- ++(-2,0,0) -- cycle;
+\component[3]{1,-\bepgh,\zlayer}{sidebar\\ canvas left}
+
+% section in sidebar
+\node[yslant=.7,right,align=left,text=section in sidebar,font=\sffamily] at (0,-.45*\bepgh,\zlayer) (a section in sidebar) {First slide \\ Second slide \\ Third slide};
+\component[1]{1,-\bepgh,\zlayer}{section in\\ sidebar}
+
+% right sidebar
+\fill[sidebar right] (\bepgw,0,\zlayer) -- ++(-2,0,0) -- ++(0,-\bepgh,0) -- ++(2,0,0) -- cycle;
+\component[2]{1,-\bepgh,\zlayer}{sidebar\\ canvas right}
+
+% section in right sidebar
+\node[yslant=.7,left,align=right,text=section in sidebar,font=\sffamily] at (\bepgw,-.45*\bepgh,\zlayer) (a section in right sidebar) {First slide \\ Second slide \\ Third slide};
+\component[3]{1,-\bepgh,\zlayer}{section in\\ right sidebar}
+
+%navigation
+\node[yslant=.7,above left,align=right,text=navigation symbols,font=\sffamily] at (\bepgw,-\bepgh,\zlayer) (navigation) {Navigation symbols};
+\component[1]{1,-\bepgh,\zlayer}{navigation\\ symbols}
+
+% logo
+\fill[logo bg] (0,0,\zlayer) -- ++(2,0,0) -- ++(0,-2,0) -- ++(-2,0,0) -- cycle;
+\node[yslant=.7,text=logo fg,align=right,font=\sffamily] at (1,-1,\zlayer) {your\\ logo\\ here};
+\component[2]{1,-\bepgh,\zlayer}{logo}
+
+% headline
+\fill[footline] (0,0,\zlayer) -- ++(\bepgw,0,0) -- ++(0,-1,0) -- ++(-\bepgw,0,0) -- cycle;
+\node[yslant=.7,text=logo fg,align=left,font=\sffamily] at (1.5,-0.5,\zlayer) {Headline};
+\component[3]{1,-\bepgh,\zlayer}{headline}
+
+% content
+\node[yslant=.7,left,align=left,text=black,font=\sffamily] at (3,-.45*\bepgh,\zlayer) (a section in right sidebar) {Content};
+\component[1]{1,-\bepgh,\zlayer}{frame\\ content}{}
+
+% footline
+\fill[footline] (0,-\bepgh,\zlayer) -- ++(\bepgw,0,0) -- ++(0,.5,0) -- ++(-\bepgw,0,0) -- cycle;
+\component[2]{1,-\bepgh,\zlayer}{footline}
+
+% foreground hook
+\draw[gray,dashed] (0,0,\zlayer) -- ++(\bepgw,0,0) -- ++(0,-\bepgh,0) -- ++(-\bepgw,0,0) -- cycle;
+\component[3]{1,-\bepgh,\zlayer}{shipout/foreground\\ \LaTeX\ hook}
+
+\foreach \z in {1,...,11} {
+  \draw[gray,ultra thick] (0,-\bepgh,\z) -- (0,0,\z) -- (\bepgw,0,\z);
+}
+
+\end{tikzpicture}%
+
+\caption{各帧组件绘制顺序示意图（图最初由 \href{https://tex.stackexchange.com/a/27302}{Andrew Stacey} 制作）}
+\label{fig:framelayers}
+\end{figure}
+
+\subsubsection{页眉与页脚}
+
+帧的页眉是帧顶部区域。若非空，应显示一些帮助听众在报告中定位自己的信息。同理，页脚是帧底部区域。
+
+\beamer\ 排版页眉页脚并未使用标准 \LaTeX\ 机制，而是用专门的 |headline|、|footline| 模板排版。
+
+页眉页脚的尺寸确定方式如下：宽度始终为纸张宽度；高度通过在帧开头试排页眉页脚来确定。
+
+页眉页脚的外观由以下模板决定：
+
+\begin{element}{headline}\yes\yes\yes
+  本模板用于排版页眉。开头安装 \beamer 颜色与字体 |headline|。默认不使用该 \beamer 颜色的背景，即不在页眉页脚后方绘制背景矩形（将来引入页眉/页脚画布后可能改变）。
+
+  页眉宽度为整张纸宽。高度按上述方式自动确定。页眉在垂直模式下排版，关闭行间距，段间距设为零。
+
+  在本模板内部，|\ | 命令被改为插入逗号。
+
+  \example
+\begin{verbatim}
+\setbeamertemplate{headline}
+{%
+  \begin{beamercolorbox}{section in head/foot}
+    \vskip2pt\insertnavigation{\paperwidth}\vskip2pt
+  \end{beamercolorbox}%
+}
+\end{verbatim}
+
+  \begin{templateoptions}
+    \itemoption{default}{}
+    默认只是空页眉。要获得早期版本 \beamer\ 文档类的默认页眉，请使用 |compatibility| 主题。
+    \itemoption{infolines theme}{}
+    若加载了 |infolines| 外部主题，本选项可用（并被使用）。页眉显示当前节与小节。
+    \itemoption{miniframes theme}{}
+    若加载了 |miniframes| 外部主题，本选项可用（并被使用）。页眉显示各节，节下方带可点击的小帧。
+    \itemoption{sidebar theme}{}
+    若加载了 |sidebar| 外部主题且页眉高度（|sidebar| 主题的一个选项）非零，本选项可用（并被使用）。此时页眉是一条背景色为 |frametitle| 的空色条，徽标位于该色条左侧或右侧。
+    \itemoption{smoothtree theme}{}
+    若加载了 |smoothtree| 外部主题，本选项可用（并被使用）。页眉显示一棵“平滑”的导航树。
+    \itemoption{smoothbars theme}{}
+    若加载了 |smoothbars| 外部主题，本选项可用（并被使用）。显示 |miniframes| 页眉的“平滑”版本。
+    \itemoption{tree}{}
+    若加载了 |tree| 外部主题，本选项可用（并被使用）。页眉显示一棵导航树。
+    \itemoption{split theme}{}
+    若加载了 |split| 外部主题，本选项可用（并被使用）。页眉分为左右两部分：左侧显示节，右侧显示小节。
+    \itemoption{text line}{\marg{text}}
+    页眉大致作为一条普通文本行排版，内容为 \meta{text}。左右边距设置为与普通文本边距相同。\meta{text} 在一个 |\hbox| 内排版，而页眉通常在垂直模式下排版。
+  \end{templateoptions}
+
+  本模板内部可使用大量插入项：
+  \begin{itemize}
+    \iteminsert{\insertnavigation\marg{width}}
+    在模板中插入一条给定 \meta{width} 的水平导航栏。栏中列出各节，节下方为该节每一帧的小帧。
+
+    \iteminsert{\insertpagenumber}
+    向模板插入当前页码。
+
+    \iteminsert{\insertsection}
+    向模板插入当前节。
+
+    \iteminsert{\insertsectionnavigation}\marg{width}
+    插入一条包含所有节的垂直导航栏，高亮当前节。
+
+    \iteminsert{\insertsectionnavigationhorizontal}\marg{width}\marg{left insert}\marg{right insert}
+    插入一条包含所有节的水平导航栏，高亮当前节。\meta{left insert} 插入在各节左侧，\marg{right insert} 插入在右侧。通过插入三段弹性填充（|filll|），可将导航栏推到左侧或右侧。
+    \example
+\begin{verbatim}
+\insertsectionnavigationhorizontal{.5\textwidth}{\hskip0pt plus1filll}{}
+\end{verbatim}
+
+    \iteminsert{\insertshortauthor}\oarg{options}
+    向模板插入作者的短版本。文本排为一整行，用 |\\| 命令引入的换行被抑制。可给出以下 \meta{options}：
+    \begin{itemize}
+      \item
+      \declare{|width=|\meta{width}}
+      使文本放入给定尺寸的多行 minipage。默认仍抑制换行。
+      \item
+      \declare{|center|}
+      在以 |width| 选项创建的 minipage 内居中显示文本，而非左对齐。
+      \item
+      \declare{|respectlinebreaks|}
+      尊重由 |\\| 命令引入的换行。
+    \end{itemize}
+
+    \example
+    |\insertauthor[width={3cm},center,respectlinebreaks]|
+
+    \iteminsert{\insertshortdate}\oarg{options}
+    向模板插入日期的短版本。可给出与 |\insertshortauthor| 相同的选项。
+
+    \iteminsert{\insertshortinstitute}\oarg{options}
+    向模板插入单位的短版本。可给出与 |\insertshortauthor| 相同的选项。
+
+    \iteminsert{\insertshortpart}\oarg{options}
+    向模板插入部分名的短版本。可给出与 |\insertshortauthor| 相同的选项。
+
+    \iteminsert{\insertshorttitle}\oarg{options}
+    向模板插入文档标题的短版本。可给出与 |\insertshortauthor| 相同的选项。
+
+    \iteminsert{\insertshortsubtitle}\oarg{options}
+    插入文档副标题的短版本。可给出与 |\insertshortauthor| 相同的选项。
+
+    \iteminsert{\insertsubsection}
+    向模板插入当前小节。
+
+    \iteminsert{\insertsubsubsection}
+    向模板插入当前子小节。
+
+    \iteminsert{\insertsubsectionnavigation}\marg{width}
+    插入一条包含当前节所有小节的垂直导航栏，高亮当前小节。
+
+    \iteminsert{\insertsubsectionnavigationhorizontal}\marg{width}\marg{left insert}\marg{right insert}\newline
+    参见 |\insertsectionnavigationhorizontal|。
+
+    \iteminsert{\insertverticalnavigation}\marg{width}
+    向模板插入一条给定 \meta{width} 的垂直导航栏。栏中显示一份小型目录。各行用模板 |section in head/foot| 与 |subsection in head/foot| 排版。
+
+    \iteminsert{\insertframenumber}
+    向模板插入当前帧（非幻灯片）编号。
+
+    \iteminsert{\insertslidenumber}
+    向模板插入帧内当前幻灯片编号。
+
+    \iteminsert{\insertoverlaynumber}
+    向模板插入当前叠层计数器编号。它通常等于 |\insertslidenumber|，除非在 |frame| 环境中使用了叠层规格。
+
+    \iteminsert{\inserttotalframenumber}
+    向模板插入帧（非幻灯片）总数。该编号只有在 \TeX\ 第二次编译本文档后才正确。
+
+    \iteminsert{\insertmainframenumber}
+    向模板插入正文部分（|\appendix| 命令之前）的帧编号。该编号只有第二次编译后才正确。
+
+    \iteminsert{\insertappendixframenumber}
+    向模板插入附录部分（|\appendix| 命令之后）的帧编号。该编号只有第二次编译后才正确。
+
+    \iteminsert{\insertframestartpage}
+    插入当前帧第一页的页码。
+
+    \iteminsert{\insertframeendpage}
+    插入当前帧最后一页的页码。
+
+    \iteminsert{\insertsubsectionstartpage}
+    插入当前小节第一页的页码。
+
+    \iteminsert{\insertsubsectionendpage}
+    插入当前小节最后一页的页码。
+
+    \iteminsert{\insertsectionstartpage}
+    插入当前节第一页的页码。
+
+    \iteminsert{\insertsectionendpage}
+    插入当前节最后一页的页码。
+
+    \iteminsert{\insertpartstartpage}
+    插入当前部分第一页的页码。
+
+    \iteminsert{\insertpartendpage}
+    插入当前部分最后一页的页码。
+
+    \iteminsert{\insertpresentationstartpage}
+    插入演示文稿第一页的页码。
+
+    \iteminsert{\insertpresentationendpage}
+    插入演示文稿最后一页的页码（不含附录）。
+
+    \iteminsert{\insertappendixstartpage}
+    插入附录第一页的页码。若无附录，此编号为文档最后一页页码。
+
+    \iteminsert{\insertappendixendpage}
+    插入附录最后一页的页码。若无附录，此编号为文档最后一页页码。
+
+    \iteminsert{\insertdocumentstartpage}
+    插入 1。
+
+    \iteminsert{\insertdocumentendpage}
+    插入文档最后一页的页码（含附录）。
+    
+    |\usebeamertemplate*{page number in head/foot}| 插入一个可定制模板，例如显示当前帧号与帧总数。
+  \end{itemize}
+\end{element}
+
+\begin{element}{footline}\yes\yes\yes
+  本模板的行为与页眉完全相同。注意：目前 \beamer\ 会在帧文本底部与页脚顶部之间加入 4pt 间距，有时相当烦人。
+
+  \begin{templateoptions}
+    \itemoption{default}{}
+    默认是空页脚。注意：默认情况下导航符号\emph{不}属于页脚，而属于一个（不可见的）右侧栏。
+    \itemoption{infolines theme}{}
+    若加载了 |infolines| 外部主题，本选项可用（并被使用）。页脚显示作者姓名、报告标题等。
+    \itemoption{miniframes theme}{}
+    若加载了 |miniframes| 外部主题，本选项可用（并被使用）。根据加载 |miniframes| 主题时所用的具体选项，页脚可显示不同内容。
+    \itemoption{page number}{}
+    在页脚显示当前页码。
+    \itemoption{frame number}{}
+    在页脚显示当前帧号。
+    \itemoption{split}{}
+    若加载了 |split| 外部主题，本选项可用（并被使用）。页脚（与页眉一样）分为左右两部分：左侧显示作者姓名，右侧显示报告标题。
+    \itemoption{text line}{\marg{text}}
+    页脚大致作为一条普通文本行排版，内容为 \meta{text}。左右边距设置为与普通文本边距相同。\meta{text} 在一个 |\hbox| 内排版，而页眉通常在垂直模式下排版。在此类行中某处使用 |\strut| 命令或许是个好主意。
+  \end{templateoptions}
+
+  可使用与页眉相同的插入项。
+  
+\end{element}
+
+\begin{element}{page number in head/foot}\yes\yes\yes
+  这组 \beamer 颜色与字体用于排版页脚中的页码或帧号。
+  
+  该 \beamer 模板提供了在页脚中格式化页码或帧号的便捷方式。|infolines| 外部主题以及 |page number|、|frame number| 页脚主题使用它。它也可与 |miniframes|、|split| 外部主题搭配，但对这两者默认置空。
+  
+  \begin{templateoptions}
+    \itemoption{default}{} 默认选项为空。
+    
+    \itemoption{framenumber}{} 本选项插入当前帧号。
+    
+    \itemoption{totalframenumber}{} 除当前帧号外，本选项还显示帧总数。
+    
+    \itemoption{appendixframenumber}{} 本选项复刻 |appendixnumberbeamer| 宏包的行为。在 |\appendix| 命令之前的正文部分，显示当前帧号与正文部分帧总数；在附录中只显示附录内帧号与附录帧总数。
+
+    \itemoption{pagenumber}{} 显示当前页码。
+    
+    \itemoption{totalpagenumber}{} 除当前页码外，还显示总页数。
+  \end{templateoptions}
+   
+\end{element}
+
+\subsubsection{侧栏}
+
+侧栏是从页眉下端延伸到页脚上端的垂直区域。左侧可有一个侧栏，右侧也可有一个（甚至两边都有）。侧栏可显示目录，也可纯粹出于美观原因添加。
+
+安装侧栏模板时，必须用命令 |\setbeamersize| 配合选项 |sidebar width left| 或 |sidebar width right| 显式指定侧栏的水平尺寸。垂直尺寸自动确定。每个侧栏都有自己的背景画布，可用侧栏画布模板设置。
+
+加入一个一定宽度（比如 1\,cm）的侧栏，会使正文窄 1\,cm。侧栏内侧与正文外侧之间的距离（由 |\setbeamersize| 的 |text margin left| 选项及其右边距对应项指定）在安装侧栏时不会改变。
+
+内部上，侧栏作为页眉的一部分排版。\beamer\ 文档类记录六个尺寸，左右各三个：变量 |\beamer@leftsidebar|、|\beamer@rightsidebar| 存放侧栏的（水平）宽度；变量 |\beamer@leftmargin|、|\beamer@rightmargin| 存放侧栏与正文之间的距离；宏 |\Gm@lmargin|、|\Gm@rmargin| 存放从纸张边缘到正文边缘的距离。因此 |\beamer@leftsidebar| 与 |\beamer@leftmargin| 之和恰为 |\Gm@lmargin|。于是，若想把某段文字紧贴左侧栏，可写 |\hskip-\beamer@leftmargin| 到达该处。
+
+为方便起见，侧栏宽度及其页眉高度可分别通过宏 |\beamersidebarwidth|、|\beamerheadheight| 获得。
+
+\begin{element}{sidebar left}\yes\yes\yes
+  \colorfontparents{sidebar}
+  本模板用于排版左侧栏。如上所述，左侧栏尺寸用以下命令设置：
+
+\begin{verbatim}
+\setbeamersize{sidebar width left=2cm}
+\end{verbatim}
+
+  若侧栏过大，\beamer\ 不会自动裁剪。
+
+  侧栏排版时置于一个 |\vbox| 内。目前需自行设置 |\hsize|、|\parskip| 等。
+
+  \begin{templateoptions}
+    \itemoption{default}{}
+    安装空模板。
+    \itemoption{sidebar theme}{}
+    若外部主题 |sidebar| 以 |left| 选项加载，本选项可用。此时本选项被自动选中。侧栏中显示一份小型目录。
+  \end{templateoptions}
+\end{element}
+
+\begin{element}{sidebar right}\yes\yes\yes
+  \colorfontparents{sidebar}
+  本模板的工作方式与左侧栏模板相同。
+
+  \begin{templateoptions}
+    \itemoption{default}{}
+    默认右侧栏宽度为零。不过它仍显示导航符号；若安装了徽标，则在侧栏底部、向左探入正文显示。
+    \itemoption{sidebar theme}{}
+    若外部主题 |sidebar| 以 |right| 选项加载，本选项可用。此时本选项被自动选中。侧栏中显示一份小型目录。 % FIXME: unsure
+  \end{templateoptions}
+\end{element}
+
+\begin{element}{sidebar canvas left}\yes\no\no
+  与整体背景画布一样，本画布绘制在侧栏实际文本后方。本模板通常应插入一个与侧栏同尺寸的矩形；不过过高也不会报错或警告。调用本模板时，\beamer 颜色 |sidebar left| 已安装。
+
+  \begin{templateoptions}
+    \itemoption{default}{}
+    使用一块以 |sidebar.bg| 着色的大矩形作为侧栏画布。但若 |sidebar| 背景为空，则什么都不绘制，画布“透明”。
+
+    \itemoption{vertical shading}{\oarg{color options}}
+    安装垂直渐变背景。可给出以下 \meta{color options}：
+    \begin{itemize}
+    \item
+      \declare{|top=|\meta{color}} 指定侧栏顶部颜色。默认使用 \beamer 颜色 |palette primary| 前景色的 25\%。
+    \item
+      \declare{|bottom=|\meta{color}} 指定侧栏底部颜色（更确切地说，位于侧栏顶部下方一个页高的位置）。默认调用本命令时 |normal text| 的背景色。
+    \item
+      \declare{|middle=|\meta{color}} 指定侧栏中部颜色。给出本选项后，渐变从底部颜色经此颜色过渡到顶部颜色。
+    \item
+      \declare{|midpoint=|\meta{factor}} 指定在页面何处使用中间色。因子 |0| 为页面底部，|1| 为顶部；默认 |0.5|，即居中。
+    \end{itemize}
+    注意此处必须给出“真正的” \LaTeX\ 颜色。这往往需要先调用命令 |\usebeamercolor|，本命令才能使用。
+
+    还需注意，应在使用本选项之前先设置好侧栏宽度。
+
+    \example
+    一个时尚但不太实用的渐变：
+
+\begin{verbatim}
+{\usebeamercolor{palette primary}}
+\setbeamertemplate{sidebar canvas}[vertical shading]
+[top=palette primary.bg,middle=white,bottom=palette primary.bg]
+\end{verbatim}
+
+    \itemoption{horizontal shading}{\oarg{color options}}
+    安装水平渐变背景。可给出以下 \meta{color options}：
+    \begin{itemize}
+      \item
+      \declare{|left=|\meta{color}} 指定侧栏左侧颜色。
+      \item
+      \declare{|right=|\meta{color}} 指定侧栏右侧颜色。
+      \item
+      \declare{|middle=|\meta{color}} 指定侧栏中部颜色。
+      \item
+      \declare{|midpoint=|\meta{factor}} 指定在侧栏何处使用中间色。因子 |0| 为侧栏左侧，|1| 为右侧；默认 |0.5|，即居中。
+    \end{itemize}
+
+    \example
+    添加两根“立柱”
+
+\begin{verbatim}
+\setbeamersize{sidebar width left=0.5cm,sidebar width right=0.5cm}
+
+{\usebeamercolor{sidebar}}
+
+\setbeamertemplate{sidebar canvas left}[horizontal shading]
+[left=white,middle=sidebar.bg,right=white]
+\setbeamertemplate{sidebar canvas right}[horizontal shading]
+[left=white,middle=sidebar.bg,right=white]
+\end{verbatim}
+  \end{templateoptions}
+\end{element}
+
+\begin{element}{sidebar canvas right}\yes\no\no
+  与左侧完全相同。
+\end{element}
+
+\subsubsection{导航栏}
+\label{section-navigation-bars}
+
+许多主题会安装显示\emph{导航栏}的页眉或侧栏。尽管这些导航栏占用不少空间，但通常有两点用处：
+\begin{itemize}
+\item
+  让听众直观反馈报告已讲了多少、还有哪些未讲。缺少这种反馈时，听众往往会疑惑：你正在引入的某个内容，之后是否还会详细展开。
+\item
+  可点击导航栏的各个部分，直接“跳转”到所点击的部分。这在跳过报告某些部分时尤其有用；在“问答环节”想跳回某人问到的某一帧时也很方便。
+\end{itemize}
+
+可用以下选项“压缩”部分导航栏：
+
+\begin{classoption}{compress}
+  尽量缩小所有导航栏。例如，同一节导航栏中的所有小帧表示并排显示。通常，不同小节的表示分行显示。此外，节与小节导航被压缩到一行。
+\end{classoption}
+
+有些主题用 |\insertnavigation| 在页眉插入导航栏。栏中显示代表各帧的小图标（称“小帧”）。点击这种图标时会发生：
+\begin{itemize}
+\item
+  若点击当前帧之外的任一帧（图标），演示文稿跳转到所点帧的第一张幻灯片。
+\item
+  若点击当前帧且不在该帧最后一张幻灯片，跳转到该帧最后一张幻灯片。
+\item
+  若点击当前帧且已在最后一张幻灯片，跳转到该帧第一张幻灯片。
+\end{itemize}
+
+按上述规则你可以：
+\begin{itemize}
+\item
+  在别处单击某帧，跳转到该帧开头。
+\item
+  在别处双击某帧，跳转到该帧末尾。
+\item
+  单击当前帧，跳过其剩余部分。
+\end{itemize}
+
+我们也曾尝试让跳转到已访问过的帧时自动跳到该帧最后一张幻灯片，但结果比预期更令人困惑。当前实现下，双击总是把你带到一张幻灯片末尾，无论你从何处“来”。
+
+\begin{element}{mini frames}\semiyes\no\no
+  这是父模板，子模板为 |mini frame| 与 |mini frame in current subsection|。
+
+  \example
+  |\setbeamertemplate{mini frames}[box]|
+
+  \begin{templateoptions}
+    \itemoption{default}{}
+    以小圆圈作为小帧。
+    \itemoption{box}{}
+    以小矩形作为小帧。
+    \itemoption{tick}{}
+    以小竖条作为小帧。
+  \end{templateoptions}
+\end{element}
+
+\begin{element}{mini frame}\yes\yes\yes
+  本模板用于在导航栏中渲染当前帧的小帧。
+
+  模板宽度被忽略。多个小帧并排显示时，其位置依据 \beamer 尺寸 |mini frame size| 与 |mini frame offset| 计算。如何更改它们，见命令 |\setbeamersize|。
+\end{element}
+
+\begin{element}{mini frame in current subsection}\yes\no\no
+  本模板用于渲染当前小节中除当前帧外各帧的小帧。调用本模板前已安装的 \beamer 颜色/字体 |mini frame| 被使用。
+\end{element}
+
+\begin{element}{mini frame in other subsection}\yes\no\no
+  本模板用于渲染来自当前小节之外其他小节各帧的小帧。
+  \begin{templateoptions}
+    \itemoption{default}{\oarg{percentage}}
+    默认情况下，本模板显示 |mini frame in current subsection|，只是先把颜色改为 |fg!|\meta{percentage}|!bg|。默认 \meta{percentage} 为 50\%。
+
+    \example
+    要让当前小节之外的帧呈现极“淡”的效果，可用：
+
+\begin{verbatim}
+\setbeamertemplate{mini frame in other subsection}[default][20]
+\end{verbatim}
+
+    \example
+    要以同样方式渲染当前帧之外的所有小帧，使用
+\begin{verbatim}
+\setbeamertemplate{mini frame in other subsection}[default][100]
+\end{verbatim}
+  \end{templateoptions}
+\end{element}
+
+有些主题在导航栏中显示节和/或小节。点击导航栏中的某节或小节，即跳转到该节。若某节以 |\tableofcontents[currentsection]| 开头，点击该节尤其有用，因为可借此跳转到不同小节。
+
+\begin{element}{section in head/foot}\yes\yes\yes
+  本节条目出现在页眉或页脚时，用本模板渲染。\beamer 颜色的背景通常用作页眉中显示各节条目整个“区域”的背景。通常不能自行使用本模板，因为插入项 |\insertsectionhead| 只有在页眉排版一节列表时才被正确设置。
+
+  默认模板只插入节名。以下插入项可用于本模板：
+  \begin{itemize}
+    \iteminsert{\insertsectionhead}
+    插入要在导航栏中排版的节名。
+
+    \iteminsert{\insertsectionheadnumber}
+    插入要在导航栏中排版的节号。
+
+    \iteminsert{\insertpartheadnumber}
+    插入要在导航栏中排版的当前节或小节所属部分的编号。
+  \end{itemize}
+\end{element}
+
+\begin{element}{section in head/foot shaded}\yes\no\no
+  对当前以阴影显示的节，用本模板替代 |section in head/foot| 排版。这种阴影通常施加于除当前节外的所有节。
+
+  注意本模板\emph{没有}自己的颜色与字体。调用本模板时，\beamer 字体与颜色 |section in head/foot| 已设置。随后在模板开头，通常会更改当前颜色或启动一个 |colormixin| 环境。
+
+  \begin{templateoptions}
+    \itemoption{default}{\oarg{percentage}}
+    默认模板把当前颜色改为 |fg!|\meta{percentage}|!bg|，使当前颜色“淡化”或“变灰”。默认百分比为 |50|。
+
+    \example
+    可用以下命令使阴影条目非常“浅”：
+
+\begin{verbatim}
+\setbeamertemplate{section in head/foot shaded}[default][20]
+\end{verbatim}
+  \end{templateoptions}
+\end{element}
+
+\begin{element}{section in sidebar}\yes\yes\yes
+  本节条目出现在侧栏时（通常作为其中小型目录的一部分），用本模板渲染。\beamer 颜色的背景用作条目背景。与 |section in head/foot| 一样，通常不能自行使用本模板；应使用 |\insertsectionhead| 插入要排版的节名。
+
+  与其他模板不同，本模板未安装默认设置。
+
+  \begin{templateoptions}
+    \itemoption{sidebar theme}{}
+    本模板仅在加载 |sidebar| 外部主题时可用；它插入一条带 \beamer 颜色前景与背景的色条，显示节名。色条宽度与整个侧栏相同。
+  \end{templateoptions}
+
+  可使用与 |section in head/foot| 相同的插入项。
+\end{element}
+
+\begin{element}{section in sidebar shaded}\yes\yes\no
+  对当前以阴影显示的节，用本模板替代 |section in sidebar| 排版。这种阴影通常施加于除当前节外的所有节。
+
+  与 |section in head/foot shaded| 不同，本模板\emph{拥有}自己的 \beamer 颜色。
+
+  \begin{templateoptions}
+    \itemoption{sidebar theme}{}
+    与非阴影版本相同，只是使用不同的 \beamer 颜色。
+  \end{templateoptions}
+\end{element}
+
+\begin{element}{subsection in head/foot}\yes\yes\yes
+  本模板的行为与 |section in head/foot| 完全相同，只是用于小节。
+  \begin{itemize}
+    \iteminsert{\insertsubsectionhead}
+    作用同 |\insertsectionhead|。
+
+    \iteminsert{\insertsubsectionheadnumber}
+    作用同 |\insertsectionheadnumber|。
+  \end{itemize}
+\end{element}
+
+\begin{element}{subsection in head/foot shaded}\yes\no\no
+  本模板的行为与 |section in head/foot shaded| 完全相同，只是用于小节。
+  \begin{templateoptions}
+    \itemoption{default}{\oarg{percentage}}
+    作用同节的对应选项。
+
+    \example
+\begin{verbatim}
+\setbeamertemplate{section in head/foot shaded}[default][20]
+\setbeamertemplate{subsection in head/foot shaded}[default][20]
+\end{verbatim}
+  \end{templateoptions}
+\end{element}
+
+\begin{element}{subsection in sidebar}\yes\yes\yes
+  本模板的行为与 |section in sidebar| 完全相同，只是用于小节。
+\end{element}
+
+\begin{element}{subsection in sidebar shaded}\yes\no\no
+  本模板的行为与 |section in sidebar shaded| 完全相同，只是用于小节。
+\end{element}
+
+\begin{element}{subsubsection in head/foot}\yes\yes\yes
+  本模板的行为与 |section in head/foot| 完全相同，只是用于子小节。目前默认主题未使用它。
+  \begin{itemize}
+    \iteminsert{\insertsubsubsectionhead}
+    作用同 |\insertsectionhead|。
+
+    \iteminsert{\insertsubsubsectionheadnumber}
+    作用同 |\insertsectionheadnumber|。
+  \end{itemize}
+\end{element}
+
+\begin{element}{subsubsection in head/foot shaded}\yes\no\no
+  本模板的行为与 |section in head/foot shaded| 完全相同，只是用于子小节。
+  \begin{templateoptions}
+    \itemoption{default}{\oarg{percentage}}
+    作用同节的对应选项。
+  \end{templateoptions}
+\end{element}
+
+\begin{element}{subsubsection in sidebar}\yes\yes\yes
+  本模板的行为与 |section in sidebar| 完全相同，只是用于子小节。
+\end{element}
+
+\begin{element}{subsubsection in sidebar shaded}\yes\no\no
+  本模板的行为与 |section in sidebar shaded| 完全相同，只是用于子小节。
+\end{element}
+
+点击导航栏中的文档标题（并非所有主题都显示），会跳转到演示文稿第一张幻灯片（通常是标题页），\emph{除非}你已在第一张幻灯片。在第一张幻灯片上，点击文档标题会跳转到演示文稿末尾（若有）。因此\emph{双击}导航栏中的文档标题即可跳到末尾。
+
+\subsubsection{导航符号}
+\label{section-navigation-symbols}
+
+\begingroup
+\makeatletter
+\newcommand{\beamer@linkspace}[1]{}
+\renewcommand{\Acrobatmenu}[2]{}
+\renewcommand{\usebeamercolor}[2][]{\color{.!20}}
+\makeatother
+
+导航符号是默认在 |beamer| 模式下每张幻灯片上显示的小图标。显示以下符号：
+\begin{description}
+\item[{\makebox[0.7cm][l]{\insertslidenavigationsymbol}}]
+  幻灯片图标，绘为单个矩形。其左右各显示一个左、右箭头。\newline
+  若阅读器支持，点击幻灯片图标会弹出窗口，可输入要跳转到的幻灯片编号。
+\item[{\makebox[0.7cm][l]{\insertframenavigationsymbol}}]
+  帧图标，绘为三个“上下叠放”的幻灯片图标。本符号两侧有箭头。\newline
+  点击帧图标左侧跳转到该帧第一张幻灯片，点击右侧跳转到该帧最后一张幻灯片（这在跳过叠层时有用）。
+\item[{\makebox[0.7cm][l]{\insertsubsectionnavigationsymbol}}]
+  小节图标，绘为目录中高亮的小节条目。本符号两侧有箭头。\newline
+  点击小节图标左侧跳转到该小节第一张幻灯片，点击右侧跳转到最后一张。
+\item[{\makebox[0.7cm][l]{\insertsectionnavigationsymbol}}]
+  节图标，绘为目录中高亮的节条目（连同其所有小节）。本符号两侧有箭头。\newline
+  点击节图标左侧跳转到该节第一张幻灯片，点击右侧跳转到最后一张。
+\item[{\makebox[0.7cm][l]{\insertdocnavigationsymbol}}]
+  演示文稿图标，绘为完全高亮的目录；另有附录图标，绘为只含一节、完全高亮的目录。（该图标仅在有附录时显示。）\newline
+  点击演示文稿图标左侧跳转到第一张幻灯片，点击右侧跳转到演示文稿最后一张幻灯片。但这\emph{不}包含附录。点击附录图标左侧跳转到附录第一张幻灯片，点击右侧跳转到附录最后一张。
+\item[{\makebox[0.7cm][l]{\insertbackfindforwardnavigationsymbol}}]
+  后退与前进图标，绘为环形箭头；以及“搜索”图标，绘为侦探的放大镜。\newline
+  若阅读器支持，点击后退/前进符号跳转到此前访问过的幻灯片；点击搜索图标弹出窗口，可输入搜索字符串。找到后，阅读器将跳转到该字符串。
+\end{description}
+\endgroup
+
+点击图标旁的左箭头，始终跳转到上一张幻灯片、帧、小节或节（的最后一张幻灯片）；点击右箭头，始终跳转到下一张幻灯片、帧、小节或节（的第一张幻灯片）。
+
+可通过调整 |navigation symbols| 模板减少所显示图标的数量或其布局。
+
+\begin{element}{navigation symbols}\yes\yes\yes
+  主题在应显示导航符号处以“三星模式”调用本模板。“三星模式”指使用命令 |\usebeamertemplate***|。
+
+  注意：虽然这些符号\emph{看起来}像页脚的一部分，但它们更多属于一个不可见的右侧栏。
+
+  \begin{templateoptions}
+    \itemoption{default}{}
+    水平排列导航符号。
+    \itemoption{horizontal}{}
+    默认选项的别名。
+    \itemoption{vertical}{}
+    垂直排列导航符号。
+    \itemoption{only frame symbol}{}
+    只显示用于导航帧的符号。
+  \end{templateoptions}
+
+  \example
+  以下命令抑制所有导航符号：
+\begin{verbatim}
+\setbeamertemplate{navigation symbols}{}
+\end{verbatim}
+
+  本模板内部可使用以下插入项：
+  \begin{itemize}
+    \iteminsert{\insertslidenavigationsymbol}
+    插入幻灯片导航符号，即幻灯片符号（矩形）连同其左右超链接箭头。
+
+    \iteminsert{\insertframenavigationsymbol}
+    插入帧导航符号。
+
+    \iteminsert{\insertsubsectionnavigationsymbol}
+    插入小节导航符号。
+
+    \iteminsert{\insertsectionnavigationsymbol}
+    插入节导航符号。
+
+    \iteminsert{\insertdocnavigationsymbol}
+    插入演示文稿导航符号以及（如有必要）附录导航符号。
+
+    \iteminsert{\insertbackfindforwardnavigationsymbol}
+    插入后退、搜索、前进导航符号。
+  \end{itemize}
+\end{element}
+
+\subsubsection{徽标}
+
+安装徽标使用以下命令：
+
+\begin{command}{\logo\marg{logo text}}
+  \meta{logo text} 通常是包含图形的命令，但也可以是任意文字。徽标插入位置由当前主题决定；（目前）不能直接指定该位置。
+
+  \example
+\begin{verbatim}
+\pgfdeclareimage[height=0.5cm]{logo}{tu-logo}
+\logo{\pgfuseimage{logo}}
+\end{verbatim}
+
+  \example
+\begin{verbatim}
+\logo{\includegraphics[height=0.5cm]{logo.pdf}}
+\end{verbatim}
+
+  目前该命令的作用只是设置 |logo| 模板。未来可能实现更复杂的效果。
+
+  \articlenote
+  本命令无效。
+
+  \begin{element}{logo}\yes\yes\yes
+    本模板用于渲染徽标。
+  \end{element}
+
+  可用以下插入项在某处插入徽标：
+  \begin{itemize}
+    \iteminsert{\insertlogo}
+    在当前位置插入徽标。本命令与 |\usebeamertemplate*{logo}| 效果相同。
+  \end{itemize}
+\end{command}
+
+\subsubsection{帧标题}
+
+帧标题醒目地显示在帧顶部，可用以下命令指定：
+
+\begin{command}{\frametitle\sarg{overlay specification}\oarg{short frame title}\marg{frame title text}}
+  若标题是完整句子，应以句号结尾；否则不加句号。\meta{short frame title} 通常不显示，但可通过 |\insertshortframetitle| 命令取用。\meta{overlay specification} 主要用于在 |article| 模式下抑制帧标题。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \frametitle{A Frame Title is Important.}
+  \framesubtitle{Subtitles are not so important.}
+
+  Frame contents.
+\end{frame}
+\end{verbatim}
+
+  若当前帧使用 |allowframebreaks| 选项，会在 \meta{frame title text} 末尾自动附加续篇文字（如“(cont.)”或类似文字，取决于模板 |frametitle continuation|），与标题以空格分隔。
+
+  \beamernote
+  遇到命令 |\frametitle| 时并不会立即排版帧标题。命令参数先存于内部，帧标题仅在整帧读完后才排版。这样既可取用 \meta{frame title text}，也可取用可能由 |\framesubtitle| 命令引入的 \meta{subframe title text}。
+
+  \articlenote
+  默认情况下，本命令在 |article| 模式下新建一段，标题为 \meta{frame title text}。使用 \meta{overlay specification} 便于偶尔抑制某个帧标题。若想在 |article| 模式下抑制\emph{所有}帧标题，使用 |\mode<article>{\setbeamertemplate{frametitle}{}}|。
+
+  \begin{element}{frametitle}\yes\yes\yes
+    \colorfontparents{titlelike}
+
+    排版帧标题与副标题时，调用本模板，此时 \beamer 颜色与字体 |frametitle| 已设置。调用命令 |\frametitle| 或 |\framesubtitle| 时\emph{不会}调用本模板；而是在整帧完全读完后调用。在此之前，帧标题与副标题文字存放在专门位置。这样模板被调用时，两个插入项都已正确设置。所得的 \TeX 盒子随后被巧妙地放回帧顶部。
+
+    \begin{templateoptions}
+      \itemoption{default}{\oarg{alignment}}
+      使用 \beamer 颜色 |frametitle| 与 \beamer 字体 |frametitle| 排版帧。副标题用颜色与字体 |framesubtitle| 置于下方。若颜色 |frametitle| 有背景，则在标题后放置一条横跨整帧宽度的背景条。副标题的背景色被忽略。\meta{alignment} 传给 |beamercolorbox| 环境。常用选项有 |left|、|center|、|right|。特殊地，|right| 选项使帧标题左边距略大于常规值，从而标题更靠近帧中部。
+
+      \itemoption{shadow theme}{}
+      本选项在加载外部主题 |shadow| 时可用。它把帧标题绘制在 |frametitle| 与 |frametitle right| 背景色之间的水平渐变之上。副标题（若有）也置于该条上。条下方绘制一条“阴影”。
+
+      \itemoption{sidebar theme}{}
+      本选项在加载外部主题 |sidebar| 且页眉高度未设为 0pt（可用 |sidebar| 主题选项设置）时可用。使用本选项时，帧标题置于页眉的一个矩形区域内（借用某种“负空间”把帧标题抬入该区域）。颜色 |frametitle| 的背景不被使用；此时这是页眉模板的职责。
+
+      \itemoption{smoothbars theme}{}
+      本选项在加载外部主题 |smoothbars| 时可用。它把帧标题排版在一条带 |frametitle| 背景色的彩色条上。条的上下边缘平滑过渡到上下背景。
+
+      \itemoption{smoothtree theme}{}
+      同 |smoothbars theme|，只是用于 |smoothtree| 主题。
+    \end{templateoptions}
+
+    本模板可使用以下命令：
+    \begin{templateinserts}
+      \iteminsert{\insertframetitle} 得到帧标题。
+      \iteminsert{\insertframesubtitle} 得到帧副标题。
+    \end{templateinserts}
+  \end{element}
+\end{command}
+
+
+\begin{command}{\framesubtitle\sarg{overlay specification}\marg{frame subtitle text}}
+  若存在，副标题以较小字体显示在主标题下方。与 |\frametitle| 命令一样，本命令可出现在帧中任意位置，因为帧标题实际上要等其余所有内容排版完才排版。
+
+  \example
+\begin{verbatim}
+\begin{frame}
+  \frametitle<presentation>{Frame Title Should Be in Uppercase.}
+  \framesubtitle{Subtitles can be in lowercase if they are full sentences.}
+
+  Frame contents.
+\end{frame}
+\end{verbatim}
+
+  \articlenote
+  默认情况下，副标题在 |article| 模式下不以任何方式显示。
+
+  \begin{element}{framesubtitle}\no\yes\yes
+    \colorfontparents{frametitle}
+    本元素为副标题提供颜色与字体，但不提供模板。排版副标题是 |frametitle| 模板的职责。
+  \end{element}
+\end{command}
+
+默认情况下，一张幻灯片的所有内容垂直居中。可用以下文档类选项更改：
+
+\begin{classoption}{t}
+  将幻灯片文字置于（垂直）顶部。对应垂直“顶对齐”。可用 |c| 或 |b| 选项对个别帧覆盖。
+\end{classoption}
+
+\begin{classoption}{c}
+  将幻灯片文字置于（垂直）中部。这是默认值。可用 |t| 或 |b| 选项对个别帧覆盖。
+\end{classoption}
+
+\subsubsection{背景}
+\label{section-canvas}
+\label{section-background}
+
+每一帧都有一个\emph{背景}，顾名思义就是“位于一切内容之后”。背景是一个出人意料地复杂的对象：在 \beamer 中，它由一个\emph{背景画布}和\emph{主背景}组成。
+
+背景画布可想象成一块大区域，所有内容（主背景及其他一切）都绘制其上。默认情况下，该画布是填满整帧的大矩形，颜色为 \beamer 颜色 |background canvas| 的背景色。由于该颜色继承自 |normal text|，更改正常文本的背景色即可更改画布颜色。
+
+\example
+以下命令把背景色改为浅红。
+\begin{verbatim}
+\setbeamercolor{normal text}{bg=red!20}
+\end{verbatim}
+
+画布不必是单色；也可安装渐变，甚至设为透明。若想把幻灯片并入其他文档，设为透明是个好主意。
+
+\example
+以下命令使背景画布透明：
+\begin{verbatim}
+\setbeamercolor{background canvas}{bg=}
+\end{verbatim}
+
+\begin{element}{background canvas}\yes\yes\yes
+  \colorparents{normal text}
+  模板被插入到“一切内容之后”。模板通常是一些 \TeX 命令，产生高度为 |\paperheight|、宽度为 |\paperwidth| 的矩形。
+
+  \begin{templateoptions}
+    \itemoption{default}{}
+    安装一个带背景色的大矩形。若背景为空，画布即“透明”。由于 |background canvas| 继承自 |normal text|，可通过更改 \beamer 颜色 |normal text| 的背景来更改默认画布颜色。但若要使画布透明，只需把画布背景设空；正常文本背景保持白色。
+
+    \itemoption{vertical shading}{\oarg{color options}}
+    安装垂直渐变背景。\emph{慎用：背景渐变往往分散注意力！}可给定以下 \meta{color options}：
+    \begin{itemize}
+      \item
+      \declare{|top=|\meta{color}} 指定页面顶部颜色。默认使用 \beamer 颜色 |palette primary| 前景色的 25\%。
+      \item
+      \declare{|bottom=|\meta{color}} 指定页面底部颜色。默认使用调用本命令时 |normal text| 的背景色。
+      \item
+      \declare{|middle=|\meta{color}} 指定页面中部颜色。若给定本选项，渐变由底部颜色过渡到该颜色，再过渡到顶部颜色。
+      \item
+      \declare{|midpoint=|\meta{factor}} 指定中部颜色用于页面的哪一点。因子 |0| 为页面底部，因子 |1| 为顶部；默认 |0.5|，即中部。
+    \end{itemize}
+  \end{templateoptions}
+\end{element}
+
+主背景绘制在背景画布之上。可用于给每一帧添加网格、一张大背景图或其他内容。若打算用 PNG 图片作背景图，请使用带 alpha 通道的图片，以避免部分 PDF 阅读器出现透明问题。
+
+\begin{element}{background}\yes\yes\yes
+  \colorparents{background canvas}
+  模板被插入到“一切内容之后、但在背景画布之上”。用于图片、网格或任何不一定填满整个背景的内容。排版本模板时，\beamer 颜色与字体 |background| 已设置。
+
+  \begin{templateoptions}
+    \itemoption{default}{} 为空。
+
+    \itemoption{grid}{\oarg{grid options}}
+    在背景上放置网格。可给定以下 \meta{grid options}：
+    \begin{itemize}
+      \item
+      \declare{|step=|\meta{dimension}} 指定网格线间距。默认 0.5\,cm。
+      \item
+      \declare{|color=|\meta{color}} 指定网格线颜色。默认 10\% 前景色。
+    \end{itemize}
+  \end{templateoptions}
+\end{element}
+
+
+\subsection{帧与边距尺寸}
+
+帧的尺寸实际上是 \beamer 演示文稿的“纸张尺寸”，且可变。默认 128\,mm × 96\,mm，长宽比 4:3，正是如今多数投影仪支持的比例。以全屏尺寸显示幻灯片是演示程序（如 |acroread|、|xpdf|、|okular| 或 |evince|）的职责。使用较小“纸张尺寸”的主要好处是：可以按自然字号使用所有常规字体。特别是，插入带 11pt 标注的图形后，演示时标注大小也会适中。
+
+要更改“纸张尺寸”和长宽比，可使用以下文档类选项：
+
+\begin{classoption}{aspectratio=2013}
+  设置长宽比 20:13，帧尺寸 140\,mm × 91\,mm。
+\end{classoption}
+
+\begin{classoption}{aspectratio=1610}
+  设置长宽比 16:10，帧尺寸 160\,mm × 100\,mm。
+\end{classoption}
+
+\begin{classoption}{aspectratio=169}
+  设置长宽比 16:9，帧尺寸 160\,mm × 90\,mm。
+\end{classoption}
+
+\begin{classoption}{aspectratio=149}
+  设置长宽比 14:9，帧尺寸 140\,mm × 90\,mm。
+\end{classoption}
+
+\begin{classoption}{aspectratio=141}
+  设置长宽比 1.41:1，帧尺寸 148.5\,mm × 105\,mm。
+\end{classoption}
+
+\begin{classoption}{aspectratio=54}
+  设置长宽比 5:4，帧尺寸 125\,mm × 100\,mm。
+\end{classoption}
+
+\begin{classoption}{aspectratio=43}
+  默认长宽比与帧尺寸。无需指定本选项。
+\end{classoption}
+
+\begin{classoption}{aspectratio=32}
+  设置长宽比 3:2，帧尺寸 135\,mm × 90\,mm。
+\end{classoption}
+
+\begin{classoption}{aspectratio=xxxx}
+  允许用户自行设置长宽比。所得帧高度采用默认值 96\,mm，宽度按所需长宽比相应计算。
+
+  自定义长宽比可取二至四位数字，解释方式如下例：
+  \begin{itemize}
+    \item 两位数字：|aspectratio=42| 读作 4:2
+    \item 三位数字：|aspectratio=137| 读作 13:7（例如始终为横版）
+    \item 四位数字：|aspectratio=1024| 读作 10:24
+  \end{itemize}
+\end{classoption}
+
+\begin{command}{\insertaspectratio}
+  可通过宏 |\insertaspectratio| 获取演示文稿的长宽比。若要生成多种不同长宽比的演示文稿，并希望检查当前使用的值（例如据此选择不同背景图），这一点很有用。
+\end{command}
+
+除使用这些选项外，不应更改“纸张尺寸”。不过\emph{可以}更改左右边距，默认为 1\,cm。更改时应使用以下命令：
+
+\begin{command}{\setbeamersize\marg{options}}
+  可给定以下 \meta{options}：
+  \begin{itemize}
+  \item
+    \declare{|text margin left=|\meta{\TeX\ dimension}} 设置新的左边距。它不含左侧栏，即左侧栏右边缘到文本左边缘的距离。
+  \item
+    \declare{|text margin right=|\meta{\TeX\ dimension}} 设置新的右边距。
+  \item
+    \declare{|sidebar width left=|\meta{\TeX\ dimension}} 设置左侧栏宽度。目前本命令应在为侧栏画布安装渐变\emph{之前}给出。
+  \item
+    \declare{|sidebar width right=|\meta{\TeX\ dimension}} 设置右侧栏宽度。
+  \item
+    \declare{|description width=|\meta{\TeX\ dimension}} 设置描述标签的默认宽度，见 Section~\ref{section-descriptions}。
+  \item
+    \declare{|description width of=|\meta{text}} 把描述标签默认宽度设为 \meta{text} 的宽度，见 Section~\ref{section-descriptions}。
+  \item
+    \declare{|mini frame size=|\meta{\TeX\ dimension}} 设置导航栏中小帧的尺寸。两个小帧图标并排显示时，其左端相距 \meta{\TeX\ dimension}。
+  \item
+    \declare{|mini frame offset=|\meta{\TeX\ dimension}} 设置一个附加垂直偏移，在垂直排列小帧时加到小帧尺寸上。
+  \end{itemize}
+
+  \articlenote
+  本命令在 |article| 模式下无效。
+\end{command}
+
+
+\subsection{限制帧的幻灯片数}
+\label{section-restriction}
+
+一帧内幻灯片数自动计算。若帧内任一叠层规范中提到的最大数字为 4，则生成四张幻灯片（尽管像 |<4->| 这样的规范可能暗示可能有四张以上幻灯片）。
+
+也可以“手动”指定帧内幻灯片数：给 |\frame| 命令传递一个叠层规范，帧将只包含该参数指定的幻灯片。看下例。
+
+\begin{verbatim}
+\begin{frame}<1-2,4->
+  This is slide number \only<1>{1}\only<2>{2}\only<3>{3}%
+  \only<4>{4}\only<5>{5}.
+\end{frame}
+\end{verbatim}
+
+本命令生成一张含四张幻灯片的帧。第一张含文字“This is slide number~1”，第二张含“…2”，第三张含“…4”，第四张含“…5”。
+
+有用的规范是 |<0>|，使帧完全不含幻灯片。例如 |\begin{frame}<handout:0>| 使帧在讲义版中被抑制，而在所有其他版本中正常显示。另一个有用规范是 |<beamer>|，使帧在 |beamer| 模式下正常显示，而在所有其他版本中被抑制。
+
+用 |<0>| 隐藏的帧行为同 |noframenumbering| 选项，不计入帧数（这仅在未指定模式时适用，例如对 |<all:0>| 不适用）。

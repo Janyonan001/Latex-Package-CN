@@ -1,0 +1,392 @@
+\newpage
+
+\section{编写约定、最佳实践和常见错误}
+\subsection{为对象分配名称}
+
+\textbf{注意:}某些变量，例如 \tkzname{z}、 \tkzname{L}、 \tkzname{T} 等，已保留用于存储几何对象。重新分配其中任何一个（例如， \tkzname{L = 4}）将覆盖其内容并破坏系统。
+%Certain variables such as \tkzname{z}, \tkzname{L}, \tkzname{T}, etc. are reserved for storing geometric objects.
+%Reassigning one of them (e.g., \tkzname{L = 4}) will overwrite its content and disrupt the system.
+
+点是特殊情形：它们必须存储在表\tkzname{z} 中 。对于所有其他几何对象，强烈建议遵循预定义的变量名。避免混用命名约定或自创标识符，因为这可能导致不可预测的行为。
+%Points are a special case: they must be stored in the table \tkzname{z}.
+%For all other geometric objects, it is strongly recommended to follow the predefined variable names.
+%Avoid mixing naming conventions or inventing your own identifiers, as this may lead to unpredictable behavior.
+
+\vspace{1em}
+\tkzRHand{\textcolor{red}{警告}}: 请勿将 \texttt{point}、\texttt{line}、\texttt{circle}、\texttt{path}、\texttt{triangle} 等名称用作变量名。这些标识符由 \tkzNamePack{tkz-elements} 在内部保留，用于表示对象构造函数。
+%Do not reuse names such as \texttt{point}, \texttt{line}, \texttt{circle}, \texttt{path}, \texttt{triangle}, etc., as variable names.
+%These identifiers are reserved internally by \tkzNamePack{tkz-elements} to represent object constructors.
+
+\vspace{1em}
+以下是保留类及其默认变量名的列表：
+%Below is the list of reserved classes and the default variable names associated with them:
+\label{list of reserved classes}
+
+\vspace{1em}
+\textcolor{red}{\directlua{
+local variables = {"A", "C", "CO", "F", "PF", "L", "LP", "M", "O", "P", "PA", "z", "Q", "R", "RP", "S", "T", "V"}
+local modules = {"angle", "circle",  "conic", "fct", "pfct",  "line", "list\\_point", "matrix", "occs", "parallelogram", "path",  "point", "quadrilateral", "rectangle", "regular\\_polygon", "square",  "triangle", "vector"}
+  for i = 1, utils.table_getn(modules) do
+    local class = modules[i]
+    local var   = variables[i]
+    tex.sprint( class.. "  -->  ".. var.."\\\\")
+  end
+} }
+
+\subsection{最佳实践}
+
+最好使用方法——或者更好的是，对象属性——而不是独立函数。
+%It is preferable to use methods—or better yet, object attributes—rather than standalone functions
+.
+例如，要确定线段 $AB$ 的中点，以前可以这样写：
+
+|z.m = midpoint(z.A, z.B)|。现在这被认为是不正确的：您必须使用 
+
+|z.m = tkz.midpoint(z.A, z.B)|. 
+
+然而，推荐的方法是先用以下方式定义线段：
+
+|L.AB = line(z.A, z.B)|，然后再使用该属性：
+
+|z.m = line(z.A, z.B).mid|. 如果你不重用该行，像 |z.m = line(z.A, z.B).mid| 这样的单行代码也是可以接受的。
+
+
+%For example, to determine the midpoint of a segment $AB$, iit was previously possible to write:
+%
+%|z.m = midpoint(z.A, z.B)|.  This is now considered incorrect: you must use
+%
+%|z.m = tkz.midpoint(z.A, z.B)|.
+%
+%However, the recommended approach is to define the segment first with:
+%
+%|L.AB = line(z.A, z.B)|, and then use the attribute:
+%
+%|z.m = line(z.A, z.B).mid|. If you don't reuse the line, a one-liner like |z.m = line(z.A, z.B).mid| is acceptable.
+
+\vspace{12pt}
+同样，可能有人会想写 |L.bi = tkz.bisector(z.A, z.B, z.C)| 来获取顶点 $𝐴$ 处的角平分线。与前面的例子一样，这种写法已不再有效。现在您必须使用：
+%Similarly, it may have been tempting to write |L.bi = tkz.bisector(z.A, z.B, z.C)| to obtain the angle bisector at vertex $A$. As in the previous example, this is no longer valid. You must now use:
+
+|L.bi = tkz.bisector(z.A, z.B, z.C)|，因为所有独立函数都已归入 |tkz| 模块。
+
+更好的做法是使用以下方式定义三角形 $𝐴𝐵𝐶$：
+
+|T.ABC = triangle(z.A, z.B, z.C)| 然后通过以下方式访问角平分线：
+
+|L.bi = T.ABC:bisector(z.A)| 或直接：
+
+|L.bi = triangle(z.A, z.B, z.C):bisector(z.A)|.
+
+%|L.bi = tkz.bisector(z.A, z.B, z.C)|, as all standalone functions have been grouped under the |tkz| module.
+%
+%A better practice is to define the triangle $ABC$ using:
+%
+%|T.ABC = triangle(z.A, z.B, z.C)| and then access the bisector via:
+%
+%|L.bi = T.ABC:bisector(z.A)| or directly:
+%
+%|L.bi = triangle(z.A, z.B, z.C):bisector(z.A)|.
+
+\subsection{常见错误与最佳实践}
+
+\vspace{1em}
+\tkzRHand{\textcolor{red}{第二次警告}}: 让我们来看看错误赋值的后果。下面这个例子非常简单：我们定义了两个点$A$和$B$，通过这两点的直线$(AB)$，以及一条与第一条直线在其中一点处正交的直线。为了定义这些对象，我们使用两个表（或类）： \tkzname{z} 和  \tkzname{L}。
+%Let's examine the consequences of incorrect assignments. The following example is very simple: we define two points, the line passing through them, and a line orthogonal to the first at one of the points. To define these objects, we use two tables (or classes): \tkzname{z} and \tkzname{L}.
+
+以下是正确的代码：%Here is the correct code:
+\begin{mybox}{}
+\begin{tkzexample}[latex=.5\textwidth]
+\directlua{
+  z.A = point(1, 2)
+  z.B = point(3, -1)
+  L.AB = line(z.A, z.B)
+  -- blunders
+  L.ortho = L.AB:ortho_from(z.B)
+  z.C = L.ortho.pb
+}
+\begin{tikzpicture}[scale = .75]
+  \tkzGetNodes
+  \tkzDrawLines(A,B B,C)
+  \tkzDrawPoints(A,B)
+\end{tikzpicture}
+\end{tkzexample}
+\end{mybox}
+
+\begin{itemize}
+  \item \textbf{第一个错误:} \tkzname{z = nil} 或 \tkzname{z = 4}. 您重新分配了变量 \tkzname{z}， 它不再引用一个表，而是引用一个数字。其类型已更改，系统无法再访问点。
+  \item \tkzname{z.A = 4} 同样有问题：您覆盖了点 $A$. 如果您的意图是移除点  $A$, 那么应使用 \tkzname{z.A = nil} 。
+  \item \tkzname{L = 4}. 这看起来可能很方便来存储一个长度，但这样做会擦除整个直线表。
+  \item \tkzname{L.ortho = ortho}.一个更微妙的错误：如果  \tkzname{ortho} 未定义，您将丢失您的直线。如果它已定义但类型错误，将会发生错误。
+  \item 对于除点之外的对象，过程结束时的错误赋值可能不会影响图形。可以在绘图前清理表。但是，表  \tkzname{z} 不得被更改。只有未用于绘图的点才应被删除。
+\end{itemize}
+
+这些预防措施有助于确保系统的一致性并防止不可预测的行为。
+
+\vspace{1em}
+我们现在将解释如何为每种类型的对象分配变量名称。
+
+
+\subsection{为点分配名称}
+
+如果您打算稍后在 \tkzNamePack{\TIKZ} 或  \tkzNamePack{tkz-euclide} 中使用点，则必须将它们存储在表 \tkzname{z} 中。在 \tkzNamePack{tkz-elements} 中，所有点遵循约定 \tkzname{z.name}，其中 \tkzname{name} 是预期的节点标签。
+%Points must be stored in the table \tkzname{z} if you intend to use them
+%later in \tkzNamePack{\TIKZ} or \tkzNamePack{tkz-euclide}.
+%In \tkzNamePack{tkz-elements}, all points follow the convention
+%\tkzname{z.name}, where \tkzname{name} is the intended node label.
+
+\medskip
+当使用 \tkzcname{tkzGetNodes} 将点转移到 \TIKZ{} 时，每个条目 \code{z.name} 都会生成相应的坐标：
+%When transferring points to \TIKZ{} using \tkzcname{tkzGetNodes},
+%each entry \code{z.name} produces the corresponding coordinate:
+
+\begin{mybox}
+\verb|\coordinate (name) at (x,y);|
+\end{mybox}
+
+一些命名情况需要注意，尤其是涉及撇号（prime）的情况。
+
+\paragraph{撇号表示法.}
+
+宏 \tkzcname{tkzGetNodes} 将 Lua 名称中的某些终端模式转换为 \TIKZ 中的单撇号或双撇号。
+%The macro \tkzcname{tkzGetNodes} converts certain terminal patterns in
+%Lua names into prime or double-prime notation in \TIKZ.
+
+\begin{itemize}
+  \item 以 \code{p} 结尾的名称变为单撇号：
+        \begin{mybox}
+        \verb|z.Bp = point(...)|  →  node \verb|(B')|
+        \end{mybox}
+
+  \item 以 \code{pp} 结尾的名称变为双撇号：
+        \begin{mybox}
+        \verb|z.Bpp = point(...)| → node \verb|(B'')|
+        \end{mybox}
+\end{itemize}
+
+这种约定便于几何构造，但如果最终的 \code{p} 或  \code{pp}并非有意作为撇号符号，则可能导致意外的重命名。
+%This convention is convenient for geometric constructions but may lead to
+%unexpected renaming if the final \code{p} or \code{pp} is not intended
+%as prime notation.
+
+\begin{tcolorbox}[colback=red!7,colframe=red!60!black,title=警告]
+除非您明确希望在 \TIKZ 中使用单撇号或双撇号表示法，否则避免使用以 \code{p} 或 \code{pp} 结尾的名称。
+%Avoid names ending with \code{p} or \code{pp} unless you explicitly want
+%prime or double-prime notation in \TIKZ.
+\end{tcolorbox}
+
+\medskip
+ 您可以在 \code{lua} 部分中使用所有这些名称，但在将点转移到带有 \verb|\tkzGetNodes| 宏的节点时会出现错误。为避免错误，请使用下一段中的其中一种解决方案。对于 \code{z.p}，只需简单地使用 \code{z.P}P 即可。小写字母可以使用 \TIKZ{} 获取。
+% You can work with all these names in the \code{lua} section, but an error will occur when transferring points to nodes with the \verb|\tkzGetNodes| macro. To avoid errors, use one of the solutions in the following paragraph. For \code{z.p}, simply using \code{z.P} is sufficient. The lowercase letter can be retrieved with \TIKZ{}.
+
+\paragraph{中间名称.}
+
+为了可读性，或者在 Lua 中使用长名称或描述性名称时，您可以使用中间变量，并可选地为绘图分配一个短标签。
+
+例如：
+%For readability or when working with long or descriptive names in Lua,
+%you may use an intermediate variable and optionally assign a short label
+%for the drawing.
+%
+%For instance:
+
+\begin{mybox}
+\verb|local euler = point(...)|
+\verb|z.E = euler|
+\end{mybox}
+
+这里，点在内部以清晰的名称 \code{euler} 存储，但在 \TIKZ 中显示为节点  \code{(E)}。
+
+如果您希望在 Lua 和 \TIKZ 中都保留长名称，只需写：
+%Here, the point is internally stored under the clear name \code{euler},
+%but it appears as node \code{(E)} in \TIKZ.
+%
+%If you prefer to keep the long name in both Lua and , simply write:
+
+\begin{mybox}
+\verb|z.euler = point(...)|
+\end{mybox}
+
+或者，您可以在 \TIKZ{} 级别分配别名：
+%Alternatively, you may assign an alias at the \TIKZ{} level:
+
+\begin{mybox}
+\verb|\pgfnodealias{E}{euler}|
+\end{mybox}
+
+也可以，在传输之前，我们使用一个可接受的名称如 \code{A}，并使用\verb|z.apollonius = nil| 移除点 \code{z.apollonius}：
+
+%Possible also, Before the transfer, we use an accepted name such as \code{A} and remove the point \code{z.apollonius} with \verb|z.apollonius = nil|.
+
+\begin{mybox}
+\verb|z.A = z.apollonius|
+
+\verb|z.apollonius = nil|
+\end{mybox}
+
+
+
+\paragraph{有效示例：}\mbox{}
+
+\begin{mybox}
+\begin{itemize}
+  \item \verb|z.A = point(1,2)|     → node \verb|(A)|
+  \item \verb|z.Bp = point(3,4)|     → node \verb|(B')|
+  \item \verb|z.Cpp = point(5,1)|    → node \verb|(C'')|
+  \item \verb|z.H_a = T.ABC:altitude()| → node \verb|(H_a)|
+  \item \verb|z.euler = T.ABC.eulercenter| → node \verb|(euler)|
+\end{itemize}
+\end{mybox}
+
+名称可以包含字母、数字和 "\_"。应避免使用其他字符，因为它们可能无法构成有效的 TikZ 节点名称。
+%Names may contain letters, digits, and “\_”.
+%Other characters should be avoided because they may not form valid TikZ
+%node names.
+
+\paragraph{Lua 提醒：}
+
+表 \tkzname{z} 的字段可以这样访问：
+
+\begin{itemize}
+  \item \verb|z.A| (糖语法), 或
+  \item \verb|z["A"]|
+\end{itemize}
+
+赋值 \verb|z.A = nil| 会彻底移除该点。
+
+
+\subsection{为其他对象分配名称}
+对于点以外的所有几何对象，您可以自由选择名称。不过，采用一致的约定能极大地提高代码的可读性和可维护性。更确切地说，每个Lua代码块通常以调用函数 \tkzFct{package}{init\_elements()}开头，该函数的作用是清空并重置各种表（例如 \tkzname{L}、 \tkzname{C}等）。如果您选择使用自定义变量名或结构，完全可以这么做——但在这种情况下，您需要自行负责管理和清理您的变量和表，以避免冲突或意外行为。
+%For all geometric objects other than points, you are free to choose names. However, adopting consistent conventions greatly improves code readability and maintainability. To be more precise, each Lua code block is usually preceded by the call to the function \tkzFct{package}{init\_elements()}, whose role is to clear and reset the various tables (such as \tkzname{L}, \tkzname{C}, etc.).
+%If you choose to use custom variable names or structures, you are free to do so — but in that case, you are responsible for managing and cleaning your variables and tables manually to avoid conflicts or unintended behavior.
+
+在本文档中，使用了以下命名策略：%In this documentation, the following naming strategy is used:
+
+
+对象存储在专用表中，每张表都与特定类相关联。这些表由诸如以下变量表示：
+%Objects are stored in dedicated tables, each associated with a specific class.
+%These tables are represented by variables such as:
+\begin{itemize}
+
+\item \tkzname{L} 用于直线和线段
+\item \tkzname{C} 用于圆
+\item \tkzname{T} 用于三角形
+\item  \tkzname{CO} 用于圆锥曲线(包括椭圆、双曲线、和抛物线)
+
+\item  等等. 请参阅保留字表 [\ref{list of reserved classes}]
+\end{itemize}
+
+以下是一些所用命名约定的示例：%Here are some examples of naming conventions used:
+
+\begin{itemize}
+  \item 线 (L):\\
+  该名称反映了定义直线的两个点。
+
+   示例: |L.AB = line(z.A, z.B)| -- 经过点$A$和$B$的直线
+
+\item 圆 (C)\\
+您可以根据其定义点或用途来命名圆。
+
+示例：
+%You can name a circle based on its defining points or its purpose.
+%Examples:
+\begin{itemize}
+ \item C.AB       --> 圆心为 A，过 B 的圆
+ \item C.euler    --> 欧拉圆
+ \item C.external --> 旁切圆
+\end{itemize}
+
+\item 三角形 (T)\\
+使用顶点标签，或在适当时使用描述性名称。
+
+示例：
+%Use vertex labels, or descriptive names when appropriate. Examples:
+
+\begin{itemize}
+  \item T.ABC         --> 顶点为 A, B, C 的三角形
+  \item T.feuerbach   -->  费尔巴哈三角形
+
+\end{itemize}
+
+
+
+\item 圆锥曲线 (CO)\\
+表 CO 可以存储各种圆锥曲线；使用有意义的键来指示类型和作用。
+%The table CO can store various conics; use meaningful keys to indicate type and role.
+
+
+\end{itemize}
+
+注意: \emph{虽然您可以选择其他变量名称或格式，但遵循这些约定可确保您的代码保持清晰且易于理解，尤其是在处理更复杂的图形时。}
+%{While you may choose other variable names or formats, following these conventions ensures that your code remains clear and easy to follow, especially when working with more complex figures.}
+
+\subsection{属性和方法的编写约定.}
+\label{sub:writing_conventions_for_attributes_methods_and_functions}
+
+访问属性或调用方法时，您必须遵循标准的 Lua 约定：
+%You must follow standard Lua conventions when accessing attributes or invoking methods:
+
+\begin{itemize}
+  \item \textbf{属性}使用点符号访问: \verb|object.attribute|.
+    \begin{itemize}
+      \item 例如，要访问点 \verb|A| 的坐标，使用 \verb|z.A.re| 表示横坐标，\verb|z.A.im| 表示纵坐标。
+%      For example, to access the coordinates of point \verb|A|, use \verb|z.A.re| for the abscissa and \verb|z.A.im| for the ordinate.
+      \item 要获取对象的类型，写 \verb|z.A.type|。
+%      To get the type of the object, write \verb|z.A.type|.
+      \item 要获取圆 \verb|C.OA| 的南极点，写  \verb|C.OA.south|。
+%      To retrieve the south pole of the circle \verb|C.OA|, write \verb|C.OA.south|.
+    \end{itemize}
+
+  \item \textbf{方法} 使用冒号符号调用：\verb|object:method()|。
+%  are invoked using the colon notation: \verb|object:method()|.
+    \begin{itemize}
+      \item 例如，要计算三角形 \verb|ABC| 的内切圆，使用 \verb|C.incircle = T.ABC:in_circle()|.
+      \item 如果方法需要参数，请将其放在括号中。例如，要计算点 \verb|C| 到直线 \verb|(AB)| 的距离：\verb|d = L.AB:distance(z.C)|.
+%      If a method requires a parameter, include it in parentheses. For instance, to compute the distance from point \verb|C| to the line \verb|(AB)|: \verb|d = L.AB:distance(z.C)|.
+    \end{itemize}
+
+  \item \textbf{丢弃结果}: 如果函数返回多个值而您只需要一个，请使用 \verb|_| 忽略其余部分。
+%  If a function returns multiple values and you only need one, use \verb|_| to ignore the rest.
+    \begin{itemize}
+      \item 例如，仅获取直线与圆的第二个交点： \verb|_, z.J = intersection(L.AB, C.OC)|.
+    \end{itemize}
+\end{itemize}
+
+\subsection{杂项}
+\label{sub:miscellanous}
+\begin{itemize}
+  \item \texttt{单位和坐标：} 与 \tkzNamePack{tkz-euclide}中一样，默认单位是厘米，所有点都放置在正交笛卡尔坐标系中。
+
+  \item \texttt{数值变量：} 实数遵循标准的 Lua 表示法约定。
+
+  \item \texttt{复数:} 与实数类似，但您必须使用点构造函数来定义它们。例如：
+%  Similar to real numbers, but you must define them using the point constructor. For example:
+  \begin{verbatim}
+  za = point(1, 2)
+  \end{verbatim}
+  这在数学上对应于  \(1 + 2i\)。您可以使用以下命令打印该复数：
+%  This corresponds mathematically to \(1 + 2i\). You can print the complex number using:
+  \begin{verbatim}
+  tex.print(tostring(za))
+  \end{verbatim}
+
+  \item \texttt{布尔值：}
+  \begin{itemize}
+    \item 在 Lua 中: \verb|bool = true| 或 \verb|bool = false|
+    \item 您可以使用以下 \tkzname{Lua} 代码：
+    \begin{verbatim}
+    if bool == true then ... else ... end
+    \end{verbatim}
+    \item 在 LaTeX 中，加载 \tkzNamePack{ifthen} 宏包后，您可以写：
+%    In LaTeX, after loading the \tkzNamePack{ifthen} package, you can write:
+    \begin{verbatim}
+    \ifthenelse{\equal{\tkzUseLua{bool}}{true}}{<true code>}{<false code>}
+    \end{verbatim}
+  \end{itemize}
+
+  \item \texttt{字符串:}
+  \begin{itemize}
+    \item Lua 中的示例： \verb|st = "Euler's formula"|
+    \item 在 LaTeX 中： \verb|\tkzUseLua{st}| 将显示 \texttt{Euler's formula}
+  \end{itemize}
+\end{itemize}
+\endinput

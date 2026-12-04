@@ -1,0 +1,258 @@
+\newpage
+\section{为什么选择 tkz-elements?}
+
+\tkzNamePack{tkz-elements}  宏包的创建是为了应对在 TeX 中进行几何工作的两个关键挑战。首先，TeX 本身缺乏复杂几何计算所需的数值精度和灵活性。通过利用 \tkzname{Lua}，\tkzNamePack{tkz-elements} 为诸如交点、投影和变换等操作提供了精确且稳定的计算。
+
+其次，该宏包引入了一种面向对象的几何方法。几何实体——如点、向量、线、圆和圆锥曲线——被建模为具有关联方法的结构化对象。这使用户能够以更自然、更易读的方式表达几何关系，类似于数学语言。
+
+除了这两个核心思想之外，\tkzNamePack{tkz-elements} 还提供了几个额外的好处：
+
+\begin{itemize}
+
+ \item  简化的计算：\tkzname{Lua} 的浮点运算和富有表现力的语法使得几何计算比纯 TeX 更容易编写和理解。
+
+\item  可扩展性：由于其模块化设计和类的使用，可以轻松添加新的几何对象和方法，使得宏包具有可扩展性和适应性。
+
+\item  互操作性：计算出的点和数据可以与 \TIKZ{} 或其他 TeX 绘图工具平滑集成，使用户能够有效地结合计算和可视化。 
+
+ \item  教学清晰度：凭借其结构化和富有表现力的语法，\tkzNamePack{tkz-elements} 非常适合教育目的，在这些场景中，构造和记号的清晰性至关重要。
+\end{itemize}
+
+总而言之，\tkzNamePack{tkz-elements} 在 TeX 生态系统中为几何构造提供了一个现代的、面向对象的、由 Lua 驱动的框架。
+
+\subsection{计算精度}
+\subsubsection{\TIKZ 中的计算精度}
+在 \TIKZ 中,  表达式 \tkzimp{|veclen(x,y)|} 计算表达式$\sqrt{x^2+y^2}$.这个计算是通过多项式逼近实现的，其灵感来源于 \tkzimp{Rouben Rostamian} 的思想。
+
+\pgfkeys{/pgf/number format/.cd,std,precision=5} \pgfmathparse{veclen(65,72)}
+\begin{mybox}{}
+\begin{verbatim}
+   pgfmathparse{veclen(65,72)} \pgfmathresult
+\end{verbatim}
+\end{mybox}
+
+ \tkzHand $\sqrt{65^2+72^2} \approx \pmpn{\pgfmathresult} $ .
+
+\subsubsection{Lua 中的计算精度}
+可以按如下方式定义一个 |luaveclen| 宏：
+
+\begin{mybox}{}
+\begin{verbatim}
+\def\luaveclen#1#2{\directlua{tex.print(string.format(
+'\percentchar.5f',math.sqrt((#1)*(#1)+(#2)*(#2))))}}
+\end{verbatim}
+\end{mybox}
+
+并且
+
+\begin{mybox}
+\begin{verbatim}
+\luaveclen{65}{72}
+\end{verbatim}
+\end{mybox}
+
+给出: \tkzHand $\sqrt{65^2+72^2} = \pmpn{\luaveclen{65}{72}} $ {\color{red}!!}
+
+\medskip
+尽管将对象在页面上放置时误差仅为百分之一磅，看似无关紧要，但对于数学演示的结果来说，这个问题就很严重了。此外，这些不精确性会累积并导致错误的构造。
+
+\vspace{.5em}
+为了解决精度不足的问题，我最初引入了 \tkzNamePack{fp}，随后是 \tkzNamePack{xfp} 宏包。最近，随着 Lua\LATEX{} 的出现，我加入了一个 \tkzname{Lua} 选项，旨在使用 \tkzname{Lua} 进行计算。
+
+这是创建该宏包的主要动机，次要目标是引入面向对象编程（OOP）并使用 Lua 简化编程。OOP 的概念说服我进一步探索其各种可能性。
+
+当时，我从{\tkzimpbf{Nicolas Kisselhoff}},那里收到了一些Lua编程示例，但一开始我很难理解这些代码，于是花时间耐心地学习Lua。最终，我成功开发了 \tkzname{\tkznameofpack}，并融入了他许多想法，对这些想法进行了调整以适配这个宏包。
+
+\subsubsection{使用对象}
+随后，我读到了一篇由罗伯托·贾科梅利(\tkzimp{Roberto Giacomelli})\footnote{\href{https://www.guitex.org/home/images/meeting2012/slides/presentazione_giacomell_guitmeeting_2012.pdf}{Grafica ad oggetti con LuaTEX}} 撰写的关于使用\tkzname{Lua}和\tkzNamePack{\TIKZ}工具进行面向对象编程的文章。这成为我的第二个灵感来源。这种方法不仅使编程能够逐步执行，而且通过引入对象，实现了代码与几何之间的直接联系。因此，代码变得更加易读、明确且结构更佳。
+
+\subsubsection{ 示例：阿波罗尼奥斯圆（新版 2025/05/12）}
+\label{ssub:example_apollonius_circle}
+
+\begin{mybox}{问题:}
+目标是确定一个与三角形的三个旁切圆内切的圆。
+\end{mybox}
+
+有关更多信息，您可以查阅 \href{https://mathworld.wolfram.com/ApolloniusCircle.html}{MathWorld} 上的相应条目。这个例子曾被用作测试 \tkzNamePack{tkz-euclide} 宏包的参考。最初，使用基本方法和可用工具获得的结果缺乏精度。感谢 \tkzNamePack{tkz-elements}，现在有了更强大、更精确的工具——而且它们也更容易使用。使用 \tkzNamePack{tkz-euclide}  构建图形的基本原则保持不变：定义、计算、绘图和标签，所有步骤都遵循经典的尺规作图过程。此版本利用了 \tkzname{Lua} 实现的最简单的构造方法。
+
+\begin{mybox}
+\begin{verbatim}
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(6, 0)
+ z.C = point(0.8, 4)
+ T.ABC = triangle(z.A, z.B, z.C)
+ z.N = T.ABC.eulercenter
+ z.S = T.ABC.spiekercenter
+ T.feuerbach = T.ABC:feuerbach()
+ z.Ea, z.Eb, z.Ec = T.feuerbach:get()
+ T.excentral = T.ABC:excentral()
+ z.Ja, z.Jb, z.Jc = T.excentral:get()
+ C.JaEa = circle(z.Ja, z.Ea)
+% C.ortho = circle:radius(z.S, math.sqrt(C.JaEa:power(z.S)))
+ C.ortho = C.JaEa:orthogonal_from(z.S) % 2025/05/12
+ z.a = C.ortho.through
+ C.euler = T.ABC:euler_circle()
+ C.apo = C.ortho:inversion(C.euler)
+ z.O = C.apo.center
+ z.xa, z.xb, z.xc = C.ortho:inversion(z.Ea, z.Eb, z.Ec)}
+\end{verbatim}
+\end{mybox}
+
+创建一个对象涉及定义其属性和方法——即其特性和它可以执行的操作。一旦创建，对象通过存储在一个表中来与一个名称（或引用）关联。这个表充当一个关联数组，将一个\code{key}（引用）链接到一个\code{value}（对象本身）。这些概念将在后面详细探讨。
+
+例如，假设 \code{T} 是一个将三角形对象与键 \code{ABC} 关联的表。那么 \code{T.ABC} 引用另一个包含三角形属性的表——如其顶点、边或角——每个属性都可以通过特定的键访问。这些属性在宏包中预定义，以支持几何操作。
+
+\vspace{1em}
+\begin{mybox}
+\begin{verbatim}
+ z.N = T.ABC.eulercenter
+\end{verbatim}
+\end{mybox}
+
+\code{N} 是点的名称, \code{eulercenter} 是三角形的一个属性.
+\footnote{ 欧拉圆的中心，或九点圆的中心，是每个三角形的一个特征。}
+
+\begin{mybox}
+\begin{verbatim}
+ T.excentral = T.ABC:excentral()
+\end{verbatim}
+\end{mybox}
+
+在此上下文中，外心 (\tkzname{excentral})是一种与 \tkzname{T.ABC } 对象相关的方法。它定义了由旁切圆圆心构成的三角形。
+
+\begin{tcolorbox}[
+  title=已弃用的代码,
+  colframe=red!50,
+  colback=red!5,
+  coltitle=black,
+  sharp corners,
+  fonttitle=\bfseries,
+  leftrule=1mm,
+  rightrule=1mm,
+  toprule=0.5mm,
+  bottomrule=0.5mm
+]
+\texttt{注: } 此代码已被更优雅的版本所取代。
+
+有两行尤其引人注目。第一行展示了  \tkzname{Lua} 的卓越精度如何通过复杂计算来定义半径。
+
+根轴圆的半径由以下公式给出：
+
+\[
+\sqrt{\Pi(S,\mathcal{C}(Ja,Ea))}
+\]
+(点$S$ 相对于以 |Ja| 为圆心、过 |Ea| 的旁切圆的幂的平方根).
+
+\begin{mybox}{}
+\begin{verbatim}
+  C.ortho  = circle: radius (z.S,math.sqrt(C.JaEa: power(z.S)))
+\end{verbatim}
+\end{mybox}
+\end{tcolorbox}
+
+\begin{tcolorbox}[
+  title=修订后的代码,
+  colframe=cyan!60!black,
+  colback=cyan!5,
+  coltitle=white,
+  sharp corners,
+  fonttitle=\bfseries,
+  leftrule=1mm,
+  rightrule=1mm,
+  toprule=0.5mm,
+  bottomrule=0.5mm
+]
+\texttt{注: } 以下代码用更优雅和面向对象的方法替换了之前的版本。之前的代码演示了可以手动执行的计算类型。然而，\tkzNamePack{tkz-elements} 提供了与各种几何对象相关联的广泛方法。在与圆相关的方法中，有一个允许您给定一个圆心点，定义一个与另一个圆正交的圆。
+
+我们想要求得与三角形三个旁切圆正交的圆。它的圆心($S$)是这三个圆的根心。只需计算与其中任意一个圆正交的圆即可\footnote{给定一个主圆和两个次圆，存在一种特定的方法来定义与这三个圆都正交的根轴圆。 }，以点 $S$为圆心即可。
+
+第二条重要线段针对这个正交圆执行了反演。
+
+\begin{mybox}{}
+\begin{verbatim}
+  C.ortho  = C.JaEa:orthogonal_from(z.S)
+\end{verbatim}
+\end{mybox}
+\end{tcolorbox}
+
+\vspace{1em}
+
+最后，值得注意的是，以根圆为基准对欧拉圆进行反演，会得到阿波罗尼奥斯圆。\footnote{九点圆，又称欧拉圆，与三个旁切圆外切。切点构成费尔巴哈三角形。}
+
+此转换需要一个对象作为参数。该方法会自动检测对象类型（因为包中的所有对象都有类型），并据此选择合适的算法。
+
+\begin{mybox}{}
+\begin{verbatim}
+  C.apo   = C.ortho:inversion(C.euler)
+\end{verbatim}
+\end{mybox}
+
+现在所有相关点都已定义，是时候开始绘制几何路径了。为此，必须首先创建相应的节点。这正是宏 \tkzMacro{tkz-elements}{tkzGetNodes} 的作用。
+
+随后的部分专门处理绘图，由 \tkzNamePack{tkz-euclide} 管理.
+
+\begin{verbatim}
+\begin{tikzpicture}
+   \tkzGetNodes
+   \tkzFillCircles[green!30](O,xa)
+   \tkzFillCircles[teal!30](Ja,Ea Jb,Eb Jc,Ec)
+   \tkzFillCircles[lightgray](S,a)
+   \tkzFillCircles[green!30](N,Ea)
+   \tkzDrawPoints(xa,xb,xc)
+   \tkzDrawCircles(Ja,Ea Jb,Eb Jc,Ec S,a O,xa N,Ea)
+   \tkzClipCircle(O,xa)
+   \tkzDrawLines[add=3 and 3](A,B A,C B,C)
+   \tkzDrawPoints(O,A,B,C,S,Ea,Eb,Ec,N)
+   \tkzDrawSegments[dashed](S,xa S,xb S,xc)
+   \tkzLabelPoints(O,N,A,B)
+   \tkzLabelPoints[right](S,C)
+\end{tikzpicture}
+\end{verbatim}
+
+\vspace{1em}
+\directlua{
+ init_elements()
+ z.A = point(0, 0)
+ z.B = point(6, 0)
+ z.C = point(0.8, 4)
+ T.ABC = triangle(z.A, z.B, z.C)
+ z.N = T.ABC.eulercenter
+ z.S = T.ABC.spiekercenter
+ T.feuerbach = T.ABC:feuerbach()
+ z.Ea, z.Eb, z.Ec = T.feuerbach:get()
+ T.excentral = T.ABC:excentral()
+ z.Ja, z.Jb, z.Jc = T.excentral:get()
+ C.JaEa = circle(z.Ja, z.Ea)
+ C.ortho = C.JaEa:orthogonal_from(z.S)
+ z.a = C.ortho.through
+ C.euler = T.ABC:euler_circle()
+ C.apo = C.ortho:inversion(C.euler)
+ z.O = C.apo.center
+ z.xa, z.xb, z.xc = C.ortho:inversion(z.Ea, z.Eb, z.Ec)
+}
+\begin{minipage}{\textwidth}
+
+\vspace{1em}
+\begin{center}
+\begin{tikzpicture}[ scale  = .6]
+   \tkzGetNodes
+   \tkzFillCircles[purple!50](O,xa)
+   \tkzFillCircles[orange!50](Ja,Ea Jb,Eb Jc,Ec)
+   \tkzFillCircles[yellow](S,a)
+   \tkzFillCircles[purple!30](N,Ea)
+   \tkzDrawPoints(xa,xb,xc)
+   \tkzDrawCircles(Ja,Ea Jb,Eb Jc,Ec S,a O,xa N,Ea)
+   \tkzClipCircle(O,xa)
+   \tkzDrawLines[add=3 and 3](A,B A,C B,C)
+   \tkzDrawPoints[red](O,A,B,C,S,Ea,Eb,Ec,N)
+   \tkzDrawSegments[dashed](S,xa S,xb S,xc)
+   \tkzLabelPoints(O,N,A,B)
+   \tkzLabelPoints[right](S,C)
+\end{tikzpicture}
+\end{center}
+\end{minipage}
+
+
+\endinput

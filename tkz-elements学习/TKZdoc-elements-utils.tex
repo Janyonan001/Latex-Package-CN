@@ -1,0 +1,398 @@
+\newpage
+\section{utils模块}
+\tkzname{utils}模块提供\tkzname{tkz-elements}tkz-elements部使用的低级数值和解析实用程序。这些函数确保了TikZ输出的安全数字转换和一致的字符串格式。
+%The \tkzname{utils} module provides low-level numerical and parsing
+%utilities used internally by .
+%These functions ensure safe numeric conversions and consistent
+%string formatting for TikZ output.
+
+
+\subsection{函数 \tkzname{utils}模块表}
+
+\begin{table}[htbp]
+\centering
+\caption{Functions of the module \tkzMod{utils}.}
+
+\begin{tabular}{@{}ll@{}}
+\toprule
+\texttt{函数} & \texttt{参考} \\
+\midrule
+
+\tkzFct{utils}{utils.parse\_point(str)}        & [\ref{sub:function_utils_parse_point}] \\
+
+\tkzFct{utils}{utils.format\_number(r, n)}     & [\ref{sub:function_utils_format_number}]\\
+
+\tkzFct{utils}{utils.format\_coord(x, decimals)} & [\ref{sub:function_utils_format_coord}]\\
+
+\tkzFct{utils}{utils.format\_point(z, decimals)} & [\ref{sub:function_utils_format_point}]\\
+
+\tkzFct{utils}{utils.checknumber(x, decimals)}  & [\ref{sub:function_utils_checknumber}]\\
+
+\tkzFct{utils}{utils.almost\_equal(a, b, eps)}  & [\ref{sub:function_utils_almost_equal}]\\
+
+\tkzFct{utils}{utils.wlog(...)}              & [\ref{sub:function_utils_wlog}]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\subsection{函数 \tkzFct{utils}{utils.parse\_point(str)}}
+\label{sub:function_utils_parse_point}
+
+解析形如\code{"(x,y)"} 的字符串，并返回相应的数值坐标。此函数支持可选空格和科学计数法。
+%Parses a string of the form  and returns the corresponding numeric coordinates. This function supports optional spaces and scientific notation.
+
+\medskip
+\texttt{参数: } \code{str} – 表示点的字符串，例如，\code{"(3.5, -2.0)"}。%A string representing a point, e.g., \code{"(3.5, -2.0)"}.
+
+函数接受:
+\begin{itemize}
+\item 十进制记数法，如: \texttt{(3.5,-2)}
+\item 科学计数法，如: \texttt{(1e-5,2E3)}
+\item 可选的空格
+\item 可选的括号
+\end{itemize}
+
+\medskip
+\texttt{语法: }
+
+\begin{center}
+\code{local x, y = utils.parse\_point("(1.5, -2.3)")}
+\end{center}
+
+\medskip
+\texttt{目的: }
+
+该函数接受一个字符串参数，并对其进行解析，以提取作为数字的 \code{x} 和 \code{y} 组成部分。输入字符串必须采用以下格式 \code{"(x, y)"}，其中 \code{x} 和 \code{y} 可以是采用十进制或科学计数法表示的浮点数值。
+%The function takes a string argument and parses it to extract the \code{x} and \code{y} components as numbers. The input string must follow the format \code{"(x, y)"} where \code{x} and \code{y} can be floating-point values written in decimal or scientific notation.
+
+
+\medskip
+\texttt{返回值: }
+
+两个数值： \texttt{x}, \texttt{y} – 作为Lnu 数字的数值坐标，两个数值，该点的实部和虚部。
+
+
+\medskip
+\texttt{示例用法: }
+
+\begin{verbatim}
+utils.parse_point("(3.5, -2)")
+--  3.5   -2.0
+
+utils.parse_point("(1e-5,2E3)")
+-- 1e-05  2000
+
+utils.parse_point(" -3.2e+1 , 4.5e-2 ")
+-- -32  0.045
+\end{verbatim}
+
+科学形式和十进制形式在数字上是相等的%Scientific and decimal forms are numerically equivalent:
+
+\begin{verbatim}
+local x1 = utils.parse_point("(1e-5,0)")
+local x2 = utils.parse_point("(0.00001,0)")
+-- x1 == x2  --> true
+\end{verbatim}
+
+\medskip
+\texttt{错误处理}
+
+无效输入会引发\texttt{tex.error}：
+%Invalid input raises a \texttt{tex.error}:
+
+\begin{verbatim}
+utils.parse_point("(a,b)")
+-- Invalid point string
+\end{verbatim}
+
+
+
+\subsection{函数 \tkzFct{utils}{utils.format\_number(x, decimals)}}
+\label{sub:function_utils_format_number}
+
+此函数将数值（或数字字符串）格式化为具有固定小数位数的字符串表示形式。
+%This function formats a numeric value (or a numeric string) into a string representation with a fixed number of decimal places.
+
+\texttt{语法: }
+
+\begin{center}
+\code{local str = utils.format\_number(math.pi, 3)}
+\end{center}
+
+\texttt{目的: }
+
+该函数可将数字（或可转换为数字的字符串）转换为具有指定小数位数的字符串。在生成用于显示或导出到 \TIKZ{}坐标系的清晰数值输出时，此功能尤为有用。
+%The function converts a number (or a string that can be converted to a number) into a string with the specified number of decimal digits. It is especially useful when generating clean numerical output for display or export to \TIKZ{} coordinates.
+
+\texttt{参数: }
+
+\begin{itemize}
+\item \code{x} – 数值，
+\item \code{decimals} – 可选。小数位数（默认是 5）。%Optional. number of decimal places (default: 5)
+\end{itemize}
+
+\texttt{返回: } 表示具有指定小数位数的 \code{x} 值的字符串。
+%A string representing the value of \code{x} with the specified number of decimals.
+
+\texttt{特性: }
+
+\begin{itemize}
+\item 如果可能，自动将字符串转换为数字。%Automatically converts strings to numbers if possible.
+\item 确保 \TIKZ{} 坐标或 LaTeX 输出的一致格式。%Ensures consistent formatting for \TIKZ{} coordinates or LaTeX output.
+\item 如果输入无效，则引发错误。%Raises an error if the input is not valid.
+\end{itemize}
+
+\texttt{使用示例: }
+
+\begin{verbatim}
+utils.format_number(1e-5,5)
+-- "0.00001"
+
+utils.format_number(math.pi, 3)
+-- "3.142"
+
+utils.format_number("2.718281828", 2)
+-- "2.72"
+
+utils.format_number(2e3,2)
+-- "2000.00"
+
+utils.format_number(-4.2e-2,4)
+-- "-0.0420"
+\end{verbatim}
+
+
+\subsection{ tkz-elements 中的典型用法}
+
+一个完整的解析和格式化管道的例子：
+%Example of a complete parsing and formatting pipeline:
+
+\begin{tkzexample}[latex=.4\textwidth]
+\directlua{
+init_elements()
+local x,y = utils.parse_point("(1e-5,2e3)")
+
+local sx = utils.format_number(x,5)
+local sy = utils.format_number(y,2)
+tex.print(sx)
+tex.print('\\\\')
+tex.print(sy)
+}
+\end{tkzexample}
+
+
+
+\subsection{函数 \tkzFct{utils}{utils.format\_coord(x, decimals)}}
+\label{sub:function_utils_format_coord}
+
+此函数将数值格式化为具有固定小数位数的字符串。它是 \tkzFct{utils}{format\_number} 的轻量级版本，旨在内部使用，当输入保证为数值时。
+%This function formats a numerical value into a string with a fixed number of decimal places. It is a lighter version of \tkzFct{utils}{format\_number}, intended for internal use when inputs are guaranteed to be numeric.
+
+\texttt{语法：}
+
+\begin{center}
+\code{local s = utils.format\_coord(3.14159, 2)} \hfill $\rightarrow$ \code{"3.14"}
+\end{center}
+
+\texttt{参数: }
+
+\begin{itemize}
+\item \code{x} – 数字（不验证）%A number (not validated).
+\item \code{decimals} – 可选小数位数（默认：5）。%Optional number of decimal places (default: 5).
+\end{itemize}
+
+\medskip
+\texttt{返回: }
+
+具有固定十进制格式的字符串。%A string with fixed decimal formatting.
+
+\medskip
+\texttt{注意: }
+
+此函数由 \tkzFct{path}{add\_pair\_to\_path} 和其他路径构建方法内部使用。
+
+与 \tkzFct{utils}{format\_number} 不同，它不执行输入验证，应仅用于已知的数值输入。
+%This function is used internally by \tkzFct{path}{add\_pair\_to\_path} and other path-building methods.
+%
+%Unlike \tkzFct{utils}{format\_number}, it does not perform input validation and should only be used with known numeric inputs.
+
+\medskip
+\texttt{相关函数：}
+
+\begin{itemize}
+\item \tkzFct{utils}{format\_number(x, decimals)} – 带验证的更安全替代方案。%safer alternative with validation
+\end{itemize}
+
+\medskip
+\texttt{精密的考虑}%{Precision considerations: }
+
+非常小的值可以舍入为零，具体取决于小数位数：%Very small values may be rounded to zero depending on the number of decimals:
+
+\begin{verbatim}
+utils.format_number(1e-8,5)
+-- "0.00000"
+
+utils.format_number(1e-8,10)
+-- "0.0000000100"
+\end{verbatim}
+
+\texttt{重要提示: }
+
+Lua可以在内部使用科学记数法表示数字：%Lua may internally represent numbers using scientific notation:
+
+\begin{verbatim}
+print(1e-5)
+-- 1e-05
+\end{verbatim}
+
+然而，\verb|utils.format_number|总是生成适合TikZ输出的固定十进制表示。
+%However, \verb|utils.format_number| always produces a fixed decimal
+%representation suitable for TikZ output.
+
+\subsection{与 \tkzname{path}的交互}
+
+在从计算点构建TikZ路径时，格式化实用程序尤其重要。
+%The formatting utilities are especially important when building
+%TikZ paths from computed points.
+
+\texttt{示例：路径内的科学符号}
+
+考虑一个计算后得到的非常小的坐标：%Consider a very small coordinate obtained after a computation:
+
+\begin{verbatim}
+local x = 1e-5
+local y = 2
+\end{verbatim}
+
+如果直接插入路径而不进行格式化：%If inserted directly into a path without formatting:
+
+\begin{verbatim}
+PA.curve:add_point(point(x,y))
+\end{verbatim}
+
+Lua可以在内部将坐标表示为：%Lua may internally represent the coordinate as:
+
+\begin{verbatim}
+(1e-05,2)
+\end{verbatim}
+
+虽然在数字上是正确的，但科学符号并不适合TikZ输出。
+%While numerically correct, scientific notation is not ideal for TikZ output.
+
+
+\texttt{完整示例}
+
+\begin{verbatim}
+local p = path()
+p:add_point(point(1e-5,0),5)
+p:add_point(point(2e-5,1),5)
+
+-- produces:
+-- (0.00001,0.00000) -- (0.00002,1.00000)
+\end{verbatim}
+
+
+
+
+
+\subsection{函数 \tkzFct{utils}{utils.checknumber(x, decimals)}}
+\label{sub:function_utils_checknumber}
+
+验证并把数字或数字字符串转换为固定格式的十进制字符串。%Validates and converts a number or numeric string into a fixed-format decimal string.
+
+ \verb|utils.format_number| 的别名(为了向后兼容而保留)
+
+\begin{verbatim}
+utils.checknumber(1e-5,5)
+-- "0.00001"
+\end{verbatim}
+
+
+
+
+\subsection{函数 \tkzFct{utils}{utils.format\_point(z, decimals)}}
+\label{sub:function_utils_format_point}
+
+将复数点转换为适合坐标输出的字符串表示。%Converts a complex point into a string representation suitable for coordinate output.
+
+\texttt{语法：}
+
+\begin{center}
+\code{local s = utils.format\_point(z, 4)} \hfill $\rightarrow$ \code{"(1.0000,2.0000)"}
+\end{center}
+
+\medskip
+\texttt{参数: }
+
+\begin{itemize}
+\item \code{z} – 具有字段 \code{re} 和 \code{im} 的表。%A table with fields \code{re} and \code{im}.
+\item \code{decimals} – 可选精度（默认：5）。%Optional precision (default: 5).
+\end{itemize}
+
+\medskip
+\texttt{返回: }
+
+表示点为 \code{"(x,y)"} 的字符串。%A string representing the point as \code{"(x,y)"}.
+
+\medskip
+\texttt{错误处理：}
+
+如果 \code{z} 没有数值的 \code{re} 和 \code{im} 分量，则引发错误。
+%Raises an error if \code{z} does not have numeric \code{re} and \code{im} components.
+
+\medskip
+\texttt{相关函数：}
+
+\begin{itemize}
+\item \tkzFct{utils}{format\_coord}
+\end{itemize}
+
+\subsection{函数 \tkzFct{utils}{utils.almost\_equal(a, b, epsilon)}}
+\label{sub:function_utils_almost_equal}
+
+如果两个数字在给定的容差内近似相等，则返回 \code{true} 。
+%Returns \code{true} if two numbers are approximately equal within a given tolerance.
+
+\medskip
+\texttt{语法: }
+
+\begin{center}
+\code{if utils.almost\_equal(x, y) then ... end}
+\end{center}
+
+\medskip
+\texttt{参数: }
+
+\begin{itemize}
+\item \code{a}, \code{b} – 要比较的两个数字，
+\item \code{epsilon} – 可选容差（默认：\code{tkz\_epsilon}）。%Optional tolerance (default: \code{tkz\_epsilon}).
+\end{itemize}
+
+\medskip
+\texttt{返回: }
+
+布尔值：如果值相差小于容差，则为 \code{true}。
+%A boolean: \code{true} if the values differ by less than the tolerance.
+
+
+
+\subsection{函数 \tkzFct{utils}{utils.wlog(...)}}
+\label{sub:function_utils_wlog}
+
+仅将格式化消息记录到 .log 文件中，带有 \code{[tkz-elements]} 前缀。
+%Logs a formatted message to the .log file only, with a \code{[tkz-elements]} prefix.
+
+\medskip
+\texttt{语法: }
+
+\begin{center}
+\code{utils.wlog("Internal value: \%s", tostring(value))}
+\end{center}
+
+\medskip
+\texttt{返回: }
+
+无返回值。仅记录日志。%No return value. Logging only.
+\endinput

@@ -28,3 +28,4 @@
 - beamer用户手册（v3.24）中译版 黄旭华译
 - zhmakeindex 2018 年4 月11 日 刘海洋
 - pgfmanual3.12-zh
+- beamer用户手册（v3.78）中译版 金永权译
