@@ -1,0 +1,1248 @@
+% ======================================================================
+% scrlayer-en.tex
+% Copyright (c) Markus Kohm, 2013-2023
+%
+% This file is part of the LaTeX2e KOMA-Script bundle.
+%
+% This work may be distributed and/or modified under the conditions of
+% the LaTeX Project Public License, version 1.3c of the license.
+% The latest version of this license is in
+%   http://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX 
+% version 2005/12/01 or later and of this work.
+%
+% This work has the LPPL maintenance status "author-maintained".
+%
+% The Current Maintainer and author of this work is Markus Kohm.
+%
+% This work consists of all files listed in MANIFEST.md.
+% ======================================================================
+%
+% Chapter about scrlayer of the KOMA-Script guide
+% Maintained by Markus Kohm
+%
+% ============================================================================
+
+\KOMAProvidesFile{scrlayer-en.tex}
+                 [$Date: 2023-04-25 09:00:44 +0200 (Di, 25. Apr 2023) $
+                  KOMA-Script guide (chapter:scrlayer)]
+
+\translator{Markus Kohm\and Karl Hagen}
+
+\chapter[{用 \Package{scrlayer} 定义图层与页面样式}]
+  {用 \Package{scrlayer}\ChangedAt{v3.12}{\Package{scrlayer}} 定义图层与页面样式}
+\labelbase{scrlayer}
+
+\BeginIndexGroup
+\BeginIndex{Package}{scrlayer}%
+\BeginIndex{}{layer}%
+多数图形软件用户已熟悉页面的图层模型。这种模型对 \LaTeX{} 本身相当陌生，但
+\Package{eso-pic}、\Package{textpos} 之类的宏包提供了某种背景或前景图层。
+\Package{scrlayer} 是另一个提供此类背景和前景图层的宏包；但与上述宏包不同，这些图层是
+页面样式的一部分。因此，只需切换页面样式，即可在不同图层之间切换。
+
+为此，该宏包还支持一套底层接口，用于定义基于图层栈或图层列表的页面样式，把图层加入
+此类图层栈（栈顶、栈底、某指定图层之前或之后），以及从栈中移除单个图层和重复图层。
+简言之，\Package{scrlayer} 的页面样式接口提供命令，用于基于图层栈定义页面样式并管理
+这些栈。
+
+尽管如此，直接使用图层只建议高级用户采用。面向初学者和普通用户的接口由另外一些宏包
+提供，它们转而加载 \Package{scrlayer}。见本
+\iffree{指南}{书籍} 的 \autoref{part:forAuthors} 中
+\autoref{cha:scrlayer-scrpage}。
+
+
+\LoadCommonFile{options} % \section{Early or Late Selection of Options}
+
+\section{一般信息}
+\seclabel{generic.information}
+
+本宏包需要一些关于所用文档类的通用信息。文档类作者可通过提供相应信息来协助
+\Package{scrlayer}；否则宏包会自行判断这些信息。例如标准文档类和
+\KOMAScript{} 文档类都能成功判断。对其他文档类，可能成功，也可能部分或完全失败。
+
+本节介绍文档类作者可提供的部分信息。通常用户无需为此操心。
+
+\begin{Declaration}
+  \Macro{if@chapter}\ \PName{then code}\ \textMacro{else}\ %
+  \PName{else code}\ \textMacro{fi}%
+\end{Declaration}
+若 \Macro{if@chapter} 已定义且对应 \Macro{iftrue}\IndexCmd{iftrue}，则
+\Package{scrlayer} 在处理例如 \DescRef{\LabelBase.option.automark} 选项时会考虑章
+层级。若它已定义但并非 \Macro{iftrue}，\Package{scrlayer} 只处理
+\DescRef{maincls.cmd.part}、\DescRef{maincls.cmd.section}、
+\DescRef{maincls.cmd.subsection}、\Macro{sub\dots subsection}、
+\DescRef{maincls.cmd.paragraph}、\DescRef{maincls.cmd.subparagraph}、
+\Macro{sub\dots subparagraph} 等分节单位。若该宏未定义，\Package{scrlayer} 会查找
+\DescRef{maincls.cmd.chapter}。若 \DescRef{maincls.cmd.chapter} 已定义且不对应
+\Macro{relax}，\Package{scrlayer} 把 \Macro{if@chapter} 定义为 \Macro{iftrue}；否则
+\Macro{if@chapter} 变为 \Macro{iffalse}\IndexCmd{iffalse}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{if@mainmatter}\ \PName{then code}\ %
+  \textMacro{else}\ \PName{else code}\ \textMacro{fi}%
+\end{Declaration}
+\Class{book} 或 \Class{scrbook} 之类的文档类提供
+\DescRef{maincls.cmd.frontmatter}\IndexCmd{frontmatter}、
+\DescRef{maincls.cmd.mainmatter}\IndexCmd{mainmatter} 和
+\DescRef{maincls.cmd.backmatter}\IndexCmd{backmatter}，用于在书籍的前置、主体和后置
+部分之间切换。通常这些文档类内部还用 \Macro{if@mainmatter} 判断当前文字是否属于文档
+主体。\Class{report}、\Class{article} 之类的文档类没有
+\DescRef{maincls.cmd.frontmatter}、\DescRef{maincls.cmd.mainmatter} 或
+\DescRef{maincls.cmd.backmatter}，因而也缺少 \Macro{if@mainmatter}。
+
+对 \Package{scrlayer} 而言，与其不断检测这些命令是否存在来判断是否处于主体部分，不如
+对 \Class{report}、\Class{article} 之类的文档类直接使用
+\Macro{if@mainmatter}\IndexCmd{iftrue}。因此，若 \Macro{if@mainmatter} 未定义，
+\Package{scrlayer} 会把它定义为 \Macro{iftrue} 的同义词。
+
+但有些文档类定义了 \DescRef{maincls.cmd.frontmatter}、
+\DescRef{maincls.cmd.mainmatter} 或 \DescRef{maincls.cmd.backmatter}，却未定义
+\Macro{if@mainmatter}。此情形下，\Package{scrlayer} 同样把 \Macro{if@mainmatter}
+定义为 \Macro{iftrue}，并扩展 \DescRef{maincls.cmd.frontmatter}、
+\DescRef{maincls.cmd.mainmatter} 和 \DescRef{maincls.cmd.backmatter} 的定义，以正确
+设置 \Macro{if@mainmatter}。不过，若存在其他可在不同文档部分间切换的类似命令，
+\Package{scrlayer} 无法识别它们，也不会检测，因而无法恰当地扩展它们。这种情况下，需要
+文档类作者协助正确设置 \Macro{if@mainmatter}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DeclareSectionNumberDepth}\Parameter{level name}%
+                                   \Parameter{level depth}
+\end{Declaration}
+通常每个分节层级都被赋予一个整数，表示其在文档结构中的深度。\LaTeX{} 借此管理分节层级的
+层次关系。但一般而言，这些数值只有定义分节命令的特定文档类才知道；该文档类随后在相应命令
+内部使用恰当的编号。
+
+\Package{scrlayer} 宏包还需要分节层级的信息。借助 \Macro{DeclareSectionNumberDepth}，
+可把标题层级名称映射到相应的 \PName{level depth}。例如对标准 \Class{book} 文档类，
+\PName{level name} 为 \PValue{part}、\PValue{chapter}、\PValue{section}、
+\PValue{subsection}、\PValue{subsubsection}、\PValue{paragraph} 和
+\PValue{subparagraph}，对应的 \PName{level depth} 依次为 -1、0、1、2、3、4、5。
+
+\Package{scrlayer} 宏包在加载时以及 \Macro{begin}\PParameter{document} 时都会自行判断
+各 \PName{level depth}。但若判断失败（例如你使用了完全不同的分节命令），可用
+\Macro{DeclareSectionNumberDepth} 显式定义这种对应关系。%
+\EndIndexGroup
+
+
+\section{声明层}
+\seclabel{layers}
+
+图层是页面的抽象模型。与真实的纸张不同，这种页面是完全透明的。通常多个图层叠放
+在一起，某一图层上的不透明内容会遮挡下方图层的内容；图层栈随后合并，形成物理页面。
+\Package{scrlayer} 宏包为每页提供两个这样的栈：背景栈和前景栈。背景栈打印在普通页面
+内容之下，前景栈打印在其上；因此普通页面内容相当于两个图层栈之间的一层分隔图层。
+
+图层有若干属性，可理解为对一些基本问题的回答：
+\iffree{\begin{description}}{%
+    \begingroup
+    \RedeclareSectionCommand[beforeskip=.5\baselineskip plus .25\baselineskip
+    minus .1\baselineskip]{paragraph}%
+    \renewcommand*\item[4][]{\paragraph*{#3{#4}#1}}%
+  }%
+\item[图层属于前景还是背景？]%
+  \leavevmode\textnote{前景或背景}\hskip 0pt
+  背景图层在页面普通内容之前输出，因此出现在普通内容之后或之下；前景图层则在普通内容
+  之后输出，因此出现在普通内容之上。默认情况下，一个图层既是背景图层\emph{又是}前景
+  图层，因而会打印两次。通常应显式把图层限定为前景或背景之一。
+\item[图层的位置在哪里？]%
+  \leavevmode\textnote{水平与垂直位置}\hskip 0pt
+  要回答这个问题，有用于定义图层水平和垂直位置的属性。
+\item[图层有多大？\textnote{水平与垂直尺寸}]%
+  与位置一样，也有用于定义图层宽度和高度的属性。因此图层可以比纸张小或大，并可放在
+  纸张的不同位置。
+\item[水平和垂直位置如何度量？]%
+  \leavevmode\textnote{对齐方式}\hskip 0pt
+  这个问题由对齐属性回答。水平位置可从纸张左边缘量到图层左边缘、图层中心或图层右边缘。
+  类似地，垂直位置可从纸张顶边量到图层顶边、图层中心或图层底边。
+\item[图层用于文字还是图片输出？]%
+  \leavevmode\textnote{文字或图片}\hskip 0pt
+  本问题与位置密切相关。例如用户通常希望图片原点位于图层左下角；但这并不适合文字输出。因此
+  文字图层的原点位于距图层左上角一个标准文字行高度处。图片图层则创建一个
+  \Environment{picture}\IndexEnv{picture} 环境，其中可用附加的定位命令。
+\item[图层应打印在左页还是右页？]%
+  \leavevmode\textnote{左页或右页}\hskip 0pt
+  默认情况下图层在所有页面打印。注意 \LaTeX{} 把偶数页视为左侧页、奇数页视为右侧页；但在
+  单面打印中，无论页码如何，只存在右侧页。
+\item[图层应在单面还是双面模式下打印？]%
+  \leavevmode\textnote{单面或双面}\hskip 0pt
+  默认情况下，图层在单面和双面打印中都会输出。不过，限定为偶数页的图层绝不会在单面
+  打印中输出，因而不是单面图层。
+\item[图层应打印在浮动页还是普通页上？]%
+  \leavevmode\textnote{浮动页或普通页}\hskip 0pt
+  当表格、图等环境中的对象被允许出现在不含普通页面内容的页面上时（见
+  \Environment{figure} 或 \Environment{table} 的 \PValue{p} 选项），\LaTeX{} 会为
+  其生成浮动页；实际上即整页都可在文档中浮动。此处所谓普通页，指所有非浮动页。普通页
+  也可在页顶、页中或页底含有浮动体。非常大的浮动体可能给人页面浮动体的印象，但实际上
+  它们只是放在普通页顶部的浮动环境。
+\item[图层的内容是什么？]%
+  \leavevmode\textnote{内容}\hskip 0pt
+  相应属性即包含每次输出该图层时应打印的内容。
+\iffree{\end{description}}{%
+  \endgroup\par\bigskip\noindent\ignorespaces
+}%
+这八个问题随即引出若干属性。后文\iffree{在本指南中}还会描述额外属性；不过它们只是
+为方便而定义，均可由这些基本属性组合表示。
+
+
+\begin{Declaration}
+  \Macro{DeclareLayer}\OParameter{option list}\Parameter{layer name}%
+  \Macro{DeclareNewLayer}\OParameter{option list}\Parameter{layer name}%
+  \Macro{ProvideLayer}\OParameter{option list}\Parameter{layer name}%
+  \Macro{RedeclareLayer}\OParameter{option list}\Parameter{layer name}%
+  \Macro{ModifyLayer}\OParameter{option list}\Parameter{layer name}
+\end{Declaration}
+这些命令可用于定义图层。\PName{layer name} 必须完全可展开，且应只展开为 ASCII 字母。
+也接受一些额外字符，但建议仅高级用户使用。
+
+\Macro{DeclareLayer} 命令不关心给定 \PName{layer name} 的图层是否已存在；无论如何，
+它都会用 \PName{option list} 中指定的属性定义该图层。\PName{option} 可以是单个键，也可以
+是键后跟等号和取值。多个选项以逗号分隔。若要在选项取值中使用逗号或空白，必须把取值放入
+花括号。关于键、取值及对应属性的更多信息，见 \autoref{tab:scrlayer.layerkeys}。
+
+与 \Macro{DeclareLayer} 不同，若已存在同名 \PName{layer name} 的图层，
+\Macro{DeclareNewLayer} 会报错。这可防止用户意外多次使用同一 \PName{layer name}。
+当文档类或宏包内部也定义图层时，这一点尤其有用。
+
+相比之下，\Macro{ProvideLayer} 仅在尚不存在同名图层时才定义图层。若该名称已被另一图层
+占用，新定义将被忽略。因此本命令的含义是：\emph{仅当图层尚不存在时才定义它。}
+
+若要重定义已有图层，可使用 \Macro{RedeclareLayer} 或 \Macro{ModifyLayer}。用
+\Macro{RedeclareLayer} 时，图层先被重置为默认设置，再通过指定的选项列表完全重定义。相比
+之下，\Macro{ModifyLayer} 不重置图层，只更改 \PName{option list} 中显式设置的那些
+属性。对先前未定义的 \PName{layer name} 应用任一命令都会导致错误。
+
+\begin{desclist}
+  \desccaption{%
+    定义页面图层的选项及对应图层属性的含义\label{tab:scrlayer.layerkeys}%
+  }{%
+    定义图层的选项（\emph{续}）%
+  }%
+  \entry{%
+    \ChangedAt{v3.16}{\Package{scrlayer}}%
+    \OptionVName{addcontents}{Code}}{%
+    指定的 \PName{code} 会追加到 \Option{contents} 属性的当前值之后，因而新内容出现
+    在已有内容末尾。\PName{code} 的处理详见 \Option{contents} 选项。%
+  }%
+  \entry{%
+    \ChangedAt{v3.16}{\Package{scrlayer}}%
+    \OptionVName{addheight}{additional height}}{%
+    \Option{height} 属性的当前值将增加本选项的取值。可取用与 \Option{height} 同类的
+    取值。%
+  }%
+  \entry{%
+    \ChangedAt{v3.16}{\Package{scrlayer}}%
+    \OptionVName{addhoffset}{additional horizontal offset}}{%
+    \Option{hoffset} 属性的当前值将增加本选项的取值。可取用与 \Option{hoffset} 同类
+    的取值。%
+  }%
+  \entry{%
+    \ChangedAt{v3.16}{\Package{scrlayer}}%
+    \OptionVName{addvoffset}{additional vertical offset}}{%
+    \Option{voffset} 属性的当前值将增加本选项的取值。可取用与 \Option{voffset} 同类
+    的取值。%
+  }%
+  \entry{%
+    \ChangedAt{v3.16}{\Package{scrlayer}}%
+    \OptionVName{addwidth}{additional width}}{%
+    \Option{width} 属性的当前值将增加本选项的取值。可取用与 \Option{width} 同类的
+    取值。%
+  }%
+  \nentry{\KOption{align}{\PName{alignment characters}}}{%
+    \PName{alignment characters} 定义图层所需的对齐方式。每个
+    \PName{alignment character} 决定 \Option{hoffset} 或 \Option{voffset} 选项的
+    \PName{length} 应如何解释。多个 \PName{alignment character} 可组合使用（不带空格或
+    逗号），并按出现顺序依次求值。选项取值中不允许使用宏。有效的
+    \PName{alignment character} 如下：
+    \begin{description}
+    \item[\PValue{b} --] 按图层底边对齐；\Option{voffset} 的取值为从纸张顶边到图层
+      底边的距离。
+    \item[\PValue{c} --] 按图层中心对齐；\Option{voffset} 和 \Option{hoffset} 的取值
+      解释为从纸张左上角到图层中心的距离。
+    \item[\PValue{l} --] 按图层左边缘对齐；\Option{hoffset} 的取值解释为从纸张左边缘到
+      图层左边缘的距离。
+    \item[\PValue{r} --] 按图层右边缘对齐；\Option{hoffset} 的取值解释为从纸张左边缘到
+      图层右边缘的距离。
+    \item[\PValue{t} --] 按图层顶边对齐；\Option{voffset} 的取值解释为从纸张顶边到图层
+      顶边的距离。
+    \end{description}%
+  }%
+  \entry{\KOption{area}{%
+      \Parameter{hoffset}\Parameter{voffset}%
+      \Parameter{width}\Parameter{height}}}{%
+    这一组合选项用于设置基本属性 \OptionValue{hoffset}{水平偏移}、
+    \OptionValue{voffset}{垂直偏移}、\OptionValue{width}{宽度}、
+    \OptionValue{height}{高度}。%
+  }%
+  \entry{\ChangedAt{v3.18}{\Package{scrlayer}}%
+    \Option{backandforeground}}{%
+    本选项解除图层对前景或背景的限定。一般而言本选项意义不大，提供它只是为了使用户
+    接口完整。本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{background}}{%
+    本选项仅在背景中显示该图层。默认在背景和前景中都显示图层。本选项不接受也不允许
+    取值。%
+  }%
+  \entry{\Option{bottommargin}}{%
+    这一组合选项设置基本属性 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层在水平方向上从纸张左边缘延伸到右边缘，在
+    垂直方向上从页脚正下方延伸到纸张底边。%
+  }%
+  \entry{\KOption{clone}{\PName{layer name}}}{%
+    这一组合选项把本图层的所有基本属性设置为与给定 \PName{layer name} 图层的基本属性
+    相同的值。关于 \PName{layer name} 的注意事项，见 \Macro{DeclareLayer} 说明开头。
+    被克隆的图层也必须已经存在。%
+  }%
+  \entry{\KOption{contents}{\PName{code}}}{%
+    每次打印该图层时，指定的 \PName{code} 都会被展开。此 \PName{code} 定义图层所显示的
+    内容。宏包不会检查代码是否有效；因此 \PName{code} 中的错误会在打印该图层的每一页上
+    导致多条错误信息。%
+  }%
+  \entry{\Option{evenpage}}{%
+    本选项使图层仅出现在偶数页；默认情况下图层在偶数页和奇数页都会出现。由于偶数页仅在
+    双面打印中存在，本选项隐含 \Option{twoside}。本选项不接受也不允许取值。%
+  }%
+  \entry{\ChangedAt{v3.18}{\Package{scrlayer}}%
+    \Option{everypage}}{%
+    本选项是 \Option{oddorevenpage} 与 \Option{floatornonfloatpage} 的组合。本选项
+    不接受也不允许取值。%
+  }%
+  \entry{\Option{everyside}}{%
+    本选项解除图层对单面或双面打印的任何限定，即默认设置。本选项不接受也不允许取值。%
+  }%
+  \entry{\ChangedAt{v3.18}{\Package{scrlayer}}%
+    \Option{floatornonfloatpage}}{%
+    本选项解除图层对浮动页或非浮动页的任何限定，恢复默认设置。本选项不接受也不允许
+    取值。%
+  }%
+  \entry{\Option{floatpage}}{%
+    本选项把图层限定为仅出现在浮动页。默认设置是图层在浮动页和非浮动页都出现。本选项
+    不接受也不允许取值。%
+  }%
+  \entry{\Option{foot}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层沿文本区宽度覆盖页面页脚。本选项不接受也
+    不允许取值。%
+  }%
+  \entry{\Option{footskip}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层沿文本区宽度覆盖文本区与页面页脚之间的垂直
+    距离。注意，尽管此区域的高度取决于 \Length{footskip}，二者并不相同。本选项不接受也
+    不允许取值。%
+  }%
+  \entry{\Option{foreground}}{%
+    本选项仅在前景中显示该图层。默认在背景和前景中都显示图层。本选项不接受也不允许
+    取值。%
+  }%
+  \entry{\Option{head}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层沿文本区宽度覆盖页面页眉的垂直区域。高度对应
+    长度 \Length{headheight}。本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{headsep}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层沿文本区宽度覆盖页面页眉与文本区之间的垂直
+    距离。高度对应长度 \Length{headsep}。本选项不接受也不允许取值。%
+  }%
+  \entry{\KOption{height}{\PName{length}}}{%
+    设置图层高度。注意，\PName{length} 可以是用 \Macro{newlength} 声明的 \LaTeX{} 长度、
+    用 \Macro{newdimen} 或 \Macro{newskip} 声明的 \TeX{} 长度、10\,pt 之类的长度值，或使用
+    +、-、/、*、(、) 的长度表达式。有效长度表达式详见 \cite[section~3.5]{manual:eTeX}。%
+  }%
+  \entry{\KOption{hoffset}{\PName{length}}}{%
+    设置图层距纸张左边缘的距离。该距离如何度量取决于 \Option{align} 选项。关于
+    \PName{length} 的有效表达式，详见 \Option{height} 选项。%
+  }%
+  \entry{\Option{innermargin}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层覆盖内侧边距：从页面边缘到文本区边缘，从页面
+    顶部到底部。单面打印中，内侧边距对应左边距。本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{leftmargin}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层覆盖左边距：从纸张左边缘到文本区左边缘，从纸张
+    顶部到底部。本选项不接受也不允许取值。%
+  }%
+  \entry{\ChangedAt{v3.19}{\Package{scrlayer}}%
+    \OptionVName{mode}{mode}}{%
+    这一基本选项定义图层内容输出所用的 \PName{mode}。默认为
+    \OptionValue{mode}{text}。首行文字的基线放在距图层顶边一个标准文字行高度处，因此文字
+    通常与图层顶部整齐对齐。在 \PValue{picture} \PName{mode} 下，图层跨越一个
+    \Environment{picture} 环境，原点位于图层左下角。另外还定义了 \PValue{raw}
+    \PName{mode}，默认对应 \PValue{text} \PName{mode}。
+    更改\textnote{注意！}图层的 \PName{mode} 通常会导致内容移位。此外，
+    \PValue{picture} \PName{mode} 提供一些在其他 \PName{mode} 下会报错的附加命令。因此，
+    通常不应在图层初次声明之后更改其 \PName{mode}！%
+  }%
+  \entry{\Option{nonfloatpage}}{%
+    本选项把图层限定为非浮动页。默认图层在浮动页和非浮动页都出现。本选项不接受也不允许
+    取值。%
+  }%
+  \entry{\ChangedAt{v3.18}{\Package{scrlayer}}%
+    \Option{oddorevenpage}}{%
+    本选项解除图层对奇数页或偶数页的任何限定，恢复图层在奇数页和偶数页都出现的默认行为。
+    本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{oddpage}}{%
+    本选项把图层限定为仅出现在奇数页。默认图层在奇数页和偶数页都出现。注意单面打印中所有
+    页面都是奇数页，与页码无关。本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{oneside}}{%
+    本选项把图层限定为仅单面打印。默认图层在单面和双面打印中都出现。本选项不接受也不允许
+    取值。%
+  }%
+  \entry{\Option{outermargin}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层覆盖页面外侧边距，从纸张顶部延伸到底部。单面
+    打印中外侧边距对应右边距。本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{page}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层覆盖整张纸张。本选项不接受也不允许取值。%
+  }%
+  \entry{\ChangedAt{v3.16}{\Package{scrlayer}}%
+    \OptionVName{pretocontents}{code}}{%
+    \PName{code} 的取值会置于 \Option{contents} 属性当前值之前，因而新内容出现在已有内容
+    之前。\PName{code} 的处理详见 \Option{contents} 选项。%
+  }%
+  \entry{\Option{rightmargin}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层覆盖右边距：从文本区右边缘到纸张右边缘，从纸张
+    顶部到底部。本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{textarea}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层覆盖整个文本区。本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{topmargin}}{%
+    这一组合选项设置 \Option{hoffset}、\Option{voffset}、\Option{width}、
+    \Option{height} 和 \Option{align}，使图层沿整张纸张宽度覆盖纸张顶边到页眉之间的垂直距离。
+    本选项不接受也不允许取值。%
+  }%
+  \entry{\Option{twoside}}{%
+    本选项把图层限定为双面打印。默认图层在单面和双面打印中都出现。本选项不接受也不允许
+    取值。%
+  }%
+  \entry{\ChangedAt{v3.18}{\Package{scrlayer}}%
+    \Option{unrestricted}}{%
+    本选项解除所有输出限定。它是 \Option{backandforeground}、\Option{everyside} 和
+    \Option{floatornonfloatpage} 的组合。本选项不接受也不允许取值。%
+  }%
+  \entry{\KOption{voffset}{\PName{length}}}{%
+    设置图层距纸张顶部的距离。该距离如何度量取决于 \Option{align} 选项。关于
+    \PName{length} 的有效表达式，详见 \Option{height} 选项。%
+  }%
+  \entry{\KOption{width}{\PName{length}}}{%
+    设置图层宽度。关于 \PName{length} 的有效表达式，详见 \Option{height} 选项。%
+  }%
+\end{desclist}
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{ModifyLayers}\OParameter{option list}\Parameter{layer list}
+\end{Declaration}
+本命令\ChangedAt{v3.26}{\Package{scrlayer}} 对逗号分隔图层列表中的所有图层，用给定的
+\PName{option list} 执行 \DescRef{\LabelBase.cmd.ModifyLayer}。因此可用它同时更改多个图层
+的属性。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{layerhalign}%
+  \Macro{layervalign}%
+  \Macro{layerxoffset}%
+  \Macro{layeryoffset}%
+  \Macro{layerwidth}%
+  \Macro{layerheight}%
+\end{Declaration}
+这些命令仅在通过 \Option{contents}、\Option{addcontents} 或 \Option{pretocontents}
+指定的 \PName{code} 中有效。此时它们包含输出时将使用的图层实际对齐方式、位置和尺寸。不过
+这未必是图层内容的真实尺寸，例如当内容超出图层或未填满图层时。
+
+基本图层属性 \PValue{align} 映射到 \Macro{layerhalign}\ChangedAt{v3.19}{\Package{scrlayer}}
+和 \Macro{layervalign}。水平取值 \PValue{l}、\PValue{r} 复制到 \Macro{layerhalign}；垂直取值
+\PValue{t}、\PValue{b} 复制到 \Macro{layervalign}。同时属于水平和垂直的取值
+\PValue{c} 复制到两个命令。若 \PValue{align} 有多个相互冲突的取值，只复制最后一个。因此得到
+的 \Macro{layerhalign} 为 \PValue{l}、\PValue{c} 或 \PValue{r} 之一，得到的
+\Macro{layervalign} 为 \PValue{t}、\PValue{c} 或 \PValue{b} 之一。
+
+不允许\textnote{注意！}重定义这些指令以更改其中存储的值，否则将导致不可预测的结果。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{LenToUnit}\Parameter{length}
+\end{Declaration}
+本命令\ChangedAt{v3.19}{\Package{scrlayer}} 最初来自 \Package{eso-pic}\IndexPackage{eso-pic}~2.0f。
+它把长度转换为 \Length{unit length} 的倍数，因而可用于任何 \LaTeX{} 期望
+\Environment{picture} 坐标或依赖 \Length{unit length} 的取值之处。更多信息见
+\cite{package:eso-pic} 以及下文对 \Macro{putUR}、\Macro{putLL}、\Macro{putLR} 的描述。若该
+命令已定义（例如在 \Package{scrlayer} 之前加载了 \Package{eso-pic}），本宏包不会重复定义。%
+\iffalse% Umbruchkorrekturtext
+\par
+此处还需说明，使用
+\Package{picture}\IndexPackage{picture}\important{\Package{picture}}（见
+\cite{package:picture}）宏包或多或少已可取代 \Macro{LenToUnit}。该宏包扩展了
+\Environment{picture} 环境和 picture 命令，使坐标可直接使用 \LaTeX{} 长度。
+\fi
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{putUL}\Parameter{content}%
+  \Macro{putUR}\Parameter{content}%
+  \Macro{putLL}\Parameter{content}%
+  \Macro{putLR}\Parameter{content}%
+  \Macro{putC}\Parameter{content}
+\end{Declaration}
+若图层以 \OptionValue{mode}{picture} 声明，可在 \PValue{contents} 图层选项的取值内使用
+这些命令。此时 \Macro{putUL} 把 \PName{content} 置于相对于图层左上角的位置，因此等同于
+\lstinline[breaklines=false]|\put(0,\LenToUnit{\layerheight})|。\Macro{putUR} 把
+\PName{content} 置于相对于图层右上角的位置，等同于
+\lstinline[breaklines=false]
+|\put(\LenToUnit{\layerwidth},\LenToUnit{\layerheight})|。
+\Macro{putLL} 把 \PName{content} 置于相对于图层左下角的位置，等同于
+\lstinline[breaklines=false]|\put(0,0)|。\Macro{putLR} 把 \PName{content} 置于相对于图层
+右下角的位置，等同于 \lstinline[breaklines=false]|\put(\LenToUnit{\layerwidth},0)|。最后，
+\Macro{putC} 把 \PName{content} 置于相对于图层中心的位置。%
+\begin{Example}
+  你想确切判断 \OptionValueRef{typearea}{DIV}{classic} 把文本区高度设置为页面宽度的
+  精确程度。于是声明一个既环绕文本区、又在文本区中心放置一个直径为纸张宽度的圆的图层：
+\begin{lstcode}
+  \documentclass[DIV=classic]{scrartcl}
+  \usepackage{pict2e}
+  \usepackage{scrlayer}
+  \DeclareNewLayer[%
+    textarea,background,mode=picture,
+    contents={%
+      \putLL{\line(1,0){\LenToUnit{\layerwidth}}}%
+      \putLR{\line(0,1){\LenToUnit{\layerheight}}}%
+      \putUR{\line(-1,0){\LenToUnit{\layerwidth}}}%
+      \putUL{\line(0,-1){\LenToUnit{\layerheight}}}%
+      \putC{\circle{\LenToUnit{\paperwidth}}}%
+    }
+  ]{showtextarea}
+  \DeclareNewPageStyleByLayers{test}{showtextarea}
+  \pagestyle{test}
+  \begin{document}
+  \null
+  \end{document}
+\end{lstcode}
+  你会注意到，本例中 \Package{typearea} 映射到整数 \PName{DIV} 取值的精度非常高。
+\end{Example}
+顺带一提，关于示例中勾勒的中世纪晚期书页比例规范，更多信息见
+\autoref{sec:typearea.circleConstruction}、\autopageref{sec:typearea.circleConstruction}。
+
+示例中刚使用的 \Macro{DeclareNewPageStyleByLayers}\IndexCmd{DeclareNewPageStyleByLayers}
+命令，利用新声明的图层定义了一个新页面样式。详见 \autoref{sec:scrlayer.pagestyles} 中
+\DescPageRef{scrlayer.cmd.DeclareNewPageStyleByLayers}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{GetLayerContents}\Parameter{layer~name}
+\end{Declaration}
+本命令\ChangedAt{v3.16}{\Package{scrlayer}} 返回一个图层的全部内容。需要注意\textnote{注意！}，
+在图层属性 \Option{contents}、\Option{addcontents} 或 \Option{pretocontents} 的
+\PName{code} 内使用本命令、引用当前图层内容时，可能导致无限递归。避免此类情形需由你自己
+负责！%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{IfLayerExists}\Parameter{layer~name}
+                       \Parameter{then-code}\Parameter{else-code}
+\end{Declaration}
+本命令可用于根据指定 \PName{layer name} 的图层是否存在来执行相应代码。若图层存在，执行
+\PName{then-code}；否则执行 \PName{else-code}。注意，本命令并不能真正检测图层是否存在，
+而是采用一种启发式判断：绝不会出现假阴性，但在极端情形下可能出现假阳性。
+\iffalse% Umbruchvarianten
+  尽管如此，若判断出现假阳性，说明已有问题。例如这可能表示存在不兼容的宏包，或用户做了
+  不应做的事。
+\else
+  假阳性表明存在问题，例如使用了不兼容的宏包，或用户选用了不当的内部宏名。
+\fi
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DestroyLayer}\Parameter{layer~name}
+\end{Declaration}
+若给定 \PName{layer name} 的图层存在，属于它的所有宏都会被置为 \Macro{relax}。在已用
+\Package{scrlayer} 定义的页面样式中，此类被销毁的图层会被忽略。被销毁的图层可用
+\DescRef{\LabelBase.cmd.DeclareNewLayer} 或 \DescRef{\LabelBase.cmd.ProvideLayer} 重定义，
+但不能再用 \DescRef{\LabelBase.cmd.RedeclareLayer} 或
+\DescRef{\LabelBase.cmd.ModifyLayer} 更改。%
+\iffalse % See the note at the beginning of the end user interface section
+\par
+本命令意在用于
+\DescRef{\LabelBase.cmd.scrlayerOnAutoRemoveInterface} 内部（见
+\autoref{sec:scrlayer.enduserinterfaces}、
+\DescPageRef{scrlayer.cmd.scrlayerOnAutoRemoveInterface}），
+以便连同该接口一起移除用其可移除宏定义的图层。
+\fi
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{draft}{simple switch}
+  \Macro{layercontentsmeasure}%
+\end{Declaration}
+\KOMAScript{} 选项 \Option{draft} 可用于激活 \Package{scrlayer} 的草稿模式。草稿模式使用
+\Macro{layercontentsmeasure} 命令在每个图层边缘打印标尺，其中顶部和左侧标尺以厘米标注，
+右侧和底部标尺以英寸标注。标尺绘制在每个图层内容之后。本命令也可用作某一图层的专属
+内容。%
+\EndIndexGroup
+
+
+\section{声明和管理页面样式}
+\seclabel{pagestyles}
+
+\BeginIndexGroup
+\BeginIndex{}{page>style}%
+至此我们已了解如何定义和管理图层，但还不知道如何使用它们。答案或许出人意料：通过页面
+样式。在 \LaTeX{} 中，页面样式通常定义页面的页眉和页脚。
+
+奇数页或右侧页\textnote{偶数页或奇数页}的页眉页脚，在双面打印中打印于奇数页码页面，在
+单面打印中则打印于所有页面。这与图层选项\important[i]{\Option{evenpage}\\\Option{oddpage}}
+\Option{oddpage} 和 \Option{evenpage} 直接对应。
+
+页眉\textnote{页眉或页脚}在页面主体内容之前输出，页脚在主体内容之后输出。这与图层
+选项\important[i]{\Option{background}\\\Option{foreground}}
+\Option{background} 和 \Option{foreground} 直接对应。
+
+因此，把页面样式定义为图层列表是合理的。除上面提到的四类选项外，还可使用
+\autoref{sec:scrlayer.layers}、\autoref{tab:scrlayer.layerkeys}、
+\autopageref{tab:scrlayer.layerkeys} 中说明的全部属性。
+
+基于上述考虑，图层页面样式\textnote{图层页面样式}\Index{page style>layer}%
+\Index{layer>page style}\Index{page>style} 是 \Package{scrlayer} 提供的一类页面样式。图层页面
+样式由若干图层和若干钩子组成。图层已在 \autoref{sec:scrlayer.layers} 中描述。
+钩子\Index[indexmain]{hooks}\textnote{钩子} 是页面样式展开或执行过程中可添加代码的位置。有
+经验的用户已从 \Macro{AtBeginDocument}（见 \cite{latex:usrguide}）或
+\DescRef{scrlfile.cmd.BeforeClosingMainAux}（见
+\DescPageRef{scrlfile.cmd.BeforeClosingMainAux}）等命令中了解这一概念。
+
+页面样式别名是 \Package{scrlayer} 提供的另一类页面样式。页面样式别名实际上是一个不同的
+页面样式。换言之，页面样式别名的名称是另一个页面样式别名或某个页面样式的替代名称。因此，
+对页面样式别名的操作会转化为对原始页面样式的操作。若原始页面样式本身也是别名，对它的操作
+又会转化为对该别名原始页面样式的操作，如此继续，直到最终更改某个真实页面样式。术语
+\emph{真实页面样式}\textnote{真实页面样式} 用于与页面样式别名相区分。所有非页面样式别名的
+页面样式都是真实页面样式。别名可为所有页面样式定义，不限于用 \Package{scrlayer} 定义的
+那些。
+
+\begin{Declaration}
+  \Macro{currentpagestyle}
+  \Macro{toplevelpagestyle}
+\end{Declaration}
+\Package{scrlayer} 宏包修补了 \DescRef{maincls.cmd.pagestyle} 命令，使其把
+\Macro{currentpagestyle} 设置为当前生效的页面样式。注意 \DescRef{maincls.cmd.thispagestyle}
+不会更改 \Macro{currentpagestyle}。但若使用 \DescRef{maincls.cmd.thispagestyle}，
+\Macro{currentpagestyle} 可能在 \LaTeX{} 输出例程中改变。不过，这种改变只会在
+\Macro{currentpagestyle} 已受到主动保护、直到输出例程执行前不被展开时发生。
+
+注意，本节后文描述的图层页面样式并不依赖 \DescRef{maincls.cmd.pagestyle} 的这一扩展，
+因为它们自行重定义了 \Macro{currentpagestyle}。此处修补是为了让其他非
+\Package{scrlayer} 页面样式也能使用 \Macro{currentpagestyle}。此外，在加载
+\Package{scrlayer} 之后、首次使用 \DescRef{maincls.cmd.pagestyle} 之前，
+\Macro{currentpagestyle} 为空。因此，定义终端用户接口时，借助一条隐式的
+\DescRef{maincls.cmd.pagestyle} 语句把当前页面样式设为默认值，可能会很有用。
+
+若 \DescRef{maincls.cmd.pagestyle} 激活的是别名页面样式，\Macro{currentpagestyle}
+显示的不是替代名称，而是真实页面样式的名称。可\ChangedAt{v3.16}{\Package{scrlayer}} 用
+\Macro{toplevelpagestyle} 获取替代名称。不过，不建议定义会根据
+\Macro{toplevelpagestyle} 产生不同结果的页面样式，例如使用
+\DescRef{scrbase.cmd.Ifstr}。若用 \DescRef{maincls.cmd.thispagestyle} 激活此类页面样式，
+可能得到错误结果。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{BeforeSelectAnyPageStyle}\Parameter{code}%
+  \Macro{AfterSelectAnyPageStyle}\Parameter{code}%
+\end{Declaration}
+\Macro{BeforeSelectAnyPageStyle} 命令把 \PName{code} 加入钩子%
+\textnote{钩子}，该钩子将在 \DescRef{maincls.cmd.pagestyle} 内部、即将选择页面样式之前
+执行。在 \PName{code} 内，可用 \texttt{\#1} 作为 \DescRef{maincls.cmd.pagestyle} 参数的
+占位符。
+
+\Macro{AfterSelectAnyPageStyle} 命令工作方式类似，但 \PName{code} 在页面样式刚被选择、且
+\DescRef{\LabelBase.cmd.currentpagestyle} 已被设置为真实页面样式名称之后执行。
+
+注意\textnote{注意！}，两个命令的 \PName{code} 仅在通过 \DescRef{maincls.cmd.pagestyle}
+选择页面样式时执行；若以其他方式选择（例如使用 \DescRef{maincls.cmd.thispagestyle}），则
+不执行。另外，把 \PName{code} 加入钩子后无法再移除。但 \PName{code} 是局部加入的，因此可用
+分组来限定 \PName{code} 的作用范围。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DeclarePageStyleAlias}\Parameter{page~style~alias~name}
+                               \Parameter{original~page~style~name}
+  \Macro{DeclareNewPageStyleAlias}\Parameter{page~style~alias~name}
+                                  \Parameter{original~page~style~name}
+  \Macro{ProvidePageStyleAlias}\Parameter{page~style~alias~name}
+                               \Parameter{original~page~style~name}
+  \Macro{RedeclarePageStyleAlias}\Parameter{page~style~alias~name}
+                                 \Parameter{original page style name}
+\end{Declaration}
+\BeginIndex{}{page style>alias}%
+\BeginIndex{}{alias>page style}%
+这些命令可用于定义一个名为 \PName{page style alias name} 的页面样式，它只是名为
+\PName{original page style name} 的已有页面样式的别名。若已存在
+\PName{page style alias name} 页面样式，使用 \Macro{DeclarePageStyleAlias} 或
+\Macro{RedeclarePageStyleAlias} 会先销毁该别名，再重新创建。
+
+若 \PName{page style alias name} 页面样式已定义，\Macro{DeclareNewPageStyleAlias} 会报错。
+先前定义的页面样式是图层页面样式、页面样式别名还是其他页面样式，均不影响这一点。
+
+仅当 \PName{page style alias name} 页面样式此前未定义时，
+\Macro{ProvidePageStyleAlias} 才定义该别名；若已存在，则不做任何操作。
+
+\Macro{RedeclarePageStyleAlias} 要求 \PName{page style alias name} 页面样式已存在。它会
+销毁该页面样式，随后定义别名。若该页面样式不存在，将报错。
+\iffree{\csname @tempswafalse\endcsname}{\csname @tempswatrue\endcsname}%
+\csname if@tempswa\endcsname% Umbruchkorrekturtext
+  \begin{Example}
+    假设你编写一个文档类，并对每章首页使用 \PageStyle{chapter} 页面样式。默认情况下，该
+    页面样式应与 \PageStyle{plain} 页面样式一致。因此可借助 \Package{scrlayer} 宏包，使用
+\begin{lstcode}
+  \DeclareNewPageStyleAlias{chapter}{plain}
+\end{lstcode}
+    把 \PageStyle{chapter} 页面样式定义为 \PageStyle{plain} 页面样式的别名。反之，若后来决定
+    \PageStyle{chapter} 页面样式应对应 \PageStyle{empty} 页面样式，可通过以下命令实现：
+\begin{lstcode}
+  \RedeclarePageStyleAlias{chapter}{empty}
+\end{lstcode}%
+  \end{Example}%
+\fi
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DestroyPageStyleAlias}\Parameter{page~style~name}%
+\end{Declaration}
+\BeginIndex{}{page style>alias}%
+\BeginIndex{}{alias>page style}%
+若名为 \PName{page style name} 的页面样式是另一页面样式的别名，本命令使它对 \LaTeX{} 变为
+未定义。此后可用 \DescRef{\LabelBase.cmd.DeclareNewPageStyleAlias} 或
+\DescRef{\LabelBase.cmd.ProvidePageStyleAlias} 重新定义该页面样式。%
+\iffalse % See the note at the beginning of the end user interface section
+\par
+本命令意在用于 \DescRef{\LabelBase.cmd.scrlayerOnAutoRemoveInterface} 的参数代码内部，
+以便在自动移除某终端用户接口时，一并移除作为该接口一部分声明的页面样式。
+\fi%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{GetRealPageStyle}\Parameter{page~style~name}%
+\end{Declaration}
+\BeginIndex{}{page style>alias}%
+\BeginIndex{}{alias>page style}%
+若 \PName{page style name} 是另一页面样式的别名，本命令将得到该页面样式的（递归）真实
+页面样式名称。在其他所有情形下，即使不存在别名、也没有名为 \PName{page style name} 的页面
+样式，结果就是 \PName{page style name} 本身。本命令完全可展开，例如可用于 \Macro{edef} 的
+第二个参数。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DeclarePageStyleByLayers}\OParameter{option list}
+                                  \Parameter{page style name}
+                                  \Parameter{layer list}
+  \Macro{DeclareNewPageStyleByLayers}\OParameter{option list}
+                                     \Parameter{page style name}
+                                     \Parameter{layer list}
+  \Macro{ProvidePageStyleByLayers}\OParameter{option list}
+                                  \Parameter{page style name}
+                                  \Parameter{layer list}
+  \Macro{RedeclarePageStyleByLayers}\OParameter{option list}
+                                    \Parameter{page style name}
+                                    \Parameter{layer list}
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+这些命令声明一个名为 \PName{page style name} 的页面样式。该页面样式由 \PName{layer list}
+中给出的图层组成；\PName{layer list} 是以逗号分隔的图层名称列表。注意\textnote{注意！}，
+\PName{page style name} 以及 \PName{layer list} 中的图层名称必须完全可展开，且应只展开为
+字母。也接受若干其他字符，但建议仅由有经验的用户使用。
+
+\PName{option list} 是以 \texttt{\PName{key}=\PName{value}} 形式给出的逗号分隔选项列表。
+这些选项可用于设置附加功能。目前它们用于设置应在若干钩子\Index{hooks}处展开或执行的代码。
+关于钩子的一般信息，见本节引言；关于具体钩子的详细信息，见
+\autoref{tab:scrlayer.pagestyle.hooks}。
+
+\begin{desclist}
+  \desccaption{%
+    页面样式的钩子选项（按执行顺序）\label{tab:scrlayer.pagestyle.hooks}%
+  }{%
+    页面样式的钩子选项（\emph{续}）%
+  }%
+  \entry{\OptionVName{onselect}{code}}{%
+    每当页面样式被选择（例如用 \DescRef{maincls.cmd.pagestyle}）时，执行本钩子\Index{hook}
+    的 \PName{code}。注意，\DescRef{maincls.cmd.thispagestyle} 本身并不直接选择页面样式；
+    此情形下页面样式仅在 \LaTeX{} 输出例程内被激活。%
+  }%
+  \entry{\OptionVName{oninit}{code}}{%
+    每当页面样式各图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。注意每页
+    会发生两次：一次针对背景图层，一次针对前景图层。%
+  }%
+  \entry{\OptionVName{ononeside}{code}}{%
+    每当单面打印中页面样式各图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。
+    注意每页会发生两次：一次针对背景图层，一次针对前景图层。%
+  }%
+  \entry{\OptionVName{ontwoside}{code}}{%
+    每当双面打印中页面样式各图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。
+    注意每页会发生两次：一次针对背景图层，一次针对前景图层。%
+  }%
+  \entry{\OptionVName{onoddpage}{code}}{%
+    每当奇数页上页面样式各图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。
+    注意每页会发生两次：一次针对背景图层，一次针对前景图层。还需注意，单面打印中所有页面
+    都是奇数页，而不仅是奇数页码的页面。%
+  }%
+  \entry{\OptionVName{onevenpage}{code}}{%
+    每当偶数页上页面样式各图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。
+    注意每页会发生两次：一次针对背景图层，一次针对前景图层。还需注意，单面打印中不存在
+    偶数页；所有页面都按奇数页处理，而不仅是奇数页码的页面。%
+  }%
+  \entry{\OptionVName{onfloatpage}{code}}{%
+    每当浮动页上页面样式各图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。
+    注意每页会发生两次：一次针对背景图层，一次针对前景图层。还需注意，浮动页仅指含有一个
+    或多个以 p 位置放置的浮动环境的页面。%
+  }%
+  \entry{\OptionVName{onnonfloatpage}{code}}{%
+    每当非浮动页上页面样式各图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。
+    注意每页会发生两次：一次针对背景图层，一次针对前景图层。还需注意，浮动页仅指输出了一个
+    或多个以 p 位置放置的浮动环境的页面；其他页面完全可能含有以 t、h 或 b 位置放置的浮动
+    环境。%
+  }%
+  \entry{\OptionVName{onbackground}{code}}{%
+    每当页面样式背景图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。注意每页
+    仅发生一次。%
+  }%
+  \entry{\OptionVName{onforeground}{code}}{%
+    每当页面样式前景图层的输出被初始化时，执行本钩子\Index{hook} 的 \PName{code}。注意每页
+    仅发生一次。%
+  }%
+\end{desclist}
+
+\iffalse% Umbruchvarianten
+  与 \Macro{DeclarePageStyleByLayers} 命令总是定义页面样式不同，若已存在同名页面样式，
+  \Macro{DeclareNewPageStyleByLayers} 会生成错误信息。注意\textnote{注意！}，若某页面样式
+  已经是另一页面样式的别名（例如本节前面的 \Macro{DeclareAliasPageStyle}），声明它时被重定义
+  的不是指定的页面样式别名，而是真实页面样式（见本节前面的
+  \DescRef{\LabelBase.cmd.GetRealPageStyle}）。
+\else%
+  \Macro{DeclarePageStyleByLayers} 命令无论 \PName{page style name} 页面样式是否已存在，
+  都会定义该页面样式；必要时已有页面样式会被完全重定义。但若已存在
+  \PName{page style name} 页面样式别名，则被重定义的是与其关联的真实页面样式，而不是别名
+  本身（见本节前面的 \DescRef{\LabelBase.cmd.GetRealPageStyle}）。
+
+  若已存在同名页面样式，\Macro{DeclareNewPageStyleByLayers} 命令则不同：无论它是真实页面
+  样式还是别名页面样式，此情形下都会报错。
+\fi
+
+相比之下，若已存在名为 \PName{page style name} 的页面样式，
+\Macro{ProvidePageStyleByLayers} 保持该页面样式不变；若不存在，则按
+\Macro{DeclarePageStyleByLayers} 的方式定义。
+
+\Macro{RedeclarePageStyleByLayers} 则要求名为 \PName{page style name} 的页面样式已存在，
+随后重定义其真实页面样式。但若不存在指定名称的页面样式，将产生错误信息。
+
+另请注意下文关于伪页面样式 \PageStyle{@everystyle@} 的说明。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \PageStyle{@everystyle@}%
+  \PageStyle{empty}
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+\Package{scrlayer} 宏包定义了两个值得注意的特定页面样式。
+其中第一个是 \PageStyle{@everystyle@}\important{\PageStyle{@everystyle@}}。本页面样式
+绝不应像普通页面样式那样使用，例如通过 \DescRef{maincls.cmd.pagestyle}、
+\DescRef{maincls.cmd.thispagestyle}，或作为页面样式别名的目标。相反，本页面样式的图层和
+钩子\Index{hooks} 供所有其他图层页面样式使用。\PageStyle{@everystyle@} 的钩子位于当前生效
+页面样式相应钩子之前，其图层也位于相应图层之前。
+
+因此，向伪页面样式 \PageStyle{@everystyle@} 添加图层、或向该页面样式的钩子添加代码，等同于
+向所有图层页面样式（包括空页面样式）添加图层或钩子代码。但有一处关键区别：引用某页面样式
+图层的命令——包括 \DescRef{\LabelBase.cmd.ForEachLayerOfPageStyle}，例如
+\DescRef{\LabelBase.cmd.AddLayersToPageStyleBeforeLayer} 或
+\DescRef{\LabelBase.cmd.AddLayersToPageStyleAfterLayer}——在应用于另一图层页面样式时，会忽略
+页面样式 \PageStyle{@everystyle@} 的图层。
+
+第二个略有不同的页面样式是 \PageStyle{empty}。通常 \LaTeX{} 内核把 \PageStyle{empty} 页面
+样式定义为空页眉、空页脚。\Package{scrlayer} 宏包把该页面样式重定义为无图层页面样式。尽管
+如此，仍可像其他图层页面样式一样使用它。与 \LaTeX{} 内核原始页面样式相比，该图层页面样式
+的主要优势在于它还会执行伪图层页面样式 \PageStyle{@everystyle@} 的钩子和图层。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{onpsselect}{code}%
+  \OptionVName{onpsinit}{code}%
+  \OptionVName{onpsoneside}{code}%
+  \OptionVName{onpstwoside}{code}%
+  \OptionVName{onpsoddpage}{code}%
+  \OptionVName{onpsevenpage}{code}%
+  \OptionVName{onpsfloatpage}{code}%
+  \OptionVName{onpsnonfloatpage}{code}%
+  \OptionVName{onpsbackground}{code}%
+  \OptionVName{onpsforeground}{code}
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+对于 \autoref{tab:scrlayer.pagestyle.hooks} 中的每个钩子\Index{hooks}，还各有一个
+\KOMAScript{} 选项。%
+\iftrue
+这些 \KOMAScript{} 选项的名称与声明页面样式图层所用的名称类似，区别是在名称开头的
+``\texttt{on}'' 之后插入一个 ``\texttt{ps}''
+\else
+，即在其名称中插入一个 ``\texttt{ps}''
+\fi
+。这些 \KOMAScript{} 选项的取值用作相应钩子的初始值；随后，声明命令 \PName{option list}
+中分配给相应钩子的所有取值会扩展这些初始值。可用
+\DescRef{\LabelBase.cmd.ModifyLayerPageStyleOptions} 移除默认值，本节后文将说明该命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{singlespacing}{simple switch}
+\end{Declaration}
+若\ChangedAt{v3.24}{\Package{scrlayer}\and \Package{scrlayer-scrpage}} 文档以加大的行距
+打印（例如使用 \Package{setspace}\IndexPackage{setspace}\important{\Package{setspace}}
+宏包），页眉页脚往往不希望沿用这种加大行距。页眉页脚仅占一行时尤其如此。这种情况下可使用
+\KOMAScript{} 选项 \Option{singlespacing}。不过，默认\textnote{默认}为
+\OptionValue{singlespacing}{false}！本选项一般应用于所有图层页面样式。若只想让部分页面样式
+采用单倍行距，可为这些页面样式使用
+\OptionValue{oninit}{\Macro{linespread}\PParameter{1}\Macro{selectfont}}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{deactivatepagestylelayers}{simple switch}%
+  \Macro{ForEachLayerOfPageStyle}\Parameter{page style name}\Parameter{code}%
+  \Macro{ForEachLayerOfPageStyle*}\Parameter{page style name}\Parameter{code}
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+只要未启用 \KOMAScript{} 选项 \Option{deactivatepagestylelayers}，
+\Macro{ForEachLayerOfPageStyle} 命令即可对名为 \PName{page style name} 的页面样式的每个图层
+执行任意 \PName{code}。在 \PName{code} 内，占位符 \PValue{\#1} 作为当前图层名称的引用。
+\begin{Example}
+  若想把 \PValue{scrheadings} 页面样式所有图层的名称打印为逗号分隔列表，可使用：
+\begin{lstcode}
+  \let\commaatlist\empty
+  \ForEachLayerOfPageStyle{scrheadings}{%
+    \commaatlist#1\gdef\commaatlist{, }}
+\end{lstcode}
+\end{Example}
+在\textnote{注意！}上例中，必须用 \Macro{gdef} 而非 \Macro{def}，因为
+\Macro{ForEachLayerOfPageStyle} 在一个分组内执行 \PName{code}，以尽量减小副作用。但
+\Macro{gdef} 会全局重定义 \Macro{commaatlist}，因而执行下一图层的 \PName{code} 时该改动
+仍然保留。
+
+或者，\ChangedAt{v3.18}{\Package{scrlayer}} 也可在带星号的变体
+\Macro{ForEachLayerOfPageStyle*} 下使用 \Macro{def}。这种形式在执行 \PName{code} 时不再
+使用额外分组；不过此时用户必须确保 \PName{code} 不产生意外副作用。尤其是，在 \PName{code}
+内用 \OptionValue{deactivatepagestylelayers}{true} 停用所有图层，其影响会持续到
+\Macro{ForEachLayerOfPageStyle*} 调用结束之后。
+
+若干 \Package{scrlayer} 命令内部也使用 \Macro{ForEachLayerOfPageStyle}，因此其行为同样
+可由 \KOMAScript{} 选项 \Option{deactivatepagestylelayers} 改变。借助该选项，可临时禁用
+从而隐藏所有图层页面样式的全部图层。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{AddLayersToPageStyle}%
+  \Parameter{page style name}\Parameter{layer list}%
+  \Macro{AddLayersAtBeginOfPageStyle}%
+  \Parameter{page style name}\Parameter{layer list}%
+  \Macro{AddLayersAtEndOfPageStyle}%
+  \Parameter{page style name}\Parameter{layer list}%
+  \Macro{RemoveLayersFromPageStyle}%
+  \Parameter{page style name}\Parameter{layer list}%
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+这些命令可用于向图层页面样式添加图层，或从图层页面样式移除图层。页面样式通过其
+\PName{page style name} 引用；图层由逗号分隔的 \PName{layer list} 给出。
+
+\Macro{AddLayersToPageStyle} 和
+\Macro{AddLayersAtEndOfPageStyle}\textnote{在末尾添加} 命令都把新图层插入页面样式图层列表
+的底部。从逻辑上讲，新添加的图层位于旧图层之上或之前；背景图层当然仍在逻辑上位于文字图层
+之后，因而也在所有前景图层之后。
+
+相比之下，\Macro{AddLayersAtBeginOfPageStyle}\textnote{在开头添加} 命令把新图层插入页面
+样式图层列表的顶部。各图层按 \PName{layer list} 参数中出现的相同顺序依次插入列表顶部；这
+意味着 \PName{layer list} 参数中的最后一个图层将成为页面样式的第一个、也就是最底层的图层。
+
+\iffalse% Umbruchkorrekturtext (beim Aktiveren muss unten \textnote{remove}
+% entfernt werden!)
+\Macro{RemoveLayersFromPageStyle} 命令正好相反。它移除\textnote{移除} 指定的页面样式层级。
+\fi
+
+\Macro{RemoveLayersFromPageStyle}\textnote{移除} 命令从名为 \PName{page style name} 的页面
+样式图层列表中移除图层。尝试移除不属于该页面样式图层列表的图层会被忽略。但向既非图层页面
+样式、也非页面样式别名的页面样式添加或移除图层，属于错误，并会据此报错。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{AddLayersToPageStyleBeforeLayer}%
+  \Parameter{page style name}\Parameter{layer list}%
+  \Parameter{reference layer name}%
+  \Macro{AddLayersToPageStyleAfterLayer}%
+  \Parameter{page style name}\Parameter{layer list}%
+  \Parameter{reference layer name}
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+\iffalse% Umbruchvarianten
+这两个命令与前面的命令类似，但多一个 \Parameter{reference layer name} 参数。在
+\Parameter{page style name} 指定的页面样式图层列表中查找该参考图层。
+\else%
+这些命令与前面的命令类似，但会在页面样式已有图层中查找 \PName{reference layer name}。
+\Parameter{layer list} 参数中的图层随后插入该参考图层之前\textnote{在图层前/后添加}或之后
+。\PName{layer list} 中图层的顺序保持不变。
+
+若名为 \PName{reference layer name} 的参考图层不属于给定页面样式，则不插入任何内容。反之，
+若页面样式既非图层页面样式、也非页面样式别名，则报错。%
+\fi
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{UnifyLayersAtPageStyle}\Parameter{page style name}
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+定义页面样式或向页面样式添加图层的命令并不关心某图层在页面样式中出现多少次，因此同一
+图层出现多次是完全允许的。但多数情况下，在一个页面样式中多次使用同一图层并无意义。因此，
+可用 \Macro{UnifyLayersAtPageStyle} 从指定 \Parameter{page style name} 的图层页面样式中
+移除所有重复图层。
+
+注意\textnote{注意！}，本功能可能改变图层顺序。因此，若需要特定顺序，应移除所有图层，再按
+所需顺序重新添加图层，而不要使用 \Macro{UnifyLayersAtPageStyle}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{ModifyLayerPageStyleOptions}%
+  \Parameter{page style name}\Parameter{option list}%
+  \Macro{AddToLayerPageStyleOptions}%
+  \Parameter{page style name}\Parameter{option list}
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+这两个命令可用于修改图层页面样式的选项，从而修改其钩子\Index{hooks}。用
+\Macro{ModifyLayerPageStyleOptions}\textnote{更改页面样式选项} 时，只有逗号分隔
+\PName{option list} 中的选项会被设置为其中给出的新值，先前的值会丢失。允许使用
+\autoref{tab:scrlayer.pagestyle.hooks}、\autopageref{tab:scrlayer.pagestyle.hooks}
+中的全部选项。\PName{option list} 中未指定的选项或钩子保持不变。若想让某选项不执行任何
+操作，可把它设为 \Macro{relax}。用 \Macro{ModifyLayerPageStyleOptions} 把选项设为新值会
+移除先前的值，包括全局默认值。这是从页面样式中移除 \KOMAScript{} 选项全局默认值的唯一途径。
+
+相比之下，\Macro{AddToLayerPageStyleOptions}\textnote{扩展页面样式选项} 不覆盖先前的值，而是
+把新值添加——更准确地说是拼接——到旧值之后。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{IfLayerPageStyleExists}%
+  \Parameter{page style name}\Parameter{then code}\Parameter{else code}%
+  \Macro{IfRealLayerPageStyleExists}%^
+  \Parameter{page style name}\Parameter{then code}\Parameter{else code}%
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+借助这些命令，可根据某页面样式是否为图层页面样式来执行相应代码。若 \PName{page style name}
+是图层页面样式、或最终对应图层页面样式的页面样式别名，\Macro{IfLayerPageStyleExists} 命令
+执行 \PName{then code}；否则执行 \PName{else code}。内部常用本命令在用户把图层页面样式命令
+用于并不对应图层页面样式的 \PName{page style name} 时报错。
+
+\Macro{IfRealLayerPageStyleExists} 命令更进一步：仅当 \PName{page style name} 指定的页面样式
+本身就是图层页面样式时，才执行 \PName{then code}。因此，若 \PName{page style name} 是页面样式
+别名，即使该别名最终对应真实图层页面样式，本命令也执行 \PName{else code}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{IfLayerAtPageStyle}%
+  \Parameter{page style name}\Parameter{layer name}%
+  \Parameter{then code}\Parameter{else code}%
+  \Macro{IfSomeLayerAtPageStyle}%
+  \Parameter{page style name}\Parameter{layer list}%^
+  \Parameter{then code}\Parameter{else code}%
+  \Macro{IfLayersAtPageStyle}%
+  \Parameter{page style name}\Parameter{layer list}%
+  \Parameter{then code}\Parameter{else code}%
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+这些命令可用于检测一个或多个图层是否属于某页面样式。\Macro{IfLayerAtPageStyle} 命令要求
+第二个参数恰为一个 \PName{layer name}\textnote{恰为一个图层}。若该图层属于
+\PName{page style name} 指定的页面样式，则执行 \PName{then code}；否则执行
+\PName{else code}。
+
+\Macro{IfSomeLayerAtPageStyle} 和 \Macro{IfLayersAtPageStyle} 命令接受逗号分隔的
+\PName{layer list}。若 \PName{layer list} 参数中\emph{至少有一个}图层属于
+\PName{page style name} 的图层列表，\Macro{IfSomeLayerAtPageStyle} 执行
+\PName{then code}。相比之下，仅当 \PName{layer list} 参数中\emph{所有}图层都属于该页面样式时，
+\Macro{IfLayersAtPageStyle} 才执行 \PName{then code}。条件不满足时执行 \PName{else code}。
+
+适当嵌套这些命令，可构造复杂条件。若 \PName{layer list} 中只用一个 \PName{layer name}，
+三种写法等价。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DestroyRealLayerPageStyle}\Parameter{page style name}
+\end{Declaration}
+\BeginIndex{}{page style>layers}%
+\BeginIndex{}{layers>page style}%
+\iftrue
+本语句使某图层页面样式变为未定义。若指定的是页面样式别名或普通页面样式，本命令被忽略。
+\else
+借助本命令可移除某图层页面样式的定义。但仅当存在名为 \PName{page style name} 的图层页面
+样式时才执行；若它是页面样式别名、另一（非图层）页面样式，或根本不是页面样式，则不做任何
+操作，命令被忽略。%
+\fi
+
+若 \PName{page style name} 是当前页面样式名称，当前页面样式将变为一种空页面样式。若用
+\DescRef{maincls.cmd.thispagestyle} 设置的页面样式是 \PName{page style name}，它会被简单
+重置；先前的 \DescRef{maincls.cmd.thispagestyle} 命令失去当前作用。
+
+注意\textnote{注意！}，页面样式的图层不会被自动销毁。若还想销毁图层，可在销毁图层页面
+样式之前，用：
+\begin{lstcode}
+  \ForEachLayerOfPageStyle{...}{\DestroyLayer{#1}}
+\end{lstcode}
+完成。%
+\iffalse % See the note at the beginning of the end user interface section
+\par
+本命令意在用于 \DescRef{\LabelBase.cmd.scrlayerOnAutoRemoveInterface} 的 \PName{code}
+参数内部，以移除作为终端用户接口一部分定义的页面样式。关于自动移除代码的更多信息，见
+下文 \autoref{sec:scrlayer.enduserinterfaces}。
+\fi%
+\EndIndexGroup
+\EndIndexGroup
+
+\LoadCommonFile{headfootheight}% \section{Height of Page Head and Foot}
+
+\LoadCommonFile{pagestylemanipulation}% \section{Manipulation of Defined Page Styles}
+
+\section{定义和管理最终用户接口}
+\seclabel{enduserinterfaces}
+
+\iftrue% The whole mechanism is deprecated and should not be used any
+       % longer. So the documentation is also deactivated.
+% TODO: Fix new translation
+直到 3.27 版\ChangedAt{v3.28}{\Package{scrlayer}}，\Package{scrlayer} 宏包提供了管理并发
+终端用户接口的机制。该机制一直被标记为实验性，可用性有限。仅 \KOMAScript{} 自身使用过这一
+机制，自 3.28 版起已标记为废弃。因此下列命令
+\Macro{scrlayerInitInterface}\IndexCmd{scrlayerInitInterface}、
+\Macro{scrlayerAddToInterface}\IndexCmd{scrlayerAddToInterface}、
+\Macro{scrlayerAddCsToInterface}\IndexCmd{scrlayerAddCsToInterface}、
+\Macro{scrlayerOnAutoRemoveInterface}\IndexCmd{scrlayerOnAutoRemoveInterface}%
+\important{\Macro{scrlayerOnAutoRemoveInterface}}
+以及选项
+\Option{forceoverwrite}\IndexOption{forceoverwrite}、
+\Option{autoremoveinterfaces}\IndexOption{autoremoveinterfaces}
+不应再使用。%
+% :ODOT
+\else%
+\Package{scrlayer} 宏包提供一个实验性接口，用于为终端用户定义和管理（并发）接口。\iffree{从
+  长远看，该接口可能从 \Package{scrlayer} 中移除，改由 \Package{scrbase} 接管。}{}
+目前该接口高度实验性%
+\iffree{，因此 \Package{scrlayer} 仅向 \Package{scrlayer} 的子宏包提供这些接口命令}{}%
+。鉴于当前开发状态，不应依赖并发接口的自动移除能够生效；而应避免使用并发终端用户接口。
+
+本节仅描述定义终端用户接口所用的接口命令。这对终端用户本身意义不大；本节面向构建于
+\Package{scrlayer} 之上的宏包和文档类作者。终端用户可在
+\autoref{cha:scrlayer-scrpage}、\autoref{cha:scrlayer-scrpage-experts} 和
+\autoref{cha:scrlayer-notecolumn} 中找到具体终端用户接口的信息。
+
+\begin{Declaration}
+  \Macro{scrlayerInitInterface}\OParameter{interface name}
+\end{Declaration}
+\Macro{scrlayerInitInterface} 命令注册一个名为 \PName{interface name} 的新接口。
+\PName{interface name} 必须唯一；若已注册同名接口，将报错。
+
+定义终端用户接口时，本命令应始终作为第一条命令出现，因此这里最先描述它。若省略可选参数
+——包括方括号——则改用 \PValue{\Macro{@currname}.\Macro{@currext}}；对文档类和宏包而言，这
+是该文档类或宏包的文件名。当然也可使用其他任意由 \emph{letter} 或 \emph{other} 类别字符
+组成的序列。例如当某文档类或宏包定义多个终端用户接口时，这会很有用。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{forceoverwrite}{simple switch}%
+  \OptionVName{autoremoveinterfaces}{simple switch}%
+  \Macro{scrlayerAddToInterface}%
+  \OParameter{interface name}\Parameter{command}\Parameter{code}%
+  \Macro{scrlayerAddCsToInterface}%
+  \OParameter{interface name}\Parameter{command sequence}\Parameter{code}
+\end{Declaration}
+\Package{scrlayer} 终端用户接口的一大特点是：应注册所有依赖接口的命令（也称
+\emph{宏}）。可用 \Macro{scrlayerAddToInterface} 完成注册。可选参数
+\PName{interface name} 必须是先前用 \DescRef{\LabelBase.cmd.scrlayerInitInterface}
+注册的接口名；若接口尚未初始化，将报错。
+
+若\textnote{注意！}你的接口不仅在文档类或宏包加载时定义宏，还在运行时定义，则必须在可选
+参数中给出接口名，即使它对应文档类或宏包的文件名；因为 \Macro{@currname} 和
+\Macro{@currext} 的取值仅在文档类或宏包加载期间有效。
+
+第一个必填参数是要加入接口的 \PName{command}\footnote{
+  \PName{command} 由一个反斜杠后跟 \PName{command sequence} 组成；后者由类别码为
+  \emph{letter} 的字符、恰好一个 \emph{other} 类别字符、或一个 \emph{active} 类别字符（不带
+  反斜杠）组成。}。若该命令可定义，则进行定义；此外会把它置为 \Macro{relax} 并执行
+\PName{code}。在 \PName{code} 内即可定义 \PName{command}，例如用 \Macro{newcommand}。
+
+那么何时可以定义命令？若命令未定义或为 \Macro{relax}，总可定义。若命令已定义\emph{且}已为
+另一接口注册\emph{且}已激活 \KOMAScript{} 选项 \Option{autoremoveinterfaces}，则另一接口会
+被自动移除，该 \PName{command} 被置为 \Macro{relax} 并注册给指定的新接口。若某 \PName{command}
+已定义但\emph{不}属于另一接口，\emph{且}已激活 \KOMAScript{} 选项 \Option{forceoverwrite}，
+该 \PName{command} 同样被置为 \Macro{relax} 并注册给指定接口。但在其他所有情形下命令不可
+定义，尤其是它已定义且 \KOMAScript{} 选项 \Option{autoremoveinterfaces} 与
+\Option{forceoverwrite} 均未激活时。
+
+\Macro{scrlayerAddCsToInterface} 命令与 \Macro{scrlayerAddToInterface} 类似，但它要求
+第一个参数不是 \PName{command}，而是命令序列\footnote{命令序列必须完全可展开，且展开结果须
+由类别码为 \emph{letter}、\emph{other} 或 \emph{space} 的字符组成。}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{scrlayerOnAutoRemoveInterface}%
+  \OParameter{interface name}\Parameter{code}
+\end{Declaration}
+\Macro{scrlayerOnAutoRemoveInterface} 命令注册 \PName{code}，以便在指定
+\PName{interface name} 的终端用户接口被自动移除时执行（见本节前面的
+\DescRef{\LabelBase.option.autoremoveinterfaces}）。例如可用它自动销毁依赖该终端用户接口
+命令的图层或页面样式（见 \DescRef{\LabelBase.cmd.DestroyLayer}、
+\DescRef{\LabelBase.cmd.DestroyPageStyleAlias} 和
+\DescRef{\LabelBase.cmd.DestroyRealLayerPageStyle}）。关于可选参数的默认值，参见
+\DescRef{\LabelBase.cmd.scrlayerInitInterface} 的说明。%
+\EndIndexGroup%
+\fi%
+%
+\EndIndexGroup
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "scrguide-en.tex"
+%%% coding: utf-8
+%%% ispell-local-dictionary: "en_GB"
+%%% eval: (flyspell-mode 1)
+%%% End:

@@ -1,0 +1,1662 @@
+% ======================================================================
+% scrbase-en.tex
+% Copyright (c) Markus Kohm, 2002-2022
+%
+% This file is part of the LaTeX2e KOMA-Script bundle.
+%
+% This work may be distributed and/or modified under the conditions of
+% the LaTeX Project Public License, version 1.3c of the license.
+% The latest version of this license is in
+%   http://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX 
+% version 2005/12/01 or later and of this work.
+%
+% This work has the LPPL maintenance status "author-maintained".
+%
+% The Current Maintainer and author of this work is Markus Kohm.
+%
+% This work consists of all files listed in MANIFEST.md.
+% ======================================================================
+%
+% Package scrbase for Package and Class Authors
+% Maintained by Markus Kohm
+%
+% ======================================================================
+
+\KOMAProvidesFile{scrbase-en.tex}
+                 [$Date: 2026-08-28 14:51:39 +0200 (Fr, 28. Aug 2026) $
+                  KOMA-Script package scrbase]
+\translator{Markus Kohm\and Melvin Hendrix\and Karl Hagen}
+
+\chapter{\Package{scrbase} 宏包基本功能}
+\labelbase{scrbase}
+\BeginIndexGroup
+\BeginIndex{Package}{scrbase}%
+
+\Package{scrbase} 宏包提供面向宏包和文档类作者的基础功能。它不仅限于那些转而加载
+某一 \KOMAScript{} 文档类的包装文档类；原本与 \KOMAScript{} 毫无关系的文档类作者，
+同样可从 \Package{scrbase} 的功能中获益。
+
+\section{加载宏包}
+\seclabel{loadit}
+
+用户用 \Macro{usepackage} 加载宏包，而宏包或文档类作者应使用
+\Macro{RequirePackage}\IndexCmd{RequirePackage}。包装宏包作者也可使用
+\Macro{RequirePackageWithOptions}。\Macro{RequirePackage} 命令用于宏包选项的可选
+参数与 \Macro{usepackage} 相同。相比之下，\Macro{RequirePackageWithOptions} 没有
+可选参数，而是把先前加载包装宏包或文档类时给出的全部选项传给本宏包。这些命令的
+更多信息见 \cite{latex:clsguide}。
+
+\Package{scrbase} 宏包内部需要 \Package{keyval}\IndexPackage{keyval} 宏包的功能，
+该功能也可由 \Package{xkeyval} 宏包提供。如有需要，\Package{scrbase} 会自行加载
+\Package{keyval}。
+
+\Package{keyval} 宏包用于定义键并为其赋值。\Package{scrbase} 提供的选项也采用
+\Package{keyval} 语法：\PName{key}\texttt{=}\PName{value}。
+
+
+\section{键作为族及其成员的属性}
+\seclabel{keyvalue}
+
+如 \autoref{sec:scrbase.loadit} 所述，\Package{scrbase} 用 \Package{keyval} 宏包
+设置键及其取值。不过 \Package{scrbase} 扩展了这一功能：在 \Package{keyval} 中一个
+键只属于一个族，而 \Package{scrbase} 还识别族成员。因此一个键既可属于一个族，也可
+属于一个或多个族成员。此外，既可给族成员的键赋值，也可给族的键赋值，或给所有族
+成员的键赋值。
+
+\begin{Declaration}
+  \Macro{DefineFamily}\Parameter{family}%
+  \Macro{DefineFamilyMember}\OParameter{member}\Parameter{family}%
+\end{Declaration}
+\Package{scrbase} 出于多种原因需要知道一个族的成员。因此必须先用
+\Macro{DefineFamily} 定义一个新族，它会生成空的成员列表。若该族已定义，则不做
+任何处理，已有的成员列表不会被覆盖。
+
+随后可用 \Macro{DefineFamilyMember} 向族中添加新成员。若族不存在，会给出错误
+信息；若成员已存在，则不做处理。省略可选的 \PName{member} 时，使用默认值
+``\texttt{.}\Macro{@currname}\texttt{.}\Macro{@currext}''。在文档类或宏包加载期间，
+\Macro{@currname} 与 \Macro{@currext} 合起来代表该文档类或宏包的文件名。
+
+理论上，可用空的可选 \PName{member} 参数定义一个无名成员，但这等同于族本身。
+\PName{family} 名称应只使用字母和数字，而 \PName{member} 的首字符应是其他符号，
+最好是一个点；否则可能出现一个族的成员与其他族成员相冲突的情况。
+
+\Package{scrbase} 为自身指定了族 ``\PValue{KOMA}''，并加入成员
+``\PValue{.scrbase.sty}''。取值 ``\PValue{KOMA}'' 和 ``\PValue{KOMAarg}'' 保留给
+\KOMAScript{} 使用。若创建一组宏包，应以该宏包组的名称作为 \PName{family}，组内
+各宏包的名称作为该 \PName{family} 的 \PName{member}。
+%
+\begin{Example}
+  假设你正在编写一个名为 ``master butcher'' 的宏包组，组内有
+  \File{salami.sty}、\File{mettwurst.sty} 和 \File{kielbasa.sty} 三个宏包。于是
+  你决定使用族名 ``\PValue{butcher}''，并在各宏包文件中加入如下行：
+\begin{lstcode}
+  \DefineFamily{butcher}
+  \DefineFamilyMember{butcher}
+\end{lstcode}
+  加载这三个宏包时，会把成员 ``\PValue{.salami.sty}''、``\PValue{.mettwurst.sty}''
+  和 ``\PValue{.kielbasa.sty}'' 加入族 ``\PValue{butcher}''。三个宏包全部加载后，
+  这三个成员即告定义。
+\end{Example}
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DefineFamilyKey}\OParameter{member}\Parameter{family}%
+                         \Parameter{key}%
+                         \OParameter{default}\Parameter{action}%
+  \Macro{FamilyKeyState}%
+  \Macro{FamilyKeyStateUnknown}%
+  \Macro{FamilyKeyStateProcessed}%
+  \Macro{FamilyKeyStateUnknownValue}%
+  \Macro{FamilyKeyStateNeedValue}
+\end{Declaration}
+\Macro{DefineFamilyKey} 命令定义一个 \PName{key}。若指定了 \PName{member}，该
+\PName{key} 就成为给定 \PName{family} 中此成员的属性；若未指定 \PName{member}，
+则假定为成员 ``\texttt{.}\Macro{@currname}\texttt{.}\Macro{@currext}''。之后若给该
+\PName{key} 赋值，就会执行 \PName{action}，并把取值作为 \PName{action} 的参数。在
+\PName{action} 内，``\lstinline{#1}'' 代表该取值。省略取值时改用 \PName{default}；
+若未指定 \PName{default}，则该 \PName{key} 始终要求显式传入取值。
+
+%\begin{Explain}
+  \phantomsection\label{explain:scrbase.macro.DefineFamilyKey}%
+  归根结底，
+\begin{lstcode}[escapeinside=`']
+  \DefineFamilyKey[`\PName{member}']{`\PName{family}'}{`\PName{key}'}
+                  [`\PName{default}']{`\PName{action}'}
+\end{lstcode}
+  会转化为对以下命令的调用：
+\begin{lstcode}[moretexcs={define@key},escapeinside=`']
+  \define@key{`\PName{family\,member}'}{`\PName{key}'}
+             [`\PName{default}']{`\PName{extended action}'}
+\end{lstcode}
+  其中 \Macro{define@key} 由 \Package{keyval}\IndexPackage{keyval} 宏包提供（见
+  \cite{package:keyval}）。不过，对 \Macro{define@key} 的调用还附加了一些额外的
+  预防措施，\PName{action} 也会被扩展以包含这些措施。
+%\end{Explain}
+
+执行 \PName{action} 的成功或失败，应通过 \Macro{FamilyKeyState} 回报给
+\Package{scrbase}，以便宏包自身按需采取进一步措施。例如给出错误信息，或仅就未知
+选项发出警告。不要直接报错！
+
+\PName{action} 执行前的默认状态为 \Macro{FamilyKeyStateUnknown}，表示尚不知道该键
+能否成功处理。若执行 \PName{action} 后此状态保持不变，\Package{scrbase} 会向
+\File{log} 文件写入一条信息，并假定状态为 \Macro{FamilyKeyStateProcessed}。
+
+\Macro{FamilyKeyStateProcessed} 状态表示该键及其所赋取值均已成功处理，一切正常。
+可通过调用 \Macro{FamilyKeyStateProcessed} 本身切换到此状态。
+
+\Macro{FamilyKeyStateUnknownValue} 状态表示该键已被处理，但传入的取值未知或不被
+允许。例如，若尝试把 \DescRef{typearea.option.twoside} 选项设为
+\PValue{unknown}，\hyperref[cha:typearea]{\Package{typearea}} 就会报告这一情形。
+只需调用 \Macro{FamilyKeyStateUnknownValue} 即可设置此状态。
+
+\Macro{FamilyKeyStateNeedValue} 状态表示该键因期待取值却未传入取值而无法处理。使用
+一个没有 \PName{default} 取值的键且未赋值时，会自动设置此状态。理论上也可用
+\Macro{FamilyKeyStateNeedValue} 显式设置，但一般无需自行设置。
+
+此外，还可通过用简短文字信息重定义 \Macro{FamilyKeyState} 来定义额外的错误条件；
+但通常这四个预定义状态已足够。
+
+\begin{Example}
+  假设前一示例中的三个宏包各应有一个名为 \PValue{coldcuts} 的键。使用时，应在每个宏包
+  中设置一个开关。例如对 \Package{salami} 宏包，代码可如下：
+\begin{lstcode}
+  \newif\if@salami@coldcuts
+  \DefineFamilyKey{butcher}%
+                  {coldcuts}[true]{%
+    \expandafter\let\expandafter\if@salami@coldcuts
+    \csname if#1\endcsname
+    \FamilyKeyStateProcessed
+  }
+\end{lstcode}
+  因此调用时取值只能是 \PValue{true} 或 \PValue{false}。本示例不检查非法取值，
+  而是一律报告该键已完整、正确地处理。日后使用该键时，必须使用允许的取值之一，或
+  不给取值；后一种情况下将使用默认值 \PName{true}。
+
+  其他宏包的定义几乎完全相同，只需替换字符串 ``\texttt{salami}''。
+\end{Example}
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{RelaxFamilyKey}\OParameter{member}\Parameter{family}%
+  \Parameter{key}
+\end{Declaration}
+若\ChangedAt{v3.15}{\Package{scrbase}} 某 \PName{key} 先前已被定义为某
+\PName{family} 的 \PName{member}，此定义将被取消；此后该 \PName{key} 对这个族成员
+不再定义。对于未在该族成员处定义的 \PName{key}，也可使用
+\Macro{RelaxFamilyKey}。
+
+若未指定 \PName{member}，则与 \DescRef{\LabelBase.cmd.DefineFamilyKey} 一样假定为
+成员 ``\texttt{.}\Macro{@currname}\texttt{.}\Macro{@currext}''。不过
+\Macro{RelaxFamilyKey} 很少在加载宏包时、而非运行时使用，因此通常也应显式指定
+\PName{member}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyProcessOptions}\OParameter{member}\Parameter{family}
+\end{Declaration}
+本质上，把键从族扩展到族和族成员两者，意味着键或键值对均可作为普通文档类或宏包
+选项使用。\Macro{FamilyProcessOptions} 命令是对 \LaTeX{} 内核
+\Macro{ProcessOption*} 的扩展（见 \cite{latex:clsguide}）；它不仅处理用
+\Macro{DeclareOption} 声明的选项，还处理给定成员的所有键。省略可选参数
+\PName{member} 时，使用成员 ``\texttt{.}\Macro{@currname}\texttt{.}\Macro{@currext}''。
+
+值得注意的一点是：附属于族而非族成员的键，其族成员为空。这类键先于各成员的键被
+设置。
+\begin{Example}
+  在前一示例的各宏包中，若在定义键之后加入如下行
+\begin{lstcode}
+  \FamilyProcessOptions{butcher}
+\end{lstcode}
+  即可在加载宏包时指定 \Option{coldcuts} 选项。若在 \Macro{documentclass} 中全局
+  指定该选项，之后加载这三个宏包时，选项会自动传给它们。
+\end{Example}
+请注意\textnote{注意！}：宏包总是先处理全局选项，再处理局部选项。未知的全局选项
+会在 \File{log} 文件中留一条记录，此外被忽略；未知的局部选项则会给出错误信息。
+
+可把 \Macro{FamilyProcessOptions} 视为 \Macro{ProcessOption*} 的扩展，也可视为
+\Package{keyval} 的 \PName{key=value} 机制的扩展。归根结底，借助
+\Macro{FamilyProcessOptions}，\PName{key=value} 键值对成为了选项。
+
+与 \Macro{ProcessOptions}\textnote{注意！} 一样，\Macro{FamilyProcessOptions} 不可在
+执行选项代码期间使用；尤其不能在处理选项时加载宏包。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{BeforeFamilyProcessOptions}\OParameter{member}\Parameter{family}%
+                                    \Parameter{code}%
+\end{Declaration}
+包装文档类作者\ChangedAt{v3.18}{\Package{scrbase}} 有时尤其需要一个钩子，以便在
+\DescRef{\LabelBase.cmd.FamilyProcessOptions} 之前执行 \PName{code}。
+\Package{scrbase} 宏包提供了这样的钩子，可用 \Macro{BeforeFamilyProcessOptions} 向其
+添加 \PName{code}。\PName{member} 和 \PName{family} 参数与
+\DescRef{\LabelBase.cmd.FamilyProcessOptions} 相同；不过，也可向尚未定义的族或成员
+的钩子添加 \PName{code}。
+
+注意，族成员的钩子在执行后会自动删除；但若使用空的 \PName{member}，该钩子
+\Index{hook} 会对 \PName{family} 的每个成员执行，且不会被删除。
+
+\begin{Example}
+  你正在编写一个加载 \Package{mettwurst} 的 \Package{smokedsausage} 宏包，但不希望
+  能用本宏包设置 \Option{coldcut} 选项。因此在加载宏包之前，用
+  \Macro{BeforeFamilyProcessOptions} 关闭该选项：
+\begin{lstcode}
+  \RequirePackage{scrbase}
+  \BeforeFamilyProcessOptions[.mettwurst.sty]{butcher}{%
+    \RelaxFamilyKey[.mettwurst.sty]{butcher}{coldcut}%
+  }
+  \RequirePackageWithOptions{mettwurst}
+\end{lstcode}
+  若用户尝试用 \Option{coldcut} 选项加载你的宏包，\Package{mettwurst} 宏包会抛出
+  未定义选项错误。若 \Option{coldcut} 用作全局选项，\Package{mettwurst} 宏包会忽略
+  它。但 \Package{mettwurst} 内部的默认设置不受影响，例如在
+  \DescRef{\LabelBase.cmd.FamilyProcessOptions} 之前使用
+  \DescRef{\LabelBase.cmd.FamilyExecuteOptions}。当然，也可在 \Package{mettwurst} 中
+  经由 \Macro{BeforeFamilyProcessOptions} 为 \Package{smokedsausage} 插入自己的默认
+  值。
+\end{Example}
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyExecuteOptions}\OParameter{member}\Parameter{family}%
+  \Parameter{options list}
+\end{Declaration}
+本命令是对 \LaTeX{} 内核 \Macro{ExecuteOptions} 的扩展（见
+\cite{latex:clsguide}）。它不仅处理用 \Macro{DeclareOption} 定义的选项，还处理给定
+\PName{family} 的所有键。省略可选参数 \Macro{member} 时，使用
+``\texttt{.}\Macro{@currname}\texttt{.}\Macro{@currext}''。
+
+值得注意的一点是：附属于族而非族成员的键，其族成员为空。这类键先于各成员的键被
+设置。
+\begin{Example}
+  假设在前述示例中应默认设置 \Option{coldcuts} 选项，此时只需加入如下行：
+\begin{lstcode}
+  \FamilyExecuteOptions{butcher}{coldcuts}
+\end{lstcode}
+\end{Example}
+
+若\ChangedAt{v3.20}{\Package{scrbase}} 在 \PName{options list} 内用未知选项调用
+\Macro{FamilyExecuteOptions}，会得到错误。此规则的例外是：当 \PName{member} 含有一个
+名为 \Option{@else@} 的选项时，将用 \Option{@else@} 选项代替未知选项。传给
+\Option{@else@} 选项的取值，即调用时所指定取值的那个未知选项。\KOMAScript{} 自身也
+使用这一特性，例如在分节命令的定义内部，以便在所有其他属性之前先求值样式选项。
+
+也可在处理选项时所执行的代码内部使用本命令。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyOptions}\Parameter{family}\Parameter{options list}%
+\end{Declaration}
+与用 \Macro{DeclareOption} 定义的普通选项不同，\PName{key} 也可在加载文档类或
+宏包之后设置；为此调用 \Macro{FamilyOptions}。\PName{options list} 的形式为
+\begin{flushleft}\vskip\dp\strutbox\begin{tabular}{l}
+    \PName{key}\texttt{=}\PName{value}\texttt{,}%
+    \PName{key}\texttt{=}\PName{value}\dots
+\end{tabular}\vskip\dp\strutbox\end{flushleft}
+对于已定义默认值的 \PName{key}，可省略取值赋值。
+
+该语句设置指定族所有成员的键。若某 \PName{key} 同时作为族自身的属性存在，则先设置
+族键，再按定义顺序设置成员键。若给定 \PName{key} 在族及族内任何成员处均不存在，
+\Macro{FamilyOptions} 会抛出错误；若某 \PName{key} 只存在于部分成员处，且这些成员
+都通过 \DescRef{\LabelBase.cmd.FamilyKeyState} 返回错误，同样会报错。
+\begin{Example}
+  你为 butcher 项目扩展了一个 \Package{sausagesalad} 宏包。加载本宏包后，所有香肠
+  宏包都应生成冷盘切片：
+\begin{lstcode}
+  \ProvidesPackage{sausagesalad}%
+                  [2008/05/06 nonsense package]
+  \DefineFamily{butcher}
+  \DefineFamilyMember{butcher}
+  \FamilyProcessOptions{butcher}\relax
+  \FamilyOptions{butcher}{coldcuts}
+\end{lstcode}
+  若尚未加载任何香肠宏包，未定义选项 \Option{coldcuts} 会导致错误信息。可在上述代码
+  最后一行之前为该宏包定义相应的键来避免：
+\begin{lstcode}
+  \DefineFamilyKey{butcher}%
+                  {coldcuts}[true]{}%
+\end{lstcode}
+  然而，在 \Package{sausagesalad} 之后加载的香肠宏包仍不会生成冷盘切片。可用如下
+  命令替换前一条命令来修正：
+\begin{lstcode}
+  \AtBeginDocument{%
+    \DefineFamiyKey[.sausagesalad.sty]%
+                   {butcher}%
+                   {coldcuts}[true]{}%
+  }
+  \DefineFamilyKey{butcher}%
+                  {coldcuts}[true]{%
+    \AtBeginDocument{\FamilyOptions{butcher}%
+                                   {coldcuts=#1}}%
+  }%
+\end{lstcode}
+  这样，该选项在 \Macro{begin}\PParameter{document} 期间定义，因而对
+  \Package{sausagesalad} 宏包不再起作用。由于 \Macro{@currname} 和
+  \Macro{@currext} 已不再含有宏包文件名，必须使用
+  \DescRef{\LabelBase.cmd.DefineFamilyKey} 的可选参数。
+
+  但在这一重定义执行之前，所用的定义会在 \Macro{begin}\PParameter{document} 期间对
+  族及其所有成员再次执行该选项，从而为其他香肠宏包设置它。这里延迟执行
+  \Macro{FamilyOptions} 至关重要：一方面，它只包含此后加载的宏包；另一方面，它确保
+  自身的 \Option{coldcuts} 选项已被重定义，从而避免无限递归。
+\end{Example}
+
+与\ChangedAt{v3.27}{\Package{scrbase}}
+\DescRef{\LabelBase.cmd.FamilyExecuteOptions} 一样，\Macro{FamilyOptions} 对名为
+\Option{@else@}\important{\Option{@else@}} 的选项提供特殊处理。若某族成员含有此
+选项，则每当 \PName{option list} 中有选项无法被该成员识别时，就会执行它。若族自身
+定义了 \Option{@else@} 选项，则只有在族及其任何成员都未能通过执行
+\DescRef{\LabelBase.cmd.FamilyKeyStateProcessed} 完整处理给定选项时，才会调用它。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyOption}\Parameter{family}%
+                      \Parameter{option}\Parameter{value list}%
+\end{Declaration}
+除取值互斥的选项外，还可能存在可同时取多个值的选项。若为此类选项使用
+\DescRef{\LabelBase.cmd.FamilyOptions}，就必须以不同取值赋值多次调用同一选项。借助
+\Macro{FamilyOption}，则可轻松地把一整列取值赋给单个 \PName{option}。
+\PName{value list} 是逗号分隔的取值列表，亦称 \emph{csv}：
+%\begin{flushleft}\begin{tabular}{l}
+    \PName{value}\texttt{,}\PName{value}\dots
+%\end{tabular}\end{flushleft}
+需要注意，若取值中需要包含逗号，可把该取值放入花括号内。本命令的其他功能与前述
+\DescRef{\LabelBase.cmd.FamilyOptions} 相同。
+\begin{Example}
+  \Package{sausagesalad} 宏包还应有一个用于添加额外配料的选项。每种配料都设置一个
+  开关，如先前为冷盘切片所做的那样。
+\begin{lstcode}
+  \newif\if@saladwith@onions
+  \newif\if@saladwith@gherkins
+  \newif\if@saladwith@chillies
+  \DefineFamilyKey{butcher}{ingredient}{%
+    \csname @saladwith@#1true\endcsname
+  }
+\end{lstcode}
+  这里定义了 ``onions''、``gherkins'' 和 ``chillies'' 三种配料；未知配料不会给出
+  错误信息。
+
+  对于加洋葱和腌黄瓜的沙拉，可使用
+\begin{lstcode}
+  \FamilyOptions{butcher}{%
+    ingredient=onions,ingredient=gherkins}
+\end{lstcode}
+  或简写为
+\begin{lstcode}
+  \FamilyOption{butcher}
+               {ingredient}{onions,gherkins}
+\end{lstcode}
+\end{Example}
+
+\Option{@else@} 选项\ChangedAt{v3.27}{\Package{scrbase}} 的处理方式与
+\DescRef{\LabelBase.cmd.FamilyOptions} 相同。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{AtEndOfFamilyOptions}\Parameter{action}%
+  \Macro{AtEndOfFamilyOptions*}\Parameter{action}%
+\end{Declaration}
+有时\ChangedAt{v3.12}{\Package{scrbase}}，把作为某键取值赋值一部分的
+\PName{action} 延迟到一次
+\DescRef{\LabelBase.cmd.FamilyProcessOptions}\IndexCmd{FamilyProcessOptions}、
+\DescRef{\LabelBase.cmd.FamilyExecuteOptions}\IndexCmd{FamilyExecuteOptions}、
+\DescRef{\LabelBase.cmd.FamilyOptions}\IndexCmd{FamilyOptions} 或
+\DescRef{\LabelBase.cmd.FamilyOption}\IndexCmd{FamilyOptions} 内的全部赋值完成后再
+执行，会很有用。可在选项定义内部用 \Macro{AtEndOfFamilyOptions} 或其带星号变体
+\ChangedAt{v3.23}{\Package{scrbase}} 实现。但本命令无法回报 \PName{action} 的失败
+状态，也不应在选项定义之外使用。
+
+两个变体在存在嵌套选项定义（即执行某选项时还需进一步调用选项）的情况下有所不同。
+此时，\Macro{AtEndOfFamilyOptions} 指定的所有 \PName{action} 会在最内层选项调用
+返回时执行；相比之下，\Macro{AtEndOfFamilyOptions*} 的 \PName{action} 要等到最外层
+选项调用返回时才执行。不过\textnote{注意！}，这两个命令各 \PName{action} 的顺序是
+完全未定义的：既不保证先请求的 \PName{action} 先执行，也不保证相反。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyBoolKey}\OParameter{member}\Parameter{family}%
+                       \Parameter{key}\Parameter{switch name}%
+  \Macro{FamilySetBool}\Parameter{family}%
+                       \Parameter{key}\Parameter{switch name}\Parameter{value}
+\end{Declaration}
+前几个示例中已多次使用布尔开关。在 \Option{coldcuts} 选项的示例里，用户必须把
+\PValue{true} 或 \PValue{false} 作为取值传入；若传入错误取值，也不会给出错误信息。
+由于布尔开关是常见用例，可用 \Package{scrbase} 的 \Macro{FamilyBoolKey} 方便地定义。
+\PName{member}、\PName{family} 和 \PName{key} 参数与
+\DescRef{\LabelBase.cmd.DefineFamilyKey} 所用的相同（见
+\DescPageRef{scrbase.cmd.DefineFamilyKey}）。\PName{switch name} 是不带
+\Macro{if} 前缀的开关名。若该名称的开关尚不存在，\Macro{FamilyBoolKey} 会定义它并
+初始化为 \PName{false}。内部上，\Macro{FamilyBooKey} 以 \Macro{FamilySetBool} 作为
+\DescRef{\LabelBase.cmd.DefineFamilyKey} 的 \PName{action}。此类选项的
+\PName{default} 始终为 \PValue{true}。
+
+另一方面，\Macro{FamilySetBool} 除 \PName{true} 外还接受 \PValue{on} 和
+\PValue{yes} 来打开开关，除 \PName{false} 外还接受 \PName{off} 和 \PName{no} 来
+关闭开关。未知取值会调用 \DescRef{\LabelBase.cmd.FamilyUnknownKeyValue}，参数为
+\PName{family}、\PName{key} 和 \PName{value}，并相应设置
+\DescRef{\LabelBase.cmd.FamilyKeyState}。必要时即打印关于未知取值赋值的错误信息（另见
+\DescPageRef{scrbase.cmd.FamilyUnknownKeyValue} 和
+\DescPageRef{scrbase.cmd.FamilyKeyState}）。
+\begin{Example}
+  应在香肠宏包中更稳健地定义 \Option{coldcuts} 键。此外，所有香肠宏包应使用同一
+  键，从而要么全部生成冷盘切片，要么都不生成。
+\begin{lstcode}
+  \FamilyBoolKey{butcher}{coldcuts}%
+                         {@coldcuts}
+\end{lstcode}
+  判断是否生成冷盘切片的测试如下：
+\begin{lstcode}
+  \if@coldcuts
+     ...
+  \else
+     ...
+  \fi
+\end{lstcode}
+  这在三个香肠宏包中都相同，从而把属性 ``coldcuts'' 定义为族选项：
+\begin{lstcode}[moretexcs={define@key}]
+  \@ifundefined{if@coldcuts}{%
+    \expandafter\newif\csname if@coldcuts\endcsname
+  }{}%
+  \DefineFamilyKey[]{butcher}{coldcuts}[true]{%
+    \FamilySetBool{butcher}{coldcuts}%
+                           {@coldcuts}%
+                           {#1}%
+  }
+\end{lstcode}
+  或简写为：
+\begin{lstcode}
+  \FamilyBoolKey[]{butcher}{coldcuts}%
+                           {@coldcuts}
+\end{lstcode}
+  这里利用了空族成员的处理方式，区别于省略可选参数（见
+  \autopageref{explain:scrbase.macro.DefineFamilyKey}）；该处理不仅适用于
+  \DescRef{\LabelBase.cmd.DefineFamilyKey}，也适用于 \Macro{FamilyBoolKey}。
+
+  由于 \DescRef{\LabelBase.cmd.FamilyKeyState} 已由 \Macro{FamilySetBool} 设置，可借助
+  \DescRef{\LabelBase.cmd.DefineFamilyKey} 检查其状态。例如，在前一种情形中，可在
+  \Macro{FamilySetBool} 后加入等价判断，根据 \Macro{FamilySetBool} 是否成功执行额外
+  操作：
+  \begin{lstcode}
+    \ifx\FamilyKeyState\FamilyKeyStateProcessed
+        ...
+    \else
+        ...
+    \fi   
+  \end{lstcode}
+  请注意\textnote{注意！}：此处必须用 \Macro{ifx} 做判断。应避免 \Macro{ifstr} 这类
+  完全展开的判断；根据当前状态和比较状态的不同，它们可能导致不同的错误信息乃至错误
+  结果。
+\end{Example}%
+\EndIndexGroup
+
+\begin{Declaration}
+  \Macro{FamilyInverseBoolKey}\OParameter{member}\Parameter{family}
+                              \Parameter{key}\Parameter{switch name}
+  \Macro{FamilySetInverseBool}\Parameter{family}
+                              \Parameter{key}\Parameter{switch name}
+                              \Parameter{value}
+\end{Declaration}
+这两条命令\ChangedAt{v3.27}{\Package{scrbase}} 分别与
+\DescRef{\LabelBase.cmd.FamilyBoolKey} 和 \DescRef{\LabelBase.cmd.FamilySetBool} 的
+区别仅在于逻辑取反。也就是说，取值 \PValue{true}、\PValue{yes}、\PValue{on} 会把
+\PName{switch name} 所给定的布尔开关设为 \Macro{iffalse}，从而关闭它；取值
+\PValue{false}、\PValue{no}、\PValue{off} 则把布尔开关设为 \Macro{iftrue}，从而打开
+它。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyNumericalKey}\OParameter{member}\Parameter{family}%
+                            \Parameter{key}%
+                            \OParameter{default}\Parameter{command}%
+                            \Parameter{value list}%
+  \Macro{FamilySetNumerical}\Parameter{family}\Parameter{key}%
+                            \Parameter{command}\Parameter{value list}%
+                            \Parameter{value}
+\end{Declaration}
+开关只能接受两种取值，而有些键则识别多种取值。例如对齐方式不仅有左对齐或非左对齐，
+还可以是左、中、右对齐。内部上，这种区分常借助 \Macro{ifcase} 完成；该 \TeX{} 命令
+期待一个数值。因此在 \Package{scrbase} 中，按 \PName{key} 定义宏的命令被命名为
+\Macro{FamilyNumericalKey}。\PName{value list} 的形式为：
+%\begin{flushleft}\vskip\dp\strutbox\begin{tabular}{l}
+  \Parameter{value}\Parameter{definition}\texttt{,}\linebreak[1]%
+  \Parameter{value}\Parameter{definition}\texttt{,}~\dots
+%\end{tabular}\vskip\dp\strutbox\end{flushleft}
+\PName{value list} 不仅定义了 \PName{key} 允许的取值；对每个 \PName{value}，还给出了
+宏 \Macro{\PName{command}} 的 \PName{definition}。通常 \PName{definition} 只是一个
+数值；虽然也可能有其他内容，但目前的限制是 \PName{definition} 必须完全可展开，且会在
+赋值期间被展开。
+\begin{Example}
+  沙拉里的香肠可以切成不同形状。例如冷盘切片可以干脆不切，也可以切成厚片或薄片。
+  这一信息应存入命令 \Macro{cuthow}。
+\begin{lstcode}
+  \FamilyNumericalKey{butcher}%
+                     {saladcut}{cuthow}{%
+                       {none}{none},{no}{none},{not}{none}%
+                       {thick}{thick},%
+                       {thin}{thin}%
+                     }
+\end{lstcode}
+  可用以下方式选择不切任何东西：
+\begin{lstcode}
+  \FamilyOptions{butcher}{saladcut=none}
+\end{lstcode}
+  or
+\begin{lstcode}
+  \FamilyOptions{butcher}{saladcut=no}
+\end{lstcode}
+  or
+\begin{lstcode}
+  \FamilyOptions{butcher}{saladcut=not}
+\end{lstcode}
+  这三种情形下，\Macro{cuthow} 都会被定义为内容 \PValue{none}。如本例所示，为同一
+  结果提供多个取值是有用的。
+
+  现在很可能切法并不直接打印，而是稍后才求值。此时用文字定义就相当不实用。若键按
+  如下方式定义：
+\begin{lstcode}
+  \FamilyNumericalKey{butcher}%
+                     {saladcut}{cuthow}{%
+                       {none}{0},{no}{0},{not}{0}%
+                       {thick}{1},%
+                       {thin}{2}%
+                     }
+\end{lstcode}
+  即可使用如下判断条件：
+\begin{lstcode}
+  \ifcase\cuthow
+    % uncut
+  \or
+    % thickly cut
+  \else
+    % thinly cut
+  \fi
+\end{lstcode}
+\end{Example}
+内部上，\Macro{FamilyNumericalKey} 以 \Macro{FamilySetNumerical} 作为
+\DescRef{\LabelBase.cmd.DefineFamilyKey} 的 \PName{action}。若给此类键赋以未知取值，
+\Macro{FamilySetNumerical} 会以 \PName{family}、\PName{key}、\PName{value} 为参数调用
+\DescRef{\LabelBase.cmd.FamilyUnknownKeyValue}，从而在
+\DescRef{\LabelBase.cmd.FamilyKeyState} 中以
+\DescRef{\LabelBase.cmd.FamilyKeyStateUnknownValue} 状态报告错误。类似地，调用
+\Macro{FamilySetNumerical} 成功时，则在 \DescRef{\LabelBase.cmd.FamilyKeyState} 中以
+\DescRef{\LabelBase.cmd.FamilyKeyStateProcessed} 状态报告成功。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyCounterKey}\OParameter{member}\Parameter{family}%
+                          \Parameter{key}%
+                          \OParameter{default}\Parameter{\LaTeX{} counter}%
+  \Macro{FamilySetCounter}\Parameter{family}%
+  \Parameter{key}\Parameter{\LaTeX{} counter}\Parameter{value}
+\end{Declaration}
+与\ChangedAt{v3.12}{\Package{scrbase}}
+\DescRef{\LabelBase.cmd.FamilyNumericalKey} 定义一个数值对应符号取值的宏不同，当然也
+存在 \PName{key} 直接代表一个 \PName{\LaTeX{} counter}、应立即向其赋值数值的情形。
+这种情况下可使用 \Macro{FamilyCounterKey}，其内部调用 \Macro{FamilySetCounter}。
+\PName{value} 参数会经过若干基本检查，以判断它是否适合赋给计数器；只有这些检查通过，
+才会执行赋值。不过并非所有错误都能在此检测到，因此不正确的赋值也可能由 \TeX{} 自身
+报错；而能检测到的错误，则由 \DescRef{\LabelBase.cmd.FamilyKeyStateUnknownValue}
+报告。
+
+省略\ChangedAt{v3.15}{\Package{scrbase}} 取值时，改用 \PName{default}；若没有
+\PName{default}，则该 \PName{key} 只能带显式取值使用。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyCounterMacroKey}\OParameter{member}\Parameter{family}%
+                               \Parameter{key}%
+                               \OParameter{default}\Parameter{macro}%
+  \Macro{FamilySetCounterMacro}\Parameter{family}%
+  \Parameter{key}\Parameter{macro}\Parameter{value}%
+\end{Declaration}
+这两条命令\ChangedAt{v3.12}{\Package{scrbase}} 与前述
+\DescRef{\LabelBase.cmd.FamilyCounterKey} 和
+\DescRef{\LabelBase.cmd.FamilySetCounter} 的区别仅在于：它们不把 \PName{value} 赋给
+\LaTeX{} 计数器，而是用 \PName{value} 定义一个 \Macro{macro}。该 \PName{value} 先被
+局部赋给计数器，再使用其展开后的值。因此，适用的是调用选项时的取值。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyLengthKey}\OParameter{member}\Parameter{family}
+                         \Parameter{key}
+                         \OParameter{default}\Parameter{length}
+  \Macro{FamilySetLength}\Parameter{family}
+                         \Parameter{key}\Parameter{length}\Parameter{value}
+  \Macro{FamilyLengthMacroKey}\OParameter{member}\Parameter{family}
+                              \Parameter{key}
+                              \OParameter{default}\Parameter{macro}
+  \Macro{FamilySetLengthMacro}\Parameter{family}
+                              \Parameter{key}\Parameter{macro}
+                              \Parameter{value}
+  \Macro{FamilyUseLengthMacroKey}\OParameter{member}\Parameter{family}
+                                 \Parameter{key}
+                                 \OParameter{default}\Parameter{macro}
+  \Macro{FamilySetUseLengthMacro}\Parameter{family}
+                                 \Parameter{key}\Parameter{macro}
+                                 \Parameter{value}
+\end{Declaration}
+借助\ChangedAt{v3.12}{\Package{scrbase}} \Macro{FamilyLengthKey}，可定义一个代表
+\PName{length} 的 \PName{key}。无论 \PName{length} 是 \LaTeX{} 长度、\TeX{} skip 还是
+\TeX{} dimension，都没有关系。内部上，\PName{length} 会用 \Macro{FamilySetLength} 设为
+\PName{value}。这里有若干基本检查，判断该 \PName{value} 赋给 \PName{length} 是否有效；
+只有检查通过才执行赋值。不过并非所有错误都能检测到，因此不准确的 \PName{value} 仍可能
+导致 \TeX{} 报错；而能检测到的错误则由
+\DescRef{\LabelBase.cmd.FamilyKeyStateUnknownValue} 报告。
+
+省略\ChangedAt{v3.15}{\Package{scrbase}} 取值时，改用 \PName{default}；若没有
+\PName{default}，则该 \PName{key} 只能带显式取值使用。
+
+使用 \Macro{FamilyLengthMacroKey} 和 \Macro{FamilySetLengthMacroKey}，或
+\Macro{FamilySetLengthMacro} 和 \Macro{FamilySetUseLengthMacro} 时，\PName{value} 并
+不存入 \PName{length}，而是存入 \PName{macro}。\Macro{FamilyLengthMacroKey} 和
+\Macro{FamilySetLengthMacroKey} 把 \PName{macro} 定义为定义当时求值后的
+\PName{value}，类似于 \Macro{setlength}。相比之下，
+\Macro{FamilyUseLengthMacroKey}\ChangedAt{v3.20}{\Package{scrbase}} 和
+\Macro{FamilySetUseLengthMacroKey} 直接保存 \PName{value}，因此每次使用
+\PName{macro} 时都会重新求值 \PName{value}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyStringKey}\OParameter{member}\Parameter{family}%
+                         \Parameter{key}%
+                         \OParameter{default}\Parameter{command}
+  \Macro{FamilyCSKey}\OParameter{member}\Parameter{family}%
+                         \Parameter{key}%
+                         \OParameter{default}\Parameter{command name}
+\end{Declaration}
+本命令定义\ChangedAt{v3.08}{\Package{scrbase}} 一个接受任意取值的 \PName{key}。该取值
+会存入指定的 \Macro{command}。若没有 \PName{default} 可选参数，
+\Macro{FamilyStringKey} 等同于：
+\begin{lstcode}[escapeinside=`']
+  \DefineFamilyKey[`\PName{member}']{`\PName{family}'}{`\PName{key}'}
+                  {\def`\PName{command}'{#1}}
+\end{lstcode}
+若使用可选参数 \PName{default}，\Macro{FamilyStringKey} 则对应于：
+\begin{lstcode}[escapeinside=`']
+  \DefineFamilyKey[`\PName{member}']{`\PName{family}'}{`\PName{key}'}
+                  [`\PName{default}']
+                  {\def`\PName{command}'{#1}\FamilyKeyStateProcessed}
+\end{lstcode}
+
+\begin{Example}
+  默认应产出 250\Unit{g} 沙拉香肠，但数量应能通过选项配置。为此，待制作的数量存入
+  宏 \Macro{saladweight}；改变重量的选项也应命名为 \PValue{saladweight}：
+\begin{lstcode}
+  \newcommand*{\saladweight}{250g}
+  \FamilyStringKey{butcher}%
+                  {saladweight}[250g]{\saladweight}
+\end{lstcode}
+  改变重量后若要切回默认重量，只需不带重量调用该选项：
+\begin{lstcode}
+  \FamilyOptions{butcher}{saladweight}
+\end{lstcode}
+  这是可行的，因为默认数量也在定义时被设为默认值。
+\end{Example}
+
+  这种情形下不存在未知取值，因为所有取值都直接用于宏定义。但请注意，给键赋值时
+  不允许出现段落换行。
+
+与 \Macro{FamilyStringKey} 不同\ChangedAt{v3.25}{\Package{scrbase}}，
+\Macro{FamilyCSKey} 命令的最后一个参数期待的不是宏，而只是命令名，例如用
+\PParameter{saladweight} 而非 \PParameter{\Macro{saladweight}}。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{FamilyUnknownKeyValue}\Parameter{family}\Parameter{key}%
+                               \Parameter{value}\Parameter{value list}%
+\end{Declaration}
+命令 \Macro{FamilyUnknownKeyValue} 借助
+\DescRef{\LabelBase.cmd.FamilyKeyState}，就未知或非法取值抛出错误信息。
+\PName{value list} 是逗号分隔的允许取值列表，形式为
+%\begin{flushleft}\vskip\dp\strutbox\begin{tabular}{l}
+  `\PName{value}'\texttt{,} `\PName{value}' \dots
+%\end{tabular}\vskip\dp\strutbox\end{flushleft}
+不过\ChangedAt{v3.12}{\Package{scrbase}}，该 \PName{value list} 目前并不由
+\Package{scrbase} 求值。
+\begin{Example}
+  现在还应能选择冷盘切片切厚片还是薄片。厚片为默认设置，即使用户未指定切法也应
+  采用厚片。
+\begin{lstcode}
+  \@ifundefined{if@thincut}{%
+    \expandafter
+    \newif\csname if@thincut\endcsname}{}%
+  \@ifundefined{if@coldcuts}{%
+    \expandafter
+    \newif\csname if@coldcuts\endcsname}{}
+  \DefineFamilyKey{butcher}%
+                  {coldcuts}[true]{%
+    \FamilySetBool{butcher}{coldcuts}%
+                                    {@coldcuts}%
+                                    {#1}%
+    \ifx\FamilyKeyState\FamilyKeyStateProcessed
+      \@thincutfalse
+    \else      
+      \Ifstr{#1}{thin}{%
+        \@coltcutstrue
+        \@finecuttrue
+        \FamilyKeyStateProcessed
+      }{%
+        \FamilyUnknownKeyValue{butcher}%
+                              {coldcuts}%
+                              {#1}{%
+                                `true', `on', `yes',
+                                `false`, `off`, `no',
+                                `thin'%
+                              }%
+      }%
+    \fi
+  }%
+\end{lstcode}
+  首先尝试用 \DescRef{\LabelBase.cmd.FamilySetBool} 设置布尔 coldcuts 开关。若成功，
+  即 \DescRef{\LabelBase.cmd.FamilyKeyState} 对应
+  \DescRef{\LabelBase.cmd.FamilyKeyStateProcessed}，则关闭 thincut。否则检查取值是否
+  等于 \PValue{thin}，而非布尔开关的合法取值之一。此情形下同时打开 coldcuts 和
+  thincut，并把状态切换为
+  \DescRef{\LabelBase.cmd.FamilyKeyStateProcessed}。若前一检查失败，则把
+  \DescRef{\LabelBase.cmd.FamilySetBool} 报告的错误状态重置为
+  \DescRef{\LabelBase.cmd.FamilyKeyStateUnknownValue}，并附上允许取值的列表。不过
+  由于该列表已不再使用，本例中本可省略对 \Macro{FamilyUnknownKeyValue} 的调用，直接
+  沿用 \DescRef{\LabelBase.cmd.FamilySetBool} 的错误状态。
+
+  判断中使用的 \Macro{ifstr} 命令在 \autoref{sec:scrbase.if} 的
+  \DescPageRef{scrbase.cmd.Ifstr} 处说明。
+\end{Example}
+%
+\EndIndexGroup
+
+
+\section{条件执行}
+\seclabel{if}
+
+\Package{scrbase} 宏包提供若干用于条件执行的命令。它大多不依赖
+\begin{lstcode}
+  \iftrue
+    ...
+  \else
+    ...
+  \fi
+\end{lstcode}
+这类 \TeX{} 条件语法，而采用带参数的 \LaTeX{} 语法，与 \Macro{IfFileExists}、
+\Macro{@ifundefined}、\Macro{@ifpackageloaded} 等众多 \LaTeX{} 命令所用的类似。
+
+自 \KOMAScript~3.28 起，遵循 \LaTeX{} 团队成员的建议，对于期待参数、而非使用
+\TeX{} 语法的命令，\Package{scrbase} 不再使用 \Macro{if\dots}，而改用
+\Macro{If\dots}。早期版本 \KOMAScript{} 的部分命令已被移除；可用
+\Package{iftex} 宏包（见 \cite{package:iftex}）替代其功能。其余命令则被改名。
+
+\begin{Declaration}
+  \Macro{Ifundefinedorrelax}%
+  \Parameter{name}\Parameter{then code}\Parameter{else code}
+\end{Declaration}
+本命令\ChangedAt{v3.28}{\Package{scrbase}} 与 \LaTeX{} 内核的
+\Macro{@ifundefined} 工作方式相同（见 \cite{latex:source2e}）。也就是说，若
+\PName{name} 是当前尚未定义或为 \Macro{relax} 的命令名，则执行 \PName{then code}；
+否则执行 \PName{else code}。与 \Macro{@ifundefined} 不同，若
+\Macro{\PName{name}} 先前未定义，既不会分配哈希内存，也不会把
+\Macro{\PName{Name}} 设为 \Macro{relax}。%
+\EndIndexGroup
+
+\begin{Declaration}
+  \Macro{Ifnotundefined}\Parameter{name}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.28}{\Package{scrbase}} 给定名称的命令已定义，则执行
+\PName{then code}；否则执行 \PName{else code}。由于 \eTeX{} 已有原语
+\Macro{ifdefined}，遗憾的是只能选用这个略显笨拙的名称。没有对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifstr}\Parameter{string 1}\Parameter{string 2}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+两个\ChangedAt{v3.28}{\Package{scrbase}} \PName{string} 参数都会先展开，再进行比较。
+若展开结果相同，则执行 \PName{then code}；否则执行 \PName{else code}。没有对应的
+内部命令。
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifstrstart}\Parameter{string 1}\Parameter{string 2}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+两个\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{string} 参数都会先展开，再进行比较。若 \PName{string 1}（不计空白）以
+\PName{string 2} 开头，则执行 \PName{then code}；否则执行 \PName{else code}。没有
+对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{IfArgIsEmpty}\Parameter{argument}
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.19}{\Package{scrbase}} \PName{argument} 为空，则执行
+\PName{then code}；否则执行 \PName{else code}。即使只有一个空白字符也视为非空。由于
+\PName{argument} 不展开，展开后结果为空的宏也被视为非空 \PName{argument}；
+\Macro{relax} 或未定义宏同样如此。%
+\EndIndexGroup
+
+
+\iffalse % internal
+\begin{Declaration}
+  \Macro{scr@ifluatex}
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.21}{\Package{scrbase}} 使用 lua\TeX{}，则执行 \PName{then
+code}；否则执行 \PName{else code}。
+\iftrue% 折行修正文字
+本判断很少有用。%
+\fi%
+通常更好的做法是直接判断所需的命令。
+注意\textnote{注意！}：本指令没有面向用户的等价命令，应改用
+\Package{ifluatex}\important{\Package{ifluatex}} 宏包（见
+\cite{package:ifluatex}）。%
+\EndIndexGroup
+\fi
+
+
+\iffalse% It makes no sense to document this instruction yet
+\begin{Declaration}
+  \Macro{scr@ifpdforluatex}
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+在 lua\TeX~0.85 之前，用 pdf\TeX{} 还是 lua\TeX{} 大多无关紧要。本命令在两种情形下
+都执行 \PName{then code}，即源于这一事实；若既非 pdf\TeX{} 也非 lua\TeX{}，则执行
+\PName{else code}。自 0.85 版起，lua\TeX{} 放弃了与许多命令的兼容性，因此这种区分
+在实践中已不再有用，\KOMAScript{} 自身也不再使用。本语句没有面向用户的等价命令。%
+\EndIndexGroup
+\fi
+
+\iffalse % internal
+\begin{Declaration}
+  \Macro{scr@ifpdftex}%
+  \Parameter{then code}\Parameter{else code}%
+\end{Declaration}
+若使用 pdf\TeX{}，则执行 \PName{then code}；否则
+则执行 \PName{else code}。是否实际生成 PDF 文件无关紧要。本判断很少有用；通常应
+直接判断所需的命令。%
+\EndIndexGroup
+\fi
+
+\iffalse % internal
+\begin{Declaration}
+  \Macro{scr@ifVTeX}%
+  \Parameter{then code}\Parameter{else code}%
+\end{Declaration}
+若使用 V\TeX{}，则执行 \PName{then code}；否则执行 \PName{else code}。本判断很少
+有用；通常应直接判断所需的命令。%
+%
+\EndIndexGroup
+\fi
+
+
+\begin{Declaration}
+  \Macro{Ifpdfoutput}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.28}{\Package{scrbase}} 生成 PDF 文件，则执行 \PName{then code}；
+否则执行 \PName{else code}。无论 PDF 文件由 lua\TeX{}、pdf\TeX{}、V\TeX{} 还是
+\XeTeX{} 创建，都无关紧要。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifpsoutput}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.28}{\Package{scrbase}} 生成 PostScript 文件，则执行
+\PName{then code}；否则执行 \PName{else code}。V\TeX{} 可直接生成 PostScript，这里
+会识别出来。不过，若未使用 V\TeX{} 但已定义开关 \Macro{if@dvips}，则判断取决于该
+开关。\KOMAScript{} 在
+\hyperref[cha:typearea]{\Package{typearea}}\IndexPackage{typearea}%
+\IndexCmd{if@dvips} 中提供 \Macro{if@dvips}。
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifdvioutput}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.28}{\Package{scrbase}} 生成 DVI 文件，则执行 \PName{then code}；
+否则执行 \PName{else code}。若检测不到 PDF 文件或 PostScript 文件的直接输出，则总是
+假定生成了 DVI 文件。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifisdimen}\Parameter{expression}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{expression} 展开为一个 \Macro{dimen}，即 \TeX{} 长度寄存器，则执行
+\PName{then code}；否则执行 \PName{else code}。本命令不完全可展开，也没有对应的
+内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifisdimension}\Parameter{expression}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{expression} 展开为语法上等价于长度的内容，则执行 \PName{then code}；否则执行
+\PName{else code}。请注意\textnote{注意！}：未知单位或缺单位会导致错误信息。本命令
+不完全可展开，也没有对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifdimen}\Parameter{string}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.28}{\Package{scrbase}} \PName{string} 的一阶展开由数字和合法长度
+单位组成，则执行 \PName{then code}；否则使用 \PName{else code}。没有对应的内部
+命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifisdimexpr}\Parameter{expression}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{expression} 展开为 \eTeX{} 的 \Macro{dimexpr}\IndexCmd{dimexpr}，则执行
+\PName{then code}；否则执行 \PName{else code}。请注意\textnote{注意！}：非法表达式
+会导致错误信息。本命令不完全可展开，也没有对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifisskip}\Parameter{expression}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{expression} 展开为一个 \Macro{skip}，即 \TeX{} 距离，则执行 \PName{then code}；
+否则执行 \PName{else code}。本命令不完全可展开，也没有对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifisglue}\Parameter{expression}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{expression} 展开为语法上等价于 skip 取值的内容，则执行 \PName{then code}；否则
+执行 \PName{else code}。请注意\textnote{注意！}：非法单位或缺单位会导致错误信息。
+本命令不完全可展开，也没有对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifisglueexpr}\Parameter{expression}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{expression} 展开为一个 \Macro{glueexpr}，即 \eTeX{} 距离表达式，则执行
+\PName{then code}；否则执行 \PName{else code}。请注意\textnote{注意！}：非法表达式
+会导致错误信息。本命令不完全可展开，也没有对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifiscounter}\Parameter{counter}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{counter} 被定义为 \LaTeX{} 计数器，则执行 \PName{then code}；否则执行
+\PName{else code}。本命令不完全可展开，也没有对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifiscount}\Parameter{count}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{count} 展开为一个 \Macro{count}，即 \TeX{} 计数器，则执行 \PName{then code}；
+否则执行 \PName{else code}。本命令不完全可展开，也没有对应的内部命令。\LaTeX{} 计数器
+的判断见 \DescRef{\LabelBase.cmd.Ifiscounter}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifisinteger}\Parameter{expression}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{expression} 展开为语法上等价于计数器取值的内容，即负整数或正整数，则执行
+\PName{then code}；否则执行 \PName{else code}。本命令不完全可展开，也没有对应的
+内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifnumber}\Parameter{string}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.28}{\Package{scrbase}} \PName{string} 的一阶展开仅由数字组成，则执行
+\PName{then code}；否则使用 \PName{else code}。没有对应的内部命令。
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Ifisnumexpr}\Parameter{expression}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+若\ChangedAt{v3.12}{\Package{scrbase}}\ChangedAt{v3.28}{\Package{scrbase}}
+\PName{expression} 展开为一个 \Macro{numexpr}，即 \eTeX{} 数值表达式，则执行
+\PName{then code}；否则执行 \PName{else code}。请注意\textnote{注意！}：非法表达式
+会导致错误信息。本命令不完全可展开，也没有对应的内部命令。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{IfActiveMkBoth}\Parameter{then code}\Parameter{else code}
+\end{Declaration}
+\LaTeX{} 内核\ChangedAt{v3.27}{\Package{scrbase}} 用
+\DescRef{scrlayer.cmd.@mkboth}\important{\Macro{@mkboth}}\IndexCmd{@mkboth} 区分
+自动页眉与手动页眉。通常自动页眉会同时设置两个标记；手动页眉则不设置任何标记。为判断
+自动页眉是否生效，许多宏包把 \DescRef{scrlayer.cmd.@mkboth} 与
+\DescRef{maincls.cmd.markboth}\IndexCmd{markboth} 或 \Macro{@gobbletwo} 比较。但这
+并未涵盖 \DescRef{scrlayer.cmd.@mkboth} 被重定义的所有情形。因此
+\Macro{IfActiveMkBoth} 会测试 \DescRef{scrlayer.cmd.@mkboth} 是否确实会设置标记，
+即使其定义中出现了 \Macro{marks}。检测到这种生效的
+\DescRef{scrlayer.cmd.@mkboth} 时，执行 \PName{then code}；其余情形使用
+\PName{else code}。
+\begin{Example}
+  例如，假设你希望仅在使用自动页眉时才设置右标记，如页面样式
+  \PageStyle{headings}\IndexPagestyle{headings}。初次尝试时，可能会用：
+\begin{lstcode}
+  \ifx\@mkboth\markboth \markright{running head}\fi
+\end{lstcode}
+  后来你发现有些宏包并不使用常见的
+\begin{lstcode}
+  \let\@mkboth\markboth
+\end{lstcode}
+  而是用
+\begin{lstcode}
+  \renewcommand{\@mkboth}{\markboth}
+\end{lstcode}
+  来激活自动页眉。正因如此，你的比较总是失败，从不调用
+\DescRef{maincls.cmd.markright}。为解决这一问题，尝试作如下修改：
+\begin{lstcode}
+  \ifx\@mkboth\@gobbletwo\else \markright{running head}\fi
+\end{lstcode}
+  遗憾的是，现在对手动页眉也会调用 \DescRef{maincls.cmd.markright}，因为有人定义了：
+\begin{lstcode}
+  \renewcommand{\@mkboth}[2]{%
+    \typeout{DEBUG: ignoring running head setting}%
+  }
+\end{lstcode}
+  来处理这一情形。
+
+  好在借助 \Package{scrbase}，这两个问题都容易解决：
+\begin{lstcode}
+  \IfActiveMkBoth{\markright{Kolumnentitel}}{}
+\end{lstcode}%
+\end{Example}
+顺便一提，本例问题还有更简单的解法：使用
+\hyperref[cha:scrlayer]{\Package{scrlayer}} 宏包的
+\DescRef{scrlayer.cmd.@mkright}（见 \autoref{sec:scrlayer.pagestyle.content}、
+\DescPageRef{scrlayer.cmd.@mkright}）。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{if@atdocument}\ \PName{then code}\ %
+  \textMacro{else}\ \PName{else code}\ \textMacro{fi}
+\end{Declaration}
+本条件命令刻意仅作为内部命令存在。在文档导言区，\Macro{if@atdocument} 对应
+\Macro{iffalse}；在 \Macro{begin}\PParameter{document} 之后，则对应 \Macro{iftrue}。
+若某命令需要根据用在导言区还是正文内部而表现不同，文档类和宏包作者会觉得本命令有用。
+请注意\textnote{注意！}：本命令采用 \TeX{} 语法的条件，而非 \LaTeX{} 语法。自
+\ChangedAt{v3.37}{\Package{scrbase}} \LaTeX{} 2020/10/01 起，\Package{scrbase} 已
+在通用 \LaTeX{} 钩子 \texttt{begindocument/before} 中执行
+\Macro{@atdocumentrue}。因此对带 \Macro{AtBeginDocument} 的代码，所有宏包和文档类
+处 \Macro{if@atdocument} 的状态都已是 \Macro{iftrue}。若要在通用 \LaTeX{} 钩子
+\texttt{begindocument/before} 中使用 \Macro{if@atdocument}，则需要额外的钩子规则
+才能得到确定的状态。%
+\EndIndexGroup
+
+
+\section{定义语言相关术语}
+\seclabel{languageSupport}
+\BeginIndexGroup
+\BeginIndex{}{language>definition}
+\index{language>dependent terms|see{language definition}}
+\index{terms>language-dependent|see{language definition}}
+
+初学者常觉得修改语言相关术语很困难，例如 \Macro{listfigurename}\IndexCmd{listfigurename}，
+默认为 ``List of Figures.''。若直接在导言区用 \Macro{renewcommand} 重定义，后续切换
+语言时这些修改不会保留。使用 \Package{babel}\IndexCmd{babel} 时，导言区的重定义会在
+\Macro{begin}\PParameter{document} 时被覆盖。
+
+要定义或更改语言相关术语，通常需重定义 \Macro{captionsenglish} 之类的命令，使新定义或
+重定义的术语在原有术语之外一并定义。\Package{babel}\IndexPackage{babel} 或
+\Package{polyglossia}\IndexPackage{polyglossia} 之类的宏包也会重定义这些命令。遗憾的是，
+这些重定义会抵消先前的所有修改。因此，有必要用 \Macro{AtBeginDocument} 把修改延迟到
+\Macro{begin}\PParameter{document}，即所有宏包加载完毕之后。用户也可以使用
+\Macro{AtBeginDocument}，或不在导言区、而在 \Macro{begin}\PParameter{document} 之后
+重定义语言相关术语。
+
+更添复杂的是，有些宏包在 \Macro{captions\PName{language}} 中定义额外的语言相关术语，
+另一些则使用 \Macro{extras\PName{language}}。因此用户必须非常熟悉这些命令，才能以正确
+方式选用正确的命令。
+
+\Package{scrbase} 宏包因而提供了额外命令来定义或修改语言相关术语，使用户免于其中许多
+问题。借助这些命令，还可同时定义或更改一种语言的若干方言或形式的语言相关术语。
+
+\begin{Declaration}
+  \Macro{defcaptionname}%
+    \Parameter{language list}\Parameter{term}\Parameter{definition}%
+  \Macro{providecaptionname}%
+    \Parameter{language list}\Parameter{term}\Parameter{definition}%
+  \Macro{newcaptionname}%
+    \Parameter{language list}\Parameter{term}\Parameter{definition}%
+  \Macro{renewcaptionname}%
+    \Parameter{language list}\Parameter{term}\Parameter{definition}%
+  \Macro{defcaptionname*}%
+    \Parameter{language list}\Parameter{term}\Parameter{definition}%
+  \Macro{providecaptionname*}%
+    \Parameter{language list}\Parameter{term}\Parameter{definition}%
+  \Macro{newcaptionname*}%
+    \Parameter{language list}\Parameter{term}\Parameter{definition}%
+  \Macro{renewcaptionname*}%
+    \Parameter{language list}\Parameter{term}\Parameter{definition}
+\end{Declaration}
+借助这四个命令及其带星号变体，可为某一语言的某个 \PName{term} 指定
+\PName{definition}。\PName{language list} 中可用逗号拼接多种语言。
+
+\PName{term} 始终是一个宏。各命令的区别，取决于调用命令时给定语言、或给定语言内的
+\PName{term} 是否已定义。
+
+若某语言未定义，\Macro{providecaptionname} 除向日志文件写入一条信息外不做其他处理；
+每种语言只发生一次。若语言已定义但尚未包含相应 \PName{term}，则用 \PName{definition}
+定义它；若该语言已有此定义，则不重定义 \PName{term}，而是向日志文件写入相应信息。
+
+另一方面，若某语言尚未定义，\Macro{newcaptionname} 会创建一个新的语言命令。例如对
+\PValue{USenglish} 语言，对应的语言命令是 \Macro{captionsUSenglish}；这一定义也会记录
+在日志文件中。若 \PName{term} 在该语言中尚未定义，则用 \PName{definition} 定义；若
+\PName{term} 在某语言中已存在，则给出错误信息。
+
+\Macro{renewcaptionname} 命令的行为又有所不同。若语言未定义，给出错误信息；若
+\PName{term} 在该语言中未定义，同样给出错误信息；若 \PName{term} 已在该语言中定义，
+则将其重定义为 \PName{definition}。
+
+\Macro{defcaptionname} 命令\ChangedAt{v3.12}{\Package{scrbase}} 总是
+定义该 \PName{term}，从而覆盖先前任何定义。与 \Macro{providecaptionname} 一样，所指定
+的语言无需先前已定义。
+
+\KOMAScript{} 自身用 \Macro{providecaptionname} 定义
+\autoref{sec:scrlttr2-experts.languages} 中的命令，见
+\DescPageRef{scrlttr2-experts.cmd.yourrefname}。
+
+\begin{Example}
+  若在 \PValue{USenglish} 中希望用 ``fig.'' 而非 ``figure''，可使用：
+\begin{lstcode}
+  \renewcaptionname{USenglish}{\figurename}{fig.}
+\end{lstcode}
+  若希望同样的改动不仅用于 \PValue{USenglish}，还用于 \PValue{UKenglish}，无需再写
+一条：
+\begin{lstcode}
+  \renewcaptionname{UKenglish}{\figurename}{fig.}
+\end{lstcode}
+  而可直接扩展 \PName{language list}：
+\begin{lstcode}
+  \renewcaptionname{USenglish,UKenglish}{\figurename}{fig.}
+\end{lstcode}
+  还可以用同样方式在 \PName{language list} 中加入 \PValue{american}、
+\PValue{australian}、\PValue{british}、\PValue{canadian} 和 \PValue{newzealand}。
+\end{Example}
+
+自 \KOMAScript~3.12\ChangedAt{v3.12}{\Package{scrbase}} 起，不再需要用
+\Macro{AtBeginDocument} 把定义或重定义延迟到
+\Macro{begin}\PParameter{document}；若在文档导言区调用这些命令，\Package{scrbase}
+会自行处理。此外，\Package{scrbase} 现在会检查某术语应在
+\Macro{extras\PName{language}} 还是 \Macro{captions\PName{language}} 中重定义。
+命令新的带星号变体始终使用 \Macro{extras\PName{language}}。因此，对使用
+\Macro{extras\PName{language}} 的 \Package{hyperref} 等宏包，重定义语言相关术语应能
+如期生效。
+
+文档类和语言宏包通常定义的语言相关术语，见 \autoref{tab:scrbase.commonNames}。
+
+\begin{desclist}
+  \renewcommand*{\abovecaptionskipcorrection}{-\normalbaselineskip}%
+  \desccaption[{%
+    常见语言相关术语一览%
+  }]{%
+    典型语言宏包的语言相关术语一览%
+    \label{tab:scrbase.commonNames}%
+  }{%
+    常见语言相关术语一览%
+    （\emph{续}）%
+  }%
+  \entry{\Macro{abstractname}}{%
+    摘要的标题%
+    \IndexCmd{abstractname}%
+  }%
+  \entry{\Macro{alsoname}}{%
+    索引附加交叉引用中的“参见”%
+    \IndexCmd{alsoname}%
+  }%
+  \entry{\Macro{appendixname}}{%
+    附录章标题中的“附录”%
+    \IndexCmd{appendixname}%
+  }%
+  \entry{\Macro{bibname}}{%
+    参考文献的标题%
+    \IndexCmd{bibname}%
+  }%
+  \entry{\Macro{ccname}}{%
+    信件抄送名单的前缀标题%
+    \IndexCmd{ccname}%
+  }%
+  \entry{\Macro{chaptername}}{%
+    章标题中的“章”%
+    \IndexCmd{chaptername}%
+  }%
+  \entry{\Macro{contentsname}}{%
+    目录的标题%
+    \IndexCmd{contentsname}%
+  }%
+  \entry{\Macro{enclname}}{%
+    信件附件的前缀标题%
+    \IndexCmd{enclname}%
+  }%
+  \entry{\Macro{figurename}}{%
+    图题注的前缀标题%
+    \IndexCmd{figurename}%
+  }%
+  \entry{\Macro{glossaryname}}{%
+    术语表的标题%
+    \IndexCmd{glossaryname}%
+  }%
+  \entry{\Macro{headtoname}}{%
+    信件页页眉中的“致”%
+    \IndexCmd{headtoname}%
+  }%
+  \entry{\Macro{indexname}}{%
+    索引的标题%
+    \IndexCmd{indexname}%
+  }%
+  \entry{\Macro{listfigurename}}{%
+    插图清单的标题%
+    \IndexCmd{listfigurename}%
+  }%
+  \entry{\Macro{listtablename}}{%
+    表格清单的标题%
+    \IndexCmd{listtablename}%
+  }%
+  \entry{\Macro{pagename}}{%
+    信件页码编号中的“页”%
+    \IndexCmd{pagename}%
+  }%
+  \entry{\Macro{partname}}{%
+    部标题中的“部”%
+    \IndexCmd{partname}%
+  }%
+  \entry{\Macro{prefacename}}{%
+    前言的标题%
+    \IndexCmd{prefacename}%
+  }%
+  \entry{\Macro{proofname}}{%
+    数学证明的前缀标题%
+    \IndexCmd{proofname}%
+  }%
+  \entry{\Macro{refname}}{%
+    参考文献清单的标题%
+    \IndexCmd{refname}%
+  }%
+  \entry{\Macro{seename}}{%
+    索引交叉引用中的“见”%
+    \IndexCmd{seename}%
+  }%
+  \entry{\Macro{tablename}}{%
+    表题注的前缀标题%
+    \IndexCmd{tablename}%
+  }%
+\end{desclist}
+%
+\EndIndexGroup
+%
+\EndIndexGroup
+
+
+\section{识别 \KOMAScript}
+\seclabel{identify}
+
+尽管——或者说恰恰因为——\Package{scrbase} 总体上是为文档类和宏包作者设计的宏包，它
+当然也被 \KOMAScript{} 各文档类和大多数 \KOMAScript{} 宏包使用。因此它含有一个存在于
+所有 \KOMAScript{} 文档类和所有基础 \KOMAScript{} 宏包中的命令。
+
+\begin{Declaration}
+  \Macro{KOMAScriptVersion}
+\end{Declaration}
+\KOMAScript{} 在本命令中定义其主版本号，形式为
+``\PName{date} \PName{version} \texttt{KOMA-Script}''。所有 \KOMAScript{} 文档类及
+这些文档类所用的全部 \KOMAScript{} 宏包，主版本号都相同。因此在加载
+\Package{scrbase} 之后也可查询它。例如，本指南即使用
+\KOMAScript{} 版本 ``\KOMAScriptVersion'' 制作。
+%
+\EndIndexGroup
+
+
+\section{对 \LaTeX{} 内核的扩展}
+\seclabel{latexkernel}
+
+有时 \LaTeX{} 内核本身提供了某些命令，却缺少另一些常很有用的、与之非常相似的命令。
+\Package{scrbase} 为宏包和文档类作者提供了其中几条这样的命令。
+
+\begin{Declaration}
+  \Macro{ClassInfoNoLine}\Parameter{class name}\Parameter{information}%
+  \Macro{PackageInfoNoLine}\Parameter{package name}\Parameter{information}%
+\end{Declaration}%
+\LaTeX{} 内核已向文档类和宏包作者提供 \Macro{ClassInfo}、\Macro{PackageInfo} 之类
+命令，用于把信息连同当前行号写入日志文件。除带行号发出警告信息的
+\Macro{PackageWarning}、\Macro{ClassWarning} 外，它还提供不带行号警告信息的
+\Macro{PackageWarningNoLine} 和 \Macro{ClassWarningNoLine}。但写入不带行号信息到日志
+文件的显而易见的命令 \Macro{ClassInfoNoLine} 和 \Macro{PackageInfoNoLine} 却缺失。
+\Package{scrbase} 宏包补上了它们。
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{l@addto@macro}\Parameter{command}\Parameter{extension}%
+\end{Declaration}%
+\LaTeX{} 内核提供内部命令 \Macro{g@addto@macro}，用于以 \PName{extension} 全局扩展
+宏 \Macro{command} 的定义。这种形式仅适用于不带参数的宏。不过有时你需要一条在当前组内
+局部生效的同类命令；\Package{scrbase} 宏包即以 \Macro{l@addto@macro} 提供这样的命令。
+另一种选择是使用 \Package{etoolbox}\IndexPackage{etoolbox} 或
+\Package{xpatch}\IndexPackage{xpatch} 宏包，它们提供一整类用于不同用途的此类命令
+（见 \cite{package:etoolbox} 或 \cite{package:xpatch}）。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{ExpandArgsCS}\Parameter{specification}\Parameter{command name}\Parameter{parameter\textsubscript{1}}\dots
+\end{Declaration}
+自 2022-06-01 版\ChangedAt{v3.49.3}{\Package{scrbase}} 起，\LaTeX{} 内核提供
+\Macro{ExpandArgs} 命令，可按 \PName{specification} 展开传给某命令的参数。在 L3
+编程层，这对应于 \Macro{exp\_args:N\dots} 函数。虽然 L3 编程层还提供
+\Macro{exp\_args:c\dots} 函数，使命令尚未作为宏、仅以 \PName{command name}（L3 术语中
+称 \emph{csname}）存在时也能使用同一功能，但 \LaTeXe{} 层级没有等价命令。
+\Macro{ExpandArgsCS} 即这一等价命令。调用
+\Macro{ExpandArgsCS}\Parameter{csname}\Parameter{specification}\dots
+因而等价于
+\Macro{ExpandArg}\Macro{\PName{csname}}\Parameter{specification}\dots。
+\Macro{ExpandArgs} 的更多细节见 \cite{latex:usrguide}；
+\Macro{exp\_args:\dots} 的文档见 \cite{latex:interface3}。%
+\EndIndexGroup
+
+\section{对 \eTeX{} 数学功能的扩展}
+\seclabel{etex}
+
+\eTeX{} 由 \LaTeX{} 使用、并由 \KOMAScript{} 加载，它借助
+\Macro{numexpr}\IndexCmd{numexpr} 扩展了用 \TeX{} 计数器和整数做简单算术的能力。支持
+四种基本算术运算和括号；除法会正确取整。有时还需要额外的运算符。
+
+\begin{Declaration}
+  \Macro{XdivY}\Parameter{dividend}\Parameter{divisor}%
+  \Macro{XmodY}\Parameter{dividend}\Parameter{divisor}%
+\end{Declaration}%
+\Macro{XdivY} 命令\ChangedAt{v3.05a}{\Package{scrbase}} 返回整数商的值，
+\Macro{XmodY} 命令则给出余数的值。这种除法由等式
+\[
+\textit{dividend} = \textit{divisor} \cdot
+\textit{integer quotient} + \textit{remainder}
+\]
+定义，其中 \textit{dividend}、\textit{divisor} 和 \textit{remainder} 均为整数，
+\textit{remainder} 大于等于 0 且小于 \textit{divisor}，而 \textit{divisor} 是大于 0
+的自然数。
+
+可把该值赋给计数器，或用 \Macro{numexpr} 在表达式中直接使用它。若要以阿拉伯数字
+输出该值，必须在其前加 \Macro{the}。%
+%
+\EndIndexGroup
+
+
+\section[{多级钩子的通用机制}]
+{多级钩子的通用机制\ChangedAt[2019/01]{v3.27}{\Package{scrbase}}}
+\seclabel{hooks}
+
+\BeginIndexGroup
+\BeginIndex{}{Hooks}
+\LaTeX{} 内核在文档处理过程中提供少量 \emph{钩子}，可在其中插入额外代码。文档类和
+宏包作者应当很熟悉 \Macro{AtBeginDocument} 和 \Macro{AtEndDocument}。\KOMAScript{} 在
+某些位置也提供类似功能，例如把代码挂到
+\hyperref[sec:maincls.structure]{分节命令} 的执行中。多年来，存在两个问题：
+\begin{itemize}
+  \item 钩子永远不够用。
+  \item 有些代码只应执行一次，仿佛几乎从钩子上脱落；另一些代码则每次遇到钩子都必须
+  执行，因而要永久留在钩子上。
+\end{itemize}
+通常，要定义单个钩子，就必须定义一个命令来收集各钩子的代码；这些代码随后存入另一个
+内部宏，并在收集到的代码应被执行的位置插入该宏。插入的钩子越多，这类命令就越多。要同时
+容纳一次性代码和永久代码，甚至可能需要两个钩子，因而待定义命令的数量也要翻倍。
+
+分节命令的示例表明，第一个问题有时会因只有单一代码执行点而更加严重。一位宏包作者可能
+只需要一种方式，为所有分节命令执行同一代码；另一位作者则更希望只对某些分节命令执行不同
+代码。要同时满足这两种需求，就既要有通用钩子，也要有面向各分节命令的钩子。而第二个问题
+又使这些需求翻倍。
+
+因此 \KOMAScript{} 在 \Package{scrbase} 中提供了一种通用钩子机制，为一次性代码和
+持久代码都提供多级钩子。这些钩子因其实现方式而被称为 \emph{do-hook}，控制它们的指令
+名称也由此而来。
+
+\begin{Declaration}
+  \Macro{ExecuteDoHook}\Parameter{specifier}
+\end{Declaration}
+钩子\ChangedAt[2019/01]{v3.27}{\Package{scrbase}} 借助本命令实现。\PName{specifier}
+决定钩子的名称或各名称。分析时 \PName{specifier} 总会被完全展开。
+
+\PName{specifier} 一般由正斜杠（``/''）分隔的若干字符串组成。起初
+\Macro{ExecuteDoHook} 在第一个斜杠处切分字符串：第一部分为名称，余下部分（不含斜杠）为
+参数；然后执行该名称钩子的代码。接着把余下字符串的第一部分再次与余数切分，在名称后拼上
+斜杠组成新名称，并执行该名称的代码。如此反复，直到名为 \PName{specifier} 的钩子代码
+执行完毕、参数为空。
+
+最简单的情形下，\PName{specifier} 只由单个名称组成。此时先以空参数、针对该名称指定的
+恰好一个钩子执行持久代码。
+
+在执行的每一阶段，一次性代码也在钩子持久代码之后执行，随后该一次性代码即从钩子上全局
+移除。
+
+\begin{Example}
+  通过在每条用 \DescRef{maincls-experts.cmd.DeclareSectionCommand} 定义的分节命令的
+  执行中插入 \DescRef{\LabelBase.cmd.ExecuteDoHook}%
+  \PParameter{heading/begingroup/\PName{name}}，\KOMAScript{} 各文档类最终在该代码点
+  插入六个钩子，按如下顺序执行：
+  \begin{enumerate}
+    \item \PValue{heading} ，参数为 \PValue{begingroup/}\PName{name}
+    用于持久代码，
+    \item \PValue{heading} ，参数为 \PValue{begingroup/}\PName{name}
+    用于一次性代码，
+    \item \PValue{heading/begingroup} ，参数为 \PName{name}，用于
+    持久代码，
+    \item \PValue{heading/begingroup} ，参数为 \PName{name}，用于
+    一次性代码，
+    \item \PValue{heading/begingroup/}\PName{name} ，空参数，用于
+    持久代码，
+    \item \PValue{heading/begingroup/}\PName{name} ，空参数，用于
+    一次性代码。
+  \end{enumerate}
+  \PName{name} 是在 \DescRef{maincls-experts.cmd.DeclareSectionCommand}、
+  \DescRef{maincls-experts.cmd.DeclareNewSectionCommand} 或
+  \DescRef{maincls-experts.cmd.ProvideSectionCommand} 中指定的分节层级名称，或由其指定
+  的分节命令名，例如 \PValue{chapter} 或 \PValue{subparagraph}。纵观上面的列表并考虑到
+  存在各种分节命令，便不难看出，\PValue{heading} 和
+  \PValue{heading/begingroup} 钩子会对每条分节命令多次调用。%
+\end{Example}%
+%
+\EndIndexGroup
+
+\begin{Declaration}
+  \Macro{AddtoDoHook}\Parameter{name}\Parameter{command}
+  \Macro{AddtoOneTimeDoHook}\Parameter{name}\Parameter{command}
+\end{Declaration}
+\Macro{AddtoDoHook}\ChangedAt[2019/01]{v3.27}{\Package{scrbase}} 把持久代码追加到
+名为 \PName{name} 的钩子。待添加的代码即 \PName{command}，
+\DescRef{\LabelBase.cmd.ExecuteDoHook} 说明中提到的参数会作为参数追加给它。
+\begin{Example}
+  假设你想统计 \Macro{section} 命令被执行的次数。沿用前一示例，做法很简单：
+\begin{lstcode}
+  \newcounter{sectionCounter}
+  \AddtoDoHook{heading/begingroup/section}
+              {\stepcounter{sectionCounter}}
+\end{lstcode}
+  但实际上，\Macro{stepcounter}\PParameter{sectionCounter}\PParameter{} 会被执行。请
+  记住，参数总是作为参数追加。在名为 \PValue{heading/begingroup/section} 的钩子情形中，
+  该参数为空。由于空参数在此处会变成空组，最好把这个空参数消耗掉：
+\begin{lstcode}
+  \newcommand*{\stepcountergobble}[2]{%
+    \stepcounter{#1}%
+  }
+  \AddtoDoHook{heading/begingroup/section}
+              {\stepcountergobble{sectionCounter}}
+\end{lstcode}
+  这里读取了 \Macro{stepcountergobble} 追加的空参数，但并未使用。
+
+  若想统计所有分节命令、而非仅 \Macro{section}，只需更改钩子名称：
+\begin{lstcode}
+  \AddtoDoHook{heading/begingroup}
+              {\stepcountergobble{sectionCounter}}
+\end{lstcode}
+  顺便一提，此情形下追加的参数并非为空，而是含有分节层级或分节命令的名称。若想分别统计
+  各分节命令，可直接使用：
+\begin{lstcode}
+  \newcommand*{\stepCounter}[1]{%
+    \stepcounter{#1Counter}%
+  }
+  \AddtoDoHook{heading/begingroup}
+              {\stepCounter}
+\end{lstcode}
+  当然，还必须定义计数器 \Counter{partCounter}、\Counter{chapterCounter}，一直到
+  \Counter{subparagraphCounter}。
+\end{Example}
+
+\Macro{AddtoOneTimeDoHook} 命令的工作方式类似，但把 \PName{command} 加入一次性代码。
+该代码在首次执行后即被全局移除。%
+\EndIndexGroup
+
+\begin{Declaration}
+  \Macro{ForDoHook}\Parameter{specification}\Parameter{command}
+\end{Declaration}
+与\ChangedAt[2019/01]{v3.27}{\Package{scrbase}}
+\DescRef{\LabelBase.cmd.ExecuteDoHook} 为 \PName{specifier} 给定的钩子执行先前用
+\DescRef{\LabelBase.cmd.AddtoDoHook} 或
+\DescRef{\LabelBase.cmd.AddtoOneTimeDoHook} 存入的命令不同，本宏立即执行
+\PName{command}。向 \PName{command} 附加两个参数：第一个是钩子名称，第二个是钩子参数。
+
+本命令是 \DescRef{\LabelBase.cmd.ExecuteDoHook} 实现过程中的副产品。通常最终用户和
+宏包作者都不应需要它。%
+\EndIndexGroup
+
+\begin{Declaration}
+  \Macro{SplitDoHook}\Parameter{specifier}\Parameter{head macro}
+                     \Parameter{remainder macro}
+\end{Declaration}
+由前面对说明可知\ChangedAt[2019/01]{v3.27}{\Package{scrbase}}，用
+\DescRef{\LabelBase.cmd.AddtoDoHook} 或
+\DescRef{\LabelBase.cmd.AddtoOneTimeDoHook} 添加的 \PName{command}，其参数也可以是
+多段 \PName{specifier}。可用 \Macro{SplitDoHook} 把一个 \PName{specifier} 切分为前段
+和余数。\PName{head macro} 被设为前段，\PName{remainder macro} 被设为其余部分。若无
+余数，\PName{remainder macro} 被设为空；若 \PName{specifier} 本就为空，则发出警告，并
+把 \PName{head macro} 和 \PName{remainder macro} 都设为空。
+
+\begin{Example}
+  若想在发出标题的组开头递增计数器、在组末尾递减计数器，可用两个钩子实现：
+\begin{lstcode}
+  \AddtoDoHook{heading/begingroup}
+              {\stepCounter}
+  \newcommand*{\restepCounter}[1]{%
+    \addtocounter{#1Counter}{-1}%
+  }
+  \AddtoDoHook{heading/endgroup}
+              {\restepCounter}
+\end{lstcode}
+  但也可以只用一个钩子并切分其参数：
+\begin{lstcode}
+  \newcommand*{\changeCounter}[1]{%
+    \SplitDoHook{#1}{\Group}{\Level}%
+    \Ifstr{\Group}{begingroup}{%
+      \stepcounter{\Level Counter}%
+    }{%
+      \Ifstr{\Group}{endgroup}{%
+        \addtocounter{\Level Counter}{-1}%
+      }{}%
+    }%
+  }
+  \AddtoDoHook{heading}
+              {\changeCounter}
+\end{lstcode}
+  可见第一种方案简单得多。此外，第二个示例中很容易遗漏为第二个假情形补上空组；然而这
+  会是致命的，因为可能还有其他名为 \PValue{heading}、但参数不同的钩子。
+\end{Example}
+
+严格说来，本命令是 \DescRef{\LabelBase.cmd.ForDoHook} 实现的副产品。%
+\EndIndexGroup
+%
+\EndIndexGroup
+
+\section{废弃选项与命令}
+\seclabel{obsolete}
+
+早期版本的 \Package{scrbase} 提供过若干选项和命令，目前已被移除或替换。本节仅为完整
+起见记录它们，但不应再使用。
+% :ODOT
+
+% \LoadNonFree{scrbase}{0}% not available in English
+\begin{Explain}
+  \begin{Declaration}
+    \Macro{FamilyElseValues}
+  \end{Declaration}
+自 3.12 版起，本命令已废弃。尽管如此，\Package{scrbase} 仍会检测到它的使用，并发出
+信息，请相应更新代码。%
+  \EndIndexGroup%
+
+
+  \begin{Declaration}
+    \OptionVName{internalonly}{value}
+  \end{Declaration}
+  自 3.28 版起，本选项已废弃。为兼容起见仍会处理（见
+\DescRef{\LabelBase.cmd.FamilyKeyStateProcessed}），但被忽略。%
+  \EndIndexGroup%
+\end{Explain}%
+%
+\EndIndexGroup
+
+\endinput
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "scrguide-en.tex"
+%%% coding: utf-8
+%%% ispell-local-dictionary: "en_GB"
+%%% eval: (flyspell-mode 1)
+%%% End:

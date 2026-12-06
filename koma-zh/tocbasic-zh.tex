@@ -1,0 +1,2633 @@
+% ======================================================================
+% tocbasic-en.tex
+% Copyright (c) Markus Kohm, 2002-2025
+%
+% This file is part of the LaTeX2e KOMA-Script bundle.
+%
+% This work may be distributed and/or modified under the conditions of
+% the LaTeX Project Public License, version 1.3c of the license.
+% The latest version of this license is in
+%   http://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX 
+% version 2005/12/01 or later and of this work.
+%
+% This work has the LPPL maintenance status "author-maintained".
+%
+% The Current Maintainer and author of this work is Markus Kohm.
+%
+% This work consists of all files listed in MANIFEST.md.
+% ======================================================================
+%
+% Package tocbasic for Package and Class Authors
+% Maintained by Markus Kohm
+%
+% ======================================================================
+
+\KOMAProvidesFile{tocbasic-en.tex}
+                 [$Date: 2025-10-07 12:36:27 +0200 (Di, 07. Okt 2025) $
+                  KOMA-Script guide (package tocbasic)]
+
+\translator{Markus Kohm\and Arndt Schubert\and Karl Hagen}
+
+\chapter{用 \Package{tocbasic} 管理目录列表}
+\labelbase{tocbasic}
+\BeginIndexGroup%
+\BeginIndex{Package}{tocbasic}%
+\BeginIndex{}{table of contents}%
+\BeginIndex{}{content list}%
+\BeginIndex{}{file>extension}%
+\Package{tocbasic} 宏包的主要目的是让宏包与文档类作者能够创建自己的目录或目录列表
+（简称内容列表），类似图目录和表目录，并让文档类及其他宏包对这些列表有一定控制力。
+\Package{tocbasic} 宏包还把这些内容列表中依赖语言的部分委托给
+\Package{babel}\IndexPackage{babel} 宏包处理（见 \cite{package:babel}）。使用
+\Package{tocbasic} 可免去宏包与文档类作者自行实现此类功能的负担。
+
+作为一项次要附带功能，该宏包也可用于定义新的浮动环境，或为引用对象定义类似非浮动
+环境的浮动环境。更多细节：读完接下来四节的基本命令后，见
+\autoref{sec:\LabelBase.example} 中的示例，其紧凑汇总见
+\autoref{sec:\LabelBase.declarenewtoc}。
+
+\KOMAScript{} 自身不仅用 \Package{tocbasic} 生成目录，也用它生成前面提到的图目录和
+表目录。
+
+\section{基本命令}
+\seclabel{basics}
+
+基本命令主要用于处理所有已知文件扩展名\textnote{文件扩展名，内容列表}的列表，这些
+扩展名代表目录或目录列表。无论实际使用何种文件扩展名，我们都把这些辅助文件
+\Index{auxiliary
+  file}\footnote{这里的\emph{辅助文件}一词并非指主
+  \File{aux} 文件，而是指经 \File{aux} 文件间接使用的其他内部文件，例如
+  \File{toc}、\File{lof} 或 \File{lot} 文件。} 称为 TOC 文件
+\textnote{TOC 文件}\Index[indexmain]{TOC file}。向此类文件写入条目通常用
+\Macro{addtocontents}\important{\Macro{addtocontents},
+  \DescRef{\LabelBase.cmd.addxcontentsline}} 或
+\DescRef{\LabelBase.cmd.addxcontentsline}。也有命令对所有这些文件扩展名执行操作；
+此外还有命令为与给定扩展名关联的文件设置或取消功能。通常一个文件扩展名还有一个归属者
+\textnote{文件归属者}。该归属者可以是文档类或宏包，也可以是使用
+\Package{tocbasic} 的文档类或宏包作者独立选择的类别标识符。例如，\KOMAScript{}
+用类别 \texttt{float} 作为分别与图目录、表目录关联的
+\File{lof}、\File{lot} 文件扩展名的归属者；对于目录，\KOMAScript{} 则使用文档类的
+文件名。
+
+\begin{Declaration}
+  \Macro{Ifattoclist}\Parameter{extension}\Parameter{then code}%
+                     \Parameter{else code}
+\end{Declaration}
+此\ChangedAt{v3.28}{\Package{tocbasic}} 命令检验 \PName{extension} 是否已存在于
+已知文件扩展名列表中。若 \PName{extension} 已知名，则执行 \PName{then code}；
+否则执行 \PName{else code}。
+\begin{Example}
+  假设你想知道文件扩展名 “\File{foo}” 是否已被占用，以便因不可用而报错：
+\begin{lstcode}
+  \Ifattoclist{foo}{%
+    \PackageError{bar}{%
+      extension `foo' already in use%
+    }{%
+      Each extension may be used only
+      once.\MessageBreak
+      The class or another package already
+      uses extension `foo'.\MessageBreak
+      This error is fatal!\MessageBreak
+      You should not continue!}%
+  }{%
+    \PackageInfo{bar}{using extension `foo'}%
+  }
+\end{lstcode}
+\end{Example}
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{addtotoclist}\OParameter{owner}\Parameter{extension}
+\end{Declaration}
+此命令把 \PName{extension} 加入已知扩展名列表。但若 \PName{extension} 已知名，
+则报错以防止同一 \PName{extension} 被重复使用。
+
+若指定可选 \OParameter{owner} 参数，还会保存该文件扩展名给定的 \PName{owner}。
+若省略可选参数，\Package{tocbasic} 会尝试确定当前正在加载的文档类或宏包的文件名，并将
+其保存为归属者。此\textnote{注意！}流程仅在加载文档类或宏包时调用
+\Macro{addtotoclist} 才有效；若用户事后再调用 \Macro{addtotoclist} 则会失败，
+此时归属者为空。
+
+请注意\textnote{注意！}，传入空的 \PName{owner} 参数并不总等同于连同方括号一起
+完全省略可选参数。空参数总会得到空归属者。
+\begin{Example}
+  假设你想在加载文件名为 “\File{bar.sty}” 的宏包时，把扩展名 “\File{foo}”
+  加入已知文件扩展名列表：
+\begin{lstcode}
+  \addtotoclist{foo}
+\end{lstcode}%
+  若该扩展名尚未在列表中，这将把归属者为 “\PValue{bar.sty}” 的扩展名
+  “\PValue{foo}” 加入已知扩展名列表。若文档类或其他宏包已添加该扩展名，将得到错误：
+\begin{lstoutput}
+  Package tocbasic Error: file extension `foo' cannot be used twice
+
+  See the tocbasic package documentation for explanation.
+  Type  H <return>  for immediate help.
+\end{lstoutput}
+  若按 “\texttt{h}” 键后回车，将得到以下帮助：
+\begin{lstoutput}
+  File extension `foo' is already used by a toc-file, while bar.sty
+  tried to use it again for a toc-file.
+  This may be either an incompatibility of packages, an error at a package,
+  or a mistake by the user.
+\end{lstoutput}
+
+  也许你的宏包还提供一个动态生成内容列表的命令。此时应使用
+  \Macro{addtotoclist} 的可选参数指定归属者。
+\begin{lstcode}
+  \newcommand*{\createnewlistofsomething}[1]{%
+    \addtotoclist[bar.sty]{#1}%
+    % Do something more to make this content list available
+  }
+\end{lstcode}
+  现在若用户调用此命令，例如用
+\begin{lstcode}
+  \createnewlistofsomething{foo}
+\end{lstcode}
+  这将把归属者为 “\PValue{bar.sty}” 的扩展名 “\PValue{foo}” 加入已知扩展名
+  列表；若扩展名已被占用则报错。
+\end{Example}
+可指定任意 \PName{owner}，但必须唯一。例如，若你是 \Package{float} 宏包作者，
+可指定类别 “\PValue{float}” 而非 “\PValue{float.sty}” 作为 \PName{owner}。
+此时，图目录和表目录的 \KOMAScript{} 选项
+\important{\DescRef{maincls.option.listof}}%
+\IndexOption{listof~=\PName{setting}} 也会影响你的内容列表，因为
+\KOMAScript{} 把图目录扩展名 “\PValue{lof}”、表目录扩展名 “\PValue{lot}”
+与归属者 “\PValue{float}” 关联，并为该归属者设置选项。
+
+顺便一提，
+\href{https://www.ctan.org/pkg/scrhack}{\Package{scrhack}}%
+\IndexPackage{scrhack}%
+\important{\href{https://www.ctan.org/pkg/scrhack}{\Package{scrhack}}} 宏包
+包含对若干宏包的补丁，如 \Package{float}\IndexPackage{float} 或
+\Package{floatrow}\IndexPackage{floatrow}，它们自带内容列表。若使用
+\href{https://www.ctan.org/pkg/scrhack}{\Package{scrhack}}，除其他事项外，
+相应文件扩展名会被加入已知文件扩展名列表，其 \PName{owner} 也是
+“\PValue{float}”。这可以说是基本构件，使你也能把 \Package{tocbasic} 和
+\KOMAScript{} 文档类的功能用于这些内容列表。更多信息见
+\cite{pkg:scrhack:manual}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{AtAddToTocList}\OParameter{owner}\Parameter{commands}
+\end{Declaration}
+此命令把 \PName{commands} 加入一个内部命令列表；每当用
+\DescRef{\LabelBase.cmd.addtotoclist} 把具有指定 \PName{owner} 的文件扩展名加入
+已知扩展名列表时，都会处理该列表。可选参数的处理方式与
+\DescRef{\LabelBase.cmd.addtotoclist} 命令相同。若留空可选参数，则无论归属者是谁，
+每次向已知文件扩展名列表加入新扩展名时都执行这些命令。此外，处理
+\PValue{commands} 期间，\Macro{@currext}\IndexCmd{@currext}
+\important{\Macro{@currext}} 被设为当前正在加入的扩展名。
+\begin{Example}
+  \Package{tocbasic} 自身使用
+\begin{lstcode}
+  \AtAddToTocList[]{%
+    \expandafter\tocbasic@extend@babel
+    \expandafter{\@currext}%
+  }
+\end{lstcode}
+  把每个文件扩展名纳入 \Package{tocbasic} 与 \Package{babel} 宏包已有的集成。
+\end{Example}
+
+示例中两条 \Macro{expandafter} 命令是因为
+\DescRef{\LabelBase.cmd.tocbasic@extend@babel} 的参数必须展开。更多信息见
+\DescRef{\LabelBase.cmd.tocbasic@extend@babel} 的说明，载于
+\autoref{sec:\LabelBase.internals},
+\DescPageRef{\LabelBase.cmd.tocbasic@extend@babel}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{removefromtoclist}\OParameter{owner}\Parameter{extension}
+\end{Declaration}
+此命令从已知扩展名列表中移除 \PName{extension}。若给出可选参数
+\OParameter{owner}，则仅当该 \PName{extension} 由此 \PName{owner} 加入时才移除。
+% TODO: Fix new translation
+这也适用于空 \PName{owner}。反之，若完全不指定 \OParameter{owner}、连同方括号一并
+省略，则不检验归属者，无论归属者是谁都移除 \PName{extension}。%
+% :ODOT
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{doforeachtocfile}\OParameter{owner}\Parameter{commands}
+\end{Declaration}
+至此，我们介绍的命令为文档类和宏包作者提供了额外安全性，但也带来更多开销。借助
+\Macro{doforeachtocfile}，你可获得其中第一项好处。此命令让你为与某
+\PName{owner} 关联的每个文件扩展名执行指定的 \PName{commands}。处理
+\PName{commands} 期间，\Macro{@currext} 是当前文件的扩展名。若省略可选
+\OParameter{owner} 参数，则处理所有文件扩展名而不论归属者；反之，若可选参数为空，
+则只处理归属者为空的扩展名。
+\begin{Example}
+  若想把所有已知文件扩展名列表输出到终端和 \File{log} 文件，可轻松实现：
+\begin{lstcode}
+  \doforeachtocfile{\typeout{\@currext}}
+\end{lstcode}
+  反之，若只想输出归属者为 “\PValue{foo}” 的扩展名，也很简单：
+\begin{lstcode}
+  \doforeachtocfile[foo]{\typeout{\@currext}}
+\end{lstcode}
+\end{Example}
+\KOMAScript{} 文档类 \Class{scrbook} 和 \Class{scrreprt} 用此命令，经
+\PValue{chapteratlist} 功能在内容列表中按需加入垂直间距或章节标题。如何设置此功能
+见 \autoref{sec:\LabelBase.toc}，
+\DescPageRef{\LabelBase.cmd.setuptoc}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{tocbasicautomode}
+\end{Declaration}
+此命令为文档类和宏包作者重定义 \LaTeX{} 内核宏 \Macro{@starttoc}，使每次调用
+\Macro{@starttoc} 时，指定文件扩展名若尚未加入已知扩展名列表便加入。它还用
+\DescRef{\LabelBase.cmd.tocbasic@starttoc} 替代 \Macro{@starttoc}。关于
+\DescRef{\LabelBase.cmd.tocbasic@starttoc} 和 \Macro{@starttoc} 的更多信息见
+\autoref{sec:\LabelBase.internals},
+\DescPageRef{\LabelBase.cmd.tocbasic@starttoc}。
+
+使用 \Macro{tocbasicautomode} 后，用 \Macro{@starttoc} 创建的每个内容列表自动
+纳入 \Package{tocbasic} 控制。但是否达到预期效果，很大程度上取决于具体内容列表。至少
+\Package{babel} 宏包扩展对所有这些内容列表有效。不过，
+文档类或宏包作者最好显式使用 \Package{tocbasic}。这样他们还能利用
+\Package{tocbasic} 以下各节所述的其他功能。%
+\EndIndexGroup
+
+
+\section{创建目录列表}
+\seclabel{toc}
+
+上一节你了解了如何维护已知文件扩展名列表，以及向此列表加入新扩展名时如何自动执行
+命令。你也看到一条可对所有已知扩展名、或属于某一归属者的所有扩展名执行指令的命令。
+本节将介绍适用于与这些文件扩展名关联文件的命令。
+
+\begin{Declaration}
+  \Macro{addtoeachtocfile}\OParameter{owner}\Parameter{content}
+\end{Declaration}
+\Macro{addtoeachtocfile} 命令使用 \LaTeX{} 内核命令 \Macro{addtocontents}，
+把 \PName{content} 写入已知文件扩展名列表中具有指定 \PName{owner} 的每个 TOC 文件
+\Index{TOC file}。若省略可选参数，则 \PName{content} 写入列表中的每个文件。顺便一提，
+实际文件名由 \Macro{jobname} 和文件扩展名构造。写入 \PName{content} 期间，
+\Macro{@currext}\IndexCmd{@currext}\important{\Macro{@currext}} 是当前正在处理文件的
+扩展名。
+\begin{Example}
+  你想给所有 TOC 文件加入一行高度的纵向间距。
+\begin{lstcode}
+    \addtoeachtocfile{%
+      \protect\addvspace{\protect\baselineskip}%
+    }
+\end{lstcode}
+  反之，若只想对归属者为 “\PValue{foo}” 的文件这样做，使用：
+\begin{lstcode}
+    \addtoeachtocfile[foo]{%
+      \protect\addvspace{\protect\baselineskip}%
+    }
+\end{lstcode}
+\end{Example}
+对于写入时不应展开的命令，应像在 \Macro{addtocontents} 中那样，在其前加
+\Macro{protect} 加以保护。
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{addxcontentsline}%
+  \Parameter{extension}\Parameter{level}\OParameter{section number}%
+  \Parameter{text}
+\end{Declaration}
+此命令与 \LaTeX{} 内核的 \Macro{addcontentsline}\IndexCmd{addcontentsline}
+非常相似。不过它为条目的 \PName{section number} 增设了一个可选参数；而
+\Macro{addcontentsline} 中编号是在 \PName{text} 参数里指定的。它用于在文件
+\PName{extension} 指定的内容列表中加入编号或无编号条目，其中 \PName{level} 为分节
+层级，\PName{text} 为相应条目内容。页码自动确定。
+
+与 \Macro{addcontentsline} 不同，\Macro{addxcontentsline} 先检验
+\Macro{add\PName{level}\PName{extension}entry} 命令是否已定义。若是，则用它生成条目，
+把 \PName{section number} 作为可选参数、\PName{text} 作为必选参数传入。
+\KOMAScript{} 文档类提供的此类命令示例见
+\DescRef{maincls-experts.cmd.addparttocentry}（见
+\autoref{sec:maincls-experts.toc},
+\DescPageRef{maincls-experts.cmd.addparttocentry}）。若相应命令未定义，则改用内部命令
+\DescRef{\LabelBase.cmd.tocbasic@addxcontentsline}；它把全部四个参数作为必选参数，
+再用 \Macro{addcontentsline} 创建所需条目。关于
+\DescRef{\LabelBase.cmd.tocbasic@addxcontentsline} 的更多信息见
+\autoref{sec:\LabelBase.internals},
+\DescPageRef{\LabelBase.cmd.tocbasic@addxcontentsline}。
+
+使用 \Macro{addxcontentsline} 而非 \Macro{addcontentsline} 的一个优点是会遵循
+\PValue{numberline} 功能（见 \DescPageRef{\LabelBase.cmd.setuptoc}）。此外，
+可通过定义针对 \PName{level} 和文件 \PName{extension} 的相应命令来配置条目形式。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{addxcontentslinetoeachtocfile}\OParameter{owner}
+                                       \Parameter{level}
+                                       \OParameter{section number}%
+                                       \Parameter{text}
+  \Macro{addcontentslinetoeachtocfile}\OParameter{owner}
+                                      \Parameter{level}\Parameter{text}%
+\end{Declaration}
+这两条命令与上文说明的
+\DescRef{\LabelBase.cmd.addxcontentsline}\ChangedAt{v3.12}{\Package{tocbasic}}
+或 \LaTeX 内核的 \Macro{addcontentsline} 直接相关。区别在于，这些语句把
+\PName{text} 不仅写入单个文件，而是写入给定 \PName{owner} 的所有文件；若省略第一个
+可选参数，则写入已知文件扩展名列表中的所有文件。
+\begin{Example}
+  假设你是文档类作者，想把章条目不仅写入目录，还写入所有内容列表文件。再假设
+  \PValue{\#1} 当前含待写入文字。
+\begin{lstcode}
+  \addxcontentslinetoeachtocfile{chapter}%
+                                [\thechapter]{#1}
+\end{lstcode}
+  此时，当前章号在写入 TOC 文件时自然应直接展开，因此未用 \Macro{protect}
+  防止其展开。
+\end{Example}
+写入 \PName{content} 期间，此处的
+\Macro{@currext}\IndexCmd{@currext}\important{\Macro{@currext}} 同样是正在写入文件的
+扩展名，与 \DescRef{\LabelBase.cmd.addtoeachtocfile} 一样。%
+
+只要\ChangedAt{v3.12}{\Package{tocbasic}} 可能，
+\Macro{addxcontentslinetoeachtocfile} 命令就优于
+\Macro{addcontentslinetoeachtocfile}，因为只有前者提供
+\DescRef{\LabelBase.cmd.addxcontentsline} 的增强功能。关于这些增强与好处的更多信息见
+上文 \DescRef{\LabelBase.cmd.addxcontentsline} 的说明。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{listoftoc}\OParameter{list-of title}\Parameter{extension}%
+  \Macro{listoftoc*}\Parameter{extension}%
+  \Macro{listofeachtoc}\OParameter{owner}%
+  \Macro{listof\PName{extension}name}
+\end{Declaration}
+可用这些命令打印内容列表。
+\important{\Macro{listoftoc*}} 星号版本 \Macro{listoftoc*} 只需一个参数，即文件的
+\PName{extension}。该命令先初始化段落的纵向与横向间距，调用钩子在读取文件前执行命令，
+然后读取文件，最后执行钩子在读取文件后执行命令。因此可把 \Macro{listoftoc*} 视为
+\LaTeX{} 内核宏 \Macro{@starttoc}\IndexCmd{@starttoc}
+\important{\Macro{@starttoc}} 的直接替代。
+
+不带星号的 \Macro{listoftoc} 版本\important{\Macro{listoftoc}} 打印完整内容列表，
+并在目录和页眉中创建可选条目。若提供可选 \OParameter{list-of title} 参数，它既用作
+列表标题，也用作目录和页眉中的可选条目。
+若\textnote{注意！} \OParameter{list-of title} 参数为空，标题也将为空。反之，
+若连同方括号一起完全省略可选参数，则在
+\Macro{listof\PName{extension}name} 命令已定义时使用它；若未定义，则使用默认替代名
+并发出警告。
+
+\important{\Macro{listofeachtoc}} \Macro{listofeachtoc} 命令输出与给定
+\PName{owner} 关联的所有内容列表；若省略可选参数，则输出所有已知文件扩展名的列表。
+为\textnote{注意！}输出正确标题，应定义 \Macro{listof\PName{extension}name}。
+
+你\textnote{提示！}应为所有文件扩展名适当定义
+\Macro{listof\PName{extension}name}，因为用户可能自行使用不带可选参数的
+\Macro{listoftoc} 或 \Macro{listofeachtoc}。
+\begin{Example}
+ 假设你有一个新的“算法目录”，文件扩展名为 \PValue{loa}，想输出它。命令
+\begin{lstcode}
+  \listoftoc[List of Algorithms]{loa}
+\end{lstcode}
+  将为你完成输出。不过，若想不带标题输出此列表，可用
+\begin{lstcode}
+  \listof*{loa}
+\end{lstcode}
+  第二种情况下自然不会在目录中获得条目。在目录中创建条目的更多信息见
+  \DescRef{\LabelBase.cmd.setuptoc} 命令，载于
+  \DescPageRef{\LabelBase.cmd.setuptoc}。
+
+  若你已定义
+\begin{lstcode}
+  \newcommand*{\listofloaname}{%
+    List of Algorithms%
+  }
+\end{lstcode}
+  那么
+\begin{lstcode}
+  \listoftoc{loa}
+\end{lstcode}
+  就足以打印带所需标题的内容列表。若再定义一个简单的目录命令，用户可能更容易记住：
+\begin{lstcode}
+  \newcommand*{\listofalgorithms}{\listoftoc{loa}}
+\end{lstcode}
+\end{Example}
+
+由于\textnote{注意！} \LaTeX{} 通常为每个内容列表打开一个新文件，若剩余写句柄
+不足，调用这些命令可能导致如下错误：
+\begin{lstoutput}
+  ! No room for a new \write .
+  \ch@ck ...\else \errmessage {No room for a new #3}
+                                                    \fi
+\end{lstoutput}
+加载
+\Package{scrwfile}\important{\Package{scrwfile}}\IndexPackage{scrwfile}
+宏包 \cite{package:scrwfile} 可解决此问题。
+
+此外，\href{https://www.ctan.org/pkg/scrhack}{\Package{scrhack}}%
+\IndexPackage{scrhack}%
+\important{\href{https://www.ctan.org/pkg/scrhack}{\Package{scrhack}}} 宏包
+包含对若干宏包的补丁，如 \Package{float}\IndexPackage{float} 或
+\Package{floatrow}\IndexPackage{floatrow}，使其内容列表命令可使用
+\Macro{listoftoc}。于是 \Package{tocbasic} 和 \KOMAScript{} 文档类的许多功能也可
+用于它们的内容列表。更多信息见 \cite{pkg:scrhack:manual}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{BeforeStartingTOC}\OParameter{extension}\Parameter{commands}%
+  \Macro{AfterStartingTOC}\OParameter{extension}\Parameter{commands}
+\end{Declaration}
+有时，在读入 TOC 辅助文件之前立即执行 \PName{commands} 很有用。用
+\Macro{BeforeStartingTOC}，既可对单个文件 \PName{extension}，也可对所有经
+\DescRef{\LabelBase.cmd.listoftoc*}、
+\DescRef{\LabelBase.cmd.listoftoc} 或
+\DescRef{\LabelBase.cmd.listofeachtoc} 读入的文件这样做。若用
+\Macro{AfterStartingTOC} 定义，也可在读入文件之后执行 \PName{commands}。省略可选
+参数（或置空）时，将设置通用钩子，命令应用于所有内容列表。通用 before 钩子在个别
+钩子之前调用，通用 after 钩子在个别钩子之后调用。执行这些钩子中的命令时，
+\Macro{@currext}\IndexCmd{@currext}\important{\Macro{@currext}} 是即将读入或
+刚读入的 TOC 文件的扩展名。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{BeforeTOCHead}\OParameter{extension}\Parameter{commands}%
+  \Macro{AfterTOCHead}\OParameter{extension}\Parameter{commands}
+\end{Declaration}
+也可定义 \PName{commands}，在使用
+\DescRef{\LabelBase.cmd.listoftoc*} 或
+\DescRef{\LabelBase.cmd.listoftoc} 设置内容列表标题之前或之后立即执行。可选参数的
+处理方式以及
+\Macro{@currext}\IndexCmd{@currext}\important{\Macro{@currext}} 的含义，与
+\DescRef{\LabelBase.cmd.BeforeStartingTOC} 和
+\DescRef{\LabelBase.cmd.AfterStartingTOC} 所述相同。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{MakeMarkcase}\Parameter{text}
+\end{Declaration}
+每当 \Package{tocbasic} 为页眉设置标记时，标记文字都会作为 \Macro{MakeMarkcase} 的
+参数。必要时可用此命令更改页眉大小写。\KOMAScript{} 文档类默认使用
+\Macro{@firstofone}\IndexCmd{@firstofone}\important{\Macro{@firstofone}}，
+即页眉文字设置时不改变大小写。若使用其他文档类，\Macro{MakeMarkcase} 将被设为
+\Macro{MakeUppercase}\IndexCmd{MakeUppercase}%
+\important{\Macro{MakeUppercase}}。不过 \Package{tocbasic} 仅在该命令尚未定义时才定义
+它；因此可由其他文档类或宏包预定义，\Package{tocbasic} 将沿用该定义而不覆盖。
+\begin{Example}
+  出于某种奇怪原因，你想把页眉全设为小写字母。要对 \Package{tocbasic} 设置的所有页眉
+  自动应用此更改，定义：
+\begin{lstcode}
+  \let\MakeMarkcase\MakeLowercase
+\end{lstcode}
+\end{Example}
+关于 \Macro{MakeUppercase}\IndexCmd{MakeUppercase}，请\textnote{提示！}容我给些
+建议。首先，此命令不可完全展开，意味着它可能在与其他命令交互时引发问题。此外，排版界
+共识：把整个词或短语排成大写字母时，额外的间距绝对必要；但在所有字母之间加固定间距
+并非恰当解决方案。不同字母对之间需要不同间距；而且有些字母本身已在文字中形成空隙，
+必须加以考虑。\Package{ulem} 或 \Package{soul} 之类宏包几乎做不到这一点，
+\Macro{MakeUppercase} 也做不到。借助 \Package{microtype} 宏包的自动字间距在这方面只是
+近似方案，因为它未考虑具体的、依赖字体的字形。由于\textnote{注意！}排印全大写文字是
+专家工作、几乎总需手工调整，建议普通用户避免使用，或仅少量使用，且不要放在页眉这样
+显眼的位置。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{deftocheading}\Parameter{extension}\Parameter{definition}
+\end{Declaration}
+\Package{tocbasic} 宏包含有排印内容列表标题的默认定义。可通过下文
+\DescRef{\LabelBase.cmd.setuptoc} 命令讨论的各项功能配置此默认定义。若这些功能不足，
+可用 \Macro{deftocheading} 为给定文件 \PName{extension} 的内容列表定义自己的标题。
+标题的 \PName{definition} 可使用一个参数 \PValue{\#1}；在
+\DescRef{\LabelBase.cmd.listoftoc} 或
+\DescRef{\LabelBase.cmd.listofeachtoc} 内部调用命令时，该 \PValue{\#1} 将被替换为
+此内容列表的标题。
+
+显然，\PName{definition} 还负责解释与标题相关的附加功能，尤其是接下来要说明的
+\PValue{leveldown}、\PValue{numbered} 和 \PValue{totoc} 功能。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{setuptoc}\Parameter{extension}\Parameter{feature list}%
+  \Macro{unsettoc}\Parameter{extension}\Parameter{feature list}
+\end{Declaration}
+可用这两条命令为 TOC 文件 \PName{extension} 或与其关联的内容列表设置和清除功能。
+\PName{feature list} 是逗号分隔的功能列表。\Package{tocbasic} 宏包识别以下功能：
+\begin{description}
+\item[\PValue{leveldown}] 表示内容列表标题不用 \DescRef{maincls.cmd.part} 之下最高分节层级——有
+  \DescRef{maincls.cmd.chapter} 时用章，否则用 \DescRef{maincls.cmd.section}——而用
+  再低一级的标题。此功能由内部标题命令求值；另一方面，若已用
+  \DescRef{\LabelBase.cmd.deftocheading} 创建用户自定义标题命令，则由定义该命令者负责
+  求值此功能。\KOMAScript{} 文档类用
+  \OptionValueRef{maincls}{listof}{leveldown}%
+  important{\OptionValueRef{maincls}{listof}{leveldown}}%
+  \IndexOption{listof~=\textKValue{leveldown}} 选项，为归属者为 \PValue{float} 的所有
+  文件扩展名设置此功能。
+\item[\PValue{nobabel}] 阻止对与此文件 \PName{extension} 关联的 TOC 文件使用
+  \Package{babel}\IndexPackage{babel} 的语言切换功能。此功能仅用于以固定语言创建的内容
+  列表，即文档内部的语言更改不再影响该内容列表。
+  \Package{scrwfile}\important{\Package{scrwfile}}\IndexPackage{scrwfile}
+  \cite{package:scrwfile} 宏包对克隆目标也使用此功能，因为那些文件已从克隆源继承任何
+  语言更改。
+
+  请注意\textnote{注意！}，必须在把文件扩展名加入已知扩展名列表之前设置此功能。
+  事后更改功能无效。
+\item[\PValue{noindent}]\ChangedAt{v3.27}{\Package{tocbasic}}%
+  使 \KOMAScript{} 提供的所有内容列表条目样式忽略 \PValue{indent} 属性（见
+  \autoref{tab:\LabelBase.tocstyle.attributes},
+  \autopageref{tab:\LabelBase.tocstyle.attributes.indent}），转而停用缩进。%
+\item[\PValue{noparskipfake}] 阻止\ChangedAt{v3.17}{\Package{tocbasic}} 在为内容列表关闭段落间距之前插入最后的
+  \Length{parskip}。一般而言，这会使使用段落间距的文档在列表标题与第一条目之间的纵向
+  间距小于普通标题与正文之间。因此通常不用此功能可获得更统一的版式。
+\item[\PValue{noprotrusion}] 阻止\ChangedAt{v3.10}{\Package{tocbasic}} 在内容列表中停用字符突出（protrusion）——
+  字符突出可实现光学边距对齐。默认情况下，加载
+  \Package{microtype}\IndexPackage{microtype} 宏包或支持
+  \Macro{microtypesetup}\IndexCmd{microtypesetup} 的其他宏包时，字符突出被停用。因此若
+  想在内容列表中实现光学边距对齐，必须设置此功能。不过请注意\textnote{注意！}，
+  内容列表中的字符突出常导致错误结果，这是字符突出的已知问题。
+\item[\PValue{numbered}] 表示内容列表标题应编号并纳入目录。此功能由内部标题命令求值；但若已用
+  \DescRef{\LabelBase.cmd.deftocheading} 创建用户自定义标题命令，则由创建该定义者负责
+  求值。\KOMAScript{} 文档类用
+  \OptionValueRef{maincls}{listof}{numbered}%
+  \important{\OptionValueRef{maincls}{listof}{numbered}}%
+  \IndexOption{listof~=\textKValue{numbered}} 选项，为归属者为 \PValue{float} 的所有
+  文件扩展名设置此功能。
+\item[\PValue{numberline}] \leavevmode\ChangedAt{v3.12}{\Package{tocbasic}}%
+  表示凡用 \DescRef{\LabelBase.cmd.addxcontentsline} 或
+  \DescRef{\LabelBase.cmd.addxcontentslinetoeachtocfile} 生成、且编号可选参数缺失或为空
+  的条目，都会配一个空的 \DescRef{\LabelBase.cmd.numberline} 命令。这通常使这些条目
+  不与编号、而与同层级编号条目的文字左对齐。
+  使用\ChangedAt{v3.20}{\Package{tocbasic}} \PValue{tocline} 条目样式可能有额外副作用。
+  见 \autoref{tab:\LabelBase.tocstyle.attributes} 起的样式属性
+  \Option{breakafternumber} 和 \Option{entrynumberformat}。
+
+  若使用
+  \OptionValueRef{maincls}{listof}{numberline}%
+  \important{\OptionValueRef{maincls}{listof}{numberline}}%
+  \IndexOption{listof~=\textKValue{numberline}} 选项，\KOMAScript{} 文档类为归属者为
+  \PValue{float} 的文件扩展名设置此功能；若使用
+  \OptionValueRef{maincls}{toc}{numberline}%
+  \important{\OptionValueRef{maincls}{toc}{numberline}}%
+  \IndexOption{toc~=\textKValue{numberline}} 选项，则为文件扩展名 \PValue{toc} 设置。
+  类似地，使用 \OptionValueRef{maincls}{listof}{nonumberline}%
+  \important{\OptionValueRef{maincls}{listof}{nonumberline}}%
+  \IndexOption{listof~=\textKValue{nonumberline}} 或
+  \OptionValueRef{maincls}{toc}{nonumberline}%
+  \important{\OptionValueRef{maincls}{toc}{nonumberline}}%
+  \IndexOption{toc~=\textKValue{nonumberline}} 时此功能被重置。
+\item[\PValue{onecolumn}] \leavevmode\ChangedAt{v3.01}{\Package{tocbasic}}%
+  表示此内容列表将自动用 \LaTeX 内部单栏模式与
+  \Macro{onecolumn}\IndexCmd{onecolumn}。不过\textnote{注意！}，这仅在该内容列表未使用
+  \PValue{leveldown}\important{\PValue{leveldown}} 功能时成立。\KOMAScript{} 文档类
+  \Class{scrbook} 和 \Class{scrreprt} 用
+  \DescRef{\LabelBase.cmd.AtAddToTocList}（见
+  \autoref{sec:\LabelBase.basics},
+  \DescPageRef{\LabelBase.cmd.AtAddToTocList}）为归属者为 \PValue{float} 或以自身为
+  归属者的所有内容列表激活此功能。因此例如目录、图目录、表目录在这两个文档类中都自动
+  单栏打印。\Package{multicol}\IndexPackage{multicol} 宏包的多栏模式明确不受此选项
+  影响。
+\item[\PValue{totoc}] 表示内容列表标题应纳入目录。此功能由内部标题命令求值；但若已用
+  \DescRef{\LabelBase.cmd.deftocheading} 创建用户自定义标题命令，则由定义该命令者负责
+  求值。\KOMAScript{} 文档类用
+  \OptionValueRef{maincls}{listof}{totoc}%
+  \important{\OptionValueRef{maincls}{listof}{totoc}}%
+  \IndexOption{listof~=\textKValue{totoc}} 选项，为归属者为 \PValue{float} 的所有文件
+  扩展名设置此功能。
+\end{description}
+\KOMAScript{} 文档类还识别一项附加功能：
+\begin{description}
+\item[\PValue{chapteratlist}] 确保每出现新章，就向内容列表加入一个可选细分。默认该细分是一段纵向间距。关于此选项
+  的更多信息见 \DescRef{maincls.option.listof}%
+  \IndexOption{listof}\important{\DescRef{maincls.option.listof}}，载于
+  \autoref{sec:maincls.floats}, \DescPageRef{maincls.option.listof}。
+\end{description}
+\begin{Example}
+  由于 \KOMAScript{} 文档类用 \Package{tocbasic} 生成图目录和表目录，还有另一种方法
+  可防止这些列表出现章细分：
+\begin{lstcode}
+  \unsettoc{lof}{chapteratlist}
+  \unsettoc{lot}{chapteratlist}
+\end{lstcode}
+
+  若希望自己用文件 \PName{extension} “\PValue{loa}” 定义的列表的章细分采用
+  \KOMAScript{} 文档类所用的同一细分格式，可用
+\begin{lstcode}
+  \setuptoc{loa}{chapteratlist}
+\end{lstcode}
+  若还希望以 \DescRef{maincls.cmd.chapter} 为顶层结构的文档类自动使用单栏模式，可用
+\begin{lstcode}
+  \Ifundefinedorrelax{chapter}{}{%
+    \setuptoc{loa}{onecolumn}%
+  }
+\end{lstcode}
+  使用 \DescRef{scrbase.cmd.Ifundefinedorrelax} 需要 \Package{scrbase} 宏包（见
+  \autoref{sec:scrbase.if}, \DescPageRef{scrbase.cmd.Ifundefinedorrelax}）。
+
+  即使\textnote{提示！}你的宏包将与其他文档类一起使用，设置这些功能也无害。相反，
+  若其他文档类也求值这些功能，你的宏包就会自动沿用该文档类的功能。
+\end{Example}
+如你所见，使用 \Package{tocbasic} 的宏包已支持内容列表的多种选项；否则这些选项需
+大量实现工作，因而在许多宏包中缺失。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{Iftocfeature}\Parameter{extension}\Parameter{feature}%
+  \Parameter{then code}\Parameter{else code}
+\end{Declaration}
+可\ChangedAt{v3.28}{\Package{tocbasic}} 用此命令检验是否为给定文件
+\PName{extension} 设置了某 \PName{feature}。若是，执行 \PName{then code}；否则
+执行 \PName{else code}。例如，当你用
+\DescRef{\LabelBase.cmd.deftocheading} 定义自己的标题命令，但想支持
+\PValue{totoc}、\PValue{numbered} 或 \PValue{leveldown} 功能时，这会很有用。%
+\EndIndexGroup
+
+
+\section{配置目录条目}
+\seclabel{tocstyle}%
+\BeginIndexGroup
+\BeginIndex{}{table of contents>entry}%
+\Index{list of contents|\see{table of contents}}
+
+自\ChangedAt{v3.20}{\Package{tocbasic}} 3.20 版起，\Package{tocbasic} 宏包不仅能
+配置目录表/列表及其辅助文件，还能影响其条目。为此可定义新样式，或使用并配置某个
+预定义样式。中期来看，\Package{tocbasic} 将取代从未成为 \KOMAScript{} 套件正式部分
+的实验性 \Package{tocstyle} 宏包。自 3.20 版起，\KOMAScript{} 文档类本身已完全依赖
+\Package{tocbasic} 条目样式。
+
+\begin{Declaration}
+  \Counter{tocdepth}
+\end{Declaration}
+内容列表条目通常是分层的。为此每个条目层级都有一个数值。数值越大，层级越低。例如
+标准文档类中 part 层级为 -1，chapter 为 0。\LaTeX{} 计数器
+\Counter{tocdepth} 决定目录和其他内容列表中应显示的最深层级。
+
+例如 \Class{book} 文档类把 \Counter{tocdepth} 设为 2，因此打印
+\PValue{part}、\PValue{chapter}、\PValue{section}、\PValue{subsection} 层级条目。
+更深层级如数值为 3 的 \PValue{subsubsection} 不打印。但这些条目仍是目录辅助文件的
+一部分。
+
+请注意，除 \PValue{gobble}（见
+\DescRef{\LabelBase.cmd.DeclareTOCStyleEntry}\iffree{}{，本节后文}）外，大多数
+\Package{tocbasic} 条目样式都遵循 \Counter{tocdepth}。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{numberline}\Parameter{entry number}%
+  \Macro{usetocbasicnumberline}\OParameter{code}
+\end{Declaration}
+尽管\ChangedAt{v3.20}{\Package{tocbasic}} \LaTeX{} 内核已定义
+\Macro{numberline} 命令，但其定义对 \Package{tocbasic} 不够用。因此
+\Package{tocbasic} 为每个内容列表条目按需定义自己的命令并用
+\Macro{usetocbasicnumberline} 设置 \Macro{numberline}。所以使用
+\Package{tocbasic} 时，重定义 \Macro{numberline} 往往无效，还可能产生警告。
+
+可通过把 \Macro{usetocbasicnumberline} 放入文档导言区来使用 \Package{tocbasic} 的
+定义。该命令先检验 \Macro{numberline} 的当前定义是否使用了 \Package{tocbasic} 的某些
+重要内部命令。若非如此，\Macro{usetocbasicnumberline} 重定义 \Macro{numberline} 并
+执行 \PName{code}。若省略可选参数，会用 \Macro{PackageInfo} 发出关于重定义的消息；
+若只是不想要此类消息，用空可选参数即可。
+
+请注意\textnote{注意！}，\Macro{usetocbasicnumberline} 可能全局性地更改内部开关
+\Macro{@tempswa}！%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DeclareTOCStyleEntry}\OParameter{option list}\Parameter{style}%
+                              \Parameter{entry level}
+  \Macro{DeclareTOCStyleEntries}\OParameter{option list}\Parameter{style}%
+                                \Parameter{entry level list}
+\end{Declaration}
+这些\ChangedAt{v3.20}{\Package{tocbasic}} 命令定义或配置给定 \PName{entry level}
+的内容列表条目。\PName{entry level} 参数是符号名，例如 \PValue{section} 表示同名节层级
+目录的条目，或 \PValue{figure} 表示图目录中某图的条目。每个 \PName{entry level} 都分配
+一个 \PName{style}。\PName{style} 必须在作为 \Macro{DeclareTOCStyleEntry} 或
+\Macro{DeclareTOCStyleEntries} 的参数使用之前定义。可用 \PName{option list} 配置条目
+的各种（通常依赖 \PName{style} 的）属性。
+
+目前 \Package{tocbasic} 定义了以下条目样式：
+\begin{description}
+\item[\PValue{default}] 默认为 \PValue{dottedtocline} 样式的克隆。鼓励使用
+  \Package{tocbasic} 的文档类作者用 \Macro{CloneTOCStyle} 把此样式改为文档类的默认
+  内容列表样式。例如 \KOMAScript{} 文档类把 \PValue{default} 改为 \PValue{tocline} 的
+  克隆。
+\item[\PValue{dottedtocline}] 类似标准文档类 \Class{book} 和 \Class{report} 用于目录中
+  \PValue{section} 至 \PValue{subparagraph} 条目层级、以及图目录或表目录条目的样式。
+  它支持 \PValue{level}、\PValue{indent} 和 \PValue{numwidth} 属性。条目按
+  \PValue{indent} 值从左侧缩进；条目编号宽度由 \PValue{numwidth} 值给定。多行条目在
+  第二行及以后按 \PValue{numwidth} 值增加缩进。页码用
+  \Macro{normalfont}\IndexCmd{normalfont} 打印。条目文字与页码以点线连接。
+  \hyperref[fig:\LabelBase.dottedtocline]%
+  {Figure~\ref*{fig:\LabelBase.dottedtocline}} 展示了此样式的属性。
+  \begin{figure}
+    \centering
+    \resizebox{.8\linewidth}{!}{%
+      \begin{tikzpicture}
+        \draw[color=lightgray] (0,2\baselineskip) -- (0,-2.5\baselineskip);
+        \draw[color=lightgray] (\linewidth,2\baselineskip) --
+                               (\linewidth,-2.5\baselineskip);
+        \node (dottedtocline) at (0,0) [anchor=west,inner sep=0,outer sep=0]
+        {%
+          \hspace*{7em}%
+          \parbox[t]{\dimexpr\linewidth-9.55em}{%
+            \setlength{\parindent}{-3.2em}%
+            \addtolength{\parfillskip}{-2.55em}%
+            \makebox[3.2em][l]{1.1.10}%
+            Text of an entry in the table of contents with the
+            \PValue{dottedtocline} style and more than one line%
+            \leaders\hbox{$\csname m@th\endcsname
+              \mkern 4.5mu\hbox{.}\mkern 4.5mu$}\hfill\nobreak
+            \makebox[1.55em][r]{12}%
+          }%
+        };
+        \draw[|-|,color=gray,overlay] (0,0) --
+                              node [anchor=north,font=\small] {
+                                \PValue{indent}
+                              }
+                              (3.8em,0);
+        \draw[|-|,color=gray,overlay] (3.8em,\baselineskip) -- 
+                              node [anchor=south,font=\small] {
+                                \PValue{numwidth}
+                              }
+                              (7em,\baselineskip);
+        \draw[|-|,color=gray,overlay] (\linewidth,\ht\strutbox) -- 
+                              node [anchor=south,font=\small] { 
+                                \Macro{@tocrmarg} 
+                              }
+                              (\linewidth-2.55em,\ht\strutbox);
+        \draw[|-|,color=gray,overlay] (\linewidth,-\baselineskip) -- 
+                              node [anchor=north,font=\small] { 
+                                \Macro{@pnumwidth} 
+                              } 
+                              (\linewidth-1.55em,-\baselineskip);
+      \end{tikzpicture}%
+    }
+    \caption{图：\PValue{dottedtocline} 样式 TOC 条目部分属性示意}
+    \labelofbase[fig]{dottedtocline}
+  \end{figure}
+\item[\PValue{gobble}] 是最简单的样式。此样式的条目无论
+  \DescRef{\LabelBase.counter.tocdepth}%
+  \IndexCounter{tocdepth}\important{\DescRef{\LabelBase.counter.tocdepth}}
+  如何设置，都绝不打印。可以说该样式直接吞掉条目。它有默认 \PValue{level} 属性，
+  但从不对其求值。
+\item[\PValue{largetocline}] 类似标准文档类用于 \PValue{part} 层级的样式。它仅支持
+  \PValue{level} 和 \PValue{indent} 属性；后者与标准文档类不同，标准类不支持
+  \PValue{part} 条目的缩进。
+
+  设置一个惩罚值以允许在适当层级条目前分页。条目按 \PValue{indent} 值从左侧缩进，
+  并用 \Macro{large}\Macro{bfseries} 字体样式打印。若使用
+  \DescRef{\LabelBase.cmd.numberline}，编号宽度为 3\Unit{em}；
+  \DescRef{\LabelBase.cmd.numberline} 不被重定义。标准文档类对 \PName{part} 条目
+  不使用 \DescRef{\LabelBase.cmd.numberline}。多行条目第二行及以后的缩进也不受
+  \PName{indent} 值影响。
+
+  \hyperref[fig:\LabelBase.largetocline]%
+  {Figure~\ref*{fig:\LabelBase.largetocline}} 展示了此样式的特征。你还会注意到，
+  该样式沿用了标准文档类中存在的一些不一致，例如条目第二行及以后缺少缩进，或由字号
+  依赖导致的 \Macro{@pnumwidth} 不同值。极端情况下这会使条目文字靠得过近。请注意，
+  图中所示条目编号宽度仅在使用了 \DescRef{\LabelBase.cmd.numberline} 时成立；
+  而标准文档类在编号后使用 1\Unit{em} 间距。
+  \begin{figure}
+    \centering
+    \resizebox{.8\linewidth}{!}{%
+      \begin{tikzpicture}
+        \draw[color=lightgray] (0,2\baselineskip) -- (0,-2.5\baselineskip);
+        \draw[color=lightgray] (\linewidth,2\baselineskip) --
+                               (\linewidth,-2.5\baselineskip);
+        \node (largetocline) at (0,0) [anchor=west,inner sep=0,outer sep=0] {%
+          \parbox[t]{\dimexpr \linewidth-1.55em\relax}{%
+            \makebox[3em][l]{\large\bfseries I}%
+            \large\bfseries
+            Text of an entry to the table of contents with the
+            \PValue{largetocline} style and more than one line%
+            \hfill
+            \makebox[0pt][l]{\normalsize\normalfont
+              \makebox[1.55em][r]{\large\bfseries 1}}%
+          }%
+        };
+        \draw[|-|,color=gray] (0,\baselineskip) -- 
+                              node [anchor=south] { 3\,em } 
+                              (3em,\baselineskip);
+        \draw[|-|,color=gray,overlay] (\linewidth,\ht\strutbox) -- 
+                              node [anchor=south] { \Macro{@pnumwidth} }
+                              (\linewidth-1.55em,\ht\strutbox);
+        \large\bfseries
+        \draw[|-|,color=gray,overlay] (\linewidth,-\baselineskip) -- 
+                              node [anchor=north,font=\normalfont\normalsize] { 
+                                \Macro{large}\Macro{@pnumwidth} 
+                              }
+                              (\linewidth-1.55em,-\baselineskip);
+      \end{tikzpicture}%
+    }
+    \caption{图：\PValue{largetocline} 样式 TOC 条目部分属性示意}
+    \labelofbase[fig]{largetocline}
+  \end{figure}
+\item[\PValue{tocline}] 是一种灵活样式。\KOMAScript{} 文档类默认对各类条目使用此样式。
+  同样，这些文档类用此样式定义了 \PValue{part}、\PValue{chapter}、\PValue{section}
+  的克隆，或 \PValue{section}、\PValue{subsection} 的克隆，但在克隆中加入额外
+  \PName{initial code} 以更改其默认值。
+
+  除默认 \PValue{level} 属性外，该样式还支持 20\important{\PValue{level},
+    \PValue{beforeskip},
+    \PValue{breakafternumber}, \PValue{dynindent}, \PValue{dynnumwidth},
+    \PValue{entryformat}, \PValue{entrynumberformat}, \PValue{indent},
+    \PValue{indentfollows}, \PValue{linefill}, \PValue{numsep},
+    \PValue{numwidth}, \PValue{onstarthigherlevel},
+    \PValue{onstartlowerlevel}, \PValue{onstartsamelevel},
+    \PValue{pagenumberbox}, \PValue{pagenumberformat},
+    \PValue{pagenumberwidth}, \PValue{raggedentrytext},
+    \PValue{raggedpagenumber}, \PValue{rightindent}} 项附加属性。所有这些属性的默认值
+  取决于 \PName{entry level} 的名称，并与标准文档类的结果对应。因此加载
+  \Package{tocbasic} 后，可用
+  \DescRef{\LabelBase.cmd.DeclareTOCEntryStyle} 把标准文档类目录中的条目样式改为
+  \PValue{tocline}，而不致直接引起外观的重大变化。于是可精确只更改实现所需变更所必需的
+  属性。标准文档类的图目录和表目录同理。
+
+  由于灵活性很强，此样式原则上可替代 \PValue{dottedtocline}、
+  \PValue{undottedtocline} 和 \PValue{largetocline} 样式，但配置工作量更大。
+
+  \hyperref[fig:\LabelBase.tocline]%
+  {Figure~\ref*{fig:\LabelBase.tocline}} 展示了此样式的部分长度属性；其余见
+  \autoref{tab:\LabelBase.tocstyle.attributes}，自
+  \autopageref{tab:\LabelBase.tocstyle.attributes} 起。
+  \begin{figure}
+    \centering
+    \resizebox{.8\linewidth}{!}{%
+      \begin{tikzpicture}
+        \coordinate (subsection) at (0,0);
+        \coordinate (section) at ($(subsection)+(0,2\baselineskip)$);
+        \coordinate (chapter) at ($(section)+(0,2\baselineskip)$);
+        \coordinate (part)    at ($(chapter)+(0,2.4\baselineskip+1em)$);
+
+        \draw[color=lightgray] 
+          ($(part)+(0,2\baselineskip)$) -- 
+          (0,-2.5\baselineskip);
+        \draw[color=lightgray] 
+          ($(part)+(\linewidth,2\baselineskip)$) --
+          (\linewidth,-2.5\baselineskip);
+
+        \coordinate (subsection) at (0,0);
+
+        \node at (part) [anchor=west,inner sep=0,outer sep=0]
+        {%
+          \hspace*{3em}%
+          \parbox[t]{\dimexpr\linewidth-5.55em}{%
+            \setlength{\parindent}{-3em}%
+            \addtolength{\parfillskip}{-2.55em}%
+            \makebox[3em][l]{\large\bfseries I.}%
+            \textbf{\large Text of a part entry with the
+            \PValue{tocline} style and at least two lines of text}%
+            \hfill
+            \makebox[1.55em][r]{\bfseries 12}\large
+          }%
+        };
+        \draw[|-|,color=gray,overlay] 
+          (part) --
+          ($(part)+(3em,0)$)
+          node [anchor=north east,font=\small] {
+            \PValue{numwidth}
+          };
+        \draw[|-|,color=gray,overlay] 
+          ($(part)+(\linewidth,\ht\strutbox)$)
+          node [anchor=north,font=\small] { 
+            \Macro{@tocrmarg} 
+          } --
+          ($(part)+(\linewidth-2.55em,\ht\strutbox)$);
+        \draw[|-|,color=gray,overlay] 
+          ($(part)+(\linewidth,-\baselineskip)$) -- 
+          node [anchor=north,font=\small] { 
+            \Macro{@pnumwidth} 
+          } 
+          ($(part)+(\linewidth-1.55em,-\baselineskip)$);
+        \node at (chapter) [anchor=west,inner sep=0,outer sep=0]
+        {%
+          \hspace*{1.5em}%
+          \parbox[t]{\dimexpr\linewidth-4.05em}{%
+            \setlength{\parindent}{-1.5em}%
+            \addtolength{\parfillskip}{-2.55em}%
+            \makebox[1.5em][l]{\bfseries 1.}%
+            \textbf{Text of a chapter entry with the
+            \PValue{tocline} style and more than one line of text
+            for demonstration purposes}%
+            \hfill
+            \makebox[1.55em][r]{\bfseries 12}%
+          }%
+        };
+        \draw[|-|,color=gray,overlay]
+          ($(chapter)+(3em,\baselineskip)$) --
+          node [anchor=west,font=\small] {
+            \PValue{beforeskip}
+          }
+          ($(part)+(3em,-\baselineskip)$);
+        \draw[|-|,color=gray,overlay] 
+          (chapter) --
+          ($(chapter)+(1.5em,0)$)
+          node [anchor=north east,font=\small] {
+            \PValue{numwidth}
+          };
+        \draw[|-|,color=gray,overlay] 
+          ($(chapter)+(\linewidth,\ht\strutbox)$)
+          node [anchor=north,font=\small] { 
+            \Macro{@tocrmarg} 
+          } --
+          ($(chapter)+(\linewidth-2.55em,\ht\strutbox)$);
+        \draw[|-|,color=gray,overlay] 
+          ($(chapter)+(\linewidth,-\baselineskip)$)
+          node [anchor=north,font=\small] { 
+            \Macro{@pnumwidth} 
+          } --
+          ($(chapter)+(\linewidth-1.55em,-\baselineskip)$);
+        \node at (section) [anchor=west,inner sep=0,outer sep=0]
+        {
+          \hspace*{3.8em}%
+          \parbox[t]{\dimexpr\linewidth-6.35em}{%
+            \setlength{\parindent}{-2.3em}%
+            \addtolength{\parfillskip}{-2.55em}%
+            \makebox[2.3em][l]{1.1.}%
+            Text of a section entry with the \PValue{tocline}
+            style and more than one line of text for
+            demonstration purposes%
+            \leaders\hbox{$\csname m@th\endcsname
+              \mkern 4.5mu\hbox{.}\mkern 4.5mu$}\hfill\nobreak
+            \makebox[1.55em][r]{3}%
+          }%
+        };
+        \node at (subsection) [anchor=west,inner sep=0,outer sep=0]
+        {%
+          \hspace*{7em}%
+          \parbox[t]{\dimexpr\linewidth-9.55em}{%
+            \setlength{\parindent}{-3.2em}%
+            \addtolength{\parfillskip}{-2.55em}%
+            \makebox[3.2em][l]{1.1.10.}%
+            Text of a subsection entry with the \PValue{tocline}
+            and more than one line of text for demonstration
+            purposes%
+            \leaders\hbox{$\csname m@th\endcsname
+              \mkern 4.5mu\hbox{.}\mkern 4.5mu$}\hfill\nobreak
+            \makebox[1.55em][r]{12}%
+          }%
+        };
+        \draw[|-|,color=gray,overlay] 
+          ($(subsection)+(0,\ht\strutbox)$) -- 
+          node [anchor=north,font=\small] {
+            \PValue{indent}
+          }
+          ($(subsection)+(3.8em,\ht\strutbox)$);
+        \draw[|-|,color=gray,overlay] 
+          ($(subsection)+(3.8em,0)$) --
+          ($(subsection)+(7em,0)$)
+          node [anchor=north east,font=\small] {
+            \PValue{numwidth}
+          };
+        \draw[|-|,color=gray,overlay] 
+          ($(subsection)+(\linewidth,\ht\strutbox)$)
+          node [anchor=north,font=\small] { 
+            \Macro{@tocrmarg} 
+          } --
+          ($(subsection)+(\linewidth-2.55em,\ht\strutbox)$);
+        \draw[|-|,color=gray,overlay] 
+          ($(subsection)+(\linewidth,-\baselineskip)$) -- 
+          node [anchor=north,font=\small] { 
+            \Macro{@pnumwidth} 
+          } 
+          ($(subsection)+(\linewidth-1.55em,-\baselineskip)$);
+      \end{tikzpicture}%
+    }
+    \caption{图：\PValue{tocline} 样式 TOC 条目部分属性示意}
+    \labelofbase[fig]{tocline}
+  \end{figure}
+\item[\PValue{toctext}]\ChangedAt{v3.27}{\Package{tocbasic}}%
+  是一项特色。其他样式每个条目产生一个段落，而此样式为该样式所有连续条目产生一个段落。
+  除默认 \PValue{level} 属性外，它还具备
+  16\ChangedAt{v3.49}{\Package{tocbasic}}\important{\PValue{afterpar},
+    \PValue{beforeskip}, \PValue{dynindent}, \PValue{entryformat},
+    \PValue{entrynumberformat}, \PValue{indent}, \PValue{indentfollows},
+    \PValue{numsep}, \PValue{onendentry}, \PValue{onendlastentry},
+    \PValue{onstartentry}, \PValue{onstartfirstentry},
+    \PValue{pagenumberformat}, \PValue{prepagenumber}, \PValue{raggedright},
+    \PValue{rightindent}} 项属性，选项数几乎与 \PValue{tocline} 一样多。不过此样式
+  依赖如下事实：对所有其他样式，未完成段落会在条目开头及当前内容列表结尾处收束。因此
+  绝不应与在 \Package{tocbasic} 之外生成的条目或内容列表组合使用。
+\item[\PValue{undottedtocline}] 类似标准 \Class{book} 和 \Class{report} 文档类用于
+  \PValue{chapter} 条目层级、或 \Class{article} 用于目录 \PValue{section} 条目层级的
+  样式。它仅\important{\PValue{level}, \PValue{indent},
+  \PValue{numwidth}} 支持三项属性。插入一个惩罚值以允许条目前适当分页，并加入一段纵向
+  间距。条目按 \PValue{indent} 从左侧缩进，以 \Macro{bfseries} 打印。这与标准文档类
+  不同，后者不支持这些条目层级的缩进。
+  \DescRef{\LabelBase.cmd.numberline} 原样使用。条目编号宽度由 \PValue{numwidth}
+  决定。多行条目第二行及以后按 \PValue{numwidth} 值增加缩进。
+  \hyperref[fig:\LabelBase.undottedtocline]%
+  {Figure~\ref*{fig:\LabelBase.undottedtocline}} 展示了此样式的属性。
+  \begin{figure}
+    \centering
+    \resizebox{.8\linewidth}{!}{%
+      \begin{tikzpicture}
+        \draw[color=lightgray] (0,2\baselineskip) -- (0,-2.5\baselineskip);
+        \draw[color=lightgray] (\linewidth,2\baselineskip) --
+                               (\linewidth,-2.5\baselineskip);
+        \node (undottedtocline) at (0,0) [anchor=west,inner sep=0,outer sep=0]
+        {%
+          \makebox[1.5em][l]{\bfseries 1}%
+          \parbox[t]{\dimexpr \linewidth-4.05em\relax}{%
+            \bfseries
+            Text of an entry to the table of contents with the
+            \PValue{undottedtocline} style and more than one line%
+          }%
+          \raisebox{-\baselineskip}{\makebox[2.55em][r]{\bfseries 3}}%
+        };
+        \draw[|-|,color=gray,overlay] (0,\baselineskip) -- 
+                              node [anchor=south,font=\small] {
+                                \PValue{numwidth}
+                              }
+                              (1.5em,\baselineskip);
+        \draw[|-|,color=gray,overlay] (\linewidth,\ht\strutbox) -- 
+                              node [anchor=south,font=\small] { 
+                                \Macro{@tocrmarg} 
+                              }
+                              (\linewidth-2.55em,\ht\strutbox);
+        \draw[|-|,color=gray,overlay] (\linewidth,-\baselineskip) -- 
+                              node [anchor=north,font=\small] { 
+                                \Macro{@pnumwidth} 
+                              } 
+                              (\linewidth-1.55em,-\baselineskip);
+      \end{tikzpicture}%
+    }
+    \caption{图：以章标题为例的 \PValue{undottedtocline} 样式部分属性示意}%
+    \labelofbase[fig]{undottedtocline}
+  \end{figure}
+\end{description}
+\Package{tocbasic} 定义的所有样式属性说明见
+\autoref{tab:\LabelBase.tocstyle.attributes}。除通常用
+\Option{\PName{key}=\PName{value}} 赋值外，
+\ChangedAt{v3.27}{\Package{tocbasic}} 这两条命令对 \KOMAScript{} 样式的所有选项还理解
+\Option{\PName{key}:=\PName{entry level}} 形式的赋值。此时将复制
+\PName{entry level} 当前对 \PName{key} 的设置。例如可用
+\OptionValue{indent:}{figure} 复制 \PValue{figure} 层级当前的缩进。对于期望长度或
+整数值的选项，还可使用
+\Option{\PName{key}+=\PName{value}} 把 \PName{value} 加到 \PName{key} 当前设置；
+要做减法，可用负的 \PName{value}。例如用 \OptionValue{indent+}{1cm} 可把缩进增加
+1\Unit{cm}。对于期望列表值的选项，可用
+\Option{\PName{key}+=\PName{value}} 把 \PName{value} 追加到 \PName{key} 当前设置。
+
+若\ChangedAt{v3.21}{\Package{tocbasic}} 把这些属性用作
+\DescRef{\LabelBase.cmd.DeclareNewTOC} 的选项（见
+\DescPageRef{\LabelBase.cmd.DeclareNewTOC}），必须在属性名前加
+\PValue{tocentry} 前缀，例如 \PValue{level} 变为 \Option{tocentrylevel}。上述
+\Option{:=} 复制操作在此同样可用；不过目前不支持 \Option{+=} 加法。
+
+若\ChangedAt{v3.20}{\Package{tocbasic}} 把这些属性用作
+\DescRef{maincls-experts.cmd.DeclareSectionCommand}%
+\IndexCmd{DeclareSectionCommand}\IndexCmd{DeclareNewSectionCommand}%
+\IndexCmd{RedeclareSectionCommand}\IndexCmd{ProvideSectionCommand}（见
+\DescPageRef{maincls-experts.cmd.DeclareSectionCommand}）及类似命令的选项，必须在
+属性名前加 \PValue{toc} 前缀，例如 \PValue{level} 变为 \Option{toclevel}。
+此时既不支持 \Option{:=} 复制，也不支持 \Option{+=} 加法。
+
+最后，使用 \Macro{DeclareTOCStyleEntry} 将定义内部命令
+\Macro{l@\PName{entry level}}。
+
+\begin{desclist}
+  \desccaption{%
+    \Package{tocbasic} 预定义 TOC 条目样式的属性%
+    \labelofbase[tab]{tocstyle.attributes}%
+  }{%
+    TOC 条目样式的属性（\emph{续}）%
+  }%
+  \entry{\OptionVName{afterpar}{code}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    指定的 \PName{code} 将在打印 \PValue{toctext} 样式条目的段落结束后执行。若
+    多个条目有此设置，其代码按条目顺序执行。%
+  }%
+  \entry{\OptionVName{beforeskip}{length}}{%
+    在 \PValue{tocline} 样式中，此层级条目之前插入的垂直间距（见
+    \autoref{fig:\LabelBase.tocline}）。间距根据 \PName{entry level} 用
+    \Macro{vskip} 或 \Macro{addvspace} 生成，以尽量保持与标准文档类及
+    \KOMAScript{} 早期版本兼容。
+
+    对 \PValue{part} \PName{entry level}，此属性初始化为
+    \texttt{2.25em plus 1pt}；\PValue{chapter} 为
+    \texttt{1em plus 1pt}。若 \PName{chapter} \PName{entry level} 未定义，则
+    \PValue{section} 初始化为 \texttt{1em plus 1pt}。所有其他层级初值为
+    \texttt{0pt plus .2pt}。%
+
+    在\ChangedAt{v3.31}{\Package{tocbasic}} \PValue{toctext} 样式中，若段落首个
+    条目，则在段落前插入垂直间距；段落中其他条目忽略。若经此样式初始化，默认使用
+    \texttt{0pt}。%
+  }%
+  \entry{\OptionVName{breakafternumber}{switch}}{%
+    \PName{switch} 取自 \autoref{tab:truefalseswitch},
+    \autopageref{tab:truefalseswitch} 的简单开关取值之一。若
+    \PValue{tocline} 样式中开关激活，编号后换行，该编号由
+    \DescRef{\LabelBase.cmd.numberline}\IndexCmd{numberline} 设置。条目编号后的行
+    再次与编号左对齐起排。\PValue{tocline} 样式默认 false。
+
+    若\textnote{注意！}已为某内容列表激活 \Option{numberline} 功能（见
+    \DescRef{\LabelBase.cmd.setuptoc},
+    \autoref{sec:\LabelBase.toc}, \DescPageRef{\LabelBase.cmd.setuptoc}），如使用
+    \OptionValueRef{maincls}{toc}{numberline}%
+    \IndexOption{toc~=\textKValue{numberline}} 选项时 \KOMAScript{} 文档类的情形，
+    那么无编号条目仍会有一条（默认为空）编号行，采用
+    \Option{entrynumberformat} 的格式。%
+  }%
+  \entry{\OptionVName{dynindent}{switch}}{%
+    \ChangedAt{v3.31}{\Package{tocbasic}}%
+    \PName{switch} 取自 \autoref{tab:truefalseswitch},
+    \autopageref{tab:truefalseswitch} 的简单开关取值之一。若在
+    \PValue{tocline} 或 \PValue{toctext}\ChangedAt{v3.49}{\Package{tocbasic}}
+    样式中开关激活，则 \PValue{indent} 属性只指定最小值。最大值由编号宽度和经
+    \PValue{indentfollows} 指定的层级缩进确定。%
+  }%
+  \entry{\OptionVName{dynnumwidth}{switch}}{%
+    \PName{switch} 取自 \autoref{tab:truefalseswitch},
+    \autopageref{tab:truefalseswitch} 的简单开关取值之一。若
+    \PValue{tocline} 样式中开关激活，则 \PValue{numwidth} 属性指定最小值。若上一次
+    \LaTeX{} 编译已确定同层级条目编号最大宽度加上 \PValue{numsep} 值大于此最小值，
+    则改用计算所得值。%
+  }%
+  \entry{\OptionVName{entryformat}{command}}{%
+    可用此属性更改条目格式。取值应为恰带一个参数的 \PName{command}；该参数不必可完全
+    展开。不应使用 \Macro{MakeUppercase} 之类要求参数可完全展开的命令。字体更改以
+    \Macro{normalfont}\Macro{normalsize} 为基准。请注意，\Option{linefill} 的输出和
+    页码独立于 \Option{entryformat}。另见 \Option{pagenumberformat} 属性。
+
+    \PValue{part} \PName{entry level} 的属性初值为
+    \Macro{large}\Macro{bfseries}，\PValue{chapter} 为 \Macro{bfseries}。若未定义
+    \PValue{chapter} 层级，\PValue{section} 用 \Macro{bfseries}。所有其他层级原样
+    打印参数。%
+  }%
+  \entry{\OptionVName{entrynumberformat}{command}}{%
+    可用此属性在 \DescRef{\LabelBase.cmd.numberline} 内格式化条目编号。取值应为恰带
+    一个参数的 \PName{command}。字体更改以 \Option{entryformat} 属性的字体为基准。
+
+    初始 \PName{command} 原样打印参数，即条目编号按原样打印。
+
+    若\textnote{注意！}已为某内容列表激活 \Option{numberline} 功能（见
+    \DescRef{\LabelBase.cmd.setuptoc},
+    \autoref{sec:\LabelBase.toc}, \DescPageRef{\LabelBase.cmd.setuptoc}），如使用
+    \OptionValueRef{maincls}{toc}{numberline}%
+    \IndexOption{toc~=\textKValue{numberline}} 选项时 \KOMAScript{} 文档类的情形，
+    无编号条目也会执行该 \PName{command}。%
+  }%
+  \entry{%
+    \OptionVName{indent}{length}%
+    {\phantomsection\labelofbase[tab]{tocstyle.attributes.indent}}%
+  }{%
+    对于\ChangedAt{v3.27}{\Package{tocbasic}} \PValue{toctext} 样式，\PName{length}
+    是段落距左边距的水平距离。若段落内不同条目设置不同，以最后一个为准。对于其余样式，
+    \PName{length} 是条目距左边距的水平距离（见
+    \autoref{fig:\LabelBase.dottedtocline} 和
+    \autoref{fig:\LabelBase.tocline}）。
+
+    对于 \PValue{tocline} 和 \PValue{toctext} 样式，名称以 “\texttt{sub}” 开头的
+    所有条目层级，初始化为同名（去掉此前缀）条目的
+    \PValue{indent}+\PValue{numwidth}。对于 \PValue{dottedtocline}、
+    \PValue{undottedtocline} 和 \PValue{tocline} 样式，\PValue{part} 至
+    \PValue{subparagraph} 各层级及 \PValue{figure}、\PValue{table}、
+    \ChangedAt{v3.39}{\Package{tocbasic}}\PValue{lstlisting} 层级的初值分别与标准
+    文档类或 \Package{listings}\IndexPackage{listings} 宏包兼容。所有其他层级无初值，
+    因此首次定义此类层级时必须显式设置取值。
+
+    若经 \DescRef{\LabelBase.cmd.setuptoc} 为某内容列表设置 \PValue{noindent} 属性，
+    \KOMAScript{} 提供的所有样式条目强制取值 0\Unit{pt} 以停用缩进。%
+  }%
+  \entry{\OptionVName{level}{integer}}{%
+    \PName{entry level} 的数值。仅数值小于等于
+    \DescRef{\LabelBase.counter.tocdepth}%
+    \important{\DescRef{\LabelBase.counter.tocdepth}}\IndexCounter{tocdepth}
+    计数器的条目才打印。
+
+    此属性为所有样式必填，声明样式时自动定义。
+
+    对于 \PValue{tocline} 和 \PValue{toctext} 样式，名称以 “\texttt{sub}” 开头的
+    所有条目层级，初始化为同名（去掉此前缀）条目层级的值加一。对于
+    \PValue{dottedtocline}、\PValue{largetocline}、\PValue{tocline}、
+    \PValue{toctext} 和 \PValue{undottedtocline} 样式，\PValue{part} 至
+    \PValue{subparagraph} 条目层级以及 \PValue{figure}、\PValue{table}、
+    \ChangedAt{v3.39}{\Package{tocbasic}}\PValue{lstlisting} 初始化为与标准文档类
+    或 \Package{listings}\IndexPackage{listings} 宏包兼容。所有其他层级，则用
+    \Macro{\PName{entry
+        level}numdepth} 的值初始化（若已定义）。%
+  }%
+  \entry{\OptionVName{indentfollows}{list of levels}}{%
+    \ChangedAt{v3.31}{\Package{tocbasic}}%
+    在 \PValue{tocline} 或 \PValue{toctext}\ChangedAt{v3.49}{\Package{tocbasic}}
+    样式中设置 \Option{dynindent} 时，此处指定的逗号分隔层级名列表用于确定实际缩进。
+    名称以 “\texttt{sub}” 开头的层级，用去掉此前缀的名称初始化。\KOMAScript{} 文档类
+    还会为 \PValue{section} 和 \PValue{paragraph} 层级自动设置适当值。%
+  }%
+  \entry{\OptionVName{linefill}{code}}{%
+    在 \PValue{tocline} 样式中，可更改条目文字末端与页码之间用于填充空隙的内容。
+    \PName{linefill} 属性含打印此填充内容的 \PName{code}。对 \PValue{part} 和
+    \PValue{chapter} \PName{entry level}，属性初始化为 \Macro{hfill}；若未定义
+    \PValue{chapter} 层级，\PValue{section} 也用 \Macro{hfill}。所有其他条目层级初始
+    化为 \DescRef{\LabelBase.cmd.TOCLineLeaderFill}（见
+    \DescPageRef{\LabelBase.cmd.TOCLineLeaderFill}）。
+
+    顺便一提，若指定的 \PName{code} 不能自动填满空隙，还应激活
+    \PValue{raggedpagenumber} 属性，以避免 “\texttt{underfull \Macro{hbox}}”
+    消息。%
+  }%
+  \entry{\OptionVName{numsep}{length}}{%
+    \PValue{tocline} 样式尽量保证条目编号与条目文字之间最小间距为 \PName{length}。若
+    \PValue{dynnumwidth} 激活，会校正编号宽度以达到该间距；否则仅在不满足条件时给出
+    警告。
+
+    另一方面，\ChangedAt{v3.27}{\Package{tocbasic}} \PValue{toctext} 样式总在条目
+    编号后加入宽度为 \PName{length} 的水平间距。
+    初始 \PName{length} 为 0.4\Unit{em}。%
+  }%
+  \entry{\OptionVName{numwidth}{length}}{%
+    为条目编号预留的宽度（见 \autoref{fig:\LabelBase.dottedtocline} 至
+    \autoref{fig:\LabelBase.undottedtocline}）。在 \PValue{dottedtocline}、
+    \PValue{tocline} 和 \PValue{undottedtocline} 样式中，条目文字第二行及以后，此
+    \PName{length} 加到 \PValue{indent} 属性的 \PName{length} 上。
+
+    在 \PValue{tocline} 样式中，名称以 “\texttt{sub}” 开头的所有条目，初始
+    \PName{length} 为同名（去掉此前缀）层级的值加 0.9\Unit{em}（若存在带相应属性的
+    此层级）。在 \PValue{dottedtocline}、\PValue{undottedtocline} 和
+    \PValue{tocline} 样式中，\PValue{part} 至 \PValue{subparagraph} 各层级及
+    \PName{figure}、\PName{table}、
+    \ChangedAt{v3.39}{\Package{tocbasic}}\PName{lstlisting} 的初始
+    \PName{length} 分别与标准文档类或
+    \Package{listings}\IndexPackage{listings} 宏包兼容。所有其他层级无初值，因此首次
+    使用该条目层级时必须显式设置 \PValue{numwidth}。%
+  }%
+  \entry{\OptionVName{onendentry}{code}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    若 \PValue{toctext} 样式条目不是段落中最后一个，在该条目之后立即执行
+    \PName{code}。用户须确保 \PName{code} 不会导致段落结束。
+
+    注意：实际上 \PName{code} 不是在条目末尾执行，而是在下一个
+    \PValue{toctext} 样式条目之前执行。%
+  }%
+  \entry{\OptionVName{onendlastentry}{code}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    只要 \PValue{toctext} 样式条目是段落中最后一个，就在段落结束前立即执行
+    \PName{code}。用户须确保 \PName{code} 不会导致段落结束。%
+  }%
+  \entry{\OptionVName{onstartentry}{code}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    在 \PValue{toctext} 样式条目之前立即执行 \PName{code}，除非它是段落中第一个
+    条目。用户须确保 \PName{code} 不会导致段落结束。%
+  }%
+  \entry{\OptionVName{onstartfirstentry}{code}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    若 \PValue{toctext} 样式条目是段落中第一个，在其之前立即执行 \PName{code}。
+    用户须确保 \PName{code} 不会导致段落结束。%
+  }%
+  \entry{\OptionVName{onstarthigherlevel}{code}}{%
+    \PValue{tocline} 样式可在条目开头执行 \PName{code}，取决于上一条目数值层级
+    大于、等于还是小于当前条目。若当前条目数值大于上一条目（即在条目层级中更低），
+    执行此属性指定的 \PName{code}。
+
+    请注意：检测上一条目层级仅在上一条目之后 \Macro{lastpenalty} 未发生改变时
+    有效。
+
+    初始 \PName{code} 为
+    \DescRef{\LabelBase.cmd.LastTOCLevelWasLower}（见
+    \DescPageRef{\LabelBase.cmd.LastTOCLevelWasLower}）。%
+  }%
+  \entry{\OptionVName{onstartlowerlevel}{code}}{%
+    \PValue{tocline} 样式可在条目开头执行 \PName{code}，取决于上一条目数值层级
+    大于、等于还是小于当前条目。若当前条目数值小于上一条目（即在条目层级中更高），
+    执行此属性指定的 \PName{code}。
+
+    请注意：检测上一条目层级仅在上一条目之后 \Macro{lastpenalty} 未发生改变时
+    有效。
+
+    初始 \PName{code} 为
+    \DescRef{\LabelBase.cmd.LastTOCLevelWasHigher}（见
+    \DescPageRef{\LabelBase.cmd.LastTOCLevelWasHigher}），通常倾向于在条目前分页。%
+  }%
+  \entry{\OptionVName{onstartsamelevel}{code}}{%
+    \PValue{tocline} 样式可在条目开头执行 \PName{code}，取决于上一条目的数值层级大于、
+    等于还是小于当前条目。若当前条目数值与上一条目相同（即条目层级相同），执行此属性
+    指定的 \PName{code}。
+
+    请注意，检测上一条目层级仅在 \Macro{lastpenalty} 自上一条目以来未被更改时有效。
+
+    初始 \PName{code} 为
+    \DescRef{\LabelBase.cmd.LastTOCLevelWasSame}（见
+    \DescPageRef{\LabelBase.cmd.LastTOCLevelWasSame}），通常倾向于在条目前分页。%
+  }%
+  \entry{\OptionVName{pagenumberbox}{command}}{%
+    默认条目页码在宽度为 \Macro{@pnumwidth} 的盒子中右对齐打印。在
+    \PValue{tocline} 样式中，可用此属性更改打印编号的 \PName{command}。
+    \PName{command} 应恰带一个参数，即页码。
+    
+    此属性初始化为前述盒子。%
+  }%
+  \entry{\OptionVName{pagenumberformat}{command}}{%
+    可用此属性更改条目页码格式。\PName{command} 应恰带一个参数，即页码。字体更改以
+    \Option{entryformat} 字体为基准，其后为 \Macro{normalfont}\Macro{normalsize}。
+
+    条目层级 \PValue{part} 的初始 \PName{command} 以
+    \Macro{large}\Macro{bfseries} 打印参数，\PValue{chapter} 层级以
+    \Macro{bfseries} 打印。无 \Macro{l@chapter} 的文档类，\PValue{section} 也用
+    \Macro{bfseries}。所有其他层级的初始 \PName{command} 以
+    \Macro{normalfont}\Macro{normalcolor} 打印参数。%
+  }%
+  \entry{\OptionVName{pagenumberwidth}{length}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    可用此属性把 \PValue{tocline} 样式条目页码默认盒子的宽度从
+    \Macro{@pnumwidth} 局部更改为指定 \PName{length}。请注意，若用
+    \Option{pagenumberbox} 属性更改默认页码盒子，指定的 \PName{length} 将不再自动
+    使用。%
+  }%
+  \entry{\OptionVName{prepagenumber}{code}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    \PValue{toctext} 样式在条目文字与页码之间执行 \PName{code}。通常用于在文字与页码
+    之间加入水平间距或分隔符。
+
+    默认为用 \Macro{nonbreakspace} 的不换行空格。%
+  }%
+  \entry{\OptionVName{raggedentrytext}{switch}}{%
+    \ChangedAt{v3.21}{\Package{tocbasic}} \PName{switch} 是
+    \autoref{tab:truefalseswitch},
+    \autopageref{tab:truefalseswitch} 中简单开关的值之一。若开关激活，
+    \PValue{tocline} 样式把条目文字右不齐打印而非两端对齐，且仅对长于一行的词自动
+    断词。
+
+    此 \PName{switch} 默认为 false。%
+  }%
+ \entry{\OptionVName{raggedpagenumber}{switch}}{%
+    \PName{switch} 是 \autoref{tab:truefalseswitch},
+    \autopageref{tab:truefalseswitch} 中简单开关的值之一。若开关激活，
+    \PValue{tocline} 样式不强制页码右对齐。
+
+    取决于 \PValue{linefill} 的取值，设置此属性可能只影响是否出现警告消息，也可能
+    同时影响页码版式。因此务必同时设置两个属性使之对应。
+
+    默认 \PName{switch} 未激活，因此对应于 \PValue{linefill} 属性初值为
+    \Macro{hfill} 或
+    \DescRef{\LabelBase.cmd.TOCLineLeaderFill} 的情形。%
+  }%
+  \entry{\OptionVName{raggedright}{switch}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    \PName{switch} 是 \autoref{tab:truefalseswitch},
+    \autopageref{tab:truefalseswitch} 中简单开关的值之一。若同一段落内任一
+    \PValue{toctext} 样式条目激活该开关，整段右不齐打印。
+  }%
+  \entry{\OptionVName{rightindent}{length}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    可用此属性把 \PValue{tocline} 样式条目文字的右缩进从 \Macro{@tocrmarg} 局部
+    更改为指定 \PName{length}。%
+  }%
+\end{desclist}
+
+\Macro{DeclareTOCStyleEntry} 只定义一个 \PName{entry level}，而
+\Macro{DeclareTOCStyleEntries}\ChangedAt{v3.26}{\Package{tocbasic}} 可在一条命令中
+定义整组 \PName{entry level}。逗号分隔的 \PName{entry-level list} 中每个条目层级都
+用同一 \PName{style} 和给定 \PName{option list} 设置定义。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{DeclareTOCEntryStyle}\Parameter{style}%
+                              \OParameter{initial code}%
+                              \Parameter{command code}%
+  \Macro{DefineTOCEntryOption}\Parameter{option}\OParameter{default value}%
+                              \Parameter{code}%
+  \Macro{DefineTOCEntryBooleanOption}\Parameter{option}%
+                                     \OParameter{default value}%
+                                     \Parameter{prefix}%
+                                     \Parameter{postfix}%
+                                     \Parameter{description}%%
+                                     %\OParameter{initial code}%
+  \Macro{DefineTOCEntryCommandOption}\Parameter{option}%
+                                     \OParameter{default value}%
+                                     \Parameter{prefix}%
+                                     \Parameter{postfix}%
+                                     \Parameter{description}%%
+                                     %\OParameter{initial code}%
+  \Macro{DefineTOCEntryIfOption}\Parameter{option}%
+                                     \OParameter{default value}%
+                                     \Parameter{prefix}%
+                                     \Parameter{postfix}%
+                                     \Parameter{description}%%
+                                     %\OParameter{initial code}%
+  \Macro{DefineTOCEntryLengthOption}\Parameter{option}%
+                                     \OParameter{default value}%
+                                     \Parameter{prefix}%
+                                     \Parameter{postfix}%
+                                     \Parameter{description}%%
+                                     %\OParameter{initial code}%
+  \Macro{DefineTOCEntryNumberOption}\Parameter{option}%
+                                     \OParameter{default value}%
+                                     \Parameter{prefix}%
+                                     \Parameter{postfix}%
+                                     \Parameter{description}%
+                                     %\OParameter{initial code}%
+\end{Declaration}
+\Macro{DeclareTOCEntryStyle}\ChangedAt{v3.20}{\Package{tocbasic}} 是
+\KOMAScript 中最复杂的命令之一，因此明确面向 \LaTeX{} 开发者，而非普通
+\LaTeX{} 用户。它让你为内容列表条目定义新的 \PName{style}。通常，内容列表条目用
+\Macro{addcontentsline}\IndexCmd{addcontentsline} 生成；若使用
+\Package{tocbasic}，更宜用
+\DescRef{\LabelBase.cmd.addxcontentsline}\IndexCmd{addxcontentsline}（见
+\autoref{sec:\LabelBase.basics},
+\DescPageRef{\LabelBase.cmd.addxcontentsline}）。两种情况下 \LaTeX{} 都会向相应
+辅助文件写入一条 \Macro{contentsline}\IndexCmd{contentsline}。读取该辅助文件时，
+\LaTeX{} 再为每条 \Macro{contentsline} 执行一个
+\Macro{l@\PName{entry level}} 命令。
+
+若稍后用 \DescRef{\LabelBase.cmd.DeclareTOCStyleEntry} 为某条目层级指定
+\PName{style}，
+若提供了 \PName{initial code}，先执行它，再执行定义
+\Macro{l@\PName{entry level}} 的 \PName{command code}。\PName{command code} 是将被
+\Macro{l@\PName{entry level}} 展开执行的代码。在 \PName{command code} 内部，
+\texttt{\#1} 是 TOC 条目层级名，\texttt{\#\#1} 和 \texttt{\#\#2} 是
+\Macro{l@\PName{entry level}} 的参数。
+
+\PName{initial code} 首先用于初始化 \PName{style} 的所有属性。开发者应确保此处为所有
+属性提供取值；只有如此，在未指定 \PName{option list} 时
+\DescRef{\LabelBase.cmd.DeclareTOCStyleEntry} 才不会出错。\PName{initial code} 的
+第二项任务是定义此 \PName{style} 识别的所有选项。\Option{level} 选项总是自动定义。
+\Option{level} 的值可在 \PName{command code} 内用
+\Macro{@nameuse}\PParameter{\#1tocdepth}%
+\important{\Macro{\PName{entry level}tocdepth}} 查询，例如与
+\DescRef{\LabelBase.counter.tocdepth}\IndexCounter{tocdepth} 计数器比较。
+
+要在 \PName{initial code} 内为 \PName{style} 属性定义选项，可使用
+\Macro{DefineTOCEntryBooleanOption}、\Macro{DefineTOCEntryCommandOption}、
+\Macro{DefineTOCEntryIfOption}、\Macro{DefineTOCEntryLengthOption} 和
+\Macro{DefineTOCEntryNumberOption}。这些命令各定义一个 \PName{option}；调用时定义名为
+\Macro{\PName{prefix}\PName{entry level}\PName{postfix}} 的宏，取值为给定值或选项的
+\PName{default value}。\Macro{DefineTOCEntryIfOption} 命令略特殊：它把
+\Macro{\PName{prefix}\PName{entry level}\PName{postfix}} 定义为带两个参数的命令。
+若传给选项的值是 \autoref{tab:truefalseswitch},
+\autopageref{tab:truefalseswitch} 中的激活（true）值之一，命令展开为第一参数；若为
+停用（false）值，展开为第二参数。
+
+除通常的 \Option{\PName{key}=\PName{value}} 形式选项外，
+\ChangedAt{v3.27}{\Package{tocbasic}} 五条
+\Macro{DefineTOCEntry\dots Option} 命令还自动定义
+\Option{\PName{key}:=\PName{entry level}} 形式选项。若另一
+\PName{entry level} 的值存于同 \PName{prefix}、\PName{postfix} 的宏中，这些选项
+复制其值。对 \Package{tocbasic} 预定义样式，同名选项均如此，与样式名无关。
+\Macro{DefineTOCEntryLengthOption} 和 \Macro{DefineTOCEntryNumberOption} 还定义
+\Option{\PName{key}:=\PName{value}} 形式选项，用于把新 \PName{value} 加到已存于
+\Macro{\PName{prefix}\PName{entry level}\PName{postfix}} 的值上。
+
+\PName{description} 应为一条简短文字，用若干关键词描述选项含义。\Package{tocbasic}
+宏包在终端和 \File{log} 文件的错误消息、警告和信息输出中使用此文字。
+
+\Package{tocbasic} 最简单的样式 \PValue{gobble} 定义如下：
+\begin{lstcode}
+  \DeclareTOCEntryStyle{gobble}{}%
+\end{lstcode}
+若现在用此样式定义条目层级 \PValue{dummy}：
+\begin{lstcode}
+  \DeclareTOCStyleEntry[level=1]{gobble}{dummy}
+\end{lstcode}
+这将（除其他事项外）对应于：
+\begin{lstcode}
+  \def\dummytocdepth{1}
+  \def\l@dummy#1#2{}
+\end{lstcode}
+
+例如在 \PValue{tocline} 样式内部，
+\begin{lstcode}
+  \DefineTOCEntryCommandOption{linefill}[\TOCLineLeaderFill]%
+  {scr@tso@}{@linefill}{filling between text and page number}%
+\end{lstcode}
+用于定义 \Option{linefill} 选项。通过把
+\DescRef{\LabelBase.cmd.TOCLineLeaderFill} 指定为 \PName{default value}，
+形如
+\begin{lstcode}
+  \DeclareTOCStyleEntry[linefill]{tocline}{part}
+\end{lstcode}
+将（除其他事项外）创建如下定义
+\begin{lstcode}
+  \def\scr@tso@part@linefill{\TOCLineLeaderFill}
+\end{lstcode}
+
+若想定义自己的样式，应先研究 \PValue{dottedtocline} 样式的定义。理解该定义后，
+可在 \PValue{tocline} 样式更复杂的定义中找到许多有效使用这些命令的提示。
+
+但很多情况下，用 \DescRef{\LabelBase.cmd.CloneTOCEntryStyle} 克隆现有样式，
+再用 \DescRef{\LabelBase.cmd.TOCEntryStyleInitCode} 或
+\DescRef{\LabelBase.cmd.TOCEntryStyleStartInitCode} 更改新样式的初始代码即可。
+
+\Macro{DefineTOCEntryOption} 仅用于定义其他命令，不应直接使用。通常无需使用它。
+此处仅为完整性提及。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{CloneTOCEntryStyle}\Parameter{style}\Parameter{new style}%
+\end{Declaration}
+用\ChangedAt{v3.20}{\Package{tocbasic}} 此命令可克隆现有 \PName{style}。它定义
+一个与现有 \PName{style} 属性和设置相同的 \PName{new style}。宏包自身用
+\Macro{CloneTOCEntryStyle} 把 \PValue{default} 样式声明为
+\PValue{dottedtocline}。\KOMAScript{} 文档类用此命令把 \PValue{part}、
+\PValue{section}、\PValue{chapter} 或 \PValue{subsection} 样式声明为
+\PValue{tocline} 的克隆，再用
+\DescRef{\LabelBase.cmd.TOCEntryStyleInitCode} 和
+\DescRef{\LabelBase.cmd.TOCEntryStyleStartInitCode} 修改它们。\Class{scrbook} 和
+\Class{scrreprt} 文档类新把 \PValue{default} 样式声明为 \PValue{section} 的克隆，
+\Class{scrartcl} 则声明为 \PValue{subsection} 的克隆。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{TOCEntryStyleInitCode}\Parameter{style}%
+                               \Parameter{initial code}%
+  \Macro{TOCEntryStyleStartInitCode}\Parameter{style}%
+                                    \Parameter{initial code}
+\end{Declaration}
+每个\ChangedAt{v3.20}{\Package{tocbasic}} TOC 条目样式都有一段初始化代码。每当用
+\DescRef{\LabelBase.cmd.DeclareTOCEntryStyle} 为某 TOC 条目分配 \PName{style} 时
+即使用它。此 \PName{initial code} 不应有全局副作用，因为它也用于
+\DescRef{\LabelBase.cmd.DeclareNewTOC}\IndexCmd{DeclareNewTOC} 等命令内部的局部
+初始化。\PName{initial code} 不仅定义 \PName{style} 的所有属性，还设置这些属性的
+默认值。
+
+可用 \Macro{TOCEntryStyleStartInitCode} 和
+\Macro{TOCEntryStyleInitCode} 在已有初始化代码上追加更多 \PName{initial code}。
+\Macro{TOCEntryStyleStartInitCode} 把 \PName{initial code} 加到已有代码之前；
+\Macro{TOCEntryStyleInitCode} 把 \PName{initial code} 加到已有初始化代码末尾。例如
+\KOMAScript{} 文档类用 \Macro{TOCEntryStyleStartInitCode} 正确初始化从
+\PValue{tocline} 克隆的 \PValue{part} 样式的填充、字体和垂直间距。例如
+\Class{scrbook} 和 \Class{scrreprt} 文档类使用
+\begin{lstcode}
+  \CloneTOCEntryStyle{tocline}{section}
+  \TOCEntryStyleStartInitCode{section}{%
+    \expandafter\providecommand%
+    \csname scr@tso@#1@linefill\endcsname
+    {\TOCLineLeaderFill\relax}%
+  }
+\end{lstcode}
+把 \PValue{section} 定义为 \PValue{tocline} 的修改版克隆。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{LastTOCLevelWasHigher}%
+  \Macro{LastTOCLevelWasSame}%
+  \Macro{LastTOCLevelWasLower}
+\end{Declaration}
+在\ChangedAt{v3.20}{\Package{tocbasic}} 使用 \PValue{tocline} 样式的条目开头，
+\Package{tocbasic} 根据 \Macro{lastpenalty} 执行这三条命令之一。垂直模式下使用的
+\Macro{LastTOCLevelWasHigher} 和 \Macro{LastTOCLevelWasSame} 加入
+\Macro{addpenalty}\PParameter{\Macro{@lowpenalty}}，因此允许在层级位置相同或更高的
+条目前分页。\Macro{LastTOCLevelWasLower} 为空，因此不允许在条目与其首个子条目之间
+分页。
+
+用户不应重定义这些命令。而应使用 \PValue{onstartlowerlevel}、
+\PValue{onstartsamelevel} 和 \PValue{onstarthigherlevel} 属性更改单个条目层级的
+行为。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{TOCLineLeaderFill}\OParameter{leader}
+\end{Declaration}
+此\ChangedAt{v3.20}{\Package{tocbasic}} 命令用作 \PName{tocline} TOC 条目样式
+\Option{linefill} 选项的取值。它在条目文字末端与条目页码之间建立连接。可在可选参数中
+指定按固定间隔重复的 \PName{leader}，默认为圆点。
+
+顾名思义，该命令用 \Macro{leaders} 输出 \PName{leader}。所用间距类比
+\LaTeX{} 内核命令 \Macro{@dottedtocline}，由
+\Macro{mkern}\Macro{@dotsep}\Unit{\texttt{mu}} 定义。%
+\EndIndexGroup
+\EndIndexGroup
+
+
+\section{面向文档类和宏包作者的内部命令}
+\seclabel{internals}
+
+\Package{tocbasic} 宏包为文档类和宏包作者提供若干内部命令。这些命令均以
+\Macro{tocbasic@} 为前缀。但\textnote{注意！}即便是文档类或宏包作者也不应重定义
+它们！其内部实现随时可能被更改或扩展，重定义这些命令可能严重破坏
+\Package{tocbasic} 的运行。
+
+\begin{Declaration}
+  \Macro{tocbasic@extend@babel}\Parameter{extension}
+\end{Declaration}
+每当当前语言改变时——无论在文档开头还是文档内部——
+\Package{babel}\IndexPackage{babel} 宏包（见 \cite{package:babel}），或更确切地说
+经 \Package{babel} 语言管理增强的 \LaTeX{} 内核，都会把语言切换命令写入扩展名为
+\File{toc}、\File{lof}、\File{lot} 的文件。\Package{tocbasic} 宏包用
+\Macro{tocbasic@extend@babel} 扩展此机制，使之也适用于其他文件扩展名。
+\PName{extension} 参数必须完全展开！否则例如存在风险：到实际求值时，参数含义可能
+已经改变。
+
+通常，对于经 \DescRef{\LabelBase.cmd.addtotoclist} 加入已知扩展名列表的每个文件
+\PName{extension}，默认即调用此命令。可用
+\PValue{nobabel}\important{\PValue{nobabel}} 功能抑制（见
+\DescRef{\LabelBase.cmd.setuptoc}, \autoref{sec:\LabelBase.toc},
+\DescPageRef{\LabelBase.cmd.setuptoc}）。\Package{tocbasic} 对
+\File{toc}、\File{lof}、\File{lot} 扩展名自动如此处理，以避免在相应文件中重复切换
+语言。
+
+通常没有理由自行调用此命令。但可以设想存在不受 \Package{tocbasic} 控制、因而不在
+其已知文件扩展名列表中、却仍应使用 \Package{babel} 语言切换机制的内容列表。可对这些
+文件显式调用此命令。但\textnote{注意！}请注意每个文件扩展名只应执行一次！%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{tocbasic@starttoc}\Parameter{extension}
+\end{Declaration}
+此命令是 \LaTeX{} 内核 \Macro{@starttoc}\IndexCmd{@starttoc}
+\important{\Macro{@starttoc}} 命令的实际替代。它是
+\DescRef{\LabelBase.cmd.listoftoc*} 背后的命令（见
+\autoref{sec:\LabelBase.toc},
+\DescPageRef{\LabelBase.cmd.listoftoc*}）。想利用 \Package{tocbasic} 的文档类或
+宏包作者至少应使用此命令，或更好地用
+\DescRef{\LabelBase.cmd.listoftoc}。命令内部使用 \Macro{\@starttoc}，但设置
+\Length{parskip}\IndexLength{parskip}\important{\Length{parskip}\\
+\Length{parindent}\\ \Length{parfillskip}},
+\Length{parindent}\IndexLength{parindent} 设为 0，\Length{parfillskip} 从 0 设为
+无穷。此外，
+\Macro{@currext}\important{\Macro{@currext}}\IndexCmd{@currext} 被设为当前 TOC
+文件的扩展名，以便在后续执行钩子时求值。这些钩子的说明见下文。
+
+由于\textnote{注意！} \LaTeX{} 在读入某内容列表文件后会重新打开该文件供写入，若
+不再有可用 write 句柄，调用此命令可能产生如下类型的错误消息：
+\begin{lstoutput}
+  ! No room for a new \write .
+  \ch@ck ...\else \errmessage {No room for a new #3}
+                                                    \fi
+\end{lstoutput}
+若无更多 write 句柄可用。可通过加载
+\Package{scrwfile}\important{\Package{scrwfile}}\IndexPackage{scrwfile} 宏包
+\cite{package:scrwfile} 或使用 \LuaLaTeX{} 解决此问题。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{tocbasic@@before@hook}%
+  \Macro{tocbasic@@after@hook}
+\end{Declaration}
+\Macro{tocbasic@@before@hook} 钩子在读入某内容列表辅助文件之前、执行
+\DescRef{\LabelBase.cmd.BeforeStartingTOC} 命令所定义的命令之前立即执行。可用
+\Macro{g@addto@macro}\IndexCmd{g@addto@macro} 扩展此钩子。
+
+类似地，\Macro{tocbasic@@after@hook} 在读完此类辅助文件之后、执行
+\DescRef{\LabelBase.cmd.AfterStartingTOC} 命令所定义的命令之前立即执行。可用
+\Macro{g@addto@macro}\IndexCmd{g@addto@macro} 扩展此钩子。
+
+\KOMAScript{} 用这些钩子根据标题编号宽度动态调整内容列表。仅文档类和宏包应使用
+这些钩子。用户\textnote{注意！}确实应改用
+\DescRef{\LabelBase.cmd.BeforeStartingTOC} 和
+\DescRef{\LabelBase.cmd.AfterStartingTOC}。宏包作者也宜优先使用这些命令。这些钩子
+不应用于产生任何输出！
+
+若既未用\textnote{注意！}
+\DescRef{\LabelBase.cmd.listofeachtoc}、也未用
+\DescRef{\LabelBase.cmd.listoftoc} 或
+\DescRef{\LabelBase.cmd.listoftoc*} 输出内容列表，则应显式执行这些钩子。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{tocbasic@\PName{extension}@before@hook}%
+  \Macro{tocbasic@\PName{extension}@after@hook}
+\end{Declaration}
+对于具有相应文件 \PName{extension} 的 TOC 文件，这些钩子在
+\DescRef{\LabelBase.cmd.tocbasic@@before@hook} 之后、或
+\DescRef{\LabelBase.cmd.tocbasic@@after@hook} 之前直接执行。文档类
+\textnote{注意！}和宏包作者在任何情况下都不应更改它们！若既未用
+\textnote{注意！} \DescRef{\LabelBase.cmd.listofeachtoc}、也未用
+\DescRef{\LabelBase.cmd.listoftoc} 或
+\DescRef{\LabelBase.cmd.listoftoc*} 输出内容列表，只要这些钩子已定义，仍应调用。这些
+命令可以未定义。%
+\iffalse % With current LaTeX you can simply use \@ifundefined
+适当的检验方法见 \DescRef{scrbase.cmd.Ifundefinedorrelax}%
+\IndexCmd{Ifundefinedorrelax}，载于 \autoref{sec:scrbase.if},
+\DescPageRef{scrbase.cmd.Ifundefinedorrelax}。%
+\fi%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{tocbasic@listhead}\Parameter{title}
+\end{Declaration}
+\DescRef{\LabelBase.cmd.listoftoc} 和
+\DescRef{\LabelBase.cmd.listofeachtoc} 用此命令设置内容列表标题。标题可以是
+\Package{tocbasic} 宏包的默认标题，也可以是自定义定义。若自行定义标题命令，也可使用
+\Macro{tocbasic@listhead}。此时，应在使用 \Macro{tocbasic@listhead} 之前把
+\Macro{@currext}\important{\Macro{@currext}}\IndexCmd{@currext} 定义为相应 TOC
+文件的扩展名。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{tocbasic@listhead@\PName{extension}}\Parameter{title}
+\end{Declaration}
+此命令在 \DescRef{\LabelBase.cmd.tocbasic@listhead} 中用于设置各标题、可选目录
+条目和页眉（若已定义）。否则由 \DescRef{\LabelBase.cmd.tocbasic@listhead} 在使用前
+定义它们。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{tocbasic@addxcontentsline}%
+  \Parameter{extension}\Parameter{level}\Parameter{number}\Parameter{text}%
+  \Macro{nonumberline}
+\end{Declaration}
+\ChangedAt{v3.12}{\Package{tocbasic}} \Macro{tocbasic@addxcontentsline}
+命令在给定 \PName{extension} 的 TOC 文件中创建指定层级的条目。条目是否编号取决于
+\PName{number} 参数是否为空。为空时，\PName{text} 前不加任何参数地冠以
+\Macro{nonumberline}；否则照常使用带 \PName{number} 参数的
+\DescRef{\LabelBase.cmd.numberline}。
+
+\Macro{nonumberline} 命令在 \DescRef{\LabelBase.cmd.listoftoc}（见
+\autoref{sec:\LabelBase.toc},
+\DescPageRef{\LabelBase.cmd.listoftoc}）内部根据 \PValue{numberline} 功能（见
+\autoref{sec:\LabelBase.toc},
+\DescPageRef{\LabelBase.cmd.setuptoc}）被重定义。因此，更改此功能会在下一次
+\LaTeX{} 编译时立即引起相应 TOC 的更改。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{tocbasic@DependOnPenaltyAndTOCLevel}\Parameter{entry level}%
+  \Macro{tocbasic@SetPenaltyByTOCLevel}\Parameter{entry level}
+\end{Declaration}
+\ChangedAt{v3.20}{\Package{tocbasic}} \PValue{tocline} 内容列表样式（见
+\autoref{sec:\LabelBase.tocstyle}）在每条条目末尾经
+\Macro{tocbasic@SetPenaltyByTOCLevel} 设置一个 \Macro{penalty}，使条目后不能分页。
+所选具体值取决于 \PName{entry level}。
+
+条目开头，用 \Macro{tocbasic@DependOnPenaltyAndTOCLevel} 根据
+\Macro{lastpenalty} 和当前 \PName{entry level} 执行
+\Option{onstartlowerlevel}、\Option{onstartsamelevel} 或
+\Option{onstarthigherlevel} 样式选项的值。默认前两者在垂直模式下执行时允许分页。
+
+兼容 \PValue{tocline} 样式的开发者应复制此行为。为此可借助这些内部宏。%
+\EndIndexGroup
+
+
+\section{完整示例}
+\seclabel{example}
+
+本节给出一个完整示例：如何用 \Package{tocbasic} 定义自己的浮动环境，包括关联的
+内容列表以及与 \KOMAScript{} 的集成。本示例使用内部命令，即名称中含 “\texttt{@}”。
+这意味着\textnote{注意}，必须把代码放入宏包或文档类，或置于
+\Macro{makeatletter}\important[i]{\Macro{makeatletter}\\\Macro{makeatother}}%
+\IndexCmd{makeatletter} 和 \Macro{makeatother}\IndexCmd{makeatother} 之间。
+
+首先\textnote{environment}，需要一个新的浮动环境。用以下命令即可轻松实现：
+\begin{lstcode}
+  \newenvironment{remarkbox}{%
+    \@float{remarkbox}%
+  }{%
+    \end@float
+  }
+\end{lstcode}
+新环境名为 \Environment{remarkbox}。
+
+每个\textnote{placement} 浮动环境都有默认位置。由一个或多个常见位置选项组成：
+\PValue{b}、\PValue{h}、\PValue{p}、\PValue{t}。
+\begin{lstcode}
+  \newcommand*{\fps@remarkbox}{tbp}
+\end{lstcode}
+新浮动环境默认只置于页面顶部、页面底部或单独页面。
+
+浮动\textnote{type} 环境还有 1 到 31 之间的数值浮动类型。浮动类型中活动位相同的
+环境不能改变彼此顺序。图和表通常用类型~1 和 2。因此源码中晚于表出现的图，可能早于表
+输出，反之亦然。
+\begin{lstcode}
+  \newcommand*{\ftype@remarkbox}{4}
+\end{lstcode}
+新环境浮动类型~4，因此它可以越过图和其他浮动体，也可被它们越过。
+
+浮动环境的\textnote{number} 题注也有编号。
+\begin{lstcode}
+  \newcounter{remarkbox}
+  \newcommand*{\remarkboxformat}{%
+    Remark~\theremarkbox\csname autodot\endcsname}
+  \newcommand*{\fnum@remarkbox}{\remarkboxformat}
+\end{lstcode}
+这里先定义一个新计数器，独立于章节或其他结构层级的计数器。\LaTeX{} 自身还以
+阿拉伯数字为默认输出定义 \Macro{theremarkbox}。随后用它定义计数器的格式化输出。
+该格式化输出又定义为一个浮点数，供 \DescRef{\LabelBase.cmd.caption} 命令使用。
+
+浮动\textnote{文件名扩展名}环境有自己的内容列表，这些列表需要一个以
+\Macro{jobname} 命名的辅助文件和一个文件扩展名：
+\begin{lstcode}
+  \newcommand*{\ext@remarkbox}{lor}
+\end{lstcode}
+文件扩展名采用 “\File{lor}”。
+
+至此浮动环境可工作了。但内容列表仍缺失。为不必自行实现，我们使用
+\Package{tocbasic} 宏包。在文档导言区用
+\begin{lstcode}
+  \usepackage{tocbasic}
+\end{lstcode}
+加载；文档类或宏包作者则改用
+\begin{lstcode}
+  \RequirePackage{tocbasic}
+\end{lstcode}
+。
+
+现在\textnote{扩展名}把文件名扩展名注册到 \Package{tocbasic} 宏包：
+\begin{lstcode}
+  \addtotoclist[float]{lor}
+\end{lstcode}
+我们用 \PValue{float} 作为归属者，使 \KOMAScript{} 文档类中与浮动环境列表相关的
+所有选项也适用于新内容列表。
+
+接下来\textnote{title}，为此内容列表定义标题：
+\begin{lstcode}
+  \newcommand*{\listoflorname}{List of Remarks}
+\end{lstcode}
+处理多语言时，通常先定义英文标题，再借助 \Package{scrbase} 宏包为其他想支持的
+语言添加标题。见 \autoref{sec:scrbase.languageSupport}，起始页见
+\autopageref{sec:scrbase.languageSupport}。
+
+现在\textnote{entry}，只需定义内容列表中单条条目应有的样子：
+\begin{lstcode}
+  \newcommand*{\l@remarkbox}{\l@figure}
+\end{lstcode}
+这指定备注列表中的条目与图列表中的条目外观完全相同。这是最简单的方案。更明确的
+定义如下：
+\begin{lstcode}
+  \DeclareTOCStyleEntry[level=1,indent=1em,numwidth=1.5em]%
+                       {tocline}{remarkbox}
+\end{lstcode}
+
+还\textnote{chapter entry}希望章节条目影响内容列表。
+\begin{lstcode}
+  \setuptoc{lor}{chapteratlist}
+\end{lstcode}
+设置此属性后，在使用 \KOMAScript{} 文档类及其他支持此属性的文档类时即允许此行为。
+遗憾的是标准文档类不支持。
+
+本\textnote{list of remarks}示例应已足够。用户现在可用 \KOMAScript{} 文档类或
+\DescRef{\LabelBase.cmd.setuptoc} 的相应选项选择不同标题类型（例如目录中带或不带
+条目、带或不带编号）。但用一条简单的
+\begin{lstcode}
+  \newcommand*{\listofremarkboxes}{\listoftoc{lor}}
+\end{lstcode}
+可进一步简化使用。
+
+如所见，仅有五行单行命令，其中真正必要的只有三四行，用于关联内容列表。尽管如此，
+新备注列表已能把编号和无编号条目都放入目录。标题可用更低的分节层级。
+\KOMAScript{} 文档类、标准文档类以及显式支持 \Package{tocbasic} 的所有文档类都会
+设置页眉。支持的文档类甚至在每个新的 \DescRef{maincls.cmd.chapter} 处都顾及此新
+备注列表。即使用 \Package{babel} 更改当前语言，也会纳入备注列表。
+
+当然\textnote{additional features}，宏包作者可添加更多功能。例如可显式向用户提供
+隐藏 \DescRef{\LabelBase.cmd.setuptoc} 的选项；或在讲解相应功能时引用
+\Package{tocbasic} 手册。这样做的好处是，用户可自动受益于 \Package{tocbasic} 未来
+的任何扩展。但若不想让用户知道关键术语使用了 \File{lor} 文件扩展名，则
+\begin{lstcode}
+  \newcommand*{\setupremarkboxes}{\setuptoc{lor}}
+\end{lstcode}
+足以把作为参数传给 \Macro{setupremarkboxes} 的功能列表，设置为 \File{lor} 文件
+扩展名的功能列表。
+
+\section{仅用一个命令完成一切}
+\seclabel{declarenewtoc}
+
+上一节示例表明，\Package{tocbasic} 让定义自带内容列表的浮动环境变得容易。本节展示
+如何更简单。
+
+\begin{Declaration}
+  \Macro{DeclareNewTOC}\OParameter{options}\Parameter{extension}
+\end{Declaration}
+此命令\ChangedAt{v3.06}{\Package{tocbasic}} 在单步内声明由 \Package{tocbasic}
+控制的新内容列表、其标题及条目描述。还可选择同时定义浮动和非浮动环境。在这两类环境
+内部，\DescRef{\LabelBase.cmd.caption}%
+\important{\DescRef{\LabelBase.cmd.caption}}\IndexCmd{caption} 为新内容列表创建
+条目。也可使用 \KOMAScript{} 扩展
+\DescRef{\LabelBase.cmd.captionabove}\important[i]{%
+  \DescRef{\LabelBase.cmd.captionabove}\\
+  \DescRef{\LabelBase.cmd.captionbelow}}、
+\DescRef{\LabelBase.cmd.captionbelow} 和
+\DescRef{maincls.env.captionbeside}（见 \autoref{sec:maincls.floats}）。
+
+\PName{extension} 参数是代表该内容列表的 TOC 文件扩展名，如
+\autoref{sec:\LabelBase.basics} 所述。此参数必填，不能为空！
+
+\PName{options} 参数是逗号分隔列表，类型与例如
+\DescRef{maincls.cmd.KOMAoptions}（见 \autoref{sec:typearea.options}）相同。
+但\textnote{注意！}这些选项不能用
+\DescRef{maincls.cmd.KOMAoptions}\IndexCmd{KOMAoptions} 设置！所有可用选项概览见
+\autoref{tab:\LabelBase.DeclareNewTOC-options}。
+
+若\ChangedAt{v3.20}{\Package{tocbasic}}未使用 \Option{tocentrystyle} 选项，则在
+需要时使用 \PValue{default} 样式。该样式信息见 \autoref{sec:\LabelBase.tocstyle}。
+若不想为内容列表条目定义命令，可用空参数，即 \OptionValue{tocentrystyle}{} 或
+\OptionValue{tocentrystyle}{\PParameter{}}。
+
+根据\ChangedAt{v3.20}{\Package{tocbasic}}%
+\ChangedAt{v3.21}{\Package{tocbasic}} 内容列表条目的样式，可把所选样式的所有有效
+属性作为 \PName{options} 的一部分设置。为此须给
+\autoref{tab:\LabelBase.tocstyle.attributes}（起始页
+\autopageref{tab:\LabelBase.tocstyle.attributes}）所列属性名加前缀
+\PValue{tocentry}。之后随时可用
+\DescRef{\LabelBase.cmd.DeclareTOCStyleEntry}%
+\IndexCmd{DeclareTOCStyleEntry}%
+\important{\DescRef{\LabelBase.cmd.DeclareTOCStyleEntry}} 更改条目样式。样式更多
+信息见 \autoref{sec:\LabelBase.tocstyle},
+\DescPageRef{\LabelBase.cmd.DeclareTOCStyleEntry}。%
+%
+\begin{desclist}
+  \renewcommand*{\abovecaptionskipcorrection}{-\normalbaselineskip}%
+  \desccaption[{\Macro{DeclareNewTOC} 命令的选项}]{%
+    \Macro{DeclareNewTOC}\ChangedAt{v3.06}{\Package{tocbasic}} 命令的
+    选项%
+    \labelofbase[tab]{DeclareNewTOC-options}%
+  }{%
+    \Macro{DeclareNewTOC} 命令的选项（\emph{续}）%
+  }%
+  \entry{\OptionVName{atbegin}{commands}%
+    \ChangedAt{v3.09}{\Package{tocbasic}}}{%
+    \PName{commands} 在浮动或非浮动环境开头执行。%
+  }%
+  \entry{\OptionVName{atend}{commands}%
+    \ChangedAt{v3.09}{\Package{tocbasic}}}{%
+    \PName{commands} 在浮动或非浮动环境末尾执行。%
+  }%
+  \entry{\OptionVName{category}{string}}{%
+    \ChangedAt{v3.27}{\Package{tocbasic}}%
+    此选项可用作 \OptionVName{owner}{string} 的同义词。%
+  }%
+  \entry{\OptionVName{counterwithin}{\LaTeX{} counter}}{%
+    定义新浮动或非浮动环境时，还会创建新计数器
+    \Counter{\PName{type}}（见选项
+    \Option{type}）。可用同样方式让此计数器依赖另一个
+    \PName{\LaTeX{} counter}，例如
+    \Class{book} 文档类中 \Counter{figure} 计数器依赖
+    \Counter{chapter} 计数器。\ChangedAt{v3.35}{\Package{tocbasic}} 对设置
+    \OptionValue{counterwithin}{chapter} 的带
+    \DescRef{maincls.cmd.chapter}\IndexCmd{chapter} 文档类，仅在正文部分
+    （见 \DescRef{maincls.cmd.frontmatter}\IndexCmd{frontmatter}、
+    \DescRef{maincls.cmd.mainmatter} 和
+    \DescRef{maincls.cmd.backmatter}\IndexCmd{backmatter}，位于
+    \autoref{sec:maincls.separation}, \DescPageRef{maincls.cmd.frontmatter}）
+    且仅当输出时计数器 \Counter{chapter}\IndexCounter{chapter} 大于
+    零。对无 \DescRef{maincls.cmd.chapter} 的文档类，
+    相应地适用于 \OptionValue{counterwithin}{section} 设置
+    和计数器
+    \Counter{section}\IndexCounter{section}\IndexCmd{section}。%
+  }%
+  \entry{\Option{float}}{%
+    若设置，定义一个新内容列表和一个浮动环境，二者均名为 \PName{type}；并定义
+    一个用于双栏浮动体、名为 \PName{type*} 的环境。%
+  }%
+  \entry{\OptionVName{floatpos}{float positions}}{%
+    每个浮动环境都有默认 \PName{float positions}，可经浮动环境的可选参数更改。
+    语法与语义与标准浮动环境相同。若未使用此选项，默认 \PName{float
+      positions} 为 “\texttt{tbp}”，即 \emph{top}、\emph{bottom}、
+    \emph{page}。%
+  }%
+  \entry{\OptionVName{floattype}{number}}{%
+    每个浮动环境都有一个 \PName{number}。仅设置不同位的浮动环境可互相移动越过。
+    \Environment{figure} 和 \Environment{table} 浮动环境通常类型为 1 和 2，故可
+    互相越过。数值浮动类型可取 1 至 31。若设置了公共位，则浮动类型不能重排。未给
+    浮动类型时，使用最大可能的单位类型 16。%
+  }%
+  \entry{\Option{forcenames}}{%
+    若设置，即使名称此前已定义也仍重新定义。%
+  }%
+  \entry{\OptionVName{hang}{length}}{%
+    \ChangedAt{v3.20}{\Package{tocbasic}}%
+    \ChangedAt{v3.21}{\Package{tocbasic}}%
+    此选项自 \KOMAScript~3.20 起弃用。取而代之，内容列表\index{content
+      list>entry} 条目的悬挂缩进量取决于 \Option{tocentrystyle} 选项所给 TOC 条目
+    样式的属性。\KOMAScript{} 样式提供 \PValue{numwidth} 属性。若所用样式有此
+    属性，\Macro{DeclareNewTOC} 以默认 1.5\Unit{em} 初始化它。可用
+    \OptionVName{tocentrynumwidth}{value} 方便地更改 \PName{value}。例如
+    \KOMAScript{} 文档类用 \OptionValue{tocentrynumwidth}{2.3em}。%
+  }%
+  \entry{\OptionVName{indent}{length}}{%
+    \ChangedAt{v3.20}{\Package{tocbasic}}%
+    \ChangedAt{v3.21}{\Package{tocbasic}}%
+    此选项自 \KOMAScript~3.20 起弃用。取而代之，内容列表\index{content list>entry}
+    条目的缩进量取决于 \Option{tocentrystyle} 选项所给 TOC 条目样式的属性。
+    \KOMAScript{} 样式提供 \PValue{indent} 属性。若所用样式有此属性，
+    \Macro{DeclareNewTOC} 以默认 1\Unit{em} 初始化它。可用
+    \OptionVName{tocentryindent}{value} 方便地更改 \PName{value}。例如
+    \KOMAScript{} 文档类用 \OptionValue{tocentrynumwidth}{1.5em}。%
+  }%
+  \entry{\OptionVName{level}{number}}{%
+    \ChangedAt{v3.20}{\Package{tocbasic}}%
+    \ChangedAt{v3.21}{\Package{tocbasic}}%
+    此选项自 \KOMAScript~3.20 起弃用。取而代之，内容列表\index{content list>entry}
+    条目的层级取决于 \Option{tocentrystyle} 选项所给 TOC 条目样式的属性。不过所有
+    样式都有 \PValue{level} 属性，\Macro{DeclareNewTOC} 以默认值 1 初始化它。可用
+    \OptionVName{tocentrylevel}{value} 方便地更改 \PName{value}。%
+  }%
+  \entry{\OptionVName{listname}{title}}{%
+    每个内容列表都有标题，可用此选项指定。若未指定选项，标题为 “List of
+    \PName{entry type}”（见 \Option{types} 选项），其中 \PName{entry type} 首字母
+    大写。它还用此值定义 \Macro{list\PName{entry type}name} 宏，可随时更改。但仅当
+    该宏尚未定义、或同时设置了 \Option{forcenames} 选项时才定义。%
+  }%
+  \entry{\OptionVName{name}{entry name}}{%
+    内容列表条目的可选前缀，以及浮动或非浮动环境中的标签（见 \Option{float} 和
+    \Option{nonfloat} 选项），都需要为条目指定 \PName{entry name}。若未给
+    \PName{entry name}，则使用 \PValue{type}（见 \Option{type} 选项）首字母大写后
+    的值。它还用此值定义 \Macro{\PName{entry
+        type}name} 宏，可随时更改。但仅当该宏尚未定义、或同时设置了
+    \Option{forcenames} 选项时才定义。%
+  }%
+  \entry{\Option{nonfloat}}{%
+    若设置，不仅定义内容列表，还定义非浮动环境
+    \Environment{\PName{entry type}-}（见 \Option{type} 选项），其用法类似浮动环境，
+    但不会从使用处移走。%
+  }%
+  \entry{\OptionVName{owner}{string}}{%
+    每个新内容列表在 \Package{tocbasic} 中都有归属者（见
+    \autoref{sec:\LabelBase.basics}）。可在此指定。若未指定归属者，则用归属者
+    “\PValue{float}”。\KOMAScript{} 文档类用此归属者管理图列表和表列表。%
+  }%
+  \entry{\OptionVName{setup}{list of attributes}}{%
+    \ChangedAt{v3.25}{\Package{tocbasic}}%
+    \PName{list of attributes} 用 \DescRef{\LabelBase.cmd.setuptoc} 设置。注意，要
+    在逗号分隔列表中指定多个属性，必须把该列表置于花括号之间。%
+  }%
+  \entry{\OptionVName{tocentrystyle}{TOC-entry style}}{%
+    \ChangedAt{v3.20}{\Package{tocbasic}}%
+    \PName{TOC-entry style} 指定应用于与 \PName{extension} 对应的内容列表所有
+    条目的样式。条目层级名由 \Option{type} 选项给出。除本表选项外，
+    \PName{TOC-entry style} 的所有属性都可用作选项。为此须给此类属性名加前缀
+    \PValue{tocentry}。例如可用 \Option{tocentrylevel} 选项更改条目的数值层级。样式
+    及其属性更多信息见 \autoref{sec:\LabelBase.tocstyle}，起始页
+    \autopageref{sec:\LabelBase.tocstyle}。%
+  }%
+  \entry{\OptionVName{tocentry\PName{style-option}}{value}}{%
+    \ChangedAt{v3.20}{\Package{tocbasic}}%
+    取决于 \Option{tocentrystyle} 所给 \PName{TOC-entry style} 的附加选项。
+    TOC 条目样式的更多信息见 \autoref{sec:\LabelBase.tocstyle},
+    \autopageref{sec:\LabelBase.tocstyle}。可作为 \PName{style-option} 使用的
+    \Package{tocbasic} 预定义 TOC 条目样式属性，见
+    \autoref{tab:\LabelBase.tocstyle.attributes},
+    \autopageref{tab:\LabelBase.tocstyle.attributes}。%
+  }%
+  \entry{\OptionVName{type}{entry type}}{%
+    设置新声明内容列表的类型。\PName{entry type} 还用作各种宏以及可能的环境和
+    计数器的基名。因此应仅由字母组成。若未使用此选项，则把必填参数中的文件
+    \PName{extension} 用作 \PName{entry type}。%
+  }%
+  \entry{\OptionVName{types}{string}}{%
+    若干位置需要 \PName{entry type} 的复数形式。若未给复数，则使用
+    \PValue{entry type} 加后缀 “s” 的值。%
+  }%
+  \entry{\OptionVName{unset}{list of attributes}}{%
+    \ChangedAt{v3.25}{\Package{tocbasic}}%
+    \PName{list of attributes} 用 \DescRef{\LabelBase.cmd.unsettoc} 取消设置。注意，
+    要指定逗号分隔的属性列表，必须把该列表置于花括号之间。%
+  }%
+\end{desclist}
+
+\begin{Example}
+  用 \Macro{DeclareNewTOC} 可显著缩短
+  \autoref{sec:\LabelBase.example} 中的示例：
+\begin{lstcode}
+  \DeclareNewTOC[%
+    type=remarkbox,%
+    types=remarkboxes,%
+    float,% define a floating environment
+    floattype=4,%
+    name=Remark,%
+    listname={List of Remarks}%
+  ]{lor}
+  \setuptoc{lor}{chapteratlist}
+\end{lstcode}
+  除 \Environment{remarkbox} 和 \Environment{remarkbox*} 环境外，还定义
+  \Counter{remarkbox} 计数器；用于题注的命令 \Macro{theremarkbox}、
+  \Macro{remarkboxname}、\Macro{remarkboxformat}；用于备注列表的命令
+  \Macro{listremarkboxnames}、\Macro{listofremarkboxes}；以及若干依赖文件名
+  扩展名 \File{lor} 的内部命令。若宏包应为浮动类型使用默认值，可省略
+  \Option{floattype} 选项。若指定 \Option{nonfloat} 选项，还将定义非浮动环境
+  \Environment{remarkbox-}，其内部可使用
+  \DescRef{\LabelBase.cmd.caption}\IndexCmd{caption}。
+  \hyperref[tab:\LabelBase.comparison]{图~\ref*{tab:\LabelBase.comparison}}
+  把示例 \Environment{remarkbox} 环境的命令、计数器和环境与图的命令、计数器和环境
+  做了比较。%
+  \begin{table}
+    \centering
+    \caption{示例 \Environment{remarkbox} 环境与
+      \Environment{figure} 环境的比较}
+    \labelofbase[tab]{comparison}
+    \begin{tabularx}{\textwidth}{ll>{\raggedright}p{6em}X}
+      \toprule
+      \Environment{remarkbox} & \Environment{figure}
+      & \Macro{DeclareNewTOC} 的选项 & 简述 \\[1ex]
+      \midrule
+      \Environment{remarkbox} & \Environment{figure}
+      & \Option{type}, \Option{float}
+      & 相应类型的浮动环境\\[1ex]
+      \Environment{remarkbox*} & \Environment{figure*}
+      & \Option{type}, \Option{float}
+      & 相应类型的跨栏浮动环境\\[1ex]
+      \Counter{remarkbox} & \Counter{figure}
+      & \Option{type}, \Option{float}
+      & \DescRef{\LabelBase.cmd.caption} 使用的计数器\\[1ex]
+      \Macro{theremarkbox} & \Macro{thefigure}
+      & \Option{type}, \Option{float}
+      & 相应计数器的输出命令\\[1ex]
+      \Macro{remarkboxformat} & \DescRef{maincls.cmd.figureformat}
+      & \Option{type}, \Option{float}
+      & 由 \DescRef{\LabelBase.cmd.caption} 使用的相应计数器的格式化命令
+        \\[1ex]
+      \Macro{remarkboxname} & \Macro{figurename}
+      & \Option{type}, \Option{float}, \Option{name}
+      & 用于 \DescRef{\LabelBase.cmd.caption} 标签中的名称\\[1ex]
+      \Macro{listofremarkboxes} & \DescRef{maincls.cmd.listoffigures}
+      & \Option{types}, \Option{float}
+      & 显示相应环境列表的命令\\[1ex]
+      \Macro{listremarboxname} & \Macro{listfigurename}
+      & \Option{type}, \Option{float}, \Option{listname}
+      & 相应列表的标题文字 \\[1ex]
+      \Macro{fps@remarkbox} & \Macro{fps@figure}
+      & \Option{type}, \Option{float}, \Option{floattype}
+      & 用于维持顺序的数值浮动类型\\[1ex]
+      \File{lor} & \File{lof}
+      &
+      & 相应列表 TOC 文件的文件名扩展名 \\
+      \bottomrule
+    \end{tabularx}
+  \end{table}
+
+  下面是该示例环境的一种可能用法：
+\begin{lstcode}
+  \begin{remarkbox}
+    \centering
+    The same thing should always be typeset in the same way
+    and with the same appearance.
+    \caption{First Law of Typography}
+    \label{rem:typo1}
+  \end{remarkbox}
+\end{lstcode}
+  含此环境的示例页面片段可能如下：
+  \begin{center}\footnotesize
+    \begin{tabular}
+      {|!{\hspace{.1\linewidth}}p{.55\linewidth}!{\hspace{.1\linewidth}}|}
+      \\
+      \centering
+      The same thing should always be typeset in the same way
+      and with the same appearance.\\[\abovecaptionskip]
+      {%
+        \usekomafont{caption}\footnotesize{\usekomafont{captionlabel}%
+          Remark 1: }First Law of Typography
+      }\\
+    \end{tabular}%
+  \end{center}%
+\end{Example}
+
+旧版 \Package{hyperref} 宏包的用户应始终使用 \Option{listname} 选项。否则可能因
+\Package{hyperref} 通常对 \Macro{MakeUppercase}\IndexCmd{MakeUppercase} 命令存在
+问题而得到错误消息；该命令用于把 \Option{types} 首字母转为大写。当然更好的做法是
+使用最新版 \Package{hyperref} 和最新版 \LaTeX{}。%
+\EndIndexGroup
+
+\section{（浮动）环境的题注}
+\seclabel{caption}
+
+如\ChangedAt{v3.46}{\Package{tocbasic}} 上一节所述，
+\DescRef{\LabelBase.cmd.DeclareNewTOC} 命令也可用于定义新的浮动和非浮动环境，其用
+\DescRef{\LabelBase.cmd.caption} 设置的标题会自动录入相应目录。tocbasic 还为此提供
+了一些扩展。
+
+请注意，本节所述所有功能都需要 2022/06/01 版的
+\LaTeX{}\textnote{\LaTeX{} 2022/06/01}。因此旧版 LaTeX 不具备这些功能！
+
+\textnote{\Package{caption}}\IndexPackage{caption}%
+此处应注意，本节记录的功能目前在使用 caption 宏包时也可工作。已用 caption 宏包
+2023/08/05 v3.6o 版测试。但一般而言，若使用任何提供或修改
+\DescRef{\LabelBase.cmd.caption} 或
+\DescRef{\LabelBase.cmd.captionof} 的宏包，或使用以与标准文档类或 KOMA script
+文档类不兼容的方式提供 \DescRef{\LabelBase.cmd.caption} 的文档类，不建议依赖本节
+所述任何功能。例如使用前述 caption 宏包时，应改用其手册记录的功能。见
+\cite{package:caption.engl}。
+
+\begin{Declaration}
+  \OptionValue{captionposition}{top}
+  \OptionValue{captionposition}{bottom}
+  \OptionVName{captionabove}{Boolean value}
+  \OptionVName{captionbelow}{Boolean value}
+\end{Declaration}
+默认情况下，题注上下方间距按适配对象下方题注选取，例如图片或表格下方。这对应于
+设置 \OptionValue{captionposition}{bottom} 或同义设置
+\OptionValue{captionabove}{false} 或 \OptionValue{captionbelow}{true}。
+\OptionValue{captionposition}{top}、\OptionValue{captionabove}{true} 或
+\OptionValue{captionbelow}{false} 设置也可用于自动交换间距，使之适配对象上方标题。
+选择在调用 \DescRef{\LabelBase.cmd.caption} 或
+\DescRef{\LabelBase.cmd.captionof} 时进行，前提是
+\DescRef{\LabelBase.cmd.caption} 补丁已激活。见
+\autoref{sec:\LabelBase.standardclasses} 中 enablepatch 选项，起始页
+\autopageref{sec:\LabelBase.standardclasses}。
+
+请注意，这些选项不是 \KOMAScript{} 选项。因此不能用
+\DescRef{maincls.cmd.KOMAoptions} 或
+\DescRef{maincls.cmd.KOMAoption} 设置。相反，加载 \Package{tocbasic} 时，它们作为
+\Macro{usepackage} 的可选参数提供——文档类和宏包作者则用
+\Macro{RequirePackage}。作为弥补，可用不同选项多次加载宏包。也可在文档内部随时用
+\verb|\SetKeys[tocbasic]|\Parameter{options} 设置。
+
+仅 \PValue{true}%
+\IndexOption[indexmain]{captionabove~=\KValue{true}}%
+\IndexOption[indexmain]{captionbelow~=\KValue{true}} 或 \PValue{false}%
+\IndexOption[indexmain]{captionabove~=\KValue{false}}%
+\IndexOption[indexmain]{captionbelow~=\KValue{false}} 允许作为
+\PName{Boolean value}。不带值使用 \Option{captionabove} 或
+\Option{captionbelow} 等价于
+\OptionValue{captionabove}{true} 或 \OptionValue{captionbelow}{true}。
+
+作为一项特殊功能，\Package{tocbasic} 还为借助
+\DescRef{\LabelBase.cmd.DeclareNewTOC} 定义的所有环境，定义以环境名为前缀的相应
+选项，例如 \KOMAScript{} 文档类中为 \Environment{figure} 和
+\Environment{table} 环境提供的
+\OptionValue{figurecaptionposition}{value}%
+\IndexOption[indexmain]{figurecaptionposition~=\KValue{top}}%
+\LabelOptionValue{figurecaptionposition}{top}%
+\IndexOption[indexmain]{figurecaptionposition~=\KValue{bottom}}%
+\LabelOptionValue{figurecaptionposition}{bottom},
+\OptionVName{figurecaptionabove}{Boolean value}%
+\IndexOption[indexmain]{figurecaptionabove~=\PName{Boolean value}},
+\OptionVName{figurecaptionbelow}{Boolean value}%
+\IndexOption[indexmain]{figurecaptionbelow~=\PName{Boolean value}},
+\OptionValue{tablecaptionposition}{value}%
+\IndexOption[indexmain]{tablecaptionposition~=\KValue{top}}%
+\LabelOptionValue{tablecaptionposition}{top}%
+\IndexOption[indexmain]{tablecaptionposition~=\KValue{bottom}}%
+\LabelOptionValue{tablecaptionposition}{bottom},
+\OptionVName{tablecaptionabove}{value}%
+\LabelOption{tablecaptionabove}%
+\IndexOption[indexmain]{tablecaptionabove~=\PName{Boolean value}}
+\OptionVName{tablecaptionbelow}{value}%
+\IndexOption[indexmain]{tablecaptionbelow~=\PName{Boolean value}}
+环境提供的上述选项。除上面为 \Option{captionposition}、\Option{captionabove}、
+\Option{captionbelow} 指定的值外，还允许 \PName{value} \PValue{default}。它停用
+相应环境的显式设置，重新使用通用选项 \Option{captionposition}、\Option{captionabove}
+或 \Option{captionbelow} 的设置。
+\EndIndexGroup
+
+\begin{Declaration}
+  \Macro{caption}\OParameter{entry}\Parameter{title}
+  \Macro{captionbelow}\OParameter{entry}\Parameter{title}
+  \Macro{captionabove}\OParameter{entry}\Parameter{title}
+\end{Declaration}%
+如 \DescRef{\LabelBase.option.captionposition} 选项所述，浮动环境以及可用
+\DescRef{\LabelBase.cmd.DeclareNewTOC} 定义的非浮动环境，通常用 \Macro{caption}
+提供题注。借助 \Package{tocbasic} 和上述选项，可设置题注间距取自对象上方还是下方。
+但由于这仅在 \Package{tocbasic} 适当重定义 \Macro{caption} 时有效，另有
+\Macro{captionbelow} 和 \Macro{captionabove} 命令。即使相应补丁未激活，即
+\Macro{caption} 不响应 \Option{captionposition}、\Option{captionabove}、
+\Option{captionbelow} 选项，这两条命令通常也能工作。
+%
+\begin{Example}
+  若不想把题注放在表下方，而想放在表上方\Index{table>caption}，因为有些表跨越多页。
+  在标准文档类中只能写：
+\begin{lstcode}
+  \begin{table}
+    \caption{This is an example table}
+    \begin{tabular}{llll}
+      This & is & an & example.\\\hline
+      This & is & an & example.\\
+      This & is & an & example.
+    \end{tabular}
+  \end{table}
+\end{lstcode}
+  于是会得到如下不理想的结果：
+  \begin{ShowOutput}\centering
+    {\usekomafont{caption}{\usekomafont{captionlabel}\tablename~30.2:}
+      This is an example table.}\\
+        \begin{tabular}{llll}
+      This & is & an & example.\\\hline
+      This & is & an & example.\\
+      This & is & an & example.
+        \end{tabular}
+\end{ShowOutput}
+  使用 {\KOMAScript} 则改写为：
+\begin{lstcode}
+  \begin{table}
+    \captionabove{This is just an example table}
+    \begin{tabular}{llll}
+      This & is & an & example.\\\hline
+      This & is & an & example.\\
+      This & is & an & example.
+    \end{tabular}
+  \end{table}
+\end{lstcode}
+  于是得到：
+  \begin{ShowOutput}\centering
+    {\usekomafont{caption}{\usekomafont{captionlabel}\tablename~30.2:}
+      This is just an example table}\\\vskip\abovecaptionskip
+    \begin{tabular}{llll}
+      This & is & an & example.\\\hline
+      This & is & an & example.\\
+      This & is & an & example.
+    \end{tabular}
+  \end{ShowOutput}
+  既然希望所有表格题注都排在上方，当然也可以使用：
+\begin{lstcode}
+  \usepackage[enablepatch=caption,tablecaptionabove]{tocbasic}
+\end{lstcode}
+  然后可在 \Environment{table} 环境内用 \Macro{caption}，得到与
+  \Macro{captionabove} 相同的结果。使用
+  \OptionValueRef{\LabelBase}{enablepatch}{caption} 对第二个选项
+  \DescRef{\LabelBase.option.tablecaptionabove} 正常工作很重要。因此
+  \KOMAScript{} 文档类默认已带此选项加载 \Package{tocbasic}。%
+\end{Example}
+\EndIndexGroup
+\ExampleEndFix
+
+\begin{Declaration}
+  \Macro{captionof}\Parameter{float type}\OParameter{entry}%
+  \Parameter{title}%
+  \Macro{captionbelowof}\Parameter{float type}\OParameter{entry}%
+  \Parameter{title}%
+  \Macro{captionaboveof}\Parameter{float type}\OParameter{entry}%
+  \Parameter{title}
+\end{Declaration}%
+与 \Package{caption}\IndexPackage{caption} 和
+\Package{capt-of}\IndexPackage{capt-of} 宏包类似，\Package{tocbasic} 提供
+\Macro{captionof} 命令，可用它在浮动环境之外、甚至另一浮动环境中，为浮动环境放置
+题注并在相应环境列表中加入条目。与 \DescRef{\LabelBase.cmd.caption} 不同，浮动环境
+类型必须作为第一参数指定。
+
+此外，\Package{tocbasic} 还提供 \Macro{captionaboveof} 命令。它们类似
+\DescRef{\LabelBase.cmd.captionabove} 和
+\DescRef{\LabelBase.cmd.captionbelow}，但带有 \Macro{captionof} 的附加功能和
+参数。
+
+当然，会考虑 \DescRef{\LabelBase.option.captionposition}、
+\DescRef{\LabelBase.option.captionabove} 或
+\DescRef{\LabelBase.option.captionbelow} 选项的 \PValue{heading} 和
+\PValue{signature} 设置，以及用 \DescRef{\LabelBase.cmd.DeclareNewTOC} 定义的环境
+的相应单独选项，以设置对象上方或下方题注的间距。
+\begin{Example}
+  假设想创建一个表格和图片并排的浮动对象。由于没有混合浮动环境，主要使用
+  \Environment{figure} 环境：
+\begin{lstcode}
+  \begin{figure}
+    \begin{minipage}{.5\linewidth}
+      \centering
+      \rule{4cm}{5cm}
+      \caption{A rectangle}\label{fig:rechteck}
+    \end{minipage}%
+    \begin{minipage}{.5\linewidth}
+      \centering
+      \captionaboveof{table}
+      [Measure of the rectangle in
+        figure~\ref{fig:rechteck}]%
+      {Rectangle measure}
+      \label{tab:rechteck}
+      \begin{tabular}{ll}
+        Width:  & 4\,cm\\
+        Height: & 5\,cm
+      \end{tabular}
+    \end{minipage}
+  \end{figure}
+\end{lstcode}
+  用两个 \Environment{minipage} 环境把图和表并排放置。第一个
+  \Environment{minipage} 结束后的\textnote{注意！}百分号很重要。没有它，
+  \Environment{minipage} 环境之间会出现多余间距。
+
+  图题注用 \DescRef{\LabelBase.cmd.caption} 创建。表题注用
+  \Macro{captionaboveof} 创建，第一参数为 \PValue{table}。因此
+  \Package{tocbasic} 知道这是一个表题注，尽管它位于
+  \Environment{figure} 环境内部。
+
+  \Macro{captionaboveof} 的可选参数在表列表中创建条目。若无可选参数，最终必填参数
+  指定的题注也会用于表列表。虽然此题注文字对环境本身足够，但在表列表中意义不大。因此
+  用可选参数为表列表指定不同标题。
+  \autoref{fig:\LabelBase.captionaboveof} 展示示例代码的结果。%
+\begin{figure}
+%  \centering
+%  \caption
+  \KOMAoptions{captions=bottombeside}%
+  \setcapindent{0pt}%
+  \begin{captionbeside}
+    [{示例：在另一浮动环境内使用 \Macro{captionaboveof}}]
+    {示例：在另一浮动环境内使用 \Macro{captionaboveof}
+      \label{fig:\LabelBase.captionaboveof}}
+    [l]
+  \begin{minipage}[b]{.66\linewidth}%
+  \raisebox{\depth}{\fbox{\KOMAoptions{captions=oneline}%
+    \begin{minipage}{.5\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \centering
+      \rule{4cm}{5cm}
+      \caption[Example: A rectangle]{A rectangle}\label{fig:\LabelBase.rechteck}
+    \end{minipage}%
+    \begin{minipage}{.5\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \centering
+      \captionaboveof{table}[Example: Measure of the rectangle in
+        figure~\ref{fig:\LabelBase.rechteck}]{Rectangle measure}
+      \label{tab:\LabelBase.rechteck}
+      \begin{tabular}{ll}
+        Width:  & 4\,cm\\
+        Height: & 5\,cm
+      \end{tabular}
+    \end{minipage}}}%
+  \end{minipage}%
+  \end{captionbeside}%
+\end{figure}%
+\end{Example}%
+可用与上图环境内表格相同的方式，生成带题注的非浮动表格。为此
+\Package{tocbasic} 还会尽量防止标题与表格之间分页。但并非所有情况都能保证。因此还应
+使用 \Environment{minipage} 环境，避免题注与表格之间分页。此外，应把
+\Environment{minipage} 环境嵌入 \Environment{flushleft} 环境，既使与周围文字分隔
+悦目，又避免 \Environment{minipage} 环境的段落缩进。当然，直接用环境
+\DescRef{maincls.env.table-}\IndexEnv{table-} 更简便。%
+\EndIndexGroup
+
+
+\section{将 \Package{tocbasic} 与第三方文档类配合使用}
+\seclabel{standardclasses}
+
+\Package{tocbasic} 宏包可与 \KOMAScript{} 之外的文档类配合使用。自
+3.42 版\ChangedAt{v3.42}{\Package{tocbasic}} 起，宏包还提供附加功能以确保与其他
+文档类无缝集成。但请注意，这些新功能仅在标准文档类上经过充分测试，且需要对外部文档类
+做侵入式调整。因此默认设置下均不激活这些功能。而必须通过选项——个别情况下也可通过
+命令——激活后才可用。
+
+这些新选项\emph{不能}用 \DescRef{maincls.cmd.KOMAoptions} 或
+\DescRef{maincls.cmd.KOMAoption} 设置。相反，加载 \Package{tocbasic} 时它们是
+\Macro{usepackage}——文档类和宏包作者则为 \Macro{RequirePackage}——的可选参数。
+作为弥补，可用不同选项多次加载宏包。\textnote{注意！}但这些选项需要
+2022/06/01\textnote{\LaTeX{} 2022/06/01} 及以后的 \LaTeX{} 版本，旧版
+\LaTeX{} 不具备这些新功能。
+
+\begin{Declaration}
+  \OptionVName{enablepatch}{list of patches}
+  \OptionVName{disablepatch}{list of patches}
+\end{Declaration}
+\Option{enablepatch}\ChangedAt{v3.42}{\Package{tocbasic}} 启用所列补丁，
+\Option{disablepatch} 禁用它们。两种情况下，\PName{list of patches} 都是置于单
+花括号内的逗号分隔单个补丁列表。可用补丁列表见
+\autoref{tab:\LabelBase.patches}。两个选项均可多次使用。例如：
+\begin{lstcode}
+  \usepackage[enablepatch=chapter,enablepatch=listoffigures]{tocbasic}
+\end{lstcode}
+等价于
+\begin{lstcode}
+  \usepackage[enablepatch={chapter,listoffigure}]{tocbasic}
+\end{lstcode}
+请注意，第二种情况下必须为取值恰好设置一对花括号。遗漏这些括号将不可避免地导致
+错误消息！
+
+补丁本身在 \verb|\begin{document}| 处执行。因此
+\begin{lstcode}
+  \usepackage[enablepatch=chapter]{tocbasic}
+  \usepackage[enablepatch=listoffigures]{tocbasic}
+\end{lstcode}
+也是可行的，结果相同。
+
+\begin{table}
+  \centering
+  \caption{\Package{tocbasic} 可用补丁}
+  \labelofbase[tab]{patches}
+  \begin{desctabular}
+    \pventry{all}{%
+      \IndexOption{enablepatch~=all}\IndexOption{disablepatch~=all}%
+      激活后，无论个别设置如何，执行所有其他补丁。若加载了 \KOMAScript{}
+      文档类，则这不适用 \PValue{chapter}。%
+    }%
+    \pventry{caption}{%
+      \ChangedAt{v3.46}{\Package{tocbasic}}%
+      \IndexOption{enablepatch~=caption}\IndexOption{disablepatch~=caption}%
+      \IndexCmd{caption}\IndexCmd{captionof}%
+      命令 \DescRef{\LabelBase.cmd.caption} 和
+      \DescRef{\LabelBase.cmd.captionof} 被重定义，使其遵循
+      \DescRef{\LabelBase.option.captionposition}、
+      \DescRef{\LabelBase.option.captionabove}、
+      \DescRef{\LabelBase.option.captionbelow} 选项，或取决于类型或环境的相应
+      选项。%
+    }%
+    \pventry{chapter}{%
+      \IndexOption{enablepatch~=chapter}\IndexOption{disablepatch~=chapter}%
+      \IndexCmd{chapter}%
+      经通用钩子，扩展 \Macro{@makechapterhead} 命令，在出现新章节时，于类别或
+      归属者 \PValue{float} 的所有列表中插入垂直间距，类似图列表和表列表。用
+      \Macro{chapter*} 或 \Macro{@makeschapterhead} 创建的无编号章节不受此修改
+      影响。%
+    }%
+    \pventry{listoffigures}{%
+      \IndexOption{enablepatch~=listoffigures}%
+      \IndexOption{disablepatch~=listoffigures}%
+      \Macro{listoffigures}\IndexCmd{listoffigures} 命令现被重定义为由
+      \Package{tocbasic} 实现，从而可经 \DescRef{\LabelBase.cmd.setuptoc} 访问
+      \Package{tocbasic} 提供的全部功能。这些功能记录于
+      \autoref{sec:\LabelBase.toc}，见
+      \DescPageRef{\LabelBase.cmd.setuptoc}。%
+    }%
+    \pventry{listoftables}{%
+      \IndexOption{enablepatch~=listoftables}%
+      \IndexOption{disablepatch~=listoftables}%
+      \Macro{listoftables}\IndexCmd{listoftables} 命令现被重定义为由
+      \Package{tocbasic} 实现，从而可经 \DescRef{\LabelBase.cmd.setuptoc} 访问
+      \Package{tocbasic} 提供的全部功能。这些功能记录于
+      \autoref{sec:\LabelBase.toc}，见
+      \DescPageRef{\LabelBase.cmd.setuptoc}。%
+    }%
+    \pventry{starttoc}{%
+      \IndexOption{enablepatch~=starttoc}%
+      \IndexOption{disablepatch~=starttoc}%
+      \IndexCmd{@starttoc}%
+      调用 \DescPageRef{\LabelBase.cmd.tocbasicautomode} 命令，该命令在
+      \autoref{sec:\LabelBase.basics},
+      \DescPageRef{\LabelBase.cmd.tocbasicautomode} 中说明。%
+    }%
+  \end{desctabular}
+\end{table}
+
+第一个值得注意的功能是
+\OptionValue{enablepatch}{all}\important{\OptionValue{enablepatch}{all}}%
+\IndexOption{enablepatch~=all}。虽非真正补丁，但此设置保证执行所有补丁，无论各自
+设置如何。不过这可被
+\OptionValue{disablepatch}{all}\important{\OptionValue{disablepatch}{all}}%
+\IndexOption{disablepatch~=all} 覆盖。\textnote{注意！}使用
+\OptionValue{disablepatch}{all} 并非停用所有补丁，而是尊重每个补丁的单独设置。
+
+第二个值得注意的功能是 \OptionValue{enablepatch}{caption}%
+\important{\OptionValue{enabelpatch=caption}}%
+\IndexOption{enablepatch~caption}。由于此补丁对
+\autoref{sec:\LabelBase.caption},
+\DescPageRef{\LabelBase.option.captionposition} 的选项以及基于它们的
+\KOMAScript{} 选项
+\OptionValueRef{maincls}{captions}{heading}、
+\OptionValueRef{maincls}{captions}{signature}、
+\OptionValueRef{maincls}{captions}{figureheading}、
+\OptionValueRef{maincls}{captions}{figuresignature}、
+\OptionValueRef{maincls}{captions}{tableheading} 和
+\OptionValueRef{maincls}{captions}{tablesignature} 正常工作绝对必要，
+\KOMAScript{} 文档类自动激活它。未激活时，上述选项没有确定效果。
+
+第三个值得注意的功能是
+\OptionValue{enablepatch}{chapter}%
+\important{\OptionValue{enablepatch}{chapter}}%
+\IndexOption{enablepatch~=chapter}。使用它可能造成损害，因此会在终端输出显示通知
+并写入 \File{log} 文件。在 \KOMAScript{} 文档类上使用此补丁可能导致实际损害，因而
+会触发警告。
+
+由于 \PValue{chapter} 补丁在 \KOMAScript{} 文档类上没有有用功能，使用
+\KOMAScript{} 文档类时，
+\OptionValue{enablepatch}{all}\important{\OptionValue{disablepatch}{all}}%
+\IndexOption{disablepatch~=all} 不会采用它，以防止潜在损害。因此使用
+\KOMAScript{} 文档类时，需显式 \OptionValue{enablepatch}{chapter} 才能启用此补丁。
+但这种情况下通常不应启用它。
+
+\begin{Example}
+  对比是否打补丁使用 \Package{tocbasic} 的差异，在检查 \Class{book} 文档类下
+  \autoref{sec:\LabelBase.declarenewtoc} 的 \Environment{remarkbox} 示例时一目了然。
+  首先，不带选项加载 \Package{tocbasic}：
+  \lstinputcode[xleftmargin=2em]{book-remarkbox-nopatch-en.tex}%
+
+  从 \autoref{fig:remarkbox} 上排可见，图列表未纳入目录。
+  \verb|\setuptoc{lof}{totoc}| 无效。另一方面，备注列表因
+  \verb|\setuptoc{lor}{totoc}| 而出现在目录中。虽然图列表本身在第 1 章和第 2 章的
+  图之间出现垂直间距，但备注列表中没有。
+
+  \begin{figure}
+    \centering
+    \frame{\includegraphics[width=.3\textwidth,page=1]{book-remarkbox-nopatch-en.pdf}}
+    \frame{\includegraphics[width=.3\textwidth,page=3]{book-remarkbox-nopatch-en.pdf}}
+    \frame{\includegraphics[width=.3\textwidth,page=5]{book-remarkbox-nopatch-en.pdf}}\\
+    \frame{\includegraphics[width=.3\textwidth,page=1]{book-remarkbox-patch-en.pdf}}
+    \frame{\includegraphics[width=.3\textwidth,page=3]{book-remarkbox-patch-en.pdf}}
+    \frame{\includegraphics[width=.3\textwidth,page=5]{book-remarkbox-patch-en.pdf}}
+    \caption[{使用 \Class{book} 文档类时 \Package{tocbasic} 未打补丁与打补丁的
+      示例}]{使用 \Class{book} 文档类时 \Package{tocbasic} 未打补丁（上）与打补丁
+      （下）的示例}
+    \label{fig:remarkbox}
+  \end{figure}
+
+  \autoref{fig:remarkbox} 下排展示正确的列表格式：图列表和备注列表的条目都纳入
+  目录，两个列表在换章时都有垂直间距。代码加入了 \PValue{listoffigures} 补丁，替换
+  图列表的条目。这保证 \verb|\setuptoc{lof}{totoc}| 被正确应用。同时
+  \PValue{chapter} 补丁确保间距按预期插入备注列表。% 
+  \lstinputcode[xleftmargin=2em]{book-remarkbox-patch-en.tex}%
+  确实，两个示例唯一区别是加载 \Package{tocbasic} 宏包时不带选项，或带
+  \OptionValue{enablepatch}{\{chapter,listoffigures\}} 选项。%
+\end{Example}%
+\EndIndexGroup
+\ExampleEndFix
+
+\section{弃用命令}
+\seclabel{obsolete}
+
+早期版本的 \Package{tocbasic} 有些命令应 \LaTeX{} 项目团队成员反馈而更名。这些
+弃用命令不应再使用。
+
+\LoadNonFree{tocbasic}{0}%
+% 
+\EndIndexGroup
+%
+\endinput
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "scrguide-en.tex"
+%%% coding: utf-8
+%%% ispell-local-dictionary: "en_GB"
+%%% eval: (flyspell-mode 1)
+%%% End:
+
+%  LocalWords:  Multiline multiline

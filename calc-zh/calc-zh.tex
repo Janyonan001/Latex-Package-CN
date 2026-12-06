@@ -1,0 +1,869 @@
+\documentclass[12pt,a4paper]{ctexart}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{fancyvrb}
+\usepackage{verbatim}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\RecustomVerbatimEnvironment{Verbatim}{Verbatim}{fontsize=\small}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\renewcommand{\thesection}{\arabic{section}}
+\begin{document}
+\section{calc 宏包}
+
+\subsection{LaTeX 中的中缀表示法算术运算 ∗}
+
+Kresten Krab Thorup、Frank Jensen（及 Chris Rowley）
+
+2025/03/01
+
+本文件由 LaTeX Project 团队维护。
+可通过以下地址提交缺陷报告（分类为 tools）：
+https://latex-project.org/bugs.html
+
+\bigskip
+
+\subsection{摘要}
+
+\Verb!calc! 宏包重新实现了 LaTeX 的 \Verb!\setcounter!、\Verb!\addtocounter!、\Verb!\setlength! 和 \Verb!\addtolength! 命令。这些命令现在不再只接受一个简单的值，而是可以接受中缀表示法的表达式。
+
+\bigskip
+
+\subsection{1 引言}
+
+TeX 中的算术运算是通过 \Verb!\advance!、\Verb!\multiply! 等底层操作完成的。这对于开发宏包来说或许可以接受，但对于最终用户而言，这并不是一种可接受的接口。
+
+本宏包引入了更为大家所熟悉的中缀表示法算术运算。与另一种方式——一连串的赋值与算术指令序列——相比，中缀表示法更易阅读，也更容易修改。其中有一条算术指令（\Verb!\divide!）甚至在标准 LaTeX 中都没有等价物。
+
+中缀表达式可以用在宏的参数中（\Verb!calc! 宏包并不需要改变类别码来达到这一目的）。\textsuperscript{1}
+
+\bigskip
+
+\subsection{2 非形式化描述}
+
+标准 LaTeX 提供了下面这组命令来操作计数器和长度 [2，第 194 页和第 216 页]：
+
+\Verb!\setcounter{ctr}{num}! 将计数器 \Verb!ctr! 的值设为（ \Verb!num! 的值）。（脆弱命令）
+
+\Verb!\addtocounter{ctr}{num}! 将计数器 \Verb!ctr! 的值增加（ \Verb!num! 的值）。（脆弱命令）
+
+\Verb!\setlength{cmd}{len}! 将长度命令 \Verb!cmd! 的值设为（ \Verb!len! 的值）。（健壮命令）
+
+\Verb!\addtolength{cmd}{len}! 将长度命令 \Verb!cmd! 的值设为其当前值加上（ \Verb!len! 的值）。（健壮命令）
+
+（\Verb!\setcounter! 和 \Verb!\addtocounter! 命令具有全局效果，而 \Verb!\setlength! 和 \Verb!\addtolength! 命令遵循通常的作用域规则。）在标准 LaTeX 中，这些命令的参数必须是简单的值。\Verb!calc! 宏包对这些命令进行了扩展，使其接受表示适当类型值的中缀表示法表达式。使用 \Verb!calc! 宏包时，\Verb!num! 由 $\langle$整数表达式$\rangle$ 代替，\Verb!len! 由 $\langle$胶合表达式$\rangle$ 代替。$\langle$整数表达式$\rangle$ 和 $\langle$胶合表达式$\rangle$ 的形式语法在下面给出。
+
+除了这些显式设置长度的命令之外，许多 LaTeX 命令都接受一个长度参数。加载本宏包之后，其中大多数命令都将接受 $\langle$胶合表达式$\rangle$。这包括 \Verb!\makebox! 的可选宽度参数、\Verb!\parbox!、\Verb!minipage! 以及 \Verb!tabular! 的 \Verb!p! 列宽度参数，以及许多类似的结构。（本宏包并不重新定义这些命令，但它们默认定义为通过 \Verb!\setlength! 读取参数，因此会自动受益于本宏包所提供的增强版 \Verb!\setlength! 命令。）
+
+在下文中，我们将使用标准的 TeX 术语。TeX 与 LaTeX 术语之间的对应关系如下：LaTeX 计数器对应于 TeX 的 count 寄存器；它们保存 $\langle$number$\rangle$ 类型的值。LaTeX 长度命令对应于 TeX 的 dimen（用于刚性长度）和 skip（用于弹性长度）寄存器；它们分别保存 $\langle$dimen$\rangle$ 和 $\langle$glue$\rangle$ 类型的值。
+
+TeX 为我们提供了对寄存器执行算术运算的基本操作，如下所示：
+
+\begin{itemize}
+\item 对所有类型的值，都可以不受限制地进行加法和减法；
+\item 对任何类型的寄存器，都可以进行整数乘法和除法；
+\item 对任何类型的寄存器，都可以进行实数（即带有小数部分的数）乘法，但胶合量的伸缩分量（stretch 和 shrink）会被丢弃。
+\end{itemize}
+
+\Verb!calc! 宏包使用了这些 TeX 基本操作，但提供了一种对用户更加友好的算术表达记号。
+
+表达式由数值量（例如显式常量、LaTeX 计数器和长度命令）与二元运算符（记号 \Verb!+!、\Verb!-!、\Verb!*!、\Verb!/!，含义与通常一样）按照大家熟悉的中缀表示法构成；可以使用括号来覆盖通常的优先级（乘法/除法的优先级高于加法/减法）。
+
+表达式必须类型正确。这意味着，例如，一个 dimen 表达式必须是若干 dimen 项之和：也就是说，不能写 \Verb!2cm+4!，但 \Verb!2cm+4pt! 是合法的。
+
+在一个 dimen 项中，维度部分必须放在最前面；胶合项也是如此。此外，乘以或除以非整数量需要特殊的语法；见下文。
+
+对同一优先级层次上的子表达式，求值按从左到右的顺序进行。考虑一个 dimen 项，如 \Verb!4cm*3*4!。首先，把因子 \Verb!4cm! 的值赋给一个 dimen 寄存器，然后用 \Verb!\multiply! 将该寄存器乘以 3，最后再次用 \Verb!\multiply! 将该寄存器乘以 4。这也解释了为什么维度部分（即带有单位标识的部分）必须放在最前面：TeX 根本不允许把无类型的常量赋给 dimen 寄存器。
+
+\Verb!calc! 宏包还允许乘以或除以实数。不过，这需要使用一种特殊的语法：必须使用 \Verb!\real{⟨十进制常量⟩}!\textsuperscript{2} 或 \Verb!\ratio{⟨dimen 表达式⟩}{⟨dimen 表达式⟩}! 来表示用于乘法/除法的实数值。第一种形式的含义显而易见；第二种形式表示用第一个表达式的值除以第二个表达式的值所得到的数。
+
+该宏包在随后（1998 年 6 月）的一次补充中，允许通过排版一段文本（在 LR 模式下）并测量其尺寸来指定一个 dimen 类型的因子：这些写法如下所示：
+
+\begin{verbatim}
+\widthof{<文本>}        \heightof{<文本>}        \depthof{<文本>}
+\end{verbatim}
+
+它们计算 $\langle$文本$\rangle$ 的自然尺寸，其方式与手册 [2] 第 216 页中 \Verb!\settowidth! 等命令完全相同。2005 年 8 月，该宏包进一步扩展，提供了命令：
+
+\begin{verbatim}
+\totalheightof{<文本>}
+\end{verbatim}
+
+该命令的作用正如其名称所期望的那样。此外，本宏包还提供命令：
+
+\begin{verbatim}
+\settototalheight{<cmd>}{<文本>}
+\end{verbatim}
+
+注意，访问文本尺寸的这两种方法在使用上有一处细小差别。在 \Verb!\settowidth{\txtwd}{Some text}! 之后，可以使用：
+
+\begin{verbatim}
+\setlength{\parskip}{0.68\txtwd}
+\end{verbatim}
+
+而使用更直接的文本宽度访问方式时，则需要较长的乘法形式，即：
+
+\begin{verbatim}
+\setlength{\parskip}{\widthof{Some text} * \real{0.68}}
+\end{verbatim}
+
+TeX 在胶合量乘以实数时会丢弃胶合的伸缩分量。因此，例如，
+
+\begin{verbatim}
+\setlength{\parskip}{3pt plus 3pt * \real{1.5}}
+\end{verbatim}
+
+将把段落间距设为 4.5pt，且没有伸缩量。顺便提一下，注意空格可以用来提高可读性。当 TeX 扫描 $\langle$number$\rangle$ 等时，通常用一个空格记号或通过插入 \Verb!\relax! 来终止扫描。自 4.3 版起，\Verb!calc! 允许 \Verb!\relax! 记号出现在通常会用它来终止 TeX 扫描的位置。简而言之，就是在任何 \Verb!+ - * / )! 之前，或者待求值表达式的末尾。
+
+当 TeX 对整数进行算术运算时，结果的任何小数部分都会被丢弃。例如，
+
+\begin{verbatim}
+\setcounter{x}{7/2}
+\setcounter{y}{3*\real{1.6}}
+\setcounter{z}{3*\real{1.7}}
+\end{verbatim}
+
+将把值 3 赋给计数器 \Verb!x!，把值 4 赋给 \Verb!y!，把值 5 赋给 \Verb!z!。这种截断同样适用于复合表达式顺序求值过程中的中间结果；因此，下面的命令
+
+\begin{verbatim}
+\setcounter{x}{3 * \real{1.6} * \real{1.7}}
+\end{verbatim}
+
+将把 6 赋给 \Verb!x!。
+
+作为 \Verb!\ratio! 用法的一个例子，考虑把一幅图缩放至占据页面正文的整个宽度（即 \Verb!\textwidth!）的问题。假设图片的原始尺寸由 dimen（长度）变量 \Verb!\Xsize! 和 \Verb!\Ysize! 给出。则缩放后图片的高度可以表示为：
+
+\begin{verbatim}
+\setlength{\newYsize}{\Ysize*\ratio{\textwidth}{\Xsize}}
+\end{verbatim}
+
+2005 年 8 月引入的另一项新特性是 \Verb!max! 和 \Verb!min! 运算，以及相应的宏：
+
+\begin{verbatim}
+\maxof{<type 表达式>}{<type 表达式>}
+\minof{<type 表达式>}{<type 表达式>}
+\end{verbatim}
+
+当 \Verb!type! 为 $\langle$glue$\rangle$ 或 $\langle$dimen$\rangle$ 时，这些宏只允许作为加法或减法的一部分出现；当 \Verb!type! 为 $\langle$integer$\rangle$ 时，它们也可以用于乘法和除法。在后一种情况下，它们遵循与 \Verb!\ratio! 和 \Verb!\real! 相同的语法规则，也就是说，必须跟在 \Verb!*! 或 \Verb!/! 之后。因此
+
+\begin{verbatim}
+\setcounter{x}{3*\maxof{4+5}{3*4}+\minof{2*\real{1.6}}{5-1}}
+\end{verbatim}
+
+将把 3 × max(9, 12) + min(3, 4) = 39 赋给 \Verb!x!。类似地，
+
+\begin{verbatim}
+\setlength{\parindent}{%
+  \minof{3pt}{\parskip}*\real{1.5}*\maxof{2*\real{1.6}}{2-1}}
+\end{verbatim}
+
+将把 min(13.5pt, 4.5\textbackslash\{\}parskip) 赋给 \Verb!\parindent!。
+
+\bigskip
+
+\subsection{3 形式语法}
+
+语法由下面这组规则描述。注意，$\langle$number$\rangle$、$\langle$dimen$\rangle$、$\langle$glue$\rangle$、$\langle$decimal constant$\rangle$ 和 $\langle$plus or minus$\rangle$ 的定义与《The TEXbook》[1] 第 24 章中相同；$\langle$text$\rangle$ 是 LR 模式下的材料，与手册 [2] 中相同。我们用 \Verb!type! 作为元变量，代表 “integer”、“dimen” 和 “glue”。\textsuperscript{3}
+
+\begin{verbatim}
+<type 表达式>   −→ <type 项>                 │ <type 表达式>
+                       <plus or minus> <type 项>
+<type 项>       −→ <type 项> <type 扫描停止符>   │ <type 因子>
+                 │ <type 项> <乘或除> <整数>   │ <type 项>
+                       <乘或除> <实数>         │ <type 项>
+                       <乘或除> <max 或 min 整数>
+<type 扫描停止符> −→ <空>                      │ <可选空格>        │ \relax
+<type 因子>     −→ <type>                      │ <文本 dimen 因子>
+                 │ <max 或 min type>           │ (₁₂ <type 表达式> )₁₂
+<整数>          −→ <number>
+<max 或 min type> −→ <max 或 min 命令>
+                       { <type 表达式> }         { <type 表达式> }
+<max 或 min 命令> −→ \maxof                    │ \minof
+<文本 dimen 因子> −→ <文本 dimen 命令>{ <文本> }
+<文本 dimen 命令> −→ \widthof                  │ \heightof
+                 │ \depthof                     │ \totalheightof
+<乘或除>        −→ *₁₂                         │ /₁₂
+<实数>          −→ \ratio{ <dimen 表达式> }{ <dimen 表达式> }
+                 │ \real{ <可选符号> <十进制常量> }
+<plus or minus> −→ +₁₂                         │ -₁₂
+<十进制常量>    −→ .₁₂                         │ ,₁₂              │ <数字>
+                       <十进制常量>              │ <十进制常量> <数字>
+<数字>          −→ 0₁₂ │ 1₁₂ │ 2₁₂ │ 3₁₂ │ 4₁₂
+                 │ 5₁₂ │ 6₁₂ │ 7₁₂ │ 8₁₂ │ 9₁₂
+<可选符号>      −→ <可选空格集>                │ <可选符号>
+                       <plus or minus> <可选空格集>
+\end{verbatim}
+
+由于 \Verb!calc! 在很大程度上依赖 TeX 来完成底层的赋值，因此它模拟 TeX 对这些量的解析机制是很自然的。因此，它 (a) 对语法字符的类别码施加与 TeX 相同的限制，并且 (b) 试图完全展开其参数。(a) 意味着记号 \Verb!*₁₂!、\Verb!/₁₂!、\Verb!(₁₂! 和 \Verb!)₁₂! 的隐式字符形式不起作用\textsuperscript{4}，但由于 (b)，展开应允许使用能展开为显式语法字符的宏。
+
+\bigskip
+
+\subsection{4 求值方案}
+
+在本节中，为简单起见，我们只考虑含有 ‘+’（加法）和 ‘∗’（乘法）运算符的表达式。加入减法和除法是很容易的。
+
+表达式 E 是若干项之和：T₁ + ··· + Tₙ；一个项是若干因子之积：F₁ ∗ ··· ∗ Fₘ；一个因子或者是一个简单的数值量 f（如《TEXbook》中描述的 $\langle$number$\rangle$），或者是一个带括号的表达式 (E′)。
+
+由于 TeX 引擎只能以类似机器码的方式执行算术运算，我们必须找到一种方法，把中缀表示法翻译成这种“指令集”。
+
+我们的目标是设计一种翻译方案，把 X（表达式、项或因子）翻译成一串 TeX 指令，这些指令完成以下工作[\textbf{不变性性质}]：正确地求值 X，把结果留在一个全局寄存器 A 中（使用全局赋值），并且不对临时寄存器 B 执行全局赋值；此外，该代码序列相对于 TeX 的分组必须是平衡的。我们把与 X 对应的代码序列记作 \Verb![[X]]!。
+
+在下面给出的替换代码中，我们使用以下约定：
+
+\begin{itemize}
+\item \Verb!A! 和 \Verb!B! 表示寄存器；对 \Verb!A! 的所有赋值都是全局的，对 \Verb!B! 的所有赋值都是局部的。
+\item “⇐” 表示对左侧寄存器进行全局赋值。
+\item “←” 表示对左侧寄存器进行局部赋值。
+\item “↪→[C]” 表示“保存代码 C，直到当前分组（作用域）结束，然后执行它”。这对应于 TeX 原语 \Verb!\aftergroup!。
+\item “\{” 表示一个新分组的开始，“\}” 表示一个分组的结束。
+\end{itemize}
+
+考虑表达式 T₁ + T₂ + ··· + Tₙ。假设 \Verb![[Tₖ]]!（1 ≤ k ≤ n）达到了上述目标，那么下面的代码显然达到了它们之和的目标：
+
+\begin{verbatim}
+[[T1 + T2 + · · · + Tn ]]  =⇒  { [[T1 ]] } B ← A      { [[T2 ]] } B ← B + A
+                                  ...          { [[Tn ]] } B ← B + A      A ⇐ B
+\end{verbatim}
+
+注意，每个 \Verb![[T₁]]!、\Verb![[T₂]]!、…、\Verb![[Tₙ]]! 外面都多了一层分组。这将确保用于累加各项之和的寄存器 B 不会被各个项的中间计算破坏。实际上，包围 \Verb![[T₁]]! 的分组并不是必需的，但把所有项一视同仁地处理会更简单。
+
+代码序列 \Verb!{ [[T₂]] } B ← B + A! 可以翻译成等价的代码序列 \Verb!{↪→[B←B+A] [[T₂]] }!。这一观察结果是实现的关键：“↪→[B←B+A]” 是在 T₂ 被翻译之前生成的，与看到 T₁ 和 T₂ 之间的 ‘+’ 运算符同时发生。
+
+现在，翻译方案的说明就很直接了：
+
+\begin{verbatim}
+[[f ]]                     =⇒  A ⇐ f
+[[(E′)]]                   =⇒  [[E′]]
+[[T1 + T2 + · · · + Tn ]]  =⇒  {↪→[B←A] [[T1 ]] }   {↪→[B←B+A] [[T2 ]] }
+                                   ...      {↪→[B←B+A] [[Tn ]] }   A ⇐ B
+[[F1 ∗ F2 ∗ · · · ∗ Fm ]]  =⇒  {↪→[B←A] [[F1 ]] }   {↪→[B←B∗A] [[F2 ]] }
+                                   ...      {↪→[B←B∗A] [[Fm ]] }   A ⇐ B
+\end{verbatim}
+
+通过结构归纳，很容易看出上述性质得到了满足。
+
+通过检查这个翻译方案，我们看到必须生成如下代码：
+
+\begin{itemize}
+\item 在表达式的左边界处（即每个左括号以及整个表达式开头隐含的左括号处），必须生成 \Verb!{↪→[B←A] {↪→[B←A]!；
+\item 在表达式的右边界处（即每个右括号以及整个表达式末尾隐含的右括号处），必须生成 \Verb!}A ⇐ B}A ⇐ B!；
+\item ‘*’ 替换为 \Verb!}{↪→[B←B∗A]!；
+\item ‘+’ 替换为 \Verb!}A ⇐ B}{↪→[B←B+A] {↪→[B←A]!；
+\item 当看到（预期）一个数值量时，在该量前面插入赋值代码 \Verb!A ⇐!，然后让 TeX 解析它。
+\end{itemize}
+
+\bigskip
+
+\subsection{5 实现}
+
+为简洁起见，定义：
+
+\begin{verbatim}
+<numeric> −→ <number> │ <dimen> │ <glue> │ <muglue>
+\end{verbatim}
+
+到目前为止，我们一直忽略如何确定代码中要使用的寄存器类型的问题。不过，不难看出：(1) ‘∗’ 总是引入一个 $\langle$整数因子$\rangle$；(2) 表达式中除属于 $\langle$整数因子$\rangle$ 的那些之外的所有 $\langle$numeric$\rangle$，都与整个表达式的类型相同，而 $\langle$整数因子$\rangle$ 中的所有 $\langle$numeric$\rangle$ 都是 $\langle$number$\rangle$。
+
+我们必须确保 A 和 B 对于它们所操作的 $\langle$numeric$\rangle$ 始终具有合适的类型。我们可以通过为每种类型提供一个 A 和 B 的实例来实现这一点。初始时，A 和 B 指向适合整个表达式类型的寄存器。当预期一个 $\langle$整数因子$\rangle$ 时，必须把 A 和 B 改成指向整数类型的寄存器。我们可以通过在 ‘∗’ 的替换代码中加入把 A 和 B 的类型改为整数类型的指令来实现这一点；如果把这样的指令附加到上面描述的替换代码中，还能确保类型改变是局部的（前提是这些改变类型的指令只具有局部效果）。不过要注意，\Verb!↪→[B←B∗A]! 中引用的 A 实例是 A 的整数实例。
+
+我们将使用 \Verb!\begingroup! 和 \Verb!\endgroup! 作为开组和闭组的字符。这样可以避免数学模式中的间距问题（Frank Mittelbach 向我们指出）。
+
+\subsubsection{5.1 入门}
+
+现在我们已经有足够的认识，可以在 TeX 中进行实际实现了。首先，声明这个宏包。\textsuperscript{5}
+
+\begin{verbatim}
+ 1 <∗package>
+ 2 %\NeedsTeXFormat{LaTeX2e}
+ 3 %\ProvidesPackage{calc}[\filedate\space\fileversion]
+\end{verbatim}
+
+\subsubsection{5.2 赋值宏}
+
+\Verb!\calc@assign@generic! 宏接受四个参数：(1 和 2) 分别用于全局和局部操作的寄存器；(3) 左值部分；(4) 要被求值的表达式。
+
+第三个参数（左值）将用作一个包含指定表达式（第四个参数）值的寄存器的前缀。
+
+一般来说，左值可以是后面能跟一个适当类型变量的任何东西。例如，\Verb!\linepenalty! 和 \Verb!\global\advance\linepenalty! 后面都可以跟一个 $\langle$整数变量$\rangle$。
+
+下面描述的宏通过名字 \Verb!\calc@A! 和 \Verb!\calc@B! 引用寄存器；这是通过 \Verb!\let! 赋值实现的。
+
+如第 4 节所发现的，我们必须生成代码，就好像表达式是带括号的一样。如下所述，\Verb!\calc@open! 是把左括号替换成相应 TeX 代码序列的宏。当扫描过程看到感叹号时，它生成一个 \Verb!\endgroup! 并停止。回想第 4 节，右括号的正确展开是 \Verb!}A ⇐ B}A ⇐ B!。这个展开中其余的记号都显式插入，只是最后一个赋值被替换为左值部分（即 \Verb!\calc@assign@generic! 的参数 \#3）后跟 \Verb!\calc@B!。
+
+\begin{verbatim}
+ 4 \def\calc@assign@generic#1#2#3#4{\let\calc@A#1\let\calc@B#2%
+ 5      \calc@open(#4!%
+ 6      \global\calc@A\calc@B\endgroup#3\calc@B}
+\end{verbatim}
+
+\Verb!\calc@assign@count!、\Verb!\calc@assign@dimen!、\Verb!\calc@assign@skip! 我们需要 \Verb!\calc@assign@generic! 宏的三个实例，分别对应 $\langle$integer$\rangle$、$\langle$dimen$\rangle$ 和 $\langle$glue$\rangle$ 类型。
+
+\begin{verbatim}
+ 7 \def\calc@assign@count{\calc@assign@generic\calc@Acount\calc@Bcount}
+ 8 \def\calc@assign@dimen{\calc@assign@generic\calc@Adimen\calc@Bdimen}
+ 9 \def\calc@assign@skip{\calc@assign@generic\calc@Askip\calc@Bskip}
+\end{verbatim}
+
+这些宏每一个都引用两个寄存器，一个用于全局，一个用于局部。我们必须分配这些寄存器。
+
+\begin{verbatim}
+10 \newcount\calc@Acount       \newcount\calc@Bcount
+11 \newdimen\calc@Adimen       \newdimen\calc@Bdimen
+12 \newskip\calc@Askip         \newskip\calc@Bskip
+\end{verbatim}
+
+\subsubsection{5.3 LaTeX 接口}
+
+\Verb!\setcounter!、\Verb!\addtocounter!、\Verb!\setlength!、\Verb!\addtolength! 如约，我们重新定义了以下标准 LaTeX 命令：\Verb!\setcounter!、\Verb!\addtocounter!、\Verb!\setlength! 和 \Verb!\addtolength!。
+
+\begin{verbatim}
+13 \def\setcounter#1#2{\@ifundefined{c@#1}{\@nocounterr{#1}}%
+14    {\calc@assign@count{\global\csname c@#1\endcsname}{#2}}}
+15  \def\addtocounter#1#2{\@ifundefined{c@#1}{\@nocounterr{#1}}%
+16    {\calc@assign@count{\global\advance\csname c@#1\endcsname}{#2}}}%
+\end{verbatim}
+
+我们还修正了 \Verb!\stepcounter!，使其不必走完整个 calc 流程。
+
+\begin{verbatim}
+17  \def\stepcounter#1{\@ifundefined {c@#1}%
+18    {\@nocounterr {#1}}%
+19    {\global\advance\csname c@#1\endcsname \@ne
+20    \begingroup
+21      \let\@elt\@stpelt \csname cl@#1\endcsname
+22    \endgroup}}%
+\end{verbatim}
+
+如果加载了 \Verb!amstext! 宏包，我们还必须加上 \Verb!\iffirstchoice@! 开关。我们之所以用这种方式打补丁，是因为我们知道这些命令接受多少个参数，这是一种良好的做法。
+
+\begin{verbatim}
+23 \AtBeginDocument{%
+24   \@ifpackageloaded{amstext}{%
+25   \def\addtocounter#1#2{\iffirstchoice@
+26      \@ifundefined{c@#1}{\@nocounterr{#1}}%
+27      {\calc@assign@count{\global\advance\csname c@#1\endcsname}{#2}}%
+28        \fi}%
+29   \def\stepcounter#1{\iffirstchoice@
+30    \@ifundefined {c@#1}%
+31      {\@nocounterr {#1}}%
+32      {\global\advance\csname c@#1\endcsname \@ne
+33      \begingroup
+34        \let\@elt\@stpelt \csname cl@#1\endcsname
+35      \endgroup}%
+36      \fi}%
+37 }{}%
+38 }
+39 \DeclareRobustCommand\setlength{\calc@assign@skip}
+40 \DeclareRobustCommand\addtolength[1]{\calc@assign@skip{\advance#1}}
+\end{verbatim}
+
+（根据 [2]，\Verb!\setlength! 和 \Verb!\addtolength! 是健壮命令。）
+
+\subsubsection{5.4 扫描器}
+
+我们通过显式扫描字符来求值表达式。为此，我们不依赖活动字符。
+
+扫描器由两部分组成：\Verb!\calc@pre@scan! 和 \Verb!\calc@post@scan!；\Verb!\calc@pre@scan! 消费左括号，\Verb!\calc@post@scan! 消费二元运算符、\Verb!\real!、\Verb!\ratio! 以及右括号记号。
+
+\Verb!\calc@pre@scan!、\Verb!\@calc@pre@scan! 注意，每次使用 calc 处理时，它至少会被调用一次，即使表达式中没有任何扩展语法；因此必须让它非常高效。
+
+它读取表达式的初始部分，直到看到某个 $\langle$文本 dimen 因子$\rangle$ 或 $\langle$numeric$\rangle$；事实上，任何在这里没有被显式识别的东西都被当作某种 $\langle$numeric$\rangle$，这既使得一元 ‘+’ 和一元 ‘-’ 可以容易而正确地处理\textsuperscript{6}，也意味着任何非法的东西都会简单地产生一个 TeX 层面的错误，而且通常是相当容易理解的错误！
+
+\Verb!\romannumeral-'\a! 是一个小技巧，它在参数 \#1 是普通宏时强制展开，这种情况时有发生。其中的条件测试可能会留下一个尾随的 \Verb!\fi!，但当 \Verb!\calc@post@scan! 执行同样技巧时，这个残留会被清除。
+
+许多 \Verb!\expandafter! 是高效结束嵌套条件所必需的，这样 \Verb!\calc@textsize! 和 \Verb!\calc@maxmin@addsub! 才能处理它们的参数。
+
+\begin{verbatim}
+41 \def\calc@pre@scan#1{%
+42   \expandafter\@calc@pre@scan\romannumeral-‘\a#1}
+43 \def\@calc@pre@scan#1{%
+44   \ifx(#1%
+45     \expandafter\calc@open
+46   \else
+47     \ifx\widthof#1%
+48       \expandafter\expandafter\expandafter\calc@textsize
+49     \else
+50       \ifx\maxof#1%
+51         \expandafter\expandafter\expandafter\expandafter
+52         \expandafter\expandafter\expandafter\calc@maxmin@addsub
+53       \else
+54         \calc@numeric% no \expandafter needed for this one.
+55       \fi
+56     \fi
+57   \fi
+58   #1}
+\end{verbatim}
+
+\Verb!\calc@open! 当正前方有一个左括号时使用 \Verb!\calc@open!。这个括号被替换为第 4 节推导出的代码序列 \Verb!{↪→[B←A] {↪→[B←A]! 所对应的 TeX 代码。最后，再次调用 \Verb!\calc@pre@scan!。
+
+\begin{verbatim}
+59 \def\calc@open({\begingroup\aftergroup\calc@initB
+60    \begingroup\aftergroup\calc@initB
+61    \calc@pre@scan}
+62 \def\calc@initB{\calc@B\calc@A}
+\end{verbatim}
+
+\Verb!\calc@numeric! 把后面的值赋给 \Verb!\calc@A!，然后把控制权转给 \Verb!\calc@post@scan!。
+
+\begin{verbatim}
+63 \def\calc@numeric{\afterassignment\calc@post@scan \global\calc@A}
+\end{verbatim}
+
+\Verb!\widthof!、\Verb!\heightof!、\Verb!\depthof!、\Verb!\totalheightof! 这些命令在扫描时并不需要任何特别的定义，因此为了效率和健壮性，我们把它们全都设为同一个无害的（希望如此）不可展开命令。\textsuperscript{7} 这样 \Verb!\@calc@pre@scan! 中的测试就能找到它们中的任何一个。由于我们必须显式检查这些命令，因此必须确保我们的定义胜出。用 \Verb!\newcommand! 在加载 calc 时会报错，可能让人有些意外。下面这样会提供更多信息。
+
+\begin{verbatim}
+64 \@for\reserved@a:=widthof,heightof,depthof,totalheightof,maxof,minof\do
+65 {\@ifundefined{\reserved@a}{}{%
+66     \PackageError{calc}{%
+67     The\space calc\space package\space reserves\space the\space
+68     command\space name\space ‘\@backslashchar\reserved@a’\MessageBreak
+69     but\space it\space has\space already\space been\space defined\space
+70     with\space the\space meaning\MessageBreak
+71     ‘\expandafter\meaning\csname\reserved@a\endcsname’.\MessageBreak
+72     This\space original\space definition\space will\space be\space lost}%
+73     {If\space you\space need\space a\space command\space with\space
+74     this\space definition,\space you\space must\space use\space a\space
+75     different\space name.}}%
+76 }
+77 \let\widthof\ignorespaces
+78 \let\heightof\ignorespaces
+79 \let\depthof\ignorespaces
+80 \let\totalheightof\ignorespaces
+\end{verbatim}
+
+\Verb!\calc@textsize! 上面四个命令的出现会调用这段代码，在这里我们必须把它们彼此区分开。这个实现通过使用 \Verb!\settowidth! 等命令的底层代码做了一些优化。\textsuperscript{8}
+
+在文本参数中，我们必须恢复四个用户级命令的正常含义，因为这里可以出现任意材料，包括进一步使用 calc。
+
+\begin{verbatim}
+81 \def\calc@textsize #1#2{%
+82    \begingroup
+83      \let\widthof\wd
+84      \let\heightof\ht
+85      \let\depthof\dp
+86      \def\totalheightof{\ht\dp}%
+\end{verbatim}
+
+如果是 \Verb!\totalheightof!，我们需要把参数展开一层，这对其他三个也无害。
+
+\begin{verbatim}
+87      \expandafter\@settodim\expandafter{#1}%
+88        {\global\calc@A}%
+89        {%
+90         \let\widthof\ignorespaces
+91         \let\heightof\ignorespaces
+92         \let\depthof\ignorespaces
+93         \let\totalheightof\ignorespaces
+94         #2}%
+95    \endgroup
+96    \calc@post@scan}
+\end{verbatim}
+
+\Verb!\calc@post@scan!、\Verb!\@calc@post@scan! 宏 \Verb!\calc@post@scan! 在读入一个值之后立即被调用。此时，允许出现二元运算符、一串右括号、一个可选的 \Verb!\relax! 以及表达式结束标记（‘!’）。\textsuperscript{9} 根据我们的发现，调用合适的宏来生成相应的 TeX 代码（除非我们检测到表达式结束标记：此时扫描结束，控制权返回给 \Verb!\calc@assign@generic!）。
+
+这个宏可以通过选择不同的 \Verb!\ifx! 测试顺序来优化。对 ‘!’（表达式结束）的测试放在第一位，因为它总会被执行：如果表达式只由一个 $\langle$numeric$\rangle$ 组成，这是唯一需要执行的测试。这确保不使用 calc 所提供额外表达能力的文档只受到最小的处理速度下降。
+
+\begin{verbatim}
+ 97 \def\calc@post@scan#1{%
+ 98   \expandafter\@calc@post@scan\romannumeral-‘\a#1}
+ 99 \def\@calc@post@scan#1{%
+100    \ifx#1!\let\calc@next\endgroup \else
+101      \ifx#1+\let\calc@next\calc@add \else
+102        \ifx#1-\let\calc@next\calc@subtract \else
+103          \ifx#1*\let\calc@next\calc@multiplyx \else
+104            \ifx#1/\let\calc@next\calc@dividex \else
+105              \ifx#1)\let\calc@next\calc@close \else
+106                \ifx#1\relax\let\calc@next\calc@post@scan \else
+107                  \def\calc@next{\calc@error#1}%
+108                \fi
+109              \fi
+110            \fi
+111          \fi
+112        \fi
+113      \fi
+114    \fi
+115    \calc@next}
+\end{verbatim}
+
+\Verb!\calc@add!、\Verb!\calc@subtract!、\Verb!\calc@generic@add!、\Verb!\calc@addAtoB!、\Verb!\calc@subtractAfromB! 二元运算符 ‘+’ 和 ‘-’ 的替换代码遵循一个共同的模式；唯一的区别是由 \Verb!\aftergroup! 保存下来的记号。在这段替换代码之后，控制权转给 \Verb!\calc@pre@scan!。
+
+\begin{verbatim}
+116 \def\calc@add{\calc@generic@add\calc@addAtoB}
+117 \def\calc@subtract{\calc@generic@add\calc@subtractAfromB}
+118 \def\calc@generic@add#1{\endgroup\global\calc@A\calc@B\endgroup
+119    \begingroup\aftergroup#1\begingroup\aftergroup\calc@initB
+120    \calc@pre@scan}
+121 \def\calc@addAtoB{\advance\calc@B\calc@A}
+122 \def\calc@subtractAfromB{\advance\calc@B-\calc@A}
+\end{verbatim}
+
+\Verb!\real!、\Verb!\ratio!、\Verb!\calc@ratio@x!、\Verb!\calc@real@x! 乘法运算符 ‘*’ 和 ‘/’ 后面可以跟 \Verb!\real!、\Verb!\ratio!、\Verb!\minof! 或 \Verb!\maxof! 记号。后两个控制序列由 calc 定义，因为扫描器在做加法或减法时需要它们；而前两个则没有定义（至少不是由 calc 宏包定义）；遗憾的是，这使得它们非常不健壮。因此我们把它们等同于 \Verb!\relax!，但仅当它们尚未被定义时\textsuperscript{10}（被其他宏包定义：这很危险，但有可能！）；这也会让 LaTeX 用户觉得它们尚未定义（同样可能有危险）。
+
+\begin{verbatim}
+123 \ifx\real\@undefined\let\real\relax\fi
+124 \ifx\ratio\@undefined\let\ratio\relax\fi
+\end{verbatim}
+
+为了测试 \Verb!\real! 或 \Verb!\ratio!，我们定义这两个。
+
+\begin{verbatim}
+125 \def\calc@ratio@x{\ratio}
+126 \def\calc@real@x{\real}
+\end{verbatim}
+
+\Verb!\calc@multiplyx!、\Verb!\calc@dividex! 测试跟在 * 或 / 后面的是哪个运算符。如果没有，那就是普通的乘法或除法。
+
+\begin{verbatim}
+127 \def\calc@multiplyx#1{\def\calc@tmp{#1}%
+128   \ifx\calc@tmp\calc@ratio@x \let\calc@next\calc@ratio@multiply \else
+129     \ifx\calc@tmp\calc@real@x \let\calc@next\calc@real@multiply \else
+130       \ifx\maxof#1\let\calc@next\calc@maxmin@multiply \else
+131         \let\calc@next\calc@multiply
+132       \fi
+133     \fi
+134   \fi
+135   \calc@next#1}
+136 \def\calc@dividex#1{\def\calc@tmp{#1}%
+137   \ifx\calc@tmp\calc@ratio@x \let\calc@next\calc@ratio@divide \else
+138     \ifx\calc@tmp\calc@real@x \let\calc@next\calc@real@divide \else
+139       \ifx\maxof#1\let\calc@next\calc@maxmin@divide \else
+140         \let\calc@next\calc@divide
+141       \fi
+142     \fi
+143   \fi
+144   \calc@next#1}
+\end{verbatim}
+
+\Verb!\calc@multiply!、\Verb!\calc@divide!、\Verb!\calc@generic@multiply!、\Verb!\calc@multiplyBbyA!、\Verb!\calc@divideBbyA! 二元运算符 ‘*’ 和 ‘/’ 也会按上面的方式插入代码。此外，\Verb!\calc@A! 和 \Verb!\calc@B! 的含义会改变，因为跟在乘法和除法运算符后面的因子总是整数类型；当该因子被读入并求值后，这些宏的原含义会恢复。
+
+\begin{verbatim}
+145 \def\calc@multiply{\calc@generic@multiply\calc@multiplyBbyA}
+146 \def\calc@divide{\calc@generic@multiply\calc@divideBbyA}
+147 \def\calc@generic@multiply#1{\endgroup\begingroup
+148    \let\calc@A\calc@Acount \let\calc@B\calc@Bcount
+149    \aftergroup#1\calc@pre@scan}
+150 \def\calc@multiplyBbyA{\multiply\calc@B\calc@Acount}
+151 \def\calc@divideBbyA{\divide\calc@B\calc@Acount}
+\end{verbatim}
+
+由于乘法/除法运算中要使用的值存放在 \Verb!\calc@Acount! 寄存器中，\Verb!\calc@multiplyBbyA! 和 \Verb!\calc@divideBbyA! 宏使用该寄存器。
+
+\Verb!\calc@close! 生成右括号的代码（第 4 节中推导为 \Verb!}A ⇐ B}A ⇐ B!）。在这段代码之后，控制权返回给 \Verb!\calc@post@scan!，以寻找下一个右括号或二元运算符。
+
+\begin{verbatim}
+152 \def\calc@close
+153    {\endgroup\global\calc@A\calc@B
+154     \endgroup\global\calc@A\calc@B
+155     \calc@post@scan}
+\end{verbatim}
+
+\subsubsection{5.5 计算比值}
+
+\Verb!\calc@ratio@multiply!、\Verb!\calc@ratio@divide! 当 \Verb!\calc@post@scan! 遇到 \Verb!\ratio! 控制序列时，它根据前面的字符把控制权转给 \Verb!\calc@ratio@multiply! 或 \Verb!\calc@ratio@divide! 之一。这两个宏都把控制权转给宏 \Verb!\calc@ratio@evaluate!，后者执行两步：(1) 计算比值，并保存在全局宏记号 \Verb!\calc@the@ratio! 中；(2) 确保当前分组一结束，\Verb!\calc@B! 的值就乘以该比值。
+
+下面的宏调用 \Verb!\calc@ratio@evaluate!，后者把 \Verb!\calc@B! 乘以该比值，但 \Verb!\calc@ratio@divide! 会交换参数，从而实际计算出“相反的”分数。
+
+\begin{verbatim}
+156 \def\calc@ratio@multiply\ratio{\calc@ratio@evaluate}
+157 \def\calc@ratio@divide\ratio#1#2{\calc@ratio@evaluate{#2}{#1}}
+\end{verbatim}
+
+\Verb!\calc@Ccount!、\Verb!\calc@numerator!、\Verb!\calc@denominator! 计算时我们需要两个临时寄存器。由于可以重用 \Verb!\calc@Bcount!，我们可以省下一个寄存器。
+
+\begin{verbatim}
+158 \newcount\calc@Ccount
+159 \let\calc@numerator=\calc@Bcount
+160 \let\calc@denominator=\calc@Ccount
+\end{verbatim}
+
+\Verb!\calc@ratio@evaluate! 下面是处理比值实际求值的宏。过程如下：首先，对两个表达式求值并强制转换为整数。整个过程被包在一个分组里，以便能够使用 \Verb!\calc@numerator! 和 \Verb!\calc@denominator! 寄存器做临时操作。
+
+\begin{verbatim}
+161 \def\calc@ratio@evaluate#1#2{%
+162    \endgroup\begingroup
+163       \calc@assign@dimen\calc@numerator{#1}%
+164       \calc@assign@dimen\calc@denominator{#2}%
+\end{verbatim}
+
+这里计算比值。首先检查分子和/或分母是否为负；注意 TeX 把两个减号解释为一个加号。然后计算整数部分。减号（如果有）、整数部分和一个小数点构成 \Verb!\calc@the@ratio! 宏的初始展开。
+
+\begin{verbatim}
+165       \gdef\calc@the@ratio{}%
+166       \ifnum\calc@numerator<0 \calc@numerator-\calc@numerator
+167           \gdef\calc@the@ratio{-}%
+168       \fi
+169       \ifnum\calc@denominator<0 \calc@denominator-\calc@denominator
+170           \xdef\calc@the@ratio{\calc@the@ratio-}%
+171       \fi
+172       \calc@Acount\calc@numerator
+173       \divide\calc@Acount\calc@denominator
+174       \xdef\calc@the@ratio{\calc@the@ratio\number\calc@Acount.}%
+\end{verbatim}
+
+现在我们逐位生成小数点后的数字。当 TeX 扫描这些数字时（在实际的乘法运算中），它构成一个小数部分为 16 位的定点数。我们希望六位就足够了，即使最后一位可能没有正确舍入。
+
+\begin{verbatim}
+175      \calc@next@digit \calc@next@digit \calc@next@digit
+176      \calc@next@digit \calc@next@digit \calc@next@digit
+177   \endgroup
+\end{verbatim}
+
+现在，比值已经用语法 $\langle$十进制常量$\rangle$ [1，第 270 页] 表示出来（作为全局宏 \Verb!\calc@the@ratio! 的展开）。它被送给 \Verb!\calc@multiply@by@real!，后者执行实际的乘法。重要的是，乘法必须发生在正确的分组层次上，这样才能使用正确的 B 寄存器实例。另外注意，在这种情况下我们不需要 \Verb!\aftergroup! 机制。
+
+\begin{verbatim}
+178   \calc@multiply@by@real\calc@the@ratio
+179   \begingroup
+180   \calc@post@scan}
+\end{verbatim}
+
+在 \Verb!\calc@post@scan! 之前插入的 \Verb!\begingroup! 将与随后的二元运算符或右括号替换所生成的 \Verb!\endgroup! 相匹配。
+
+\Verb!\calc@next@digit!
+
+\begin{verbatim}
+181 \def\calc@next@digit{%
+182       \multiply\calc@Acount\calc@denominator
+183       \advance\calc@numerator -\calc@Acount
+184       \multiply\calc@numerator 10
+185       \calc@Acount\calc@numerator
+186       \divide\calc@Acount\calc@denominator
+187       \xdef\calc@the@ratio{\calc@the@ratio\number\calc@Acount}}
+\end{verbatim}
+
+\Verb!\calc@multiply@by@real! 在下面的代码中，重要的是先把结果赋给一个 dimen 寄存器。否则，TeX 不允许我们用实数相乘。
+
+\begin{verbatim}
+188 \def\calc@multiply@by@real#1{\calc@Bdimen #1\calc@B \calc@B\calc@Bdimen}
+\end{verbatim}
+
+（注意，如果 \Verb!\calc@B! 是 muglue 寄存器，这段代码就不起作用。这正是 calc 宏包不支持 muglue 表达式的真正原因。要完整支持 muglue 表达式，当 \Verb!\calc@B! 是 muglue 寄存器时，\Verb!\calc@multiply@by@real! 宏必须使用 muglue 寄存器而不是 \Verb!\calc@Bdimen!；否则应使用 dimen 寄存器。由于整数表达式可以作为 muglue 表达式的一部分出现，就必须在每次乘法时确定要使用的正确寄存器。）
+
+\subsubsection{5.6 乘以实数}
+
+\Verb!\calc@real@multiply!、\Verb!\calc@real@divide! 这与上面的 \Verb!\calc@ratio@evaluate! 宏类似，但要简单得多，因为我们不需要显式计算该因子。
+
+\begin{verbatim}
+189 \def\calc@real@multiply\real#1{\endgroup
+190    \calc@multiply@by@real{#1}\begingroup
+191    \calc@post@scan}
+192 \def\calc@real@divide\real#1{\calc@ratio@evaluate{1pt}{#1pt}}
+\end{verbatim}
+
+\subsubsection{5.7 max 和 min 运算}
+
+\Verb!\maxof!、\Verb!\minof! 从 4.2 版开始，max 和 min 运算符被加入 calc。它们的用户函数分别是 \Verb!\maxof! 和 \Verb!\minof!。这些宏在内部类似于 \Verb!\widthof! 等，因为它们不可展开，并且容易被扫描器识别。
+
+\begin{verbatim}
+193 \let\maxof\@@italiccorr
+194 \let\minof\@@italiccorr
+\end{verbatim}
+
+\Verb!\calc@Cskip!、\Verb!\ifcalc@count@! max 和 min 运算接受两个参数，因此我们需要一个额外的 $\langle$skip$\rangle$ 寄存器。我们还加一个开关，用来确定何时执行 $\langle$skip$\rangle$ 赋值，何时执行 $\langle$count$\rangle$ 赋值。
+
+\begin{verbatim}
+195 \newskip\calc@Cskip
+196 \newif\ifcalc@count@
+\end{verbatim}
+
+\Verb!\calc@maxmin@addsub!、\Verb!\calc@maxmin@generic! 在做加法或减法并遇到 max 或 min 运算符时，我们先检查 \Verb!\calc@A! 是否是 $\langle$count$\rangle$ 寄存器，然后设置开关。接着调用真正的函数，把 \Verb!\calc@A! 设为所需的值，并像往常一样继续 \Verb!\calc@post@scan!。
+
+\begin{verbatim}
+197 \def\calc@maxmin@addsub#1#2#3{\begingroup
+198     \ifx\calc@A\calc@Acount%
+199       \calc@count@true
+200     \else
+201       \calc@count@false
+202     \fi
+203     \calc@maxmin@generic#1{#2}{#3}%
+204     \endgroup
+205     \calc@post@scan
+206 }
+\end{verbatim}
+
+检查开关，执行 $\langle$count$\rangle$ 或 $\langle$skip$\rangle$ 赋值。注意，\Verb!\maxof! 和 \Verb!\minof! 直到赋值之后才被设为 \Verb!>! 和 \Verb!<!，这确保我们可以无问题地嵌套它们。然后把 \Verb!\calc@A! 设为正确的一个。
+
+\begin{verbatim}
+207 \def\calc@maxmin@generic#1#2#3{%
+208     \begingroup
+209       \ifcalc@count@
+210         \calc@assign@count\calc@Ccount{#2}%
+211         \calc@assign@count\calc@Bcount{#3}%
+212         \def\minof{<}\def\maxof{>}%
+213         \global\calc@A\ifnum\calc@Ccount#1\calc@Bcount
+214           \calc@Ccount\else\calc@Bcount\fi
+215       \else
+216         \calc@assign@skip\calc@Cskip{#2}%
+217         \calc@assign@skip\calc@Bskip{#3}%
+218         \def\minof{<}\def\maxof{>}%
+219         \global\calc@A\ifdim\calc@Cskip#1\calc@Bskip
+220           \calc@Cskip\else\calc@Bskip\fi
+221       \fi
+222     \endgroup
+223 }
+\end{verbatim}
+
+\Verb!\calc@maxmin@divmul!、\Verb!\calc@maxmin@multiply!、\Verb!\calc@maxmin@divide! 在做除法或乘法时，我们必须使用 $\langle$count$\rangle$ 寄存器，因此设置开关。除此之外，乘法或除法几乎照常进行。\#1 是让 \Verb!\calc@B! 乘以或除以 \Verb!\calc@A! 的指令，\#2 是 \Verb!\maxof! 或 \Verb!\minof! 之一，正在输入流中等待，\#3 和 \#4 是 calc 表达式。最后像往常一样调用 \Verb!\calc@post@scan! 结束。
+
+\begin{verbatim}
+224 \def\calc@maxmin@divmul#1#2#3#4{%
+225     \endgroup\begingroup
+226     \calc@count@true
+227     \aftergroup#1%
+228     \calc@maxmin@generic#2{#3}{#4}%
+229     \endgroup\begingroup
+230     \calc@post@scan
+231 }
+\end{verbatim}
+
+看到 * 或 / 时调用的两个函数。
+
+\begin{verbatim}
+232 \def\calc@maxmin@multiply{\calc@maxmin@divmul\calc@multiplyBbyA}
+233 \def\calc@maxmin@divide    {\calc@maxmin@divmul\calc@divideBbyA}
+\end{verbatim}
+
+\bigskip
+
+\subsection{6 错误报告}
+
+\Verb!\calc@error! 如果 \Verb!\calc@post@scan! 读到一个既不是 \Verb!+!、\Verb!-!、\Verb!*!、\Verb!/! 也不是 \Verb!)! 的字符，就发生了错误，并向用户报告。$\langle$numeric$\rangle$ 语法中的违规将被 TeX 检测并报告。
+
+\begin{verbatim}
+234 \def\calc@error#1{%
+235      \PackageError{calc}%
+236        {‘#1’ invalid at this point}%
+237        {I expected to see one of: + - * / )}}
+\end{verbatim}
+
+\bigskip
+
+\subsection{7 其他补充}
+
+\Verb!\@settodim!、\Verb!\settototalheight! 内核宏 \Verb!\@settodim! 被改为遍历一个包含 \Verb!\ht!、\Verb!\wd! 和 \Verb!\dp! 的列表，然后一步一步地增加长度。我们只需要使用一个临时寄存器，以防用户决定在长度寄存器前加上 \Verb!\global! 前缀。网上的搜索证实，确实有人这么做。
+
+\begin{verbatim}
+238 \def\@settodim#1#2#3{%
+239     \setbox\@tempboxa\hbox
+240       {{\SuspendTagging{\@settodim}#3\ResumeTagging{\@settodim}}}%
+241     \dimen@ii=\z@
+242     \@tf@r\reserved@a #1\do{%
+243     \advance\dimen@ii\reserved@a\@tempboxa}%
+244     #2=\dimen@ii
+245     \setbox\@tempboxa\box\voidb@x}
+\end{verbatim}
+
+现在用户级宏就很直接了。
+
+\begin{verbatim}
+246 \def\settototalheight{\@settodim{\ht\dp}}
+\end{verbatim}
+
+本宏包到此结束。
+
+\begin{verbatim}
+247 </package>
+\end{verbatim}
+
+\bigskip
+
+\subsection{参考文献}
+
+[1] D. E. Knuth。《The TEXbook》（Computers \& Typesetting 卷 A）。Addison-Wesley，美国马萨诸塞州雷丁，1986 年。
+
+[2] L. Lamport。《LaTeX, A Document Preparation System》。Addison-Wesley，美国马萨诸塞州雷丁，第二版 1994/1985。
+
+\bigskip
+
+\subsection{修订历史}
+
+\textbf{v4.0d}
+\begin{itemize}
+\item General：贡献到 tools 发行版 …………………… 1
+\item \Verb!\calc@error!：错误信息使用 \Verb!\PackageError!（DPC）…… 16
+\end{itemize}
+
+\textbf{v4.0e}
+\begin{itemize}
+\item \Verb!\calc@error!：修正拼写错误 …………………… 16
+\end{itemize}
+
+\textbf{v4.1a}
+\begin{itemize}
+\item General：增加文本尺寸：CAR …………………… 1
+\item 尝试使用户语法更健壮：CAR …………………… 1
+\item \Verb!\@calc@pre@scan!：增加文本尺寸代码：CAR …… 9
+\item \Verb!\calc@error!：改进（希望如此）错误信息：CAR … 16
+\item \Verb!\calc@real@x!：增加宏设置，使其健壮但未定义：CAR … 12
+\item \Verb!\calc@textsize!：增加宏：CAR …………………… 10
+\item \Verb!\depthof!：增加宏：CAR ………………………… 10
+\end{itemize}
+
+\textbf{v4.1b}
+\begin{itemize}
+\item \Verb!\@calc@pre@scan!：修正 ifx 为真分支 ………… 9
+\end{itemize}
+
+\textbf{v4.2}
+\begin{itemize}
+\item \Verb!\@calc@post@scan!：增加宏并强制展开 ………… 11
+\item \Verb!\@calc@pre@scan!：增加 \Verb!\maxof! 和 \Verb!\minof! 运算 …… 9
+\item 增加宏并强制展开 ……………………………… 9
+\item \Verb!\@settodim!：修改内核宏 ……………………… 16
+\item \Verb!\addtocounter!：修正使其与 amstext 协同工作 …… 8
+\item \Verb!\calc@assign@generic!：去掉一些冗余的 \Verb!\expandafters! …… 7
+\item \Verb!\calc@dividex!：增加 max 和 min 运算 ………… 12
+\item \Verb!\calc@maxmin@divide!：增加宏 ………………… 16
+\item \Verb!\calc@maxmin@generic!：增加宏 ………………… 15
+\item \Verb!\calc@multiplyx!：增加 max 和 min 运算 ……… 12
+\item \Verb!\calc@textsize!：用 \Verb!\totalheightof! 扩展宏 …… 10
+\item \Verb!\minof!：增加宏 ………………………………… 15
+\item \Verb!\settototalheight!：增加宏 ……………………… 16
+\item \Verb!\steptocounter!：避免冗余处理。PR/3795 ……… 8
+\item \Verb!\totalheightof!：为保留宏增加提示信息 ………… 10
+\item 增加宏 …………………………………………… 10
+\end{itemize}
+
+\textbf{v4.3}
+\begin{itemize}
+\item \Verb!\@calc@post@scan!：丢弃结尾的 \Verb!\relax! 记号，并避免 \Verb!\calc@next! 产生的额外错误信息 …… 11
+\end{itemize}
+
+\textbf{v4.3a}
+\begin{itemize}
+\item \Verb!\@settodim!：暂停 Tagging ……………………… 16
+\end{itemize}
+
+\textbf{v4.3b}
+\begin{itemize}
+\item \Verb!\addtolength!：延迟 amstext 测试 ……………… 8
+\end{itemize}
+
+\bigskip
+
+\subsection{脚注}
+
+\textsuperscript{1} 不过，因此它假定特殊字符的类别码，例如其语法中的 \Verb!(* /)!，不会发生改变。
+
+\textsuperscript{2} 实际上，可以使用更一般的 $\langle$可选符号$\rangle$$\langle$因子$\rangle$ 来代替 $\langle$十进制常量$\rangle$。不过，这并不会给中缀表达式语言增加任何额外的表达能力。
+
+\textsuperscript{3} 本版 calc 宏包不支持 muglue 表达式的求值。
+
+\textsuperscript{4} eTeX 在解析 \Verb!\numexpr!、\Verb!\dimexpr!、\Verb!\glueexpr! 或 \Verb!\muglueexpr! 时也假定这些类别码，并且不允许隐式字符。
+
+\textsuperscript{5} 代码移到了文件顶部。
+
+\textsuperscript{6} 在少数允许出现符号的情形中：我认为这可以扩展（CAR）。
+
+\textsuperscript{7} 如果不需要这种级别的安全性，可以加快代码速度：CAR。
+
+\textsuperscript{8} 它基于 Donald Arseneau 和 David Carlisle 的建议。
+
+\textsuperscript{9} \Verb!!\!! 是一个好的选择吗，CAR？
+
+\textsuperscript{10} David Carlisle 建议的代码。
+
+\textsuperscript{11} 也许不需要这些额外的名字，CAR？
+
+\end{document}

@@ -1,0 +1,581 @@
+% ======================================================================
+% scrlfile-en.tex
+% Copyright (c) Markus Kohm, 2001-2025
+%
+% This file is part of the LaTeX2e KOMA-Script bundle.
+%
+% This work may be distributed and/or modified under the conditions of
+% the LaTeX Project Public License, version 1.3c of the license.
+% The latest version of this license is in
+%   http://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX 
+% version 2005/12/01 or later and of this work.
+%
+% This work has the LPPL maintenance status "author-maintained".
+%
+% The Current Maintainer and author of this work is Markus Kohm.
+%
+% This work consists of all files listed in MANIFEST.md.
+% ======================================================================
+%
+% Chapter about scrlfile of the KOMA-Script guide
+% Maintained by Markus Kohm
+%
+% ============================================================================
+
+\KOMAProvidesFile{scrlfile-en.tex}
+                 [$Date: 2025-07-01 20:35:29 +0200 (Di, 01. Jul 2025) $
+                  KOMA-Script guide (chapter: scrlfile)]
+\translator{Gernot Hassenpflug\and Markus Kohm\and Karl Hagen}
+
+\chapter{用 \Package{scrlfile} 控制宏包依赖}
+\labelbase{scrlfile}
+\BeginIndexGroup
+\BeginIndex{Package}{scrlfile}
+
+1994 年 \LaTeXe{} 问世后，\LaTeX{} 扩展的处理方式发生了诸多变化。如今宏包
+作者有一整套宏可用来判断是否已加载某个宏包或文档类、是否正在使用特定
+选项。宏包作者甚至可以在宏包被稍后加载时加载其他宏包或指定某些选项。这
+使人们产生一种预期：加载宏包的顺序无关紧要。遗憾的是，这一愿望并未实现。
+
+\section{关于宏包依赖}
+\seclabel{dependency}
+%\begin{Explain}
+不同宏包新定义或重新定义同一宏的情形越来越多。此时，宏包的加载顺序就
+变得非常重要。有时用户很难理解由此产生的行为；有时则需要在加载另一个
+宏包时以特定方式作出反应。
+
+举一个简单例子：在 \KOMAScript{} 文档类中加载 \Package{longtable} 宏包。
+\Package{longtable} 定义了自己的表格题注。这些题注与标准文档类完全相配，
+但与 \KOMAScript{} 题注的默认设置并不一致，也不会响应相关配置选项。要解决
+这一问题，需要重新定义 \Package{longtable} 中负责表格题注的命令。然而，
+等到加载 \Package{longtable} 宏包时，\KOMAScript{} 文档类已经处理完毕。
+
+此前，解决这一问题的唯一办法是用 \Macro{AtBeginDocument} 把重新定义推迟
+到文档开头。但如果用户想自行更改相关命令，本应在文档导言区进行；而这
+是不可能的，因为 \KOMAScript{} 会在 \Macro{begin}\PParameter{document}
+处覆盖用户的定义。用户也只能借助 \Macro{AtBeginDocument} 来完成重新定义。
+
+但 \KOMAScript{} 实际上不必等到 \Macro{begin}\PParameter{document} 才
+重新定义这些宏。只要把重新定义推迟到 \Package{longtable} 宏包加载之后即可。
+遗憾的是，\LaTeX{} 内核未提供必要命令。\Package{scrlfile} 宏包为这一问题
+提供了解决办法。
+
+还可能出现这样的需求：在加载某个宏包之前，把某个宏的定义暂存到临时宏中，
+待该宏包加载之后再恢复。\Package{scrlfile} 宏包同样支持这一操作。
+
+\Package{scrlfile} 的用途并不限于宏包依赖；对任何其他文件也可以考虑依赖
+关系。例如，可以确保加载颇为重要的 \File{french.ldf} 文件时自动给出警告。
+
+尽管该宏包主要面向宏包作者，普通 \LaTeX{} 用户也有适用场景。因此本章为
+两类读者都给出了示例。
+%\end{Explain}
+
+\begin{Declaration}
+  \Option{withdeprecated}
+\end{Declaration}
+\ChangedAt{v3.32}{\Package{scrlfile}} 在 \LaTeX{} 2020-10-01 中提供了一套全新的
+钩子机制。\Package{scrlfile} 3.32 及之后版本不再重新定义 \LaTeX{} 内核的宏，
+而是改用该机制。为此它加载内部宏包
+\Package{scrfile-hook}\IndexPackage[indexmain]{scrlfile-hook}。在较旧的
+\LaTeX{} 版本中，\ChangedAt{v3.35}{\Package{scrlfile}} 视内核版本而定，使用内部
+宏包
+\Package{scrlayer-hook-3.34}\IndexPackage[indexmain]{scrlfile-hook-3.34}，或
+\Package{scrlayer-patcholdkernel}%
+\IndexPackage[indexmain]{scrlfile-patcholdkernel}。不过，由于新机制无法在
+\LaTeX 中实现完全相同的功能，\Package{scrlfile} 的部分命令被标记为
+弃用。此外，借此机会也对命令变体的繁多进行了梳理。若用户使用的文档类或宏包
+仍依赖 \Package{scrlfile} 已不再支持的命令，可在加载该文档类之前，以
+\begin{lstcode}
+  \RequirePackage[withdeprecated]{scrlfile}
+\end{lstcode}
+方式加载 \Package{scrlfile}。随后 \Package{scrlfile} 还会模拟其中部分弃用命令，
+其方式在多数情况下应已足够。无论如何，应通知相应文档类或宏包的作者，以便其
+适配当前版本的 \Package{scrlfile}，或直接适配 2021-11-15 及之后版本的
+\LaTeX{}。%
+%
+\EndIndexGroup
+
+\section{加载前后的动作}
+\seclabel{macros}
+
+\Package{scrlfile} 宏包既可在加载文件之前、也可在加载之后执行动作。用于此目的
+的命令区分普通文件、文档类和宏包。
+
+\begin{Declaration}
+  \Macro{BeforeFile}\Parameter{file}\OParameter{label}\Parameter{commands}%
+  \Macro{AfterFile}\Parameter{file}\OParameter{label}\Parameter{commands}
+\end{Declaration}%
+\Macro{BeforeFile} 确保 \PName{commands} 在下次加载 \PName{file} 之前执行。
+\Macro{AfterFile} 用法类似：\PName{commands} 将在 \PName{file} 加载之后执行。
+当然，若 \PName{file} 始终未被加载，\PName{commands} 也永远不会执行。对于
+\PName{file}，应像使用 \Macro{input} 那样，把扩展名作为文件名的一部分给出。
+
+为在 2020-10-01 之前版本的 \LaTeX{} 上实现这些功能，
+\Package{scrlfile-patcholdlatex} 会重新定义著名的 \LaTeX{} 命令
+\Macro{InputIfFileExists}。若该命令不符合预期定义，
+\Package{scrlfile-patcholdlatex} 会给出警告；这种情形通常是该命令已被某个
+不兼容的宏包重新定义所致。
+
+在 2020-10-01 及之后版本的 \LaTeX{} 中，
+\ChangedAt{v3.32}{\Package{scrlfile}}\IndexCmd{AddToHook}
+\Package{scrlfile-hook} 使用
+\Macro{AddToHook}\PParameter{file/before/\PName{file}}\OParameter{label}\Parameter{commands}
+or
+\Macro{AddToHook}\PParameter{file/after/\PName{file}}\OParameter{label}\Parameter{commands}.
+关于可选参数 \PName{label} 的含义，参阅 \LaTeX{} 核心语句
+\Macro{AddToHook} 的相应手册。一般建议省略该可选参数；在较旧的 \LaTeX{} 版本
+中它本就会被忽略。
+
+\LaTeX{} 每次加载文件时都会使用 \Macro{InputIfFileExists} 命令。无论文件是用
+\Macro{include}、\Macro{LoadClass}、\Macro{documentclass}、\Macro{usepackage}、
+\Macro{RequirePackage} 还是类似命令加载，情况都如此。只有
+\begin{lstcode}
+  \input foo
+\end{lstcode}
+加载文件 \texttt{foo} 时不使用
+\Macro{InputIfFileExists}。因此应始终改用
+\begin{lstcode}
+  \input{foo}
+\end{lstcode}
+。请注意文件名周围的括号！%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{BeforeClass}\Parameter{class}\OParameter{label}\Parameter{commands}%
+  \Macro{BeforePackage}\Parameter{package}\OParameter{label}\Parameter{commands}
+\end{Declaration}%
+这两个命令的用法与 \DescRef{\LabelBase.cmd.BeforeFile} 相同。唯一区别是：
+\PName{class} 或 \PName{package} 用文档类名或宏包名给出，而不是文件名；也就是
+说，应省略 \File{.cls} 或 \File{.sty} 扩展名。
+
+注意，\important{注意！} \Package{scrlfile-hook} 的钩子同样使用 \PValue{file}，
+而不是 \PValue{class} 或 \PValue{package}。这是确保 \PName{commands} 的执行
+已处于该文档类或宏包上下文中的唯一方式。关于可选参数 \PName{label} 的含义，
+参阅 \LaTeX{} 核心语句 \Macro{AddToHook}\IndexCmd{AddToHook}。一般建议省略该
+可选参数；在较旧的 \LaTeX{} 版本中它本就会被忽略。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{AfterClass}\Parameter{class}\OParameter{label}\Parameter{commands}%
+  \Macro{AfterClass*}\Parameter{class}\OParameter{label}\Parameter{commands}%
+  \Macro{AfterAtEndOfClass}\Parameter{class}\OParameter{label}\Parameter{commands}%
+  \Macro{AfterAtEndOfClass*}\Parameter{class}\OParameter{label}\Parameter{commands}%
+  \Macro{AfterPackage}\Parameter{package}\OParameter{label}\Parameter{commands}%
+  \Macro{AfterPackage*}\Parameter{package}\OParameter{label}\Parameter{commands}%
+  \Macro{AfterAtEndOfPackage}\Parameter{package}\OParameter{label}\Parameter{commands}
+  \Macro{AfterAtEndOfPackage*}\Parameter{package}\OParameter{label}\Parameter{commands}
+\end{Declaration}%
+\Macro{AfterClass} 与 \Macro{AfterPackage} 命令的用法与
+\DescRef{\LabelBase.cmd.AfterFile} 大致相同。唯一区别是：\PName{class} 或
+\PName{package} 用文档类名或宏包名给出，而不是文件名；也就是说，应省略
+\File{.cls} 或 \File{.sty} 扩展名。
+
+带星号的\important[i]{\Macro{AfterClass*}\\\Macro{AfterPackage*}} 版本
+行为略有不同：若该文档类或宏包已加载，它们会立即执行 \PName{commands}，而
+不等待下次加载该文档类或宏包。
+
+不过\ChangedAt{v3.09}{\Package{scrlfile}}%
+\important[i]{\Macro{AfterAtEndOfClass}\\\Macro{AfterAtEndOfPackage}}：在文档类
+或宏包内部由 \Macro{AtEndOfClass} 或 \Macro{AtEndOfPackage} 推迟执行的代码，
+会在其后首先执行；与之相对，\Macro{AfterAtEndOfClass} 或
+\Macro{AfterAtEndOfPackage} 确保 \PName{commands} 在这类代码之后执行。
+
+同样\ChangedAt{v3.32}{\Package{scrlfile}}%
+\important[i]{\Macro{AfterAtEndOfClass*}\\\Macro{AfterAtEndOfPackage*}}：另有
+带星号的变体，若文档类或宏包已完全加载，它们会立即执行 \PName{commands}；
+若文档类或宏包正在加载中，则与不带星号的版本一样推迟执行。
+
+注意，\Package{scrlfile-hook} 对 \Macro{AfterClass}、\Macro{AfterPackage} 及其
+带星号变体使用 \PValue{file/after} 钩子；与之相对，\Macro{AfterAtEndOfClass}
+及其带星号变体设置 \PValue{class/after} 钩子，\Macro{AfterAtEndOfPackage} 及其
+带星号变体相应地设置 \PValue{package/after} 钩子。关于可选参数
+\PName{label} 的含义，参阅 \LaTeX{} 核心语句
+\Macro{AddToHook}\IndexCmd{AddToHook}。一般建议省略该可选参数；在较旧的
+\LaTeX{} 版本中它本就会被忽略。
+
+\begin{Example}
+  下面这个面向文档类与宏包作者的示例，展示了 \KOMAScript{} 自身如何使用这些新
+  命令。文档类 \Class{scrbook} 中包含以下内容：
+\begin{lstcode}
+  \AfterPackage{hyperref}{%
+    \@ifpackagelater{hyperref}{2001/02/19}{}{%
+      \ClassWarningNoLine{scrbook}{%
+        You are using an old version of the hyperref 
+        package!\MessageBreak%
+        This version has a buggy hack in many 
+        drivers,\MessageBreak%
+        causing \string\addchap\space to behave 
+        strangely.\MessageBreak%
+        Please update hyperref to at least version
+        6.71b}}}
+\end{lstcode}
+  旧版 \Package{hyperref} 宏包会以与较新版 \KOMAScript{} 不兼容的方式重新定义
+  \Class{scrbook} 文档类的某个宏；较新版 \Package{hyperref} 在检测到较新版
+  \KOMAScript{} 时会避免这一改动。若稍后才加载 \Package{hyperref}，
+  \Class{scrbook} 会确保在该宏包加载后立即检查其版本是否可接受；若不可接受，
+  则给出警告。
+
+  不过，这些命令对普通 \LaTeX{} 用户也有用武之地。例如，假设您要从同一文档
+  分别生成：用 \LaTeX{} 加 dvips 生成 PostScript 文件，用
+  \mbox{pdf{\LaTeX}} 生成 PDF 文件；文档还应包含超链接。目录中有些条目跨
+  越多行。对 \mbox{pdf{\LaTeX}} 方式而言这不成问题，因为超链接可以跨多行
+  折行；但 dvips 或 \mbox{hyper{\TeX}} 的 \Package{hyperref} 驱动无法做到。
+  此时您希望 \Package{hyperref} 使用 \Option{linktocpage} 选项。究竟加载
+  哪个驱动，由 \File{hyperref} 自动决定。
+  
+  其余工作现在都可交给 \DescRef{\LabelBase.cmd.AfterFile}：
+\begin{lstcode}
+  \documentclass{article}
+  \usepackage{scrlfile}
+  \AfterFile{hdvips.def}{\hypersetup{linktocpage}}
+  \AfterFile{hypertex.def}{\hypersetup{linktocpage}}
+  \usepackage{hyperref}
+  \begin{document}
+  \listoffigures
+  \clearpage
+  \begin{figure}
+    \caption{This is an example of a fairly long figure caption, but
+      one that does not use the optional caption argument that would
+      allow you to write a short caption in the list of figures.}
+  \end{figure}
+  \end{document}
+\end{lstcode}
+  若使用 \Package{hyperref} 的 \Option{hypertex} 或 \Option{dvips} 驱动之一，
+  就会设置实用的 \Package{hyperref} 选项 \Option{linktocpage}。但若用
+  \mbox{pdf{\LaTeX}} 生成 PDF 文件，则不会设置该选项，因为此时将使用
+  \Package{hyperref} 驱动 \File{hpdftex.def}；也就是说，既不会加载
+  \File{hdvips.def}，也不会加载 \File{hypertex.def}。
+\end{Example}
+\iffalse% Umbruchkorrekturtext (der besser nicht mehr verwendet wird!)
+  此外\textnote{提示！}，也可以把 \Package{scrlfile} 和
+  \DescRef{\LabelBase.cmd.AfterFile} 命令装入私有的
+  \File{hyperref.cfg}。但此时应使用 \Macro{RequirePackage} 而非
+  \Macro{usepackage} 来加载宏包（见 \cite{latex:clsguide}）。在上例中，新增
+  的行必须直接插在 \Macro{ProvidesFile} 行之后，也就是紧接在
+  \Option{dvips} 或 \Option{pdftex} 选项执行之前。%
+\fi
+顺便一提\textnote{提示！}，也可以在
+\DescRef{maincls.cmd.documentclass}\IndexCmd{documentclass} 之前加载
+\Package{scrlfile}。但此时应使用 \Macro{RequirePackage}
+\IndexCmd{RequirePackage}，而不是
+\DescRef{maincls.cmd.usepackage}（见 \cite{latex:clsguide}）。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{BeforeClosingMainAux}\Parameter{commands}%
+  \Macro{AfterReadingMainAux}\Parameter{commands}%
+\end{Declaration}%
+这些命令与前面说明的命令有一处细节不同。前面的命令用于在加载文件之前或之后
+执行动作；此处则不然。宏包作者往往希望在文档最后一页排版输出之后，向
+\File{aux} 文件写入一些内容。为此，他们常常忽略由此产生的问题，使用如下
+代码：
+\begin{lstcode}
+  \AtEndDocument{%
+    \if@filesw
+      \write\@auxout{%
+        \protect\writethistoaux%
+      }%
+    \fi
+  } 
+\end{lstcode}
+但这并未真正解决问题。若最后一页在 \Macro{end}\PParameter{document} 之前
+已经排版输出，上述代码不会向 \File{aux} 文件写入任何内容。若想在 \Macro{write}
+前加 \Macro{immediate} 来修复这个新问题，又会走向另一极端：若最后一页在
+\Macro{end}\PParameter{document} 之前尚未排版输出，\Macro{writethistoaux}
+就会过早地写入 \File{aux} 文件。因此常见到如下解法：
+\begin{lstcode}
+  \AtEndDocument{%
+    \if@filesw
+      \clearpage
+      \immediate\write\@auxout{%
+        \protect\writethistoaux%
+      }%
+    \fi
+  } 
+\end{lstcode}
+但这一解法的缺点是：它强制把最后一页排版输出。诸如
+\begin{lstcode}
+  \AtEndDocument{%
+    \par\vspace*{\fill}%
+    Note at the end of the document.\par
+  }
+\end{lstcode}
+这样的命令，将不再使注释出现在文档最后一个真实页面的正文下方，而是出现在
+额外一页的末尾。此外，\Macro{writethistoaux} 又会提前一页写入 \File{aux}
+文件。
+
+这一问题的最佳解法，是能在 \Macro{end}\PParameter{document} 末尾的最后一个
+\DescRef{maincls.cmd.clearpage} 之后、关闭 \File{aux} 文件之前，直接向
+\File{aux} 文件写入内容。\Macro{BeforeClosingMainAux} 正是为此而设：
+\begin{lstcode}
+  \BeforeClosingMainAux{%
+    \if@filesw
+      \immediate\write\@auxout{%
+        \protect\writethistoaux%
+      }%
+    \fi
+  }
+\end{lstcode}
+即使 \Macro{end}\PParameter{document} 内部最后一个
+\DescRef{maincls.cmd.clearpage} 实际并未排版输出任何页面，或者
+\DescRef{maincls.cmd.clearpage} 用于 \Macro{AtEndDocument} 命令内部，此操作
+也会成功。
+
+不过，使用 \Macro{BeforeClosingMainAux} 有一个重要限制：不应在
+\Macro{BeforeClosingMainAux} 的 \PName{commands} 中使用任何排版命令！若忽视这一
+限制，其结果与上面那些使用 \Macro{AtEndDocument} 的有问题做法一样难以预料。
+
+\Macro{AfterReadingMainAux}\ChangedAt{v3.03}{\Package{scrlfile}} 命令则在
+\Macro{end}\PParameter{document} 内关闭并读取 \File{aux} 文件之后，执行
+\PName{commands}。这仅在极少数情况下有用，例如把只有在读取 \File{aux} 文件之后
+才成立的统计信息写入 \File{log} 文件，或实现额外的 \emph{重新编译} 请求。在这些
+\PName{commands} 中使用排版命令，比在 \Macro{BeforeClosingMainAux} 的参数中使用
+更加危险。%
+%
+\EndIndexGroup
+
+
+\section{输入时替换文件}
+\seclabel{replace}
+
+本章前几节说明了在加载某个文件、宏包或文档类之前或之后执行动作的命令。
+也可以借助 \Package{scrlfile}，在输入文件时改用一个与所请求文件完全不同的
+文件。
+
+\begin{Declaration}
+  \Macro{ReplaceInput}\Parameter{original file}%
+                      \Parameter{replacement file}%
+\end{Declaration}%
+该命令\ChangedAt{v2.96}{\Package{scrlfile}} 为第一参数所指定的文件
+\PName{original file} 定义一个替代文件。若指示 \LaTeX{} 加载该文件，将改为加载
+\PName{replacement file}。这一替代定义影响所有通过 \Macro{InputIfFileExists}
+加载的文件，无论是用户加载的还是 \LaTeX{} 内部加载的。为此，
+\Package{scrlfile} 会重新定义 \Macro{InputIfFileExists}。
+
+在 2020-04-01 及之前版本的 \LaTeX{} 中\ChangedAt{v3.32}{\Package{scrlfile}}，
+为此必须由 \Package{scrlfile-patcholdlatex} 重新定义
+\Macro{InputIfFileExists} 语句；在 2020-10-01 及之后版本的 \LaTeX{} 中，
+\Package{scrlfile-hook} 使用 \LaTeX{} 内部语句
+\Macro{declare@file@substitution}。\LaTeX{} 团队要求：仅在别无他法实现所需
+结果时才做这种替代，例如为保持兼容性而不可或缺，且 \PName{replacement file}
+提供相同功能。
+
+\begin{Example}
+  您想输入 \File{\Macro{jobname}.tol} 文件，而不是
+  \File{\Macro{jobname.lot}} 文件。为此使用
+\begin{lstcode}
+  \ReplaceInput{\jobname.tol}{\jobname.lot}
+\end{lstcode}
+  此外，若再用
+  \begin{lstcode}
+  \ReplaceInput{\jobname.tol}{\jobname.tlo}
+\end{lstcode}
+  把 \File{\Macro{jobname}.tol} 替代为
+  \File{\Macro{jobname}.tlo}，则 \File{\Macro{jobname}.tol} 也会被
+  \File{\Macro{jobname}.tlo} 替代。如此即可处理整条替代链。
+
+  但如果替代形成如下循环
+\begin{lstcode}
+  \ReplaceInput{\jobname.lot}{\jobname.tol}
+  \ReplaceInput{\jobname.tol}{\jobname.lot}
+\end{lstcode}
+  将会报错。因此不能把已经被替代过一次的文件再次以自身替代。
+\end{Example}
+
+理论上，也可用该命令把一个宏包或文档类替代为另一个。但建议改用下面说明的
+命令来替代宏包或文档类；在较旧的 \LaTeX{} 版本中，这甚至是必须的。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{ReplaceClass}\Parameter{original class}%
+                      \Parameter{replacement class}%
+  \Macro{ReplacePackage}\Parameter{original package}%
+                        \Parameter{replacement package}%
+\end{Declaration}%
+绝不\ChangedAt{v2.96}{\Package{scrlfile}}\textnote{注意！} 应使用上面的
+\DescRef{\LabelBase.cmd.ReplaceInput} 命令来替代文档类或宏包。替代宏包应使用
+\Macro{ReplacePackage}，替代文档类应使用 \Macro{ReplaceClass}。注意，与
+\Macro{documentclass}、\Macro{usepackage} 一样，此处应给出文档类名或宏包名，
+而不是完整文件名。
+
+替代文档类适用于所有通过 \Macro{documentclass}、\Macro{LoadClassWithOptions}
+或 \Macro{LoadClass} 加载的文档类；替代宏包适用于所有通过
+\Macro{usepackage}、\Macro{RequirePackageWithOptions} 或
+\Macro{RequirePackage} 加载的宏包。
+
+请注意\textnote{注意！}：\PName{replacement class} 或
+\PName{replacement package} 将以原本传给 \PName{original class} 或
+\PName{original package} 的相同选项加载。若把某个文档类或宏包替代为不支持所
+请求选项的另一个，将收到通常的警告和错误。
+
+当然，要替代文档类，必须先用 \Macro{RequirePackage}（而非 \Macro{usepackage}）
+在该文档类之前加载 \Package{scrlfile}。
+
+在 2020-04-01 及之前版本的 \LaTeX{} 中\ChangedAt{v3.32}{\Package{scrlfile}}，
+为此必须由 \Package{scrlfile-patcholdlatex} 重新定义内部语句
+\Macro{@onefilewithoptions} 和 \Macro{@loadwithoptions}；在 2020-10-01 及之后
+版本的 \LaTeX{} 中，\Package{scrlfile-hook} 使用 \LaTeX{} 内部语句
+\Macro{declare@file@substitution}。\LaTeX{} 团队要求：仅在别无他法实现所需
+结果时才做这种替代，例如为保持兼容性而不可或缺，且
+\PName{replacement package} 或 \PName{replacement class} 提供相同功能。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{UnReplaceInput}\Parameter{file name}%
+  \Macro{UnReplacePackage}\Parameter{package}%
+  \Macro{UnReplaceClass}\Parameter{class}%
+\end{Declaration}
+也可以移除某个替代\ChangedAt{v3.12}{\Package{scrlfile}}。移除输入文件的替代定义
+用 \Macro{UnReplaceInput}，移除宏包的替代定义用 \Macro{UnReplacePackage}，
+移除文档类的替代定义用 \Macro{UnReplaceClass}。% 
+\EndIndexGroup
+
+
+\section{阻止文件加载}
+\seclabel{prevent}
+
+为公司或学术机构编写的文档类\ChangedAt{v3.08}{\Package{scrlfile}}和宏包，
+往往会加载许多宏包，只是因为用户经常用到，而不是文档类或宏包本身需要。若
+这些自动加载的宏包之一出现问题，就必须设法阻止该问题宏包被加载。
+\Package{scrlfile} 再次提供了一个简单解法。
+
+\begin{Declaration}
+  \Macro{PreventPackageFromLoading}\OParameter{alternate code}%
+  \Parameter{package list}%
+  \Macro{PreventPackageFromLoading*}\OParameter{alternate code}%
+  \Parameter{package list}
+\end{Declaration}
+在通过 \Macro{usepackage}\IndexCmd{usepackage}、
+\Macro{RequirePackage}\IndexCmd{RequirePackage} 或
+\Macro{RequirePackageWithOptions}\IndexCmd{RequirePackageWithOptions}
+加载某个宏包之前调用本命令\ChangedAt{v3.08}{\Package{scrlfile}}：若该宏包出现在
+\PName{package list} 中，即可有效阻止其被加载。
+%
+\begin{Example}
+  假设您在一家公司工作，所有文档都用 Latin Modern 字体。公司文档类
+  \Class{compycls} 中因此包含以下几行：
+\begin{lstcode}
+  \RequirePackage[T1]{fontenc}
+  \RequirePackage{lmodern}
+\end{lstcode}
+  但现在您第一次想改用 \XeLaTeX{} 或 \LuaLaTeX{}。由于推荐的
+  \Package{fontspec} 宏包本就以 Latin Modern 为默认字体，而加载
+  \Package{fontenc} 并不可取，您希望阻止这两个宏包被加载。于是在自己的文档中
+  按如下方式加载该文档类：
+\begin{lstcode}
+  \RequirePackage{scrlfile}
+  \PreventPackageFromLoading{fontenc,lmodern}
+  \documentclass{firmenci}
+\end{lstcode}
+\end{Example}
+上面的示例还表明：可以在文档类之前加载 \Package{scrlfile}。此时必须使用
+\Macro{RequirePackage}\IndexCmd{RequirePackage}，因为在 \Macro{documentclass}
+之前不允许使用 \Macro{usepackage}。
+
+若 \PName{package list} 为空，或其中包含已加载的宏包，
+\Macro{PreventPackageFromLoading} 会给出警告；而
+\ChangedAt{v3.12}{\Package{scrlfile}} \Macro{PreventPackageFromLoading*}
+仅向日志文件写入一条备注。
+
+可借助可选参数执行代码，以替代加载该宏包\ChangedAt{v3.12}{\Package{scrlfile}}。
+但不能在 \PName{alternate code} 中加载任何其他宏包或文件。要加载另一个宏包，
+见 \autoref{sec:scrlfile.macros} 中的
+\DescRef{\LabelBase.cmd.ReplacePackage}，第
+\DescPageRef{\LabelBase.cmd.ReplacePackage} 页。另请注意：若尝试多次加载该
+宏包，\PName{alternate code} 会被执行多次！%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{StorePreventPackageFromLoading}\Parameter{\textMacro{command}}%
+  \Macro{ResetPreventPackageFromLoading}
+\end{Declaration}
+\Macro{StorePreventPackageFromLoad}\ChangedAt{v3.08}{\Package{scrlfile}}
+把当前不应加载的宏包列表定义为 \Macro{command}。与之相对，
+\Macro{ResetPreventPackageFromLoading}\ChangedAt{v3.08}{\Package{scrlfile}}
+重置不应加载的宏包列表。执行 \Macro{ResetPreventPackageFromLoading} 后，即可
+重新加载所有宏包。
+\begin{Example}
+  假设您需要在某个宏包内部加载另一个宏包，又不希望用户能用
+  \DescRef{\LabelBase.cmd.PreventPackageFromLoading}%
+  \IndexCmd{PreventPackageFromLoading} 阻止该宏包被加载。于是在加载此宏包之前先
+  重置禁止加载列表：
+\begin{lstcode}
+  \ResetPreventPackageFromLoading
+  \RequirePackage{foo}
+\end{lstcode}
+  遗憾的是，这样一来用户整个禁止加载列表都会丢失。为避免这一点，应先保存该
+  列表，稍后再恢复：
+\begin{lstcode}
+  \newcommand*{\Users@PreventList}{}%
+  \StorePreventPackageFromLoading\Users@PreventList
+  \ResetPreventPackageFromLoading
+  \RequirePackage{foo}
+  \PreventPackageFromLoading{\Users@PreventList}
+\end{lstcode}
+  注意\textnote{注意！}：即使 \Macro{Users@PreventList} 已有定义，
+  \Macro{StorePreventPackageFromLoading} 也会定义该宏。也就是说，调用
+  \Macro{StorePreventPackageFromLoading} 会不加检查地覆盖已有的
+  \Macro{command} 定义。因此本例使用 \Macro{newcommand*}，以便在
+  \Macro{Users@PreventList} 已定义时给出错误信息。
+\end{Example}
+注意，在操作 \Macro{StorePreventPackageFromLoading} 保存的列表时，需自行
+确保它能够被恢复。例如，列表元素必须以逗号分隔，不能包含空白或分组花括号，
+且必须完全可展开。
+
+另请注意\textnote{注意！}：\Macro{ResetPreventPackageFromLoading} 不会清除某个
+宏包的 \PName{alternate code}。但只要该宏包未被重新加入禁止加载列表，这段
+代码就不会执行。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{UnPreventPackageFromLoading}\Parameter{package list}%
+  \Macro{UnPreventPackageFromLoading*}\Parameter{package list}
+\end{Declaration}
+不必完全重置禁止加载列表\ChangedAt{v3.12}{\Package{scrlfile}}，也可以指定从
+列表中移除个别宏包。该命令的带星号版本还会删除 \PName{alternate code}。例如，
+在此情形下，从保存的列表恢复宏包到禁止加载列表时，不会重新激活它们的
+\PName{alternate code}。%
+%
+\begin{Example}
+  假设您想阻止 \Package{foo} 宏包被加载，但又不想执行可能存在的任何过时
+  \PName{alternate code}，只希望执行新的 \PName{alternate code}。可按如下
+  方式操作：
+\begin{lstcode}
+  \UnPreventPackageFromLoading*{foo}
+  \PreventPackageFromLoading[\typeout{alternate code}]{foo}
+\end{lstcode}
+  对于 \Macro{UnPreventPackageFromLoading} 命令而言，该宏包此前是否已被阻止
+  加载并不重要。
+
+  当然，也可以用该命令间接删除所有宏包的
+  \PName{alternate code}：
+\begin{lstcode}
+  \StorePreventPackageFromLoading\TheWholePreventList
+  \UnPreventPackageFromLoading*{\TheWholePreventList}
+  \PreventPackageFromLoading{\TheWholePreventList}
+\end{lstcode}
+  此时，曾被阻止加载的宏包仍被阻止加载，但其 \PName{alternate code} 已被
+  删除，不再执行。%
+\end{Example}%
+\EndIndexGroup
+%
+\EndIndexGroup
+
+\endinput
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "scrguide-en.tex"
+%%% coding: utf-8
+%%% ispell-local-dictionary: "en_GB"
+%%% eval: (flyspell-mode 1)
+%%% End:

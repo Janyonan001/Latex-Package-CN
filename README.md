@@ -29,3 +29,5 @@
 - zhmakeindex 2018 年4 月11 日 刘海洋
 - pgfmanual3.12-zh
 - beamer用户手册（v3.78）中译版 金永权译
+- unicode-math-zh 2023/08/13 0.8r
+- Erewhon-math-zh v0.77 Erewhon-Math 是一款基于Utopia 的OpenType 数学字体。

@@ -1,0 +1,1424 @@
+% ======================================================================
+% typearea-en.tex
+% Copyright (c) Markus Kohm, 2001-2022
+%
+% This file is part of the LaTeX2e KOMA-Script bundle.
+%
+% This work may be distributed and/or modified under the conditions of
+% the LaTeX Project Public License, version 1.3c of the license.
+% The latest version of this license is in
+%   http://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX 
+% version 2005/12/01 or later and of this work.
+%
+% This work has the LPPL maintenance status "author-maintained".
+%
+% The Current Maintainer and author of this work is Markus Kohm.
+%
+% This work consists of all files listed in MANIFEST.md.
+% ======================================================================
+%
+% Chapter about typearea of the KOMA-Script guide
+% Maintained by Markus Kohm
+%
+% ======================================================================
+
+\KOMAProvidesFile{typearea-en.tex}%
+                 [$Date: 2022-06-05 12:40:11 +0200 (So, 05. Jun 2022) $
+                  KOMA-Script guide (chapter: typearea)]
+\translator{Markus Kohm\and Gernot Hassenpflug\and Krickette Murabayashi\and
+	Karl Hagen}
+
+\chapter{使用 \Package{typearea} 宏包计算页面布局}
+\labelbase{typearea}
+
+\BeginIndexGroup%
+\BeginIndex{Package}{typearea}%
+许多 {\LaTeX} 文档类\iffree{（包括标准文档类），}{}为用户提供的边距和
+页面布局配置基本上是固定的。在标准文档类中，选择仅限于字号。
+也有独立的宏包，如 \Package{geometry}\IndexPackage{geometry}
+（见 \cite{package:geometry}），让用户完全控制——但也完全负责——
+版心和边距的设置。
+
+\KOMAScript{} 通过 \Package{typearea} 宏包采取了不同的方法。它为用户
+提供基于既定排版标准来调整设计和算法的方式，使其更容易做出良好选择。
+
+\iffalse% Umbruchoptimierung!!!
+  注意：\Package{typearea} 宏包使用了 \Package{scrbase} 宏包。后者在
+  本\iffree{指南}{书籍}的专家部分 \autoref{cha:scrbase}（第
+  \autopageref{cha:scrbase} 页）中说明。但那里记录的大部分功能不是面向
+  用户的，而是面向文档类和宏包作者的。
+\fi
+
+\section{页面布局基础}
+\seclabel{basics}
+
+\begin{Explain}
+  乍看之下，书籍或其他印刷品的单页由边距、页眉、正文和页脚组成。
+  更确切地说，页眉区与正文之间以及正文与页脚之间还有间距。正文在
+  排版术语中称为\emph{版心（type area）}。这些区域的划分以及它们之间
+  及与纸张的关系称为\emph{页面布局（page layout）}。\Index[indexmain]{page layout}
+
+  文献中讨论了多种构建合适版心的算法和启发式方法%
+  \iffree{ \cite{DANTE:TK0402:MJK}}{。基础简介见 \autoref{cha:typeareaconstruction}}。
+  这些规则称为「页面构建法则」。一种常见方法涉及对角线及其交点。
+  其结果是版心的长宽比与\emph{页面（page）}的比例相对应。在单面
+  文档中\Index{one-sided}，左右边距应等宽，而上下边距之比应为 1:2。
+  而在双面文档中\Index{two-sided}（如书籍），整个内侧边距（装订侧）
+  应与两个外侧边距各自等宽；换言之，单页只占内侧边距的一半。
+
+  上一段中我们提到并强调了\emph{页面}。人们常误以为页面格式就是纸张
+  格式。\Index[indexmain]{page>format}%
+  \Index[indexmain]{paper>format} 然而，查看装订好的文档可以看到，
+  部分纸张消失在装订\Index[indexmain]{binding}中，不再是可见页面的
+  一部分。但对版心而言，重要的不是纸张格式，而是读者对可见页面的印象。
+  因此，版心计算必须考虑装订中「损失」的纸张，并将其量加到内侧边距
+  宽度中。这称为\emph{装订修正（binding correction）}。\Index[indexmain]{binding
+	correction} 装订修正因此计算为\emph{装订槽（gutter）}的一部分
+  \Index[indexmain]{gutter}，而非可见的内侧边距。
+
+  装订修正取决于制作工艺，无法一概而论。因此它是每个项目都必须重新
+  定义的参数。在专业印刷中，此值作用不大，因为印刷先在更大纸张上进行，
+  然后裁切到正确尺寸。裁切时会保持上述可见双面页的关系。
+
+  现在我们知道了页面各部分的关系。但我们还不知道版心的宽和高。一旦
+  知道其中一个维度，就可以根据纸张格式和页面格式或装订修正计算出所有
+  其他尺寸。
+  \begin{align*}
+    \Var{type~area~height}\Index{type area} : \Var{type~area~width} &=
+    \Var{page~height}\Index{page} : \Var{page~width}\\
+    \Var{top~margin}\Index{margin} : \Var{footer~margin} &=
+      \text{1} : \text{2} \\
+%
+    \Var{left~margin} : \Var{right~margin} &=  \text{1} : \text{1} \\
+%
+    \Var{half~inner~margin} : \Var{outer~margin} &= \text{1} : \text{2} \\
+%
+   \Var{page~width} &= 
+      \Var{paper~width}\Index{paper} - 
+      \Var{binding~correction}\Index{binding correction}\\
+%
+    \Var{top~margin} + \Var{bottom~margin} &=
+    \Var{page~height} - \Var{type~area~height} \\
+%
+    \Var{left~margin} + \Var{right~margin} &=
+    \Var{page~width} - \Var{type~area~width} \\
+%
+    \Var{half~inner~margin} + \Var{outer~margin} &=
+    \Var{page~width} - \Var{type~area~width} \\
+%
+    \Var{half~inner~margin} + \Var{binding~correction} &=
+    \Var{gutter}\Index{gutter}
+  \end{align*}
+  \Index[indexmain]{margin}%
+  \Var{left~margin} 和 \Var{right~margin} 仅存在于单面文档中，
+  而 \Var{half~inner~margin} 和 \Var{outer~margin} 仅存在于双面文档中。
+  我们在这些公式中使用 \Var{half~inner~margin}，因为完整的内侧边距
+  是整个双页跨页的一部分。因此，只有一半内侧边距 \Var{half~inner~margin}
+  属于单页。
+
+  版心宽度的问题在文献中也有讨论。最佳宽度取决于多个因素：
+  \begin{itemize}
+  \item 所用字体的大小、宽度和类型，
+  \item 行距，
+  \item 词长，
+  \item 可用空间。
+  \end{itemize}
+  衬线的作用一旦理解，字体的重要性就显而易见了。衬线
+  \Index[indexmain]{serifs} 是完成字母笔画的小短线。竖线接触文字基线
+  的字母会干扰视线流动，而非帮助眼睛保持在一行上。正是这些字母的
+  衬线水平地位于基线上，从而增强了字体的水平效果。眼睛能更好地跟随
+  文字行，不仅在阅读单词时，也在跳回下一行开头时。因此，衬线字体的
+  行宽实际上可以比无衬线字体稍长。
+
+  行距\Index[indexmain]{leading}\textnote{行距}指各行文字之间的垂直
+  距离。在 \LaTeX{} 中，行距约设为字号的 20\%。使用
+  \Macro{linespread}\IndexCmd{linespread} 等命令，或更好的是
+  \Package{setspace}\IndexPackage{setspace} 等宏包（见
+  \cite{package:setspace}），可以改变行距。较宽的行距使眼睛更容易
+  跟随行。但过宽的行距会干扰阅读，因为眼睛在行之间需要移动很长距离。
+  此外，可见的条纹效果让读者不适。页面均匀的灰色值因此被破坏。
+  尽管如此，行距较宽时行可以更长。
+
+  文献对合适行宽\Index[indexmain]{line length}给出了不同值，因作者
+  而异。这在一定程度上与作者的母语有关。由于眼睛通常逐词跳跃，短词
+  使这一任务更容易。在所有语言和字体中，60 至 70 个字符（含空格和
+  标点）的行宽是可用的折中。这需要精心选择的行距，但 {\LaTeX} 的默认
+  值通常足够好。更长的行宽只应考虑每天阅读数小时的熟练读者。但即便
+  如此，超过 80 字符的行宽也不可接受。在每种情况下，行距都必须适当
+  选择。经验法则是额外增加 5\% 到 10\%。对于 Palatino 等需要超过 5\%
+  行距才能达到正常行宽的字体，可能需要更多。
+
+  在查看页面布局的实际构建方法之前，还有几点需要了解。{\LaTeX} 不是
+  从版心上边缘开始第一行，而是将基线设在距版心顶部一定距离处。此外，
+  {\LaTeX} 识别 \DescRef{maincls.cmd.raggedbottom}\IndexCmd{raggedbottom}
+  和 \DescRef{maincls.cmd.flushbottom}\IndexCmd{flushbottom} 命令。
+  \DescRef{maincls.cmd.raggedbottom} 指定页面最后一行应停留在计算位置。
+  这意味着该行在每页上的位置可能不同，最高可达一行高度——当页末恰好
+  与标题、图、表等重合时甚至更多。在双面文档中这通常不可取。第二个
+  命令 \DescRef{maincls.cmd.flushbottom} 确保最后一行始终在版心下边缘。
+  为实现这种垂直补偿，{\LaTeX} 可能需要拉伸垂直胶水超过通常允许的
+  范围。段落间距就是一种可拉伸的垂直胶水，即使设为零。为避免在普通
+  页面上拉伸（其中段落间距是唯一可拉伸胶水），版心高度应为文本行高度
+  的整数倍，包括首行距版心顶部的距离。
+
+\iffalse% Umbruchkorrektur
+  以上说明了在 {\KOMAScript} 中起作用的版心计算的全部基础。
+\else
+  以上即为版心计算的基础。
+\fi
+\iffalse% Umbruchkorrektur
+  下面是 \KOMAScript{} 提供的两种构建方法。
+\else 
+\iffalse% Umbruchkorrektur
+  现在可以开始实际构建了。
+\else
+  以下两节将详细介绍 {\KOMAScript} 提供的两种构建方法。
+\fi
+\fi
+\end{Explain}
+
+
+\section{用除法构建版心}
+\seclabel{divConstruction}
+
+\begin{Explain}
+  确保版心与页面比例相同的最简单方法如下：
+  \begin{itemize}
+  \item 首先，从纸张内侧减去装订修正\Index{binding correction}所需的
+    \Var{BCOR}，将页面剩余部分垂直分为等高的 \Var{DIV} 行。
+  \item 然后，将页面水平分为等宽的 \Var{DIV} 列。
+  \item 接着，取最上面一行为上边距，最下面两行为下边距。如果双面
+    印刷，同样取最内侧一列为内侧边距，最外侧两列为外侧边距。
+  \item 然后将装订修正 \Var{BCOR} 加到内侧边距上。
+  \end{itemize}
+  页面内剩余的部分即为版心。\Index{text area} 版心和边距的宽高由
+  行列数 \Var{DIV} 自动决定。由于边距始终需要三个条带，\Var{DIV}
+  必须大于三。为使版心至少占边距两倍空间，\Var{DIV}
+  实际上至少应为九。采用这一取值的设计也称为
+  \emph{经典九等分法}（见 \autoref{fig:typearea.nineparts}）。
+
+  \begin{figure}
+%    \centering
+    \KOMAoption{captions}{bottombeside}%
+    \setcapindent{0pt}%
+    \setlength{\columnsep}{.6em}%
+    \begin{captionbeside}[{%
+        双面排版：经典九等分法的框式构建（已扣除装订修正）%
+      }]{%
+        \label{fig:typearea.nineparts}%
+        \hspace{0pt plus 1ex}%
+        双面排版：经典九等分法的框式构建（已扣除装订修正）%
+      }
+      [l]
+    \setlength{\unitlength}{.25mm}%
+    \definecolor{komalight}{gray}{.75}%
+    \definecolor{komamed}{gray}{.6}%
+    \definecolor{komadark}{gray}{.3}%
+    \begin{picture}(420,297)
+      % BCOR
+      \put(198,0){\color{komalight}\rule{24\unitlength}{297\unitlength}}
+      \multiput(198,2)(0,20){15}{\thinlines\line(0,1){10}}
+      \multiput(222,2)(0,20){15}{\thinlines\line(0,1){10}}
+      % the paper
+      \put(0,0){\thicklines\framebox(420,297){}}
+%      \put(210,0){\thicklines\framebox(210,297){}}
+      % the page layout
+      \put(44,66){\color{komamed}\rule{132\unitlength}{198\unitlength}}
+      \put(244,66){\color{komamed}\rule{132\unitlength}{198\unitlength}}
+      % helper lines
+      \multiput(0,33)(0,33){8}{\thinlines\line(1,0){198}}
+      \multiput(222,33)(0,33){8}{\thinlines\line(1,0){198}}
+      \multiput(22,0)(22,0){8}{\thinlines\line(0,1){297}}
+      \multiput(244,0)(22,0){8}{\thinlines\line(0,1){297}}
+      % annotations
+      \put(198,0){\color{white}\makebox(24,297)[c]{%
+          \rotatebox[origin=c]{-90}{binding correction}}}
+      \put(44,66){\color{white}\makebox(132,198)[c]{page layout left}}
+      \put(244,66){\color{white}\makebox(132,198)[c]{page layout right}}
+      % box numbers
+      \makeatletter
+      \multiput(1,27)(0,33){9}{\footnotesize\makebox(0,0)[l]{\the\@multicnt}}
+      \multiput(177,291)(-22,0){9}{%
+        \footnotesize\makebox(0,0)[l]{\the\@multicnt}}
+      \multiput(419,27)(0,33){9}{%
+        \footnotesize\makebox(0,0)[r]{\the\@multicnt}}
+      \multiput(243,291)(22,0){8}{%
+        \footnotesize\makebox(0,0)[r]{\the\numexpr\@multicnt+1\relax}}
+      \makeatother
+    \end{picture}
+    \end{captionbeside}
+%    \caption{Two-sided layout with the box construction of the classical
+%      nine-part division, after subtracting a binding correction}
+%    \label{fig:typearea.nineparts}
+  \end{figure}
+
+  在 {\KOMAScript} 中，这种设计由 \Package{typearea} 宏包实现，其中
+  下边距可以舍弃不足一行的零头，以满足上一段提到的版心高度约束，
+  从而减少 \Macro{flushbottom} 相关问题。对于 A4 纸张，\Var{DIV}
+  根据字号预定义（见 \autoref{tab:typearea.div}，
+  第 \autopageref{tab:typearea.div} 页）。如果没有装订修正
+  （\(\Var{BCOR} = 0\Unit{pt}\)），结果大致匹配
+  \autoref{tab:typearea.typearea}（第 \autopageref{tab:typearea.typearea} 页）。
+
+  除预定义值外，您还可以在加载宏包时将 \Var{BCOR} 和 \Var{DIV} 作为
+  选项指定（见 \autoref{sec:typearea.options}，从第
+  \autopageref{sec:typearea.typearea} 页开始）。也有命令通过将这些值
+  作为参数传入来显式计算版心（另见 \autoref{sec:typearea.options}，
+  \DescPageRef{typearea.cmd.typearea}）。
+
+  \Package{typearea} 宏包可根据所用字体和行距自动确定 \Var{DIV} 的
+  最佳值。另见 \autoref{sec:typearea.options}，
+  \DescPageRef{typearea.option.DIV.calc}。
+\end{Explain}
+
+
+\section{用描述圆构建版心}
+\seclabel{circleConstruction}
+
+\begin{Explain}
+  除上述版心\Index{type area}构建方法外，文献中还有一种更传统的、
+  甚至可追溯到中世纪的方法。此方法的目标不仅是使页面尺寸与版心之间
+  保持相同比例；当文本区高度与页面宽度相等时，即被认为是最优的。
+  这意味着可以画一个圆，同时触及页面两侧和文本区的上下边。具体步骤
+  可在
+  \cite{JTsch87}.
+
+  这种中世纪晚期页面构建法则的缺点是：版心宽度不再取决于字体。人们不再为
+  配合字体来选择版心，而是必须为既定版心挑选合适的字体。
+%
+\iftrue
+% Umbruchkorrekturtext
+  这一点应视为强制要求。
+\fi
+
+  在 \Package{typearea} 宏包中，这一构建方式经过改造：通过选取一个特殊的
+  （通常无实际含义的）\Var{DIV} 值，或 \Var{DIV} 值的某种特殊符号表示，使所得
+  版心尽可能接近中世纪晚期的页面法则。因此它反过来仍依赖按除法构建版心的方法。
+%
+\iffalse
+% Umbruchkorrekturtext
+  若选用了合适的字体，所得结果往往与寻找最优 \Var{DIV} 取值相吻合。另见
+  \autoref{sec:typearea.options}、\DescPageRef{typearea.option.DIV.calc}。
+%
+\fi
+\end{Explain}
+
+\LoadCommonFile{options}% \section{Early or late Selection of Options}
+
+\LoadCommonFile{compatibility}% \section{Compatibility with Earlier Versions of \KOMAScript}
+
+\section{调整版心与页面布局}
+\seclabel{typearea}
+
+\Package{typearea} 宏包提供两种不同的用户界面来影响版心构建。最重要的方法是在
+加载宏包时指定选项。关于如何在 \KOMAScript 中设置选项，见
+\autoref{sec:\LabelBase.options}。
+
+在\textnote{注意！}本节中，示例所用的文档类并非现存的 {\KOMAScript} 文档类，
+而是假设性的。本\iffree{指南}{书籍}假定：理想情况下，每项任务都有一个合适的
+文档类可用。
+
+\begin{Declaration}
+  \OptionVName{BCOR}{correction}
+\end{Declaration}%
+  使用 \OptionVName{BCOR}{correction}\ChangedAt{v3.00}{\Package{typearea}}
+  选项指定装订修正\Index{binding correction}\textnote{binding correction} 的
+  绝对值，即装订过程中从纸张损失区域的宽度。构建页面布局时会自动计入该值，并在
+  输出时加回内侧（或左侧）边距。\PName{correction} 的取值可使用 \TeX{} 能识别的
+  任何长度单位。
+
+\begin{Example}
+  假设要制作一份财务报告，单面打印在 A4 纸上，然后用装订夹文件夹装订。文件夹
+  夹片覆盖 7.5\Unit{mm}。纸叠很薄，因此因弯折和纸张本身最多再损失
+  0.75\Unit{mm}。于是可写成：
+\begin{lstcode}
+  \documentclass[a4paper]{report}
+  \usepackage[BCOR=8.25mm]{typearea}
+\end{lstcode}
+  即把 \OptionValue{BCOR}{8.25mm} 作为 \Package{typearea} 的选项；或
+\begin{lstcode}
+  \documentclass[a4paper,BCOR=8.25mm]{report}
+  \usepackage{typearea}
+\end{lstcode}
+  把 \OptionValue{BCOR}{8.25mm} 作为全局选项使用。
+
+  使用 {\KOMAScript} 文档类时，无需显式加载 \Package{typearea} 宏包：
+\begin{lstcode}
+  \documentclass[BCOR=8.25mm]{scrreprt}
+\end{lstcode}
+  对 \Class{scrreprt} 可省略 \Option{a4paper} 选项，因为这是所有
+  {\KOMAScript} 文档类的默认值。
+
+  若想稍后把选项设为新值，例如可使用：
+\begin{lstcode}
+  \documentclass{scrreprt}
+  \KOMAoptions{BCOR=8.25mm}
+\end{lstcode}
+  默认值在加载 \Class{scrreprt} 文档类时初始化。使用
+  \DescRef{\LabelBase.cmd.KOMAoptions} 或 \DescRef{\LabelBase.cmd.KOMAoption}
+  命令更改设置后，会自动按新的边距重新计算版心。
+\end{Example}
+
+请注意\textnote{注意！}：加载 {\KOMAScript} 文档类时，必须如上例那样把本选项
+作为文档类选项传入，或在加载文档类后经由
+\DescRef{\LabelBase.cmd.KOMAoptions}、\DescRef{\LabelBase.cmd.KOMAoption} 设置。
+使用 {\KOMAScript} 文档类时，不应再用
+\DescRef{\LabelBase.cmd.usepackage} 显式加载 \Package{typearea} 宏包；若使用
+其他文档类，也不应在加载宏包时把它作为可选参数指定。在加载宏包后用
+\DescRef{\LabelBase.cmd.KOMAoptions} 或
+\DescRef{\LabelBase.cmd.KOMAoption} 更改选项时，版心和边距会自动重新计算。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{DIV}{factor}
+\end{Declaration}%
+\OptionVName{DIV}{factor}\ChangedAt{v3.00}{\Package{typearea}} 选项指定构建版心
+时，页面在水平和垂直方向被划分成的条带数量。具体构建方法见
+\autoref{sec:typearea.divConstruction}。需要注意：\PName{factor} 越大，版心越大，
+边距越小。\PName{factor} 可取任何大于 4 的整数。但需注意，取值过大可能违反版心
+边距约束，具体取决于其他选项的设置；极端情况下页眉可能超出页面。使用
+\OptionVName{DIV}{factor} 选项时，需由你负责满足边距约束，并在排版上选择令人
+满意的行宽。
+
+\autoref{tab:typearea.typearea} 列出了无装订修正时，A4 页面在若干
+\Option{DIV} 取值下的版心尺寸；此时未计入其他依赖字号的约束。
+
+\begin{table}
+%  \centering
+  \KOMAoptions{captions=topbeside}%
+  \setcapindent{0pt}%
+  \begin{captionbeside}
+%  \caption
+  [{A4 纸张随 \Option{DIV} 变化的版心尺寸}]
+  {\label{tab:typearea.typearea}A4 纸张随 \Option{DIV} 变化的版心尺寸，
+    	与 \Length{topskip} 或 \Option{BCOR} 无关}
+  [l]
+  \begin{tabular}[t]{ccccc}
+    \toprule
+    & 
+    \multicolumn{2}{c}{版心} & \multicolumn{2}{c}{边距}\\
+    %\raisebox{1.5ex}[0pt]{
+      \Option{DIV}
+    %} 
+       & 宽度 & 高度 & 上 & 内侧 \\
+    \midrule
+    6  & 105.00 & 148.50 & 49.50 & 35.00 \\
+    7  & 120.00 & 169.71 & 42.43 & 30.00 \\
+    8  & 131.25 & 185.63 & 37.13 & 26.25 \\
+    9  & 140.00 & 198.00 & 33.00 & 23.33 \\
+    10 & 147.00 & 207.90 & 29.70 & 21.00 \\
+    11 & 152.73 & 216.00 & 27.00 & 19.09 \\
+    12 & 157.50 & 222.75 & 24.75 & 17.50 \\
+    13 & 161.54 & 228.46 & 22.85 & 16.15 \\
+    14 & 165.00 & 233.36 & 21.21 & 15.00 \\
+    15 & 168.00 & 237.60 & 19.80 & 14.00 \\
+    \bottomrule
+    \multicolumn{5}{r}{\small (all lengths in mm)}
+  \end{tabular}
+  \end{captionbeside}
+\end{table}
+
+
+\begin{Example}
+  假设正在用 \Class{minutes} 文档类撰写会议纪要，需双面排版。公司使用
+  12\Unit{pt} Bookman 字体。该字体是标准 PostScript 字体之一，在 {\LaTeX} 中用
+  命令 \verb|\usepackage{bookman}| 启用。Bookman 是很宽的字体，即相对于字高，
+  单个字符较宽。因此 \Package{typearea} 中 \Option{DIV} 的默认取值偏小。通读
+  本章后，你断定取 15（而非 12）最合适。纪要不装订，只打孔存入文件夹，故无需
+  装订修正。于是写成：
+\begin{lstcode}
+    \documentclass[a4paper,twoside]{minutes}
+    \usepackage{bookman}
+    \usepackage[DIV=15]{typearea}
+\end{lstcode}
+  完成后你得知：这些纪要此后将在季度末汇总装订成册。装订采用简单的胶装，因为
+  这只是为符合 ISO\,9000 要求，实际上并不会有人阅读。装订（含折页损失的空间）
+  平均需要 12\Unit{mm}。于是相应更改 \Package{typearea} 宏包的选项，并使用符合
+  ISO\,9000 规定的纪要文档类：
+\begin{lstcode}
+  \documentclass[a4paper,twoside]{iso9000p}
+  \usepackage{bookman}
+  \usepackage[DIV=15,BCOR=12mm]{typearea}
+\end{lstcode}
+  当然，此处同样可以使用 {\KOMAScript} 文档类：
+\begin{lstcode}
+  \documentclass[twoside,DIV=15,BCOR=12mm]{scrartcl}
+  \usepackage{bookman}
+\end{lstcode}
+  使用 \Class{scrartcl} 文档类时可省略 \Option{a4paper} 选项，因为所有
+  {\KOMAScript} 文档类都已预定义该纸张。
+\end{Example}
+
+请注意\textnote{注意！}：在 {\KOMAScript} 文档类中使用本选项时，如上例那样，
+必须要么作为文档类选项传入，要么在加载文档类后经由
+\DescRef{\LabelBase.cmd.KOMAoptions} 或
+\DescRef{\LabelBase.cmd.KOMAoption} 设置。使用 {\KOMAScript} 文档类时，不应再用
+\DescRef{\LabelBase.cmd.usepackage} 显式加载 \Package{typearea} 宏包，也不应把
+该选项作为其可选参数给出。在加载宏包后经由
+\DescRef{\LabelBase.cmd.KOMAoptions} 或
+\DescRef{\LabelBase.cmd.KOMAoption} 更改选项时，版心和边距会自动重新计算。%
+\EndIndexGroup
+
+\begin{Declaration}
+  \OptionValue{DIV}{calc}%
+  \OptionValue{DIV}{classic}
+\end{Declaration}%
+如\ChangedAt{v3.00}{\Package{typearea}} \autoref{sec:typearea.divConstruction}
+所述，使用 A4 纸张时 \Option{DIV} 有固定默认值，见 \autoref{tab:typearea.div}。
+但此类固定值的缺点是未顾及所用字体的字距。对 A4 且较窄的字体而言，这容易导致
+每行字符数高得令人不适，相关考量见 \autoref{sec:typearea.basics}。若选择其他
+纸张尺寸，\Package{typearea} 会为你算出合适的 \Option{DIV} 取值；当然，也可把
+同样的计算用于 A4。为此，只需用 \OptionValue{DIV}{calc}%
+\important{\OptionValue{DIV}{calc}} 代替
+\OptionVNameRef{\LabelBase}{DIV}{factor}。对其他所有纸张尺寸，也可显式指定本选项。
+若希望自动计算，此指定是有用的，因为可在配置文件中设置不同偏好（见
+\autoref{sec:typearea-experts.cfg}）。显式指定 \OptionValue{DIV}{calc} 会覆盖此类
+配置设置。
+
+\begin{table}
+%  \centering
+  \KOMAoptions{captions=topbeside}%
+  \setcapindent{0pt}%
+  \begin{captionbeside}
+  %\caption
+    [A4 纸的 \PName{DIV} 默认值]
+    {\label{tab:typearea.div}A4 纸的 \PName{DIV} 默认值}
+    [l]
+  \begin{tabular}[t]{lccc}
+    \toprule
+    基准字号： & 10\Unit{pt} & 11\Unit{pt} & 12\Unit{pt} \\
+    \Option{DIV}:   &   8         &  10         &  12  \\
+    \bottomrule
+  \end{tabular}
+  \end{captionbeside}
+\end{table}
+
+也可选择 \autoref{sec:typearea.circleConstruction} 所述的传统页面布局，即中世纪
+页面法则。此时不必使用
+\OptionVName{\DescRef{\LabelBase.option.DIV}}{factor} 或
+\OptionValue{DIV}{calc} 选项，而直接使用 \OptionValue{DIV}{classic} 选项；系统便会
+选取尽可能接近中世纪页面法则的 \Option{DIV} 取值。
+
+\begin{Example}
+  在使用 Bookman 字体和
+  \OptionVNameRef{\LabelBase}{DIV}{factor} 选项的示例中，问题在于选取一个更贴合
+  该字体的 \Option{DIV} 取值。修改该示例时，可直接把此值的计算交给
+  \Package{typearea}：
+\begin{lstcode}
+  \documentclass[a4paper,twoside]{protocol}
+  \usepackage{bookman}
+  \usepackage[DIV=calc]{typearea}
+\end{lstcode}
+\end{Example}
+\iffree{\par%
+  请注意\textnote{注意！}：在 {\KOMAScript} 文档类中使用本选项时%
+  \iftrue ，如上例那样，\fi%
+  必须要么作为文档类选项传入，要么在加载文档类后经由
+  \DescRef{\LabelBase.cmd.KOMAoptions} 或 \DescRef{\LabelBase.cmd.KOMAoption}
+  设置。使用 {\KOMAScript} 文档类时，不应再用
+  \DescRef{\LabelBase.cmd.usepackage} 显式加载 \Package{typearea} 宏包，也不应把
+  该选项作为其可选参数给出。在加载宏包后经由
+  \DescRef{\LabelBase.cmd.KOMAoptions} 或 \DescRef{\LabelBase.cmd.KOMAoption}
+  更改选项时，版心和边距会自动重新计算。%
+}{%
+\vskip-\dp\strutbox% Wegen Code im Beispiel am Ende
+}%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionValue{DIV}{current}
+  \OptionValue{DIV}{last}
+\end{Declaration}%
+若\ChangedAt{v3.00}{\Package{typearea}} 你一直紧跟前面的示例，就已知道：在
+{\KOMAScript} 文档类配合字体宏包使用时，如何根据所选字体计算 \Option{DIV} 取值。
+
+\begin{Explain}
+  这样做的困难在于：{\KOMAScript} 文档类本身已加载 \Package{typearea} 宏包，因此
+  无法把选项作为可选参数传给 \DescRef{\LabelBase.cmd.usepackage}。把
+  \OptionValueRef{\LabelBase}{DIV}{calc} 选项作为
+  \DescRef{\LabelBase.cmd.documentclass} 的可选参数指定也无意义：该选项会在加载
+  \Package{typearea} 宏包时立即求值，结果版心和边距将按标准 {\LaTeX} 字体计算，
+  而非按后来加载的字体计算。
+
+  不过，在加载字体之后，可借助 \DescRef{\LabelBase.cmd.KOMAoptions}%
+  \PParameter{\OptionValueRef{\LabelBase}{DIV}{calc}} 或
+  \DescRef{\LabelBase.cmd.KOMAoption}%
+  \PParameter{\DescRef{\LabelBase.option.DIV}}\PParameter{calc} 重新计算版心和边距。
+  此时 \OptionValue{DIV}{calc} 会按合适的行宽请求一个 \Option{DIV} 取值。
+
+  由于人们往往更希望在较显眼的位置（如加载文档类时）设置 \Option{DIV} 选项，
+  而非在加载字体之后，\Package{typearea} 宏包为该选项另提供了两个符号取值。
+\end{Explain}
+
+\OptionVName{DIV}{current}\ChangedAt{v3.00}{\Package{typearea}} 选项使用当前的
+\Option{DIV} 取值重新计算版心和边距。它在更换字体后重算版心方面并不那么重要；
+其用处在于：例如，保持 \Option{DIV} 取值不变而更改行距时，希望确保
+\Length{textheight} 减去 \Length{topskip} 为 \Length{baselineskip} 整数倍这一边距
+约束得到满足。
+
+\OptionVName{DIV}{last}\ChangedAt{v3.00}{\Package{typearea}} 选项使用与上次计算
+完全相同的设置重新计算版心和边距。
+
+顺带说明：若在使用 \OptionValue{DIV}{last} 或 \OptionValue{DIV}{current} 之前，
+上一次版心计算是用 \DescRef{\LabelBase.cmd.areaset}\IndexCmd{areaset} 完成的，则
+重算也会再次使用 \DescRef{\LabelBase.cmd.areaset}，此时等同于
+\DescRef{\LabelBase.cmd.areaset}\POParameter{current}\IndexLength{textwidth}%
+\PParameter{\Length{textwidth}}{\Length{textheight}}\IndexLength{textheight}。
+
+\begin{Example}
+  假设再次需要为使用 Bookman 字体的版心计算合适行宽，同时使用某一
+  {\KOMAScript} 文档类。借助符号取值 \PValue{last} 和命令
+  \DescRef{\LabelBase.cmd.KOMAoptions}，这非常简单：
+\begin{lstcode}
+  \documentclass[BCOR=12mm,DIV=calc,twoside]{scrartcl}
+  \usepackage{bookman}
+  \KOMAoptions{DIV=last}
+\end{lstcode}
+  若之后决定需要不同的 \Option{DIV} 取值，只需更改
+  \DescRef{\LabelBase.cmd.documentclass} 的可选参数设置即可。
+\end{Example}
+
+\Option{DIV} 选项所有可能符号取值的汇总，见
+\autoref{tab:symbolicDIV}。注意，使用 \Package{fontenc}\IndexPackage{fontenc} 宏包
+也可能导致 \LaTeX{} 加载不同的字体。
+
+\begin{table}
+  \caption[{%
+  	\DescRef{typearea.option.DIV} 选项及 \DescRef{\LabelBase.cmd.typearea} 的
+  	\PName{DIV} 参数的符号取值%
+  }]{%
+    \DescRef{typearea.option.DIV} 选项或
+    \DescRef{typearea.cmd.typearea}\OParameter{BCOR}\Parameter{DIV} 的
+    \PName{DIV} 参数可用的符号取值%
+  }
+  \label{tab:symbolicDIV}
+  \begin{desctabular}
+    \pventry{areaset}{重新计算页面
+      版式。\IndexOption{DIV~=\textKValue{areaset}}}%
+    \pventry{calc}{重新计算版心，包括选取合适的
+      \Option{DIV} 取值。\IndexOption{DIV~=\textKValue{calc}}}%
+    \pventry{classic}{使用中世纪书籍设计法则（基于圆的计算）重新计算版心。\IndexOption{DIV~=\textKValue{classic}}}%
+    \pventry{current}{使用当前 \Option{DIV} 取值重新计算版心。\IndexOption{DIV~=\textKValue{current}}}%
+    \pventry{default}{使用当前纸张尺寸与当前字号对应的标准值重新计算版心；
+      若无标准值，则使用 \PValue{calc}。\IndexOption{DIV~=\textKValue{default}}}%
+    \pventry{last}{使用与上次调用相同的 \PName{DIV} 参数重新计算版心。\IndexOption{DIV~=\textKValue{last}}}%
+  \end{desctabular}
+\end{table}
+
+通常\textnote{注意！}，版心需要在更改行距（\emph{leading}）\Index{leading} 的同时
+重新计算。由于版心应按文本块内能容纳整数行来计算，更改行距一般都需要重算
+版心。
+ 
+\begin{Example}
+  假设学位论文需要 10\Unit{pt} 字体和 1.5 倍行距。默认情况下，{\LaTeX} 把
+  10\Unit{pt} 字体的行距设为 2\Unit{pt}，即 1.2 倍行距；因此还需使用 1.25 的
+  附加伸展系数。再假设需要 \(12\Unit{mm}\) 的装订修正。问题的解法可如下所示：
+\begin{lstcode}
+  \documentclass[10pt,twoside,BCOR=12mm,DIV=calc]{scrreprt}
+  \linespread{1.25}
+  \KOMAoptions{DIV=last}
+\end{lstcode}\IndexCmd{linespread}
+  由于 \Package{typearea} 在计算新版心时总会自行执行 \Macro{normalsize} 命令，
+  因此在 \Macro{linespread} 之后并不强制用 \Macro{selectfont} 来设置所选行距，
+  重算时这一步会自动完成。
+
+  使用 \Package{setspace}\IndexPackage{setspace}%
+  \important{\Package{setspace}} 宏包时（见 \cite{package:setspace}），同一示例可
+  写成：
+\begin{lstcode}
+  \documentclass[10pt,twoside,BCOR=12mm,DIV=calc]{scrreprt}
+  \usepackage[onehalfspacing]{setspace}
+  \KOMAoptions{DIV=last}
+\end{lstcode}
+\end{Example}
+
+如\textnote{提示！}示例所示，\Package{setspace} 宏包省去了掌握正确伸展系数的
+麻烦。但这仅适用于 10\Unit{pt}、11\Unit{pt}、12\Unit{pt} 标准字号；其他字号下，
+该宏包使用的是近似值。
+
+在此\textnote{注意！}应留意：标题页的行距应恢复为正常值，索引也应采用正常
+行距排版。
+\begin{Example}
+  下面\IndexPackage{setspace}是一个完整示例：
+\begin{lstcode}
+  \documentclass[10pt,twoside,BCOR=12mm,DIV=calc]
+                {scrreprt}
+  \usepackage{setspace}
+  \onehalfspacing
+  \AfterTOCHead{\singlespacing}
+  \KOMAoptions{DIV=last}
+  \begin{document}
+  \title{Title}
+  \author{Markus Kohm}
+  \begin{spacing}{1}
+    \maketitle
+  \end{spacing}
+  \tableofcontents
+  \chapter{Ok}
+  \end{document}
+\end{lstcode}
+  另见 \autoref{sec:typearea.tips} 中的说明。
+  \DescRef{tocbasic.cmd.AfterTOCHead}\IndexCmd{AfterTOCHead} 命令见
+  \autoref{part:forExperts} 的 \autoref{cha:tocbasic}，
+  \DescPageRef{tocbasic.cmd.AfterTOCHead}。
+\end{Example}
+还需注意，更改行距也会影响页面页眉页脚。例如，使用 \Package{scrlayer-scrpage}
+宏包时，需要自行决定页眉页脚采用正常行距还是更改后的行距。参见
+\autoref{cha:scrlayer}\important{\hyperref[cha:scrlayer]{\Package{scrlayer}}}%
+\IndexPackage{scrlayer}\IndexOption{singlespacing} 中的
+\DescRef{scrlayer.option.singlespacing} 选项，
+\DescPageRef{scrlayer.option.singlespacing}。
+
+请注意\textnote{注意！}：在 {\KOMAScript} 文档类中使用本选项时，如上例那样，
+必须要么作为文档类选项传入，要么在加载文档类后经由
+\DescRef{\LabelBase.cmd.KOMAoptions} 或
+\DescRef{\LabelBase.cmd.KOMAoption} 设置。使用 {\KOMAScript} 文档类时，不应再用
+\DescRef{\LabelBase.cmd.usepackage} 显式加载 \Package{typearea} 宏包，也不应把
+该选项作为其可选参数给出。在加载宏包后经由
+\DescRef{\LabelBase.cmd.KOMAoptions} 或
+\DescRef{\LabelBase.cmd.KOMAoption} 更改选项时，版心和边距会自动重新计算。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{typearea}\OParameter{BCOR}\Parameter{DIV}%
+  \Macro{recalctypearea}
+\end{Declaration}%
+\begin{Explain}
+  若在加载 \Package{typearea} 宏包之后再设置
+  \DescRef{\LabelBase.option.DIV} 选项或 \DescRef{\LabelBase.option.BCOR} 选项，
+  内部会调用 \Macro{typearea} 命令。设置 \DescRef{\LabelBase.option.DIV} 选项时，
+  \PName{BCOR} 内部使用符号取值 \PValue{current}；为完整起见，它也列于
+  \autoref{tab:symbolicBCOR}。设置 \DescRef{\LabelBase.option.BCOR} 选项时，
+  \PName{DIV} 内部使用符号取值 \PValue{last}。若希望改用 \PName{DIV} 的符号取值
+  \PValue{current} 来重算版心和边距，可直接使用
+  \Macro{typearea}\POParameter{current}\PParameter{current}。
+\end{Explain}
+
+\begin{table}
+  \caption[{%
+    \DescRef{typearea.cmd.typearea} 的符号 \PName{BCOR} 参数%
+  }]{%
+    \Macro{typearea}\OParameter{BCOR}\Parameter{DIV} 的可用符号 \PName{BCOR}
+    参数%
+  }
+  \label{tab:symbolicBCOR}
+  \begin{desctabular}
+    \pventry{current}{使用当前有效的 \PName{BCOR} 取值重新计算版心。\IndexOption{BCOR~=\textKValue{current}}}
+  \end{desctabular}
+\end{table}
+
+若同时更改 \PName{BCOR} 和 \PName{DIV}，应使用 \Macro{typearea}，这样版心和
+边距只重算一次。用 \DescRef{\LabelBase.cmd.KOMAoptions}%
+\PParameter{\OptionVNameRef{\LabelBase}{DIV}{factor},%
+  \OptionVNameRef{\LabelBase}{BCOR}{correction}} 时，更改
+\DescRef{\LabelBase.option.DIV} 会重算一次版心和边距，更改
+\DescRef{\LabelBase.option.BCOR} 又会重算一次。
+
+\begin{Explain}
+  \Macro{typearea} 命令目前的定义允许在文档中途更改版心。不过，这基于若干对
+  {\LaTeX} 内核结构的假设，并会改动内核的内部定义和尺寸。由于对 {\LaTeX} 内核
+  的改动仅用于修复缺陷，因此虽不保证，但在未来的 \LaTeXe{} 版本中仍有较大可能
+  继续有效。在文档内部使用时，会产生一个分页。
+\end{Explain}
+
+由于重算版心和边距时经常需要使用
+\DescRef{\LabelBase.cmd.KOMAoption}%
+\PParameter{\hyperref[desc:\LabelBase.option.DIV.last]{\Option{DIV}}}%
+\PParameter{\hyperref[desc:\LabelBase.option.DIV.last]{last}}、
+\DescRef{\LabelBase.cmd.KOMAoptions}%
+\PParameter{\OptionValueRef{\LabelBase}{DIV}{last}}，或
+\Macro{typearea}\POParameter{current}\PParameter{last}，\important{\Macro{recalctypearea}}
+因此提供了便捷命令 \Macro{recalctypearea}\ChangedAt{v3.00}{\Package{typearea}}。
+\begin{Example}
+  若觉得下面这种写法
+\begin{lstcode}
+  \KOMAoptions{DIV=last}
+\end{lstcode}
+  或
+\begin{lstcode}
+  \typearea[current]{last}
+\end{lstcode}
+  因特殊字符较多，用于重算版心和边距过于繁琐，可直接使用
+\begin{lstcode}
+  \recalctypearea
+\end{lstcode}
+\end{Example}%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{twoside}{simple switch}%
+  \OptionValue{twoside}{semi}
+\end{Declaration}%
+如 \autoref{sec:typearea.basics} 所述，边距的分配取决于文档采用单面还是双面
+打印。单面打印时左右边距等宽；双面打印时，一页的内侧边距仅为相应外侧边距的一半。
+要启用双面打印，需向 \Package{typearea} 宏包给出 \Option{twoside} 选项。作为
+\PName{simple switch}，可使用 \autoref{tab:truefalseswitch} 中简单开关的任一标准
+取值。选项不带取值时假定为 \PValue{true}，即启用双面打印；关闭该选项则回到单面
+打印。
+
+\begin{table}
+  \centering
+  \caption{\KOMAScript 简单开关的标准取值}
+  \begin{tabular}{ll}
+    \toprule
+    取值 & 说明 \\
+    \midrule
+    \PValue{true} & 启用该选项 \\
+    \PValue{on}   & 启用该选项 \\
+    \PValue{yes}  & 启用该选项 \\
+    \PValue{false}& 关闭该选项 \\
+    \PValue{off}  & 关闭该选项 \\
+    \PValue{no}   & 关闭该选项 \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:truefalseswitch}
+\end{table}
+
+除 \autoref{tab:truefalseswitch} 中的取值外，还可使用取值
+\PValue{semi}\ChangedAt{v3.00}{\Package{typearea}}。该取值实现双面打印，但边距
+按单面方式分配，旁注也按单面（即不交替）方式排布。
+
+自 \KOMAScript{} 3.12 版\ChangedAt{v3.12}{\Package{typearea}} 起，装订修正（见
+\DescRef{\LabelBase.option.BCOR}，\DescPageRef{typearea.option.BCOR}）在奇数页计入
+左边距、在偶数页计入右边距。但若启用与 \KOMAScript{} 旧版本
+\important{\OptionValueRef{\LabelBase}{version}{3.12}} 的兼容性（见
+\autoref{sec:typearea.compatibilityOptions}，
+\autopageref{sec:typearea.compatibilityOptions}），则在使用
+\OptionValue{twoside}{semi} 时，装订修正两页都计入左边距。
+
+本选项也可作为文档类选项传给
+\DescRef{\LabelBase.cmd.documentclass}，作为宏包选项传给
+\DescRef{\LabelBase.cmd.usepackage}，甚至可在加载 \Package{typearea} 后用
+\DescRef{\LabelBase.cmd.KOMAoptions} 或 \DescRef{\LabelBase.cmd.KOMAoption} 设置。
+在加载 \Package{typearea} 后使用本选项，会自动\textnote{automatic recalculation}
+经由 \DescRef{\LabelBase.cmd.recalctypearea} 重算版心（见
+\DescPageRef{typearea.cmd.recalctypearea}）。若设置本选项前双面模式已启用，重算前
+会先分页到下一个奇数页。
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{twocolumn}{simple switch}
+\end{Declaration}
+要借助 \OptionValueRef{\LabelBase}{DIV}{calc} 计算合适的版心，事先了解文档
+排成单栏还是双栏是有益的。由于 \autoref{sec:typearea.basics} 中关于行宽的考量
+适用于每一栏，双栏文档的版心宽度可达单栏文档的两倍。
+
+要作此区分，需用 \Option{twocolumn} 选项告知 \Package{typearea} 文档是否采用
+双栏排版。作为 \PName{simple switch}，\autoref{tab:truefalseswitch} 中简单开关的
+任一标准取值均有效。选项不带取值时使用
+\PValue{true}\important{\OptionValue{twocolumn}{true}}，即双栏设置；关闭该选项则
+回到默认的单栏设置。
+
+本选项也可作为文档类选项传给
+\DescRef{\LabelBase.cmd.documentclass}，作为宏包选项传给
+\DescRef{\LabelBase.cmd.usepackage}，甚至可在加载 \Package{typearea} 后用
+\DescRef{\LabelBase.cmd.KOMAoptions} 或
+\DescRef{\LabelBase.cmd.KOMAoption} 设置。在加载 \Package{typearea} 后使用本选项，
+会\textnote{automatic recalculation} 自动经由
+\DescRef{\LabelBase.cmd.recalctypearea} 重算版心（见
+\DescPageRef{typearea.cmd.recalctypearea}）。%
+%
+\EndIndexGroup
+
+\begin{Declaration}
+  \OptionVName{headinclude}{simple switch}%
+  \OptionVName{footinclude}{simple switch}
+\end{Declaration}%
+\begin{Explain}%
+  到目前为止，我们讨论了版心如何计算\Index{type area}，以及边距
+  \Index{margins} 彼此之间、边距与文本主体之间的关系。但还有一个重要问题尚未
+  回答：\emph{边距}究竟是什么？
+
+  乍看之下，这个问题似乎不言自明：边距就是页面右、左、上、下四周留白的部分。
+  但这只说对了一半。边距并不总是空的，例如有时会有旁注（见
+  \cite{lshort} 中的 \DescRef{maincls.cmd.marginpar} 命令或
+  \autoref{sec:maincls.marginNotes}）。
+
+  对于上下边距，问题在于如何处理页眉\Index{page header} 和页脚
+  \Index{page footer}。二者究竟属于文本主体，还是属于各自对应的边距？这个问题
+  并不容易回答。显然，空白的页眉或页脚属于边距，因为它与边距其余部分无从区分。
+  仅含页码\Index[indexmain]{pagination}\textnote{pagination} %
+  \iffalse %
+  \unskip\footnote{页码指页面编号，可位于版心内部或外部，通常出现在页眉或页脚中。} %
+  \fi %
+  的页脚更像边距，因此应计入边距。阅读或略读时页眉页脚是否容易被辨认出来，
+  对视觉效果无关紧要；决定性因素是页面填满内容后，\emph{脱离焦点}时看起来如何。
+  例如为此可以借用远视祖辈的眼镜，把页面举到距鼻尖约半米处；若没有可用的祖辈，
+  也可把视线调到无限远、单眼注视页面。戴眼镜的人在这方面明显占优。若页脚除页码
+  外还含有版权声明之类的其他内容，它就更像文本主体略微分离出的一部分，计算版心
+  时需将此纳入考虑。
+
+  页眉方面更为复杂。页眉常含有运行标题
+  \Index[indexmain]{running heads}\textnote{running heads}。%
+  \iffalse%
+  \unskip\footnote{运行标题指以标题字体重复出现的标题，通常位于页眉，少数位于页脚。} %
+  \fi 若运行标题使用当前章、节标题，而这些标题较长，页眉本身必然也很长。此时页眉
+  再次更像文本主体分离出的一部分，而不像空白边距。若页眉不仅含章或节标题，还含
+  页码，这一效应会更强。左右两侧都有内容时，页眉便不再像空白边距。更困难的情况是
+  页码位于页脚，而运行标题长短不一，导致页眉在某一页看似边距的一部分，在另一页又
+  看似文本主体的一部分。无论如何都不应区别对待各页，否则页眉会垂直跳动，连翻页
+  小册子都不适用。这种情况下，最好把页眉计入文本主体。
+
+  当页眉或页脚用一条线与实际文本主体隔开时，判断就很容易。这会形成一种“封闭”
+  外观，页眉或页脚应作为文本主体的一部分参与计算。记住：这条线是否改善了文本与
+  页眉页脚之间的视觉分隔无关紧要，重要的只是脱离焦点观看时的外观。
+\end{Explain}
+
+\Package{typearea} 宏包无法自行判断页眉页脚
+\important{\OptionValue{headinclude}{true}
+	\OptionValue{headinclude}{false} \OptionValue{footinclude}{true}
+	\OptionValue{footinclude}{false}} 应计入文本主体还是边距。
+\Option{headinclude} 和 \Option{footinclude} 选项用于把页眉或页脚计入文本的一部分。
+这两个选项属于 \PName{simple switch}\ChangedAt{v3.00}{\Package{typearea}}，
+接受 \autoref{tab:truefalseswitch} 中简单开关的标准取值。使用选项时可不指定取值，
+此时 \PName{simple} 取 \PValue{true}，即页眉或页脚计入文本的一部分。
+
+若不确定正确设置应为何，可重读上面的说明。默认通常为
+\OptionValue{headinclude}{false} 和 \OptionValue{footinclude}{false}，但在
+{\KOMAScript} 文档类或其他 {\KOMAScript} 宏包中，视所用选项而定可能有所不同
+（见 \autoref{sec:maincls.options} 和 \autoref{cha:scrlayer-scrpage}）。
+
+请注意\textnote{注意！}：在 {\KOMAScript} 文档类中使用这些选项时，必须作为文档类
+选项传入，或在加载文档类后用 \DescRef{\LabelBase.cmd.KOMAoptions}、
+\DescRef{\LabelBase.cmd.KOMAoption} 设置。在加载 \Package{typearea} 宏包后更改这些
+选项，并不会自动重算版心；更改要到下次重算版心时才生效。版心重算见
+\hyperref[desc:\LabelBase.option.DIV.last]{\Option{DIV}} 选项的
+\hyperref[desc:\LabelBase.option.DIV.last]{\PValue{last}} 或
+\hyperref[desc:\LabelBase.option.DIV.current]{\PValue{current}} 取值（见
+\DescPageRef{typearea.option.DIV.last}），或
+\DescRef{\LabelBase.cmd.recalctypearea} 命令（见
+\DescPageRef{typearea.cmd.recalctypearea}）。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{mpinclude}{simple switch}
+\end{Declaration}
+除了\ChangedAt{v2.8q}{\Class{scrbook}\and \Class{scrreprt}\and
+  \Class{scrartcl}} 这类页眉页脚更可能属于文本主体而非边距的文档外，也有些文档
+的旁注应同样视为文本主体的一部分。\Option{mpinclude} 选项正是为此而设。该选项属于
+\PName{simple switch}\ChangedAt{v3.00}{\Package{typearea}}，接受
+\autoref{tab:truefalseswitch} 中简单开关的标准取值；也可不指定取值传入，此时假定为
+\PValue{true}。
+
+\OptionValue{mpinclude}{true}%
+\important{\OptionValue{mpinclude}{true}} 的效果是从主文本主体中划出一个宽度单位，
+用作旁注区域。默认设置 \OptionValue{mpinclude}{false} 则使用常规边距的一部分作为
+旁注区域；该区域宽度为一个或一个半宽度单位，取决于所选单面还是双面打印。
+\OptionValue{mpinclude}{true} 选项主要面向专家，故不推荐普通用户使用。
+  
+\begin{Explain}
+  在 \Option{mpinclude} 有意义的多数情形下，还需要更宽的旁注区域。但往往只应把
+  旁注宽度的一部分纳入版心，而非全部，例如边距用于引文时。这类引文通常排成两端
+  不齐的文字，齐边贴着版心。由于两端不齐的文字不形成均匀的视觉印象，这些行可部分
+  伸入边距。实现方式是使用 \Option{mpinclude} 选项，并在版心设定后增大长度
+  \Length{marginparwidth}。该长度可用 \Macro{addtolength} 命令方便地加大。需要加大
+  多少取决于具体情形，需要一定的敏感度。这也是 \Option{mpinclude} 选项主要面向专家
+  的另一个原因。当然，也可指定旁注伸入常规边距三分之一，例如：
+\begin{lstcode}
+	\setlength{\marginparwidth}{1.5\marginparwidth}
+\end{lstcode}
+
+目前还没有在版心内部扩大旁注空间的选项。实现方式只有一种：先省略
+\Option{mpinclude} 选项或将其设为 \PValue{false}，待版心计算完成后，再减小
+\Length{textwidth}（文本主体宽度），并把 \Length{marginparwidth}（旁注宽度）增大
+相同数值。遗憾的是，这一做法无法与 \PName{DIV} 取值的自动计算结合使用。相比之下，
+\OptionValueRef{\LabelBase}{DIV}{calc}\IndexOption{DIV~=calc} 会顾及
+\Option{mpinclude}（见 \DescPageRef{typearea.option.DIV.calc}）。
+\end{Explain}
+
+请注意\textnote{注意！}：在 {\KOMAScript} 文档类中使用这些选项时，必须作为文档类
+选项传入，或在加载文档类后用 \DescRef{\LabelBase.cmd.KOMAoptions}、
+\DescRef{\LabelBase.cmd.KOMAoption} 设置。在加载 \Package{typearea} 宏包后更改这些
+选项，并不会自动重算版心；更改要到下次重算版心时才生效。版心重算见
+\hyperref[desc:\LabelBase.option.DIV.last]{\Option{DIV}} 选项的
+\hyperref[desc:\LabelBase.option.DIV.last]{\PValue{last}} 或
+\hyperref[desc:\LabelBase.option.DIV.current]{\PValue{current}} 取值（见
+\DescPageRef{typearea.option.DIV.last}），或
+\DescRef{\LabelBase.cmd.recalctypearea} 命令（见
+\DescPageRef{typearea.cmd.recalctypearea}）。%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{headlines}{number of lines}
+  \OptionVName{headheight}{height}
+\end{Declaration}%
+\BeginIndex{}{header>height}%
+我们已经看到如何用 \Package{typearea} 宏包计算版心，以及如何指定页眉页脚属于
+文本还是边距。不过，尤其对于页眉，还需指定其高度。这由
+\Option{headlines} 和 \Option{headheight}\ChangedAt{v3.00}{\Package{typearea}}
+选项实现。
+
+\Option{headlines}\important{\Option{headlines}} 选项指定页眉内文字的行数。
+\Package{typearea} 宏包默认取 1.25。这是一个折中值：对带下划线的页眉足够宽裕（见
+\autoref{sec:maincls.pagestyle}），在页眉不带下划线时又不至于过多影响上边距的相对
+分量。因此默认值通常已足够；但在特殊情况下，可能需要按实际要求更精确地调整页眉
+高度。
+
+\begin{Example}
+  假设要创建两行高的页眉。正常情况下，{\LaTeX} 会在每页给出
+  ``\texttt{overfull} \Macro{vbox}'' 警告。为避免出现这一情况，可告知
+  \Package{typearea} 宏包计算合适的版心：
+\begin{lstcode}
+  \documentclass[a4paper]{article}
+  \usepackage[headlines=2.1]{typearea}
+\end{lstcode}
+  若使用 {\KOMAScript} 文档类，应把本选项直接传给文档类：
+\begin{lstcode}
+  \documentclass[a4paper,headlines=2.1]{scrartcl}
+\end{lstcode}
+  可用于定义两行页眉内容的命令见 \autoref{cha:scrlayer-scrpage}。
+\end{Example}
+
+有时，不便按行数、而需直接以长度指定页眉高度。这由备选选项
+\Option{headheight}\important{\Option{headheight}} 实现。\LaTeX{} 可理解的所有长度
+和尺寸对 \PName{height} 均有效。
+
+但请注意\textnote{注意！}：若使用 \Length{baselineskip} 之类的 \LaTeX{} 长度，其
+取值在设置选项时尚未固定；实际使用的将是计算版心和边距时的当前值。另外\textnote{注意！}，
+\Length{baselineskip} 之类的 \LaTeX{} 长度绝不应出现在
+\DescRef{\LabelBase.cmd.documentclass} 或 \DescRef{\LabelBase.cmd.usepackage} 的
+可选参数中。
+
+请务必注意\textnote{注意！}：在 {\KOMAScript} 文档类中使用这些选项时，必须作为
+文档类选项传入，或在加载文档类后用 \DescRef{\LabelBase.cmd.KOMAoptions}、
+\DescRef{\LabelBase.cmd.KOMAoption} 设置。在加载 \Package{typearea} 宏包后更改这些
+选项，并不会\textnote{no automatic recalculation} 自动重算版心；更改要到下次重算
+版心时才生效。版心重算见 \hyperref[desc:\LabelBase.option.DIV.last]{\Option{DIV}}
+选项的 \hyperref[desc:\LabelBase.option.DIV.last]{\PValue{last}} 或
+\hyperref[desc:\LabelBase.option.DIV.current]{\PValue{current}} 取值（见
+\DescPageRef{typearea.option.DIV.last}），或
+\DescRef{\LabelBase.cmd.recalctypearea} 命令（见
+\DescPageRef{typearea.cmd.recalctypearea}).%
+%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{footlines}{number of lines}%
+  \OptionVName{footheight}{height}%
+  \Length{footheight}%
+\end{Declaration}
+\BeginIndex{}{footer>height}%
+与页眉\ChangedAt{v3.12}{\Package{typearea}} 一样，页脚也需要指明应有多高。但与页眉
+高度不同，\LaTeX{} 内核并未提供页脚高度的长度；因此 \Package{typearea} 在
+\Length{footheight}\IndexLength[indexmain]{footheight} 尚不存在时定义这一新长度。
+各文档类或宏包是否使用该长度来设计页眉页脚，取决于具体的类和宏包。\KOMAScript{}
+宏包 \hyperref[cha:scrlayer-scrpage]{\Package{scrlayer-scrpage}}%
+\important{\hyperref[cha:scrlayer-scrpage]{\Package{scrlayer-scrpage}}}%
+\IndexPackage{scrlayer-scrpage} 采用了 \Length{footheight}，并与
+\Package{typearea} 主动配合。而 \KOMAScript{} 文档类不识别
+\Length{footheight}，因为在无宏包辅助时，它们只提供单行页脚的页面样式。
+
+可用 \Option{footlines}\important{\Option{footlines}} 设置页脚行数，类似于指定页眉
+行数的 \DescRef{\LabelBase.option.headlines}。\Package{typearea} 宏包默认取 1.25
+个页脚行。这一折中值足够容纳上划线或下划线页脚（见
+\autoref{sec:maincls.pagestyle}），在页脚无分隔线时又不至于过多影响下边距的相对
+分量。因此默认值通常已足够；但在特殊情况下，可能需要按实际要求更精确地调整页脚
+高度。
+
+\begin{Example}
+  假设需要在页脚放置两行版权声明。虽然 \LaTeX{} 本身没有检查页脚可用空间的测试，
+  但超出指定高度很可能导致版心与边距分配失衡。此外，可用于定义此类页脚的宏包，如
+  \hyperref[cha:scrlayer-scrpage]{\Package{scrlayer-scrpage}}%
+  \important{\hyperref[cha:scrlayer-scrpage]{\Package{scrlayer-scrpage}}}%
+  \IndexPackage{scrlayer-scrpage}，会执行相应测试并报告任何超限。因此在计算版心时
+  指定所需页脚高度是有意义的：
+\begin{lstcode}
+  \documentclass[a4paper]{article}
+  \usepackage[footlines=2.1]{typearea}
+\end{lstcode}
+  同样，若使用 \KOMAScript{} 文档类，应把本选项直接传给文档类：
+\begin{lstcode}
+  \documentclass[footlines=2.1]{scrartcl}
+\end{lstcode}
+  可用于定义两行页脚内容的命令见 \autoref{cha:scrlayer-scrpage}。
+\end{Example}
+
+有时，不便按行数、而需直接以长度指定页脚高度。这由备选选项
+\Option{footheight}\important{\Option{footheight}} 实现。\LaTeX{} 可理解的所有长度
+和尺寸对 \PName{height} 均有效。但请注意，若使用 \Length{baselineskip} 之类的
+\LaTeX{} 长度，其取值在设置选项时尚未固定；实际使用的将是计算版心和边距时的当前
+值。另外\textnote{注意！}，\Length{baselineskip} 之类的 \LaTeX{} 长度绝不应出现在
+\DescRef{\LabelBase.cmd.documentclass} 或 \DescRef{\LabelBase.cmd.usepackage} 的
+可选参数中。
+
+请务必注意\textnote{注意！}：在 {\KOMAScript} 文档类中使用这些选项时，必须作为
+文档类选项传入，或在加载文档类后用 \DescRef{\LabelBase.cmd.KOMAoptions}、
+\DescRef{\LabelBase.cmd.KOMAoption} 设置。在加载 \Package{typearea} 后更改这些选项，
+并不会\textnote{no automatic recalculation} 自动重算版心；更改要到下次重算版心时才
+生效。版心重算见 \hyperref[desc:\LabelBase.option.DIV.last]{\Option{DIV}} 选项的
+\hyperref[desc:\LabelBase.option.DIV.last]{\PValue{last}} 或
+\hyperref[desc:\LabelBase.option.DIV.current]{\PValue{current}} 取值（见
+\DescPageRef{typearea.option.DIV.last}），或
+\DescRef{\LabelBase.cmd.recalctypearea} 命令（见
+\DescPageRef{typearea.cmd.recalctypearea}）。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \Macro{areaset}\OParameter{BCOR}\Parameter{width}\Parameter{height}
+\end{Declaration}%
+到目前为止，我们看到了如何为常规情形创建良好的版心\Index{type area}，以及
+\Package{typearea} 宏包如何在保留版式调整自由度的同时简化这一工作。但有些情形下，
+文本主体必须严格符合特定尺寸；同时边距应尽可能匀称分配，并在必要时计入装订修正。
+为此 \Package{typearea} 宏包提供了 \Macro{areaset} 命令。该命令以文本主体的宽和高
+为参数，装订修正作为可选参数。随后边距的宽度和位置会自动计算，并在需要时顾及
+\DescRef{\LabelBase.option.headinclude}、
+\OptionValueRef{\LabelBase}{headinclude}{false}、
+\DescRef{\LabelBase.option.footinclude} 和
+\OptionValueRef{\LabelBase}{footinclude}{false} 等选项。另一方面，
+\DescRef{\LabelBase.option.headlines}\IndexOption{headlines}、
+\DescRef{\LabelBase.option.headheight}\IndexOption{headheight}、
+\DescRef{\LabelBase.option.footlines}\IndexOption{footlines} 和
+\DescRef{\LabelBase.option.footheight}\IndexOption{footheight} 等选项会被忽略！
+更多信息见 \autoref{sec:typearea-experts.experimental} 中
+\DescRef{typearea-experts.cmd.areaset} 的 \DescPageRef{typearea-experts.cmd.areaset}。
+
+\PName{BCOR} 的默认值为 0\Unit{pt}。若想保留当前装订修正，例如
+\DescRef{\LabelBase.option.BCOR}\IndexOption{BCOR} 选项所设置的值，可在可选参数中
+使用符号取值 \PValue{current}。
+
+\begin{Example}
+  假设 A4 纸上的文字需要用打字机字体排成每行恰好 60 字符、每页恰好 30 行高。
+  可通过如下导言区实现：
+\begin{lstcode}
+  \documentclass[a4paper,11pt]{article}
+  \usepackage{typearea}
+  \newlength{\CharsLX}% Width of 60 characters
+  \newlength{\LinesXXX}% Height of 30 lines
+  \settowidth{\CharsLX}{\texttt{1234567890}}
+  \setlength{\CharsLX}{6\CharsLX}
+  \setlength{\LinesXXX}{\topskip}
+  \addtolength{\LinesXXX}{29\baselineskip}
+  \areaset{\CharsLX}{\LinesXXX}
+\end{lstcode}
+  系数取 29 而非 30，是因为只要最顶行文字的高度小于 \Macro{topskip}，其基线就位于
+  版心顶边之下 \Macro{topskip} 处，因此无需为第一行额外增加高度。而最底行字符的
+  下伸部则会伸出版心尺寸之外。
+
+\iffalse % Umbruchkorrekturtext
+  若反过来要排一本诗集，版心恰为边长 15\Unit{cm} 的正方形，并计入 1\Unit{cm}
+  装订修正，可如下实现：%
+\else%
+  要排一本版心为边长 15\Unit{cm} 正方形、装订修正 1\Unit{cm} 的诗集，可如下
+  实现：%
+\fi
+\begin{lstcode}
+  \documentclass{poetry}
+  \usepackage{typearea}
+  \areaset[1cm]{15cm}{15cm}
+\end{lstcode}
+\end{Example}
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionValue{DIV}{areaset}
+\end{Declaration}%
+在少数情况下\ChangedAt{v3.00}{\Package{typearea}}，重新对齐当前版心会很有用。这可由
+\OptionValue{DIV}{areaset} 选项实现：
+\DescRef{\LabelBase.cmd.KOMAoptions}\PParameter{\OptionValue{DIV}{areaset}}
+对应如下命令
+\begin{lstcode}
+  \areaset[current]{\textwidth}{\textheight}
+\end{lstcode}
+若上次版心是用 \DescRef{\LabelBase.cmd.areaset} 设置的，使用
+\OptionValueRef{\LabelBase}{DIV}{last} 也会得到相同结果。%
+%
+\EndIndexGroup
+
+\iftrue% Umbruchkorrekturtext: Alternativen
+  若对边距有具体规定，\Package{typearea} 并不适用。此时应使用
+  \Package{geometry}\IndexPackage{geometry}%
+  \important{\Package{geometry}} 宏包（见 \cite{package:geometry}）。%
+\fi%
+\iffalse%
+  \Package{typearea} 宏包并非为设定预定义边距而设计。若必须如此，建议使用
+  \Package{geometry}\IndexPackage{geometry} 宏包（见 \cite{package:geometry}）。%
+\fi
+
+
+\section{选择纸张尺寸}
+\seclabel{paperTypes}%
+\BeginIndexGroup
+
+纸张尺寸是文档的一项关键特征。如所支持页面版式构建方法的说明所述（见
+\autopageref{sec:typearea.basics} 起的 \autoref{sec:typearea.basics} 至
+\autoref{sec:typearea.circleConstruction}），页面乃至整个文档的版式都取决于纸张
+尺寸。{\LaTeX} 标准文档类仅限于少数几种格式，而 {\KOMAScript} 配合
+\Package{typearea} 宏包甚至支持非常规纸张尺寸。
+
+
+\begin{Declaration}
+  \OptionVName{paper}{size}
+  \OptionVName{paper}{orientation}
+\end{Declaration}%
+\Option{paper}\ChangedAt{v3.00}{\Package{typearea}} 选项是 \KOMAScript{} 中选择纸张
+尺寸的核心要素\important[i]{%
+  \begin{tabular}[t]{@{}l@{}l@{}}
+	\KOption{paper} & \PValue{letter}, \\
+	& \PValue{legal}, \\
+	& \PValue{executive}, \\
+	& \PValue{A0}, \PValue{A1}, \PValue{A2} \dots\\
+	& \PValue{B0}, \PValue{B1}, \PValue{B2} \dots\\
+	& \PValue{C0}, \PValue{C1}, \PValue{C2} \dots\\
+	& \PValue{D0}, \PValue{D1}, \PValue{D2} \dots\end{tabular}} %
+。\PName{Size} 支持美式格式 \Option{letter}、\Option{legal} 和
+\Option{executive}；此外还支持 A、B、C、D 系列的 ISO 格式，例如 \PValue{A4}，
+或——写成小写——\PValue{a4}。
+
+横向方向\important{%
+	\begin{tabular}[t]{@{}l@{}l@{}}
+		\KOption{paper} & \PValue{landscape}, \\
+		& \PValue{seascape}
+	\end{tabular}%
+} 可通过再次指定本选项、取值为 \PValue{landscape}\Index{paper>orientation} 或
+\PValue{seascape}\ChangedAt{v3.02c}{\Package{typearea}} 来支持。
+\PValue{landscape} 与 \PValue{seascape} 的唯一区别在于：应用程序
+\File{dvips} 把 \PValue{landscape} 页面旋转 -90\Unit{\textdegree}，而把
+\PValue{seascape} 页面旋转 +90\Unit{\textdegree}。因此，当 PostScript 查看器把
+横向页面显示为上下颠倒时，\PValue{seascape} 尤其有用。要让这一区别生效，不可
+关闭后文所述的 \DescRef{\LabelBase.option.pagesize}%
+\IndexOption{pagesize}\important{\DescRef{\LabelBase.option.pagesize}} 选项。
+
+此外，\PName{size} 也可写成
+\PName{width}\texttt{:}\PName{height}\ChangedAt{v3.01b}{\Package{typearea}}%
+\important{\OptionVName{paper}{width\textup{:}height}} 形式，或
+\PName{height}\texttt{:}\PName{width}\ChangedAt{v3.22}{\Package{typearea}}%
+\important{\OptionVName{paper}{height\textup{:}width}} 形式。哪个取值作为
+\PName{height}、哪个作为 \PName{width}，取决于纸张方向。使用
+\OptionValue{paper}{landscape} 或 \OptionValue{paper}{seascape} 时，较小值是
+\PName{height}，较大值是 \PName{width}；使用
+\OptionValue{paper}{portrait}\important{\OptionValue{paper}{portrait}} 时，较小值是
+\PName{width}，较大值是 \PName{height}。
+
+请注意\textnote{注意！}：3.01a 及之前版本中，第一个取值始终是
+\PName{height}，第二个是 \PName{width}；3.01b 至 3.21 版本中，第一个取值始终是
+\PName{width}，第二个是 \PName{height}。若使用兼容性设置，这一点很重要（见
+\DescRef{\LabelBase.option.version}%
+\IndexOption{version}\important{\DescRef{\LabelBase.option.version}} 选项，
+\autoref{sec:typearea.compatibilityOptions}，
+\DescPageRef{typearea.option.version}）。
+
+\begin{Example}
+  假设要横向打印一张 ISO-A8 索引卡，边距很小，且不使用页眉页脚。
+\begin{lstcode}
+  \documentclass{article}
+  \usepackage[headinclude=false,footinclude=false,
+              paper=A8,landscape]{typearea}
+  \areaset{7cm}{5cm}
+  \pagestyle{empty}
+  \begin{document}
+  \section*{Supported Paper Sizes}
+  letter, legal, executive, a0, a1 \dots\ %
+  b0, b1 \dots\ c0, c1 \dots\ d0, d1 \dots
+  \end{document}
+\end{lstcode}
+  若卡片采用特殊格式（高:宽）5\Unit{cm}\,:\,3\Unit{cm}，可如下实现：
+\begin{lstcode}
+  \documentclass{article}
+  \usepackage[headinclude=false,footinclude=false,%
+              paper=landscape,paper=5cm:3cm]{typearea}
+  \areaset{4cm}{2.4cm}
+  \pagestyle{empty}
+  \begin{document}
+  \section*{Supported Paper Sizes}
+  letter, legal, executive, a0, a1 \dots\ %
+  b0, b1 \dots\ c0, c1 \dots\ d0, d1 \dots
+  \end{document}
+\end{lstcode}
+\end{Example}
+
+默认情况下，{\KOMAScript} 使用纵向 A4 纸张。这与标准文档类不同\textnote{\KOMAScript{} vs. standard classes}，后者默认使用美式 letter 纸张尺寸。
+
+请注意\textnote{注意！}：在 {\KOMAScript} 文档类中使用这些选项时，必须作为
+文档类选项传入，或在加载文档类后用
+\DescRef{\LabelBase.cmd.KOMAoptions}、\DescRef{\LabelBase.cmd.KOMAoption} 设置。
+用 \DescRef{\LabelBase.cmd.KOMAoptions} 或
+\DescRef{\LabelBase.cmd.KOMAoption} 更改纸张尺寸或方向，并不会\textnote{no automatic
+recalculation} 自动重新计算版心；更改要到下次重新计算版心时才生效。版心重算见
+\hyperref[desc:\LabelBase.option.DIV.last]{\Option{DIV}} 选项的
+\hyperref[desc:\LabelBase.option.DIV.last]{\PValue{last}} 或
+\hyperref[desc:\LabelBase.option.DIV.current]{\PValue{current}} 取值（见
+\DescPageRef{typearea.option.DIV.last}），或
+\DescRef{\LabelBase.cmd.recalctypearea} 命令（见
+\DescPageRef{typearea.cmd.recalctypearea}）。%
+\EndIndexGroup
+
+
+\begin{Declaration}
+  \OptionVName{pagesize}{output driver}
+\end{Declaration}%
+\begin{Explain}%
+  上述选择纸张尺寸的机制，仅通过设置 {\LaTeX} 内部长度来影响输出。
+  \Package{typearea} 宏包随后用这些长度把页面划分为版心和边距。但 DVI 格式
+  \Index{DVI} 的规范中并不包含任何纸张尺寸指示。%
+  \iffree{%
+    直接从 DVI 格式输出到 PCL%
+    \iftrue% 排版修正
+      \footnote{PCL 是 HP 用于其喷墨和激光打印机的一族打印机语言。}%
+    \fi 或 ESC/P2%
+    \iftrue% 排版修正
+      \footnote{ESC/P2 是 EPSON 用于点阵及老式喷墨、激光打印机的打印机语言。}%
+    \fi 或 ESC/P-R%
+    \iftrue% 排版修正
+      \footnote{ESC/P-R 是 EPSON 当前用于喷墨和激光打印机的打印机语言。}%
+    \fi 之类的低层打印机语言时，通常不成问题%
+  }{%
+    过去把 DVI 直接打印到低层打印机语言时，这无关紧要%
+  }, 因为这些格式的参考原点与 DVI 一样位于左上角。但如今输出通常会转换为
+  PostScript\Index{PostScript} 或 PDF\Index{PDF} 等语言，其原点位置不同，且纸张
+  尺寸应在输出文件中指定，而 DVI 缺少这一信息。为解决该问题，相应驱动会使用默认
+  纸张尺寸，用户既可通过选项更改，也可在 {\TeX} 源文件中指定。使用 DVI 驱动
+  \File{dvips} 或 \File{dvipdfm} 时，信息可用 \Macro{special} 命令形式给出；使用
+  {pdf\TeX}、{lua\TeX}、{\XeTeX} 或 {V\TeX} 时，其纸张尺寸长度会被适当设置。
+\end{Explain}
+使用 \Option{pagesize} 选项，可选择用于把纸张尺寸写入目标文档的输出驱动。
+支持的输出驱动见 \autoref{tab:typearea.outputdriver}\iffalse%
+， \autopageref{tab:typearea.outputdriver}\fi。默认\ChangedAt{v3.17}{\Package{typearea}}
+为 \Option{pagesize}。本选项不带取值时等同于
+\OptionValue{pagesize}{auto}。
+%
+\begin{table}
+  \caption{\OptionVName{pagesize}{output driver} 选项的输出驱动}
+  \begin{desctabular}
+    \pventry{auto}{若已定义 pdf\TeX 专用长度
+      \Macro{pdfpagewidth}\IndexLength{pdfpagewidth} 与
+      \Macro{pdfpageheight}\IndexLength{pdfpageheight}，或 lua\TeX 专用长度
+      \Macro{pagewidth}\IndexLength{pagewidth} 与
+      \Macro{pageheight}\IndexLength{pageheight}，则使用输出驱动
+      \PValue{pdftex}；此外也会使用输出驱动 \PValue{dvips}。此设置原则上同样适用于
+      \XeTeX{}。%
+      \IndexOption{pagesize~=\textKValue{auto}}}%
+    \pventry{automedia}{与 \PValue{auto} 几乎相同，但若已定义
+      \mbox{V\TeX} 专用长度
+      \Macro{mediawidth}\IndexLength{mediawidth} 与
+      \Macro{mediaheight}\IndexLength{mediaheight}，也会一并设置。\IndexOption{pagesize~=\textKValue{automedia}}}%
+    \entry{\PValue{false}, \PValue{no}, \PValue{off}}{%
+      不设置任何输出驱动，也不向输出驱动发送页面尺寸信息。\IndexOption{pagesize~=\textKValue{false}}}%
+    \pventry{dvipdfmx}{\ChangedAt{v3.05a}{\Package{typearea}} 用
+      \Macro{special}\PParameter{pagesize=\PName{width},\PName{height}} 把纸张尺寸
+      写入 DVI 文件。输出驱动取名 \PValue{dvipdfmx}，是因为应用程序
+      \File{dvipdfmx} 不仅在导言区，在文档正文中也会处理此类
+      special。\IndexOption{pagesize~=\textKValue{dvipdfmx}}}%
+    \pventry{dvips}{在导言区使用本选项时，用
+      \Macro{special}\PParameter{pagesize=\PName{width},\PName{height}} 设置纸张
+      尺寸。由于 \File{dvips} 驱动无法处理文档内页的纸张尺寸变更，实现此类变更需要
+      变通手段。若使用 \PValue{dvips}!，在 \Macro{begin}\PParameter{document}
+      之后更改纸张尺寸需自行承担风险。\IndexOption{pagesize~=\textKValue{dvips}}}%
+    \entry{\PValue{pdftex}, \PValue{luatex}}{%
+      \ChangedAt{v3.20}{\Package{typearea}} 使用 pdf\TeX 专用长度
+      \Macro{pdfpagewidth}\IndexLength{pdfpagewidth} 与
+      \Macro{pdfpageheight}\IndexLength{pdfpageheight}，或 lua\TeX 专用长度
+      \Macro{pagewidth}\IndexLength{pagewidth} 与
+      \Macro{pageheight}\IndexLength{pageheight} 设置纸张尺寸。可在文档中任意时刻
+      进行。%
+      \IndexOption{pagesize~=\textKValue{pdftex}}%
+      \IndexOption{pagesize~=\textKValue{luatex}}}%
+  \end{desctabular}
+  \label{tab:typearea.outputdriver}
+\end{table}
+
+\begin{Example}
+  假设某文档既需要以 DVI 数据文件形式提供，又需要以 PDF 格式供在线查看。导言区
+  可如下开头：
+\begin{lstcode}[%
+	aboveskip=.5\baselineskip plus .1\baselineskip minus .1\baselineskip,%
+	belowskip=.4\baselineskip plus .1\baselineskip minus .1\baselineskip]
+  \documentclass{article}
+  \usepackage[paper=A4,pagesize]{typearea}
+\end{lstcode}
+  若使用 {pdf\TeX} 引擎 \emph{且} 启用了 PDF 输出，长度
+  \Macro{pdfpagewidth} 和 \Macro{pdfpageheight} 会被适当设置。但若生成的是 DVI
+  数据文件——无论是 {\LaTeX} 还是 {pdf\LaTeX} 生成——则会在该数据文件开头写入一个
+  \Macro{special}。
+\end{Example}%
+\iffree{% The recommendation is actually outdated. Those who use such old
+  % versions of typearea are the ones at fault.
+  若使用较旧版本的 \Package{typearea}，应\textnote{注意！}始终显式指定
+  \Option{pagesize} 选项，因为旧版本默认不设置它。一般而言，不指定
+  \PName{output driver}，或使用 \PValue{auto}、\PValue{automedia} 的方式较为方便。%
+}{%
+  \vskip-1\ht\strutbox plus
+  .75\ht\strutbox% Wegen Beispiel am Ende der Erklaerung
+}%
+\EndIndexGroup
+%
+\EndIndexGroup
+
+
+\section{技巧}
+\seclabel{tips}
+
+在学位论文与毕业设计中，存在许多连最基本排版规则都违背的规定。\textnote{formatting rules vs. good typography} 这类规定的成因，既有制定者排版素养不足，也有它们原本是为机械打字机设计的缘故。在打字机或 20 世纪 80 年代初简陋的文字处理机上，若不付出极大努力，根本无法排出符合排版规范的成品；于是便产生了一些看似容易遵守、又能迁就校对人员的规则，其中包括为打字机单面打印确定可用行宽的边距。为避免行宽过短——两端不齐的文字会使短行更加难看——边距被收窄，行距则加大到 1.5 倍，以便留出批改空间。在现代文字处理系统出现之前，单倍行距几乎是唯一的替代方案——\TeX 除外。在这种单倍行距的文档里，连批改符号都难以添写。等到计算机较普及地用于文字处理后，有些学生便想卖弄花样，用装饰性字体把作品打扮得比实际更好看；他们未曾考虑此类字体往往更难辨认，因而并不适合这种用途。于是有两种字体家族进入了这些规定：它们彼此并不协调，其中 Times 在这种用途上也并非特别合适。Times 是一种较窄的字型，设计于 20 世纪初，本为英国报纸的窄栏而作；现代版本通常已有一定改进，但常见被要求使用的 Times 字体，与规定的边距仍然并不真正相配。
+
+{\LaTeX} 已采用恰当的行距，边距也留有足够的批改空间，因此即便一页文字相当满，版面看上去仍会疏朗。
+
+这些排版上可疑的规定，往往难以在 {\LaTeX} 中实现。固定的每行字符数只有在使用等宽字体时才能达到，而可用的优质等宽字体极少；用这种方式排出的文字，几乎没有真正好看的。字体设计者常试图加大 `i' 或 `l' 上的衬线，以弥补字符宽度的差异，但收效不佳，结果是文字显得破碎、跳动。若用 {\LaTeX} 撰写论文，其中某些规定只能忽略，或至少宽松地理解。例如“每行 60 字符”可理解为平均值或上限，而非固定值。
+
+就其实现而言，排版规则通常是为了在作者不了解需要注意哪些事项时，仍能得到一个可用的结果。所谓\emph{可用}，往往指可读、可批改。在我看来，用 {\LaTeX} 配合 \Package{typearea} 宏包排出的版心，从一开始就很好地满足了这些标准。因此，若你面对的规定与之有实质偏离，建议先把一份文字样稿交给导师，询问在格式有所偏差的情况下能否提交。必要时可通过更改
+\DescRef{\LabelBase.option.DIV}%
+\important{\DescRef{\LabelBase.option.DIV}} 选项对版心作适度调整；但我不建议为此使用
+\DescRef{\LabelBase.cmd.areaset}。万不得已时，可使用 \Package{geometry} 宏包%
+\important{\Package{geometry}}\IndexPackage{geometry}（见
+\cite{package:geometry}，它不属于 \KOMAScript），或自行更改 \LaTeX{} 的页面版式参数。
+\Package{typearea} 确定的数值可在你文档的 \File{log} 文件中查到。
+\autoref{part:forExperts} 中的
+\DescRef{typearea-experts.option.usegeometry}%
+\important{\DescRef{typearea-experts.option.usegeometry}} 选项也可改善
+\Package{typearea} 与 \Package{geometry} 之间的配合，从而允许适度调整；但务必
+在计入装订边距后，确保版心比例与页面比例相协调。
+
+若确有必要以 1.5 倍行距排版，无论如何都不要重定义
+\Macro{baselinestretch}。尽管这一做法被过于频繁地推荐，但自 1994 年
+{\LaTeXe} 问世以来便已过时。万不得已时，可使用 \Macro{linespread} 命令；我推荐
+\Package{setspace} 宏包\important{\Package{setspace}}\IndexPackage{setspace}（见
+\cite{package:setspace}，它不属于 \KOMAScript）。更改行距后，还应让
+\Package{typearea} 重新计算新的版心。不过，标题处宜恢复正常行距，目录和各种
+列表——以及参考文献和索引——最好也恢复正常行距。详见
+\OptionValueRef{\LabelBase}{DIV}{current}%
+\important{\OptionValueRef{\LabelBase}{DIV}{current}} 的说明。
+
+\Package{typearea} 宏包即便使用
+\OptionValueRef{\LabelBase}{DIV}{calc}%
+\important{\OptionValueRef{\LabelBase}{DIV}{calc}} 选项，算出的版心也相当宽松。许多
+保守的排版者会觉得所得行宽仍然偏大。每个文档算出的 \Option{DIV} 取值都可在
+\File{log} 文件中查到，因此在首次 {\LaTeX} 编译后，可轻松选用更小的取值。
+
+\textnote{怎样才更好？}常有人问我：既然直接提供一个能像文字处理软件那样调整
+边距的宏包要省事得多，为何要用整整一章来讲版心计算。人们还常说，这样的宏包无论
+如何都是更好的方案，因为人人都懂得如何选择合适的边距，而 {\KOMAScript} 算出的
+边距也不见得有多好。在此我想引用当代两位最受尊敬的排版专家
+Hans Peter Willberg 与 Friedrich Forssmann 的话 \cite{TYPO:ErsteHilfe}（德文原文
+见德文版手册）。
+\begin{quote}
+  \phantomsection\seclabel{tips.cite}%
+  \textit{自己动手的做法\textnote{引文！}早已流行，但结果往往可疑，因为业余
+    排版者看不出问题所在，也无从知道什么才重要；人就是这样习惯了错误而拙劣的
+    排版。} [\dots] \textit{或许有人会反驳说，排版是口味问题。就装饰而言，这一论点
+    或许尚可接受；但排版首先关乎信息，错误不仅令人不快，甚至可能造成损害。}
+\end{quote}
+%
+\EndIndexGroup
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "scrguide-en.tex"
+%%% coding: utf-8
+%%% ispell-local-dictionary: "en_GB"
+%%% eval: (flyspell-mode 1)
+%%% End: 

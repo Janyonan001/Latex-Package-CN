@@ -1,0 +1,821 @@
+\documentclass[12pt,a4paper]{ctexart}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{fancyvrb}
+\usepackage{verbatim}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\RecustomVerbatimEnvironment{Verbatim}{Verbatim}{fontsize=\small}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\newcommand{\meta}[1]{$\langle$\,#1\,$\rangle$}
+\begin{document}
+
+\title{一种改进的浮动体环境}
+\author{Anselm Lingnau\\ \texttt{anselm@strathspey.org}}
+\date{2001/11/08（v1.3d 版）}
+\maketitle
+
+\textbf{说明：}本文件是 \texttt{float} 宏包（用于 LaTeX 2e）随附文档 \texttt{float.dtx} 的中文译本。
+原始文档版本号为 \texttt{v1.3d}，日期为 2001/11/08。
+原作者 Anselm Lingnau（1991--2000 年版权所有）。
+本程序可依据 LaTeX Project Public License（见 \texttt{macros/latex/base/lppl.txt}）重新分发或修改，
+可采用该许可证的第 1 版或（您选择的）任何后续版本。
+该宏包的这一部分基于 David P. Carlisle 的 \textsf{here} 选项，他也提供了有益的建议。
+
+\begin{abstract}
+本样式选项改进了在 \LaTeX{} 中定义浮动对象（如图形和表格）的接口。
+它引入了“浮动体样式”的概念，用于控制浮动体的外观。
+可以使用与 \Verb|\newtheorem| 类似的 \Verb|\newfloat| 命令来定义新的浮动体类型。
+本样式选项还吸收了 David Carlisle 的 \textsf{here} 样式选项的功能，
+为浮动环境提供 \texttt{[H]} 选项，其含义是“就放在这里”
+——与标准的 \texttt{[h]} 选项不同，后者的含义是“如果你愿意，可以把它放在这里”。
+\end{abstract}
+
+\section{引言}
+
+\LaTeX{} 的特性之一是“浮动”的图形和表格，它们会从其在输入文本中出现的位置漂移，
+例如漂到页面顶部。浮动体的内容与格式在很大程度上由用户决定，
+但有一个 \Verb|\caption| 命令用于控制标题的格式——标题较短时居中排版，
+超过一行文本时则按段落排版。
+有时也需要其他类型的浮动对象，例如算法或程序，
+但由于没有简单的命令来完成此事，它们必须仿照已有的浮动体来定义。
+这超出了普通 \LaTeX{} 用户的知识范围或意愿。
+
+在本样式选项中，我提出了一种面向浮动对象的接口，试图弥补其中一些不足。
+首先，我引入了“浮动体样式”的概念。
+浮动体样式控制一类浮动体的外观，就像页面样式控制页面的外观一样
+（\LaTeX{} 具有 \texttt{plain}、\texttt{empty} 和 \texttt{headings} 等页面样式）。
+本样式选项提供了一些示例性的浮动体样式：
+
+\begin{description}
+\item[plain] 这是 \LaTeX{} 通常对其浮动体应用的样式，即没有什么特别之处。
+  唯一的区别是标题总是出现在浮动体主体的\emph{下方}，
+  无论它在文本中给出于何处。
+\item[plaintop] 与 \texttt{plain} 类似，但标题总是出现在浮动体主体的\emph{上方}。
+\item[boxed] 浮动体主体打印在一个框内，标题位于该框下方。
+\item[ruled] 此浮动体样式仿照《Concrete Mathematics》一书的表格样式。
+  标题打印在浮动体顶部，并由横线包围；另有一条横线结束整个浮动体。
+\end{description}
+
+下面的程序展示了一个 \texttt{ruled} 样式浮动体的例子：
+
+\begin{Verbatim}
+\begin{Program}
+\begin{verbatim}
+#include <stdio.h>
+
+int main(int argc, char **argv)
+{
+       int i;
+       for (i = 0; i < argc; ++i)
+               printf("argv[%d] = %s\n", i, argv[i]);
+       return 0;
+}
+\end{verbatim}
+\caption{第一个程序。这与本宏包没有任何关系，只是作为例子收录。
+  注意 \texttt{ruled} 浮动体样式。\label{prog1.1}}
+\end{Program}
+\end{Verbatim}
+\label{prog1.1}
+
+为便于定义新的浮动对象，\textsf{float} 支持 \Verb|\newfloat| 命令。
+该命令与 \Verb|\newtheorem| 类似，它允许用户在文档层面添加一类新的浮动体，
+无需对样式选项进行任何修改。
+还有一个 \Verb|\listof| 命令，可打印给定类型的所有浮动体的列表，
+类似于原生 \LaTeX{} 中的 \Verb|\listoffigures| 和 \Verb|\listoftables|。
+
+\section{用户界面——新的浮动体}
+
+
+
+\textsf{float} 中最重要的命令是 \Verb|\newfloat| 命令。
+如上所述，它仿照 \Verb|\newtheorem| 设计。
+\Verb|\newfloat| 命令接受三个必选参数和一个可选参数，其形式为：
+
+\begin{Verbatim}
+\newfloat{类型}{放置方式}{扩展名}[范围]
+\end{Verbatim}
+
+\meta{类型} 是新浮动体类别的“类型”，如 \texttt{program} 或 \texttt{algorithm}。
+在适当地使用 \Verb|\newfloat| 之后，诸如 \Verb|\begin{program}| 或
+\Verb|\end{algorithm*}| 这样的命令将可用。
+\meta{放置方式} 给出此类浮动体的默认放置参数。
+放置参数与标准 \LaTeX{} 中相同，即 \texttt{t}、\texttt{b}、\texttt{p} 和 \texttt{h}，
+分别表示“顶部”（top）、“底部”（bottom）、“专页”（page）和“此处”（here）。
+当 \LaTeX{} 将标题写入用于浮动体列表（或其他用途）的辅助文件时，
+它将使用作业名后跟 \meta{扩展名} 作为文件名。
+最后，可选参数 \meta{范围} 决定此类浮动体是否要在文档的某个章节单元内编号。
+例如，若 \meta{范围}$=$\texttt{chapter}，则浮动体将在章内编号。
+（在标准 \LaTeX{} 中，\textsf{report} 和 \textsf{book} 文档样式中的图形和表格就是如此。）
+
+作为例子，上面的程序~\ref{prog1.1} 是由类似下面示例所示的命令序列创建的：
+
+\begin{Verbatim}
+\floatstyle{ruled}
+\newfloat{Program}{tbp}{lop}[section]
+\dots 加载各种宏包 \dots
+\begin{Program}
+\begin{verbatim}
+\dots 程序正文 \dots
+\end{verbatim}
+\caption{\dots 标题 \dots}
+\end{Program}
+\end{Verbatim}
+
+该例子的标题为：“这是另一个愚蠢的浮动体示例。只不过这个例子实际上并不浮动，
+因为它使用 \texttt{[H]} 可选参数来\textbf{就在此处}出现。（捉到你了。）”
+
+
+
+\Verb|\floatstyle| 命令设置默认的浮动体样式。
+该浮动体样式将用于随后通过 \Verb|\newfloat| 定义的所有浮动体，
+直到出现另一个 \Verb|\floatstyle| 命令为止。
+\Verb|\floatstyle| 命令接受一个参数，即浮动体样式的名称，例如 \Verb|\floatstyle{ruled}|。
+指定一个不对应有效浮动体样式的字符串是错误的。
+
+
+
+\Verb|\floatname| 命令让您可以定义 \LaTeX{} 在浮动体标题中使用的“浮动体名称”，
+例如图形的 “Figure” 等等。例如 \Verb|\floatname{program}{Program}|。
+如果之前没有指定其他名称，\Verb|\newfloat| 命令会将浮动体名称设为其参数 \meta{类型}。
+
+
+
+\Verb|\floatplacement| 命令重设某类浮动体的默认放置说明符，
+例如 \Verb|\floatplacement{figure}{tp}|。
+
+
+
+\Verb|\restylefloat| 命令是更改标准浮动体类型 \texttt{figure} 和 \texttt{table} 样式所必需的。
+由于这些类型通常不是通过 \Verb|\newfloat| 定义的，它们没有与之关联的样式。
+因此您必须这样写：
+
+\begin{Verbatim}
+\floatstyle{ruled}
+\restylefloat{table}
+\end{Verbatim}
+
+以使表格以 \texttt{ruled} 样式呈现。
+该命令还允许您更改通过 \Verb|\newfloat| 定义的浮动体的样式，
+尽管从排版角度来说这不是个好主意。
+参见表~\ref{table1} 的例子。
+还有一个 \Verb|\restylefloat*| 命令，它可重新设置已有浮动体类型的样式，
+但不会让新的浮动体样式接管 \Verb|\caption| 命令。
+在这种情况下，用户需自行负责处理标题。
+
+表~\ref{table1} 是一个经过重新设置样式的 \LaTeX{} \texttt{table}：
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{c|cccccccc}
+$n$&$\binom{n}{0}$&$\binom{n}{1}$&$\binom{n}{2}$&$\binom{n}{3}$&$\binom{n}{4}$&$\binom{n}{5}$&$\binom{n}{6}$&$\binom{n}{7}$\\ \hline
+ 0 & 1\\
+ 1 & 1&1\\
+ 2 & 1&2&1\\
+ 3 & 1&3&3&1\\
+ 4 & 1&4&6&4&1\\
+ 5 & 1&5&10&10&5&1\\
+ 6 & 1&6&15&20&15&6&1\\
+ 7 & 1&7&21&35&35&21&7&1
+\end{tabular}
+\caption{帕斯卡三角形。这是一个经过重新设置样式的 \LaTeX{} \texttt{table}。\label{table1}}
+\end{table}
+
+
+
+\Verb|\listof| 命令生成某一类别中所有浮动体的列表。其语法为：
+
+\begin{Verbatim}
+\listof{类型}{标题}
+\end{Verbatim}
+
+\meta{类型} 是 \Verb|\newfloat| 命令中给出的浮动体类型。
+\meta{标题} 用于列表的标题，如果当前页面样式包含页眉，也用作页眉。
+除此之外，\Verb|\listof| 命令类似于 \LaTeX{} 内置的 \Verb|\listoffigures| 和 \Verb|\listoftables|。
+
+\section{用户界面——\texttt{[H]} 放置说明符}
+
+许多人觉得 \LaTeX{} 的浮动体放置说明符限制太多。
+一个常见的抱怨是希望有一种方法能把浮动体精确地放在它在输入文件中出现的位置，
+即\emph{完全不}让它浮动。
+看起来 \texttt{[h]} 说明符应该能做到这一点，但实际上它只是向 \LaTeX{} 建议
+“如果你觉得可以，就把浮动体放在这里”。
+结果表明，\LaTeX{} 几乎从不觉得有必要真的这么做。
+通过对浮动体样式参数进行巧妙操作，可以改善这种情况。
+
+同样的效果也可以通过改变放置浮动体的实际方法来实现。
+David Carlisle 的 \textsf{here} 选项引入了一种新的浮动体放置说明符，即 \texttt{[H]}，
+将其加到浮动体上会告诉 \LaTeX{}：“就把它放在这里，句号。”
+如果页面上剩余空间不足，浮动体将连同其后的内容一起被带到下一页，
+即使其中某些内容可能仍有空间容纳。
+本样式选项为新定义的浮动体类别以及预定义的 \texttt{figure} 和 \texttt{table}
+提供 \texttt{[H]} 说明符，从而取代了 \textsf{here}。
+David 建议适时将 \textsf{here} 选项从存档中撤下。
+
+\texttt{[H]} 说明符可以像其他说明符一样，简单地作为可选参数加到浮动体上。
+它\emph{不得}与任何其他放置说明符配合使用，因此 \texttt{[Hhtbp]} 是非法的。
+它也不得用作整个浮动体类别的默认放置说明符。
+
+下面这个表格是这样定义的：
+
+\begin{Verbatim}
+\begin{table}[H]
+\begin{tabular}{cl}
+\tt t & 页面顶部\\
+\dots 更多内容 \dots
+\end{Verbatim}
+
+（看来我必须在这里加一些无关的唠叨，才能使浮动体在打印页面的正中间正确呈现。
+刚才我编译本文档时，发现有一个分页符恰好落在“所以现在”那一行与浮动体之间。
+这并不能证明什么。真烦人。）
+
+所以现在我们有以下这些浮动体放置说明符：
+
+\begin{center}
+\begin{tabular}{cl}
+\texttt{t} & 页面顶部\\
+\texttt{b} & 页面底部\\
+\texttt{p} & 浮动体专页\\
+\texttt{h} & 此处（如果可能）\\
+\texttt{H} & 此处（务必）
+\end{tabular}
+\end{center}
+
+\section{实现}
+
+\subsection{基础}
+
+在 \LaTeX{} 中，浮动体被赋予“类型编号”，这些编号是 $2$ 的幂。
+由于只有两类浮动体，它们的类型编号被硬编码在文档样式中。
+我们需要更灵活一些，因此初始化一个计数器来保存下一个要分配的类型编号。
+该计数器稍后将适当递增。
+
+\begin{Verbatim}
+\newcounter{float@type}
+\@ifundefined{c@figure}%
+  {\setcounter{float@type}{1}}%
+  {\setcounter{float@type}{4}}
+\end{Verbatim}
+
+作为热身，我们先看一些较简单的命令。
+
+
+
+\Verb|\floatstyle| 命令将其参数作为新浮动体样式的名称放入 \Verb|\float@style| 宏中。
+但如果该参数并不表示某个浮动体样式，则会输出一条错误消息：
+每个浮动体样式 \meta{style} 都有一个对应的命令 \Verb|\fs@|\meta{style}，
+其中包含相应的声明。
+如果控制序列 \Verb|\fs@|\meta{arg}（与 \Verb|\floatstyle| 的参数 \meta{arg} 对应）未定义，
+即在 \Verb|\ifx| 下等于 \Verb|\relax|，则说明浮动体样式 \meta{arg} 未知，
+我们调用 \Verb|\float@error| 命令（以 \meta{arg} 为参数）来输出错误信息。
+
+\begin{Verbatim}
+\newcommand\floatstyle[1]{\@ifundefined{fs@#1}%
+  {\float@error{#1}}%
+  {\def\float@style{#1}}}
+\end{Verbatim}
+
+
+
+下面是错误消息。\Verb|\@eha| 是提示消息，表示“您的命令已被忽略”。
+
+\begin{Verbatim}
+\newcommand\float@error[1]{\PackageError{float}{%
+  Unknown float style `#1'
+}{\@eha}}
+\end{Verbatim}
+
+接下来的两个命令更简单。\LaTeX{} 规定 \Verb|\fps@|\meta{float} 包含
+类 \meta{float} 浮动体的默认放置说明符。
+\Verb|\fname@|\meta{float} 展开为 \meta{float} 标题中出现的名称，例如 “Figure”。
+（这是我们自己的定义。）
+
+\begin{Verbatim}
+\newcommand\floatname[2]{\@namedef{fname@#1}{#2}}
+\newcommand\floatplacement[2]{\@namedef{fps@#1}{#2}}
+\end{Verbatim}
+
+\begin{Verbatim}
+\newcommand\floatevery[2]{\csname @float@every@#1\endcsname={#2}}
+\end{Verbatim}
+
+
+
+\Verb|\restylefloat| 命令设置一切，使后续的 \Verb|\begin| 后跟 \meta{float} 的环境 等命令
+使用适当的浮动体样式。
+它定义 \Verb|\fst@|\meta{float} 展开为一个命令，用于设置当前选定的浮动体样式
+（\Verb|\fs@|\meta{style}）。
+然后它定义命令 \Verb|\begin| 后跟 \meta{float} 的环境、
+\Verb|\end| 后跟 \meta{float} 的环境、\Verb|\begin| 后跟 \meta{float}* 的环境 和
+\Verb|\end| 后跟 \meta{float}* 的环境。
+\Verb|\restylefloat*| 命令与 \Verb|\restylefloat| 类似，
+但会保留该浮动体类型的标题不动。
+
+\begin{Verbatim}
+\newcommand\restylefloat{\@ifstar\float@restyle@\float@restyle}
+\newcommand\float@restyle@[1]{\float@restyle{#1}%
+  \expandafter\let\csname @float@c@#1\endcsname=\@caption}
+\newcommand\float@restyle[1]{\expandafter\edef\csname
+  fst@#1\endcsname{\expandafter\noexpand\csname
+    fs@\float@style\endcsname}%
+   \@namedef{#1}{\@nameuse{fst@#1}%
+      \@float@setevery{#1}\@float{#1}}%
+   \@namedef{#1*}{\@nameuse{fst@#1}%
+      \@float@setevery{#1}\@dblfloat{#1}}%
+   \expandafter\let\csname end#1\endcsname\float@end
+   \expandafter\let\csname end#1*\endcsname\float@dblend
+   \expandafter\let\csname @float@c@#1\endcsname=\float@caption
+   \@ifundefined{@float@every@#1}{%
+     \expandafter\newtoks\csname @float@every@#1\endcsname}{}%
+   \@nameuse{@float@every@#1}={}
+\end{Verbatim}
+
+
+
+现在我们可以解释如何定义一类新的浮动体。
+回想一下，\Verb|\newfloat| 的三个必选参数分别是 \meta{类型}、\meta{放置方式} 和 \meta{扩展名}。
+首先我们保存后两个参数；我们还维护一个活动 \meta{扩展名} 的列表，
+以便稍后遍历所有当前打开的浮动体列表。
+
+\begin{Verbatim}
+\newtoks\float@exts
+\newcommand\newfloat[3]{\@namedef{ext@#1}{#3}
+  \let\float@do=\relax
+  \xdef\@tempa{\noexpand\float@exts{\the\float@exts \float@do{#3}}}%
+  \@tempa
+  \floatplacement{#1}{#2}%
+\end{Verbatim}
+
+然后我们确定此类浮动体“标题名称”的默认值。
+如果 \Verb|\fname@|\meta{type} 尚未定义，我们暂时用 \meta{type} 作为名称。
+当 \meta{type} 是诸如 \texttt{Program} 这样的名称时这很方便，
+因为完全不需要 \Verb|\floatname| 命令。
+
+\begin{Verbatim}
+  \@ifundefined{fname@#1}{\floatname{#1}{#1}}{}
+\end{Verbatim}
+
+然后我们在 \Verb|\ftype@|\meta{type} 中为 \LaTeX{} 设置类型编号。
+之后我们必须将 \Verb|float@type| 设置为下一个更大的 $2$ 的幂，
+以便为下一次 \Verb|\newfloat| 做好准备。
+幸运的是，我们只需通过加法将其加倍即可。
+我们不必费心检查溢出，因为有人定义 25 个不同类别的浮动体是极不可能的。
+最后，我们调用 \Verb|\restylefloat| 为此类浮动体定义样式和命令。
+
+\begin{Verbatim}
+  \expandafter\edef\csname ftype@#1\endcsname{\value{float@type}}%
+  \addtocounter{float@type}{\value{float@type}}
+  \restylefloat{#1}%
+\end{Verbatim}
+
+现在剩下的只是组装 \LaTeX{} 要在标题中使用的 \Verb|\fnum@|\meta{type} 宏。
+基本上它就是“标题名称”加上“计数器值”，
+只是做了伪装，使命令\emph{名称}出现在定义中而不是它们的展开值。
+
+\begin{Verbatim}
+  \expandafter\edef\csname fnum@#1\endcsname%
+    {\expandafter\noexpand\csname fname@#1\endcsname{}
+       \expandafter\noexpand\csname the#1\endcsname}
+\end{Verbatim}
+
+最后，我们必须处理可选参数 \meta{范围}。
+如果存在可选参数，我们将控制权交给 \Verb|\float@newx|。
+否则，我们只需为此类浮动体定义计数器。
+默认情况下，编号以 \Verb|\arabic| 形式呈现。
+
+\begin{Verbatim}
+  \@ifnextchar[{\float@newx{#1}}%
+    {\@ifundefined{c@#1}{\newcounter{#1}\@namedef{the#1}{\arabic{#1}}}%
+      {}}}
+\end{Verbatim}
+
+
+
+这里处理 \Verb|\newfloat| 的可选参数。
+我们必须按照 \Verb|\newcounter| 命令（以 \meta{type} 为参数） 创建一个新的计数器，
+并将该计数器添加到计数器列表中，以便每当计数器 \meta{范围} 递增时将其重置。
+标准命令 \Verb|\newcounter| 命令（以 \meta{type} 为参数、\meta{范围} 为可选参数） 会处理这件事。
+但是，如果 \meta{type} 计数器已经定义，我们就不能定义它。
+当 \meta{范围} 不存在时，这种情况会被简单忽略，
+而在这里我们会发出警告，因为结果可能不是用户所期望的。
+
+\begin{Verbatim}
+\def\float@newx#1[#2]{\@ifundefined{c@#1}{\newcounter{#1}[#2]%
+    \expandafter\edef\csname the#1\endcsname{%
+      \expandafter\noexpand\csname
+        the#2\endcsname.\noexpand\arabic{#1}}}%
+    {\PackageWarning{float}{Can't redefine counter variable for #1.}}}
+\end{Verbatim}
+
+\subsection{适配 \LaTeX{} 内部机制}
+
+我们必须让 \LaTeX{} 的一些内部宏适应我们的需要。
+为了提供 David Carlisle 的 \textsf{here} 选项的功能，
+有几处需要改动。
+以下内容摘自 \textsf{here}，并做了修改，且得到了 David 的许可：
+
+
+
+我们保存 \Verb|\@xfloat| 的原始版本。
+（该宏由 \Verb|\@float| 调用，我们上面用它为新的浮动体类别定义环境命令。）
+
+\begin{Verbatim}
+\let\@float@Hx\@xfloat
+\end{Verbatim}
+
+
+
+新版本的 \Verb|\@xfloat| 寻找 \Verb|[H]| 参数。
+如果存在，则调用 \Verb|\@float@HH|；否则调用原始宏（已重命名为 \Verb|\@float@Hx|）。
+
+\begin{Verbatim}
+\def\@xfloat#1[{\@ifnextchar{H}{\@float@HH{#1}[}{\@float@Hx{#1}[}}
+\end{Verbatim}
+
+稍后我们需要一个盒子来保存 \Verb|[H]| 浮动体。
+
+\begin{Verbatim}
+\newsavebox\float@box
+\newif\if@flstyle
+\end{Verbatim}
+
+
+
+首先吞掉 \Verb|[H]|。注意，\texttt{H} 不应与其他放置选项配合使用，
+也不应用作 \Verb|\fps@|\textit{类型} 中设置的默认放置值。
+
+\begin{Verbatim}
+\def\@float@HH#1[H]{%
+\end{Verbatim}
+
+在局部重新定义环境的结束命令。
+
+\begin{Verbatim}
+  \expandafter\let\csname end#1\endcsname\float@endH
+\end{Verbatim}
+
+如果不真正使用浮动体机制，我们就得不到 \Verb|\@currbox|。
+因此我们用上面定义的 \Verb|\float@box| 伪造一个。
+
+\begin{Verbatim}
+  \let\@currbox\float@box
+\end{Verbatim}
+
+现在我们保存当前浮动体类名，用于构造 \Verb|\caption|。
+标题盒子（在下面定义）被初始化为空盒子，以避免没有标题的浮动体出问题。
+然后我们启动将容纳浮动体本身的盒子。
+为与标准 \texttt{[h]} 选项兼容，\Verb|\parindent| 被设为零。
+
+\begin{Verbatim}
+  \def\@captype{#1}\setbox\@floatcapt=\vbox{}%
+  \expandafter\ifx\csname fst@#1\endcsname\relax
+    \@flstylefalse\else\@flstyletrue\fi
+  \setbox\@currbox\color@vbox\normalcolor
+    \vbox\bgroup \hsize\columnwidth \@parboxrestore
+      \@floatboxreset \@setnobreak
+\end{Verbatim}
+
+最后的 \Verb|\ignorespaces| 用于吞掉 \texttt{[H]} 记号之后的任何空格或换行。
+
+\begin{Verbatim}
+  \ignorespaces}
+\end{Verbatim}
+
+\begin{Verbatim}
+\newtoks\@float@everytoks
+\let\@float@boxreset=\@floatboxreset
+\def\@floatboxreset{\@float@boxreset\the\@float@everytoks}
+\def\@float@setevery#1{\@float@everytoks=\@nameuse{@float@every@#1}}
+\end{Verbatim}
+
+
+
+基本上，我们必须安排在浮动体生成过程中的某些特定点执行“样式命令”。
+\LaTeX{} 将浮动体放入一个垂直盒子 \Verb|\@currbox| 中，该盒子取自用于插入的空盒子列表。
+当调用 \Verb|\float@makebox| 宏时，\Verb|\@currbox| 包含完整的浮动体（不含标题）
+——我们稍后会看到，我们使用自己的 \Verb|\caption| 命令将标题放入其自己的 \Verb|\vbox| 中。
+这是我们能够通过浮动体样式控制标题位置的唯一方法，
+而不管标题在浮动体输入文本本身中出现于何处。
+因此，“样式命令”包括：插入在浮动体最开头的 \Verb|\@fs@pre|，
+位于浮动体与标题之间（若标题在顶部则是标题与浮动体之间）的 \Verb|\@fs@mid|，
+以及结束浮动体的 \Verb|\@fs@post|。
+标题可以出现在浮动体的顶部或底部，这由 \Verb|\@fs@iftopcapt| 定义。
+因此，在将浮动体交给 \LaTeX{} 定位之前，先将其拆开，再用样式命令重新组装。
+
+\begin{Verbatim}
+\newcommand\float@makebox[1]{%
+  \vbox{\hsize=#1 \@parboxrestore
+    \@fs@pre\@fs@iftopcapt
+      \ifvoid\@floatcapt\else\unvbox\@floatcapt\par\@fs@mid\fi
+      \unvbox\@currbox
+    \else\unvbox\@currbox
+      \ifvoid\@floatcapt\else\par\@fs@mid\unvbox\@floatcapt\fi
+    \fi\par\@fs@post\vskip\z@}}
+\end{Verbatim}
+
+
+
+内部宏 \Verb|\end@float| 在这里以 \Verb|\float@end| 的名称出现。
+主要改动是我们调用 \Verb|\float@makebox| 根据浮动体样式重新构造浮动体。
+我们希望做与 \LaTeX{} 内核完全相同的事情，
+但如果可能的话不复制实际的内核代码；
+因此我们先用内核的 \Verb|\@endfloatbox| 结束浮动体，
+然后用我们自己处理过的版本替换 \LaTeX{} 的 \Verb|\@currbox| 内容，
+再把东西交还给 \LaTeX{}。
+当然，我们已经自己执行了 \Verb|\@endfloatbox|（它出现在 \Verb|\end@float| 的开头）；
+因此在调用 \Verb|\end@float| 之前我们将其置为空。
+这无关紧要，因为我们毕竟处于一个分组中（我们希望保持样式命令为局部的），
+所以在环境结束时会一切复原。
+
+\begin{Verbatim}
+\newcommand\float@end{\@endfloatbox
+  \global\setbox\@currbox\float@makebox\columnwidth
+  \let\@endfloatbox\relax\end@float}
+\end{Verbatim}
+
+
+
+\Verb|\float@endH| 命令同样源自 \textsf{here}。
+它会正确处理非浮动的浮动体，在上下插入适当数量的空白。
+
+\begin{Verbatim}
+\newcommand\float@endH{\@endfloatbox\vskip\intextsep
+  \if@flstyle\setbox\@currbox\float@makebox\columnwidth\fi
+  \box\@currbox\vskip\intextsep\relax}
+\end{Verbatim}
+
+
+
+\Verb|\float@dblend| 命令结束双栏浮动体。
+它使用与上面 \Verb|\float@end| 相同的方法。看起来它能正常工作。
+
+\begin{Verbatim}
+\newcommand\float@dblend{\@endfloatbox
+  \global\setbox\@currbox\float@makebox\textwidth
+  \let\@endfloatbox\relax\end@dblfloat}
+\end{Verbatim}
+
+\subsection{标题与浮动体列表}
+
+现在来看标题处理例程。
+我们使用一个盒子 \Verb|\@floatcapt| 在浮动体组装期间保存标题。
+
+\begin{Verbatim}
+\newsavebox\@floatcapt
+\end{Verbatim}
+
+
+
+这是本文档样式所取代的唯一 \LaTeX{} 宏。
+我们的 \Verb|\caption| 命令检查当前浮动体（其类型可在 \Verb|\@captype| 中找到）
+是否定义了自定义样式。
+如果是，则使用 \textsf{float} 的标题例程；
+否则（或者当样式是通过 \Verb|\restylefloat*| 应用的，
+从而标题不由本宏包处理时），我们调用原生的 \LaTeX{} 例程。
+
+\begin{Verbatim}
+\renewcommand\caption{%
+  \ifx\@captype\@undefined
+    \@latex@error{\noexpand\caption outside float}\@ehd
+    \expandafter\@gobble
+  \else
+    \refstepcounter\@captype
+    \let\@tempf\@caption
+    \expandafter\ifx\csname @float@c@\@captype\endcsname\relax\else
+      \expandafter\expandafter\let
+        \expandafter\@tempf\csname @float@c@\@captype\endcsname\fi\fi
+  \@dblarg{\@tempf\@captype}}
+\end{Verbatim}
+
+
+
+\Verb|\float@caption| 宏负责将标题输入到相应的列表中。
+它还控制标题本身的排版，尽管调用了一个与样式相关的宏 \Verb|\@fs@capt| 来处理细节。
+注意，由于标题被保存在盒子中而不是立即输出到浮动体，
+您不能简单地在标题正文之后放置图例；
+它必须作为可选参数跟在 \Verb|\caption| 命令之后。
+
+首先，我们调用 \Verb|\addcontentsline| 来更新此类浮动体的列表。
+注意，\Verb|\float@caption| 是 \Verb|\long| 的，以允许其参数中出现分段。
+
+\begin{Verbatim}
+\long\def\float@caption#1[#2]#3{\addcontentsline{\@nameuse{ext@#1}}{#1}%
+   {\protect\numberline{\@nameuse{the#1}}{\ignorespaces #2}}
+\end{Verbatim}
+
+现在我们收集标题正文。标题名称和编号取自 \Verb|\fnum@|\meta{float}，
+其中 \meta{float} 是我们当前处理的浮动体类别。
+
+\begin{Verbatim}
+  \global\setbox\@floatcapt\vbox\bgroup\@parboxrestore
+    \normalsize\@fs@capt{\@nameuse{fnum@#1}}{\ignorespaces #3}%
+\end{Verbatim}
+
+最后我们检查可选参数是否存在。
+如果存在，我们调用 \Verb|\float@ccon| 来提取它；否则，\Verb|\egroup| 结束该盒子。
+
+\begin{Verbatim}
+    \@ifnextchar[{\float@ccon}{\egroup}}
+\end{Verbatim}
+
+
+
+\Verb|\float@ccon| 宏展开为 \Verb|\caption| 命令的可选参数，后跟 \Verb|\par\egroup|。
+注意，这排除了在可选参数中使用 \Verb|\verb| 及诸如此类的命令；
+鼓励有兴趣的读者将此问题作为练习来修复。
+
+\begin{Verbatim}
+\long\def\float@ccon[#1]{#1\par\egroup}
+\end{Verbatim}
+
+
+
+\Verb|\listof| 命令从相应的辅助文件读取所需的浮动体列表，然后重新启动该文件。
+首先，我们检查要列出的浮动体样式是否确实已定义。
+如果没有，我们输出一条 \Verb|\float@error|。
+
+\begin{Verbatim}
+\newcommand*{\listof}[2]{%
+  \@ifundefined{ext@#1}{\float@error{#1}}{%
+\end{Verbatim}
+
+到目前为止一切正常。我们定义 \LaTeX{} 格式化列表所需的 \Verb|\l@|\meta{float} 命令，
+然后排版相应的列表标题。
+
+\begin{Verbatim}
+    \@namedef{l@#1}{\@dottedtocline{1}{1.5em}{2.3em}}%
+    \float@listhead{#2}%
+\end{Verbatim}
+
+接下来我们用正确的文件扩展名调用 \Verb|\@starttoc| 来完成实际工作。
+如果 \Verb|\parskip| 不为零，则会在各个列表项之间添加垂直空间。
+为避免这种情况，我们在局部将 \Verb|\parskip| 置零。
+这应在上面的 \Verb|\float@listhead| 之后进行，
+因为 \Verb|\parskip| 也会影响标题的间距，
+否则列表看起来会与其他章节不同。（由 Markus Kohm 建议。）
+
+\begin{Verbatim}
+    \begingroup\setlength{\parskip}{\z@}%
+      \@starttoc{\@nameuse{ext@#1}}%
+    \endgroup}}
+\end{Verbatim}
+
+
+
+此命令生成浮动体列表的开头部分。
+目前，该列表出现在章级或节级，取决于文档类是否支持章。
+根据 Markus Kohm 的建议，现在将其放在一个单独的命令中，
+以便其他宏包可以覆盖它。
+我们还使用 \Verb|\MakeUppercase| 而不是 \Verb|\uppercase|；
+这段代码最初编写时 \Verb|\MakeUppercase| 还没有被发明出来，
+由于某种原因，这一点一直没有更新。
+
+\begin{Verbatim}
+\providecommand*{\float@listhead}[1]{%
+  \@ifundefined{chapter}{\def\@tempa{\section*}}%
+    {\def\@tempa{\chapter*}}%
+  \@tempa{#1\@mkboth{\MakeUppercase{#1}}{\MakeUppercase{#1}}}}%
+\end{Verbatim}
+
+
+
+此命令允许 \LaTeX{} 程序员向所有当前定义的浮动体列表添加内容，
+例如在正文中新章开头添加一些额外的垂直空间
+（\Verb|\float@addtolists{\protect\addvspace{10pt}}|），
+而无需确切知道当前正在构建哪些浮动体列表。
+该命令目前\emph{不}作用于 \texttt{lot} 和 \texttt{lof} 列表。
+
+\begin{Verbatim}
+\newcommand\float@addtolists[1]{%
+  \def\float@do##1{\addtocontents{##1}{#1}} \the\float@exts}
+\end{Verbatim}
+
+\section{浮动体样式}
+
+最后，我们定义引言中概述的标准浮动体样式。
+每种浮动体样式 \meta{style} 对应一个命令 \Verb|\fs@|\meta{style}，
+其中包含样式命令的定义，即：
+
+\begin{center}
+\begin{tabular}{rl}
+\Verb|\@fs@pre| & 浮动体顶部\\
+\Verb|\@fs@mid| & 浮动体与标题之间\\
+\Verb|\@fs@post| & 浮动体底部\\
+\Verb|\@fs@capt| & 标题的格式化例程\\
+\Verb|\@fs@cfont| & 标题名称与编号的字体
+\end{tabular}
+\end{center}
+
+
+
+\Verb|\floatc@plain| 宏按照 \LaTeX{} 的方式格式化标题：
+如果标题相当短，则居中；否则按段落排版。
+唯一的区别是包含标题名称和编号的部分使用 \Verb|\@fs@captfont|。
+
+\begin{Verbatim}
+\newcommand\floatc@plain[2]{\setbox\@tempboxa\hbox{{\@fs@cfont #1:} #2}%
+  \ifdim\wd\@tempboxa>\hsize {\@fs@cfont #1:} #2\par
+    \else\hbox to\hsize{\hfil\box\@tempboxa\hfil}\fi}
+\end{Verbatim}
+
+
+
+\texttt{plain} 浮动体样式类似于 \LaTeX{} 自身的默认做法；
+唯一的区别是保证标题出现在浮动体底部。
+
+\begin{Verbatim}
+\newcommand\fs@plain{\def\@fs@cfont{\rmfamily}\let\@fs@capt\floatc@plain
+  \def\@fs@pre{}\def\@fs@post{}%
+  \def\@fs@mid{\vspace\abovecaptionskip\relax}%
+  \let\@fs@iftopcapt\iffalse}
+\end{Verbatim}
+
+
+
+\texttt{plaintop} 浮动体样式与 \texttt{plain} 样式类似，
+只是标题出现在顶部。
+
+\begin{Verbatim}
+\newcommand\fs@plaintop{\fs@plain
+  \def\@fs@mid{\vspace\belowcaptionskip\relax}%
+  \let\@fs@iftopcapt\iftrue}
+\let\floatc@plaintop=\floatc@plain
+\end{Verbatim}
+
+
+
+\Verb|\floatc@ruled| 命令甚至比 \Verb|\floatc@plain| 宏更简单。
+标题只是“原样”打印。
+
+\begin{Verbatim}
+\newcommand\floatc@ruled[2]{{\@fs@cfont #1} #2\par}
+\end{Verbatim}
+
+
+
+在 \texttt{ruled} 浮动体样式中，标题出现在浮动体顶部，
+前后各有一条横线。另有横线跟随整个浮动体之后。
+
+\begin{Verbatim}
+\newcommand\fs@ruled{\def\@fs@cfont{\bfseries}\let\@fs@capt\floatc@ruled
+  \def\@fs@pre{\hrule height.8pt depth0pt \kern2pt}%
+  \def\@fs@post{\kern2pt\hrule\relax}%
+  \def\@fs@mid{\kern2pt\hrule\kern2pt}%
+  \let\@fs@iftopcapt\iftrue}
+\end{Verbatim}
+
+
+
+\texttt{boxed} 浮动体样式将浮动体放入一个框中（该框略大于通常的 \Verb|\textwidth|）。
+标题出现在框的下方。
+
+\begin{Verbatim}
+\newcommand\fs@boxed{\def\@fs@cfont{\bfseries}\let\@fs@capt\floatc@plain
+  \def\@fs@pre{\setbox\@currbox\vbox{\hbadness10000
+    \moveleft3.4pt\vbox{\advance\hsize by6.8pt
+      \hrule \hbox to\hsize{\vrule\kern3pt
+        \vbox{\kern3pt\box\@currbox\kern3pt}\kern3pt\vrule}\hrule}}}%
+  \def\@fs@mid{\kern2pt}%
+  \def\@fs@post{}\let\@fs@iftopcapt\iffalse}
+\end{Verbatim}
+
+在结束之前，我们将浮动体样式设为 \texttt{plain}。
+
+\begin{Verbatim}
+\floatstyle{plain}
+\end{Verbatim}
+
+其他浮动体样式可以毫不费力地添加。
+如果有更多浮动体样式，那么借鉴 Frank Mittelbach 的 \textsf{theorem} 选项中的方案、
+将浮动体样式放入可按需加载的单独文件中以节省空间，应该是值得的。
+我很乐意收到定义了有趣浮动体样式的人们的来信。
+
+\section{修订历史}
+
+\begin{description}
+\item[v1.3d（2001/11/08）] 移除了一个多余的分组层次。
+\item[v1.3c（2001/08/17）] 修复了 \Verb|\restylefloat| 中的标记寄存器泄漏；
+  为列表将 \Verb|\parskip| 置零；添加了 \Verb|\float@addtolists| 命令。
+\item[v1.3b（2001/08/17--18）] 采用了另一种新方法；将更多处理工作交给 \LaTeX{} 内核；
+  在 H. A. Sommerfeldt 的建议下重写；添加了 \Verb|\restylefloat| 的带星号形式。
+\item[v1.3a（2001/08/15）] 引入 \Verb|\restylefloat| 的带星号形式；
+  将 \Verb|\ifvoid| 改为 \Verb|\ifvbox|（原文如此）；
+  使用 \Verb|abovecaptionskip| 代替硬编码值；
+  使用 \Verb|belowcaptionskip| 代替硬编码值。
+\item[v1.3（2001/07/18）] 更改了一些名称以减少命名空间污染；
+  根据 H. A. Sommerfeldt 的建议进行了简化；
+  将浮动体列表起始代码提取出来；
+  添加了 \texttt{plaintop} 浮动体样式；添加了 \Verb|\float@addtolists| 命令。
+\item[v1.2e（2000/03/09）] 修复了双栏浮动体中的错误。
+\item[v1.2d（1999/05/29）] 许可证更改为 LPPL。
+\item[v1.2c（1995/03/29）] 使 H 浮动体更接近普通浮动体（两次）。
+\item[v1.2b（1995/03/29）] 修复了 \texttt{boxed} 浮动体样式中的错误。
+\item[v1.2a（1995/03/29）] 修复了 1994 年 12 月版 LaTeX2e 的浮动体结束处理（两次）。
+\item[v1.2（1994/06/20）] 适配 LaTeX2e。
+\item[v1.1d（1992/12/17）] 修正了文档。
+\end{description}
+
+\end{document}
